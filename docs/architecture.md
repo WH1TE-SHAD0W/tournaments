@@ -97,7 +97,7 @@ module copies.
 | `config` | the two public settings the browser needs at start (PLT-002 item 3) | `/api/config` |
 | `audit` | audit entries: write helper and the admin list (ADM-005) | `/api/admin/audit` |
 | `admin` | the all-matches CSV export (ADM-007) | `/api/admin/export/matches.csv` |
-| `exports` | per-division placings CSV, results PDF, diplomas PDF (ADM-007, ADM-008) | `/api/admin/export/divisions/…` |
+| `exports` | per-division placings CSV, results PDF, diplomas PDF (ADM-007, ADM-008); diploma templates (ADM-015 to ADM-017) | `/api/admin/export/divisions/…`, `/api/admin/t/:tournamentId/diploma-template` |
 | `idempotency` | stored replies per request id, the middleware every mutation uses (PLT-001 AC2); a route that writes stores its reply in its own transaction (`checkAndStore`, or `answerInTransaction` for the create routes, #758, and the playoffs draws, tie decider and bracket confirmation, #1193), so the change and its answer commit together | (middleware) |
 | `rate-limit` | Postgres counters and the rate-limit middleware (PLT-004) | (middleware) |
 | `health` | `/health`: database and LISTEN connection (PLT-005) | `/health` |
@@ -227,7 +227,8 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `GET /playoffs/:divisionId/placings`, `POST …/complete` | placings 1–4; complete the division (BRK-006) |
 | `GET /audit` | the audit log, filtered (ADM-005) |
 | `GET /export/matches.csv` | all matches as CSV (ADM-007) |
-| `GET /export/divisions/:divisionId/placings.csv`, `…/results.pdf`, `…/diplomas.pdf` | division exports and diplomas (ADM-007, ADM-008) |
+| `GET /export/divisions/:divisionId/placings.csv`, `…/results.pdf`, `…/diplomas.pdf` | division exports and diplomas (ADM-007, ADM-008); the diplomas on the uploaded template when there is one (ADM-016) |
+| `GET /diploma-template`, `POST …/check`, `POST …/preview`, `PUT /diploma-template`, `GET …/preview.pdf`, `DELETE /diploma-template` | the tournament's diploma template: read; check and analyse the three files (multipart `place1` to `place3`, Gemini once per file) into a signed draft; preview the draft with a sample name; save it; preview the saved one; delete it and its files (ADM-015, ADM-017) |
 
 A new public route needs a spec requirement that asks for it.
 

@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
@@ -25,6 +26,8 @@ export interface BlobStore {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
   /** The object at `key`, or null when there is none. */
   get(key: string): Promise<StoredBlob | null>;
+  /** Whether an object is at `key`, without reading it. */
+  exists(key: string): Promise<boolean>;
   /** Removes the object at `key`; removing a missing object is not an error. */
   delete(key: string): Promise<void>;
   /** Removes every object whose key starts with `prefix` (which ends with `/`); returns how many it removed. */
@@ -94,6 +97,10 @@ export function createMemoryBlobStore(): BlobStore & { keys(): string[] } {
       assertKey(key);
       const found = objects.get(key);
       return found ? { body: new Uint8Array(found.body), contentType: found.contentType } : null;
+    },
+    async exists(key) {
+      assertKey(key);
+      return objects.has(key);
     },
     async delete(key) {
       assertKey(key);
@@ -204,6 +211,18 @@ export function createR2BlobStore(config: Pick<R2Config, 'bucket'>, client: S3Se
       } catch (error) {
         if (isNotFound(error)) return null;
         if (error instanceof BlobStoreError) throw error;
+        throw new BlobStoreError('BLOB_STORE_FAILED');
+      }
+    },
+    async exists(key) {
+      assertKey(key);
+      try {
+        await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+        return true;
+      } catch (error) {
+        // HEAD has no body, so a missing key comes back as `NotFound`; a missing bucket stays an error.
+        const name = (error as { name?: unknown } | null)?.name;
+        if (name === 'NotFound' || name === 'NoSuchKey') return false;
         throw new BlobStoreError('BLOB_STORE_FAILED');
       }
     },

@@ -12,6 +12,8 @@ import { createExportsRoutes } from '../exports/routes.js';
 import { createAdminMatchRoutes } from '../scoring/routes.js';
 import { createTournamentRoutes } from './routes.js';
 import type { BlobStore } from '../../lib/blob-store.js';
+import type { DiplomaAnalyzer } from '../exports/diploma-templates/analyzer.js';
+import { createDiplomaTemplateRoutes } from '../exports/diploma-templates/routes.js';
 
 /**
  * `/api/admin/t/:tournamentId/*`: the console routes about one tournament (ADM-011 items 3 and 4,
@@ -21,7 +23,10 @@ import type { BlobStore } from '../../lib/blob-store.js';
  * issues that move them per tournament (#1027: players, divisions; #1028: tables, flags, playoffs,
  * audit, exports, matches; #1029: tournament settings and PIN); app.ts mounts this router once.
  */
-export function createTournamentScopedRoutes(db: Db, options: { blobStore?: BlobStore | null } = {}) {
+export function createTournamentScopedRoutes(
+  db: Db,
+  options: { blobStore?: BlobStore | null; diplomaAnalyzer?: DiplomaAnalyzer | null } = {},
+) {
   return (
     new Hono<TournamentEnv>()
       .use('*', requireTournamentAccess(db))
@@ -35,6 +40,8 @@ export function createTournamentScopedRoutes(db: Db, options: { blobStore?: Blob
       .route('/export', createAdminExportRoutes(db))
       .route('/export', createExportsRoutes(db, { store: options.blobStore }))
       .route('/matches', createAdminMatchRoutes(db))
+      // ADM-015, ADM-017: the tournament's diploma template (upload, preview, save, delete).
+      .route('/diploma-template', createDiplomaTemplateRoutes(db, { store: options.blobStore ?? null, analyzer: options.diplomaAnalyzer ?? null }))
       // #1029: the details, settings, registration window and referee PIN of this tournament (ADM-002, ADM-004).
       .route('/tournament', createTournamentRoutes(db))
   );

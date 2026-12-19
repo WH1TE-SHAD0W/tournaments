@@ -19,6 +19,8 @@ import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createExportsRoutes } from './modules/exports/routes.js';
 import { createBlobStoreFromEnv, type BlobStore } from './lib/blob-store.js';
 import { parseR2Env } from './lib/env.js';
+import { createDiplomaAnalyzerFromEnv, parseGeminiEnv } from './modules/exports/diploma-templates/gemini-analyzer.js';
+import type { DiplomaAnalyzer } from './modules/exports/diploma-templates/analyzer.js';
 import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPlayoffsRoutes } from './modules/playoffs/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
@@ -58,6 +60,8 @@ export interface CreateAppOptions {
   reportError?: ErrorReporter;
   /** The file store of uploaded diploma templates (ADM-017); defaults to R2 from `.env`, or memory outside production. */
   blobStore?: BlobStore | null;
+  /** The analyser of uploaded diplomas (ADM-015); defaults to Gemini from `.env`, or the fake outside production. */
+  diplomaAnalyzer?: DiplomaAnalyzer | null;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -83,10 +87,12 @@ function getDefaultDb(): Db {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
-  const blobStore =
-    options.blobStore !== undefined
-      ? options.blobStore
-      : createBlobStoreFromEnv({ ...parseR2Env(), NODE_ENV: process.env.NODE_ENV === 'production' ? 'production' : process.env.NODE_ENV === 'test' ? 'test' : 'development' });
+  const nodeEnv = process.env.NODE_ENV === 'production' ? 'production' : process.env.NODE_ENV === 'test' ? 'test' : 'development';
+  const blobStore = options.blobStore !== undefined ? options.blobStore : createBlobStoreFromEnv({ ...parseR2Env(), NODE_ENV: nodeEnv });
+  const diplomaAnalyzer =
+    options.diplomaAnalyzer !== undefined
+      ? options.diplomaAnalyzer
+      : createDiplomaAnalyzerFromEnv({ ...parseGeminiEnv(), NODE_ENV: nodeEnv });
   // One Better Auth on the app's own database instance (no second pool).
   const authSettings = options.authSettings ?? readAuthSettings();
   const authInstance = createAuth(database, authSettings);
@@ -95,9 +101,9 @@ export function createApp(options: CreateAppOptions = {}) {
     .use('*', createConsoleSessionMiddleware(authInstance))
     .route('/accounts', createAccountRoutes(database))
     // ADM-011, ADM-012: the tournament list, create, archive and delete; each route checks its own access.
-    .route('/tournaments', createTournamentsConsoleRoutes(database))
+    .route('/tournaments', createTournamentsConsoleRoutes(database, { blobStore }))
     // ADM-011 items 3 and 4: every console route about one tournament, behind requireTournamentAccess (#1027, #1028 add theirs).
-    .route('/t/:tournamentId', createTournamentScopedRoutes(database, { blobStore }))
+    .route('/t/:tournamentId', createTournamentScopedRoutes(database, { blobStore, diplomaAnalyzer }))
     // Routes that still act on one fixed tournament: platform admins only until #1026 to #1028
     // move them under a tournament id with requireTournamentAccess (lib/tournament-access.ts).
     .use('*', requirePlatformAdmin(401))
