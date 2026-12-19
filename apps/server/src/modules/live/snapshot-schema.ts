@@ -14,6 +14,25 @@ export const tableIdParamSchema = z.object({
 
 const playerNameSchema = z.string().nullable();
 
+/**
+ * DSH-007 item 2 (#1102): the stage line of a match, codes and ids only (the screen writes the Slovak text): a group
+ * match its group's id and name, a playoff match its round as a code with its number (the bracket's round, 0 the
+ * play-in), a tie decider only its kind. Null when the match has none of these. Public: not personal.
+ */
+export const publicMatchStageSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('group'), groupId: z.string(), groupName: z.string() }),
+    z.strictObject({
+      kind: z.literal('playoff'),
+      round: z.enum(['playIn', 'round', 'eighth', 'quarter', 'semi', 'final', 'thirdPlace']),
+      number: z.number().int(),
+    }),
+    z.strictObject({ kind: z.literal('decider') }),
+  ])
+  .nullable();
+
+export type PublicMatchStage = z.infer<typeof publicMatchStageSchema>;
+
 export const publicTableMatchSchema = z.strictObject({
   matchId: z.string(),
   status: z.literal('in_play'),
@@ -64,6 +83,8 @@ export const publicTableMatchSchema = z.strictObject({
   setStartedAt: z.string().nullable(),
   /** When the match started: the first set's stamp (SCO-014); null when it has no stamp. */
   matchStartedAt: z.string().nullable(),
+  /** DSH-007 item 2: the group or the playoff round of the match (#1102). Optional for an older server. */
+  stage: publicMatchStageSchema.optional(),
 });
 
 export const publicTableQueueItemSchema = z.strictObject({
@@ -72,6 +93,8 @@ export const publicTableQueueItemSchema = z.strictObject({
   called: z.boolean(),
   playerA: playerNameSchema,
   playerB: playerNameSchema,
+  /** DSH-007 item 2: the group or the playoff round of the queued game (#1102). Optional for an older server. */
+  stage: publicMatchStageSchema.optional(),
 });
 
 export const publicTableSnapshotSchema = z.strictObject({

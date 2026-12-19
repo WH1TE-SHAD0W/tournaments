@@ -88,6 +88,7 @@ module copies.
 | `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players`; per tournament `/api/public/t/<id>/register`, `/api/admin/t/<id>/players` (ADM-011) |
 | `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
+| `buffet` | the buffet PIN session (sign-in with the PIN and a typed name, one PIN role per browser) and the `refreshments` table (BUF-*) | `/api/buffet/t/<id>` (BUF-002) |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
@@ -97,7 +98,7 @@ module copies.
 | `audit` | audit entries: write helper and the admin list (ADM-005) | `/api/admin/audit` |
 | `admin` | the all-matches CSV export (ADM-007) | `/api/admin/export/matches.csv` |
 | `exports` | per-division placings CSV, results PDF, diplomas PDF (ADM-007, ADM-008) | `/api/admin/export/divisions/…` |
-| `idempotency` | stored replies per request id, the middleware every mutation uses (PLT-001 AC2) | (middleware) |
+| `idempotency` | stored replies per request id, the middleware every mutation uses (PLT-001 AC2); a route that writes stores its reply in its own transaction (`checkAndStore`, or `answerInTransaction` for the create routes, #758), so the change and its answer commit together | (middleware) |
 | `rate-limit` | Postgres counters and the rate-limit middleware (PLT-004) | (middleware) |
 | `health` | `/health`: database and LISTEN connection (PLT-005) | `/health` |
 
@@ -110,7 +111,8 @@ module copies.
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) naming its tournament, whose PIN version equals that tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401`. Each tournament has its own PIN and version: under `/api/referee/t/:tournamentId/…` the PIN, the cookie and the match list are that tournament's, a cookie of another tournament and a match of another tournament are `401` (the cookie is kept), an unknown tournament `404` (SCO-001 item 6, #1029). A cookie from before #1029 (no tournament) counts for the current tournament only |
-| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). `/api/admin/t/:tournamentId/…` (`modules/tournament/scoped-routes.ts`, behind `requireTournamentAccess`) holds the console routes about one tournament: `tables`, `flags`, `playoffs`, `audit`, `export` and `matches` (#1028), and `tournament` (details, settings, registration window, referee PIN, start and complete; #1029); there a table, match, division or flag of another tournament is `404` (`requireInTournament` in `lib/tournament-scope.ts`), and the audit log reads that tournament's entries only. The old routes without a tournament id still act on one fixed tournament, platform admins only (`401`), until the screens move (#1030, #1033) |
+| Buffet | signed `buffet_session` cookie (HMAC with a key derived from `REFEREE_COOKIE_SECRET`) naming its tournament, the typed name and the tournament's buffet PIN version (`modules/buffet/service.ts`); another tournament's cookie is `401` and kept, an old version or a forged one is `401` and cleared. Signing in as buffet clears the referee cookie and the other way round (BUF-011) |
+| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, another organiser gets `403 FORBIDDEN` and an unknown id `404` (owner's answer of 2026-12-18, ADR 0016 amendment); creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). `/api/admin/t/:tournamentId/…` (`modules/tournament/scoped-routes.ts`, behind `requireTournamentAccess`) holds the console routes about one tournament: `tables`, `flags`, `playoffs`, `audit`, `export` and `matches` (#1028), and `tournament` (details, settings, registration window, referee PIN, start and complete; #1029); there a table, match, division or flag of another tournament is `404` (`requireInTournament` in `lib/tournament-scope.ts`), and the audit log reads that tournament's entries only. The old routes without a tournament id still act on one fixed tournament, platform admins only (`401`), until the screens move (#1030, #1033) |
 
 Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
 sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).
@@ -147,6 +149,16 @@ Only these pass; any other method or path answers `404`: `POST /sign-in/email`, 
 sends an `Origin`, that origin must equal `APP_ORIGIN` (`403`). Wrong passwords are counted per browser
 (10 in 5 minutes), reset and verification mails per account and hour. Answers are `no-store`.
 
+### Buffet (`/api/buffet/t/:tournamentId`)
+
+Only per tournament (BUF-002 item 6); an unknown tournament is `404`.
+
+| Route | Cookie needed | What it does |
+|---|---|---|
+| `POST /signin` | no | buffet PIN plus a typed name (1 to 60 characters): counted per device in Postgres apart from the referee's, sets `buffet_session` (12 hours) and clears a referee session (BUF-002, BUF-011) |
+| `POST /signout` | no | clears the cookie |
+| `GET /session` | yes | the tournament and the typed name |
+
 ### Referee (`/api/referee`)
 
 Every route below also exists under `/api/referee/t/:tournamentId` for one tournament (SCO-001 item 6, #1029): its
@@ -176,6 +188,8 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | Route | What it does |
 |---|---|
 | `GET /tournament`, `PATCH /tournament` | read and change the tournament: details, settings, open or close registration (the key is shown once), set the referee PIN (ADM-002, REG-001, ADM-004) |
+| `GET /tournament/pin` | the current referee PIN from its encrypted copy, `Cache-Control: no-store`, audited without the PIN; `404 PIN_NOT_SET`, `409 PIN_COPY_UNAVAILABLE` (ADM-004 items 5 to 9) |
+| `GET /tournament/buffet-pin` | the current buffet PIN, as `GET /tournament/pin` (BUF-001 item 2); `PATCH /tournament` takes `buffetPin` too (BUF-001 items 1, 3 to 5) |
 | `POST /tournament/start`, `POST /tournament/complete` | tournament lifecycle (ADM-002) |
 | `GET /players`, `POST /players`, `PATCH /players/:id` | list, add, edit players (ADM-003, REG-007) |
 | `GET /players/duplicates`, `POST /players/merge` | possible duplicates and merge (REG-004) |

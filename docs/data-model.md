@@ -43,7 +43,11 @@ work on the single stored tournament (the first by id, `lib/current-tournament.t
 | `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount` (`modules/tournament/validation.ts`) |
 | `registration_key_hash` | text | yes | | hash of the window key; not null = registration open (REG-001) |
 | `referee_pin_hash` | text | no | | hash of the shared referee PIN (SCO-001, ADM-004) |
+| `referee_pin_encrypted` | text | yes | | AES-256-GCM copy of the current PIN, key `PIN_ENCRYPTION_KEY` in `.env`; written with the hash and version; null when the PIN was set before the copy existed (ADM-004 item 4, PLT-013, PRV-005) |
 | `pin_version` | integer | no | `1` | raised on every PIN change; older referee cookies stop working |
+| `buffet_pin_hash` | text | yes | | hash of the shared buffet PIN; null until set, then every buffet sign-in is refused (BUF-001) |
+| `buffet_pin_encrypted` | text | yes | | AES-256-GCM copy of the buffet PIN under its own key, derived from the same `PIN_ENCRYPTION_KEY` as the referee copy's (BUF-001 item 2, PLT-013) |
+| `buffet_pin_version` | integer | no | `1` | raised on every buffet PIN change; older buffet cookies stop working (BUF-001 item 3) |
 | `owner_id` | text | yes | | the organiser who owns it → `user.id` (restrict); null until the server's next start gives the migrated tournament to the first `.env` account (ADM-013) |
 
 ### `players` (module `registration`)
@@ -195,6 +199,19 @@ A problem a referee raises (SCO-010 item 3); the admin resolves it (TAB-006). FK
 | `created_at` | timestamptz | no | now | when raised |
 | `resolved_at` | timestamptz | yes | | null = open |
 
+### `refreshments` (module `buffet`)
+One row per player per tournament once the buffet confirmed the player's food (BUF-003). No row means not received.
+Unique `refreshments_tournament_player_unique` (`tournament_id`, `player_id`).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | uuid, PK | no | random | |
+| `tournament_id` | text | no | | → `tournaments.id` (cascade) |
+| `player_id` | uuid | no | | → `players.id` (cascade); also deleted when the player's data is deleted and the row stays anonymised (PRV-004) |
+| `received_at` | timestamptz | no | | when the food was confirmed |
+
+No name, sex, age, contact or the buffet server's name (BUF-003 item 4); the server's typed name is in the audit entry.
+
 ### `audit_entries` (module `audit`)
 Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, so an entry outlives what it names.
 
@@ -296,6 +313,7 @@ No other index exists; foreign-key columns have no index of their own.
 | `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
+| `refreshments` | that a player received food, and when | with the player's data (PRV-004) or the tournament |
 | `rate_limits.key` | client IP address | counters whose window ended over a day ago are purged (on about 1 in 100 sign-in attempts) |
 | `user.email`, `user.name`, `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
 
@@ -321,3 +339,8 @@ after a deletion do not hold the data.
 ### The group's table (migration 0016, #926)
 `groups.table_id` (text, nullable, no default, no index beyond the foreign key; references `tables.id`, `ON DELETE SET NULL`). The table the whole group plays on (TAB-007 item 7, RUL-012 item 1). Empty until the division starts and the app assigns it; when the table is deleted, the field is cleared and the group is assigned again.
 
+### The referee PIN copy (migration 0020, #1067)
+`tournaments.referee_pin_encrypted` (text, nullable): the AES-256-GCM copy of the referee PIN (ADM-004 item 4). Null for a PIN set before it existed.
+
+### The buffet PIN and refreshments (migration 0021, #1089)
+`tournaments.buffet_pin_hash`, `buffet_pin_encrypted` (text, nullable) and `buffet_pin_version` (integer, not null, default 1), and the `refreshments` table (BUF-001, BUF-003).

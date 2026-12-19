@@ -72,6 +72,7 @@ export function SetupScreen() {
   const [notice, setNotice] = useState<Notice>(null);
   // The PIN form saves on its own; while it does, the details form waits (one tournament version, two forms).
   const [pinPending, setPinPending] = useState(false);
+  const [buffetPinPending, setBuffetPinPending] = useState(false);
   // The match format forms (DIV-010) share the tournament version too: the details form waits for them as well.
   const [formatPending, setFormatPending] = useState(false);
   // The registration window (REG-001) shares the tournament version as well.
@@ -125,7 +126,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
-  const detailsBusy = saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending;
+  const detailsBusy = saving || pinPending || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -262,12 +263,26 @@ export function SetupScreen() {
       {form && record && (
         <RefereePinPanel
           record={record}
-          detailsBusy={saving || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          detailsBusy={saving || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
             // The PIN moved the version. The details base moves to it only when the details are the same: otherwise the
             // next details save keeps the old version, is refused, and never overwrites a change the admin has not seen.
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
+          onNotice={setNotice}
+        />
+      )}
+      {form && record && (
+        // BUF-001 item 1: the buffet PIN, its own field next to the referee PIN (the same panel, composed, ADR 0015).
+        <RefereePinPanel
+          kind="buffet"
+          record={record}
+          detailsBusy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          pending={buffetPinPending}
+          onPendingChange={setBuffetPinPending}
+          onSaved={(saved) => {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
           onNotice={setNotice}

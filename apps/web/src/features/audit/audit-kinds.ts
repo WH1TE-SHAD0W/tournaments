@@ -52,6 +52,9 @@ export const AUDIT_KINDS = [
   'table.deal_queues',
   'tournament.update',
   'tournament.referee_pin_change',
+  'tournament.referee_pin_show',
+  'tournament.buffet_pin_change',
+  'tournament.buffet_pin_show',
   'tournament.start',
   'tournament.complete',
 ] as const;

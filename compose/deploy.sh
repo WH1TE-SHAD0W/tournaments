@@ -127,6 +127,12 @@ placeholders=$( (grep -E 'replace-with|changeme' "$ENV_FILE" || true) | sed 's/=
 [ -z "$placeholders" ] || die "the .env still holds placeholder values in: $placeholders"
 need_long BETTER_AUTH_SECRET
 need_long REFEREE_COOKIE_SECRET
+# PLT-013: the key the app reads; init-env.sh makes it as 64 hex characters (the app refuses to start without it).
+pin_key=$(env_value PIN_ENCRYPTION_KEY)
+case $pin_key in
+  *[!0-9a-fA-F]*) pin_key= ;;
+esac
+[ "${#pin_key}" -eq 64 ] || die 'PIN_ENCRYPTION_KEY in the .env must be 64 hex characters (openssl rand -hex 32)'
 for name in POSTGRES_PASSWORD DATABASE_URL APP_ORIGIN CLOUDFLARE_TUNNEL_TOKEN; do
   [ -n "$(env_value "$name")" ] || die "$name in the .env is missing or empty"
 done

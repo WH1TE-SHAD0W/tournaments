@@ -157,7 +157,7 @@ export const playerMatchSchema = z.strictObject({
 });
 
 export const publicPlayerPageSchema = z.strictObject({
-  player: z.strictObject({ name: z.string(), withdrawn: z.boolean() }),
+  player: z.strictObject({ id: z.string(), name: z.string(), withdrawn: z.boolean() }),
   division: publicDivisionSchema.nullable(),
   group: z.strictObject({
     id: z.string(),

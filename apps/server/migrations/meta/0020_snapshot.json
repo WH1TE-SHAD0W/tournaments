@@ -1,5 +1,5 @@
 {
-  "id": "9ddbf67c-37d3-4d12-a50c-c13c91c5c8f3",
+  "id": "5fd5d375-9e4a-420d-82fe-403a5784ff4c",
   "prevId": "cfe09a17-fbea-41dd-bfc6-1264f0111c13",
   "version": "7",
   "dialect": "postgresql",
@@ -317,6 +317,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "referee_pin_encrypted": {
+          "name": "referee_pin_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "pin_version": {
           "name": "pin_version",
@@ -1694,12 +1700,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "timeout_player": {
-          "name": "timeout_player",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "last_tap_seq": {
           "name": "last_tap_seq",
           "type": "integer",
@@ -1747,12 +1747,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "live_match_states_timeout_player_check": {
-          "name": "live_match_states_timeout_player_check",
-          "value": "\"live_match_states\".\"timeout_player\" in ('A', 'B')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

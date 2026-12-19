@@ -26,6 +26,7 @@ import {
   type PlayerPageMatch,
   type ResultView,
 } from './player-model';
+import { PlayerQrCard } from './PlayerQrCard';
 
 /** The page asks again every 30 s (a match with no table yet is not on the live feed). */
 export const PLAYER_POLL_MS = 30_000;
@@ -262,6 +263,8 @@ export function PlayerPage({
             )}
           </Panel>
         </div>
+
+        <PlayerQrCard playerId={data.player.id} />
       </div>
 
       <footer className="player-flow-footer">

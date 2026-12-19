@@ -57,6 +57,20 @@ function emptyAsAbsent(value: unknown): unknown {
   return typeof value === 'string' && value.trim() === '' ? undefined : value;
 }
 
+/**
+ * PLT-013: the key that encrypts the stored PIN copies, as 64 hex characters or base64 of exactly 32 bytes
+ * (`openssl rand -base64 32`). Returns null for anything else; the value itself is never in a message.
+ */
+export function decodePinEncryptionKey(value: string): Buffer | null {
+  const text = value.trim();
+  if (/^[0-9a-fA-F]{64}$/.test(text)) return Buffer.from(text, 'hex');
+  if (/^[A-Za-z0-9+/_-]{43}={0,1}$/.test(text)) {
+    const bytes = Buffer.from(text.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    return bytes.length === 32 ? bytes : null;
+  }
+  return null;
+}
+
 function optionalSetting<T extends z.ZodType>(schema: T) {
   return z.preprocess(emptyAsAbsent, schema.optional());
 }
@@ -107,6 +121,8 @@ export const envSchema = z.object({
   // not fall back to a built-in one.
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
   REFEREE_COOKIE_SECRET: z.string().min(32).optional(),
+  /** PLT-013: encrypts the referee PIN copy (ADM-004); required in production, 32 bytes. */
+  PIN_ENCRYPTION_KEY: optionalSetting(z.string().refine((value) => decodePinEncryptionKey(value) !== null)),
   TURNSTILE_SITE_KEY: optionalSetting(z.string().trim().min(1)),
   TURNSTILE_SECRET_KEY: optionalSetting(z.string().trim().min(1)),
   SMTP_HOST: optionalSetting(z.string().trim().min(1)),
@@ -126,7 +142,7 @@ export const envSchema = z.object({
 }).superRefine((env, ctx) => {
   // In production the signing secrets are required: there is no built-in fallback (SCO-001, PLT-008 AC4).
   if (env.NODE_ENV === 'production') {
-    for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET'] as const) {
+    for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET', 'PIN_ENCRYPTION_KEY'] as const) {
       if (env[name] === undefined) {
         ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
       }
@@ -209,4 +225,28 @@ export function getRefereeCookieSecret(rawEnv: NodeJS.ProcessEnv = process.env):
   }
   developmentRefereeSecret ??= randomBytes(32).toString('hex');
   return developmentRefereeSecret;
+}
+
+/**
+ * The fixed key of development and tests (PLT-013 item 2). It is public and only ever used outside production, so a
+ * PIN copy written on a developer's machine survives a restart; production refuses to start without its own key.
+ */
+const NON_PRODUCTION_PIN_KEY = Buffer.from('6e6f6e2d70726f64756374696f6e2050494e20636f7079206b65792030303031', 'hex');
+
+/**
+ * The 32-byte key of the stored PIN copies (PLT-013), read from `PIN_ENCRYPTION_KEY` when called, never at import
+ * time. In production a missing or malformed key throws an error that names the variable and never the value; in
+ * development and tests, when it is not set, the fixed non-production key is used.
+ */
+export function getPinEncryptionKey(rawEnv: NodeJS.ProcessEnv = process.env): Buffer {
+  const value = rawEnv.PIN_ENCRYPTION_KEY;
+  if (value !== undefined && value.trim() !== '') {
+    const key = decodePinEncryptionKey(value);
+    if (!key) throw new EnvValidationError([{ variable: 'PIN_ENCRYPTION_KEY', code: 'custom' }]);
+    return key;
+  }
+  if (rawEnv.NODE_ENV === 'production') {
+    throw new EnvValidationError([{ variable: 'PIN_ENCRYPTION_KEY', code: 'custom' }]);
+  }
+  return NON_PRODUCTION_PIN_KEY;
 }

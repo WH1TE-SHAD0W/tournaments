@@ -17,6 +17,13 @@ lists **NASLEDUJÚCE ZÁPASY**: the next three games of that table's own queue, 
 says **Rad je prázdny**; a table out of service shows no list (DSH-007 item 2). Names are always full; age and
 sex are never shown (PRV-001).
 
+**Stage line.** Each match on a card says which part of the event it belongs to: the match in play, before
+**ROZHODCA**, a called match under its players, and each queued game at the end of its row. A group match shows
+its group (**Skupina B**). A playoff match shows the round being played, named from the bracket size:
+**Osemfinále** (16 players), **Štvrťfinále** (8), **Semifinále** (4), **Finále**, and **O 3. miesto** for the
+third-place match. A play-in round shows **Predkolo**, an earlier round of a bigger bracket shows **Kolo 1**, **Kolo 2**, …,
+and a tie decider shows **Rozhodujúci zápas** (DSH-007 item 2).
+
 **Sets and times.** In the **SETY** row, each finished set shows its score (**11–7**) with how long it took under
 it (**08:12**), in the order played. Under the referee, **TRVANIE SETU** runs the time of the set in play beside the
 status, and **TRVANIE ZÁPASU** the time since the match's first set started, second by second (DSH-007 item 2). Both

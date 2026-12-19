@@ -1,18 +1,19 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { currentServer } from '@tournaments/rules';
+import { currentServer, playoffRoundCode } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
-import type { PublicTableSnapshot } from './snapshot-schema.js';
+import { groups } from '../divisions/group-schema.js';
+import type { PublicMatchStage, PublicTableSnapshot } from './snapshot-schema.js';
 import type { AdminTableSnapshot } from './admin-board-schema.js';
 
 // ADR 0011 exceptions, listed on purpose: this read-only snapshot queries other modules' tables
 // directly (one transaction, three queries, so the sequence number matches the data) instead of
 // calling their services: tables (`tables`), scoring (`matches`, `games`, `liveMatchStates`) and
-// registration (`players`, names only). Other modules reach this file only through `service.ts`.
+// registration (`players`, names only), divisions (`groups`, the group's name for the stage line). Other modules reach this file only through `service.ts`.
 
 /**
  * One table's state with the sequence number it reflects (LIV-005 AC1): for a screen that
@@ -63,11 +64,13 @@ export async function readTableSnapshot(
           yellowCardB: matches.yellowCardB,
           redCardA: matches.redCardA,
           redCardB: matches.redCardB,
+          ...stageColumns,
         })
         .from(matches)
         .leftJoin(playerA, eq(playerA.id, matches.playerAId))
         .leftJoin(playerB, eq(playerB.id, matches.playerBId))
         .leftJoin(liveMatchStates, eq(liveMatchStates.matchId, matches.id))
+        .leftJoin(groups, eq(groups.id, matches.groupId))
         .where(and(eq(matches.tableId, tableId), inArray(matches.status, ['scheduled', 'called', 'in_play'])))
         .orderBy(asc(matches.queuePosition), asc(matches.id));
 
@@ -108,6 +111,39 @@ export const setRowColumns = {
   endedAt: games.endedAt,
 };
 
+/**
+ * The columns of the stage line (DSH-007 item 2, #1102), read in the same matches query (no query more): the stage,
+ * the group's id and name, the round, the division's last playoff round (the bracket size) and whether this match is
+ * the third-place match (another match sends its loser here). The two correlated subqueries run only for the few open
+ * matches on the tables (a small scan of a few hundred matches each). They refer to the outer, unaliased `matches` row
+ * (`"matches"."division_id"`, `"matches"."id"`); the inner rows are `m2` and `m3`, so keep the outer table unaliased.
+ */
+export const stageColumns = {
+  stage: matches.stage,
+  groupId: matches.groupId,
+  groupName: groups.name,
+  round: matches.round,
+  lastPlayoffRound: sql<number | null>`(select max(m2.round) from matches m2 where m2.division_id = ${matches.divisionId} and m2.stage = 'playoff')`.mapWith(
+    (v: unknown) => (v === null ? null : Number(v)),
+  ),
+  thirdPlace: sql<boolean>`exists (select 1 from matches m3 where m3.loser_next_match_id = ${matches.id})`.mapWith(
+    (v: unknown) => v === true || v === 't',
+  ),
+};
+
+/** The stage line of one match from its read row (codes only; DSH-007 item 2). */
+export function matchStageOf(row: TableMatchRow): PublicMatchStage {
+  if (row.stage === 'group') {
+    return row.groupId && row.groupName != null ? { kind: 'group', groupId: row.groupId, groupName: row.groupName } : null;
+  }
+  if (row.stage === 'decider') return { kind: 'decider' };
+  if (row.stage === 'playoff' && typeof row.round === 'number') {
+    const last = row.lastPlayoffRound ?? row.round;
+    return { kind: 'playoff', round: playoffRoundCode(row.round, last, row.thirdPlace === true), number: row.round };
+  }
+  return null;
+}
+
 /** One table's row as the snapshot reads it. */
 export interface TableRow {
   id: string;
@@ -144,6 +180,13 @@ export interface TableMatchRow {
   yellowCardB?: boolean;
   redCardA?: boolean;
   redCardB?: boolean;
+  /** DSH-007 item 2 (#1102): the stage line's inputs (see `stageColumns`); left out, the match has no stage line. */
+  stage?: string;
+  groupId?: string | null;
+  groupName?: string | null;
+  round?: number;
+  lastPlayoffRound?: number | null;
+  thirdPlace?: boolean;
 }
 
 /**
@@ -210,6 +253,7 @@ export function buildTableSnapshot(
       })),
       setStartedAt: open?.startedAt ? open.startedAt.toISOString() : null,
       matchStartedAt: first?.startedAt ? first.startedAt.toISOString() : null,
+      stage: matchStageOf(playing),
     };
   }
 
@@ -227,6 +271,7 @@ export function buildTableSnapshot(
         called: r.status === 'called',
         playerA: r.nameA,
         playerB: r.nameB,
+        stage: matchStageOf(r),
       })),
   };
 }
@@ -245,15 +290,15 @@ export function buildAdminTableSnapshot(
   return {
     ...base,
     current: base.current ? adminMatch({ ...base.current, version: versionOf.get(base.current.matchId) ?? 1 }) : null,
-    queue: base.queue.map((item) => ({ ...item, version: versionOf.get(item.matchId) ?? 1 })),
+    queue: base.queue.map(({ stage: _stage, ...item }) => ({ ...item, version: versionOf.get(item.matchId) ?? 1 })),
   };
 }
 
 /** The admin board keeps its shape without the referee's name, the TV card's set stamps and sides (see `adminTableMatchSchema`). */
 function adminMatch<T extends PublicTableMatch>(
   match: T,
-): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'timeoutUsed' | 'cards' | 'timeoutPlayer'> {
-  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, timeoutUsed: _used, cards: _cards, timeoutPlayer: _player, ...rest } =
+): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'timeoutUsed' | 'cards' | 'stage' | 'timeoutPlayer'> {
+  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, timeoutUsed: _used, cards: _cards, stage: _stage, timeoutPlayer: _player, ...rest } =
     match;
   return rest;
 }

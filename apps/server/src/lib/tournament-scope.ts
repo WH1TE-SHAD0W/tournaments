@@ -17,7 +17,7 @@ export const TOURNAMENT_PARAM = 'tournamentId';
 /**
  * Console routers that act on one tournament (ADM-011 items 3 and 4, #1027). Mounted under
  * `/t/:tournamentId/…`, the request goes through the one access check (`requireTournamentAccess`):
- * the owner and platform admins get in, anyone else gets the same `404 NOT_FOUND` as an unknown id,
+ * the owner and platform admins get in, another organiser gets `403 FORBIDDEN`, an unknown id `404 NOT_FOUND`,
  * and `c.get('tournament')` holds the checked row. Mounted without the parameter (the old fixed
  * routes `app.ts` still mounts behind `requirePlatformAdmin` until #1026 moves them) it lets the
  * request through with no tournament, and the services act on the current one as before.

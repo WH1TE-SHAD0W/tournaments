@@ -66,7 +66,7 @@ function match(over: Partial<PlayerPageMatch> & { id: string }): PlayerPageMatch
 /** The server's answer for the synthetic player Jakub Kováč: group position 2, one won match, one called. */
 function answer(over: Partial<PlayerPageData> = {}): PlayerPageData {
   return {
-    player: { name: 'Jakub Kováč', withdrawn: false },
+    player: { id: ME, name: 'Jakub Kováč', withdrawn: false },
     division: { id: 'd-m', name: 'Muži', stage: 'group_stage' },
     group: {
       id: 'g-a', name: 'Skupina A', position: 2, tied: false,
@@ -154,7 +154,7 @@ describe('DSH-006 AC1: the player page shows the group position, the matches and
   });
 
   it('DSH-006 AC1: a completed division and a withdrawn player are said so', () => {
-    renderPage(answer({ division: { id: 'd-m', name: 'Muži', stage: 'completed' }, player: { name: 'Jakub Kováč', withdrawn: true } }));
+    renderPage(answer({ division: { id: 'd-m', name: 'Muži', stage: 'completed' }, player: { id: ME, name: 'Jakub Kováč', withdrawn: true } }));
     expect(screen.getByText('page.divisionCompleted')).toBeTruthy();
     expect(screen.getByText('page.withdrawn')).toBeTruthy();
   });
@@ -178,7 +178,7 @@ describe('DSH-006 AC1: the player page shows the group position, the matches and
     renderPage(answer({ nextMatch: null, division: { id: 'd-m', name: 'Muži', stage: 'completed' } }));
     expect(screen.getByText('next.noneFinal')).toBeTruthy();
     cleanup();
-    renderPage(answer({ nextMatch: null, player: { name: 'Jakub Kováč', withdrawn: true } }));
+    renderPage(answer({ nextMatch: null, player: { id: ME, name: 'Jakub Kováč', withdrawn: true } }));
     expect(screen.getByText('next.noneFinal')).toBeTruthy();
   });
 
@@ -484,5 +484,21 @@ describe('DSH-006 AC1: the refresh rules of the page', () => {
     const { onGone } = renderPage(answer());
     await advance(PLAYER_POLL_MS);
     await waitFor(() => expect(onGone).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('BUF-008: the player page shows the QR card for the buffet', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockConnection.set({ connected: true, wanted: true, since: 0 });
+  });
+  afterEach(() => cleanup());
+
+  it('BUF-008 AC1, AC3: the personal-link page shows "Tvoj QR kód" drawn from the id the page already has, never the token', () => {
+    renderPage(answer());
+    const card = screen.getByRole('region', { name: 'qr.heading' });
+    expect(within(card).getByRole('img', { name: 'qr.imageLabel' })).toBeTruthy();
+    expect(card.innerHTML).not.toContain(TOKEN);
+    expect(mockPlayerGet).not.toHaveBeenCalled();
   });
 });
