@@ -39,8 +39,6 @@ export const ERROR_CODES = {
   /** A result change that alters who advances, sent without `confirm` (SCO-012 item 3, ADM-006 item 2): preview it first. */
   KNOCK_ON_CONFIRM_REQUIRED: 'KNOCK_ON_CONFIRM_REQUIRED',
   NOTHING_TO_UNDO: 'NOTHING_TO_UNDO',
-  /** BUF-005 item 3: the player's food was already confirmed; nothing changed. */
-  ALREADY_RECEIVED: 'ALREADY_RECEIVED',
   ORDER_UNKNOWN: 'ORDER_UNKNOWN',
   RATE_LIMITED: 'RATE_LIMITED',
   SERVER_BUSY: 'SERVER_BUSY',

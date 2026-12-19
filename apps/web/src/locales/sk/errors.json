@@ -23,7 +23,6 @@
   "CORRECTION_WINNER_BLOCKED": "Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.",
   "KNOCK_ON_CONFIRM_REQUIRED": "Táto zmena mení, kto postupuje. Pozrite si jej dôsledky a potvrďte ju.",
   "NOTHING_TO_UNDO": "Nie je čo vrátiť späť.",
-  "ALREADY_RECEIVED": "Hráč už jedlo dostal.",
   "ORDER_UNKNOWN": "Poradie bodov nie je známe, preto sa to nedá vrátiť späť.",
   "RATE_LIMITED": "Príliš veľa pokusov. Počkajte chvíľu a skúste to znova.",
   "SERVER_BUSY": "Server je práve vyťažený. Skúste to prosím znova.",

@@ -2,12 +2,16 @@ import { api } from '@/lib/api';
 import { getDeviceId } from '@/lib/device';
 import { clearPinSession, markPinSession } from '@/lib/pin-session-marker';
 
-/** One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the id, full name and the received state only. */
+/**
+ * One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the id, full name and the servings only.
+ * `receivedTimes` holds every serving's time, oldest first; `receivedAt` is the latest one, or null.
+ */
 export interface BuffetPlayer {
   id: string;
   name: string;
   received: boolean;
   receivedAt: string | null;
+  receivedTimes: string[];
 }
 
 export const buffetKeys = {
@@ -44,7 +48,7 @@ export async function signOutBuffet(tournamentId: string): Promise<void> {
   await route().signout.$post({ param: { tournamentId } });
 }
 
-/** BUF-004: every listed player with the flag, Slovak order; `q` is matched ignoring diacritics on the server. */
+/** BUF-004: every listed player with all serving times, Slovak order; `q` is matched ignoring diacritics on the server. */
 export async function fetchBuffetPlayers(tournamentId: string, q: string, signal?: AbortSignal): Promise<BuffetPlayer[]> {
   const res = await route().players.$get(withInput({ param: { tournamentId }, query: q ? { q } : {} }), { init: { signal } });
   return ((await res.json()) as { players: BuffetPlayer[] }).players;
@@ -56,13 +60,13 @@ export async function fetchBuffetPlayer(tournamentId: string, playerId: string):
   return ((await res.json()) as { player: BuffetPlayer }).player;
 }
 
-/** BUF-005: confirm once (the client adds the request id); `409 ALREADY_RECEIVED` when it was confirmed before. */
+/** BUF-005: confirm another serving (the client adds the request id; a repeat of it answers the first result). */
 export async function confirmBuffetPlayer(tournamentId: string, playerId: string): Promise<BuffetPlayer> {
   const res = await route().players[':playerId'].$post({ param: { tournamentId, playerId } }, { headers: deviceHeaders() });
   return ((await res.json()) as { player: BuffetPlayer }).player;
 }
 
-/** BUF-006: undo a confirmation, after the page asked "are you sure". */
+/** BUF-006: undo the latest serving, after the page asked "are you sure". */
 export async function undoBuffetPlayer(tournamentId: string, playerId: string): Promise<BuffetPlayer> {
   const res = await route().players[':playerId'].$delete({ param: { tournamentId, playerId } }, { headers: deviceHeaders() });
   return ((await res.json()) as { player: BuffetPlayer }).player;
@@ -72,6 +76,11 @@ export async function undoBuffetPlayer(tournamentId: string, playerId: string): 
 export function receivedTime(iso: string | null): string {
   if (!iso) return '';
   return new Intl.DateTimeFormat('sk-SK', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+}
+
+/** Every serving's time as `hh:mm`, oldest first, joined for one line (BUF-004 item 1, BUF-005 item 1). */
+export function receivedTimesText(times: readonly string[]): string {
+  return times.map((iso) => receivedTime(iso)).join(', ');
 }
 
 /** BUF-004 item 2: the table's order, `Intl.Collator('sk')` on the name (the server sends the same order). */

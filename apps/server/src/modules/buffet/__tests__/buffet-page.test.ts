@@ -13,6 +13,7 @@ import { user } from '../../auth/schema.js';
 import { hashPersonalToken } from '../../registration/service.js';
 import { tournaments } from '../../tournament/schema.js';
 import { refreshments } from '../schema.js';
+import { moveRefreshment } from '../service.js';
 
 // BUF-004 to BUF-007 and BUF-010 through the routes, against a real Postgres. Synthetic names (docs/05-slovak.md),
 // synthetic PINs; every test builds its own tournament.
@@ -72,7 +73,7 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
       },
     });
 
-  it('BUF-004 AC1, AC2, AC5: the table lists every player of the tournament in Slovak order with the name and the flag only', async () => {
+  it('BUF-004 AC1, AC2, AC5: the table lists every player of the tournament in Slovak order with the name and the servings only', async () => {
     const t = await seedTournament();
     const other = await seedTournament();
     await addPlayer(t, 'Čech Peter');
@@ -87,7 +88,7 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     const body = JSON.parse(text) as { players: Array<Record<string, unknown>> };
     // Slovak collation: Ábel, Cyril, then Čech (Č after C); the withdrawn one and the other tournament's are left out.
     expect(body.players.map((p) => p.name)).toEqual(['Ábel Tóth', 'Cyril Hudák', 'Čech Peter']);
-    for (const p of body.players) expect(Object.keys(p).sort()).toEqual(['id', 'name', 'received', 'receivedAt']);
+    for (const p of body.players) expect(Object.keys(p).sort()).toEqual(['id', 'name', 'received', 'receivedAt', 'receivedTimes']);
     for (const secret of ['+421900000111', 'hrac@example.test', 'test-token-hash', '"sex"', '"age"', 'division']) expect(text).not.toContain(secret);
   });
 
@@ -139,13 +140,13 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toEqual([]);
   });
 
-  it('BUF-007 AC1, AC2: looking up one player returns the name, the flag and the time only', async () => {
+  it('BUF-007 AC1, AC2: looking up one player returns the name, the flag and the serving times only', async () => {
     const t = await seedTournament();
     const p = await addPlayer(t, 'Lucia Szabová');
     const cookie = await signIn(t);
     const res = await req(cookie, 'GET', `/api/buffet/t/${t}/players/${p.id}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ player: { id: p.id, name: 'Lucia Szabová', received: false, receivedAt: null } });
+    expect(await res.json()).toEqual({ player: { id: p.id, name: 'Lucia Szabová', received: false, receivedAt: null, receivedTimes: [] } });
   });
 
   it('BUF-005 AC5, BUF-010 AC3: a player of another tournament, an unknown id or a session of another tournament is refused', async () => {
@@ -163,33 +164,47 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     expect(await db.select().from(refreshments)).not.toContainEqual(expect.objectContaining({ playerId: stranger.id }));
   });
 
-  it('BUF-005 AC2, AC3, AC6: confirm stores the time once; a second confirm is 409 ALREADY_RECEIVED and changes nothing', async () => {
+  it('BUF-005 AC2, AC3, AC6, BUF-003 AC1, AC2: each confirm adds a serving with its own time; earlier ones stay; each is audited', async () => {
     const t = await seedTournament();
     const p = await addPlayer(t, 'Martin Tóth');
     const cookie = await signIn(t);
+    type Answer = { player: { received: boolean; receivedAt: string; receivedTimes: string[] } };
     const first = await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`);
     expect(first.status).toBe(200);
-    const { player } = (await first.json()) as { player: { received: boolean; receivedAt: string } };
-    expect(player.received).toBe(true);
-    const [row] = await db.select().from(refreshments).where(eq(refreshments.playerId, p.id));
-    expect(row!.receivedAt.toISOString()).toBe(player.receivedAt);
+    const one = ((await first.json()) as Answer).player;
+    expect(one.received).toBe(true);
+    expect(one.receivedTimes).toEqual([one.receivedAt]);
 
-    const second = await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`);
-    expect(second.status).toBe(409);
-    expect(await second.json()).toEqual({ code: 'ALREADY_RECEIVED' });
+    // A second and a third serving are not refused (no 409, no limit) and keep the earlier ones, oldest first.
+    const answers: Answer['player'][] = [one];
+    for (let i = 0; i < 2; i++) {
+      const res = await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`);
+      expect(res.status).toBe(200);
+      answers.push(((await res.json()) as Answer).player);
+    }
+    const last = answers[2]!;
+    expect(last.receivedTimes).toHaveLength(3);
+    expect(last.receivedTimes).toEqual(answers.map((a) => a.receivedAt));
+    expect([...last.receivedTimes].sort()).toEqual(last.receivedTimes);
+    expect(last.receivedAt).toBe(last.receivedTimes[2]);
     const rows = await db.select().from(refreshments).where(eq(refreshments.playerId, p.id));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.receivedAt.toISOString()).toBe(player.receivedAt);
+    expect(rows.map((r) => r.receivedAt.toISOString()).sort()).toEqual(last.receivedTimes);
+
+    // The list shows the same times for the player (BUF-004 AC1).
+    const list = (await (await req(cookie, 'GET', `/api/buffet/t/${t}/players`)).json()) as { players: Array<{ id: string; receivedTimes: string[] }> };
+    expect(list.players.find((x) => x.id === p.id)!.receivedTimes).toEqual(last.receivedTimes);
 
     const audit = await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.confirm')));
-    expect(audit).toHaveLength(1);
-    expect(audit[0]!.who).toBe(`buffet: ${SERVER} (${DEVICE})`);
-    expect(audit[0]!.tournamentId).toBe(t);
-    expect(audit[0]!.after).toEqual({ receivedAt: player.receivedAt });
-    expect(JSON.stringify(audit[0])).not.toContain(BUFFET_PIN);
+    expect(audit).toHaveLength(3);
+    for (const a of audit) {
+      expect(a.who).toBe(`buffet: ${SERVER} (${DEVICE})`);
+      expect(a.tournamentId).toBe(t);
+      expect(JSON.stringify(a)).not.toContain(BUFFET_PIN);
+    }
+    expect(audit.map((a) => (a.after as { receivedAt: string }).receivedAt).sort()).toEqual(last.receivedTimes);
   });
 
-  it('BUF-005 AC4: the same request id twice answers the first result and leaves one row and one audit entry', async () => {
+  it('BUF-005 AC4: the same request id twice answers the first result and leaves one new row and one audit entry', async () => {
     const t = await seedTournament();
     const p = await addPlayer(t, 'Katarína Molnárová');
     const cookie = await signIn(t);
@@ -205,32 +220,88 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     expect((await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`, null)).status).toBe(400);
   });
 
-  it('BUF-005 AC4: two different request ids racing for one player produce one row and one 409', async () => {
+  it('BUF-005 AC4: two different request ids for one player at once make two rows and two audit entries', async () => {
     const t = await seedTournament();
     const p = await addPlayer(t, 'Tomáš Blaho');
     const cookie = await signIn(t);
     const answers = await Promise.all([1, 2].map(() => req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)));
-    expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toHaveLength(1);
-    expect(await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.confirm')))).toHaveLength(1);
+    expect(answers.map((r) => r.status)).toEqual([200, 200]);
+    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toHaveLength(2);
+    expect(await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.confirm')))).toHaveLength(2);
   });
 
-  it('BUF-006 AC2, AC3, AC4: undo removes the row, is audited with the received time, and a player with no row is 404', async () => {
+  it('BUF-006 AC2, AC3, AC4: undo removes only the latest serving, is audited with its time, and a player with no row is 404', async () => {
     const t = await seedTournament();
     const p = await addPlayer(t, 'Ján Varga');
     const cookie = await signIn(t);
+    type Answer = { player: { received: boolean; receivedAt: string | null; receivedTimes: string[] } };
     expect((await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`)).status).toBe(404);
-    const confirmed = (await (await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)).json()) as { player: { receivedAt: string } };
-    const undo = await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`);
+    const first = ((await (await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)).json()) as Answer).player;
+    const second = ((await (await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)).json()) as Answer).player;
+    expect(second.receivedTimes).toHaveLength(2);
+
+    const undoId = randomUUID();
+    const undo = await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`, undoId);
     expect(undo.status).toBe(200);
-    expect(await undo.json()).toEqual({ player: { id: p.id, name: 'Ján Varga', received: false, receivedAt: null } });
-    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toEqual([]);
-    const audit = await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.undo')));
+    const after = (await undo.json()) as Answer;
+    expect(after).toEqual({ player: { id: p.id, name: 'Ján Varga', received: true, receivedAt: first.receivedAt, receivedTimes: [first.receivedAt] } });
+    // The same request id again answers the first result and removes nothing more (AC3, ADR 0006).
+    const repeat = await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`, undoId);
+    expect(repeat.status).toBe(200);
+    expect(await repeat.json()).toEqual(after);
+    const rows = await db.select().from(refreshments).where(eq(refreshments.playerId, p.id));
+    expect(rows.map((r) => r.receivedAt.toISOString())).toEqual([first.receivedAt]);
+
+    let audit = await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.undo')));
     expect(audit).toHaveLength(1);
-    expect(audit[0]!.before).toEqual({ receivedAt: confirmed.player.receivedAt });
+    expect(audit[0]!.before).toEqual({ receivedAt: second.receivedAt });
     expect(audit[0]!.who).toBe(`buffet: ${SERVER} (${DEVICE})`);
-    // The player can be confirmed again.
+
+    // Undoing the only serving left: the player is "not received" again and can be confirmed again.
+    const last = await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`);
+    expect(await last.json()).toEqual({ player: { id: p.id, name: 'Ján Varga', received: false, receivedAt: null, receivedTimes: [] } });
+    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toEqual([]);
+    audit = await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.undo')));
+    expect(audit).toHaveLength(2);
+    expect((await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`)).status).toBe(404);
     expect((await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)).status).toBe(200);
+  });
+
+  it('BUF-006 AC2: undo with two servings of the same time removes exactly one row', async () => {
+    const t = await seedTournament();
+    const p = await addPlayer(t, 'Monika Šimková');
+    const cookie = await signIn(t);
+    const at = new Date('2026-12-29T11:30:00.000Z');
+    await db.insert(refreshments).values([{ tournamentId: t, playerId: p.id, receivedAt: at }, { tournamentId: t, playerId: p.id, receivedAt: at }]);
+    const res = await req(cookie, 'DELETE', `/api/buffet/t/${t}/players/${p.id}`);
+    expect(res.status).toBe(200);
+    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toHaveLength(1);
+  });
+
+  it('BUF-003 AC2: rows that existed before the constraint was dropped stay readable as one serving each', async () => {
+    const t = await seedTournament();
+    const p = await addPlayer(t, 'Lukáš Horváth');
+    const cookie = await signIn(t);
+    await db.insert(refreshments).values({ tournamentId: t, playerId: p.id, receivedAt: new Date('2026-12-29T10:05:00.000Z') });
+    const res = await req(cookie, 'GET', `/api/buffet/t/${t}/players/${p.id}`);
+    expect(((await res.json()) as { player: { receivedTimes: string[] } }).player.receivedTimes).toEqual(['2026-12-29T10:05:00.000Z']);
+  });
+
+  it('BUF-003 AC5: a duplicate merge moves every serving of the removed record to the kept one', async () => {
+    const t = await seedTournament();
+    const keep = await addPlayer(t, 'Peter Novák');
+    const remove = await addPlayer(t, 'Peter Novak');
+    await db.insert(refreshments).values([
+      { tournamentId: t, playerId: keep.id, receivedAt: new Date('2026-12-29T10:00:00.000Z') },
+      { tournamentId: t, playerId: remove.id, receivedAt: new Date('2026-12-29T12:00:00.000Z') },
+      { tournamentId: t, playerId: remove.id, receivedAt: new Date('2026-12-29T15:00:00.000Z') },
+    ]);
+    await moveRefreshment(db, t, remove.id, keep.id);
+    const rows = await db.select().from(refreshments).where(eq(refreshments.playerId, keep.id));
+    expect(rows.map((r) => r.receivedAt.toISOString()).sort()).toEqual([
+      '2026-12-29T10:00:00.000Z', '2026-12-29T12:00:00.000Z', '2026-12-29T15:00:00.000Z',
+    ]);
+    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, remove.id))).toEqual([]);
   });
 
   it('BUF-010 AC1, AC2: any buffet session of the tournament can confirm and undo any of its players; the audit names who', async () => {

@@ -201,8 +201,9 @@ A problem a referee raises (SCO-010 item 3); the admin resolves it (TAB-006). FK
 | `resolved_at` | timestamptz | yes | | null = open |
 
 ### `refreshments` (module `buffet`)
-One row per player per tournament once the buffet confirmed the player's food (BUF-003). No row means not received.
-Unique `refreshments_tournament_player_unique` (`tournament_id`, `player_id`).
+One row per serving: each buffet confirm adds a row, with no limit per player (BUF-003, #1252). No row means not
+received. Migration 0025 dropped the unique constraint `refreshments_tournament_player_unique` (`tournament_id`,
+`player_id`) that migration 0021 created; existing rows were kept.
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
@@ -325,7 +326,7 @@ No other index exists; foreign-key columns have no index of their own.
 | `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
-| `refreshments` | that a player received food, and when | with the player's data (PRV-004) or the tournament |
+| `refreshments` | each time a player received food | with the player's data (PRV-004) or the tournament |
 | `rate_limits.key` | client IP address | counters whose window ended over a day ago are purged (on about 1 in 100 sign-in attempts) |
 | `user.email`, `user.name`, `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
 
