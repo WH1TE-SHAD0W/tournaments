@@ -348,11 +348,7 @@ and manage every tournament.
 
 ### ADM-017 Diploma templates are kept in Postgres and their files in Cloudflare R2
 - **Status:** accepted
-<<<<<<< HEAD
-- **Delivered by:** items 1 and 5 by #1123 (table `diploma_template`, migration 0024: `apps/server/src/modules/exports/schema.ts`; places validated in `apps/server/src/modules/exports/diploma-templates/places.ts`; save, read and delete in `diploma-templates/service.ts`; test `diploma-templates/__tests__/service.test.ts`); the file store (items 2 to 4) and deleting the files (item 3) wait for #1124 and #1127
-=======
-- **Delivered by:** items 2 and 4, and item 3's file deletion (`deletePrefix`), by #1124 (`apps/server/src/lib/blob-store.ts`, settings in `apps/server/src/lib/env.ts`, test `apps/server/src/lib/blob-store.test.ts`); calling it when a template or tournament is deleted, and items 1 and 5, wait for #1123 and #1127
->>>>>>> origin/feat/1124-blob-store
+- **Delivered by:** items 1 and 5 by #1123 (table `diploma_template`, migration 0024: `apps/server/src/modules/exports/schema.ts`; places validated in `apps/server/src/modules/exports/diploma-templates/places.ts`; save, read and delete in `diploma-templates/service.ts`; test `diploma-templates/__tests__/service.test.ts`); items 2 and 4, and item 3's file deletion (`deletePrefix`), by #1124 (`apps/server/src/lib/blob-store.ts`, settings in `apps/server/src/lib/env.ts`, test `apps/server/src/lib/blob-store.test.ts`); deleting the files when a template or tournament is deleted (item 3) waits for #1127
 - **Acceptance:**
   1. Postgres keeps each tournament's template: its three files' storage keys, their checksums and
      content types, and the slot, colour and font size Gemini found for each place.
