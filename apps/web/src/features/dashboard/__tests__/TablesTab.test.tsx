@@ -5,7 +5,7 @@ import { liveKeys } from '@/lib/live';
 import { TablesTab } from '../TablesTab';
 import { tableCardView } from '../tables-model';
 import { okJson, renderTab } from './tab-helpers';
-import '@/lib/i18n';
+import '@/lib/i18n';
 /** #1250: each player's row as [sets won, points of the set in play], top to bottom. */
 const score = (item: HTMLElement) =>
   Array.from(item.querySelectorAll('.table-score')).map((row) => [

@@ -7,7 +7,7 @@ import { TvTableCard } from '../TvTableCard';
 import { TvScreen } from '../TvScreen';
 import type { PublicTable } from '../tv-api';
 import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
-import '@/lib/i18n';
+import '@/lib/i18n';
 /** DSH-007 item 2 (#1250): the sets won, read from each player's row, as "a : b". */
 const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
 
