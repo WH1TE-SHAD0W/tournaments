@@ -46,10 +46,128 @@ No migrations after 27 December (freeze). Agents never deploy.
 ## Event day
 - `pg_dump` every 15 minutes to another cluster host (PLT-007): `compose/backup.sh <stack>`, run by cron from
   `compose/backup.crontab`; dumps in `backups/periodic/` next to the `.env`, mirrored to `BACKUP_REMOTE`, newest
-  `BACKUP_KEEP` (96) kept ([platform-operations.md](guide/platform-operations.md)). Restore steps: to be written and
-  tested at the 28 December rehearsal.
+  `BACKUP_KEEP` (96) kept ([platform-operations.md](guide/platform-operations.md)). Restore steps:
+  [below](#restore-a-dump-into-an-empty-database-plt-007-item-2), to be tried at the 28 December rehearsal (#252).
 - Uptime monitor on the public address and `/health` alerting a phone (PLT-005).
 - Printed group sheets at the venue in case the network fails.
+
+## Restore a dump into an empty database (PLT-007 item 2)
+**Not tried yet** on staging: the owner tries these steps at the 28 December rehearsal and notes the time (#252). Until
+then, do not restore on event day. Step 3 needs a deployed version that holds `compose/restore.sh` (#748): check with
+`ls /srv/tournaments/repo/compose/restore.sh`. Run every command on the stack's VM as the deploy user, in bash (its login
+shell). Never paste a dump, a log line with a name, or an `.env` value into an issue or a chat: dumps hold personal data.
+
+Placeholders: `<stack>` is `staging` or `production`, `<sha>` the healthy tag from `/srv/tournaments/.deploy-<stack>.tags`
+(the `healthy=` line). The shorthand for the stack's Compose commands is the one from
+[server-setup.md](runbooks/server-setup.md):
+
+```sh
+dc() { IMAGE_TAG=<sha> docker compose -p tournaments-<stack> --env-file /srv/tournaments/.env -f /srv/tournaments/repo/compose/<stack>.yml "$@"; }
+```
+
+Always run `pg_restore` and `psql` through `dc exec`, inside the stack's Postgres container. A newer client installed on
+the VM itself can send settings that Postgres 16 refuses (`unrecognized configuration parameter "transaction_timeout"`).
+
+### 1. Pick the dump
+The dumps are custom-format files named `<stack>-<UTC time>.dump`, mode 600, in two folders:
+
+```sh
+ls -lt /srv/tournaments/backups/periodic/ | head -n 6    # the 15-minute job (compose/backup.sh)
+ls -lt /srv/tournaments/backups/ | head -n 6             # the ones deploy.sh takes before each deploy
+```
+
+You see the newest files first, each `-rw-------` (the second list also shows the `periodic` folder). Times are UTC
+(Slovakia is UTC+1 in December). Take the newest one from **before** the problem and keep its full path:
+
+```sh
+F=/srv/tournaments/backups/periodic/<stack>-<UTC time>.dump
+```
+
+`F` lives only in this shell: set it again if you open a new one.
+
+If the VM has lost its dumps, copy one back from the backup host. Use the key and pinned host key that
+`compose/backup.sh` uses: `backup_ed25519` and `backup_known_hosts` next to the `.env`, or the paths in
+`BACKUP_SSH_KEY` and `BACKUP_KNOWN_HOSTS` if the `.env` sets them. `<backup-user>@<backup-host>:<backup-folder>` is the
+`BACKUP_REMOTE` value.
+
+```sh
+S="ssh -i /srv/tournaments/backup_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/srv/tournaments/backup_known_hosts"
+$S <backup-user>@<backup-host> ls -lt <backup-folder> | head -n 6
+mkdir -p -m 700 /srv/tournaments/backups/periodic
+rsync -t -e "$S" '<backup-user>@<backup-host>:<backup-folder>/<stack>-<UTC time>.dump' /srv/tournaments/backups/periodic/
+chmod 600 /srv/tournaments/backups/periodic/<stack>-<UTC time>.dump
+```
+
+The `ls` shows the dumps there, newest first; after the `rsync` the file is in `periodic/`. If the backup account may
+only run rsync, the `ls` is refused: then ask whoever set up the backup host (#91) for the file name. If it fails:
+`Permission denied (publickey)` means the key or user is wrong; `Host key verification failed` means
+`backup_known_hosts` does not hold the backup host's key. Do not turn host-key checking off.
+
+### 2. Check the dump without touching the site (the rehearsal test)
+This restores the dump into a new, empty database next to the live one, counts what came back and removes it again.
+The site keeps running on its own database the whole time. The user and database names come from the container's own
+settings (`POSTGRES_USER` in the `.env`, default `tournaments`).
+
+```sh
+dc exec -T postgres pg_restore --list < "$F" > /dev/null && echo readable
+dc exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" tournaments_check'
+time dc exec -T postgres sh -c 'pg_restore --exit-on-error --single-transaction --no-owner -U "$POSTGRES_USER" -d tournaments_check' < "$F" > /dev/null 2>&1; echo "exit code $?"
+dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d tournaments_check -Atc "select count(*) from players; select count(*) from matches; select count(*) from drizzle.__drizzle_migrations"'
+```
+
+You see `readable`, then `real ...` from `time`, `exit code 0` and three numbers: the players, the matches and the
+migrations in the dump. Note the `real` time for #252.
+
+- `pg_restore --list` fails: the file is cut off or not a dump. Take an older one.
+- The restore's exit code is not 0: nothing was restored (one transaction). Remove the check database (below), take an
+  older dump and start this step again.
+- `createdb` says `database "tournaments_check" already exists`: an earlier check was not removed. Remove it (below)
+  first.
+
+Then remove the check database (it holds personal data):
+
+```sh
+dc exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" tournaments_check'
+```
+
+### 3. Bring the dump back for real
+Only when the live data is wrong or gone, and the dump passed step 2. The command restores into a new, empty database
+first, while the site stays up, and only then swaps it in. The old database is kept.
+
+```sh
+sh /srv/tournaments/repo/compose/restore.sh <stack> "$F" --env-file /srv/tournaments/.env
+```
+
+It asks you to type the stack's name, then prints each step. You should see `Restored <n> tables into ...`,
+`Stopping the app...`, `Swapped: ...` and finally `Restored <stack> from <file>. The app is healthy.` The site is down
+from `Stopping the app...` until the app is healthy again: the migrations and the health check, up to about two
+minutes. Then check `/health` from outside, as after a deploy
+([platform-operations.md](guide/platform-operations.md#is-it-healthy)).
+
+Every message of the script starts with `restore:`.
+
+| What you see | What it means and what to do |
+|---|---|
+| `... Nothing was changed.`, or a check of the `.env`, the file (`not found`, `not a backup of <stack>`, `must have mode 600`, `must belong to the user`, `is empty`) or the tag (`no healthy tag is recorded`) | It stopped before changing anything. Fix what it names and run it again. A wrong file name: set `F` again (step 1). |
+| `a deploy or restore of <stack> is running` | Wait until it ends. The 15-minute backup skips its runs meanwhile. |
+| `the restore failed (pg_restore exit code N). The site still runs on ..., unchanged.` or `the backup restored no tables. ...` | The dump does not restore. Take an older one (step 2 first). |
+| `the app did not stop ... Nothing was swapped; start it with: ...` | Run the `deploy.sh` command it printed to start the app again on the old database. Then the leftover `_restore_` database: see the last row. |
+| `The swap failed (psql exit code N) ... nothing was swapped.` | The old database still runs; the script started the app again or printed how. Remove the leftover database with the command it printed. |
+| `RESTORE FAILED: ... on the restored database.` | The swap happened but the app is not healthy. Run the `--go-back` command it printed: it puts the database before back. |
+| `Stopped before the swap: the new database ..._restore_<time> is left over` (after Ctrl-C or a closed session) | The site runs on the old database. Remove the leftover with the command it printed. |
+
+**Right after a restore, repeat every deletion made since the dump was taken:** a "delete this player" and the
+removal of age, sex, phone and email (PRV-003, PRV-004). The restore brought them back.
+
+The database before stays as `tournaments_before_<time>`. When you are sure you do not need it, remove it with the
+command the script printed. It holds personal data.
+
+### 4. A new VM
+If the VM itself is gone: set up a new one ([server-setup.md](runbooks/server-setup.md)) and deploy the last healthy
+tag ([deploy-and-rollback.md](runbooks/deploy-and-rollback.md)). Put the backup key and the pinned host key back next
+to the `.env` ([platform-operations.md](guide/platform-operations.md#backups-every-15-minutes-plt-007-item-1)). Then
+copy a dump back from the backup host (step 1) and do steps 2 and 3. The fresh database already holds the migration
+tables, so the script asks for the stack's name as usual.
 
 ## Approvals and accounts (owner's record, no personal data)
 | Item | State |

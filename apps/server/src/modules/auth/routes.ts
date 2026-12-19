@@ -90,9 +90,16 @@ async function withoutToken(response: Response): Promise<Response> {
   if (response.status !== 200 || !response.headers.get('content-type')?.includes('application/json')) {
     return response;
   }
-  const body = (await response.clone().json().catch(() => undefined)) as Record<string, unknown> | null | undefined;
+  // Read once and always answer with a new Response, never a clone (#1174, see the idempotency middleware).
+  const text = await response.text();
+  let body: Record<string, unknown> | null | undefined;
+  try {
+    body = JSON.parse(text) as Record<string, unknown> | null;
+  } catch {
+    body = undefined;
+  }
   if (!body || typeof body !== 'object') {
-    return response;
+    return new Response(text, { status: response.status, statusText: response.statusText, headers: response.headers });
   }
   delete body.token;
   const nested = body.session as Record<string, unknown> | undefined;
@@ -238,7 +245,7 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
       // Error answers: keep Better Auth's code, drop its English message.
       let code: string = ERROR_CODES.BAD_REQUEST;
       try {
-        const errorBody = (await response.clone().json()) as { code?: unknown };
+        const errorBody = (await response.json()) as { code?: unknown };
         if (typeof errorBody.code === 'string') {
           code = errorBody.code;
         }

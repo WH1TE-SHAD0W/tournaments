@@ -159,6 +159,32 @@ export const envSchema = z.object({
 
 export type ServerEnv = z.infer<typeof envSchema>;
 
+const R2_NAMES = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'] as const;
+
+/**
+ * ADM-017 item 2: the private Cloudflare R2 bucket of uploaded files; all four or none (then R2 is off). Like
+ * `signUpRateLimitSchema`, not part of `envSchema` until the Compose files pass the variables on (#1130); the server
+ * checks it at start-up with `parseR2Env`. A partial set would fail only at the first upload, so it stops the start
+ * and names the missing variables, never a value.
+ */
+export const r2EnvSchema = z
+  .object({
+    R2_ACCOUNT_ID: optionalSetting(z.string().trim().regex(/^[0-9a-f]{32}$/)),
+    R2_ACCESS_KEY_ID: optionalSetting(z.string().trim().min(1)),
+    R2_SECRET_ACCESS_KEY: optionalSetting(z.string().trim().min(1)),
+    R2_BUCKET: optionalSetting(z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)),
+  })
+  .superRefine((env, ctx) => {
+    const set = R2_NAMES.filter((name) => env[name] !== undefined);
+    if (set.length > 0 && set.length < R2_NAMES.length) {
+      for (const name of R2_NAMES) {
+        if (env[name] === undefined) ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
+      }
+    }
+  });
+
+export type R2Env = z.infer<typeof r2EnvSchema>;
+
 export interface EnvValidationIssue {
   variable: string;
   code: string;
@@ -196,6 +222,22 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): ServerEnv {
     }
   }
 
+  throw new EnvValidationError(issues);
+}
+
+/** ADM-017 item 2: the R2 settings, or EnvValidationError naming the variables (never a value). */
+export function parseR2Env(rawEnv: NodeJS.ProcessEnv = process.env): R2Env {
+  const result = r2EnvSchema.safeParse(rawEnv);
+  if (result.success) return result.data;
+  const seen = new Set<string>();
+  const issues: EnvValidationIssue[] = [];
+  for (const issue of result.error.issues) {
+    const variable = issue.path.length > 0 ? String(issue.path[0]) : 'ENVIRONMENT';
+    if (!seen.has(variable)) {
+      seen.add(variable);
+      issues.push({ variable, code: issue.code });
+    }
+  }
   throw new EnvValidationError(issues);
 }
 
