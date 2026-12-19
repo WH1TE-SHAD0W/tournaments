@@ -37,7 +37,7 @@ and manage every tournament.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
-- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers and registration settings wait for their issues; item 2 (start and complete, each with its confirmation) by #243 (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`, `lifecycle-model.ts`, `SetupConfirmDialog.tsx`; server unchanged: `apps/server/src/modules/tournament/routes.ts` `/start` and `/complete`); item 1 for the registration settings (cap, waitlist, approval mode, contact fields): #245 (`RegistrationSettingsPanel.tsx`); item 1 for the TV timeout icon (`tvTimeoutIcon`) by #1076 (`TvSettingsPanel.tsx`, `resolveTvTimeoutIcon`); item 2's start warning at the minimum of 2 tables by #1219 (`lifecycle-model.ts`, `LifecyclePanel.tsx`, `MIN_TABLES` from `tables-model.ts`)
+- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers and registration settings wait for their issues; item 2 (start and complete, each with its confirmation) by #243 (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`, `lifecycle-model.ts`, `SetupConfirmDialog.tsx`; server unchanged: `apps/server/src/modules/tournament/routes.ts` `/start` and `/complete`); item 1 for the registration settings (cap, waitlist, approval mode, contact fields): #245 (`RegistrationSettingsPanel.tsx`); item 1 for the TV timeout icon (`tvTimeoutIcon`) by #1076 (`TvSettingsPanel.tsx`, `resolveTvTimeoutIcon`); item 2's start warning at the minimum of 2 tables by #1219 (`lifecycle-model.ts`, `LifecyclePanel.tsx`, `MIN_TABLES` from `tables-model.ts`); item 5 (the match format panel's spacing and centred save) waits for #1279
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
@@ -51,6 +51,10 @@ and manage every tournament.
      co-organisers; helpers share that login) and has a generated ID, never a readable slug, which
      its public URLs use (`/t/<id>/…`, DSH-001).
   4. The generated ID is 10 random characters from lowercase letters and digits (`a`–`z`, `0`–`9`).
+  5. The match format panel on the setup screen (**FORMÁT ZÁPASU · POČET SETOV**, DIV-010 item 1): its
+     text lines under the heading stand 10 px further from the heading than the console's usual gap
+     under a panel heading, as on the Tables panel, and its save button (**Uložiť formát zápasov**) is
+     centred horizontally in the panel, on the 1920×1080 and 390×844 viewports.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
@@ -59,6 +63,7 @@ and manage every tournament.
   (settled by default, 2026-12-18). 2026-12-18: the TV timeout icon of item 1 delivered by #1076.
   2026-12-19: owner request 19 Dec 2026 (#1214): the start warning of item 2 counts against the minimum of 2 tables (TAB-001 item 1), not 4 (settled by default, 2026-12-19).
   2026-12-19: item 2's start warning at 2 tables delivered by #1219.
+  2026-12-19: item 5 added on the owner's request on #1279 (annotated screenshot, 2026-12-19): 10 px more space under the match format panel's heading and a centred save button; waits for #1279.
 
 ### ADM-003 Players list
 - **Status:** accepted

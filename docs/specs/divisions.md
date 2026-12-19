@@ -169,15 +169,60 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-17: owner: a withdrawn player keeps a qualifying place if the standings still give it to him (#292).
 
 ### DIV-010 Match format per stage and round
-- **Status:** implemented
-- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`); item 2 also in the division's rules pop-up by #1116
+- **Status:** accepted
+- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`); item 2 also in the division's rules pop-up by #1116; items 1, 2, 4 and 5 as changed on 2026-12-19 wait for #1279
 - **Acceptance:**
   1. In the tournament setup the admin sets best of 3, 5 or 7 for the group stage and for each playoff
-     round; the default is best of 3.
-  2. A division can override any of these.
+     row (item 4); the default is best of 3. The setting is a table: one row per stage, columns
+     **Najlepší z 3**, **Najlepší z 5** and **Najlepší z 7**, one checkpoint per cell, exactly one selected per
+     row, styled like the console's buttons with the selected one highlighted. The rows, in order: **Skupinová fáza**,
+     **Predkolo**, **1/32 a 1/64 finále**, **Osemfinále a šestnásťfinále**, **Semifinále a
+     štvrťfinále**, **Finále a zápas o 3. miesto**. The line under the panel says the rows count from the
+     final.
+  2. A division can override any of these, in the division's rules pop-up and in the setup screen's
+     division format panel; both use the same table with a fourth column **Ako turnaj** ("use the
+     tournament value"). A row shows the division's own value (item 5's division steps, old values
+     included); **Ako turnaj** is selected when the division has none for that row.
   3. Each match stores its best-of when it is created; a later settings change does not alter a
      match already started.
+  4. The playoff rows count from the final, for every bracket size. A main-bracket or third-place
+     match's distance from the final is the bracket's number of rounds minus its round (RUL-011; the
+     third-place match has the final's round): distance 0 is
+     **Finále a zápas o 3. miesto** (the final and the third-place match share it), 1 and 2 are
+     **Semifinále a štvrťfinále**, 3 and 4 **Osemfinále a šestnásťfinále**, 5 and 6 **1/32 a 1/64
+     finále**. The preliminary round of a play-in bracket is **Predkolo**, whatever the bracket's size.
+     In a smaller bracket the outer rows do not occur (a 16-player bracket uses only the three rows
+     nearest the final: **Osemfinále a šestnásťfinále** (its first round), **Semifinále a
+     štvrťfinále** and **Finále a zápas o 3. miesto**).
+  5. A match's best-of is, in order: the division's value for its row, the division's playoff-wide
+     value, the tournament's value for its row, the tournament's playoff-wide value, then best of 3.
+     The playoff-wide values are read only from settings saved before; no screen sets them.
+- **Default:** (item 4, storage) the row keys replace the per-round keys in the JSON of
+  `tournaments.settings` (`matchFormats.playoffRows`) and `divisions.best_of_overrides`
+  (`playoffRows`): `preliminary`, `final`, `semiFinal`, `roundOf16`, `roundOf64`; `group` stays. No SQL
+  migration: both columns are JSON text. (settled by default, 2026-12-19, #1279)
+- **Default:** (item 4, old values) a per-round value saved before this change (`playoffRounds`, rounds
+  numbered from the bracket's first round, 0 the preliminary round) is read under its row, counted as in
+  a bracket of 7 rounds (128 places, the largest DIV-010 offers: old round 7 is the final, 6 and 5
+  Semifinále a štvrťfinále, and so on; old round 0 is Predkolo), the same on the screens and on the
+  server: the screens do not know a bracket's size, and the screens show what the server will use. With
+  no event held yet, a value saved before may land on another row than the round it meant in a small
+  bracket (old round 4, the final of a 16-player bracket, reads as Osemfinále a šestnásťfinále), so the
+  admin checks the panel once. A row's own value wins over old ones; if two old rounds of one row differ, the one nearer the
+  final wins. Saving a row writes its row key and removes the old keys read under it.
+  (settled by default, 2026-12-19, #1279)
+- **Default:** (item 1, phone) on the 390×844 phone the table keeps its three (or, in the pop-up, four)
+  checkpoint columns and the row labels wrap; if a row does not fit, its label goes above its
+  checkpoints. (settled by default, 2026-12-19, #1279)
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default.
+  2026-12-19: owner request on #1279 (annotated screenshot): items 1 and 2 changed from one dropdown per
+  round to the table of checkpoints, the playoff rounds joined in pairs and named from the final.
+  Item 4 added from the owner's answer on #1279, 2026-12-19: the rows count from the final for every
+  bracket size (this changes the meaning of a round key, which counted from the first round). Item 2's
+  pop-up uses the same table with an **Ako turnaj** column, the owner's answer on #1279, 2026-12-19.
+  Item 5 states the order the server already used. Item 3 unchanged: matches already created keep
+  their best-of. Storage, old values and phone layout settled by default, 2026-12-19, #1279. Back to
+  `accepted` until #1279 is built.
 
 ### DIV-011 Seeds picked when a division starts
 - **Status:** implemented
