@@ -1,5 +1,5 @@
 import type { Db } from '../../lib/db.js';
-import { resolveRankingCriteria, type RankingCriterion } from '@tournaments/rules';
+import { isBestOf, resolveRankingCriteria, withRowValues, type BestOf, type FormatRow, type RankingCriterion } from '@tournaments/rules';
 import { tournaments } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../../lib/current-tournament.js';
@@ -109,10 +109,11 @@ export function mergeSettingsPatch(existing: Record<string, unknown>, change: Re
   if (change.matchFormats !== undefined && typeof change.matchFormats === 'object' && change.matchFormats !== null) {
     const stored = (existing.matchFormats ?? {}) as Record<string, unknown>;
     const patch = change.matchFormats as Record<string, unknown>;
-    // The playoff rounds merge round by round: a change of the final keeps a stored semi-final.
-    const storedRounds = (stored.playoffRounds ?? {}) as Record<string, unknown>;
-    const patchRounds = (patch.playoffRounds ?? {}) as Record<string, unknown>;
-    merged.matchFormats = { group: 3, ...stored, ...patch, playoffRounds: { ...storedRounds, ...patchRounds } };
+    // DIV-010: the rows merge row by row (a change of the final keeps a stored semi-final), and a saved row removes
+    // the old per-round keys read under it (DIV-010 Default, old values).
+    const rows = (patch.playoffRows ?? {}) as Partial<Record<FormatRow, BestOf>>;
+    const next = withRowValues(stored, { ...rows, ...(isBestOf(patch.group) ? { group: patch.group } : {}) });
+    merged.matchFormats = { group: 3, ...next };
   }
   return merged;
 }

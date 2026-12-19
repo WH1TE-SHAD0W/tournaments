@@ -2,7 +2,16 @@ import { z } from 'zod';
 
 export const bestOfOverridesSchema = z.object({
   group: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
+  /** DIV-010 item 4: the playoff rows, counted from the final. */
+  playoffRows: z
+    .object({ preliminary: z.union([z.literal(3), z.literal(5), z.literal(7)]), roundOf64: z.union([z.literal(3), z.literal(5), z.literal(7)]), roundOf16: z.union([z.literal(3), z.literal(5), z.literal(7)]), semiFinal: z.union([z.literal(3), z.literal(5), z.literal(7)]), final: z.union([z.literal(3), z.literal(5), z.literal(7)]) })
+    .partial()
+    .strict()
+    .optional(),
+  /** Per-round values saved before the rows (DIV-010 Default, old values): kept as read, never written by the screens. */
   playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional(),
+  /** A playoff-wide value saved before (DIV-010 item 5): read only. */
+  playoff: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
 });
 
 export const bestOfOverridesField = z.union([

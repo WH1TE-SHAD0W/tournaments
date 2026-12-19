@@ -434,27 +434,29 @@
     "format": {
       "eyebrow": "FORMÁT ZÁPASU · POČET SETOV",
       "title": "Počet setov v zápasoch",
-      "group": "Skupinová fáza",
-      "round": "{{round}}. kolo",
-      "option": {
-        "3": "Najlepší z 3 · na 2 víťazné sety",
-        "5": "Najlepší z 5 · na 3 víťazné sety",
-        "7": "Najlepší zo 7 · na 4 víťazné sety"
+      "stage": "Fáza",
+      "row": {
+        "group": "Skupinová fáza",
+        "preliminary": "Predkolo",
+        "roundOf64": "1/32 a 1/64 finále",
+        "roundOf16": "Osemfinále a šestnásťfinále",
+        "semiFinal": "Semifinále a štvrťfinále",
+        "final": "Finále a zápas o 3. miesto"
       },
+      "asTournament": "Ako turnaj",
       "short": {
         "3": "Najlepší z 3",
         "5": "Najlepší z 5",
         "7": "Najlepší zo 7"
       },
       "effectNote": "Zmena platí pre zápasy, ktoré ešte nevznikli. Skupinové zápasy kategórie vznikajú, keď sa začne jej skupinová fáza. Zápasy, ktoré už vznikli, si zachovajú pôvodný počet setov.",
-      "roundsNote": "Kolá sa počítajú od prvého kola pavúka: posledné kolo je finále a zápas o 3. miesto hrá v kole finále. Predkolo (0) existuje len pri pavúku s predkolom a hrá sa pred prvým kolom; pri ostatných pavúkoch sa nepoužije.",
+      "roundsNote": "Kolá pavúka sa počítajú od finále, pri každej veľkosti pavúka: riadok Finále a zápas o 3. miesto platí pre finále aj zápas o 3. miesto a každý riadok nad ním pre dve kolá pred tým. Menší pavúk horné riadky nepoužije (pavúk so 16 hráčmi používa len tri riadky najbližšie k finále). Predkolo platí len pre pavúk s predkolom.",
       "save": "Uložiť formát zápasov",
       "saving": "Ukladá sa…",
       "saved": "Formát zápasov je uložený. Platí pre zápasy, ktoré ešte nevznikli.",
       "unchanged": "Formát zápasov sa nezmenil.",
       "stale": "Údaje medzitým zmenil iný správca. Formát sa neuložil. Skontrolujte ho a uložte znova.",
-      "unknown": "Spojenie zlyhalo a nevieme, či sa formát uložil. Skontrolujte ho a uložte znova.",
-      "preliminary": "Predkolo"
+      "unknown": "Spojenie zlyhalo a nevieme, či sa formát uložil. Skontrolujte ho a uložte znova."
     },
     "division": {
       "eyebrow": "FORMÁT PODĽA KATEGÓRIE",

@@ -476,7 +476,9 @@ export async function confirmBracket(
     const idOf = new Map(plan.map((m) => [m.key, randomUUID()]));
     const linked = (key: string | null) => (key === null ? null : idOf.get(key) ?? null);
     const bestOf = new Map<number, number>();
-    for (const round of new Set(plan.map((m) => m.round))) bestOf.set(round, await resolveMatchBestOf(t, divisionId, 'playoff', round));
+    // DIV-010 item 4: rows count from the final, so each round is placed by the bracket's number of main rounds.
+    const mainRounds = Math.max(0, ...plan.map((m) => m.round));
+    for (const round of new Set(plan.map((m) => m.round))) bestOf.set(round, await resolveMatchBestOf(t, divisionId, 'playoff', round, mainRounds));
     await t.insert(matches).values(
       plan.map((m) => ({
         id: idOf.get(m.key)!, divisionId, groupId: null, stage: 'playoff' as const, round: m.round,

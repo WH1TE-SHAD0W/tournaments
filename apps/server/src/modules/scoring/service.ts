@@ -9,63 +9,39 @@ import { players } from '../registration/schema.js';
 import { tables } from '../tables/schema.js';
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { sortTablesByLabel } from '@tournaments/rules';
+import { DEFAULT_BEST_OF, playoffRowOf, readFormatRecord, resolveRowBestOf, sortTablesByLabel, type FormatRow } from '@tournaments/rules';
 
 /**
- * Resolves the best-of match format for a given division, stage, and round,
- * taking into account tournament setup matchFormats and division bestOfOverrides (DIV-010).
+ * DIV-010 items 4 and 5: the best-of of a new match of this division, stage and round. A playoff round is placed in its
+ * row by its distance from the final, so the bracket's number of main rounds is needed (`mainRounds`; without it, the
+ * highest round of the division's playoff matches, at least `round`). Group matches use the `group` row.
  */
 export async function resolveMatchBestOf(
   db: Db,
   divisionId: string,
   stage: 'group' | 'playoff',
-  round: number
+  round: number,
+  mainRounds?: number,
 ): Promise<number> {
   const [div] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
   if (!div) {
-    return 3;
+    return DEFAULT_BEST_OF;
   }
   const [tourn] = await db.select().from(tournaments).where(eq(tournaments.id, div.tournamentId)).limit(1);
-
-  let bestOf = 3;
-
-  try {
-    const tourSettings = tourn?.settings ? JSON.parse(tourn.settings) : {};
-    const matchFormats = tourSettings.matchFormats || {};
-
-    if (stage === 'group') {
-      if (typeof matchFormats.group === 'number') {
-        bestOf = matchFormats.group;
-      }
-    } else if (stage === 'playoff') {
-      const playoffRounds = matchFormats.playoffRounds || {};
-      const roundKey = String(round);
-      if (playoffRounds[roundKey] !== undefined && typeof playoffRounds[roundKey] === 'number') {
-        bestOf = playoffRounds[roundKey];
-      } else if (typeof matchFormats.playoff === 'number') {
-        bestOf = matchFormats.playoff;
-      }
+  const matchFormats = readFormatRecord(tourn?.settings ?? null).matchFormats;
+  let row: FormatRow = 'group';
+  if (stage === 'playoff') {
+    let rounds = mainRounds;
+    if (rounds === undefined) {
+      const [top] = await db
+        .select({ round: sql<number | null>`max(${matches.round})` })
+        .from(matches)
+        .where(and(eq(matches.divisionId, divisionId), eq(matches.stage, 'playoff')));
+      rounds = Math.max(round, Number(top?.round ?? 0));
     }
-
-    const divOverrides = div.bestOfOverrides ? JSON.parse(div.bestOfOverrides) : {};
-    if (stage === 'group') {
-      if (typeof divOverrides.group === 'number') {
-        bestOf = divOverrides.group;
-      }
-    } else if (stage === 'playoff') {
-      const divPlayoffRounds = divOverrides.playoffRounds || {};
-      const roundKey = String(round);
-      if (divPlayoffRounds[roundKey] !== undefined && typeof divPlayoffRounds[roundKey] === 'number') {
-        bestOf = divPlayoffRounds[roundKey];
-      } else if (typeof divOverrides.playoff === 'number') {
-        bestOf = divOverrides.playoff;
-      }
-    }
-  } catch {
-    // fallback to default 3 on parse error
+    row = playoffRowOf(round, rounds);
   }
-
-  return bestOf;
+  return resolveRowBestOf(matchFormats, div.bestOfOverrides, row);
 }
 
 /**

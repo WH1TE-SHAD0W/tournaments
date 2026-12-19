@@ -3,6 +3,21 @@
  * share one set of rules. The limits mirror the server (`updateTournamentSchema`); the server stays the check.
  */
 
+import {
+  DEFAULT_BEST_OF,
+  FORMAT_ROWS,
+  PLAYOFF_ROWS,
+  isBestOf,
+  readFormatRecord,
+  resolveRowBestOf,
+  sourceRowValue,
+  storedRowValue,
+  withRowValues,
+  type BestOf,
+  type FormatRow,
+  type PlayoffRow,
+} from '@tournaments/rules';
+
 /** The three values the form saves. The date is the calendar day as YYYY-MM-DD (the stored form). */
 export interface SetupDetails {
   name: string;
@@ -101,84 +116,52 @@ export function generateRefereePin(): string {
 }
 
 /**
- * DIV-010 items 1 and 2: the best-of (sets) for the group stage and for each playoff round. Pure functions; the
- * effective values mirror the server's `resolveMatchBestOf` (scoring/service.ts), so the screen shows what the server
- * will use for a match created now.
+ * DIV-010: the best-of (sets) for the group stage and for each playoff row of the match format table, the playoff rows
+ * counted from the final (item 4). Pure functions over the rules package's `matchFormat`, which the server's
+ * `resolveMatchBestOf` uses too, so the screen shows what the server will use for a match created now.
  */
-export const BEST_OF_VALUES = [3, 5, 7] as const;
-export type BestOf = (typeof BEST_OF_VALUES)[number];
-/** The best-of of a stage or round nobody has set (DIV-010 AC1). */
-export const DEFAULT_BEST_OF: BestOf = 3;
-/**
- * The playoff rounds the screen offers, numbered from the first round of the bracket (rules `bracket.ts`). A division of
- * 100 players has at most 100 qualifiers, so its bracket has at most 128 places: 7 rounds.
- */
-export const PLAYOFF_ROUND_COUNT = 7;
+export { BEST_OF_VALUES, DEFAULT_BEST_OF, isBestOf, type BestOf, type PlayoffRow } from '@tournaments/rules';
 
-/** A key of a format: the group stage, the preliminary round (round 0, only a bracket with a play-in), or a playoff round. */
-export type FormatKey = 'group' | number;
-/** Every key the screens show, in order: the group stage, the preliminary round (0), then playoff rounds 1 to 7. */
-export const FORMAT_KEYS: readonly FormatKey[] = [
-  'group',
-  0,
-  ...Array.from({ length: PLAYOFF_ROUND_COUNT }, (_, index) => index + 1),
-];
-/** The playoff keys (round 0 included): the stage-wide keys that a division's `playoff` value also covers. */
-export const PLAYOFF_KEYS: readonly FormatKey[] = FORMAT_KEYS.filter((key) => key !== 'group');
+/** A key of the table: the group stage or a playoff row (`PLAYOFF_ROWS`). */
+export type FormatKey = FormatRow;
+/** Every row the screens show, in order: the group stage, Predkolo, then the playoff rows inward to the final. */
+export const FORMAT_KEYS: readonly FormatKey[] = FORMAT_ROWS;
+/** The playoff rows: the keys that a division's playoff-wide value saved before also covers. */
+export const PLAYOFF_KEYS: readonly FormatKey[] = PLAYOFF_ROWS;
 
-/** A division's value for one key: its own best-of, or `null` for "as the tournament". */
+/** A division's value for one row: its own best-of, or `null` for "as the tournament" (Ako turnaj). */
 export type FormatChoice = BestOf | null;
-
-export function isBestOf(value: unknown): value is BestOf {
-  return value === 3 || value === 5 || value === 7;
-}
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-function bestOfAt(record: Record<string, unknown>, key: string): BestOf | undefined {
-  const value = record[key];
-  return isBestOf(value) ? value : undefined;
+/** The tournament's settings' `matchFormats`. */
+function matchFormatsOf(settings: unknown): unknown {
+  return readFormatRecord(settings).matchFormats;
 }
 
-/** The stored best-of of a key in the tournament's settings, or `undefined` when it is not set. */
-function tournamentStored(settings: unknown, key: FormatKey): BestOf | undefined {
-  const formats = asRecord(asRecord(settings).matchFormats);
-  if (key === 'group') return bestOfAt(formats, 'group');
-  return bestOfAt(asRecord(formats.playoffRounds), String(key)) ?? bestOfAt(formats, 'playoff');
-}
-
-/** The tournament's effective value for every key (what a division without an override gets). */
+/** The tournament's effective value for every row (what a division without an override gets). */
 export function tournamentFormat(settings: unknown): Record<FormatKey, BestOf> {
+  const formats = matchFormatsOf(settings);
   const result = {} as Record<FormatKey, BestOf>;
-  for (const key of FORMAT_KEYS) result[key] = tournamentStored(settings, key) ?? DEFAULT_BEST_OF;
-  return result;
-}
-
-/** The division's own value for every key, or `null` where it follows the tournament. */
-export function divisionOwnFormat(overrides: unknown): Record<FormatKey, FormatChoice> {
-  const record = asRecord(overrides);
-  const rounds = asRecord(record.playoffRounds);
-  const result = {} as Record<FormatKey, FormatChoice>;
-  for (const key of FORMAT_KEYS) {
-    result[key] = key === 'group' ? bestOfAt(record, 'group') ?? null : bestOfAt(rounds, String(key)) ?? null;
-  }
+  for (const key of FORMAT_KEYS) result[key] = sourceRowValue(formats, key) ?? DEFAULT_BEST_OF;
   return result;
 }
 
 /**
- * The best-of a match of this key gets when it is created (the server's `resolveMatchBestOf`): the division's own value,
- * then the division's stage-wide value for playoffs, then the tournament's value, then the default.
+ * The division's own value for every row (DIV-010 item 2: its row, old values and its playoff-wide value saved before
+ * included), or `null` where it follows the tournament (Ako turnaj).
  */
+export function divisionOwnFormat(overrides: unknown): Record<FormatKey, FormatChoice> {
+  const result = {} as Record<FormatKey, FormatChoice>;
+  for (const key of FORMAT_KEYS) result[key] = sourceRowValue(overrides, key) ?? null;
+  return result;
+}
+
+/** The best-of a match of this row gets when it is created (DIV-010 item 5, the server's `resolveMatchBestOf`). */
 export function effectiveFormat(settings: unknown, overrides: unknown, key: FormatKey): BestOf {
-  const own = divisionOwnFormat(overrides)[key];
-  if (own !== null) return own;
-  if (key !== 'group') {
-    const stageWide = bestOfAt(asRecord(overrides), 'playoff');
-    if (stageWide !== undefined) return stageWide;
-  }
-  return tournamentFormat(settings)[key];
+  return resolveRowBestOf(matchFormatsOf(settings), overrides, key);
 }
 
 /**
@@ -190,47 +173,46 @@ export function changedFormatKeys<V>(saved: Record<FormatKey, V>, draft: Partial
 }
 
 /**
- * The tournament settings change (PATCH `settings`) for the changed keys. The server merges playoff rounds one by one,
- * so a round not named here keeps its value. A tournament value cannot be unset, so "as default" is the value 3.
+ * The tournament settings change (PATCH `settings`) for the changed rows. The server merges the rows one by one, so a
+ * row not named here keeps its value, and removes the old per-round keys of a saved row. A tournament value cannot be
+ * unset, so "as default" is the value 3.
  */
 export function tournamentFormatPatch(
   saved: Record<FormatKey, BestOf>,
   draft: Partial<Record<FormatKey, BestOf>>,
-): { matchFormats: { group?: BestOf; playoffRounds?: Record<string, BestOf> } } | null {
+): { matchFormats: { group?: BestOf; playoffRows?: Partial<Record<PlayoffRow, BestOf>> } } | null {
   const keys = changedFormatKeys(saved, draft);
   if (keys.length === 0) return null;
-  const matchFormats: { group?: BestOf; playoffRounds?: Record<string, BestOf> } = {};
+  const matchFormats: { group?: BestOf; playoffRows?: Partial<Record<PlayoffRow, BestOf>> } = {};
   for (const key of keys) {
     const value = draft[key] as BestOf;
     if (key === 'group') matchFormats.group = value;
-    else matchFormats.playoffRounds = { ...matchFormats.playoffRounds, [String(key)]: value };
+    else matchFormats.playoffRows = { ...matchFormats.playoffRows, [key]: value };
   }
   return { matchFormats };
 }
 
 /**
- * A division's overrides with the changed keys applied: a value sets the key, `null` removes it ("as the tournament").
- * Every other key of the stored overrides is kept as it is, so saving one key never removes another.
+ * A division's overrides with the changed rows applied: a value sets the row, `null` removes it ("as the tournament");
+ * either way the old per-round keys read under that row go. A row set to "as the tournament" while the division has a
+ * playoff-wide value saved before would still follow that value, so the playoff-wide value is spread onto the other
+ * playoff rows the division follows it on, and removed.
  */
 export function applyDivisionFormat(
   current: unknown,
   changes: Partial<Record<FormatKey, FormatChoice>>,
 ): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...asRecord(current) };
-  const rounds: Record<string, unknown> = { ...asRecord(next.playoffRounds) };
-  for (const key of FORMAT_KEYS) {
-    if (!(key in changes)) continue;
-    const value = changes[key];
-    if (key === 'group') {
-      if (value === null || value === undefined) delete next.group;
-      else next.group = value;
-    } else if (value === null || value === undefined) {
-      delete rounds[String(key)];
-    } else {
-      rounds[String(key)] = value;
-    }
+  const record = readFormatRecord(current);
+  const wide = record.playoff;
+  const unsetsPlayoffRow = PLAYOFF_ROWS.some((row) => row in changes && changes[row] === null);
+  const all: Partial<Record<FormatKey, FormatChoice>> = {};
+  let base: Record<string, unknown> = record;
+  if (isBestOf(wide) && unsetsPlayoffRow) {
+    // Keep what the division played on every other playoff row, then drop the playoff-wide value.
+    for (const row of PLAYOFF_ROWS) all[row] = storedRowValue(record, row) ?? wide;
+    base = { ...asRecord(record) };
+    delete base.playoff;
   }
-  if (Object.keys(rounds).length > 0) next.playoffRounds = rounds;
-  else delete next.playoffRounds;
-  return next;
+  return withRowValues(base, { ...all, ...changes });
 }
+
