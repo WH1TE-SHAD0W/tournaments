@@ -16,6 +16,7 @@ import { matches, games } from '../../scoring/schema.js';
 import { liveMatchStates } from '../../scoring/live-schema.js';
 import { emit } from '../../../lib/events.js';
 import { readTablesSnapshot as getTablesSnapshot } from '../tables-snapshot.js';
+import { tablesService } from '../../tables/service.js';
 import type { PublicTableSnapshot } from '../snapshot-schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
@@ -85,7 +86,8 @@ describe('PLT-002 AC1, AC2 / DSH-002 AC1: GET /api/public/tables', () => {
       expect(res.headers.get('cache-control')).toBe('no-store');
       const body = (await res.json()) as Body;
       expectPublicResponse(body, publicTablesSchema);
-      expect(body.tables.map((t) => t.label)).toEqual(Array.from({ length: 10 }, (_, i) => `Stôl ${i + 1}`).sort((a, b) => a.localeCompare(b, 'sk')));
+      // #1094 AC2: natural order, "Stôl 2" before "Stôl 10".
+      expect(body.tables.map((t) => t.label)).toEqual(Array.from({ length: 10 }, (_, i) => `Stôl ${i + 1}`));
       const by = new Map(body.tables.map((t) => [t.id, t]));
       const t1 = by.get('t01')!;
       expect(t1).toMatchObject({ status: 'in_play', seq: 7 });
@@ -102,6 +104,21 @@ describe('PLT-002 AC1, AC2 / DSH-002 AC1: GET /api/public/tables', () => {
       for (const secret of ['device-secret', 'token-hash-secret', 'private@example.test', '+421900111222', 'pin-hash-secret']) expect(text).not.toContain(secret);
       expect(text).not.toMatch(/"(age|sex|phone|email|lockDeviceId|lockExpiry|deviceId|version)"/);
       expect(text.match(/"refereeName"/g)).toHaveLength(1); // only the one match in play carries it
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('#1094 AC1: labels "1".."12" are listed 1, 2, … 12 on the public tables and the admin list', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'x' });
+      const shuffled = [10, 3, 1, 12, 2, 11, 7, 4, 9, 5, 8, 6];
+      await db.insert(tables).values(shuffled.map((n) => ({ id: `n${String(n).padStart(2, '0')}`, tournamentId: 'current', label: String(n) })));
+      const expected = Array.from({ length: 12 }, (_, i) => String(i + 1));
+      const body = (await (await appFor(db).request('/api/public/tables')).json()) as Body;
+      expect(body.tables.map((t) => t.label)).toEqual(expected);
+      expect((await tablesService.listTables(db, 'current')).map((t) => t.label)).toEqual(expected);
     } finally {
       await cleanup();
     }

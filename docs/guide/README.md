@@ -39,7 +39,7 @@ Pages:
 - `exports-and-diplomas.md`: module page: downloading the results and printing the diplomas.
 - `privacy.md`: module page: what the app does for privacy, deleting a player, what is not built yet.
 - `platform-operations.md`: module page: deploy and rollback, `/health`, the rehearsal tools, backups (not built yet).
-- `admin-divisions.md`: the divisions screen: create, rename, age range and sex rule, split, merge, the small-division warning.
+- `admin-divisions.md`: the divisions screen: the age timeline, create, rename, age range and sex rule, split, merge, the small-division warning.
 - `admin-division-split.md`: the suggested split of the pool: the card, the review, accepting or ignoring it (DIV-002 AC1-4).
 - `admin-division-stages.md`: moving a division through its stages: start and lock, with their confirmations (DIV-004 AC1-2).
 - `admin-tournament.md`: the setup screen: the tournament's name, venue and date (ADM-002 AC1), and the referee PIN (ADM-004).

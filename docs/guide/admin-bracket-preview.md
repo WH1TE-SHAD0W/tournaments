@@ -1,8 +1,19 @@
 # Admin: the bracket preview
 
 The bracket preview shows who goes through to the playoffs, the bracket in both modes, and lets you confirm it. Open it
-from the console section **Pavúk** (`/admin/t/<id>/bracket`). Pick the division in the filter at the top; each division has
-its own preview and its own confirmation.
+from the console section **Pavúk** (`/admin/t/<id>/bracket`). Pick the division in the filter; each division has its own
+preview and its own confirmation.
+
+## The division cards
+The section opens with a card per division (**Play-off pavúk**). Each card shows the division's stage and its play-off
+state: **Čaká na skupiny** while group matches are still to be played, **Pripravené** once the group stage is complete
+(the preview can draw the bracket; a tie or a seed draw may still wait there), **Nedá sa vygenerovať** when the groups
+are done but the qualifiers cannot make a bracket (the preview says why), **Vygenerované** once the bracket is
+confirmed, with the first-round pairings (**Zápas 1**, **Zápas 2**, …; a slot not known yet says **Zatiaľ neznámy**; if the pairings cannot be read, the card says so).
+- **Otvoriť skupiny** opens the groups board of that division (`/admin/t/<id>/groups?division=<division>`).
+- **Otvoriť pavúk** opens the preview below for that division (`?division=<division>` in the address) and scrolls to
+  it, also while the bracket is not ready: the preview says what it waits for. The bracket is drawn and confirmed only
+  in the preview, never from a card.
 
 ## How many go through
 - **Koľko hráčov postupuje** sets the division's rule. Under **POSTUPUJÚ** choose **Z každej skupiny** (the default, 2

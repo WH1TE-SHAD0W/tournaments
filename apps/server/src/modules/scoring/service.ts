@@ -9,6 +9,7 @@ import { players } from '../registration/schema.js';
 import { tables } from '../tables/schema.js';
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { sortTablesByLabel } from '@tournaments/rules';
 
 /**
  * Resolves the best-of match format for a given division, stage, and round,
@@ -407,7 +408,7 @@ async function listRefereeMatchesIn(
     }
     t.matches.push(s.match);
   }
-  const tableList = [...byTable.values()].sort((x, y) => collatorSk.compare(x.label, y.label) || collatorSk.compare(x.id, y.id));
+  const tableList = sortTablesByLabel([...byTable.values()]);
   for (const t of tableList) {
     t.matches.sort(
       (x, y) =>

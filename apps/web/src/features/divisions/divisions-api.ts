@@ -32,11 +32,19 @@ export async function fetchDivisions(): Promise<AdminDivision[]> {
   return (await res.json()) as unknown as AdminDivision[];
 }
 
-/** Lists the players with the fields that place them in a division; contact details are not kept here. */
+/** Lists the players with the fields that place them in a division and on the age timeline; contact details are not kept here. */
 export async function fetchMembership(): Promise<PlayerMembership[]> {
   const res = await api.api.admin.players.$get({ query: {} });
-  const body = (await res.json()) as unknown as { players: Array<{ id: string; divisionId: string | null; status: string }> };
-  return body.players.map((player) => ({ id: player.id, divisionId: player.divisionId, status: player.status }));
+  const body = (await res.json()) as unknown as {
+    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null }>;
+  };
+  return body.players.map((player) => ({
+    id: player.id,
+    divisionId: player.divisionId,
+    status: player.status,
+    age: player.age ?? null,
+    sex: player.sex ?? null,
+  }));
 }
 
 /**
