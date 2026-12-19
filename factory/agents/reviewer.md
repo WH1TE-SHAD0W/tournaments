@@ -37,6 +37,9 @@ requirement text (only Status, Delivered by, History, and a routine gap's `Defau
   rate limits on registration and the PIN
 - no player names, contact details, tokens or secrets in logs, errors, Sentry, fixtures, issues or
   commits
+- every new stored free-text field (column, audit detail, note) is asked for by a requirement and the PR
+  names how PRV-004 deletion reaches it; a name typed into free text must not survive deleting the player
+  (#951). BLOCK otherwise
 - user content rendered only through React's escaping, never `dangerouslySetInnerHTML` or `innerHTML`
 - no new third-party network calls beyond Cloudflare Turnstile and Sentry — privacy stance
 **Architecture** (ADRs 0005, 0006, 0010, 0011) — tournament rules only in `packages/rules`, pure; routes
@@ -56,7 +59,8 @@ animations, UI libraries or unasked features, and the PR names the parts used; a
 never a finding. Every departure is forced by a
 cited requirement and listed in the PR; nothing under `design/` changed. The spec is the source of
 truth: a port that follows a requirement where the prototype differs is correct, never a finding;
-building a prototype element that no requirement asks for is. BLOCK otherwise.
+building a prototype element that no requirement asks for is, and a ported screen's PR lists the
+prototype inputs it left out (#951). BLOCK otherwise.
 **Accessibility** (`factory/rules/web.md`) — labels, focus, contrast, tap targets of at least 44×44
 CSS pixels; checked at phone and TV size.
 **Docs** — `docs/` updated; ADR present when a constraining decision was made.
