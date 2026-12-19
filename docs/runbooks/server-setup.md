@@ -554,6 +554,7 @@ same tag (step 8.1). Do not run `init-env.sh` for a change: it never overwrites.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Step 4. `SMTP_FROM` is `noreply@<domain>`; the default `noreply@tournaments.local` is refused by mail servers. | VM |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Step 3. | VM |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | The private Cloudflare R2 bucket of uploaded diploma templates (ADM-017; created by the owner, #1130). All four or none: a partial set stops the app at start and names the missing variables. `R2_ACCOUNT_ID` is the 32-hex account id; `R2_BUCKET` the bucket name. Empty: no template uploads in production. The Compose files pass them on once #1130 adds them. | VM (optional) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | The Google Gemini key that reads uploaded diploma templates (ADM-015; created by the owner, #1130) and the model, default `gemini-2.5-flash`. Only the diploma's artwork is sent, never a player's data; the key is never logged. Empty key: no template uploads in production. The Compose files pass them on once #1130 adds them. | VM (optional) |
 
 Development and tooling variables (`BASE_URL`, `CI`, `GITHUB_*`, `GH_TOKEN`, the drizzle `DATABASE_URL`)
 are not for a VM.
