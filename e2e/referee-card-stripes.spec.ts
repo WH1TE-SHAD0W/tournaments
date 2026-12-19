@@ -213,7 +213,6 @@ async function startStack(): Promise<Stack> {
   }
 }
 
-
 async function signInAdmin(request: APIRequestContext, stack: Stack) {
   const res = await request.post(`${stack.web}/api/auth/sign-in/email`, {
     headers: { origin: stack.web },

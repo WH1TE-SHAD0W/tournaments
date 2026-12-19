@@ -518,7 +518,7 @@
   text-decoration: line-through;
 }
 
-/* A card not given is grey; a given one shows its colour (SCO-016 item 1). */
+/* The card shape (SCO-016 item 1): striped while not given (below), solid in its colour once given. */
 .ref-card-shape {
   width: 18px;
   height: 26px;
