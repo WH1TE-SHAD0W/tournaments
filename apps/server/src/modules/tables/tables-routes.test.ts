@@ -81,8 +81,8 @@ describe('TAB-001 & PLT-001: tables routes', () => {
   it('TAB-001 AC1: limit errors carry field codes, not sentences', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const { app } = await setup(db, 10);
-      expect(await call(app, 'POST', '/', { label: 'Stôl 11' })).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', field: 'tableCount' } });
+      const { app } = await setup(db, 12);
+      expect(await call(app, 'POST', '/', { label: 'Stôl 13' })).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', field: 'tableCount' } });
     } finally { await cleanup(); }
   }, 60000);
 
@@ -96,13 +96,13 @@ describe('TAB-001 & PLT-001: tables routes', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-001 AC1: adding is allowed from 2 tables up to 10 and refused at 10', async () => {
+  it('TAB-001 AC1: adding is allowed from 2 tables up to 12 and refused at 12', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const { app } = await setup(db, 2);
-      for (let k = 3; k <= 10; k++) expect((await call(app, 'POST', '/', { label: String(k) })).status).toBe(201);
-      expect(await call(app, 'POST', '/', { label: '11' })).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', field: 'tableCount' } });
-      expect(await db.select().from(tables)).toHaveLength(10);
+      for (let k = 3; k <= 12; k++) expect((await call(app, 'POST', '/', { label: String(k) })).status).toBe(201);
+      expect(await call(app, 'POST', '/', { label: '13' })).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', field: 'tableCount' } });
+      expect(await db.select().from(tables)).toHaveLength(12);
     } finally { await cleanup(); }
   }, 60000);
 

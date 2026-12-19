@@ -49,7 +49,7 @@ function fakeTables(initial: Row[], override?: Override, busy: Set<string> = new
       }
       if (method === 'GET') return json(200, rows);
       if (method === 'POST') {
-        if (rows.length >= 10) return refusal(400, 'VALIDATION_ERROR', 'tableCount');
+        if (rows.length >= 12) return refusal(400, 'VALIDATION_ERROR', 'tableCount');
         const created = row(`new-${++made}`, (body as { label: string }).label);
         rows.push(created);
         return json(201, created);
@@ -91,15 +91,15 @@ describe('TAB-001 AC1: the tables picker', () => {
     vi.unstubAllGlobals();
   });
 
-  it('TAB-001 AC1: shows square number buttons 1 to 10 in order, each with its number as text; the existing tables are selected', async () => {
+  it('TAB-001 AC1: shows square number buttons 1 to 12 in order, each with its number as text; the existing tables are selected', async () => {
     fakeTables([row('a', '3'), row('b', '1')]);
     renderPanel();
     await screen.findByText('2 stoly');
     const list = screen.getByRole('list', { name: 'Čísla stolov' });
     const buttons = Array.from(list.querySelectorAll('button'));
-    expect(buttons.map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
     expect(buttons.every((b) => b.classList.contains('admin-table-pick'))).toBe(true);
-    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true', 'false', 'false', 'false', 'false', 'false', 'false', 'false']);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true', ...Array<string>(9).fill('false')]);
     // Selected: the orange primary button; unselected: the outline button.
     expect(pick('1')).toHaveClass('admin-primary-button');
     expect(pick('2')).toHaveClass('admin-secondary-button');
@@ -181,15 +181,15 @@ describe('TAB-001 AC1: the tables picker', () => {
     expect(tip()).toBeVisible();
   });
 
-  it('TAB-001 AC1: at 10 tables the unselected buttons are off with the maximum as the reason (only the extra tables can be removed)', async () => {
-    const { seen } = fakeTables([...numbered(9), row('x', 'Hala B')]);
+  it('TAB-001 AC1: at 12 tables the unselected buttons are off with the maximum as the reason (only the extra tables can be removed)', async () => {
+    const { seen } = fakeTables([...numbered(11), row('x', 'Hala B')]);
     renderPanel();
-    await screen.findByText('10 stolov');
-    expect(pick('10')).toHaveAttribute('aria-disabled', 'true');
-    expect(document.getElementById(pick('10').getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Podujatie má najviac 10 stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.',
+    await screen.findByText('12 stolov');
+    expect(pick('12')).toHaveAttribute('aria-disabled', 'true');
+    expect(document.getElementById(pick('12').getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Podujatie má najviac 12 stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.',
     );
-    fireEvent.click(pick('10'));
+    fireEvent.click(pick('12'));
     expect(writes(seen)).toEqual([]);
   });
 
@@ -256,7 +256,7 @@ describe('TAB-001 AC1: the tables picker', () => {
     expect(pressed('3')).toBe('true');
   });
 
-  it('TAB-001 AC1 Default: a table whose label is not a number 1..10 is an extra outline button with its label that removes it, never renames it', async () => {
+  it('TAB-001 AC1 Default: a table whose label is not a number 1..12 is an extra outline button with its label that removes it, never renames it', async () => {
     const { seen } = fakeTables([row('a', '1'), row('b', 'Stôl 2'), row('c', 'Hala B')]);
     renderPanel();
     await screen.findByText('3 stoly');

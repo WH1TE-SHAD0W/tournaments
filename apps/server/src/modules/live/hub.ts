@@ -73,13 +73,13 @@ export const HUB_LIMITS = {
   maxConnections: 2000,
   /** Sockets per address. A whole venue sits behind one address: must never refuse 260 sockets. */
   maxConnectionsPerAddress: 800,
-  /** Tables one socket may follow. The TV needs all tables (up to 10). */
+  /** Tables one socket may follow. The TV needs all tables (up to 12). */
   maxSubscriptionsPerSocket: 32,
   /** Largest accepted client message in bytes (the shortest valid one is about 40). */
   maxMessageBytes: 512,
   /** Bad messages (invalid, too large, rate limited) before the socket is closed with 1008. */
   maxBadMessages: 5,
-  /** Messages per window per socket. A TV subscribing to 10 tables sends 10 at once. */
+  /** Messages per window per socket. A TV subscribing to 12 tables sends 12 at once. */
   maxMessagesPerWindow: 60,
   messageWindowMs: 10_000,
   /** Cloudflare Tunnel closes idle connections after about 100 s, so ping well inside that. */
