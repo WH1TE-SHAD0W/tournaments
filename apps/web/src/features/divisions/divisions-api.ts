@@ -57,11 +57,12 @@ export async function createDivision(id: string, input: { name: string; minAge: 
 }
 
 /**
- * DIV-001 AC2: edits a division's age range and sex rule. Only the fields in `change` are sent, so another admin's
- * change to another field is not overwritten (the server keeps no version of a division).
+ * The rules pop-up's save (#1116): DIV-001 AC2 (age range, sex rule), DIV-005 AC1 (group size or count) and DIV-010 AC2
+ * (the division's best-of overrides, as one JSON text). Only the fields in `body` are sent, so another admin's change
+ * to another field is not overwritten (the server keeps no version of a division).
  */
-export async function updateDivisionRule(id: string, change: RuleChange) {
-  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
+export async function updateDivisionRules(id: string, body: Record<string, unknown>) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: body });
   return res.json();
 }
 

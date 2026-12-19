@@ -14,7 +14,7 @@ import { StageDialog } from './StageDialog';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SplitSuggestionCard } from './SplitSuggestionCard';
-import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRule, divisionsKey, membershipKey, playersKey } from './divisions-api';
+import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
 import { planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type EditStep, type NameWords } from './timeline-edit-model';
 import { useStageMove } from './use-stage-move';
 import {
@@ -27,8 +27,8 @@ import {
   type AdminDivision,
   type DivisionMembers,
   type FormProblem,
-  type RuleChange,
 } from './divisions-model';
+import { isEmptyChange, rulesPatch, type RulesChange } from './rules-model';
 
 type OpenAction = { kind: ActionKind; divisionId: string } | null;
 type Notice = { tone: 'status' | 'error'; text: string } | null;
@@ -115,6 +115,8 @@ export function DivisionsScreen() {
 
   const [notice, setNotice] = useState<Notice>(null);
   const [open, setOpen] = useState<OpenAction>(null);
+  // A refused or lost save of the rules pop-up that keeps it open: its text is shown inside the pop-up, over the page.
+  const [ruleFailure, setRuleFailure] = useState<string | null>(null);
   // Divisions made by a split, mapped to the players query's update count at the split: until that count moves
   // (a players reload has answered) such a division shows no count and no warning.
   const [settling, setSettling] = useState<ReadonlyMap<string, number>>(new Map());
@@ -188,12 +190,31 @@ export function DivisionsScreen() {
     onError: failed,
   });
   const ruleMutation = useMutation({
-    mutationFn: (input: { id: string; change: RuleChange }) => adminRequest(queryClient, () => updateDivisionRule(input.id, input.change)),
-    onSuccess: () => succeeded(t('screen.rule.saved'), true),
+    mutationFn: async (input: { id: string; change: RulesChange; overrides: unknown }) => {
+      // DIV-010 AC2: the overrides are sent as one whole, so a best-of change reads the division again first and keeps
+      // every key this save does not change (another admin's value included). A failed read sends nothing.
+      let overrides = input.overrides;
+      if (input.change.format && Object.keys(input.change.format).length > 0) {
+        const fresh = await queryClient.fetchQuery({ queryKey: divisionsKey, queryFn: () => adminRequest(queryClient, fetchDivisions), staleTime: 0 });
+        overrides = fresh.find((division) => division.id === input.id)?.bestOfOverrides ?? overrides;
+      }
+      return adminRequest(queryClient, () => updateDivisionRules(input.id, rulesPatch(input.change, overrides)));
+    },
+    onSuccess: () => {
+      setRuleFailure(null);
+      return succeeded(t('screen.rule.saved'), true);
+    },
     onError: async (error) => {
       const { closeForm, ...failure } = ruleFailureOf(error);
-      if (closeForm) setOpen(null);
-      await showFailure(failure);
+      if (closeForm) {
+        setOpen(null);
+        setRuleFailure(null);
+        await showFailure(failure);
+        return;
+      }
+      // The pop-up stays open over the page, so the failure is shown inside it.
+      setRuleFailure(failure.key ? t(failure.key) : translateErrorCode(failure.code ?? 'INTERNAL_ERROR'));
+      if (failure.refresh) await invalidateDivisions();
     },
   });
   // Edits made on the age timeline (#1112): the requests of one edit are sent in order. A refusal or a lost answer part
@@ -339,6 +360,7 @@ export function DivisionsScreen() {
 
   function openAction(kind: ActionKind, divisionId: string, triggerId: string) {
     setNotice(null);
+    setRuleFailure(null);
     returnFocusTo.current = triggerId;
     setOpen({ kind, divisionId });
   }
@@ -505,7 +527,10 @@ export function DivisionsScreen() {
                 openKind={openKind}
                 busy={busy}
                 onOpen={(kind, triggerId) => openAction(kind, division.id, triggerId)}
-                onClose={() => setOpen(null)}
+                onClose={() => {
+                  setOpen(null);
+                  setRuleFailure(null);
+                }}
                 onRename={(name) => {
                   setNotice(null);
                   renameMutation.mutate({ id: division.id, name });
@@ -528,15 +553,17 @@ export function DivisionsScreen() {
                 }}
                 stageBusy={stage.stageBusyFor(division.id)}
                 onOpenStage={(triggerId) => stage.openStage(division.id, triggerId)}
+                ruleFailure={openKind === 'rule' ? ruleFailure : null}
                 onRule={(change) => {
                   setNotice(null);
-                  // Nothing differs from what the admin saw: no request, the form just closes.
-                  if (Object.keys(change).length === 0) {
+                  setRuleFailure(null);
+                  // Nothing differs from what is stored: no request, the pop-up just closes.
+                  if (isEmptyChange(change)) {
                     setOpen(null);
                     setNotice({ tone: 'status', text: t('screen.rule.unchanged') });
                     return;
                   }
-                  ruleMutation.mutate({ id: division.id, change });
+                  ruleMutation.mutate({ id: division.id, change, overrides: division.bestOfOverrides ?? {} });
                 }}
               />
             );
