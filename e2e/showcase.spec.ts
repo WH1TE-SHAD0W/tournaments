@@ -88,7 +88,7 @@ test('DSH-013 AC5: the closing section links to /turnaje, /navod and /admin/sign
 test('DSH-013 AC6: the pictures show synthetic names and no age or sex', async ({ page }) => {
   await page.goto('/');
   const text = (await page.locator('.showcase').textContent()) ?? '';
-  expect(text).toContain('Lucia Szabová');
+  expect(text).toContain('Lucia Sokolová');
   expect(text).not.toMatch(/\d+\s*(rokov|roky)|\bvek\b|pohlavie/i);
 });
 

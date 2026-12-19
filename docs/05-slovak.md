@@ -5,7 +5,7 @@
 
 - Every screen, message, date, number format and export is in Slovak: registration form, player page, referee app, admin console, dashboard and TV mode.
 - All text lives in i18next translation files with Slovak as the default. Slovak plural forms (1 / 2 to 4 / 5+) are handled by the library. Other languages can be added later.
-- Seed and sample data use Slovak names (for example Jozef Horváth, Mária Kováčová, Peter Novák, Lucia Szabová, Martin Tóth, Zuzana Balážová, Ján Varga, Katarína Molnárová). Public screens show full names.
+- Seed and sample data use Slovak names (for example Jozef Hruška, Mária Kováčová, Peter Novák, Lucia Sokolová, Martin Tomčík, Zuzana Bieliková, Ján Vlček, Katarína Mlynárová). Public screens show full names.
 - Diacritics must render in every font. Sort with `Intl.Collator('sk')` in the app and ICU collation in Postgres. Search ignores diacritics through the `unaccent` extension, so "Kovac" finds "Kováč".
 
 ## Glossary (to be checked by a native speaker)
