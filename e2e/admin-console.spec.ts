@@ -47,7 +47,7 @@ const SECTIONS = [
   ['divisions', 'Vekové kategórie'],
   ['players', 'Hráči'],
   ['groups', 'Náhľad skupín'],
-  ['bracket', 'Náhľad pavúka'],
+  ['bracket', 'Play-off pavúk'],
   ['control', 'Živá réžia'],
   ['issues', 'Hlásenia rozhodcov'],
   ['audit', 'Záznam zmien'],

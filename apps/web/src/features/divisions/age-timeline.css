@@ -1,0 +1,43 @@
+/* The age timeline (#1111), ported from the turnajový manažér design (index.css: .timeline-gap-pattern) with the
+   design's hex colours replaced by theme variables. A block's colour is set per block in --block-colour. */
+.age-timeline-hairline { background: color-mix(in srgb, var(--border), transparent 45%); }
+.age-timeline-bar { background: linear-gradient(to top, color-mix(in srgb, var(--primary), transparent 78%), color-mix(in srgb, var(--foreground), transparent 86%)); }
+.age-timeline-bar-hover { background: color-mix(in srgb, var(--primary), transparent 28%); }
+.age-timeline-crosshair { background: color-mix(in srgb, var(--foreground), transparent 65%); }
+.age-timeline-accent { color: var(--accent-text); }
+.age-timeline-warning-text { color: var(--warning); }
+
+.age-timeline-gap {
+  border-color: color-mix(in srgb, var(--warning), transparent 50%);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--warning), transparent 92%),
+    color-mix(in srgb, var(--warning), transparent 92%) 5px,
+    color-mix(in srgb, var(--warning), transparent 98.5%) 5px,
+    color-mix(in srgb, var(--warning), transparent 98.5%) 10px
+  );
+}
+.age-timeline-gap-text { color: var(--warning); }
+
+.age-timeline-block {
+  min-height: 44px;
+  border-color: color-mix(in srgb, var(--block-colour), transparent 52%);
+  background: color-mix(in srgb, var(--block-colour), transparent 86%);
+  transition: background-color 100ms, border-color 100ms;
+}
+.age-timeline-block:hover,
+.age-timeline-block:focus-visible {
+  z-index: 20;
+  border-color: color-mix(in srgb, var(--block-colour), transparent 8%);
+  background: color-mix(in srgb, var(--block-colour), transparent 76%);
+}
+.age-timeline-block:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* DIV-003: a started division is locked in place; drawn with a dashed edge and a lock. */
+.age-timeline-block-locked { border-style: dashed; }
+.age-timeline-colour-text { color: var(--block-colour); }
+.age-timeline-share-track { background: color-mix(in srgb, var(--background), transparent 65%); }
+.age-timeline-share { background: var(--block-colour); }
+
+@media (prefers-reduced-motion: reduce) {
+  .age-timeline-block { transition: none; }
+}

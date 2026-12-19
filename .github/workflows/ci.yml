@@ -34,7 +34,9 @@ jobs:
 
       - name: No tracked .env files check
         run: |
-          TRACKED_ENVS=$(git ls-files | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.example$' || true)
+          # core.quotePath=false: a non-ASCII path is printed raw, not "quoted", so the
+          # .env.example exclusion below still matches its end.
+          TRACKED_ENVS=$(git -c core.quotePath=false ls-files | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.example$' || true)
           if [ -n "$TRACKED_ENVS" ]; then
             echo "Error: Found tracked .env file(s) other than .env.example:"
             echo "$TRACKED_ENVS"
@@ -182,7 +184,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Browsers
-        run: pnpm dlx playwright install webkit --with-deps
+        run: pnpm exec playwright install webkit --with-deps
 
       - name: Run Playwright WebKit E2E
         run: pnpm e2e --shard=${{ matrix.shard }}/3

@@ -336,6 +336,12 @@ Moved while filing the issues (14 Dec): dealing matches into the table queues (R
 
 Added on 18 Dec (owner's decision): the multi-tournament organiser platform, epic [#1018](https://github.com/WH1TE-SHAD0W/tournaments/issues/1018) (ADM-001, ADM-002, ADM-009–ADM-013, DSH-001, DSH-008–DSH-010, REG-001, REG-003, SCO-001, LIV-002, LIV-004, PRV-001, PLT-004). The spec is in wave 3; the migration, sign-up and server scoping in **wave 4**; the referee PIN, the public `/t/<id>` site, the start page and the console's tournament list in **wave 5**; the end-to-end check in **wave 6**. Its one migration must merge well before the freeze.
 
+Added on 18 Dec (owner's decision, priority high): the age-timeline division editor and the turnajový manažér port, epic [#1107](https://github.com/WH1TE-SHAD0W/tournaments/issues/1107) (DIV-001, DIV-002, DIV-011, RUL-006; spec PR #1106). It supersedes [#1104](https://github.com/WH1TE-SHAD0W/tournaments/issues/1104) (closed). The seeded group draw for the picked players, [#1108](https://github.com/WH1TE-SHAD0W/tournaments/issues/1108), is in **wave 3** and waits for the spec PR; every other task is in **wave 4**:
+- [#1109](https://github.com/WH1TE-SHAD0W/tournaments/issues/1109) start a division with picked seeds (after #1108), [#1110](https://github.com/WH1TE-SHAD0W/tournaments/issues/1110) suggestion for players who fit two divisions.
+- [#1111](https://github.com/WH1TE-SHAD0W/tournaments/issues/1111) age timeline on the Kategórie screen, then [#1112](https://github.com/WH1TE-SHAD0W/tournaments/issues/1112) editing on it and [#1115](https://github.com/WH1TE-SHAD0W/tournaments/issues/1115) the division card additions (both after #1111).
+- [#1113](https://github.com/WH1TE-SHAD0W/tournaments/issues/1113) start preview with the group plan and the seed picker (after #1109); [#1114](https://github.com/WH1TE-SHAD0W/tournaments/issues/1114) free boundary mode with the overlap warning (after #1110 and #1112).
+- [#1116](https://github.com/WH1TE-SHAD0W/tournaments/issues/1116) rules pop-up for match formats, [#1117](https://github.com/WH1TE-SHAD0W/tournaments/issues/1117) players screen in the AI Studio style, [#1118](https://github.com/WH1TE-SHAD0W/tournaments/issues/1118) bracket section with division cards and links.
+
 ## Epics
 Each epic lists its tasks; each task cites the requirement IDs it implements and links what blocks it.
 
@@ -379,6 +385,7 @@ Each epic lists its tasks; each task cites the requirement IDs it implements and
 | [#37](https://github.com/WH1TE-SHAD0W/tournaments/issues/37) Load test: 250 viewers and 10 referees | 6 | 3 | LIV |
 | [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) Factory automation | 1, — | 13 | FAC |
 | [#1018](https://github.com/WH1TE-SHAD0W/tournaments/issues/1018) Multi-tournament organiser platform | 3, 4, 5, 6 | 13 | ADM, DSH, LIV, PLT, PRV, REG, SCO |
+| [#1107](https://github.com/WH1TE-SHAD0W/tournaments/issues/1107) Age-timeline division editor and the turnajový manažér port | 3, 4 | 11 | DIV, RUL |
 
 ## Dependency graph
 Built from the issues' "blocked by" links on 14 December. A box is one epic's tasks in one wave, with the task count in brackets (`done/total` where any task is closed); boxes whose tasks depend on each other both ways are merged into one; an arrow means the box at its head has a task waiting for a task in the box at its tail (arrows implied by others are left out). Dotted arrows start at the owner's work. Click a box to open its epic.
