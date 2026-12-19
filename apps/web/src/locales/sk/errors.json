@@ -27,5 +27,8 @@
   "ORDER_UNKNOWN": "Poradie bodov nie je známe, preto sa to nedá vrátiť späť.",
   "RATE_LIMITED": "Príliš veľa pokusov. Počkajte chvíľu a skúste to znova.",
   "SERVER_BUSY": "Server je práve vyťažený. Skúste to prosím znova.",
-  "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova."
+  "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova.",
+  "DIPLOMA_FILE_INVALID": "Súbor diplomu musí byť PNG, JPEG alebo PDF na výšku vo formáte A4, najviac 10 MB.",
+  "DIPLOMA_SLOT_NOT_FOUND": "Na diplome sa nenašlo voľné miesto pre meno. Skúste iný súbor.",
+  "DIPLOMA_ANALYSIS_UNAVAILABLE": "Diplom sa teraz nedá skontrolovať. Skúste to prosím znova."
 }

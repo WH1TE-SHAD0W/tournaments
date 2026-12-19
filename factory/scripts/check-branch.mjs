@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Pre-review coordinator guard: verifies a builder worktree is clean of tracked edits,
-// fetches <worktree> <branch> into refs/heads/pr/<N>-<slug>, and confirms main..<ref>
-// has at least one commit before invoking reviewer. A branch that changes apps/ or packages/
+// fetches <worktree> <branch> into refs/heads/pr/<N>-<slug>, and confirms origin/main..<ref>
+// has at least one commit before invoking reviewer. The base is origin/main, fetched first, because
+// the main checkout's own `main` falls behind (#947); `--base <ref>` compares with any other ref. A branch that changes apps/ or packages/
 // also needs a passing run-tests record for its tip commit (#772). Zero external npm dependencies.
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
@@ -11,6 +12,7 @@ import { readTestRecord } from "./run-tests.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, "../..");
+export const DEFAULT_BASE = "origin/main";
 
 /**
  * Derive `refs/heads/pr/<N>-<slug>` from a branch name or explicit `<pr-ref>`.
@@ -47,7 +49,7 @@ export function derivePrRef(branch, prRef = null) {
  * @returns {{ worktree: string, branch: string, prRef: string, base: string }}
  */
 export function parseArgs(argv) {
-  let base = "main";
+  let base = DEFAULT_BASE;
   const positional = [];
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -123,6 +125,31 @@ export function checkTestRecord({ worktreePath, branch, prRef, base, cwd, runCom
 }
 
 /**
+ * Bring a remote-tracking base such as `origin/main` up to date with `git fetch <remote> <branch>`,
+ * so the comparison never runs against a stale copy (#947). Any other base (a local branch, a
+ * commit) is used as it is.
+ * @param {{ base: string, cwd: string, runCommand: typeof defaultRunCommand }} options
+ * @returns {boolean} whether the base was fetched
+ */
+export function refreshBase({ base, cwd, runCommand }) {
+  const m = /^(?:refs\/remotes\/)?([^/]+)\/(.+)$/.exec(base);
+  // A revision such as origin/main~1 is not a branch to fetch; it is used as it is.
+  if (!m || /[~^@:]/.test(m[2])) return false;
+  const [, remote, branch] = m;
+  const remotesRes = runCommand("git", ["remote"], cwd);
+  const remotes = (remotesRes.stdout || "").split(/\r?\n/).filter(Boolean);
+  if (remotesRes.status !== 0 || !remotes.includes(remote)) return false;
+  const fetchRes = runCommand("git", ["fetch", remote, branch], cwd);
+  if (fetchRes.error || fetchRes.status !== 0) {
+    const detail = (fetchRes.stderr || fetchRes.stdout || fetchRes.error?.message || `exit ${fetchRes.status}`).trim();
+    throw new Error(
+      `Failed to fetch ${remote} ${branch} to compare with ${base}: ${detail}\nPass --base <ref> to compare with a local ref instead.`,
+    );
+  }
+  return true;
+}
+
+/**
  * Fetch `<worktree> <branch>` into `<prRef>` and verify `<base>..<prRef>` has >0 commits
  * and `<worktree>` has no uncommitted tracked edits.
  * @param {{
@@ -140,7 +167,7 @@ export function checkBranch({
   worktree,
   branch,
   prRef: rawPrRef,
-  base = "main",
+  base = DEFAULT_BASE,
   cwd = DEFAULT_ROOT,
   runCommand = defaultRunCommand,
   pathExists = existsSync,
@@ -167,6 +194,8 @@ export function checkBranch({
     const detail = (fetchRes.stderr || fetchRes.stdout || fetchRes.error?.message || `exit ${fetchRes.status}`).trim();
     throw new Error(`Failed to fetch ${branch} from ${worktreePath} into ${prRef}: ${detail}`);
   }
+
+  refreshBase({ base, cwd, runCommand });
 
   const countRes = runCommand("git", ["rev-list", "--count", `${base}..${prRef}`], cwd);
   if (countRes.error || countRes.status !== 0) {
