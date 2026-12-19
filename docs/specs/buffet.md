@@ -14,8 +14,8 @@ field, a buffet report for organisers.
 ## Requirements
 
 ### BUF-001 Each tournament has a buffet PIN, separate from the referee PIN
-- **Status:** implemented
-- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel)
+- **Status:** accepted
+- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel); item 7 waits for #1264's build
 - **Acceptance:**
   1. The admin or the tournament's organiser sets and changes the buffet PIN (4 to 8 digits) in a field of its own
      next to the referee PIN (ADM-004); the buffet PIN and the referee PIN are independent: one never opens the other.
@@ -30,9 +30,17 @@ field, a buffet report for organisers.
   6. Schema (settled in this spec, the migration lands before the 27 Dec freeze): `tournament` gains
      `buffet_pin_hash` (text, nullable), `buffet_pin_encrypted` (text, nullable) and `buffet_pin_version` (integer, not
      null, default 1). Default: a tournament with no buffet PIN set refuses every buffet sign-in with `401`.
+  7. The buffet PIN panel on the setup screen follows ADM-004 item 11 and its Default exactly, with its own copy: it
+     sits right of the referee PIN panel on a wide screen and below it on the phone; "Zobraziť aktuálny PIN bufetu"
+     shows only while a buffet PIN is set; the save button reads **Uložiť PIN bufetu** with no PIN set and **Zmeniť PIN
+     bufetu** with one; the warning ("Zmena PIN-u odhlási celú obsluhu bufetu naraz…") shows only as the popup on
+     **Zmeniť PIN bufetu**, never as a box in the panel.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Item 6 (nullable until set, version starts at 1) settled
   by default, 2026-12-18. The migration (the `refreshments` table, BUF-003, and these columns) must land before the 27
   Dec freeze; no migration after it. PR #1078 (not merged) changes ADM-004; this requirement refers to it by ID only.
+  2026-12-19: changed, owner's request #1264, 2026-12-19: item 7 added (the panel changed alike with the referee PIN
+  panel, ADM-004 item 11); the focus, touch and tooltip-card defaults are ADM-004's, settled by default, 2026-12-19.
+  Back to `accepted` until the build delivers item 7.
 
 ### BUF-002 A buffet server signs in with the PIN and a typed name
 - **Status:** implemented
