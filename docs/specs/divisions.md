@@ -10,7 +10,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
@@ -24,13 +24,23 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   5. Default: the timeline shows every age of a sex that no division covers as a gap, and one
      "close gaps" action gives each gap to the division just below it (its upper age is raised);
      a gap below the lowest division goes to the division just above it.
+  6. When the admin releases a dragged edge or saves an edit on the timeline (a typed edge, a seam
+     merge, a quick split or "Opraviť medzery"), the players whose age and sex now fit another
+     division are moved there in the same save, and the cards' counts and percentages update. Only
+     divisions in stage `pool` take part: a started division and its players are not changed
+     (DIV-003). A player the admin moved by hand (DIV-002 item 3) keeps their division. A player who
+     fits more than one division goes to the one with the narrowest age range (tie: the one listed
+     first, as DIV-002 item 5). A player who fits no division (an age in a gap) stays where they are.
+     The reassignment is one audit entry ("divisions reassigned by age") with the counts and no names.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-14: owner's answer to
   `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
   2026-12-17: men 65+ starts at 66 (settled by default, #272), so that 65 belongs only to men 36–65 and the two do not overlap.
   2026-12-17: the default divisions are named in Slovak (#272).
   2026-12-18: owner's decision on #1104, 2026-12-18: divisions of the same sex may overlap when the
   admin sets them in free mode (item 4); the defaults still do not overlap. Item 5 settled by
-  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested. 2026-12-19: items 4 and 5 implemented via #1111, #1112, #1114; status implemented.
+  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested. 2026-12-19: items 4 and 5 implemented via #1111, #1112, #1114; status implemented. 2026-12-19: owner's decision on #1273, 2026-12-19: the timeline reassigns players on release
+  (item 6); manual moves kept, pool-stage only, narrowest range, gap stays put, one audit entry with
+  counts, and all timeline edits included settled by default, 2026-12-19, #1273. Status back to accepted.
 - **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272).
 
 ### DIV-002 The app suggests how to split the pool
@@ -39,7 +49,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.
-  2. The admin accepts, edits or ignores the suggestion; nothing is assigned until accepted.
+  2. The admin accepts, edits or ignores the suggestion; nothing is assigned until accepted, except
+     the reassignment when a timeline edit is saved (DIV-001 item 6).
   3. A later suggestion never overwrites a manual move.
   4. A division with too few players for a group stage (fewer than 3) is flagged so the admin can
      merge it into another.
@@ -49,7 +60,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4, §6.1. Threshold in item 4 settled by
   default from RUL-005. 2026-12-15: implemented via #113. 2026-12-18: item 5 added for overlapping
   divisions (owner's decision on #1104, 2026-12-18); the narrowest-range rule settled by default,
-  2026-12-18, #1104. Status back to accepted. 2026-12-19: item 5 implemented via #1110 and #1114; status implemented.
+  2026-12-18, #1104. Status back to accepted. 2026-12-19: item 5 implemented via #1110 and #1114; status implemented. 2026-12-19: item 2 names the
+  exception for timeline edits (owner's decision on #1273, 2026-12-19, DIV-001 item 6).
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
