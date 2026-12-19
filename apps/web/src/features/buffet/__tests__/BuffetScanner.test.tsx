@@ -8,10 +8,13 @@ import { BuffetScanner, SCAN_INTERVAL_MS } from '../BuffetScanner';
 
 const ID = '4f1c2b9e-7d3a-4c55-9a10-2b6f8e0d1a77';
 
-const mocks = vi.hoisted(() => ({ frames: [] as Array<string | null>, lookup: vi.fn(), kind: 'native' as 'native' | 'jsqr' }));
+const mocks = vi.hoisted(() => ({ frames: [] as Array<string | null>, lookup: vi.fn(), kind: 'native' as 'native' | 'jsqr', decoderFails: false, repeat: null as string | null }));
 vi.mock('../qr-decode', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../qr-decode')>()),
-  createFrameDecoder: async () => ({ kind: mocks.kind, decode: async () => mocks.frames.shift() ?? null }),
+  createFrameDecoder: async () => {
+    if (mocks.decoderFails) throw new Error('chunk failed');
+    return { kind: mocks.kind, decode: async () => mocks.frames.shift() ?? mocks.repeat };
+  },
 }));
 vi.mock('../buffet-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../buffet-api')>()),
@@ -38,6 +41,8 @@ function camera(answer: 'ok' | 'denied' | 'none') {
 beforeEach(() => {
   mocks.frames.length = 0;
   mocks.lookup.mockReset();
+  mocks.decoderFails = false;
+  mocks.repeat = null;
   Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: () => Promise.resolve() });
 });
 afterEach(() => {
@@ -109,7 +114,7 @@ describe('BUF-009: the buffet scans the player\'s QR code', () => {
     expect(stopped).toBe(1);
   });
 
-  it('BUF-009 AC1: a session that ended while scanning goes back to the PIN screen', async () => {
+  it('BUF-007 AC3: a session that ended while scanning goes back to the PIN screen', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     camera('ok');
     mocks.lookup.mockRejectedValue(new RpcError(401, 'UNAUTHORIZED'));
@@ -118,5 +123,58 @@ describe('BUF-009: the buffet scans the player\'s QR code', () => {
     mocks.frames.push(ID);
     await frames(2);
     await waitFor(() => expect(props.onSessionEnded).toHaveBeenCalled());
+  });
+
+  it('BUF-009 AC2: a foreign card held in view is looked up once, not again every frame', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    camera('ok');
+    mocks.lookup.mockRejectedValue(new RpcError(404, 'NOT_FOUND'));
+    renderScanner();
+    await screen.findByText('Namier kameru na QR kód z karty hráča.');
+    mocks.repeat = '11111111-1111-4111-8111-111111111111';
+    await frames(8);
+    await waitFor(() => expect(mocks.lookup).toHaveBeenCalledTimes(1));
+    await frames(4);
+    expect(mocks.lookup).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toMatch(/Neznámy kód/);
+  });
+
+  it('BUF-009 AC2: no answer from the server is never shown as "unknown code"', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    camera('ok');
+    const { RpcNetworkError } = await import('@/lib/rpc');
+    mocks.lookup.mockRejectedValue(new RpcNetworkError(true));
+    const props = renderScanner();
+    await screen.findByText('Namier kameru na QR kód z karty hráča.');
+    mocks.frames.push(ID);
+    await frames(2);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Server neodpovedal/);
+    expect(screen.getByRole('alert').textContent).not.toMatch(/Neznámy kód/);
+    expect(props.onFound).not.toHaveBeenCalled();
+  });
+
+  it('BUF-009 AC3: a decoder that cannot load stops the camera and shows the search instead', async () => {
+    camera('ok');
+    mocks.decoderFails = true;
+    const props = renderScanner();
+    await waitFor(() => expect(props.onUnavailable).toHaveBeenCalledTimes(1));
+    expect(stopped).toBe(1);
+  });
+
+  it('BUF-009 AC5: Escape closes the scanner, and the focus goes back to the button that opened it', async () => {
+    camera('ok');
+    const opener = document.createElement('button');
+    opener.textContent = 'Skenovať QR';
+    document.body.appendChild(opener);
+    opener.focus();
+    const props = renderScanner();
+    await screen.findByText('Namier kameru na QR kód z karty hráča.');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Zavrieť skener' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalled();
+    cleanup();
+    expect(document.activeElement).toBe(opener);
+    expect(stopped).toBe(1);
+    opener.remove();
   });
 });

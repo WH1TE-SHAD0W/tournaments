@@ -2,6 +2,9 @@
  * Reading a player's QR code (BUF-009). The code holds the player's id only (BUF-008 item 2), so a decoded text is a
  * player id exactly when it is a uuid; anything else is "an unknown code" and is never sent anywhere.
  */
+/** The widest frame jsQR is given (BUF-009, battery and CPU on older phones). */
+export const MAX_FRAME_WIDTH = 640;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The player id in a decoded QR text, or null for any text that is not one (BUF-009 item 2). */
@@ -46,9 +49,11 @@ export async function createFrameDecoder(env: { BarcodeDetector?: BarcodeDetecto
   return {
     kind: 'jsqr',
     decode: async (video) => {
-      const width = video.videoWidth;
-      const height = video.videoHeight;
-      if (!width || !height) return null;
+      if (!video.videoWidth || !video.videoHeight) return null;
+      // At most 640 px wide: enough for a card held near the lens, and far less work on an older phone.
+      const scale = Math.min(1, MAX_FRAME_WIDTH / video.videoWidth);
+      const width = Math.round(video.videoWidth * scale);
+      const height = Math.round(video.videoHeight * scale);
       canvas ??= document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;

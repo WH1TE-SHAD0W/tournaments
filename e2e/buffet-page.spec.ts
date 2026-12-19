@@ -135,8 +135,15 @@ test('BUF-009 AC1: scanning the player card\'s QR opens that player\'s popup', a
   await signedIn(page);
   const scan = page.getByRole('button', { name: /Skenovať QR/ });
   expect((await scan.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // BUF-009 item 5: from here on, the scan asks nothing beyond the one-player lookup (BUF-007) and sends nothing away.
+  const asked: string[] = [];
+  page.on('request', (req) => {
+    const url = new URL(req.url());
+    if (!url.pathname.startsWith('/@') && !url.pathname.startsWith('/node_modules/') && !url.pathname.startsWith('/src/')) asked.push(`${req.method()} ${url.host === new URL(page.url()).host ? url.pathname : url.href}`);
+  });
   await scan.click();
   await expect(page.getByRole('dialog', { name: 'Ábel Tóth' })).toBeVisible({ timeout: 20_000 });
+  expect([...new Set(asked)]).toEqual([`GET /api/buffet/t/${ID}/players/33333333-3333-4333-8333-333333333333`]);
   await expect(page.getByRole('dialog', { name: 'Skenovanie QR kódu' })).toHaveCount(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

@@ -76,7 +76,9 @@
       "starting": "Zapínam kameru…",
       "scanning": "Namier kameru na QR kód z karty hráča.",
       "checking": "Hľadám hráča…",
-      "unknown": "Neznámy kód. Tento QR kód nepatrí hráčovi tohto turnaja."
+      "unknown": "Neznámy kód. Tento QR kód nepatrí hráčovi tohto turnaja.",
+      "noAnswer": "Server neodpovedal. Podrž kód pred kamerou ešte raz alebo hľadaj hráča podľa mena.",
+      "failed": "Hráča sa nepodarilo overiť. Skús to znova alebo hľadaj podľa mena."
     },
     "unavailable": "Kamera nie je dostupná alebo prístup k nej nie je povolený. Hľadaj hráča podľa mena."
   }

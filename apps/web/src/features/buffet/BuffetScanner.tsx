@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { QrCode, X } from 'lucide-react';
-import { RpcError } from '@/lib/rpc';
+import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { buffetKeys, fetchBuffetPlayer } from './buffet-api';
 import { createFrameDecoder, scannedPlayerId, type FrameDecoder } from './qr-decode';
 
 /** How often a camera frame is read while scanning. */
 export const SCAN_INTERVAL_MS = 250;
+/** A code that was just refused (or could not be checked) is not looked up again for this long while it stays in view. */
+export const SAME_CODE_PAUSE_MS = 3_000;
 
-type ScanState = 'starting' | 'scanning' | 'checking' | 'unknown';
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+type ScanState = 'starting' | 'scanning' | 'checking' | 'unknown' | 'noAnswer' | 'failed';
 
 /**
  * The buffet's QR scanner (BUF-009): the phone's back camera in the admin dialog frame (ADR 0015). A decoded player id
@@ -36,8 +40,11 @@ export function BuffetScanner({
   const queryClient = useQueryClient();
   const video = useRef<HTMLVideoElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLElement>(null);
   const [state, setState] = useState<ScanState>('starting');
   const paused = useRef(false);
+  /** The last code that was refused or could not be checked, and when: the same code is not asked again at once. */
+  const lastTried = useRef<{ text: string; at: number } | null>(null);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -71,6 +78,9 @@ export function BuffetScanner({
     };
 
     const handle = async (text: string) => {
+      const recent = lastTried.current;
+      if (recent && recent.text === text && Date.now() - recent.at < SAME_CODE_PAUSE_MS) return;
+      lastTried.current = { text, at: Date.now() };
       const id = scannedPlayerId(text);
       if (!id) {
         setState('unknown');
@@ -91,7 +101,10 @@ export function BuffetScanner({
           onSessionEnded();
           return;
         }
-        setState('unknown');
+        // BUF-009 item 2: "unknown code" only for an id that is not a player of this tournament (`404`); no answer or
+        // another failure says so, so a real player's card is never reported as foreign on a weak connection.
+        setState(error instanceof RpcError && error.status === 404 ? 'unknown' : isNoAnswer(error) ? 'noAnswer' : 'failed');
+        lastTried.current = { text, at: Date.now() };
         paused.current = false;
       }
     };
@@ -119,7 +132,15 @@ export function BuffetScanner({
           // Autoplay of a muted inline video is allowed on phones; a refusal only delays the first frame.
         }
       }
-      const decoder = await createFrameDecoder();
+      let decoder: Awaited<ReturnType<typeof createFrameDecoder>>;
+      try {
+        decoder = await createFrameDecoder();
+      } catch {
+        // The decoder could not load (offline, or an old tab after a new release): the search instead.
+        stop();
+        onUnavailable();
+        return;
+      }
       if (!live) return;
       setState('scanning');
       tick(decoder.decode);
@@ -135,6 +156,17 @@ export function BuffetScanner({
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !sheet.current) return;
+      const items = Array.from(sheet.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const outside = !(document.activeElement instanceof Node) || !sheet.current.contains(document.activeElement);
+      if (outside || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (outside ? first : event.shiftKey ? last : first).focus();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -143,7 +175,7 @@ export function BuffetScanner({
 
   return (
     <div className="admin-dialog-backdrop">
-      <section role="dialog" aria-modal="true" aria-labelledby="buffet-scan-title" className="admin-dialog">
+      <section ref={sheet} role="dialog" aria-modal="true" aria-labelledby="buffet-scan-title" className="admin-dialog">
         <div className="admin-dialog-heading">
           <QrCode aria-hidden="true" style={{ color: 'var(--primary)' }} />
           <h2 id="buffet-scan-title">{t('scan.title')}</h2>
@@ -155,7 +187,7 @@ export function BuffetScanner({
           <video ref={video} className="block aspect-square w-full object-cover" muted playsInline aria-label={t('scan.video')} />
         </div>
         <div className="admin-dialog-text">
-          <p role={state === 'unknown' ? 'alert' : 'status'} className={state === 'unknown' ? 'admin-form-error' : undefined}>
+          <p role={state === 'unknown' || state === 'failed' || state === 'noAnswer' ? 'alert' : 'status'} className={state === 'unknown' || state === 'failed' || state === 'noAnswer' ? 'admin-form-error' : undefined}>
             {t(`scan.state.${state}`)}
           </p>
         </div>
