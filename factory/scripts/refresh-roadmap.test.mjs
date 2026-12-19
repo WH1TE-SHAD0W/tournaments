@@ -517,7 +517,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     }
   });
 
-  it("FAC-015 AC6: the refresh workflow commits to main with contents: write and issues: read only, and opens no branch or pull request (#1198)", () => {
+  it("FAC-015 AC6, FAC-012 AC6: the refresh workflow commits to main with contents: write and issues: read only, and opens no branch or pull request (#1198)", () => {
     const wf = readFileSync(WORKFLOW_PATH, "utf8");
     assert.doesNotMatch(wf, /gh pr\b|pulls|pull-requests:\s*write|chore\/roadmap-refresh/, "no refresh branch or pull request");
     for (const pushLine of wf.split("\n").filter((l) => /\bgit push\b/.test(l))) {
