@@ -15,10 +15,14 @@ import {
   extractBodyBlockers,
   fetchIssuesGraphql,
   renderRoadmapStatus,
+  escapeTitle,
+  verifyOnlyMarkersChanged,
+  verifyOnlyRoadmapFileChanged,
 } from "./refresh-roadmap.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT_PATH = join(HERE, "refresh-roadmap.mjs");
+const WORKFLOW_PATH = join(HERE, "..", "..", ".github", "workflows", "roadmap-refresh.yml");
 
 function withTempWorkspace(fn) {
   const root = mkdtempSync(join(tmpdir(), "refresh-roadmap-test-"));
@@ -487,5 +491,118 @@ describe("refresh-roadmap (FAC-015)", () => {
       assert.throws(() => applyStatusToRoadmap("# No markers", "ok"), /Missing start marker/);
       assert.throws(() => checkRoadmapStatus(`${END_MARKER}\n${START_MARKER}`, "ok"), /appears before/);
     });
+  });
+
+  it("FAC-015 AC6: --verify-markers-only passes a change between the markers and refuses any change outside them (#1198)", () => {
+    const base = `# Roadmap\n\nProse.\n${START_MARKER}\nold\n${END_MARKER}\n\nMore prose.\n`;
+    const inside = base.replace("\nold\n", "\nnew status\nwith lines\n");
+    assert.deepEqual(verifyOnlyMarkersChanged(base, inside), { ok: true, reason: null });
+    assert.equal(verifyOnlyMarkersChanged(base, base).ok, true);
+    assert.match(verifyOnlyMarkersChanged(base, inside.replace("Prose.", "Prose!")).reason, /before/);
+    assert.match(verifyOnlyMarkersChanged(base, inside.replace("More prose.", "More prose!")).reason, /after/);
+    assert.match(verifyOnlyMarkersChanged(base, inside.replace(END_MARKER, "")).reason, /Missing end marker/);
+    assert.match(
+      verifyOnlyMarkersChanged(base, inside.replace(START_MARKER, `${START_MARKER}\n${START_MARKER}`)).reason,
+      /Duplicate start marker/,
+    );
+
+    withTempWorkspace(({ root }) => {
+      // A real git work tree: the base copy lives outside it, as $RUNNER_TEMP does in CI.
+      const repo = join(root, "repo");
+      mkdirSync(join(repo, "docs"), { recursive: true });
+      const git = (...args) => {
+        const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: repo, encoding: "utf8" });
+        assert.equal(r.status, 0, r.stderr);
+      };
+      const roadmapPath = join(repo, "docs", "roadmap.md");
+      const basePath = join(root, "base.md");
+      git("init", "-q");
+      writeFileSync(roadmapPath, base, "utf8");
+      writeFileSync(join(repo, "README.md"), "readme\n", "utf8");
+      git("add", ".");
+      git("commit", "-q", "-m", "init");
+      writeFileSync(basePath, base, "utf8");
+      const verify = (...extra) =>
+        spawnSync(process.execPath, [SCRIPT_PATH, "--verify-markers-only", ...extra, "--roadmap", roadmapPath], { encoding: "utf8" });
+
+      writeFileSync(roadmapPath, inside, "utf8");
+      const ok = verify("--base", basePath);
+      assert.equal(ok.status, 0, ok.stderr);
+      assert.match(ok.stdout, /docs\/roadmap\.md/);
+
+      writeFileSync(roadmapPath, inside.replace("More prose.", "Edited."), "utf8");
+      const outside = verify("--base", basePath);
+      assert.equal(outside.status, 1);
+      assert.match(outside.stderr, /Refusing the refresh: Content after/);
+
+      writeFileSync(roadmapPath, inside, "utf8");
+      writeFileSync(join(repo, "README.md"), "changed\n", "utf8");
+      const otherFile = verify("--base", basePath);
+      assert.equal(otherFile.status, 1);
+      assert.match(otherFile.stderr, /Files other than docs\/roadmap\.md changed: +M README\.md/);
+      git("checkout", "-q", "--", "README.md");
+
+      writeFileSync(join(repo, "new.txt"), "x", "utf8");
+      const untracked = verify("--base", basePath);
+      assert.equal(untracked.status, 1);
+      assert.match(untracked.stderr, /\?\? new\.txt/);
+
+      const noBase = verify();
+      assert.equal(noBase.status, 1);
+      assert.match(noBase.stderr, /needs --base/);
+    });
+  });
+
+  it("FAC-015 AC6: only an edit of the roadmap file passes the changed-files check (#1198)", () => {
+    assert.deepEqual(verifyOnlyRoadmapFileChanged(""), { ok: true, reason: null });
+    assert.equal(verifyOnlyRoadmapFileChanged(" M docs/roadmap.md\n").ok, true);
+    assert.equal(verifyOnlyRoadmapFileChanged("M  docs/roadmap.md\n").ok, true);
+    for (const bad of [" M docs/roadmap.md\n M README.md\n", "?? x.md\n", " D docs/roadmap.md\n", "R  docs/roadmap.md -> docs/r.md\n"]) {
+      assert.equal(verifyOnlyRoadmapFileChanged(bad).ok, false, bad);
+    }
+  });
+
+  it("FAC-015 AC3: an issue title cannot put HTML or a marker into the status view (#1198)", () => {
+    assert.equal(escapeTitle(`x ${END_MARKER} <b>&\ny`), "x &lt;!-- roadmap-status:end --&gt; &lt;b&gt;&amp; y");
+    const status = computeRoadmapStatus({
+      issues: [{ number: 70, title: `evil ${END_MARKER}`, state: "OPEN", labels: [], milestone: WAVE1, body: "" }],
+    });
+    const rendered = renderRoadmapStatus(status);
+    assert.ok(!rendered.includes(END_MARKER), "no marker look-alike in the output");
+    const roadmap = applyStatusToRoadmap(`a\n${START_MARKER}\nold\n${END_MARKER}\nb\n`, rendered);
+    assert.equal(verifyOnlyMarkersChanged(`a\n${START_MARKER}\nold\n${END_MARKER}\nb\n`, roadmap).ok, true);
+  });
+
+  it("FAC-015 AC5: any change to an issue starts the refresh with no agent (#1198)", () => {
+    const wf = readFileSync(WORKFLOW_PATH, "utf8");
+    const types = /\n {2}issues:\n {4}types: \[([^\]]+)\]/.exec(wf);
+    assert.ok(types, "the workflow runs on issue events");
+    const list = types[1].split(",").map((t) => t.trim());
+    for (const t of ["opened", "edited", "closed", "reopened", "labeled", "unlabeled", "milestoned", "demilestoned"]) {
+      assert.ok(list.includes(t), `issues: ${t}`);
+    }
+    for (const path of ["docs/specs/**", "docs/roadmap.md", "factory/scripts/refresh-roadmap.mjs"]) {
+      assert.ok(wf.includes(`      - ${path}\n`), `push to main on ${path}`);
+    }
+  });
+
+  it("FAC-015 AC6, FAC-012 AC6: the refresh workflow commits to main with contents: write and issues: read only, and opens no branch or pull request (#1198)", () => {
+    const wf = readFileSync(WORKFLOW_PATH, "utf8");
+    assert.doesNotMatch(wf, /gh pr\b|pulls|pull-requests:\s*write|chore\/roadmap-refresh/, "no refresh branch or pull request");
+    for (const pushLine of wf.split("\n").filter((l) => /\bgit push\b/.test(l))) {
+      assert.doesNotMatch(pushLine, /\s-f\b|--force|\s\+/, "never force-pushes");
+    }
+    assert.match(wf, /git push origin HEAD:main\b/);
+    assert.match(wf, /--verify-markers-only --base/);
+    const refreshJob = wf.slice(wf.indexOf("\n  refresh:"));
+    const perms = /\n {4}permissions:\n((?: {6}.+\n)+)/.exec(refreshJob);
+    assert.ok(perms, "refresh job declares its permissions");
+    assert.deepEqual(
+      perms[1].trim().split("\n").map((l) => l.trim()).sort(),
+      ["contents: write", "issues: read"],
+    );
+    // Its own commit cannot start it again: GITHUB_TOKEN pushes start no workflow, and the
+    // push trigger also skips the bot's own pushes.
+    assert.match(wf, /github\.actor != 'github-actions\[bot\]'/);
   });
 });
