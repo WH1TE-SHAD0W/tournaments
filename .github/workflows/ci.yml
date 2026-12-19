@@ -184,7 +184,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Browsers
-        run: pnpm dlx playwright install webkit --with-deps
+        run: pnpm exec playwright install webkit --with-deps
 
       - name: Run Playwright WebKit E2E
         run: pnpm e2e --shard=${{ matrix.shard }}/3
