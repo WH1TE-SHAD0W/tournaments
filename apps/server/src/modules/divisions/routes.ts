@@ -2,10 +2,10 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, divisionIdParamSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, divisionIdParamSchema, listDivisionsQuerySchema, divisionSuggestionQuerySchema } from './validation.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import type { Division } from './schema.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
 import { routeTournamentId, scopeConsoleToTournament } from '../../lib/tournament-scope.js';
 import { namedIdsInTournament, str, strs } from './scope.js';
 
@@ -47,7 +47,8 @@ export function createDivisionsRoutes(db: Db) {
   const service = createDivisionsService();
   const idempotency = createIdempotencyMiddleware(db);
   // ADM-011 items 3 and 4 (#1027): every division, group and player a request names must be the route tournament's.
-  const own = (pick: Parameters<typeof namedIdsInTournament>[1]) => namedIdsInTournament(db, pick);
+  // The picker reads the body `validateRequest` parsed with `schema` (#1208); a route without a body passes none.
+  const own = (pick: Parameters<typeof namedIdsInTournament>[1], schema?: Parameters<typeof namedIdsInTournament>[2]) => namedIdsInTournament(db, pick, schema);
   const ownDivision = own((c) => ({ divisionIds: [c.req.param('id')] }));
   /** The route's tournament wins over a `tournamentId` in the query or the body (the old fixed mount keeps them). */
   const tournamentOf = (c: Context, given: string | undefined) => routeTournamentId(c) ?? given;
@@ -56,8 +57,8 @@ export function createDivisionsRoutes(db: Db) {
     // Under `/t/:tournamentId/divisions`: the owner or a platform admin only (requireTournamentAccess).
     .use('*', scopeConsoleToTournament(db))
     // List divisions (admin only: the router is mounted under /api/admin)
-    .get('/', async (c) => {
-    const tournamentId = tournamentOf(c, c.req.query('tournamentId') || undefined);
+    .get('/', validateRequest({ query: listDivisionsQuerySchema }), async (c) => {
+    const tournamentId = tournamentOf(c, validQuery(c, listDivisionsQuerySchema).tournamentId || undefined);
     const list = await service.listDivisions(db, tournamentId);
     return c.json(
       list.map((div) => ({
@@ -87,7 +88,7 @@ export function createDivisionsRoutes(db: Db) {
     idempotency,
     validateRequest({ body: createDivisionSchema }),
     async (c) => {
-      const parsed = createDivisionSchema.parse(await c.req.json());
+      const parsed = validBody(c, createDivisionSchema);
       const input = { ...parsed, tournamentId: tournamentOf(c, parsed.tournamentId) };
       // PLT-001 item 2 (#758): the division and the stored reply commit together.
       const out = await answerInTransaction(c, db, 201, (tx) => service.createDivision(tx, input, actorOf(c)), createdDivisionJson);
@@ -103,7 +104,7 @@ export function createDivisionsRoutes(db: Db) {
     ownDivision,
     async (c) => {
       const id = c.req.param('id');
-      const parsed = { data: updateDivisionSchema.parse(await c.req.json()) };
+      const parsed = { data: validBody(c, updateDivisionSchema) };
       const updated = await service.updateDivision(db, id, parsed.data, actorOf(c));
       return c.json({
         id: updated.id,
@@ -141,9 +142,9 @@ export function createDivisionsRoutes(db: Db) {
     '/merge',
     idempotency,
     validateRequest({ body: mergeDivisionsSchema }),
-    own((_c, b) => ({ divisionIds: [...strs(b.sourceDivisionIds), str(b.targetDivisionId)] })),
+    own((_c, b) => ({ divisionIds: [...strs(b.sourceDivisionIds), str(b.targetDivisionId)] }), mergeDivisionsSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, mergeDivisionsSchema);
       const merged = await service.mergeDivisions(db, input, actorOf(c));
       return c.json({
         id: merged.id,
@@ -168,9 +169,9 @@ export function createDivisionsRoutes(db: Db) {
     '/move-players',
     idempotency,
     validateRequest({ body: movePlayersSchema }),
-    own((_c, b) => ({ playerIds: [...strs(b.playerIds), str(b.playerId)], divisionIds: [str(b.targetDivisionId)], groupIds: [str(b.targetGroupId)] })),
+    own((_c, b) => ({ playerIds: [...strs(b.playerIds), str(b.playerId)], divisionIds: [str(b.targetDivisionId)], groupIds: [str(b.targetGroupId)] }), movePlayersSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, movePlayersSchema);
       const result = await service.movePlayersDivision(db, input, actorOf(c));
       return c.json(result);
     }
@@ -181,9 +182,9 @@ export function createDivisionsRoutes(db: Db) {
     '/split',
     idempotency,
     validateRequest({ body: splitDivisionSchema }),
-    own((_c, b) => ({ divisionIds: [str(b.sourceDivisionId)], playerIds: strs(b.playerIds) })),
+    own((_c, b) => ({ divisionIds: [str(b.sourceDivisionId)], playerIds: strs(b.playerIds) }), splitDivisionSchema),
     async (c) => {
-      const body = await c.req.json();
+      const body = validBody(c, splitDivisionSchema);
       // The new division joins the route's tournament, whatever the body says.
       const input = routeTournamentId(c) ? { ...body, newDivision: { ...body.newDivision, tournamentId: routeTournamentId(c) } } : body;
       // PLT-001 item 2 (#758): the new division, the moved players and the stored reply commit together.
@@ -195,9 +196,11 @@ export function createDivisionsRoutes(db: Db) {
   // Admin get division suggestions (DIV-002)
     .get(
     '/suggestion',
+    validateRequest({ query: divisionSuggestionQuerySchema }),
     async (c) => {
-      const tournamentId = tournamentOf(c, c.req.query('tournamentId') || undefined);
-      const includeAssigned = c.req.query('includeAssigned') === 'true';
+      const query = validQuery(c, divisionSuggestionQuerySchema);
+      const tournamentId = tournamentOf(c, query.tournamentId || undefined);
+      const includeAssigned = query.includeAssigned === 'true';
       const suggestion = await service.getDivisionSuggestion(db, tournamentId, { includeAssigned });
       return c.json(suggestion);
     }
@@ -211,10 +214,9 @@ export function createDivisionsRoutes(db: Db) {
     own((_c, b) => {
       const items = Array.isArray(b.assignments) ? (b.assignments as Array<Record<string, unknown>>) : [];
       return { playerIds: items.map((a) => str(a?.playerId)), divisionIds: items.map((a) => str(a?.divisionId)) };
-    }),
+    }, acceptSplitSchema),
     async (c) => {
-      const contentType = c.req.header('content-type') || '';
-      const body = contentType.includes('application/json') ? await c.req.json() : {};
+      const body = validBody(c, acceptSplitSchema);
       const input = { ...body, tournamentId: tournamentOf(c, body.tournamentId) };
       const result = await service.acceptDivisionSplit(db, input, actorOf(c));
       return c.json(result);
@@ -251,7 +253,7 @@ export function createDivisionsRoutes(db: Db) {
     ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
-      const input = await c.req.json();
+      const input = validBody(c, runDrawSchema);
       // PLT-001 item 2 (#758): the drawn groups and the stored reply commit together (a repeat never draws again).
       const out = await answerInTransaction(c, db, 200, (tx) => service.runDivisionDraw(tx, id, input, actorOf(c)), (result) => result);
       return c.json(out.body, out.status);
@@ -263,9 +265,9 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/place-player',
     idempotency,
     validateRequest({ body: placePlayerSchema }),
-    own((c, b) => ({ divisionIds: [c.req.param('id')], playerIds: [str(b.playerId)], groupIds: [str(b.groupId)] })),
+    own((c, b) => ({ divisionIds: [c.req.param('id')], playerIds: [str(b.playerId)], groupIds: [str(b.groupId)] }), placePlayerSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, placePlayerSchema);
       return c.json(await service.placePlayerInGroup(db, c.req.param('id') || '', input, actorOf(c)));
     }
   )
@@ -275,9 +277,9 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/pin-player',
     idempotency,
     validateRequest({ body: pinPlayerSchema }),
-    own((c, b) => ({ divisionIds: [c.req.param('id')], playerIds: [str(b.playerId)] })),
+    own((c, b) => ({ divisionIds: [c.req.param('id')], playerIds: [str(b.playerId)] }), pinPlayerSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, pinPlayerSchema);
       return c.json(await service.setPlayerPin(db, c.req.param('id') || '', input, actorOf(c)));
     }
   )
@@ -287,9 +289,9 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/pin-group',
     idempotency,
     validateRequest({ body: pinGroupSchema }),
-    own((c, b) => ({ divisionIds: [c.req.param('id')], groupIds: [str(b.groupId)] })),
+    own((c, b) => ({ divisionIds: [c.req.param('id')], groupIds: [str(b.groupId)] }), pinGroupSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, pinGroupSchema);
       return c.json(await service.setGroupPin(db, c.req.param('id') || '', input, actorOf(c)));
     }
   )
@@ -302,7 +304,7 @@ export function createDivisionsRoutes(db: Db) {
     ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
-      const input = await c.req.json();
+      const input = validBody(c, lockGroupsSchema);
       // PLT-001 item 2 (#758): the fixtures and the stored reply commit together.
       const out = await answerInTransaction(c, db, 200, (tx) => service.lockDivisionGroupsAndGenerateFixtures(tx, id, input, actorOf(c)), (result) => result);
       return c.json(out.body, out.status);
@@ -316,8 +318,7 @@ export function createDivisionsRoutes(db: Db) {
     ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
-      const contentType = c.req.header('content-type') || '';
-      const input = contentType.includes('application/json') ? await c.req.json() : {};
+      const input = validBody(c, startDivisionSchema);
       // PLT-001 item 2 (#758): the generated groups, the start and the stored reply commit together.
       const out = await answerInTransaction(c, db, 200, (tx) => service.startDivision(tx, id, input, actorOf(c)), (result) => ({
         division: {
@@ -352,7 +353,7 @@ export function createDivisionsRoutes(db: Db) {
     ownDivision,
     async (c) => {
       const id = c.req.param('id');
-      const input = await c.req.json();
+      const input = validBody(c, updateDivisionStageSchema);
       const result = await service.updateDivisionStage(db, id, input, actorOf(c));
       return c.json({
         division: {
@@ -381,9 +382,9 @@ export function createDivisionsRoutes(db: Db) {
     '/swap',
     idempotency,
     validateRequest({ body: swapPlayersSchema }),
-    own((_c, b) => ({ playerIds: [str(b.player1Id), str(b.player2Id)] })),
+    own((_c, b) => ({ playerIds: [str(b.player1Id), str(b.player2Id)] }), swapPlayersSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, swapPlayersSchema);
       const result = await service.swapPlayers(db, input, actorOf(c));
       return c.json(result);
     }
@@ -394,9 +395,9 @@ export function createDivisionsRoutes(db: Db) {
     '/move',
     idempotency,
     validateRequest({ body: movePlayerSchema }),
-    own((_c, b) => ({ playerIds: [str(b.playerId)], groupIds: [str(b.targetGroupId)] })),
+    own((_c, b) => ({ playerIds: [str(b.playerId)], groupIds: [str(b.targetGroupId)] }), movePlayerSchema),
     async (c) => {
-      const input = await c.req.json();
+      const input = validBody(c, movePlayerSchema);
       const result = await service.movePlayer(db, input, actorOf(c));
       return c.json(result);
     }

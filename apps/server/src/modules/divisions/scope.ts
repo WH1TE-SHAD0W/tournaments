@@ -1,7 +1,9 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
+import type { ZodTypeAny } from 'zod';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { validBody } from '../../lib/validator.js';
 import { routeTournamentId } from '../../lib/tournament-scope.js';
 import { countPlayersInTournament } from '../registration/service.js';
 import { divisions } from './schema.js';
@@ -42,17 +44,17 @@ export async function allInTournament(db: Db, tournamentId: string, named: Named
 
 /**
  * ADM-011 items 3 and 4 (#1027): a divisions route under `/t/:tournamentId/divisions` acts only on that tournament's
- * divisions, groups and players. Every id the path or the (already validated) body names must belong to it, or the
+ * divisions, groups and players. Every id the path or the validated body names must belong to it, or the
  * request gets `404 NOT_FOUND`, the same answer as an unknown id, and nothing is read or changed. On the old fixed
- * mount (no tournament on the route) it does nothing. Mount it after `validateRequest`.
+ * mount (no tournament on the route) it does nothing. Mount it after `validateRequest({ body: schema })` and pass the
+ * same schema: the picker sees the body the route reads (#1208), never the raw request. Without a schema it sees `{}`.
  */
-export function namedIdsInTournament(db: Db, pick: (c: Context, body: Record<string, unknown>) => NamedIds): MiddlewareHandler {
+export function namedIdsInTournament(db: Db, pick: (c: Context, body: Record<string, unknown>) => NamedIds, schema?: ZodTypeAny): MiddlewareHandler {
   return async (c, next) => {
     const tournamentId = routeTournamentId(c);
     if (tournamentId === undefined) return next();
-    const hasBody = c.req.method !== 'GET' && (c.req.header('content-type') ?? '').includes('application/json');
-    const body = hasBody ? ((await c.req.json().catch(() => ({}))) as Record<string, unknown>) : {};
-    if (!(await allInTournament(db, tournamentId, pick(c, body ?? {})))) {
+    const body = schema ? ((validBody(c, schema) ?? {}) as Record<string, unknown>) : {};
+    if (!(await allInTournament(db, tournamentId, pick(c, body)))) {
       return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
     }
     return next();

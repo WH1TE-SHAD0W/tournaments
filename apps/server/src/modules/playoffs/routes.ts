@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { requireInTournament } from '../../lib/tournament-scope.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import { bracketSwapSchema, completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
@@ -38,7 +38,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: divisionParamSchema, body: qualifiersRuleSchema }),
     async (c) => {
-      const input = qualifiersRuleSchema.parse(await c.req.json());
+      const input = validBody(c, qualifiersRuleSchema);
       const result = await setQualifiersRule(db, c.req.param('divisionId') || '', input, actorOf(c));
       c.header('Cache-Control', 'no-store');
       return c.json(result);
@@ -60,7 +60,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: divisionParamSchema, body: tieDeciderSchema }),
     async (c) => {
-      const input = tieDeciderSchema.parse(await c.req.json());
+      const input = validBody(c, tieDeciderSchema);
       const divisionId = c.req.param('divisionId') || '';
       const out = await answerInTransaction(c, db, 200, (tx) => chooseTieDecider(tx, divisionId, input, actorOf(c)), (r) => r);
       c.header('Cache-Control', 'no-store');
@@ -90,7 +90,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: unplayedMatchParamSchema, body: forceWalkoverSchema }),
     async (c) => {
-      const input = forceWalkoverSchema.parse(await c.req.json());
+      const input = validBody(c, forceWalkoverSchema);
       const divisionId = c.req.param('divisionId') || '';
       c.header('Cache-Control', 'no-store');
       try {
@@ -110,7 +110,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: unplayedMatchParamSchema, body: forceCancelSchema }),
     async (c) => {
-      const input = forceCancelSchema.parse(await c.req.json());
+      const input = validBody(c, forceCancelSchema);
       const divisionId = c.req.param('divisionId') || '';
       c.header('Cache-Control', 'no-store');
       try {
@@ -137,7 +137,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: divisionParamSchema, body: confirmBracketSchema }),
     async (c) => {
-      const input = confirmBracketSchema.parse(await c.req.json());
+      const input = validBody(c, confirmBracketSchema);
       const divisionId = c.req.param('divisionId') || '';
       const out = await answerInTransaction(c, db, 201, (tx) => confirmBracket(tx, divisionId, input, actorOf(c)), (r) => r);
       c.header('Cache-Control', 'no-store');
@@ -161,7 +161,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: divisionParamSchema, body: bracketSwapSchema }),
     async (c) => {
-      const input = bracketSwapSchema.parse(await c.req.json());
+      const input = validBody(c, bracketSwapSchema);
       const result = await swapStraightBracketSeeds(db, c.req.param('divisionId') || '', input, actorOf(c));
       c.header('Cache-Control', 'no-store');
       return c.json(result);
@@ -181,7 +181,7 @@ export function createPlayoffsRoutes(db: Db) {
     idempotency,
     validateRequest({ param: divisionParamSchema, body: completeDivisionSchema }),
     async (c) => {
-      const input = completeDivisionSchema.parse(await c.req.json());
+      const input = validBody(c, completeDivisionSchema);
       const result = await completeDivision(db, c.req.param('divisionId') || '', input, actorOf(c));
       c.header('Cache-Control', 'no-store');
       return c.json(result);
