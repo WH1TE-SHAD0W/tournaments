@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pkg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase } from './test-db.js';
 import { requireDatabaseUrl } from './database-url.js';
 import { getOrCreateTournament } from '../modules/tournament/service.js';
@@ -176,10 +176,34 @@ function pgEnv(): Record<string, string> {
 }
 
 /** A backup made the way deploy.sh makes one: custom format, mode 600, named by stack and UTC time. */
+/**
+ * On a VM, pg_dump and pg_restore run inside the stack's own Postgres container, so they always match the server.
+ * A machine's client can be newer (a dump from pg_dump 17 sets transaction_timeout, which Postgres 16 refuses), so
+ * these tests use the client tools of the server's major version: from /usr/lib/postgresql/<major>/bin when the
+ * client on PATH is another version.
+ */
+let pgBin = '';
+beforeAll(async () => {
+  const [{ server_version_num: num }] = await query<{ server_version_num: string }>(rootUrl(), 'SHOW server_version_num');
+  const major = String(Math.floor(Number(num) / 10000));
+  const clientMajor = /\b(\d+)\.\d+/.exec(spawnSync('pg_restore', ['--version'], { encoding: 'utf8' }).stdout)?.[1];
+  if (clientMajor === major) return;
+  const dir = `/usr/lib/postgresql/${major}/bin`;
+  if (!existsSync(join(dir, 'pg_restore'))) {
+    throw new Error(`pg_restore on PATH is ${clientMajor}, the server is ${major}, and ${dir} has no client tools`);
+  }
+  pgBin = dir;
+});
+
+function withPgBin(path: string): string {
+  return pgBin ? `${pgBin}${delimiter}${path}` : path;
+}
+
 function backUp(lab: Lab, stamp = '20261228T080000Z'): string {
   const file = join(lab.root, 'backups', `staging-${stamp}.dump`);
   const result = spawnSync('pg_dump', ['--format=custom', `--dbname=${lab.liveUrl}`, `--file=${file}`], {
     encoding: 'utf8',
+    env: { ...process.env, PATH: withPgBin(process.env.PATH ?? '') },
   });
   expect(result.status).toBe(0);
   chmodSync(file, 0o600);
@@ -193,7 +217,7 @@ function restore(lab: Lab, args: string[]) {
     env: {
       ...process.env,
       ...pgEnv(),
-      PATH: `${join(lab.root, 'bin')}${delimiter}${process.env.PATH ?? ''}`,
+      PATH: `${join(lab.root, 'bin')}${delimiter}${withPgBin(process.env.PATH ?? '')}`,
       FAKE_DIR: lab.fakeDir,
     },
   });
