@@ -10,7 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *
  * A key counts as used when a string literal in the code equals it (with or without its namespace,
  * and without a plural suffix), when a literal names its parent (`'setup.pin'` used as a prefix),
- * or when a template literal with a static start matches it (`` t(`status.${s}`) ``).
+ * or when a template literal with a static start matches it (`` t(`status.${s}`) ``). A bare key
+ * counts only in a file that reads its namespace, or in a helper file that names no namespace.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -59,8 +60,31 @@ export function sourceFiles(dir) {
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The string literals and the template-literal patterns in `code`. */
-export function collectUsage(code, usage = { literals: new Set(), templates: [] }) {
+/**
+ * The namespaces a file reads (`useTranslation('ns')`, `useTranslation(['a', 'b'])`, `getFixedT(lng, 'ns')`,
+ * `{ ns: 'ns' }`), plus `common`, the default namespace. `null` when it names none: a helper that gets `t`
+ * from its caller, whose literals may belong to any namespace.
+ */
+export function fileNamespaces(code) {
+  const found = new Set();
+  const quoted = /['"]([\w-]+)['"]/g;
+  for (const m of code.matchAll(/useTranslation\(\s*\[([^\]]*)\]/g)) for (const q of m[1].matchAll(quoted)) found.add(q[1]);
+  for (const m of code.matchAll(/useTranslation\(\s*['"]([\w-]+)['"]/g)) found.add(m[1]);
+  for (const m of code.matchAll(/getFixedT\([^,)]*,\s*['"]([\w-]+)['"]/g)) found.add(m[1]);
+  for (const m of code.matchAll(/\bns:\s*['"]([\w-]+)['"]/g)) found.add(m[1]);
+  if (found.size === 0 && !/useTranslation\(\s*\)/.test(code)) return null;
+  found.add('common');
+  return found;
+}
+
+/**
+ * The string literals and template-literal patterns of one file, with the namespaces they can belong to.
+ * Block comments and whole-line `//` comments are dropped first, so an apostrophe in prose cannot pair
+ * with a real quote.
+ */
+export function collectUsage(source) {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const usage = { namespaces: fileNamespaces(code), literals: new Set(), templates: [] };
   for (const m of code.matchAll(/(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g)) usage.literals.add(m[2]);
   for (const m of code.matchAll(/`((?:\\.|[^`\\])*)`/g)) {
     if (!m[1].includes('${')) {
@@ -78,19 +102,29 @@ export function collectUsage(code, usage = { literals: new Set(), templates: [] 
 /** `pattern` is `<ns>:<key>` with `*` for any characters. */
 const allowRe = (pattern) => new RegExp(`^${pattern.split('*').map(escapeRe).join('.*')}$`);
 
-/** The keys of `keys` that `usage` never reaches and `allow` does not list, as `<ns>:<key>`. */
-export function findUnused(keys, usage, allow = []) {
+/** Does one file's `usage` reach any of `candidates`? */
+function reaches(usage, candidates) {
+  if (candidates.some((c) => usage.literals.has(c) || usage.templates.some((re) => re.test(c)))) return true;
+  // A literal naming a parent subtree (it contains a dot, so not a lone word) marks the subtree.
+  for (const l of usage.literals) {
+    if (l.includes('.') && candidates.some((c) => c.startsWith(`${l}.`))) return true;
+  }
+  return false;
+}
+
+/**
+ * The keys of `keys` that no file's usage reaches and `allow` does not list, as `<ns>:<key>`. A bare key counts
+ * only in a file that reads its namespace (or names none); `<ns>:<key>` counts in any file.
+ */
+export function findUnused(keys, usages, allow = []) {
   const allowed = allow.map((a) => allowRe(a.key));
-  const literals = [...usage.literals];
   return keys
     .filter(({ ns, key }) => {
-      const full = `${ns}:${key}`;
-      if (allowed.some((re) => re.test(full))) return false;
+      if (allowed.some((re) => re.test(`${ns}:${key}`))) return false;
       const base = key.replace(PLURAL_SUFFIX, '');
-      const candidates = [key, base, `${ns}:${key}`, `${ns}:${base}`];
-      if (candidates.some((c) => usage.literals.has(c) || usage.templates.some((re) => re.test(c)))) return false;
-      // A literal naming a parent subtree (it contains a dot, so not a lone word) marks the subtree.
-      return !literals.some((l) => l.includes('.') && candidates.some((c) => c.startsWith(`${l}.`)));
+      const bare = [...new Set([key, base])];
+      const prefixed = bare.map((k) => `${ns}:${k}`);
+      return !usages.some((u) => reaches(u, prefixed) || ((u.namespaces === null || u.namespaces.has(ns)) && reaches(u, bare)));
     })
     .map(({ ns, key }) => `${ns}:${key}`);
 }
@@ -121,11 +155,10 @@ export function main({ srcDir = webSrcDir, locDir = localesDir, allowPath = allo
   const keys = loadLocaleKeys(locDir);
   const files = sourceFiles(srcDir);
   const allow = fs.existsSync(allowPath) ? JSON.parse(fs.readFileSync(allowPath, 'utf8')) : [];
-  const usage = { literals: new Set(), templates: [] };
-  for (const file of files) collectUsage(fs.readFileSync(file, 'utf8'), usage);
+  const usages = files.map((file) => collectUsage(fs.readFileSync(file, 'utf8')));
 
   const missing = findMissing(keys, files, srcDir);
-  const unused = findUnused(keys, usage, allow);
+  const unused = findUnused(keys, usages, allow);
   const errors = [];
   if (missing.length) {
     errors.push('Error: Found translation keys used in code that are missing from apps/web/src/locales/sk/:');

@@ -7,26 +7,11 @@
     "back": "Späť"
   },
   "terms": {
-    "tournament": "Turnaj",
-    "group": "Skupina",
-    "division": "Kategória",
     "match": "Zápas",
     "match_count_one": "{{count}} zápas",
     "match_count_few": "{{count}} zápasy",
     "match_count_other": "{{count}} zápasov",
-    "set": "Set",
-    "point": "Bod",
-    "table": "Stôl",
-    "referee": "Rozhodca",
-    "bracket": "Pavúk",
-    "standings": "Tabuľka",
-    "qualifier": "Postupujúci",
-    "walkover": "Kontumácia",
-    "retirement": "Vzdanie",
-    "serve": "Podanie",
-    "timeout": "Oddychový čas",
-    "undo": "Späť",
-    "diploma": "Diplom"
+    "referee": "Rozhodca"
   },
   "routes": {
     "player": {

@@ -70,6 +70,30 @@ describe('check-i18n-keys', () => {
     expect(r).toEqual({ ok: true, errors: [] });
   });
 
+  it('#950: a bare key counts only in a file that reads its namespace', () => {
+    const r = fixture({
+      locales: { admin: { title: 'Správa' }, referee: { title: 'Rozhodca', status: { open: 'Otvorený' } } },
+      sources: { 'a.tsx': "const { t } = useTranslation('admin'); t('title'); t(`status.${s}`);" },
+    });
+    expect(r.errors.slice(1)).toEqual(['  - referee:title', '  - referee:status.open']);
+  });
+
+  it('#950: a helper that names no namespace, and a namespaced literal, count anywhere', () => {
+    const r = fixture({
+      locales: { admin: { title: 'Správa' }, referee: { title: 'Rozhodca' } },
+      sources: { 'model.ts': "export const label = (t) => t('title');", 'b.tsx': "i18n.t('referee:title');" },
+    });
+    expect(r).toEqual({ ok: true, errors: [] });
+  });
+
+  it('#950: an apostrophe in a comment does not hide a key literal', () => {
+    const r = fixture({
+      locales: { referee: { title: 'Rozhodca' } },
+      sources: { 'a.tsx': "useTranslation('referee');\n// don't touch\nt('title'); // it's fine\n/* a 'b */" },
+    });
+    expect(r).toEqual({ ok: true, errors: [] });
+  });
+
   it('#950: an allow-list pattern covers keys built at run time', () => {
     const r = fixture({
       locales: { errors: { INVALID_PIN: 'Nesprávny PIN', FORBIDDEN: 'Zakázané' } },

@@ -1,6 +1,7 @@
 [
-  {"key": "errors:*", "why": "Server error codes, looked up at run time by translateErrorCode (src/lib/i18n.ts); errors.test.ts checks each code has a text."},
+  {"key": "errors:*", "why": "Server error codes, looked up at run time by translateErrorCode (src/lib/i18n.ts); errors.test.ts checks each code has a text; a text the server no longer sends is not reported."},
   {"key": "exports:*", "why": "Read by the server, not the web app: apps/server/src/modules/exports/labels.ts and admin/labels.ts (I18N-001 AC4)."},
-  {"key": "common:terms.*", "why": "The shared glossary of common terms; src/lib/i18n.test.ts reads it to check namespaces and Slovak plural forms."},
+  {"key": "common:terms.match", "why": "The sample keys of the namespace and Slovak plural tests (I18N-001, I18N-002) in src/lib/i18n.test.ts."},
+  {"key": "common:terms.match_count_*", "why": "The sample keys of the namespace and Slovak plural tests (I18N-001, I18N-002) in src/lib/i18n.test.ts."},
   {"key": "common:actions.back", "why": "The fixed sample key of the namespace tests: src/lib/i18n.test.ts and e2e/untranslated-strings.spec.ts."}
 ]
