@@ -154,10 +154,9 @@ export function createR2Client(config: R2Config): S3Client {
 /** R2 allows at most 1000 keys per DeleteObjects call, like S3. */
 const DELETE_BATCH = 1000;
 
+/** Only a missing key is "not found"; a missing bucket (also a 404) is a configuration error and must fail. */
 function isNotFound(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  const { name, $metadata } = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
-  return name === 'NoSuchKey' || name === 'NotFound' || $metadata?.httpStatusCode === 404;
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'NoSuchKey';
 }
 
 async function readBody(body: unknown): Promise<Uint8Array> {

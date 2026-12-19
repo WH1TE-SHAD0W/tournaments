@@ -121,7 +121,7 @@ function sharedContract(label: string, make: () => BlobStore) {
       expect(await store.deletePrefix(diplomaPrefix('t1'))).toBe(0);
     });
 
-    it('ADM-017 AC2: refuses keys that could escape their prefix', async () => {
+    it('ADM-017 AC4: refuses keys that could escape their prefix', async () => {
       const store = make();
       for (const key of ['', '/abs', 'a//b', 'a/../b', '..', 'a/./b', 'a b', 'a/b/', 'é']) {
         expect(await codeOf(() => store.put(key, bytes('x'), 'image/png'))).toBe('BLOB_KEY_INVALID');
@@ -202,6 +202,15 @@ describe('blob store (ADM-017)', () => {
       expect((error as Error).message).toBe('BLOB_STORE_FAILED');
       expect(String((error as Error).stack)).not.toContain('r2.cloudflarestorage.com');
     }
+  });
+
+  it('ADM-017 AC2: a missing bucket is BLOB_STORE_FAILED, not an absent file', async () => {
+    const noBucket = Object.assign(new Error('The specified bucket does not exist'), {
+      name: 'NoSuchBucket',
+      $metadata: { httpStatusCode: 404 },
+    });
+    const store = createR2BlobStore({ bucket: 'b' }, fakeS3({ failWith: noBucket }).sender);
+    expect(await codeOf(() => store.get(diplomaFileKey('t1', 1, SHA)))).toBe('BLOB_STORE_FAILED');
   });
 
   it('ADM-017 AC2: a DeleteObjects answer with errors fails the prefix delete', async () => {
