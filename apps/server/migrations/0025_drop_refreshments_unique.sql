@@ -1,0 +1,1 @@
+ALTER TABLE "refreshments" DROP CONSTRAINT "refreshments_tournament_player_unique";

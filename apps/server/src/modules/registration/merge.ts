@@ -255,7 +255,7 @@ export async function mergePlayers(
         await t.update(divisions).set({ bracketDraw: next }).where(eq(divisions.id, d.id));
       }
 
-      // BUF-003: a confirmed meal of the removed record moves to the kept one (unless it has its own).
+      // BUF-003 item 5: every serving of the removed record moves to the kept one.
       await moveRefreshment(t as unknown as Db, tournamentId, removeId, keepId);
 
       // Deleting the record also removes its personal-link hash: that link stops working.

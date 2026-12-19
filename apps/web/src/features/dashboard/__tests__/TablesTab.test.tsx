@@ -6,6 +6,13 @@ import { TablesTab } from '../TablesTab';
 import { tableCardView } from '../tables-model';
 import { okJson, renderTab } from './tab-helpers';
 import '@/lib/i18n';
+/** #1250: each player's row as [sets won, points of the set in play], top to bottom. */
+const score = (item: HTMLElement) =>
+  Array.from(item.querySelectorAll('.table-score')).map((row) => [
+    row.querySelector('.table-sets')?.textContent,
+    row.querySelector('.table-points')?.textContent,
+  ]);
+
 
 const tablesGet = vi.fn();
 
@@ -97,8 +104,11 @@ describe('DSH-002 AC1: one card per table with its status, the match in play and
     const item = await card('Stôl 1');
     expect(within(item).getByText('Mária Kováčová')).toBeTruthy();
     expect(within(item).getByText('Peter Novák')).toBeTruthy();
-    expect(item.querySelector('.table-match-player strong')?.textContent).toBe('1');
-    expect(within(item).getByText('SET 2 · 7 : 5')).toBeTruthy();
+    // #1250: each row is a scoreboard, the sets won beside the points of the set in play; no separate SET line.
+    expect(score(item)).toEqual([['1', '7'], ['0', '5']]);
+    expect(item.querySelector('.table-score')?.getAttribute('aria-label')).toBe('Sety 1, body 7');
+    expect(item.querySelector('.table-score-head')?.textContent).toBe('SETYBODY');
+    expect(item.textContent).not.toContain('SET 2 ·');
   });
 
   it('DSH-002 AC1: the next match is the first row of the table\'s own queue, marked when it is called', async () => {
@@ -147,7 +157,7 @@ describe('DSH-002 AC1: one card per table with its status, the match in play and
         score: { match: 'm1', sets: [1, 0], points: [8, 9], server: 'B', setIndex: 1, timeoutEndsAt: null },
       });
     });
-    expect(within(await card('Stôl 1')).getByText('SET 2 · 8 : 9')).toBeTruthy();
+    expect(score(await card('Stôl 1'))).toEqual([['1', '8'], ['0', '9']]);
   });
 
   it('DSH-002 AC1: a live score of another match does not change the card', async () => {
@@ -160,7 +170,7 @@ describe('DSH-002 AC1: one card per table with its status, the match in play and
         score: { match: 'm-other', sets: [0, 0], points: [1, 1], server: 'A', setIndex: 0, timeoutEndsAt: null },
       });
     });
-    expect(within(await card('Stôl 1')).getByText('SET 2 · 7 : 5')).toBeTruthy();
+    expect(score(await card('Stôl 1'))).toEqual([['1', '7'], ['0', '5']]);
   });
 
   it('DSH-002 AC1: the card model reads the snapshot when there is no live score', () => {
@@ -226,7 +236,7 @@ describe('DSH-002 item 3 (#1086): the public table card switches to a timeout vi
     expect(view.querySelector('.table-timeout-left')?.textContent).toMatch(/^00:(39|40)$/);
     expect(view.getAttribute('aria-label')).toMatch(/^Oddychový čas: Mária Kováčová, zostáva 00:(39|40)$/);
     // The score stays readable below: names with the sets won and the points of the set in play.
-    expect(item.querySelector('.table-current')?.textContent).toContain('SET 2 · 7 : 5');
+    expect(score(item)).toEqual([['1', '7'], ['0', '5']]);
   });
 
   it('DSH-002 item 3: no timeout view without a running timeout, once it ended, or without a player (an older server)', () => {
@@ -250,7 +260,7 @@ describe('DSH-002 item 3 (#1086): the public card returns to its normal view', (
     const item = await card('Stôl 1');
     expect(within(item).queryByRole('timer')).toBeNull();
     expect(item.querySelector('.table-current')?.classList.contains('table-current-timeout')).toBe(false);
-    expect(item.querySelector('.table-current')?.textContent).toContain('SET 2 · 7 : 5');
+    expect(score(item)).toEqual([['1', '7'], ['0', '5']]);
   });
 
   it('DSH-002 item 3: while it runs the score block takes the grown timeout style', async () => {

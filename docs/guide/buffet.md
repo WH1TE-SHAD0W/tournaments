@@ -13,8 +13,8 @@ pages, or `/t/<id>/buffet`.
    changes the buffet PIN, the page goes back to the PIN screen and says the sign-in ended.
 
 ## Find a player
-- **Hráči a jedlo** lists every player of the tournament in alphabetical (Slovak) order with **Dostal o hh:mm** or
-  **Nedostal**. Withdrawn registrations are not listed.
+- **Hráči a jedlo** lists every player of the tournament in alphabetical (Slovak) order with every time they got food,
+  oldest first (**Dostal o 11:05, 13:40**), or **Nedostal**. Withdrawn registrations are not listed.
 - Type part of a name in **Meno hráča**: the list narrows as you type, and accents do not matter (`stefan` finds
   `Štefan`).
 
@@ -26,14 +26,16 @@ pages, or `/t/<id>/buffet`.
 - If the phone has no camera or you did not allow it, the page says so and puts you in the search box.
 
 ## Confirm the food
-1. Tap the player's name. The popup shows the name and whether they have had food.
+1. Tap the player's name. The popup shows the name and every time they have had food, or "Jedlo ešte nedostal."
 2. Press **Potvrdiť jedlo**. The popup says "Jedlo je potvrdené o hh:mm" and the table shows the time.
-3. A player who already had food shows the time and no confirm button. If someone else confirmed the same player a
-   moment before you, the popup says "Hráč už dostal jedlo o hh:mm. Nič sa nezmenilo."
+3. A player can get food more than once, with no limit: a player who already had food shows **Potvrdiť ďalšie jedlo**,
+   which adds another time; the earlier times stay. If the connection drops while you confirm, the popup says so; press
+   the button again: the same confirmation is never counted twice.
 
 ## Undo a confirmation
-Open the player, press **Zrušiť potvrdenie**, then **Áno, zrušiť**. The player shows **Nedostal** again and can be
-confirmed again. Both the confirmation and the undo are in the audit log with your name.
+Open the player, press **Zrušiť posledné potvrdenie**, then **Áno, zrušiť**. Only the latest time is removed; the
+earlier ones stay. When it was the only one, the player shows **Nedostal** again. Both the confirmation and the undo are
+in the audit log with your name.
 
 ## Sign out
 **Odhlásiť sa** at the top of the table ends the buffet sign-in on this phone. Any buffet volunteer can confirm any

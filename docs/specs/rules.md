@@ -119,20 +119,24 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-008 Group ranking order
 - **Status:** implemented
-- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`); the owner's order of 2026-12-19, items 3 and 5: #1246 (`packages/rules/src/standings.ts`, `resolveRankingCriteria`)
+- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`); items 3 and 5: #1246; the owner's revised order (items 1 and 2): #1259 (`packages/rules/src/standings.ts`, `resolveRankingCriteria`)
 - **Acceptance:**
-  1. Players are ranked by matches won, then set difference, then point difference, then
-     head-to-head, then total points won (every point the player won in the group's counted matches,
-     higher first), then the admin's decision or a draw.
+  1. Players are ranked by win percentage (matches won divided by matches played, counting the
+     group's counted matches), then head-to-head, then set difference (sets won minus sets lost), then
+     point difference (points won minus points lost), then the admin's decision or a draw.
+     Default: a walkover counts as a played match for both players, and as a win for the one who
+     got it; a player with no counted match has 0%. Percentages are compared exactly (no rounding).
   2. The order of these criteria is configurable per tournament.
      Default: when the stored order leaves out some criteria, they follow it in the default order of
-     item 1, and the setup screen shows that full order. A tournament saved with the earlier list
-     (the first four criteria) therefore gets total points won last, with no change to its data.
+     item 1, and the setup screen shows that full order. An order stored before 2026-12-19 names
+     "matches won", which is read as win percentage; the earlier default list (matches won, set
+     difference, point difference, head-to-head) is read as the default of item 1. No data is changed.
   3. Head-to-head between more than two tied players uses only the matches among them (mini-table:
      matches won, a walkover counting as a won match, then set difference, then point difference).
      While the group is being played it uses the matches among them played so far. When the
      mini-table separates some of them, the players still level are compared again on the matches
-     among themselves only, until it separates no one more.
+     among themselves only, until it separates no one more. Players who have not played each other
+     are not separated by it.
   4. A tie the criteria cannot break is returned as a tie, flagged for the admin's decision or a draw;
      the function never breaks it silently.
   5. The same ranking gives the order of every group table (the public Groups tab, TV mode, the
@@ -147,7 +151,12 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-19: from the gap analysis of #1246: item 3 repeats head-to-head for the players the
   mini-table leaves level and uses the matches played so far; Default under item 2 (a shorter stored
   order is completed). (settled by default, 2026-12-19)
-  2026-12-19: items 1 to 5 implemented via #1246.
+  2026-12-19: items 1 to 5 of the order above implemented via #1246 (PR #1255).
+  2026-12-19: owner's revised order (track 26), supersedes #1248's order: win percentage, then
+  head-to-head, then set difference, then point difference; total points won is dropped. Defaults
+  under items 1 and 2 (a walkover counts as played, no match is 0%; the stored "matches won" and the
+  earlier default list are read in the new order). (settled by default, 2026-12-19)
+  2026-12-19: items 1 and 2 of the revised order implemented via #1259.
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented
@@ -177,6 +186,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
   2026-12-17: Default under item 2: the same comparison gives the seed order for equal groups and an even total; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
   2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled, seed ties or ties to settle; seeds are final only when settled. (settled by default, 2026-12-17)
+  2026-12-19: owner's answer (track 26, #1246): qualifiers stay position first (group winners above runners-up); players in the same position and the extra places of a total are compared on win percentage, then set difference, then point difference, as in item 2. Head-to-head does not apply between players of different groups, who have not met. No change to the behaviour.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** implemented

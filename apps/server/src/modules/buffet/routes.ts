@@ -67,7 +67,7 @@ export function createBuffetRoutes(db: Db, options: { slowDownMs?: number } = {}
       const session = c.get('buffetSession');
       return c.json({ tournament: session.tournament, name: session.name });
     })
-    // BUF-004: the table, every listed player with the received flag, in Slovak order; `?q=` ignores diacritics.
+    // BUF-004: the table, every listed player with all serving times, in Slovak order; `?q=` ignores diacritics.
     .get('/players', validateRequest({ query: buffetPlayersQuerySchema }), async (c) => {
       const { q } = buffetPlayersQuerySchema.parse(c.req.query());
       return c.json({ players: await listBuffetPlayers(db, routeTournament(c)!.id, q) });
@@ -78,14 +78,14 @@ export function createBuffetRoutes(db: Db, options: { slowDownMs?: number } = {}
       if (!player) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
       return c.json({ player });
     })
-    // BUF-005: confirm the food once; the request id makes a repeat answer the first result (ADR 0006).
+    // BUF-005: confirm another serving; the request id makes a repeat answer the first result (ADR 0006).
     .post('/players/:playerId', validateRequest({ param: buffetPlayerParamSchema }), idempotency, async (c) => {
       const tournamentId = routeTournament(c)!.id;
       const who = actorOf(c);
       const out = await answerInTransaction(c, db, 200, (tx) => confirmRefreshment(tx, tournamentId, c.req.param('playerId'), who), (player) => ({ player }));
       return c.json(out.body, out.status);
     })
-    // BUF-006: undo a confirmation (the page asks "are you sure" first); audited with the time it had been received.
+    // BUF-006: undo the latest serving (the page asks "are you sure" first); audited with the time it had been received.
     .delete('/players/:playerId', validateRequest({ param: buffetPlayerParamSchema }), idempotency, async (c) => {
       const tournamentId = routeTournament(c)!.id;
       const who = actorOf(c);

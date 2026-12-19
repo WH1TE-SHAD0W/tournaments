@@ -5,6 +5,9 @@ import { TvTableCard } from '../TvTableCard';
 import type { PublicTable } from '../tv-api';
 import type { LiveScore } from '@/lib/live';
 import '@/lib/i18n';
+/** DSH-007 item 2 (#1250): the sets won, read from each player's row, as "a : b". */
+const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
+
 
 /** A synthetic table in play (names from docs/05-slovak.md): A has 1 set and 7 points, B 0 and 5. */
 function table(over: Partial<NonNullable<PublicTable['current']>> = {}): PublicTable {
@@ -23,7 +26,7 @@ function table(over: Partial<NonNullable<PublicTable['current']>> = {}): PublicT
 
 /** The card's rows top to bottom as [name, points]. */
 const rows = () => Array.from(document.querySelectorAll('.tv-player-row')).map((r) => [
-  r.querySelector('.tv-player-name')?.textContent, r.querySelector('strong')?.textContent,
+  r.querySelector('.tv-player-name')?.textContent, r.querySelector('.tv-row-points')?.textContent,
 ]);
 
 afterEach(() => cleanup());
@@ -33,7 +36,7 @@ describe('SCO-015 AC6: the TV card shows the players on the sides of the set in 
     // Started with A on the left; set 2 (index 1) is played with the ends changed, so B is on the left.
     render(<TvTableCard table={table({ startLeft: 'A', setIndex: 1 })} live={undefined} />);
     expect(rows()).toEqual([['Lucia Szabová', '5'], ['Mária Kováčová', '7']]);
-    expect(document.querySelector('.tv-set-history > strong')?.textContent).toMatch(/0\D+1/);
+    expect(setsOf(document)).toMatch(/0\D+1/);
   });
 
   it('SCO-015 AC6: in the first set the sides are as the referee set them at the start', () => {

@@ -448,6 +448,48 @@ test.describe('a best-of-3 match on a phone', () => {
     expectMutationsWellFormed(s);
   });
 
+  test('SCO-015 AC8: in the deciding set the 5th point opens the change-of-ends popup; panels are blocked, Rozumiem dismisses it, and an undo below 5 then 5 again shows it again', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+    const s = await stubMatch(page);
+    await signInAndStart(page);
+    const ends = page.getByRole('dialog', { name: 'Výmena strán', exact: true });
+    const ok = ends.getByRole('button', { name: 'Rozumiem' });
+    // Set 1 to Jozef Horváth, set 2 to Mária Kováčová: set 3 is the deciding set of the best of 3.
+    await tapPanel(page, s, 'A', 11);
+    await setConfirm(page).click();
+    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    // No popup at 5 points outside the deciding set.
+    await tapPanel(page, s, 'B', 5);
+    await expect(ends).toHaveCount(0);
+    await tapPanel(page, s, 'B', 6);
+    await setConfirm(page).click();
+    await expect(page.getByText('Set 3', { exact: true })).toBeVisible();
+    await tapPanel(page, s, 'A', 4);
+    await expect(ends).toHaveCount(0);
+    await tapPanel(page, s, 'A', 1);
+    await expect(ends).toBeVisible();
+    // The dismiss button is a large target on the 390x844 phone.
+    await expect(ok).toBeEnabled();
+    const box = (await ok.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    // While it is open a tap on the panels adds no point.
+    await expect(panelA(page)).toBeDisabled();
+    await expect(panelB(page)).toBeDisabled();
+    expect(s.points).toEqual([5, 0]);
+    await ok.click();
+    await expect(ends).toHaveCount(0);
+    // Below 5 and back to 5: the popup shows again; its own Späť takes the point back and closes it.
+    await undoButton(page).click();
+    await expect.poll(() => s.points).toEqual([4, 0]);
+    await tapPanel(page, s, 'A', 1);
+    await expect(ends).toBeVisible();
+    await ends.getByRole('button', { name: 'Späť' }).click();
+    await expect.poll(() => s.points).toEqual([4, 0]);
+    await expect(ends).toHaveCount(0);
+    expectMutationsWellFormed(s);
+  });
+
   test('SCO-007 AC1, AC2, AC3: the won match asks the result with every set; Confirm completes it, and the referee is back on the list with the match gone', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
     const s = await stubMatch(page);

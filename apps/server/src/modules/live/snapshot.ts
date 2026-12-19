@@ -294,11 +294,14 @@ export function buildAdminTableSnapshot(
   };
 }
 
-/** The admin board keeps its shape without the referee's name, the TV card's set stamps and sides (see `adminTableMatchSchema`). */
+/**
+ * The admin board keeps its shape without the referee's name, the TV card's set stamps and sides (see
+ * `adminTableMatchSchema`); the cards and used timeouts stay (TAB-006 item 1).
+ */
 function adminMatch<T extends PublicTableMatch>(
   match: T,
-): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'timeoutUsed' | 'cards' | 'stage' | 'timeoutPlayer'> {
-  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, timeoutUsed: _used, cards: _cards, stage: _stage, timeoutPlayer: _player, ...rest } =
+): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'stage' | 'timeoutPlayer'> {
+  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, stage: _stage, timeoutPlayer: _player, ...rest } =
     match;
   return rest;
 }

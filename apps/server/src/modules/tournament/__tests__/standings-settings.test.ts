@@ -24,7 +24,7 @@ describe('RUL-007 AC2, RUL-008 AC2, ADM-002 AC1 & PLT-001: Standings points and 
             playedLossPoints: 1,
             walkoverLossPoints: 0,
           },
-          tiebreakOrder: ['set_diff', 'matches_won', 'point_diff', 'head_to_head'],
+          tiebreakOrder: ['set_diff', 'win_pct', 'point_diff', 'head_to_head'],
         }),
         refereePinHash: 'dummyhash',
       });
@@ -37,7 +37,7 @@ describe('RUL-007 AC2, RUL-008 AC2, ADM-002 AC1 & PLT-001: Standings points and 
       expect(getRes.status).toBe(200);
       const getBody = (await getRes.json()) as { settings: { standingsPoints: { winPoints: number }; tiebreakOrder: string[] } };
       expect(getBody.settings.standingsPoints.winPoints).toBe(3);
-      expect(getBody.settings.tiebreakOrder).toEqual(['set_diff', 'matches_won', 'point_diff', 'head_to_head']);
+      expect(getBody.settings.tiebreakOrder).toEqual(['set_diff', 'win_pct', 'point_diff', 'head_to_head']);
 
       // Test rules integration for RUL-007 AC2 (calculateMatchPoints with config)
       const winPts = rules.calculateMatchPoints('win', getBody.settings.standingsPoints);
@@ -60,7 +60,7 @@ describe('RUL-007 AC2, RUL-008 AC2, ADM-002 AC1 & PLT-001: Standings points and 
               playedLossPoints: 1,
               walkoverLossPoints: 0,
             },
-            tiebreakOrder: ['head_to_head', 'matches_won', 'set_diff', 'point_diff'],
+            tiebreakOrder: ['head_to_head', 'win_pct', 'set_diff', 'point_diff'],
           },
         }),
       });
@@ -95,7 +95,7 @@ describe('RUL-007 AC2, RUL-008 AC2, ADM-002 AC1 & PLT-001: Standings points and 
       const repeatRes = await app.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-settings-repeat' },
-        body: JSON.stringify({ settings: { tiebreakOrder: ['set_diff', 'set_diff', 'matches_won'] } }),
+        body: JSON.stringify({ settings: { tiebreakOrder: ['set_diff', 'set_diff', 'win_pct'] } }),
       });
       expect(repeatRes.status).toBe(400);
       expect(((await repeatRes.json()) as { code: string }).code).toBe('VALIDATION_ERROR');

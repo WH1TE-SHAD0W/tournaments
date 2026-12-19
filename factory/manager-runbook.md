@@ -91,6 +91,8 @@ Shared block (copy verbatim, then edit the merge paragraph to the mode in §2):
 **Each issue** — One issue → one branch → one PR, per AGENTS.md. Branch `<type>/<N>-<slug>` from the latest
 origin/main. PR body headings, Refs/Closes, Lessons; tests named by requirement ID; docs in the same PR. Fetch
 each issue with `node factory/scripts/gather-ticket.mjs <N>`.
+Spec and docs first: when an issue needs a spec or docs PR, don't start its build branch until that PR is merged into
+main; branch the build from the main that contains it.
 **Merging** — [override] When every check is green and there are no conflicts, squash-merge:
 `gh api -X PUT repos/<owner>/<repo>/pulls/<PR>/merge -f merge_method=squash`. Never admin-merge, never merge red
 or pending, never skip/weaken a test. If the permission check refuses, send the manager the PR number and head
@@ -139,6 +141,8 @@ again (main moved); `not green` → tell the track what is red; `head != expecte
 4. When a track finds nothing to do ("not reproducible on main", "spec already allows it"), accept it with the
    evidence it gives; no PR is a valid outcome.
 5. Close superseded PRs and delivered-but-open issues with a short comment (and the Claude Code footer).
+6. Spec first: merge a track's spec/docs PR before telling the track to start the build. A build PR opened
+   against an unmerged spec is held, not merged.
 
 ## 9. Questions and decisions
 
@@ -161,6 +165,8 @@ again (main moved); `not green` → tell the track what is red; `head != expecte
   direct commit.
 - A docs claim that something is missing may already be built: have the track verify on main first.
 - A disabled button's native `title` doesn't show on hover; use a small tooltip on a wrapper.
+- A build PR merged while its revised spec PR was still open shipped an outdated order (#1255 / #1256). Hence the
+  spec-first rule.
 
 ## 11. Closing the run
 

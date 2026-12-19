@@ -9,6 +9,9 @@ import { recordServerDate, resetTvClock, timeoutLeftMs, tvClockOffset } from '..
 import type { PublicTable } from '../tv-api';
 import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import '@/lib/i18n';
+/** DSH-007 item 2 (#1250): the sets won, read from each player's row, as "a : b". */
+const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
+
 
 const tablesGet = vi.fn();
 const standingsGet = vi.fn();
@@ -212,9 +215,9 @@ describe('DSH-007 item 2, SCO-009 item 1 (#1086): the card switches to a timeout
     expect(view.querySelector('.tv-timeout-who')?.textContent).toBe('Lucia Szabová');
     expect(view.querySelector('.tv-card-timeout strong')?.textContent).toBe('00:45');
     // The score stays: both names with the points of the set in play, and the sets won.
-    const rows = Array.from(card.querySelectorAll('.tv-player-row')).map((r) => [r.querySelector('.tv-player-name')?.textContent, r.querySelector('strong')?.textContent]);
+    const rows = Array.from(card.querySelectorAll('.tv-player-row')).map((r) => [r.querySelector('.tv-player-name')?.textContent, r.querySelector('.tv-row-points')?.textContent]);
     expect(rows).toEqual([['Mária Kováčová', '7'], ['Lucia Szabová', '5']]);
-    expect(card.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 0');
+    expect(setsOf(card)).toBe('1 : 0');
     // The normal body's footer and timers are replaced by the view.
     expect(card.textContent).not.toContain('ROZHODCA');
   });

@@ -19,6 +19,12 @@
 .tv-player-row { min-height: 59px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); }
 .tv-player-name { font-size: clamp(21px, 2.2vw, 30px); font-weight: 650; letter-spacing: -.035em; }
 .tv-player-row strong { min-width: 49px; text-align: right; color: var(--foreground); font: 750 clamp(29px, 3.2vw, 43px) 'Geist Mono', monospace; }
+/* DSH-007 item 2 (#1250): the sets won (accent) beside the points on each player's row, under small captions. */
+.tv-row-score { display: inline-flex; align-items: baseline; gap: clamp(14px, 1.6vw, 30px); }
+.tv-player-row .tv-row-sets { min-width: 1.2em; text-align: center; color: var(--primary); font-size: clamp(22px, 2.4vw, 34px); }
+.tv-score-head { display: flex; justify-content: flex-end; gap: clamp(14px, 1.6vw, 30px); margin-bottom: 3px; color: var(--muted-foreground); font: 650 clamp(8px, .7vw, 12px) 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-score-head > span:first-child { min-width: clamp(26px, 2.9vw, 41px); text-align: center; }
+.tv-score-head > span:last-child { min-width: 49px; text-align: right; }
 .tv-footer { min-height: 52px; display: flex; align-items: end; gap: 25px; margin-top: auto; padding-top: 24px; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .04em; }
 .tv-footer > span:first-child { color: var(--foreground); }
 /* The one control (DSH-007 item 1, #1000): the prototype's exit button, as a link to the dashboard. */
@@ -70,7 +76,6 @@
  * TV width the sets won and the status grow with the screen so they read from across the hall. The status line is
  * the prototype's "TRVANIE SETU" row: its status, and from #409 its running set time.
  */
-.tv-set-history > strong { font-size: clamp(15px, 1.6vw, 30px); }
 .tv-card-status > small { font-size: clamp(8px, .8vw, 15px); }
 .tv-card-status > small:only-child { margin-left: 0; }
 [data-state='called'] .tv-card-status > small { color: var(--primary); }

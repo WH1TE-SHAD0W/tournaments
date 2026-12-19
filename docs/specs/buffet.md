@@ -14,8 +14,8 @@ field, a buffet report for organisers.
 ## Requirements
 
 ### BUF-001 Each tournament has a buffet PIN, separate from the referee PIN
-- **Status:** implemented
-- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel)
+- **Status:** accepted
+- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel); item 7 waits for #1264's build
 - **Acceptance:**
   1. The admin or the tournament's organiser sets and changes the buffet PIN (4 to 8 digits) in a field of its own
      next to the referee PIN (ADM-004); the buffet PIN and the referee PIN are independent: one never opens the other.
@@ -30,9 +30,17 @@ field, a buffet report for organisers.
   6. Schema (settled in this spec, the migration lands before the 27 Dec freeze): `tournament` gains
      `buffet_pin_hash` (text, nullable), `buffet_pin_encrypted` (text, nullable) and `buffet_pin_version` (integer, not
      null, default 1). Default: a tournament with no buffet PIN set refuses every buffet sign-in with `401`.
+  7. The buffet PIN panel on the setup screen follows ADM-004 item 11 and its Default exactly, with its own copy: it
+     sits right of the referee PIN panel on a wide screen and below it on the phone; "Zobraziť aktuálny PIN bufetu"
+     shows only while a buffet PIN is set; the save button reads **Uložiť PIN bufetu** with no PIN set and **Zmeniť PIN
+     bufetu** with one; the warning ("Zmena PIN-u odhlási celú obsluhu bufetu naraz…") shows only as the popup on
+     **Zmeniť PIN bufetu**, never as a box in the panel.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Item 6 (nullable until set, version starts at 1) settled
   by default, 2026-12-18. The migration (the `refreshments` table, BUF-003, and these columns) must land before the 27
   Dec freeze; no migration after it. PR #1078 (not merged) changes ADM-004; this requirement refers to it by ID only.
+  2026-12-19: changed, owner's request #1264, 2026-12-19: item 7 added (the panel changed alike with the referee PIN
+  panel, ADM-004 item 11); the focus, touch and tooltip-card defaults are ADM-004's, settled by default, 2026-12-19.
+  Back to `accepted` until the build delivers item 7.
 
 ### BUF-002 A buffet server signs in with the PIN and a typed name
 - **Status:** implemented
@@ -56,9 +64,9 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1090.
 
 ### BUF-003 Refreshments are stored one row per serving
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1089 (`apps/server/src/modules/buffet/schema.ts`, migration 0021); the one-row-per-serving change
-  waits for #1252
+  by #1252 (migration 0025; tests `apps/server/src/modules/buffet/__tests__/buffet-session.test.ts`, `buffet-page.test.ts`)
 - **Acceptance:**
   1. Table `refreshments`: `id` (uuid, primary key), `tournament_id` (references the tournament, not null),
      `player_id` (references the player, not null), `received_at` (timestamp with time zone, not null). Each row is one
@@ -77,10 +85,11 @@ field, a buffet report for organisers.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: one row per serving, no limit; the unique constraint is
   dropped by a new migration before the freeze and existing rows stay (items 1 and 2). Item 5 (the REG-004 merge moves
   all rows) settled by default, 2026-12-19.
+  2026-12-19: delivered by #1252.
 
 ### BUF-004 The buffet page lists the tournament's players with all their serving times
-- **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times wait for #1252
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252 (`BuffetTable.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
      full name and the player's servings only: every serving's time as `hh:mm`, or "not received" when there is none
@@ -99,10 +108,11 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1090; item 5's Default (waitlisted and pending listed, 200 ms search delay) settled by default, 2026-12-19.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: the row shows all the player's serving times, not one
   received flag (item 1); its oldest-first order settled by default, 2026-12-19.
+  2026-12-19: delivered by #1252.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
-- **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings wait for #1252
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name, every serving's time as
      `hh:mm` (in BUF-004's order, or "not received") and one Confirm button, shown whether or not the player already had food.
@@ -117,10 +127,11 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1090.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: every confirm adds a serving with its own time, no limit;
   the `409 ALREADY_RECEIVED` answer for a second serving is gone (items 1 to 4).
+  2026-12-19: delivered by #1252.
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
-- **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only waits for #1252
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. A player with at least one serving shows an Undo action in the popup; it asks "are you sure" (a second explicit
      tap) before sending anything.
@@ -135,10 +146,11 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1090.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: undo removes only the latest serving (items 1, 2 and 4);
   item 3's idempotent repeat recorded; item 2's tie rule settled by default, 2026-12-19.
+  2026-12-19: delivered by #1252.
 
 ### BUF-007 Two routes by player id accept only a buffet session
-- **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`); serving times wait for #1252
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`); serving times by #1252 (`service.ts`; test `buffet-page.test.ts`)
 - **Acceptance:**
   1. Exactly two routes take a player id from a buffet session: look up one player (`GET
      /api/buffet/t/<id>/players/<playerId>`) and confirm that player (`POST` on it, BUF-005). Undo (BUF-006) acts on
@@ -155,6 +167,7 @@ field, a buffet report for organisers.
   without the buffet PIN nothing.
   2026-12-19: delivered by #1090.
   2026-12-19: item 2 follows BUF-004 (all serving times, not one received time), owner's answers on #1252, 2026-12-19.
+  2026-12-19: delivered by #1252.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
 - **Status:** implemented

@@ -6,16 +6,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, UtensilsCrossed, X } from 'lucide-react';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
-import { buffetKeys, confirmBuffetPlayer, fetchBuffetPlayer, receivedTime, undoBuffetPlayer, type BuffetPlayer } from './buffet-api';
+import { buffetKeys, confirmBuffetPlayer, fetchBuffetPlayer, receivedTime, receivedTimesText, undoBuffetPlayer, type BuffetPlayer } from './buffet-api';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-type Notice = { tone: 'ok' | 'info' | 'error'; text: string };
+type Notice = { tone: 'ok' | 'error'; text: string };
 
 /**
- * The popup for one player (BUF-005, BUF-006), opened by a row click or, later, a scanned QR (BUF-009): the full name,
- * the received flag and one Confirm button; a player already received shows the time and an Undo that asks a second
- * time. Composed from the admin confirmation dialog (`admin-dialog.css`) and the referee primary button (ADR 0015).
+ * The popup for one player (BUF-005, BUF-006), opened by a row click or a scanned QR (BUF-009): the full name, every
+ * serving's time and one Confirm button that adds another serving; a player with a serving also shows an Undo of the
+ * latest one, which asks a second time. Composed from the admin confirmation dialog (`admin-dialog.css`) and the referee primary button (ADR 0015).
  * The player is read again by id (BUF-007 item 1), so the popup never shows a stale state.
  */
 export function BuffetPlayerDialog({
@@ -62,18 +62,13 @@ export function BuffetPlayerDialog({
     mutationFn: () => confirmBuffetPlayer(tournamentId, playerId),
     onSuccess: (updated) => {
       settle(updated);
-      setNotice({ tone: 'ok', text: t('dialog.confirmed', { time: receivedTime(updated.receivedAt) }) });
+      // The time of this confirm: the newest serving added since the popup last read the player (another volunteer's
+      // confirm a moment later would otherwise show their time).
+      const before = new Set(player?.receivedTimes ?? []);
+      const mine = updated.receivedTimes.find((iso) => !before.has(iso)) ?? updated.receivedAt;
+      setNotice({ tone: 'ok', text: t('dialog.confirmed', { time: receivedTime(mine) }) });
     },
-    onError: async (error) => {
-      if (error instanceof RpcError && error.code === 'ALREADY_RECEIVED') {
-        // BUF-005 item 3: the stored time, read again; nothing changed.
-        const fresh = await query.refetch();
-        if (fresh.data) settle(fresh.data);
-        setNotice({ tone: 'info', text: t('dialog.alreadyReceived', { time: receivedTime(fresh.data?.receivedAt ?? null) }) });
-        return;
-      }
-      failed(error);
-    },
+    onError: failed,
   });
   const undo = useMutation({
     mutationFn: () => undoBuffetPlayer(tournamentId, playerId),
@@ -85,7 +80,12 @@ export function BuffetPlayerDialog({
     onError: (error) => {
       setAsking(false);
       if (error instanceof RpcError && error.status === 404) {
-        void query.refetch().then((fresh) => fresh.data && settle(fresh.data));
+        // Nothing left to undo (another volunteer undid it a moment before): show the player as they are now.
+        void query.refetch().then((fresh) => {
+          if (fresh.data) settle(fresh.data);
+          setNotice({ tone: 'error', text: fresh.data ? t('dialog.undoNothing') : t('dialog.notFound') });
+        });
+        return;
       }
       failed(error);
     },
@@ -111,7 +111,7 @@ export function BuffetPlayerDialog({
     const sheetEl = sheet.current;
     if (!sheetEl || sheetEl.contains(document.activeElement)) return;
     (sheetEl.querySelector<HTMLElement>('.admin-dialog-actions button:not([disabled])') ?? sheetEl).focus();
-  }, [busy, player?.received, asking]);
+  }, [busy, player?.receivedTimes.length, asking]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -159,7 +159,7 @@ export function BuffetPlayerDialog({
           {notFound && <p role="alert">{t('dialog.notFound')}</p>}
           {player && (
             <p data-received={player.received}>
-              {player.received ? t('dialog.stateReceived', { time: receivedTime(player.receivedAt) }) : t('dialog.stateNotReceived')}
+              {player.received ? t('dialog.stateReceived', { times: receivedTimesText(player.receivedTimes) }) : t('dialog.stateNotReceived')}
             </p>
           )}
           {notice && (
@@ -167,14 +167,15 @@ export function BuffetPlayerDialog({
               {notice.text}
             </p>
           )}
-          {asking && <p className="font-semibold text-foreground">{t('dialog.undoAsk')}</p>}
+          {asking && <p className="font-semibold text-foreground">{t('dialog.undoAsk', { time: receivedTime(player?.receivedAt ?? null) })}</p>}
         </div>
 
         {player && (
           <div className="admin-dialog-actions">
-            {!player.received && (
-              <button type="button" className="ref-primary-button" onClick={() => confirm.mutate()} disabled={busy}>
-                <CheckCircle2 aria-hidden="true" /> {confirm.isPending ? t('dialog.confirming') : t('dialog.confirm')}
+            {!asking && (
+              <button type="button" className="ref-primary-button" onClick={() => { setNotice(null); confirm.mutate(); }} disabled={busy}>
+                <CheckCircle2 aria-hidden="true" />{' '}
+                {confirm.isPending ? t('dialog.confirming') : player.received ? t('dialog.confirmAgain') : t('dialog.confirm')}
               </button>
             )}
             {player.received && !asking && (
