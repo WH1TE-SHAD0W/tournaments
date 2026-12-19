@@ -4,7 +4,7 @@
  * (`standingsPointsSchema`, `rankingCriterionEnum`); the server stays the check.
  */
 
-import { RANKING_CRITERIA, resolveRankingCriteria, type RankingCriterion } from '@tournaments/rules';
+import { RANKING_CRITERIA, STORED_RANKING_CRITERIA, resolveRankingCriteria, type RankingCriterion, type StoredRankingCriterion } from '@tournaments/rules';
 
 /**
  * The criteria the server accepts, in their default order (RUL-008 item 1). The admin's decision or a draw is not one of
@@ -18,8 +18,8 @@ export interface StandingsSettings {
   playedLossPoints: number;
   walkoverLossPoints: number;
   tiebreakOrder: RankingCriterion[];
-  /** True when the stored order left out some criteria: the screen shows the full list the server ranks by, and the next save
-   *  writes it. */
+  /** True when the stored order is not the full list the server ranks by (criteria left out, an old name, or the earlier
+   *  default): the screen shows that full list, and the next save writes it. */
   orderPartial: boolean;
 }
 
@@ -41,7 +41,8 @@ export const DEFAULT_STANDINGS: StandingsSettings = {
   orderPartial: false,
 };
 
-const isCriterion = (value: unknown): value is RankingCriterion => (RANKING_CRITERIA as readonly unknown[]).includes(value);
+/** A name a stored order may hold, "matches won" (stored before 2026-12-19, read as win percentage) included. */
+const isStoredCriterion = (value: unknown): value is StoredRankingCriterion => (STORED_RANKING_CRITERIA as readonly unknown[]).includes(value);
 
 /** The stored settings as the server means them: a missing or broken value is the default (RUL-007 and RUL-008 defaults). */
 export function standingsOf(settings: unknown): StandingsSettings {
@@ -49,11 +50,12 @@ export function standingsOf(settings: unknown): StandingsSettings {
   const points = record.standingsPoints && typeof record.standingsPoints === 'object' ? (record.standingsPoints as Record<string, unknown>) : {};
   const whole = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
   // The server takes any list of the criteria (RUL-008 AC2) and ranks by the full list `resolveRankingCriteria` makes of it
-  // (a shorter list is completed in the default order), so the screen shows that list. A list with an
+  // (the earlier default reads as today's, "matches won" as win percentage, a shorter list is completed), so the screen
+  // shows that list. A list with an
   // unknown or repeated value is not a valid order: the default is shown.
   const order = Array.isArray(record.tiebreakOrder) ? record.tiebreakOrder : null;
-  const valid = order !== null && order.length > 0 && order.every(isCriterion) && new Set(order).size === order.length;
-  const stored = valid ? (order as RankingCriterion[]) : null;
+  const valid = order !== null && order.length > 0 && order.every(isStoredCriterion) && new Set(order).size === order.length;
+  const stored = valid ? (order as StoredRankingCriterion[]) : null;
   const tiebreakOrder = resolveRankingCriteria(stored);
   const orderPartial = stored !== null && (stored.length !== tiebreakOrder.length || stored.some((c, i) => c !== tiebreakOrder[i]));
   return {

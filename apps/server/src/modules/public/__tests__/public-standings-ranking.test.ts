@@ -68,9 +68,9 @@ async function standingsOf(db: Db) {
 // Synthetic Slovak names only (docs/05-slovak.md).
 const NAMES = ['Jozef Hruška', 'Martin Tomčík', 'Ján Vlček', 'Peter Novák'];
 
-describe('RUL-008: the public group table and its cut line follow one ranking (owner answer of 2026-12-19)', () => {
-  it('RUL-008 AC1 / AC2 / AC5: total points won separate equal wins, sets and point difference, and the cut line takes the first two of the table', async () => {
-    // The earlier four-item order, stored before 2026-12-19, is completed with total points won (item 2 Default).
+describe('RUL-008: the public group table and its cut line follow one ranking (owner revised order of 2026-12-19)', () => {
+  it('RUL-008 AC1 / AC2 / AC5: win percentage first, head-to-head for the level pair, and the cut line takes the first two of the table', async () => {
+    // The earlier default order, stored before 2026-12-19, reads as today's default (item 2 Default).
     for (const settings of ['{}', JSON.stringify({ tiebreakOrder: ['matches_won', 'set_diff', 'point_diff', 'head_to_head'] })]) {
       const { db, cleanup } = await createTestDatabase();
       try {
@@ -78,19 +78,23 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
         const id = await addPlayers(db, NAMES);
         const [a, b, c, d] = NAMES.map((n) => id.get(n)!);
         await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!, d!]);
-        // a beat c 24:20, b beat d 22:18: both 2-0 and +4, not played each other. a won more points; c (20) more than d (18).
-        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, winner: a!, sets: [[13, 11], [11, 9]] });
-        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: d!, winner: b!, sets: [[11, 9], [11, 9]] });
+        // a beat c and d (2 of 2); b beat d 2-0 but lost to c 1-2 (1 of 2, +0 sets); c beat b, lost to a (1 of 2, -1 set).
+        // b has the better set difference, but c beat b: head-to-head comes first, so c is second.
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, winner: a!, sets: [[11, 5], [11, 5]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: d!, winner: a!, sets: [[11, 5], [11, 5]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: d!, winner: b!, sets: [[11, 5], [11, 5]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: c!, b: b!, winner: c!, sets: [[11, 9], [9, 11], [11, 9]] });
         await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: b!, status: 'scheduled' }); // still to play
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: c!, b: d!, status: 'scheduled' });
         const { rows, qualifiers } = await standingsOf(db);
         expect(rows.map((r) => [r.name, r.position, r.tied]), settings).toEqual([
           ['Jozef Hruška', 1, false],
-          ['Martin Tomčík', 2, false],
-          ['Ján Vlček', 3, false],
+          ['Ján Vlček', 2, false],
+          ['Martin Tomčík', 3, false],
           ['Peter Novák', 4, false],
         ]);
         expect(qualifiers.status).toBe('provisional');
-        expect(qualifiers.qualified.sort()).toEqual([a, b].sort());
+        expect(qualifiers.qualified.sort()).toEqual([a, c].sort());
         expect(qualifiers.tied).toEqual([]);
       } finally {
         await cleanup();
@@ -98,7 +102,7 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
     }
   });
 
-  it('RUL-008 AC1 / AC5: players level on wins, sets and point difference are separated by their own match (head-to-head)', async () => {
+  it('RUL-008 AC3 / AC5: three level on win percentage: the mini-table puts one first, and their own match separates the two it leaves level', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedBase(db);
@@ -107,8 +111,8 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
       await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!, d!]);
       const match = (w: string, l: string, sets: Array<[number, number]>) =>
         addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: w, b: l, winner: w, bestOf: 5, sets });
-      // a > b 3-1, b > c 3-2, c > a 3-0; each beats d 3-0. All three have 2 wins; c is +5 on sets, a and b are both +2 on sets
-      // and +3 on points, and a beat b. (The mini-table of three is covered in packages/rules.)
+      // a > b 3-1, b > c 3-2, c > a 3-0; each beats d 3-0: all three 2 of 3. Among them c is +2 on sets; a and b are both -1 on
+      // sets and -3 on points, and a beat b.
       await match(a!, b!, [[11, 9], [11, 9], [7, 11], [11, 6]]);
       await match(b!, c!, [[11, 9], [11, 9], [9, 11], [8, 11], [11, 8]]);
       await match(c!, a!, [[11, 8], [11, 8], [11, 9]]);
