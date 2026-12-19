@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import { EnvValidationError } from '../../../lib/env.js';
 import {
   DIPLOMA_ANALYSIS_TIMEOUT_MS,
   DiplomaAnalysisUnavailableError,
@@ -24,6 +25,13 @@ export const geminiEnvSchema = z.object({
   GEMINI_MODEL: z.preprocess(emptyAsAbsent, z.string().trim().regex(/^[a-z0-9][a-z0-9.-]{0,63}$/).default(DEFAULT_GEMINI_MODEL)),
 });
 export type GeminiEnv = z.infer<typeof geminiEnvSchema>;
+
+/** The Gemini settings, or `EnvValidationError` naming the variable (never its value). */
+export function parseGeminiEnv(rawEnv: NodeJS.ProcessEnv = process.env): GeminiEnv {
+  const result = geminiEnvSchema.safeParse(rawEnv);
+  if (result.success) return result.data;
+  throw new EnvValidationError(result.error.issues.map((issue) => ({ variable: String(issue.path[0] ?? 'ENVIRONMENT'), code: issue.code })));
+}
 
 /** The part of the SDK the adapter uses, so the contract test drives the real SDK with a stubbed `fetch`. */
 export type GeminiModels = Pick<GoogleGenAI['models'], 'generateContent'>;

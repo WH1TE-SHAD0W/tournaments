@@ -301,7 +301,7 @@ and manage every tournament.
 
 ### ADM-015 The admin uploads the designer's diplomas and Gemini finds the name slot
 - **Status:** accepted
-- **Delivered by:** items 2 to 5 and 8 on the server by #1125 (`apps/server/src/modules/exports/diploma-templates/`: file checks in `diploma-file.ts`, the analyser interface, validation, 30-second timeout and fake in `analyzer.ts`, the Gemini adapter and its settings in `gemini-analyzer.ts`; error codes `DIPLOMA_FILE_INVALID`, `DIPLOMA_SLOT_NOT_FOUND`, `DIPLOMA_ANALYSIS_UNAVAILABLE`; tests `diploma-templates/__tests__/diploma-file.test.ts`, `analyzer.test.ts`); storing the result and the routes wait for #1127
+- **Delivered by:** items 2 to 5 and 8 on the server by #1125 (`apps/server/src/modules/exports/diploma-templates/`: file checks in `diploma-file.ts`, the analyser interface, validation, 30-second timeout and fake in `analyzer.ts`, the Gemini adapter and its settings in `gemini-analyzer.ts`; error codes `DIPLOMA_FILE_INVALID`, `DIPLOMA_SLOT_NOT_FOUND`, `DIPLOMA_ANALYSIS_UNAVAILABLE`; tests `diploma-templates/__tests__/diploma-file.test.ts`, `analyzer.test.ts`); items 1, 4, 6 and 7 on the server by #1127 (`apps/server/src/modules/exports/diploma-templates/routes.ts` under `/api/admin/t/:tournamentId/diploma-template`, `template-service.ts`: check and analyse into a signed draft, preview, save, delete, audit entries; test `diploma-templates/__tests__/routes.test.ts`); the screen waits for #1128
 - **Acceptance:**
   1. In the export section the admin of a tournament uploads a diploma template: three finished
      diplomas made by any designer in any tool, one each for 1st, 2nd and 3rd place, each with its
@@ -356,8 +356,8 @@ and manage every tournament.
 - **History:** 2026-12-18: added by owner's decisions on #1105. 2026-12-19: implemented via #1126.
 
 ### ADM-017 Diploma templates are kept in Postgres and their files in Cloudflare R2
-- **Status:** accepted
-- **Delivered by:** items 2 and 4, and item 3's file deletion (`deletePrefix`), by #1124 (`apps/server/src/lib/blob-store.ts`, settings in `apps/server/src/lib/env.ts`, test `apps/server/src/lib/blob-store.test.ts`); items 1 and 5 by #1123 (table `diploma_template`, migration 0024: `apps/server/src/modules/exports/schema.ts`; places validated in `apps/server/src/modules/exports/diploma-templates/places.ts`; save, read and delete in `diploma-templates/service.ts`; test `diploma-templates/__tests__/service.test.ts`); deleting the files when a template or tournament is deleted (item 3) waits for #1127
+- **Status:** implemented
+- **Delivered by:** items 2 and 4, and item 3's file deletion (`deletePrefix`), by #1124 (`apps/server/src/lib/blob-store.ts`, settings in `apps/server/src/lib/env.ts`, test `apps/server/src/lib/blob-store.test.ts`); items 1 and 5 by #1123 (table `diploma_template`, migration 0024: `apps/server/src/modules/exports/schema.ts`; places validated in `apps/server/src/modules/exports/diploma-templates/places.ts`; save, read and delete in `diploma-templates/service.ts`; test `diploma-templates/__tests__/service.test.ts`); item 3, deleting the files with the template or the tournament, by #1127 (`deleteDiplomaFiles` in `diploma-templates/template-service.ts`, called by the template's `DELETE` and by `DELETE /api/admin/tournaments/:id`; test `diploma-templates/__tests__/routes.test.ts`)
 - **Acceptance:**
   1. Postgres keeps each tournament's template: its three files' storage keys, their checksums and
      content types, and the slot, colour and font size Gemini found for each place.
@@ -373,4 +373,4 @@ and manage every tournament.
      and `updated_at`. The three places are saved, replaced and deleted together in one row.
 - **History:** 2026-12-18: added by owner's decisions on #1105 (tables in Postgres, files in R2).
   2026-12-18: item 5, the table shape, is the owner's answer on #1122 (option a, one row per
-  tournament; rejected: one row per place).
+  tournament; rejected: one row per place). 2026-12-19: implemented via #1123, #1124 and #1127.
