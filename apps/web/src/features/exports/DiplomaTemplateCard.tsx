@@ -72,9 +72,21 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // After a step replaces the control that was pressed, focus goes to the card's heading, not to the page's top.
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (focusTick > 0) heading.current?.focus();
+  }, [focusTick]);
+  const refocus = () => setFocusTick((n) => n + 1);
 
-  const errorText = (failure: unknown): string => {
+  const errorText = (failure: unknown, step?: 'check' | 'preview' | 'save'): string => {
     if (failure instanceof RpcNetworkError) return t('errors.NETWORK');
+    // A check that outlasts the tunnel's time limit comes back as a gateway error (502 to 524): the analysis did not
+    // finish in time, which is what DIPLOMA_ANALYSIS_UNAVAILABLE says.
+    if (step === 'check' && failure instanceof RpcError && failure.status >= 502 && failure.status <= 524) {
+      return translateErrorCode('DIPLOMA_ANALYSIS_UNAVAILABLE');
+    }
     if (failure instanceof RpcError) {
       // A draft the server no longer accepts (expired, or its files gone): the files must be checked again.
       if (failure.field === 'draft') return t('diplomaTemplate.expired');
@@ -114,12 +126,17 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
     } catch (failure) {
       const place = placeOf(failure);
       if (place !== null) {
-        setSlotErrors({ [place]: errorText(failure) });
+        setSlotErrors({ [place]: errorText(failure, step) });
       } else {
-        setError(errorText(failure));
+        setError(errorText(failure, step));
         if (failure instanceof RpcError && failure.field === 'draft') {
           setDraft(null);
           setPreviewed(false);
+          refocus();
+        }
+        // The saved template is gone (another admin deleted it): read its state again.
+        if (step === 'preview' && failure instanceof RpcError && failure.status === 404 && failure.field !== 'draft') {
+          void queryClient.invalidateQueries({ queryKey: key });
         }
       }
     } finally {
@@ -133,6 +150,7 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
       const [first, second, third] = [files[1], files[2], files[3]];
       if (!first || !second || !third) return;
       setDraft(await checkDiplomaFiles(queryClient, tournamentId, { 1: first, 2: second, 3: third }));
+      refocus();
     });
 
   const preview = (load: () => Promise<ServerFile>) =>
@@ -149,6 +167,7 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
       resetUpload();
       setReplacing(false);
       setNotice(t('diplomaTemplate.savedNow'));
+      refocus();
     });
 
   const state = (() => {
@@ -173,12 +192,14 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
 
   return (
     <>
-      <article className="admin-export-card" aria-label={t('diplomaTemplate.name')} aria-busy={busy === 'check'}>
+      <article className="admin-export-card" aria-labelledby="diploma-template-heading" aria-busy={busy === 'check'}>
         <div className="admin-export-icon">
           <Award aria-hidden="true" />
         </div>
         <span className="admin-export-type">{t('diplomaTemplate.type')}</span>
-        <h2>{t('diplomaTemplate.name')}</h2>
+        <h2 id="diploma-template-heading" ref={heading} tabIndex={-1}>
+          {t('diplomaTemplate.name')}
+        </h2>
         <p>{t('diplomaTemplate.description')}</p>
         {state}
         {template.isSuccess && !uploading && saved && (
@@ -244,6 +265,7 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
                 onClick={() => {
                   resetUpload();
                   setReplacing(false);
+                  refocus();
                 }}
               >
                 {t('diplomaTemplate.cancel')}
@@ -279,6 +301,7 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
               onClick={() => {
                 resetUpload();
                 setReplacing(false);
+                refocus();
               }}
             >
               {t('diplomaTemplate.cancel')}
@@ -305,6 +328,7 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
                 resetUpload();
                 setNotice(null);
                 setReplacing(true);
+                refocus();
               }}
             >
               <RefreshCw aria-hidden="true" />
@@ -340,6 +364,7 @@ function TemplateCard({ tournamentId }: { tournamentId: string }) {
             resetUpload();
             setReplacing(false);
             setNotice(t('diplomaTemplate.removedNow'));
+            refocus();
           }}
           onRefresh={() => void queryClient.invalidateQueries({ queryKey: key })}
         />

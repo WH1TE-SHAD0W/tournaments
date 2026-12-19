@@ -164,6 +164,8 @@ describe('ADM-015: the diploma template card', () => {
     expect(within(slot(article, 3)).getByText('tretie-miesto.pdf')).toBeInTheDocument();
     fireEvent.click(button(article, 'Skontrolovať diplomy'));
     await within(article).findByText(/Diplomy sú skontrolované\./);
+    // The pressed button is gone: focus moves to the card's heading, not to the top of the page.
+    await waitFor(() => expect(within(article).getByRole('heading', { name: 'Šablóna diplomu' })).toHaveFocus());
 
     // The three files go as multipart fields place1, place2 and place3.
     const [check] = sent('POST', `${BASE}/check`);
@@ -191,6 +193,7 @@ describe('ADM-015: the diploma template card', () => {
     fireEvent.click(button(article, 'Uložiť'));
 
     expect(await within(article).findByText('Šablóna je uložená.')).toBeInTheDocument();
+    await waitFor(() => expect(within(article).getByRole('heading', { name: 'Šablóna diplomu' })).toHaveFocus());
     const [put] = sent('PUT', BASE);
     expect(JSON.parse(put!.body as string)).toEqual({ draft: 'signed-draft-token' });
     expect(within(article).getByText(/^Šablóna je uložená \(.+\)\. Diplomy všetkých kategórií sa tlačia na ňu\.$/)).toBeInTheDocument();
@@ -441,7 +444,7 @@ describe('ADM-015: the diploma template card', () => {
     const article = await card();
     await checkAll(article);
     fireEvent.click(button(article, 'Ukážka'));
-    expect(await within(article).findByRole('alert')).toHaveTextContent('Kontrola diplomov už neplatí. Nahrajte ich prosím znova.');
+    expect(await within(article).findByRole('alert')).toHaveTextContent('Kontrola diplomov už neplatí. Skontrolujte ich prosím znova.');
     expect(tab.close).toHaveBeenCalled();
     expect(within(article).getByLabelText('Súbor diplomu: 1. miesto')).toBeInTheDocument();
     expect(button(article, 'Skontrolovať diplomy')).toBeInTheDocument();
@@ -459,7 +462,7 @@ describe('ADM-015: the diploma template card', () => {
     fireEvent.click(button(article, 'Ukážka'));
     await waitFor(() => expect(button(article, 'Uložiť')).toBeEnabled());
     fireEvent.click(button(article, 'Uložiť'));
-    expect(await within(article).findByRole('alert')).toHaveTextContent('Kontrola diplomov už neplatí. Nahrajte ich prosím znova.');
+    expect(await within(article).findByRole('alert')).toHaveTextContent('Kontrola diplomov už neplatí. Skontrolujte ich prosím znova.');
     expect(sent('PUT', BASE)).toHaveLength(1);
     expect(within(article).getByLabelText('Súbor diplomu: 1. miesto')).toBeInTheDocument();
     expect(within(article).queryByRole('button', { name: 'Uložiť' })).not.toBeInTheDocument();

@@ -103,8 +103,8 @@
     "gemini": "Pri kontrole sa do služby Google Gemini posiela iba obrázok diplomu, nikdy mená ani iné údaje hráčov.",
     "check": "Skontrolovať diplomy",
     "checking": "Kontrolujem…",
-    "analysing": "Kontrolujem diplomy a hľadám na nich miesto pre meno. Môže to trvať až minútu.",
-    "checked": "Diplomy sú skontrolované. Pozrite si ukážku s ukážkovým menom a potom šablónu uložte.",
+    "analysing": "Kontrolujem diplomy a hľadám na nich miesto pre meno. Môže to trvať až jeden a pol minúty.",
+    "checked": "Diplomy sú skontrolované. Pozrite si ukážku so vzorovým menom a potom šablónu uložte.",
     "previewFirst": "Uložiť sa dá až po otvorení ukážky.",
     "preview": "Ukážka",
     "busy": "Pripravujem…",
@@ -114,7 +114,7 @@
     "cancel": "Zrušiť",
     "replace": "Nahradiť",
     "remove": "Odstrániť",
-    "expired": "Kontrola diplomov už neplatí. Nahrajte ich prosím znova.",
+    "expired": "Kontrola diplomov už neplatí. Skontrolujte ich prosím znova.",
     "savedNow": "Šablóna je uložená.",
     "removedNow": "Šablóna je odstránená. Diplomy sa tlačia v základnom vzhľade.",
     "dialog": {
@@ -124,7 +124,7 @@
       "irreversible": "Odstránenie sa nedá vrátiť späť.",
       "cancel": "Zrušiť",
       "confirm": "Odstrániť šablónu",
-      "submitting": "Odstraňuje sa…",
+      "submitting": "Odstraňujem…",
       "refused": "Šablóna nebola odstránená.",
       "noAnswer": "Nie je isté, či sa šablóna odstránila: odpoveď servera nedorazila. Stav sa obnovuje."
     }

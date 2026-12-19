@@ -23,7 +23,7 @@ Optional, once per tournament, before printing. Details: [admin-exports.md](admi
 1. Get three finished diplomas from your designer (1., 2. and 3. miesto), each with only the name missing: PNG, JPEG
    or PDF, A4 portrait, at most 10 MB each.
 2. On **Export**, in the **Šablóna diplomu** card, choose the three files with **Vybrať súbor**.
-3. Press **Skontrolovať diplomy** and wait, up to a minute. Only the artwork is sent to Google Gemini to find the name
+3. Press **Skontrolovať diplomy** and wait, up to about a minute and a half. Only the artwork is sent to Google Gemini to find the name
    slot, never any player's data.
 4. Press **Ukážka** and look at the PDF: the sample name Mária Kováčová must sit in the right place.
 5. Press **Uložiť** (offered only after the preview; save within an hour or check again).

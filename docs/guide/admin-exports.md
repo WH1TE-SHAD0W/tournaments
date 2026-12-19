@@ -62,7 +62,7 @@ tournament's own diplomas instead of the built-in layout. One template serves ev
 1. **Vybrať súbor** (later **Zmeniť súbor**) for each of the three places.
 2. **Skontrolovať diplomy**: the server checks each file and sends only the artwork image, once per file, to
    Google Gemini to find the empty name slot, the text colour and the size. No name or other player data is sent.
-   It can take up to a minute (**Kontrolujem…**).
+   It can take up to about a minute and a half (**Kontrolujem…**).
 3. **Ukážka** opens a PDF with the sample name Mária Kováčová on each diploma (saved as a file if the browser blocks
    the new tab).
 4. **Uložiť** is offered only after the preview was opened (**Uložiť sa dá až po otvorení ukážky.**). A checked
