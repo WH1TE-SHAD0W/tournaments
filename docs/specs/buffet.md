@@ -13,8 +13,8 @@ field, a buffet report for organisers.
 ## Requirements
 
 ### BUF-001 Each tournament has a buffet PIN, separate from the referee PIN
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1089)
+- **Status:** implemented
+- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel)
 - **Acceptance:**
   1. The admin or the tournament's organiser sets and changes the buffet PIN (4 to 8 digits) in a field of its own
      next to the referee PIN (ADM-004); the buffet PIN and the referee PIN are independent: one never opens the other.
@@ -35,7 +35,7 @@ field, a buffet report for organisers.
 
 ### BUF-002 A buffet server signs in with the PIN and a typed name
 - **Status:** accepted
-- **Delivered by:** waits for its issue (#1089)
+- **Delivered by:** items 1 to 3, 5, 6 and item 4's name kept on the device by #1089 (`apps/server/src/modules/buffet/`); item 4's audit of confirms and undos waits for #1090
 - **Acceptance:**
   1. A correct PIN plus a name (1 to 60 characters, trimmed) gives the device a signed cookie valid for 12 hours that
      names the tournament and carries its buffet PIN version. An empty or over-long name, or a missing PIN, is `400`.
@@ -54,8 +54,8 @@ field, a buffet report for organisers.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Items 3 and 6 settled by default, 2026-12-18.
 
 ### BUF-003 Refreshments are stored one row per player per tournament
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1089)
+- **Status:** implemented
+- **Delivered by:** #1089 (`apps/server/src/modules/buffet/schema.ts`, migration 0021; the `409 ALREADY_RECEIVED` answer of item 2 is the confirm route's, BUF-005, #1090)
 - **Acceptance:**
   1. Table `refreshments`: `id` (uuid, primary key), `tournament_id` (references the tournament, not null),
      `player_id` (references the player, not null), `received_at` (timestamp with time zone, not null), with a unique
@@ -131,8 +131,10 @@ field, a buffet report for organisers.
   without the buffet PIN nothing.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1092)
+- **Status:** implemented
+- **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
+  `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
+  `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`)
 - **Acceptance:**
   1. The player page (the personal link page, REG-003) shows a card "Tvoj QR kód" with a QR code large enough to scan
      from a phone screen, and a hint to raise the screen brightness.
@@ -144,7 +146,9 @@ field, a buffet report for organisers.
      code built from other data.
   5. The public pages (DSH-006) never show the QR card; only the player's own personal-link page does (PRV-001).
 - **History:** 2026-12-18: new, owner decision on epic #1088. Payload settled as the bare id, settled by default,
-  2026-12-18.
+  2026-12-18. 2026-12-19: delivered by #1092; the player page's answer had no id, so `GET /api/player?token=` now
+  carries the player's own (already public) id; no new column or route (item 3). Item 2's check compares the drawn
+  modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
 
 ### BUF-009 The buffet page scans the player's QR code
 - **Status:** accepted
@@ -176,8 +180,8 @@ field, a buffet report for organisers.
   who; any buffet server may confirm any player.
 
 ### BUF-011 A browser holds one PIN role at a time
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1089)
+- **Status:** implemented
+- **Delivered by:** #1089 (`modules/buffet/routes.ts`, `modules/scoring/auth.ts`)
 - **Acceptance:**
   1. Signing in as a buffet server in a browser that holds a referee session replaces that referee session, and
      signing in as a referee replaces a buffet session: afterwards only the newer role's cookie is valid in that

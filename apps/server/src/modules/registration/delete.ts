@@ -8,6 +8,7 @@ import { groupMemberships } from '../divisions/group-schema.js';
 import { matches } from '../scoring/schema.js';
 import { emitQueueChanged, emitRefresh } from '../live/service.js';
 import { players } from './schema.js';
+import { deleteRefreshments } from '../buffet/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { lockEveryDivision, recomputeDuplicateFlag } from './merge.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -93,6 +94,8 @@ export async function deletePlayerData(
       );
 
       const when = new Date();
+      // BUF-003 item 3: the food record goes in both modes.
+      await deleteRefreshments(t as unknown as Db, playerId);
       if (mode === 'removed') {
         await t.delete(players).where(eq(players.id, playerId));
       } else {

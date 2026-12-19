@@ -1,6 +1,7 @@
 import { and, eq, gte, lt, not, like } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
@@ -276,6 +277,34 @@ export function createIdempotencyService(db: Db, options: { ownClaim?: string; w
       }
     },
   };
+}
+
+/**
+ * PLT-001 item 2 (#758): the pattern above for a route behind `createIdempotencyMiddleware`. Opens ONE
+ * transaction, runs `mutate` on it (a service whose own `db.transaction` becomes a savepoint, so its
+ * locks and its lock order stay as they are), builds the HTTP body with `toBody` and stores it as the
+ * reply for this request id in that same transaction. The change and its stored answer commit
+ * together: a server that stops after the commit leaves a final reply, never a claim that a repeat
+ * could run again. A mutation that throws rolls back everything (the middleware then stores the 4xx
+ * or releases the claim on a 5xx, as before). Without the middleware on the context it only runs.
+ * The only write to the claim row is the reply at the end, after every lock the service takes.
+ */
+export async function answerInTransaction<T, B, S extends ContentfulStatusCode>(
+  c: Context,
+  db: Db,
+  status: S,
+  mutate: (tx: Db) => Promise<T>,
+  toBody: (value: T) => B,
+): Promise<{ status: S; body: B }> {
+  const service = c.get('idempotencyService' as never) as IdempotencyService | undefined;
+  const requestId = c.get('requestId' as never) as string | undefined;
+  if (!service || !requestId) return { status, body: toBody(await mutate(db)) };
+  const route = routeKey(c.req.method, c.req.path);
+  return db.transaction(async (tx) => {
+    const txDb = tx as unknown as Db;
+    const out = await service.checkAndStore(requestId, route, async () => ({ status, body: toBody(await mutate(txDb)) }), txDb);
+    return { status: out.status as S, body: out.body as B };
+  });
 }
 
 function inProgress(c: Context) {

@@ -6,9 +6,10 @@ const COPY_PREFIX = 'pc1.';
 
 /**
  * What a copy is for. Each purpose gets its own key derived from the one `.env` key (HKDF with its own label), so a
- * copy of one secret cannot be read as a copy of another (PLT-013). The buffet PIN (#1089) adds its own purpose here.
+ * copy of one secret cannot be read as a copy of another (PLT-013): the referee PIN (ADM-004) and the buffet PIN
+ * (BUF-001 item 2).
  */
-export type SecretCopyPurpose = 'referee-pin';
+export type SecretCopyPurpose = 'referee-pin' | 'buffet-pin';
 
 function keyFor(purpose: SecretCopyPurpose): Buffer {
   return Buffer.from(hkdfSync('sha256', getPinEncryptionKey(), Buffer.alloc(0), `tournaments/secret-copy/${purpose}-v1`, 32));

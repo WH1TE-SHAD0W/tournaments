@@ -22,11 +22,21 @@ Editing the divisions on the timeline comes later (#1112, #1114).
 1. Enter a name that no other division has (case does not matter), the lowest and highest age (0 to 120) and the sex rule.
 2. Press **Vytvoriť kategóriu**. The new division starts empty; players are not moved into it here.
 
-## Age range and sex rule
-- **Upraviť pravidlá** changes the lowest age, the highest age and the sex rule. Tick **Bez hornej hranice** for no
-  upper limit; the list then reads "Vek 66 a viac".
+## Age range, sex rule, groups and sets
+- **Upraviť pravidlá** opens the division's rules pop-up. It changes the lowest age, the highest age and the sex rule;
+  tick **Bez hornej hranice** for no upper limit, and the list then reads "Vek 66 a viac".
+- **Rozdelenie do skupín** (DIV-005): **Automaticky** sizes the groups from a target size (2 to 16 players per group);
+  **Počet skupín** sets the number of groups (1 to 24). The preview below shows the group sizes and the number of
+  matches for the current active players. A set count stays until you switch back to Automaticky.
+- **Sets** (DIV-010): the best-of for the group stage and, under **Play-off fáza**, for the preliminary round and each
+  playoff round. "As the tournament" uses the tournament's setting from the setup screen.
+- **Uložiť pravidlá** saves only what you changed; **Zrušiť** closes without saving.
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
   new rule; the new rule applies when players are suggested for a division.
+- Two divisions of the same sex may overlap in age (DIV-001 AC4); the save is accepted. A player whose age fits
+  both is suggested to the division with the narrower age range (on a tie, the one first by name) and is flagged as
+  fitting two divisions, so you can change it before you accept (DIV-002 AC5). The flag is in the suggestion the
+  server returns (`fitsTwo`); its mark on the review screen comes with the age timeline.
 
 ## Rename, split and merge
 - **Premenovať** changes the name only. The name must stay unique.

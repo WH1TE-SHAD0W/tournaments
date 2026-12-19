@@ -26,6 +26,7 @@ import {
   type PlayerPageMatch,
   type ResultView,
 } from './player-model';
+import { PlayerQrCard } from './PlayerQrCard';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { useTournamentId } from '@/lib/tournament-path';
 
@@ -268,6 +269,8 @@ export function PlayerPage({
             )}
           </Panel>
         </div>
+
+        <PlayerQrCard playerId={data.player.id} />
       </div>
 
       <footer className="player-flow-footer">

@@ -6,7 +6,8 @@ import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
-import { buildAdminTableSnapshot, buildTableSnapshot, setRowColumns, type SetRow, type TableMatchRow, type TableRow } from './snapshot.js';
+import { groups } from '../divisions/group-schema.js';
+import { buildAdminTableSnapshot, buildTableSnapshot, setRowColumns, stageColumns, type SetRow, type TableMatchRow, type TableRow } from './snapshot.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
 import type { AdminTableSnapshot } from './admin-board-schema.js';
 
@@ -84,11 +85,13 @@ async function readTables<T>(
           yellowCardB: matches.yellowCardB,
           redCardA: matches.redCardA,
           redCardB: matches.redCardB,
+          ...stageColumns,
         })
         .from(matches)
         .leftJoin(playerA, eq(playerA.id, matches.playerAId))
         .leftJoin(playerB, eq(playerB.id, matches.playerBId))
         .leftJoin(liveMatchStates, eq(liveMatchStates.matchId, matches.id))
+        .leftJoin(groups, eq(groups.id, matches.groupId))
         .where(
           and(
             inArray(matches.tableId, tableRows.map((t) => t.id)),

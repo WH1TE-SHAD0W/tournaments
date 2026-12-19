@@ -201,6 +201,42 @@
         "smallGroup": "Niektorá skupina má menej ako dvoch hráčov, preto sa skupiny nedajú zamknúť. Presuňte hráčov v obrazovke Skupiny a skúste to znova."
       },
       "alreadyMoved": "Kategória {{name}} je už vo fáze {{stage}}."
+    },
+    "rules": {
+      "eyebrow": "Pravidlá kategórie",
+      "subtitle": "{{caption}} · {{players}}",
+      "close": "Zavrieť",
+      "players_one": "{{count}} aktívny hráč",
+      "players_few": "{{count}} aktívni hráči",
+      "players_many": "{{count}} aktívneho hráča",
+      "players_other": "{{count}} aktívnych hráčov",
+      "players": "{{count}} aktívnych hráčov",
+      "sizing": {
+        "title": "Rozdelenie do skupín",
+        "auto": "Automaticky",
+        "count": "Počet skupín",
+        "target": "Cieľová veľkosť",
+        "exactCount": "Presný počet skupín",
+        "countHint": "Hráči sa rozdelia čo najrovnomernejšie."
+      },
+      "validation": {
+        "groupSize": "Zadajte celé číslo od {{min}} do {{max}}.",
+        "groupCount": "Zadajte celé číslo od {{min}} do {{max}}."
+      },
+      "playoff": {
+        "title": "Play-off fáza",
+        "hint": "Počet setov v každom kole pavúka."
+      },
+      "format": {
+        "loading": "Formát turnaja sa načítava…",
+        "loadError": "Formát turnaja sa nepodarilo načítať, preto sa počet setov nedá zmeniť.",
+        "retry": "Skúsiť znova"
+      },
+      "preview": {
+        "title": "Náhľad výsledného rozdelenia",
+        "groups": "Skupín",
+        "matches": "Zápasov"
+      }
     }
   },
   "suggestion": {

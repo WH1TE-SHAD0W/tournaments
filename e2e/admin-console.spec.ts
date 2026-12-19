@@ -210,7 +210,7 @@ test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and 
   const pin = page.getByLabel('SPOLOČNÝ PIN ROZHODCOV');
   await expect(pin).toHaveAttribute('inputmode', 'numeric');
   await expect(pin).toHaveAttribute('type', 'password');
-  await page.getByRole('button', { name: 'Zobraziť PIN' }).click();
+  await page.getByRole('button', { name: 'Zobraziť PIN', exact: true }).click();
   await expect(pin).toHaveAttribute('type', 'text');
   await pin.fill('0472');
   await expect(pin).toHaveValue('0472');
@@ -226,14 +226,14 @@ test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and 
   await page.getByRole('button', { name: /^Uložiť PIN$/ }).click();
   await expect(page.getByText('Naozaj zmeniť PIN?')).toBeVisible();
   expect(sent).toHaveLength(1);
-  await page.getByRole('button', { name: 'Áno, zmeniť PIN' }).click();
+  await page.getByRole('button', { name: 'Áno, zmeniť PIN', exact: true }).click();
   await expect(page.getByText(/PIN je zmenený\. Všetci rozhodcovia boli odhlásení/)).toBeVisible();
   expect(sent[1]).toEqual({ refereePin: '51830276', expectedVersion: 'v2' });
 
   if (phone) {
     const boxes = await Promise.all([
-      page.getByRole('button', { name: 'Skryť PIN' }).boundingBox(),
-      page.getByRole('button', { name: 'Vygenerovať PIN' }).boundingBox(),
+      page.getByRole('button', { name: 'Skryť PIN', exact: true }).boundingBox(),
+      page.getByRole('button', { name: 'Vygenerovať PIN', exact: true }).boundingBox(),
     ]);
     for (const box of boxes) expect(box!.height).toBeGreaterThanOrEqual(44);
   }
