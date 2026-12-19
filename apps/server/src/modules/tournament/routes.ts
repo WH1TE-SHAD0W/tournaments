@@ -16,7 +16,7 @@ import {
 import type { tournaments } from './schema.js';
 import { updateTournamentSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { ERROR_CODES, registerErrorHandlers } from '../../lib/errors.js';
 import { routeTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 
@@ -82,7 +82,7 @@ export function createTournamentRoutes(db: Db) {
     // Admin update of the details, settings, registration window and referee PIN (validated, idempotent, audited)
     .patch('/', idempotency, validateRequest({ body: updateTournamentSchema }), async (c) => {
       // The validated body, not the raw one: only the listed keys, settings as an object.
-      const input = updateTournamentSchema.parse(await c.req.json());
+      const input = validBody(c, updateTournamentSchema);
       try {
         const updated = await updateTournamentDetails(db, input, actorOf(c), routeTournamentId(c));
         const body = view(updated);

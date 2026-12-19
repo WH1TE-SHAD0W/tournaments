@@ -4,6 +4,14 @@ import { matchVersionSchema } from '../scoring/service.js';
 /** An id from the client: not empty, not absurdly long, and never a NUL character (Postgres rejects it). */
 export const idSchema = z.string().min(1).max(64).refine((v) => !v.includes('\u0000'));
 
+/**
+ * The admin tables list on the old mount (no tournament in the path): an optional `tournamentId`; empty means the
+ * current tournament, as before #1191. A NUL character is invalid input (Postgres refuses it).
+ */
+export const listTablesQuerySchema = z.object({
+  tournamentId: z.string().refine((v) => !v.includes('\u0000')).optional(),
+});
+
 /** The table id in a path: never empty, never a NUL character. */
 export const tableIdParamSchema = z.object({ id: idSchema });
 
