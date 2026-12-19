@@ -43,6 +43,7 @@ generated:
 | Limit | Claude Code | Antigravity | OpenCode | Other tools (Codex, …) |
 |---|---|---|---|---|
 | Destructive commands, `.env` contents | guard scripts | guard scripts (fail open) | permission rules | `AGENTS.md` text |
+| One `Co-Authored-By:` commit trailer | guard script on the message | guard script on the message (fail open) | not expressible | implement skill text |
 | Per-agent shell and GitHub limits | guard scripts, per command segment | guard scripts, per command segment (fail open) | permission rules over the whole command | `AGENTS.md` text |
 | `design/` read-only, temp-only writes | guard scripts | guard scripts (fail open) | permission rules | `AGENTS.md` text |
 | No real secret written into a file | guard script on content | guard script on content (fail open) | not expressible; CI only | CI |
