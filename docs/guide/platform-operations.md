@@ -86,8 +86,9 @@ runs it every 15 minutes (`compose/backup.crontab`).
   turned off after the event, the dumps left on both hosts must be deleted by hand.
 
 ## Not built yet
-- The backup target (#91), the restore runbook (#228) and its test at the rehearsal (#252). Until they are merged and
-  tried, do not restore a dump yourself.
+- The backup target (#91) and the restore test at the rehearsal (#252). The restore steps are in
+  [development.md](../development.md#restore-a-dump-into-an-empty-database-plt-007-item-2); until #252 has tried them,
+  do not restore a dump on event day.
 - The external uptime monitor (PLT-005 item 2: #282).
 - The runbook for the event day (#682). Backups and monitoring step by step:
   [backup-and-monitoring.md](../runbooks/backup-and-monitoring.md).

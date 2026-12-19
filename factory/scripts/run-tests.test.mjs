@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { classify, crashedFiles, hasOtherFailure, parseTotals, readTestRecord, runTests } from "./run-tests.mjs";
+import {
+  ROUTE_TREE,
+  classify,
+  crashedFiles,
+  ensureVitestLink,
+  hasOtherFailure,
+  linkMissingDeps,
+  parseTotals,
+  readTestRecord,
+  restoreRouteTreeNoise,
+  runTests,
+} from "./run-tests.mjs";
 
 const CRASH = 3221226505;
 const PLAYERS = "src/modules/players/players.test.ts";
@@ -186,6 +197,129 @@ describe("run-tests (#772)", () => {
       assert.throws(() => runTests({ cwd: root, pkg: "server", runVitest }), /uncommitted tracked changes/);
       assert.deepEqual(calls, []);
       assert.equal(readTestRecord(root), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+/** makeRepo() plus a committed web package and route tree. */
+function makeWebRepo() {
+  const root = makeRepo();
+  mkdirSync(join(root, "apps", "web", "src"), { recursive: true });
+  writeFileSync(join(root, "apps", "web", "package.json"), '{"name":"@tournaments/web"}\n', "utf8");
+  writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\nexport const b = 2;\n", "utf8");
+  git(root, "add", "apps/web");
+  git(root, "commit", "-m", "chore: web");
+  return root;
+}
+
+const crlf = (root) =>
+  writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\r\nexport const b = 2;\r\n", "utf8");
+
+describe("run-tests worktree noise (#946)", () => {
+  it("restores a route tree with line-ending changes only, before and after the run, twice in a row", () => {
+    const root = makeWebRepo();
+    try {
+      const lines = [];
+      // Vitest's router plugin rewrites the file with CRLF on every run.
+      const runVitest = () => {
+        crlf(root);
+        return { exitCode: 0, output: CLEAN };
+      };
+      crlf(root);
+      for (let i = 0; i < 2; i++) {
+        const record = runTests({ cwd: root, pkg: "web", runVitest, log: (l) => lines.push(l) });
+        assert.equal(record.result, "passed");
+        assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+      }
+      assert.ok(lines.some((l) => l.startsWith(`restored ${ROUTE_TREE}`)));
+      assert.equal(readFileSync(join(root, ROUTE_TREE), "utf8"), "export const a = 1;\nexport const b = 2;\n");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a real route change and still refuses to run", () => {
+    const root = makeWebRepo();
+    try {
+      writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\r\nexport const c = 3;\r\n", "utf8");
+      assert.equal(restoreRouteTreeNoise(root), false);
+      const { runVitest, calls } = fakeVitest({ exitCode: 0, output: CLEAN });
+      assert.throws(() => runTests({ cwd: root, pkg: "web", runVitest }), /uncommitted tracked changes/);
+      assert.deepEqual(calls, []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("links a missing package Vitest to the root's, in a worktree to the main checkout's, and says so", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-wt-")), "wt");
+    try {
+      mkdirSync(join(root, "node_modules", "vitest"), { recursive: true });
+      writeFileSync(join(root, "node_modules", "vitest", "vitest.mjs"), "// fake\n", "utf8");
+      git(root, "worktree", "add", "-b", "chore/946-x", wt, "main");
+
+      const lines = [];
+      const { runVitest } = fakeVitest({ exitCode: 0, output: CLEAN });
+      const record = runTests({ cwd: wt, pkg: "server", runVitest, log: (l) => lines.push(l) });
+      assert.equal(record.result, "passed");
+      const link = join(wt, "apps", "server", "node_modules", "vitest");
+      assert.ok(existsSync(join(link, "vitest.mjs")));
+      assert.equal(realpathSync(link), realpathSync(join(root, "node_modules", "vitest")));
+      // The worktree's root node_modules is linked to the main checkout's, then the package's Vitest.
+      assert.ok(lines.includes(`linked ${join(wt, "node_modules")} -> ${join(root, "node_modules")}`));
+      assert.ok(lines.some((l) => l.startsWith(`linked ${link} -> `)));
+
+      // The link names the real folder, not a path through the worktree, so it outlives the worktree.
+      assert.equal(readlinkSync(link), realpathSync(join(root, "node_modules", "vitest")));
+      // Already linked: nothing more to do.
+      assert.equal(ensureVitestLink(join(wt, "apps", "server"), [wt, root]), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("links a worktree's missing package node_modules to the main checkout's", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-wt-")), "wt");
+    try {
+      mkdirSync(join(root, "apps", "server", "node_modules", "hono"), { recursive: true });
+      git(root, "worktree", "add", "-b", "chore/946-y", wt, "main");
+      const lines = [];
+      const linked = linkMissingDeps(wt, { log: (l) => lines.push(l) });
+      assert.deepEqual(linked, [join(wt, "apps", "server", "node_modules")]);
+      assert.ok(existsSync(join(wt, "apps", "server", "node_modules", "hono")));
+      assert.equal(lines.length, 1);
+      // The main checkout itself links nothing.
+      assert.deepEqual(linkMissingDeps(root), []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("says what to do when the package Vitest is there but broken", () => {
+    const root = makeRepo();
+    try {
+      mkdirSync(join(root, "node_modules", "vitest"), { recursive: true });
+      writeFileSync(join(root, "node_modules", "vitest", "vitest.mjs"), "// fake\n", "utf8");
+      mkdirSync(join(root, "apps", "server", "node_modules", "vitest"), { recursive: true });
+      const lines = [];
+      assert.equal(ensureVitestLink(join(root, "apps", "server"), [root], { log: (l) => lines.push(l) }), null);
+      assert.match(lines[0], /exists but has no vitest\.mjs; remove it or run pnpm install/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("links nothing when no root Vitest exists", () => {
+    const root = makeRepo();
+    try {
+      assert.equal(ensureVitestLink(join(root, "apps", "server"), [root]), null);
+      assert.equal(existsSync(join(root, "apps", "server", "node_modules")), false);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
