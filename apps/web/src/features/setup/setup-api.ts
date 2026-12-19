@@ -2,7 +2,7 @@ import type { RankingCriterion } from '@tournaments/rules';
 import { api } from '@/lib/api';
 import { adminKey } from '../admin/admin-api';
 import { divisionsKey } from '../divisions/divisions-api';
-import type { BestOf, SetupDetails } from './setup-model';
+import type { BestOf, PlayoffRow, SetupDetails } from './setup-model';
 
 /** Cache key of the details: it starts with `admin`, so a sign-out drops it with the rest (see admin-api.ts). */
 export const setupKey = adminKey('setup');
@@ -83,7 +83,7 @@ export async function fetchRefereePin(): Promise<string> {
  * version the admin was looking at (a different current version is refused with STALE_VERSION).
  */
 export async function saveMatchFormats(
-  matchFormats: { matchFormats: { group?: BestOf; playoffRounds?: Record<string, BestOf> } },
+  matchFormats: { matchFormats: { group?: BestOf; playoffRows?: Partial<Record<PlayoffRow, BestOf>> } },
   expectedVersion: string,
 ): Promise<SetupRecord> {
   const res = await api.api.admin.tournament.$patch({ json: { settings: matchFormats, expectedVersion } });

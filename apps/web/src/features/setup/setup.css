@@ -63,6 +63,10 @@
 
 /* The match format (DIV-010): the per-division list with each division's effective values, and its editor. */
 .admin-setup .admin-setup-formats .admin-setup-form { margin-top: 14px; }
+/* ADM-002 item 5 (owner request on #1279): the text lines under the match format panel's heading stand 10 px further
+   from it, as on the Tables panel, and the save button is centred in the panel. */
+.admin-setup .admin-setup-formats .admin-setup-formats-lead { padding-top: 10px; }
+.admin-setup .admin-setup-formats .admin-setup-formats-actions { display: flex; justify-content: center; }
 .admin-setup .admin-division-format-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
 .admin-setup .admin-division-format-row { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 12px; min-width: 0; }
 .admin-setup .admin-division-format-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--foreground); font: 700 16px 'Geist', sans-serif; }

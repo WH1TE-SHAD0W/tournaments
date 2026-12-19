@@ -91,9 +91,20 @@ export function resolveContactFields(settingsJson: string | null | undefined): {
   return { phone: false, email: false };
 }
 
+/** DIV-010 item 4: a best-of per playoff row (`PLAYOFF_ROWS`); only those keys. */
+export const playoffRowsSchema = z
+  .object({ preliminary: z.union([z.literal(3), z.literal(5), z.literal(7)]), roundOf64: z.union([z.literal(3), z.literal(5), z.literal(7)]), roundOf16: z.union([z.literal(3), z.literal(5), z.literal(7)]), semiFinal: z.union([z.literal(3), z.literal(5), z.literal(7)]), final: z.union([z.literal(3), z.literal(5), z.literal(7)]) })
+  .partial()
+  .strict();
+
 export const matchFormatsSchema = z.object({
   group: z.union([z.literal(3), z.literal(5), z.literal(7)]).default(3),
-  playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional().default({}),
+  /** DIV-010 item 4: the playoff rows, counted from the final. */
+  playoffRows: playoffRowsSchema.optional(),
+  /** Read only: per-round values saved before the rows (DIV-010 Default, old values). */
+  playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional(),
+  /** Read only: a playoff-wide value saved before (DIV-010 item 5). */
+  playoff: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
 });
 
 export const standingsPointsSchema = z.object({
@@ -130,8 +141,9 @@ export const tournamentSettingsPatchSchema = z
     matchFormats: z
       .object({
         group: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
-        playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional(),
+        playoffRows: playoffRowsSchema.optional(),
       })
+      .strict()
       .optional(),
     standingsPoints: z
       .object({

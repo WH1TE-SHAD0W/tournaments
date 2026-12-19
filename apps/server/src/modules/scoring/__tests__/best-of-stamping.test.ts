@@ -84,23 +84,34 @@ describe('DIV-010 AC3: Stamping match best-of upon creation and immutability on 
   });
 });
 
-// DIV-010 items 1 and 2 for playoff matches: the round number picks the value (0 = preliminary round, 1 = first round of
-// the bracket), a division's own round value wins, and a stage-wide `playoff` value covers the rounds not set.
+// DIV-010 items 4 and 5 for playoff matches: a round is placed in its row by its distance from the final (the
+// bracket's number of main rounds minus the round; 0 is the preliminary round), the division's value wins, then the
+// playoff-wide values saved before, and old per-round keys are read as in a 7-round bracket (DIV-010 Default).
 // The same cases are checked on the client (features/setup/__tests__/match-formats-model.test.ts).
-const PLAYOFF_CASES: Array<{ name: string; settings: Record<string, unknown>; overrides: Record<string, unknown>; round: number; expected: number }> = [
-  { name: 'preliminary round 0 takes its tournament value', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 0, expected: 5 },
-  { name: 'first round 1 takes its tournament value', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 1, expected: 5 },
-  { name: 'a later round 3 takes its tournament value', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 3, expected: 7 },
-  { name: 'a round not set falls back to the default 3', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 2, expected: 3 },
-  { name: 'a stage-wide tournament playoff value covers the round not set', settings: { matchFormats: { group: 3, playoff: 5, playoffRounds: { '3': 7 } } }, overrides: {}, round: 2, expected: 5 },
-  { name: 'a division round value wins over the tournament round', settings: { matchFormats: { group: 3, playoffRounds: { '1': 5 } } }, overrides: { playoffRounds: { '1': 3 } }, round: 1, expected: 3 },
-  { name: 'a division round value does not change the preliminary round', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5 } } }, overrides: { playoffRounds: { '1': 3 } }, round: 0, expected: 5 },
-  { name: 'a legacy division playoff value beats the tournament round it does not name', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5 } } }, overrides: { playoff: 7, playoffRounds: { '1': 3 } }, round: 0, expected: 7 },
-  { name: 'a legacy division playoff value does not beat the division round value', settings: { matchFormats: { group: 3 } }, overrides: { playoff: 7, playoffRounds: { '1': 3 } }, round: 1, expected: 3 },
+type PlayoffCase = { name: string; settings: Record<string, unknown>; overrides: Record<string, unknown>; round: number; mainRounds: number; expected: number };
+const ROWS = { preliminary: 7, roundOf64: 5, roundOf16: 3, semiFinal: 5, final: 7 };
+const PLAYOFF_CASES: PlayoffCase[] = [
+  { name: 'the final of a 2-round bracket', settings: { matchFormats: { playoffRows: ROWS } }, overrides: {}, round: 2, mainRounds: 2, expected: 7 },
+  { name: 'the first round of a 2-round bracket is the semi-final row', settings: { matchFormats: { playoffRows: ROWS } }, overrides: {}, round: 1, mainRounds: 2, expected: 5 },
+  { name: 'round 1 of a 4-round bracket (round of 16) is the round-of-16 row', settings: { matchFormats: { playoffRows: ROWS } }, overrides: {}, round: 1, mainRounds: 4, expected: 3 },
+  { name: 'round 2 of a 4-round bracket (quarter-final) is the semi-final row', settings: { matchFormats: { playoffRows: ROWS } }, overrides: {}, round: 2, mainRounds: 4, expected: 5 },
+  { name: 'round 1 of a 7-round bracket (1/64) is the 1/32 and 1/64 row', settings: { matchFormats: { playoffRows: ROWS } }, overrides: {}, round: 1, mainRounds: 7, expected: 5 },
+  { name: 'the preliminary round 0 is its own row whatever the size', settings: { matchFormats: { playoffRows: ROWS } }, overrides: {}, round: 0, mainRounds: 3, expected: 7 },
+  { name: 'a row not set falls back to the default 3', settings: { matchFormats: { playoffRows: { final: 7 } } }, overrides: {}, round: 1, mainRounds: 3, expected: 3 },
+  { name: 'a division row wins over the tournament row', settings: { matchFormats: { playoffRows: { final: 7 } } }, overrides: { playoffRows: { final: 5 } }, round: 3, mainRounds: 3, expected: 5 },
+  { name: 'a division row does not change another row', settings: { matchFormats: { playoffRows: { semiFinal: 5 } } }, overrides: { playoffRows: { final: 7 } }, round: 2, mainRounds: 3, expected: 5 },
+  { name: 'a tournament playoff-wide value saved before covers a row not set', settings: { matchFormats: { playoff: 5, playoffRows: { final: 7 } } }, overrides: {}, round: 1, mainRounds: 3, expected: 5 },
+  { name: 'a division playoff-wide value saved before beats the tournament row', settings: { matchFormats: { playoffRows: { preliminary: 5 } } }, overrides: { playoff: 7 }, round: 0, mainRounds: 3, expected: 7 },
+  { name: 'a division playoff-wide value does not beat the division row', settings: {}, overrides: { playoff: 7, playoffRows: { final: 3 } }, round: 3, mainRounds: 3, expected: 3 },
+  { name: 'old round 7 is read under the final row', settings: { matchFormats: { playoffRounds: { '7': 7 } } }, overrides: {}, round: 3, mainRounds: 3, expected: 7 },
+  { name: 'old rounds 5 and 6 differ: the one nearer the final (6) wins', settings: { matchFormats: { playoffRounds: { '5': 3, '6': 5 } } }, overrides: {}, round: 2, mainRounds: 3, expected: 5 },
+  { name: 'old round 0 is read under the preliminary row', settings: { matchFormats: { playoffRounds: { '0': 5 } } }, overrides: {}, round: 0, mainRounds: 4, expected: 5 },
+  { name: 'a row key wins over an old round of that row', settings: { matchFormats: { playoffRounds: { '7': 5 }, playoffRows: { final: 3 } } }, overrides: {}, round: 3, mainRounds: 3, expected: 3 },
+  { name: 'an old division round is read under its row and beats the tournament row', settings: { matchFormats: { playoffRows: { final: 3 } } }, overrides: { playoffRounds: { '7': 7 } }, round: 4, mainRounds: 4, expected: 7 },
 ];
 
-describe('DIV-010 AC1/AC2: best-of of playoff matches by round, with division overrides', () => {
-  it('DIV-010 AC1 AC2: each playoff round case resolves and stamps the expected best-of', async () => {
+describe('DIV-010 items 4 and 5: best-of of playoff matches by row counted from the final', () => {
+  it('DIV-010 AC4 AC5: each playoff case resolves to the expected best-of', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await db.insert(tournaments).values({
@@ -121,16 +132,30 @@ describe('DIV-010 AC1/AC2: best-of of playoff matches by round, with division ov
           name: `Kategória ${index}`,
           bestOfOverrides: JSON.stringify(probe.overrides),
         });
-        expect(await resolveMatchBestOf(db, divisionId, 'playoff', probe.round), probe.name).toBe(probe.expected);
-        const created = await createMatch(db, {
-          id: `match-playoff-${index}`,
-          divisionId,
-          stage: 'playoff',
-          round: probe.round,
-          status: 'scheduled',
-        });
-        expect(created.bestOf, probe.name).toBe(probe.expected);
+        expect(await resolveMatchBestOf(db, divisionId, 'playoff', probe.round, probe.mainRounds), probe.name).toBe(probe.expected);
       }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-010 AC3 AC4: createMatch without the bracket size places the round by the division\'s highest playoff round', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await db.insert(tournaments).values({
+        id: 'current',
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        settings: JSON.stringify({ matchFormats: { playoffRows: { semiFinal: 5, final: 7 } } }),
+        refereePinHash: 'dummyhash',
+      });
+      await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'Kategória C', bestOfOverrides: '{}' });
+      const final = await createMatch(db, { id: 'm-final', divisionId: 'div-c', stage: 'playoff', round: 3, status: 'scheduled' });
+      expect(final.bestOf).toBe(7); // the highest round so far: the final
+      const quarter = await createMatch(db, { id: 'm-quarter', divisionId: 'div-c', stage: 'playoff', round: 1, status: 'scheduled' });
+      expect(quarter.bestOf).toBe(5); // two rounds before the final: the semi-final row
     } finally {
       await cleanup();
     }

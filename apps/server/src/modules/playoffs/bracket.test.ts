@@ -124,10 +124,11 @@ describe('BRK-004 AC3: confirming creates the bracket matches with their links a
     });
   });
 
-  it('BRK-004 AC3: each match stores its round\'s best-of from the setup and the division (DIV-010)', async () => {
+  it('BRK-004 AC3: each match stores its row\'s best-of from the setup and the division, counted from the final (DIV-010 AC4)', async () => {
     await withApp(async (ctx) => {
-      await settledDivision(ctx, JSON.stringify({ matchFormats: { group: 3, playoffRounds: { '1': 5, '3': 7 } } }));
-      await ctx.db.update(divisions).set({ bestOfOverrides: JSON.stringify({ playoffRounds: { '2': 5 } }) }).where(eq(divisions.id, 'd1'));
+      // A 3-round bracket: round 1 (quarter-finals) and round 2 (semi-finals) are the semi-final row; round 3 the final row.
+      await settledDivision(ctx, JSON.stringify({ matchFormats: { group: 3, playoffRows: { semiFinal: 5, final: 3 } } }));
+      await ctx.db.update(divisions).set({ bestOfOverrides: JSON.stringify({ playoffRows: { final: 7 } }) }).where(eq(divisions.id, 'd1'));
       const { body: preview } = await ctx.get('d1/bracket-preview');
       expect((await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: preview.version })).res.status).toBe(201);
       const rows = await playoffMatches(ctx.db);

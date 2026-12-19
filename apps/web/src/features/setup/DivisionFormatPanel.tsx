@@ -7,7 +7,7 @@ import { sortSlovak } from '@/lib/sort';
 import { adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
 import { divisionFormatsKey, fetchDivisionFormats, saveDivisionFormat, type DivisionFormatRecord } from './setup-api';
-import { BestOfField } from './BestOfField';
+import { BestOfTable } from './BestOfTable';
 import { useChoiceText, useFormatKeyLabel } from './format-labels';
 import type { PinNotice } from './RefereePinPanel';
 import {
@@ -62,7 +62,7 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
   // Focus: the first select when the editor opens; the edit button of the division when it closes (a notice takes it when a result says so).
   useEffect(() => {
     if (editingId !== null) {
-      document.getElementById(`setup-division-${editingId}-group`)?.focus();
+      document.querySelector<HTMLButtonElement>(`#setup-division-${CSS.escape(editingId)} [aria-pressed="true"]`)?.focus();
       return;
     }
     if (returnFocus.current !== null) {
@@ -231,19 +231,14 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
                   }}
                   noValidate
                 >
-                  <div className="admin-form-grid">
-                    {FORMAT_KEYS.map((key) => (
-                      <BestOfField
-                        key={String(key)}
-                        id={`setup-division-${division.id}-${key}`}
-                        label={labelOf(key)}
-                        value={key in typed ? (typed[key] as FormatChoice) : initial[key]}
-                        inherited={tournament[key]}
-                        disabled={saving}
-                        onChange={(value) => setTyped({ ...typed, [key]: value })}
-                      />
-                    ))}
-                  </div>
+                  <BestOfTable
+                    id={`setup-division-${division.id}`}
+                    rows={FORMAT_KEYS}
+                    value={(key) => (key in typed ? (typed[key] as FormatChoice) : initial[key])}
+                    inherited={tournament}
+                    disabled={saving}
+                    onChange={(key, value) => setTyped({ ...typed, [key]: value })}
+                  />
                   <p className="admin-field-hint">{t('setup.division.lockNote')}</p>
                   <div className="admin-pin-tools">
                     <button className="admin-primary-button" type="submit" disabled={saving}>

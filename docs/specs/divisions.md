@@ -169,8 +169,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-17: owner: a withdrawn player keeps a qualifying place if the standings still give it to him (#292).
 
 ### DIV-010 Match format per stage and round
-- **Status:** accepted
-- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`); item 2 also in the division's rules pop-up by #1116; items 1, 2, 4 and 5 as changed on 2026-12-19 wait for #1279
+- **Status:** implemented
+- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`); item 2 also in the division's rules pop-up by #1116; items 1, 2, 4 and 5 as changed on 2026-12-19, and the three Defaults, by #1279 (`packages/rules/src/matchFormat.ts`; `resolveMatchBestOf` in `apps/server/src/modules/scoring/service.ts` and `confirmBracket` in `playoffs/service.ts`; `BestOfTable.tsx`, `MatchFormatPanel.tsx`, `DivisionFormatPanel.tsx`, `setup-model.ts`, `divisions/RulesDialog.tsx`)
 - **Acceptance:**
   1. In the tournament setup the admin sets best of 3, 5 or 7 for the group stage and for each playoff
      row (item 4); the default is best of 3. The setting is a table: one row per stage, columns
@@ -223,6 +223,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   Item 5 states the order the server already used. Item 3 unchanged: matches already created keep
   their best-of. Storage, old values and phone layout settled by default, 2026-12-19, #1279. Back to
   `accepted` until #1279 is built.
+  2026-12-19: items 1, 2, 4 and 5 and the Defaults delivered by #1279; status implemented.
 
 ### DIV-011 Seeds picked when a division starts
 - **Status:** implemented

@@ -1,4 +1,4 @@
-import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test';
 
 // The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
 const expect = baseExpect.configure({ timeout: 15000 });
@@ -49,7 +49,7 @@ function freshFake(overrides: Partial<Division> = {}): Fake {
       bracketMode: 'byes',
       tieDecider: 'head_to_head',
       // Another stored override that a group best-of change must keep.
-      bestOfOverrides: { playoffRounds: { '3': 7 } },
+      bestOfOverrides: { playoffRows: { final: 7 } },
       startTime: null,
       smallDivisionChoice: null,
       ...overrides,
@@ -99,26 +99,32 @@ async function save(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Deti' })).toHaveCount(0);
 }
 
+/** The checkpoint selected in a row of the pop-up's match format table (DIV-010 item 2): its accessible name. */
+const selected = (scope: Locator, row: string) => scope.locator(`button[aria-pressed="true"][aria-label^="${row}: "]`);
+/** A checkpoint of the table by its row and column, as a screen reader names it. */
+const pick = (scope: Locator, row: string, column: string) => scope.getByRole('button', { name: `${row}: ${column}`, exact: true });
+const INHERIT = 'Ako v turnaji (Najlepší z 3)';
+
 test('DIV-010 AC2: the admin changes the group best-of in the pop-up, saves, and the reopened pop-up shows it; the other override is kept', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
   await page.goto('/admin/t/t1/divisions');
   let dialog = await openRules(page);
   // Untouched: the group stage follows the tournament (3), round 3 shows the division's own 7.
-  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('inherit');
-  await expect(dialog.getByLabel('Skupinová fáza').locator('option[value="inherit"]')).toHaveText('Ako v turnaji (Najlepší z 3)');
-  await expect(dialog.getByLabel('3. kolo')).toHaveValue('7');
+  await expect(selected(dialog, 'Skupinová fáza')).toHaveAttribute('aria-label', `Skupinová fáza: ${INHERIT}`);
+  await expect(dialog.getByRole('columnheader', { name: 'Ako turnaj' })).toHaveCount(2); // the group table and the playoff table
+  await expect(selected(dialog, 'Finále a zápas o 3. miesto')).toHaveAttribute('aria-label', 'Finále a zápas o 3. miesto: Najlepší zo 7');
 
-  await dialog.getByLabel('Skupinová fáza').selectOption('5');
+  await pick(dialog, 'Skupinová fáza', 'Najlepší z 5').click();
   await save(page);
 
   expect(fake.patches).toHaveLength(1);
   expect(Object.keys(fake.patches[0])).toEqual(['bestOfOverrides']);
-  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 5, playoffRounds: { '3': 7 } });
+  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 5, playoffRows: { final: 7 } });
 
   dialog = await openRules(page);
-  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('5');
-  await expect(dialog.getByLabel('3. kolo')).toHaveValue('7');
+  await expect(selected(dialog, 'Skupinová fáza')).toHaveAttribute('aria-label', 'Skupinová fáza: Najlepší z 5');
+  await expect(selected(dialog, 'Finále a zápas o 3. miesto')).toHaveAttribute('aria-label', 'Finále a zápas o 3. miesto: Najlepší zo 7');
 });
 
 test('DIV-005 AC1: the admin switches to a group count, the preview follows RUL-005, and the reopened pop-up keeps the count', async ({ page }) => {
@@ -151,7 +157,7 @@ test('DIV-005 AC1 and DIV-010 AC2: one save changes the group best-of and switch
   await fakeAdmin(page, fake);
   await page.goto('/admin/t/t1/divisions');
   let dialog = await openRules(page);
-  await dialog.getByLabel('Skupinová fáza').selectOption('7');
+  await pick(dialog, 'Skupinová fáza', 'Najlepší zo 7').click();
   await dialog.getByRole('button', { name: 'Počet skupín' }).click();
   await dialog.getByLabel('Presný počet skupín').fill('2');
   await expect(dialog.getByText('7 · 7')).toBeVisible();
@@ -160,10 +166,10 @@ test('DIV-005 AC1 and DIV-010 AC2: one save changes the group best-of and switch
   expect(fake.patches).toHaveLength(1);
   expect(fake.patches[0].groupCount).toBe(2);
   expect(fake.patches[0].groupSize).toBeUndefined();
-  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 7, playoffRounds: { '3': 7 } });
+  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 7, playoffRows: { final: 7 } });
 
   dialog = await openRules(page);
-  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('7');
+  await expect(selected(dialog, 'Skupinová fáza')).toHaveAttribute('aria-label', 'Skupinová fáza: Najlepší zo 7');
   await expect(dialog.getByLabel('Presný počet skupín')).toHaveValue('2');
 });
 
@@ -214,19 +220,19 @@ test('DIV-005 AC1: a group count one over the limit (25) or a target size under 
   expect(fake.patches).toEqual([{ groupCount: 24 }]);
 });
 
-test('DIV-010 AC2: choosing "as the tournament" for a round removes only that override, and the reopened pop-up shows it inherited', async ({ page }) => {
-  const fake = freshFake({ bestOfOverrides: { group: 5, playoffRounds: { '3': 7 } } });
+test('DIV-010 AC2: choosing "Ako turnaj" for a row removes only that override, and the reopened pop-up shows it inherited', async ({ page }) => {
+  const fake = freshFake({ bestOfOverrides: { group: 5, playoffRows: { final: 7 } } });
   await fakeAdmin(page, fake);
   await page.goto('/admin/t/t1/divisions');
   let dialog = await openRules(page);
-  await dialog.getByLabel('3. kolo').selectOption('inherit');
+  await pick(dialog, 'Finále a zápas o 3. miesto', INHERIT).click();
   await save(page);
 
   expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 5 });
 
   dialog = await openRules(page);
-  await expect(dialog.getByLabel('3. kolo')).toHaveValue('inherit');
-  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('5');
+  await expect(selected(dialog, 'Finále a zápas o 3. miesto')).toHaveAttribute('aria-label', `Finále a zápas o 3. miesto: ${INHERIT}`);
+  await expect(selected(dialog, 'Skupinová fáza')).toHaveAttribute('aria-label', 'Skupinová fáza: Najlepší z 5');
 });
 
 test('DIV-005 AC1: closing the pop-up without saving sends nothing and the reopened pop-up shows the stored values', async ({ page }) => {
@@ -234,14 +240,14 @@ test('DIV-005 AC1: closing the pop-up without saving sends nothing and the reope
   await fakeAdmin(page, fake);
   await page.goto('/admin/t/t1/divisions');
   let dialog = await openRules(page);
-  await dialog.getByLabel('Skupinová fáza').selectOption('7');
+  await pick(dialog, 'Skupinová fáza', 'Najlepší zo 7').click();
   await dialog.getByRole('button', { name: 'Počet skupín' }).click();
   await dialog.getByRole('button', { name: 'Zrušiť', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Deti' })).toHaveCount(0);
   expect(fake.patches).toEqual([]);
 
   dialog = await openRules(page);
-  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('inherit');
+  await expect(selected(dialog, 'Skupinová fáza')).toHaveAttribute('aria-label', `Skupinová fáza: ${INHERIT}`);
   await expect(dialog.getByRole('button', { name: 'Automaticky' })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -254,14 +260,24 @@ test('DIV-005 AC1 and DIV-010 AC2: the pop-up controls are at least 44 px and th
     dialog.getByRole('button', { name: 'Automaticky' }),
     dialog.getByRole('button', { name: 'Počet skupín' }),
     dialog.getByLabel('Cieľová veľkosť'),
-    dialog.getByLabel('Skupinová fáza'),
-    dialog.getByLabel('3. kolo'),
+    pick(dialog, 'Skupinová fáza', INHERIT),
+    pick(dialog, 'Finále a zápas o 3. miesto', 'Najlepší zo 7'),
+    pick(dialog, '1/32 a 1/64 finále', 'Najlepší z 3'),
     dialog.getByRole('button', { name: 'Uložiť pravidlá' }),
     dialog.getByRole('button', { name: 'Zrušiť', exact: true }),
   ];
   for (const control of controls) {
     const box = await control.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  // DIV-010 Default (phone): every checkpoint of the playoff table is a tap target of at least 44 px and stays inside the pop-up.
+  const dialogBox = (await dialog.boundingBox())!;
+  for (const button of await dialog.locator('.admin-best-of-pick').all()) {
+    await button.scrollIntoViewIfNeeded();
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(dialogBox.x - 0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 0.5);
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

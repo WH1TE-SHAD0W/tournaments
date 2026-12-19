@@ -7,11 +7,10 @@ import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
 import { fetchSetup, saveMatchFormats, setupKey, type SetupRecord } from './setup-api';
-import { BestOfField } from './BestOfField';
-import { useFormatKeyLabel } from './format-labels';
+import { BestOfTable } from './BestOfTable';
 import type { PinNotice } from './RefereePinPanel';
 import {
-  PLAYOFF_KEYS,
+  FORMAT_KEYS,
   changedFormatKeys,
   tournamentFormat,
   tournamentFormatPatch,
@@ -39,8 +38,9 @@ interface Pin {
 }
 
 /**
- * The tournament's best-of for the group stage, the preliminary round and each playoff round (DIV-010 items 1 and 2),
- * ported from the prototype's "FORMÁT ZÁPASU · POČET SETOV" field. Only the keys the admin changed are sent, against the
+ * The tournament's best-of for the group stage, the preliminary round and each playoff row counted from the final
+ * (DIV-010 items 1 and 4), as a table of checkpoints (owner request on #1279) in the prototype's "FORMÁT ZÁPASU · POČET
+ * SETOV" panel; 10 px more space under the heading and a centred save (ADM-002 item 5). Only the keys the admin changed are sent, against the
  * version the admin was looking at (pinned when the first change is made). A value is never unset here: "as default"
  * is the value 3.
  *
@@ -51,7 +51,6 @@ interface Pin {
 export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved, onNotice }: MatchFormatPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
-  const label = useFormatKeyLabel();
   const [typed, setTyped] = useState<Partial<Record<FormatKey, BestOf>>>({});
   const [pin, setPin] = useState<Pin | null>(null);
   const saved = tournamentFormat(record.settings);
@@ -121,32 +120,22 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
   return (
     <section className="admin-panel admin-setup-formats" aria-label={t('setup.format.title')}>
       <PanelHeading eyebrow={t('setup.format.eyebrow')} title={t('setup.format.title')} />
-      <p className="admin-field-hint">{t('setup.format.effectNote')}</p>
+      <p className="admin-field-hint admin-setup-formats-lead">{t('setup.format.effectNote')}</p>
       <form className="admin-setup-form" onSubmit={(event) => void submit(event)} noValidate>
-        <div className="admin-form-grid">
-          <BestOfField
-            id="setup-format-group"
-            label={label('group')}
-            value={shownValue('group')}
-            disabled={busy}
-            onChange={(value) => value !== null && change('group', value)}
-          />
-          {PLAYOFF_KEYS.map((key) => (
-            <BestOfField
-              key={String(key)}
-              id={`setup-format-round-${key}`}
-              label={label(key)}
-              value={shownValue(key)}
-              disabled={busy}
-              onChange={(value) => value !== null && change(key, value)}
-            />
-          ))}
-        </div>
+        <BestOfTable
+          id="setup-format"
+          rows={FORMAT_KEYS}
+          value={shownValue}
+          disabled={busy}
+          onChange={(key, value) => value !== null && change(key, value)}
+        />
         <p className="admin-field-hint">{t('setup.format.roundsNote')}</p>
-        <button className="admin-primary-button" type="submit" disabled={busy}>
-          {pending ? t('setup.format.saving') : t('setup.format.save')}
-          <Check aria-hidden="true" />
-        </button>
+        <div className="admin-setup-formats-actions">
+          <button className="admin-primary-button" type="submit" disabled={busy}>
+            {pending ? t('setup.format.saving') : t('setup.format.save')}
+            <Check aria-hidden="true" />
+          </button>
+        </div>
       </form>
     </section>
   );

@@ -89,7 +89,7 @@ A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `
 | `tie_decider` | text | no | `head_to_head` | `head_to_head`, `sets_diff`, `points_diff` (RUL-010) |
 | `tie_draw` | jsonb | yes | | recorded random draws, ids only (see the notes below) |
 | `bracket_draw` | jsonb | yes | | a division straight to its bracket: its seed draw `{ seed, order }`, ids only (BRK-004 item 4, #893) |
-| `best_of_overrides` | text (JSON) | no | `'{}'` | best-of per stage or round (DIV-010) |
+| `best_of_overrides` | text (JSON) | no | `'{}'` | best-of per stage or playoff row: `group`, `playoffRows` (`preliminary`, `roundOf64`, `roundOf16`, `semiFinal`, `final`, counted from the final); older `playoffRounds` and `playoff` read only (DIV-010) |
 | `stage` | text | no | `pool` | `pool`, `started`, `group_stage`, `playoffs`, `completed` (DIV-004) |
 | `start_time` | timestamptz | yes | | when the division started |
 | `small_division_choice` | text | yes | | `one_group`, `straight_to_bracket` (DIV-005 item 3) |

@@ -60,8 +60,11 @@ mode is only a view setting; nothing about it is saved. Switching back to **Prep
 - **Rozdelenie do skupín** (DIV-005): **Automaticky** sizes the groups from a target size (2 to 16 players per group);
   **Počet skupín** sets the number of groups (1 to 24). The preview below shows the group sizes and the number of
   matches for the current active players. A set count stays until you switch back to Automaticky.
-- **Sets** (DIV-010): the best-of for the group stage and, under **Play-off fáza**, for the preliminary round and each
-  playoff round. "As the tournament" uses the tournament's setting from the setup screen.
+- **Sets** (DIV-010): a table of checkpoints (columns **Najlepší z 3**, **Najlepší z 5**, **Najlepší zo 7** and **Ako
+  turnaj**) for the group stage and, under **Play-off fáza**, for **Predkolo** and the playoff rows counted from the
+  final (**Finále a zápas o 3. miesto**, **Semifinále a štvrťfinále**, **Osemfinále a šestnásťfinále**, **1/32 a 1/64
+  finále**). **Ako turnaj** uses the tournament's setting from the setup screen; its button shows that value. See
+  [admin-match-formats.md](admin-match-formats.md).
 - **Uložiť pravidlá** saves only what you changed; **Zrušiť** closes without saving.
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
   new rule; the new rule applies when players are suggested for a division.

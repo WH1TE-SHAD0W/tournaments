@@ -15,7 +15,7 @@ interface Stored {
   status: 'Draft';
   version: string;
   refereePinSet: boolean;
-  settings: { matchFormats?: { group?: number; playoffRounds?: Record<string, number>; playoff?: number } };
+  settings: { matchFormats?: { group?: number; playoffRows?: Record<string, number>; playoffRounds?: Record<string, number>; playoff?: number } };
 }
 interface Division { id: string; name: string; stage: string; bestOfOverrides: Record<string, unknown> }
 interface Options { tournamentStatus?: number; divisionStatus?: number }
@@ -36,8 +36,8 @@ function fakeServer(stored: Stored, divisions: Division[], options: Options = {}
       calls.push({ path: url.pathname, method, body });
       if (options.tournamentStatus) return json(options.tournamentStatus, { code: 'STALE_VERSION' });
       const incoming = (body.settings as { matchFormats?: Stored['settings']['matchFormats'] } | undefined)?.matchFormats ?? {};
-      const playoffRounds = { ...(stored.settings.matchFormats?.playoffRounds ?? {}), ...(incoming.playoffRounds ?? {}) };
-      stored.settings = { matchFormats: { ...stored.settings.matchFormats, ...incoming, playoffRounds } };
+      const playoffRows = { ...(stored.settings.matchFormats?.playoffRows ?? {}), ...(incoming.playoffRows ?? {}) };
+      stored.settings = { matchFormats: { ...stored.settings.matchFormats, ...incoming, playoffRows } };
       stored.version = 'v2';
       return json(200, stored);
     }
@@ -87,12 +87,25 @@ const editName = (division: string) => `Upraviť formát ${division}`;
 
 const freshTournament = (): Stored => ({
   name: 'Rally — Slovenský pohár', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', version: 'v1', refereePinSet: true,
-  settings: { matchFormats: { group: 3, playoffRounds: { '1': 5 } } },
+  settings: { matchFormats: { group: 3, playoffRows: { final: 5 } } },
 });
+
+/** The table of a panel: the tournament's (`setup-format`) or a division's editor (`setup-division-<id>`). */
+const table = async (id: string) => {
+  await waitFor(() => expect(document.getElementById(id)).not.toBeNull());
+  return within(document.getElementById(id)!);
+};
+const short = (n: 3 | 5 | 7) => (n === 7 ? 'Najlepší zo 7' : `Najlepší z ${n}`);
+/** A checkpoint by its row and column, as a screen reader names it. */
+const pick = (scope: ReturnType<typeof within>, row: string, n: 3 | 5 | 7 | 'inherit', inherited: 3 | 5 | 7 = 3) =>
+  scope.getByRole('button', { name: `${row}: ${n === 'inherit' ? `Ako v turnaji (${short(inherited)})` : short(n)}` });
+/** The column selected in a row (the pressed checkpoint). */
+const selectedIn = (scope: ReturnType<typeof within>, row: string) =>
+  scope.getAllByRole('button', { pressed: true }).find((button: HTMLElement) => button.getAttribute('aria-label')?.startsWith(`${row}: `))?.getAttribute('aria-label');
 
 const LOCKED_TEXT = 'Kategória už začala, preto sa jej formát zápasov nedá zmeniť. Formát sa dá meniť len pred jej začiatkom.';
 
-describe('DIV-010 AC1: the tournament sets best-of per stage and round', () => {
+describe('DIV-010 AC1: the tournament sets best-of per row, in a table of checkpoints', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('sk');
   });
@@ -101,39 +114,58 @@ describe('DIV-010 AC1: the tournament sets best-of per stage and round', () => {
     vi.unstubAllGlobals();
   });
 
-  it('DIV-010 AC1: shows the stored values, the default 3 for a round not set, the preliminary round and the prototype option texts', async () => {
+  it('DIV-010 AC1: the table has the six rows and three columns; stored values and the default 3 are selected', async () => {
     fakeServer(freshTournament(), []);
     renderScreen();
-    expect(await screen.findByLabelText('1. kolo')).toHaveValue('5');
-    expect(screen.getByLabelText('2. kolo')).toHaveValue('3');
-    expect(screen.getByLabelText('Predkolo')).toHaveValue('3');
-    expect(screen.getByLabelText('Skupinová fáza')).toHaveValue('3');
-    expect(within(screen.getByLabelText('2. kolo')).getByRole('option', { name: 'Najlepší zo 7 · na 4 víťazné sety' })).toBeInTheDocument();
+    const formats = await table('setup-format');
+    expect(formats.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
+      'Skupinová fáza', 'Predkolo', '1/32 a 1/64 finále', 'Osemfinále a šestnásťfinále', 'Semifinále a štvrťfinále', 'Finále a zápas o 3. miesto',
+    ]);
+    expect(formats.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Fáza', 'Najlepší z 3', 'Najlepší z 5', 'Najlepší zo 7']);
+    expect(selectedIn(formats, 'Finále a zápas o 3. miesto')).toBe('Finále a zápas o 3. miesto: Najlepší z 5');
+    expect(selectedIn(formats, 'Semifinále a štvrťfinále')).toBe('Semifinále a štvrťfinále: Najlepší z 3');
+    expect(selectedIn(formats, 'Skupinová fáza')).toBe('Skupinová fáza: Najlepší z 3');
+    expect(formats.getAllByRole('button', { pressed: true })).toHaveLength(6);
+    expect(screen.getByText(/Kolá pavúka sa počítajú od finále/)).toBeInTheDocument();
   });
 
-  it('DIV-010 AC1: saving sends only the changed keys against the version the admin was looking at', async () => {
+  it('DIV-010 AC1: saving sends only the changed rows against the version the admin was looking at', async () => {
     const { calls } = fakeServer(freshTournament(), []);
     renderScreen();
-    fireEvent.change(await screen.findByLabelText('2. kolo'), { target: { value: '7' } });
+    const formats = await table('setup-format');
+    fireEvent.click(pick(formats, 'Semifinále a štvrťfinále', 7));
+    expect(pick(formats, 'Semifinále a štvrťfinále', 7)).toHaveAttribute('aria-pressed', 'true');
+    expect(pick(formats, 'Semifinále a štvrťfinále', 3)).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: /Uložiť formát zápasov/ }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0].body).toEqual({ settings: { matchFormats: { playoffRounds: { '2': 7 } } }, expectedVersion: 'v1' });
+    expect(calls[0].body).toEqual({ settings: { matchFormats: { playoffRows: { semiFinal: 7 } } }, expectedVersion: 'v1' });
     expect(await screen.findByText('Formát zápasov je uložený. Platí pre zápasy, ktoré ešte nevznikli.')).toBeInTheDocument();
   });
 
-  it('DIV-010 AC1: a refused save (another admin changed the tournament) says so and keeps the typed value', async () => {
+  it('DIV-010 Default (old values): a value saved per round before shows under its row', async () => {
+    const stored = freshTournament();
+    stored.settings = { matchFormats: { group: 3, playoffRounds: { '7': 7, '0': 5 } } };
+    fakeServer(stored, []);
+    renderScreen();
+    const formats = await table('setup-format');
+    expect(selectedIn(formats, 'Finále a zápas o 3. miesto')).toBe('Finále a zápas o 3. miesto: Najlepší zo 7');
+    expect(selectedIn(formats, 'Predkolo')).toBe('Predkolo: Najlepší z 5');
+  });
+
+  it('DIV-010 AC1: a refused save (another admin changed the tournament) says so and keeps the chosen value', async () => {
     fakeServer(freshTournament(), [], { tournamentStatus: 409 });
     renderScreen();
-    fireEvent.change(await screen.findByLabelText('Skupinová fáza'), { target: { value: '5' } });
+    const formats = await table('setup-format');
+    fireEvent.click(pick(formats, 'Skupinová fáza', 5));
     fireEvent.click(screen.getByRole('button', { name: /Uložiť formát zápasov/ }));
     expect(await screen.findByText(/Údaje medzitým zmenil iný správca. Formát sa neuložil/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Skupinová fáza')).toHaveValue('5');
+    expect(pick(formats, 'Skupinová fáza', 5)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('DIV-010 AC1: a tournament save that only changed the details does not refuse the format change (the pin follows)', async () => {
     const { calls } = fakeServer(freshTournament(), []);
     const client = renderScreen();
-    fireEvent.change(await screen.findByLabelText('2. kolo'), { target: { value: '7' } });
+    fireEvent.click(pick(await table('setup-format'), 'Semifinále a štvrťfinále', 7));
     // Another change of the same tournament that leaves the formats as the admin saw them moves the version.
     await act(async () => {
       const current = client.getQueryData<Stored>(['admin', 'setup']);
@@ -145,7 +177,7 @@ describe('DIV-010 AC1: the tournament sets best-of per stage and round', () => {
   });
 });
 
-describe('DIV-010 AC2: a division overrides any stage or round', () => {
+describe('DIV-010 AC2: a division overrides any row; the table adds "Ako turnaj"', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('sk');
   });
@@ -154,20 +186,22 @@ describe('DIV-010 AC2: a division overrides any stage or round', () => {
     vi.unstubAllGlobals();
   });
 
-  it('DIV-010 AC2: saving one override keeps the other stored keys and removes with "as the tournament"', async () => {
+  it('DIV-010 AC2: saving one override keeps the other stored keys and removes with "Ako turnaj"', async () => {
     const divisions: Division[] = [
-      { id: 'd-1', name: 'Deti do 18', stage: 'pool', bestOfOverrides: { group: 5, playoffRounds: { '1': 7, '3': 5 }, playoff: 3 } },
+      { id: 'd-1', name: 'Deti do 18', stage: 'pool', bestOfOverrides: { group: 5, playoffRows: { final: 7, semiFinal: 5 } } },
     ];
     const { calls } = fakeServer(freshTournament(), divisions);
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: editName('Deti do 18') }));
-    const round1 = await screen.findByLabelText('1. kolo', { selector: '#setup-division-d-1-1' });
-    expect(round1).toHaveValue('7');
-    fireEvent.change(round1, { target: { value: 'inherit' } });
+    const editor = await table('setup-division-d-1');
+    expect(editor.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Fáza', 'Najlepší z 3', 'Najlepší z 5', 'Najlepší zo 7', 'Ako turnaj']);
+    expect(selectedIn(editor, 'Finále a zápas o 3. miesto')).toBe('Finále a zápas o 3. miesto: Najlepší zo 7');
+    expect(selectedIn(editor, 'Predkolo')).toBe('Predkolo: Ako v turnaji (Najlepší z 3)');
+    fireEvent.click(pick(editor, 'Finále a zápas o 3. miesto', 'inherit', 5));
     fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0].path).toBe('/api/admin/divisions/d-1');
-    expect(JSON.parse(String(calls[0].body.bestOfOverrides))).toEqual({ group: 5, playoffRounds: { '3': 5 }, playoff: 3 });
+    expect(JSON.parse(String(calls[0].body.bestOfOverrides))).toEqual({ group: 5, playoffRows: { semiFinal: 5 } });
   });
 
   it('DIV-010 AC2: a division that has started is shown as locked, with no values and no editor', async () => {
@@ -182,7 +216,7 @@ describe('DIV-010 AC2: a division overrides any stage or round', () => {
     fakeServer(freshTournament(), [{ id: 'd-3', name: 'Ženy', stage: 'pool', bestOfOverrides: {} }], { divisionStatus: 409 });
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: editName('Ženy') }));
-    fireEvent.change(await screen.findByLabelText('Skupinová fáza', { selector: '#setup-division-d-3-group' }), { target: { value: '7' } });
+    fireEvent.click(pick(await table('setup-division-d-3'), 'Skupinová fáza', 7));
     fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
     expect(await screen.findByText(LOCKED_TEXT, { selector: '[role="alert"]' })).toBeInTheDocument();
   });
@@ -211,12 +245,13 @@ describe('DIV-010 AC2: a division overrides any stage or round', () => {
     const { calls } = fakeServer(freshTournament(), divisions);
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: editName('Deti') }));
-    fireEvent.change(await screen.findByLabelText('Skupinová fáza', { selector: '#setup-division-d-6-group' }), { target: { value: '3' } });
+    const editor = await table('setup-division-d-6');
+    fireEvent.click(pick(editor, 'Skupinová fáza', 3));
     divisions[0].bestOfOverrides = { group: 7 };
     fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
     expect(await screen.findByText(/Formát medzitým zmenil iný správca: Skupinová fáza: Najlepší zo 7/)).toBeInTheDocument();
     expect(calls).toHaveLength(0);
-    expect(screen.getByLabelText('Skupinová fáza', { selector: '#setup-division-d-6-group' })).toHaveValue('3');
+    expect(pick(editor, 'Skupinová fáza', 3)).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(JSON.parse(String(calls[0].body.bestOfOverrides))).toEqual({ group: 3 });
@@ -227,7 +262,7 @@ describe('DIV-010 AC2: a division overrides any stage or round', () => {
     const { calls, failRead } = fakeServer(freshTournament(), divisions);
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: editName('Deti') }));
-    fireEvent.change(await screen.findByLabelText('Skupinová fáza', { selector: '#setup-division-d-7-group' }), { target: { value: '5' } });
+    fireEvent.click(pick(await table('setup-division-d-7'), 'Skupinová fáza', 5));
     failRead.on = true;
     fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
     expect(await screen.findByText('Formát sa neuložil: kategórie sa nepodarilo načítať. Skúste to znova.')).toBeInTheDocument();

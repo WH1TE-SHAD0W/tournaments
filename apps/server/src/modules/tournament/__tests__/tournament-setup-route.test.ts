@@ -4,6 +4,8 @@ import { createTestDatabase } from '../../../lib/test-db.js';
 import { getOrCreateTournament, updateTournamentDetails } from '../service.js';
 import { createTournamentRoutes } from '../routes.js';
 import { auditEntries } from '../../audit/schema.js';
+import { tournaments } from '../schema.js';
+import { eq } from 'drizzle-orm';
 
 // Synthetic tournament details only (the venue and name are made up for this test).
 
@@ -115,20 +117,36 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
 });
 
 describe('ADM-002 AC1: a settings change keeps the nested values it does not name', () => {
-  it('ADM-002 AC1: a change of one standings point keeps the other two, and a change of the playoff rounds keeps the group format', async () => {
+  it('ADM-002 AC1: a change of one standings point keeps the other two, and a change of the playoff rows keeps the group format', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }, matchFormats: { group: 5, playoffRounds: { semi: 5 } } } }, 'admin@example.test');
+      await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }, matchFormats: { group: 5, playoffRows: { semiFinal: 5 } } } }, 'admin@example.test');
       await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 3 } } }, 'admin@example.test');
-      await updateTournamentDetails(db, { settings: { matchFormats: { playoffRounds: { final: 7 } } } }, 'admin@example.test');
+      await updateTournamentDetails(db, { settings: { matchFormats: { playoffRows: { final: 7 } } } }, 'admin@example.test');
       const settings = JSON.parse((await getOrCreateTournament(db)).settings) as {
         standingsPoints: Record<string, number>;
-        matchFormats: { group: number; playoffRounds: Record<string, number> };
+        matchFormats: { group: number; playoffRows: Record<string, number> };
       };
       expect(settings.standingsPoints).toEqual({ winPoints: 3, playedLossPoints: 1, walkoverLossPoints: 0 });
-      // The stored semi-final round is kept: the playoff rounds merge round by round.
-      expect(settings.matchFormats).toEqual({ group: 5, playoffRounds: { semi: 5, final: 7 } });
+      // The stored semi-final row is kept: the playoff rows merge row by row (DIV-010 AC4).
+      expect(settings.matchFormats).toEqual({ group: 5, playoffRows: { semiFinal: 5, final: 7 } });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-010 Default (old values): saving a row removes the old per-round keys read under it and keeps the others', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const stored = await getOrCreateTournament(db);
+      const base = JSON.parse(stored.settings) as Record<string, unknown>;
+      await db.update(tournaments).set({ settings: JSON.stringify({ ...base, matchFormats: { group: 3, playoffRounds: { '0': 5, '6': 7, '7': 5 } } }) }).where(eq(tournaments.id, stored.id));
+      await updateTournamentDetails(db, { settings: { matchFormats: { playoffRows: { final: 7 } } } }, 'admin@example.test');
+      const settings = JSON.parse((await getOrCreateTournament(db)).settings) as { matchFormats: Record<string, unknown> };
+      // Old round 7 is read under the final row, so it goes; old 6 (semi-final row) and 0 (preliminary) stay.
+      expect(settings.matchFormats).toEqual({ group: 3, playoffRows: { final: 7 }, playoffRounds: { '0': 5, '6': 7 } });
     } finally {
       await cleanup();
     }

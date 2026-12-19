@@ -129,9 +129,9 @@ describe('DIV-010 AC2: only the best-of values the admin changed are kept', () =
     expect(formatChange({ bestOfOverrides: { group: 5 } }, { group: 5 })).toEqual({});
   });
 
-  it('DIV-010 AC2: a new group or round value is a change; an untouched key is not', () => {
-    expect(formatChange({ bestOfOverrides: { playoffRounds: { '3': 7 } } }, { group: 5, 3: 7 })).toEqual({ group: 5 });
-    expect(formatChange({ bestOfOverrides: {} }, { 2: 7 })).toEqual({ 2: 7 });
+  it('DIV-010 AC2: a new group or row value is a change; an untouched key is not', () => {
+    expect(formatChange({ bestOfOverrides: { playoffRows: { final: 7 } } }, { group: 5, final: 7 })).toEqual({ group: 5 });
+    expect(formatChange({ bestOfOverrides: {} }, { semiFinal: 7 })).toEqual({ semiFinal: 7 });
   });
 
   it('DIV-010 AC2: going back to "as the tournament" is a change to null', () => {
@@ -164,13 +164,13 @@ describe('DIV-010 AC2 and DIV-005 AC1: one save builds one PATCH body', () => {
   });
 
   it('DIV-010 AC2: a format change sends the whole overrides as JSON text and keeps every other stored key', () => {
-    const body = rulesPatch({ format: { group: 5 } }, { playoffRounds: { '3': 7, '1': 5 }, playoff: 5 });
+    const body = rulesPatch({ format: { group: 5 } }, { playoffRows: { final: 7, roundOf64: 5 }, playoff: 5 });
     expect(typeof body.bestOfOverrides).toBe('string');
-    expect(JSON.parse(body.bestOfOverrides as string)).toEqual({ group: 5, playoff: 5, playoffRounds: { '1': 5, '3': 7 } });
+    expect(JSON.parse(body.bestOfOverrides as string)).toEqual({ group: 5, playoff: 5, playoffRows: { final: 7, roundOf64: 5 } });
   });
 
-  it('DIV-010 AC2: going back to "as the tournament" removes the key, and the last round removes playoffRounds', () => {
-    const body = rulesPatch({ format: { group: null, 3: null } }, { group: 7, playoffRounds: { '3': 7 } });
+  it('DIV-010 AC2: going back to "as the tournament" removes the key, and the last row removes playoffRows', () => {
+    const body = rulesPatch({ format: { group: null, final: null } }, { group: 7, playoffRows: { final: 7 } });
     expect(JSON.parse(body.bestOfOverrides as string)).toEqual({});
   });
 });

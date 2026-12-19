@@ -3,9 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, SlidersHorizontal, Trophy, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminRequest } from '../admin/admin-api';
-import { BestOfField } from '../setup/BestOfField';
+import { BestOfTable } from '../setup/BestOfTable';
 import { useDialogBehaviour } from '../setup/dialog-behaviour';
-import { useFormatKeyLabel } from '../setup/format-labels';
 import { fetchSetup, setupKey } from '../setup/setup-api';
 import { divisionOwnFormat, PLAYOFF_KEYS, tournamentFormat, type FormatChoice, type FormatKey } from '../setup/setup-model';
 import { checkRule, DEFAULT_GROUP_SIZE, isOpenEnd, OPEN_END_AGE, ruleChange, type AdminDivision, type RuleProblem, type RuleValues } from './divisions-model';
@@ -52,7 +51,6 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
   const { t } = useTranslation('divisions');
   const { t: tAdmin } = useTranslation('admin');
   const queryClient = useQueryClient();
-  const labelOf = useFormatKeyLabel();
   const dialog = useRef<HTMLElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useDialogBehaviour(dialog, first, onClose, busy, null);
@@ -262,9 +260,7 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
               </p>
             )}
             {inherited && (
-              <div className="max-w-[280px]">
-                <BestOfField id={`rules-${division.id}-group`} label={labelOf('group')} value={formatValue('group')} inherited={inherited.group} disabled={busy} onChange={(value) => setTypedFormat({ ...typedFormat, group: value })} />
-              </div>
+              <BestOfTable id={`rules-${division.id}-group`} rows={['group']} value={formatValue} inherited={inherited} disabled={busy} onChange={(key, value) => setTypedFormat({ ...typedFormat, [key]: value })} />
             )}
           </div>
 
@@ -279,19 +275,7 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
             </div>
             {inherited ? (
               <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {PLAYOFF_KEYS.map((key) => (
-                    <BestOfField
-                      key={String(key)}
-                      id={`rules-${division.id}-${key}`}
-                      label={labelOf(key)}
-                      value={formatValue(key)}
-                      inherited={inherited[key]}
-                      disabled={busy}
-                      onChange={(value) => setTypedFormat({ ...typedFormat, [key]: value })}
-                    />
-                  ))}
-                </div>
+                <BestOfTable id={`rules-${division.id}-playoff`} rows={PLAYOFF_KEYS} value={formatValue} inherited={inherited} disabled={busy} onChange={(key, value) => setTypedFormat({ ...typedFormat, [key]: value })} />
                 <p className="admin-field-hint">{tAdmin('setup.format.roundsNote')}</p>
               </>
             ) : setup.isError ? (

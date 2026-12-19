@@ -37,8 +37,8 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
           settings: {
             matchFormats: {
               group: 5,
-              playoffRounds: {
-                semifinals: 5,
+              playoffRows: {
+                semiFinal: 5,
                 final: 7,
               },
             },
@@ -46,9 +46,9 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
         }),
       });
       expect(patchRes.status).toBe(200);
-      const body = (await patchRes.json()) as { settings: { matchFormats: { group: number; playoffRounds: Record<string, number> } } };
+      const body = (await patchRes.json()) as { settings: { matchFormats: { group: number; playoffRows: Record<string, number> } } };
       expect(body.settings.matchFormats.group).toBe(5);
-      expect(body.settings.matchFormats.playoffRounds.final).toBe(7);
+      expect(body.settings.matchFormats.playoffRows).toEqual({ semiFinal: 5, final: 7 });
 
       // Verify audit entry recorded (PLT-001 / ADM-005)
       const audits = await db.select().from(auditEntries);
@@ -73,6 +73,16 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
       const errBody = (await invalidRes.json()) as { code: string; field?: string };
       expect(errBody.code).toBe('VALIDATION_ERROR');
       expect(errBody.field).toBeDefined();
+
+      // DIV-010 AC4: only the five playoff rows are keys; an unknown row or the old per-round key is refused
+      for (const [index, matchFormats] of [{ playoffRows: { quarterFinal: 5 } }, { playoffRounds: { '1': 5 } }].entries()) {
+        const res = await app.request('/api/tournament', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-request-id': `req-fmt-row-${index}` },
+          body: JSON.stringify({ settings: { matchFormats } }),
+        });
+        expect(res.status).toBe(400);
+      }
 
       // Idempotency replay (PLT-001 AC2)
       const idemRes = await app.request('/api/tournament', {
@@ -133,7 +143,7 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
           tieDecider: 'head_to_head',
           bestOfOverrides: {
             group: 7,
-            playoffRounds: {
+            playoffRows: {
               final: 7,
             },
           },
@@ -141,9 +151,9 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
         }),
       });
       expect(createRes.status).toBe(201);
-      const createdBody = (await createRes.json()) as { bestOfOverrides: { group: number; playoffRounds: Record<string, number> } };
+      const createdBody = (await createRes.json()) as { bestOfOverrides: { group: number; playoffRows: Record<string, number> } };
       expect(createdBody.bestOfOverrides.group).toBe(7);
-      expect(createdBody.bestOfOverrides.playoffRounds.final).toBe(7);
+      expect(createdBody.bestOfOverrides.playoffRows.final).toBe(7);
 
       // Update division bestOfOverrides via PATCH
       const patchRes = await app.request('/api/divisions/div-override-test', {
