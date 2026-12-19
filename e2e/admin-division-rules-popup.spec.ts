@@ -1,0 +1,268 @@
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+const expect = baseExpect.configure({ timeout: 15000 });
+
+/**
+ * #1116: a division's rules pop-up (DIV-005 AC1 group sizing, DIV-010 AC2 the division's own best-of). The admin API is
+ * faked with the server's shapes (see admin-division-rules.spec.ts); the fake stores what a PATCH sends the way the
+ * server does (`groupCount: null` clears the count, `bestOfOverrides` arrives as JSON text and replaces the whole), so
+ * reopening the pop-up shows what was stored, not what the form still remembers. Synthetic data only.
+ */
+
+interface Division {
+  id: string;
+  tournamentId: string;
+  name: string;
+  minAge: number;
+  maxAge: number;
+  sexRule: 'any' | 'male' | 'female';
+  stage: string;
+  groupSize: number;
+  groupCount: number | null;
+  qualifiersCount: number;
+  bracketMode: string;
+  tieDecider: string;
+  bestOfOverrides: Record<string, unknown>;
+  startTime: null;
+  smallDivisionChoice: null;
+}
+
+interface Fake {
+  division: Division;
+  patches: Array<Record<string, unknown>>;
+}
+
+function freshFake(overrides: Partial<Division> = {}): Fake {
+  return {
+    division: {
+      id: 'd-deti',
+      tournamentId: 't1',
+      name: 'Deti',
+      minAge: 0,
+      maxAge: 17,
+      sexRule: 'any',
+      stage: 'pool',
+      groupSize: 4,
+      groupCount: null,
+      qualifiersCount: 2,
+      bracketMode: 'byes',
+      tieDecider: 'head_to_head',
+      // Another stored override that a group best-of change must keep.
+      bestOfOverrides: { playoffRounds: { '3': 7 } },
+      startTime: null,
+      smallDivisionChoice: null,
+      ...overrides,
+    },
+    patches: [],
+  };
+}
+
+async function fakeAdmin(page: Page, fake: Fake, playerCount = 14) {
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/api/auth/get-session', (route) => route.fulfill(json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } })));
+  await page.route('**/api/public/tournament', (route) => route.fulfill(json({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] })));
+  await page.route('**/api/admin/t/*/players**', (route) =>
+    route.fulfill(json({ players: Array.from({ length: playerCount }, (_, i) => ({ id: `p${i}`, divisionId: fake.division.id, status: 'active' })) })),
+  );
+  // The tournament's best-of: group stage 3 (the "as the tournament" value the pop-up names).
+  await page.route('**/api/admin/t/*/tournament', (route) =>
+    route.fulfill(json({ id: 't1', name: 'Rally Open', status: 'Draft', refereePinSet: false, settings: { matchFormats: { group: 3 } }, version: '1', venue: 'Bratislava', date: '2026-12-29' })),
+  );
+  await page.route('**/api/admin/t/*/divisions**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === 'GET' && path.endsWith('/divisions')) return route.fulfill(json([fake.division]));
+    if (req.method() !== 'PATCH' || !path.endsWith(`/divisions/${fake.division.id}`)) return route.fulfill(json({ code: 'NOT_FOUND' }, 404));
+    const body = req.postDataJSON() as Record<string, unknown>;
+    fake.patches.push(body);
+    // The server's limits (updateDivisionSchema): groupSize >= 2, groupCount >= 1 or null.
+    if (body.groupSize !== undefined && !(Number.isInteger(body.groupSize) && (body.groupSize as number) >= 2)) return route.fulfill(json({ code: 'VALIDATION_ERROR', field: 'groupSize' }, 400));
+    if (body.groupCount !== undefined && body.groupCount !== null && !(Number.isInteger(body.groupCount) && (body.groupCount as number) >= 1)) return route.fulfill(json({ code: 'VALIDATION_ERROR', field: 'groupCount' }, 400));
+    if (body.groupSize !== undefined) fake.division.groupSize = body.groupSize as number;
+    if (body.groupCount !== undefined) fake.division.groupCount = body.groupCount as number | null;
+    if (typeof body.bestOfOverrides === 'string') fake.division.bestOfOverrides = JSON.parse(body.bestOfOverrides);
+    return route.fulfill(json(fake.division));
+  });
+}
+
+async function openRules(page: Page) {
+  await page.getByRole('region', { name: 'Deti', exact: true }).getByRole('button', { name: 'Upraviť pravidlá' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deti' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function save(page: Page) {
+  await page.getByRole('dialog', { name: 'Deti' }).getByRole('button', { name: 'Uložiť pravidlá' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Pravidlá kategórie boli uložené.' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Deti' })).toHaveCount(0);
+}
+
+test('DIV-010 AC2: the admin changes the group best-of in the pop-up, saves, and the reopened pop-up shows it; the other override is kept', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  let dialog = await openRules(page);
+  // Untouched: the group stage follows the tournament (3), round 3 shows the division's own 7.
+  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('inherit');
+  await expect(dialog.getByLabel('Skupinová fáza').locator('option[value="inherit"]')).toHaveText('Ako v turnaji (Najlepší z 3)');
+  await expect(dialog.getByLabel('3. kolo')).toHaveValue('7');
+
+  await dialog.getByLabel('Skupinová fáza').selectOption('5');
+  await save(page);
+
+  expect(fake.patches).toHaveLength(1);
+  expect(Object.keys(fake.patches[0])).toEqual(['bestOfOverrides']);
+  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 5, playoffRounds: { '3': 7 } });
+
+  dialog = await openRules(page);
+  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('5');
+  await expect(dialog.getByLabel('3. kolo')).toHaveValue('7');
+});
+
+test('DIV-005 AC1: the admin switches to a group count, the preview follows RUL-005, and the reopened pop-up keeps the count', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  let dialog = await openRules(page);
+  // 14 active players at the target size 4: four groups, 18 group matches.
+  await expect(dialog.getByRole('button', { name: 'Automaticky' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByLabel('Cieľová veľkosť')).toHaveValue('4');
+  await expect(dialog.getByText('4 · 4 · 3 · 3')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Počet skupín' }).click();
+  await expect(dialog.getByRole('button', { name: 'Počet skupín' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByLabel('Presný počet skupín').fill('3');
+  await expect(dialog.getByText('5 · 5 · 4')).toBeVisible();
+  await expect(dialog.getByText('26', { exact: true })).toBeVisible();
+  await save(page);
+
+  expect(fake.patches).toEqual([{ groupCount: 3 }]);
+
+  dialog = await openRules(page);
+  await expect(dialog.getByRole('button', { name: 'Počet skupín' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByLabel('Presný počet skupín')).toHaveValue('3');
+  await expect(dialog.getByText('5 · 5 · 4')).toBeVisible();
+});
+
+test('DIV-005 AC1 and DIV-010 AC2: one save changes the group best-of and switches to a group count; both stay after reopening', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  let dialog = await openRules(page);
+  await dialog.getByLabel('Skupinová fáza').selectOption('7');
+  await dialog.getByRole('button', { name: 'Počet skupín' }).click();
+  await dialog.getByLabel('Presný počet skupín').fill('2');
+  await expect(dialog.getByText('7 · 7')).toBeVisible();
+  await save(page);
+
+  expect(fake.patches).toHaveLength(1);
+  expect(fake.patches[0].groupCount).toBe(2);
+  expect(fake.patches[0].groupSize).toBeUndefined();
+  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 7, playoffRounds: { '3': 7 } });
+
+  dialog = await openRules(page);
+  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('7');
+  await expect(dialog.getByLabel('Presný počet skupín')).toHaveValue('2');
+});
+
+test('DIV-005 AC1: switching back from a group count to the target size sends groupCount null and the reopened pop-up sizes by target', async ({ page }) => {
+  const fake = freshFake({ groupCount: 3 });
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  let dialog = await openRules(page);
+  await expect(dialog.getByRole('button', { name: 'Počet skupín' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByLabel('Presný počet skupín')).toHaveValue('3');
+
+  await dialog.getByRole('button', { name: 'Automaticky' }).click();
+  await dialog.getByLabel('Cieľová veľkosť').fill('5');
+  // 14 / 5 rounds to 3 groups.
+  await expect(dialog.getByText('5 · 5 · 4')).toBeVisible();
+  await save(page);
+
+  expect(fake.patches).toEqual([{ groupSize: 5, groupCount: null }]);
+  expect(fake.division.groupCount).toBeNull();
+
+  dialog = await openRules(page);
+  await expect(dialog.getByRole('button', { name: 'Automaticky' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByLabel('Cieľová veľkosť')).toHaveValue('5');
+});
+
+test('DIV-005 AC1: a group count one over the limit (25) or a target size under 2 is refused at the field and nothing is sent', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  const dialog = await openRules(page);
+
+  await dialog.getByLabel('Cieľová veľkosť').fill('1');
+  await dialog.getByRole('button', { name: 'Uložiť pravidlá' }).click();
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Zadajte celé číslo od 2 do 16.' })).toBeVisible();
+  await expect(dialog.getByLabel('Cieľová veľkosť')).toHaveAttribute('aria-invalid', 'true');
+
+  await dialog.getByRole('button', { name: 'Počet skupín' }).click();
+  await dialog.getByLabel('Presný počet skupín').fill('25');
+  await dialog.getByRole('button', { name: 'Uložiť pravidlá' }).click();
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Zadajte celé číslo od 1 do 24.' })).toBeVisible();
+  await expect(dialog.getByLabel('Presný počet skupín')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog).toBeVisible();
+
+  // Exactly at the limit is accepted.
+  await dialog.getByLabel('Presný počet skupín').fill('24');
+  await dialog.getByRole('button', { name: 'Uložiť pravidlá' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Pravidlá kategórie boli uložené.' })).toBeVisible();
+  expect(fake.patches).toEqual([{ groupCount: 24 }]);
+});
+
+test('DIV-010 AC2: choosing "as the tournament" for a round removes only that override, and the reopened pop-up shows it inherited', async ({ page }) => {
+  const fake = freshFake({ bestOfOverrides: { group: 5, playoffRounds: { '3': 7 } } });
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  let dialog = await openRules(page);
+  await dialog.getByLabel('3. kolo').selectOption('inherit');
+  await save(page);
+
+  expect(JSON.parse(fake.patches[0].bestOfOverrides as string)).toEqual({ group: 5 });
+
+  dialog = await openRules(page);
+  await expect(dialog.getByLabel('3. kolo')).toHaveValue('inherit');
+  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('5');
+});
+
+test('DIV-005 AC1: closing the pop-up without saving sends nothing and the reopened pop-up shows the stored values', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  let dialog = await openRules(page);
+  await dialog.getByLabel('Skupinová fáza').selectOption('7');
+  await dialog.getByRole('button', { name: 'Počet skupín' }).click();
+  await dialog.getByRole('button', { name: 'Zrušiť', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Deti' })).toHaveCount(0);
+  expect(fake.patches).toEqual([]);
+
+  dialog = await openRules(page);
+  await expect(dialog.getByLabel('Skupinová fáza')).toHaveValue('inherit');
+  await expect(dialog.getByRole('button', { name: 'Automaticky' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('DIV-005 AC1 and DIV-010 AC2: the pop-up controls are at least 44 px and the screen does not scroll sideways', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake);
+  await page.goto('/admin/t/t1/divisions');
+  const dialog = await openRules(page);
+  const controls = [
+    dialog.getByRole('button', { name: 'Automaticky' }),
+    dialog.getByRole('button', { name: 'Počet skupín' }),
+    dialog.getByLabel('Cieľová veľkosť'),
+    dialog.getByLabel('Skupinová fáza'),
+    dialog.getByLabel('3. kolo'),
+    dialog.getByRole('button', { name: 'Uložiť pravidlá' }),
+    dialog.getByRole('button', { name: 'Zrušiť', exact: true }),
+  ];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

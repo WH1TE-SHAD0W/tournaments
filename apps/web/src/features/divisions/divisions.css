@@ -119,3 +119,8 @@
 .admin-divisions .admin-dialog-text { list-style: disc; padding-left: 20px; display: grid; gap: 6px; }
 /* The dialog's X is a square button, not a stretched action (the card's icon buttons stretch). */
 .admin-divisions .admin-dialog-heading .admin-icon-button { flex: 0 0 44px; width: 44px; }
+
+/* #1116: the rules pop-up of a division (the AI Studio export's RulesModal, max-w-xl); the X stays a square button. */
+.admin-divisions .admin-rules-dialog { width: min(576px, 100%); max-height: calc(100dvh - 32px); }
+.admin-divisions .admin-rules-dialog .admin-rules-close { flex: 0 0 44px; width: 44px; }
+.admin-divisions .admin-rules-dialog .admin-primary-button svg { width: 16px; height: 16px; }
