@@ -6,6 +6,7 @@ import {
   createFakeDiplomaAnalyzer,
   type DiplomaAnalyzer,
 } from './analyzer.js';
+import { A4_MM } from './diploma-file.js';
 
 /** Compose passes an unset setting as empty text: empty or blank counts as absent (as in `lib/env.ts`). */
 const emptyAsAbsent = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
@@ -29,16 +30,17 @@ export type GeminiModels = Pick<GoogleGenAI['models'], 'generateContent'>;
 
 /**
  * What Gemini is asked for (ADM-015 item 3). Only the artwork is sent with it: no name, division or tournament
- * (item 5).
+ * (item 5). The box is asked in Gemini's own bounding-box form (`box_2d`: [ymin, xmin, ymax, xmax], 0 to 1000 of
+ * the image), which its vision models are trained on, and turned into millimetres on A4 here.
  */
 export const DIPLOMA_PROMPT = [
-  'This image is a finished diploma for a sports tournament, an A4 portrait page (210 mm wide, 297 mm tall).',
+  'This image is a finished diploma for a sports tournament, an A4 portrait page.',
   "Everything is printed on it except the winner's full name. Find the empty space meant for that name:",
   'usually a blank area or a line below the title or the place, centred horizontally.',
   'Never choose the space for a signature, a date, a venue or any other line.',
-  'Answer with the box of that space in millimetres from the top-left corner of the page (x, y, width, height),',
-  "a text colour in #rrggbb that matches the diploma's artwork, and a font size in points that fills the box",
-  'height well. If there is no such empty space, answer found = false.',
+  'Answer with box_2d, the bounding box of that space as [ymin, xmin, ymax, xmax] normalised to 0-1000,',
+  "a text colour in #rrggbb that matches the diploma's artwork, and a font size in points (for a page 297 mm tall)",
+  'that fills the box height well. If there is no such empty space, answer found = false.',
 ].join(' ');
 
 /** The response schema (JSON Schema) Gemini must answer in; the answer is validated again by `analyzeDiploma`. */
@@ -46,22 +48,48 @@ export const DIPLOMA_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
     found: { type: 'boolean', description: 'Whether the diploma has an empty space for the name.' },
-    slot: {
-      type: 'object',
-      description: 'The empty space for the name, in millimetres from the top-left corner of the A4 page.',
-      properties: {
-        x: { type: 'number' },
-        y: { type: 'number' },
-        width: { type: 'number' },
-        height: { type: 'number' },
-      },
-      required: ['x', 'y', 'width', 'height'],
+    box_2d: {
+      type: 'array',
+      description: 'The empty space for the name: [ymin, xmin, ymax, xmax], each 0 to 1000.',
+      items: { type: 'integer' },
+      minItems: 4,
+      maxItems: 4,
     },
     color: { type: 'string', description: 'Text colour as #rrggbb.' },
     fontSize: { type: 'number', description: 'Font size in points.' },
   },
   required: ['found'],
 } as const;
+
+const geminiAnswerSchema = z.object({
+  found: z.boolean(),
+  box_2d: z.array(z.number()).length(4).optional(),
+  color: z.string().optional(),
+  fontSize: z.number().optional(),
+});
+
+/**
+ * Gemini's answer in the analyser's shape: `box_2d` (0 to 1000 of the image) becomes a box in millimetres on A4.
+ * Anything malformed is passed on as is, so `validateAnalyzerAnswer` refuses it (ADM-015 item 4).
+ */
+export function geminiAnswerToMm(answer: unknown): unknown {
+  const parsed = geminiAnswerSchema.safeParse(answer);
+  if (!parsed.success) return answer;
+  const { found, box_2d: box, color, fontSize } = parsed.data;
+  if (!box) return { found, color, fontSize };
+  const [ymin, xmin, ymax, xmax] = box as [number, number, number, number];
+  return {
+    found,
+    slot: {
+      x: (xmin / 1000) * A4_MM.width,
+      y: (ymin / 1000) * A4_MM.height,
+      width: ((xmax - xmin) / 1000) * A4_MM.width,
+      height: ((ymax - ymin) / 1000) * A4_MM.height,
+    },
+    color,
+    fontSize,
+  };
+}
 
 /**
  * ADM-015 items 3, 5 and 8: the Gemini adapter. One `generateContent` call per diploma with the PNG and the prompt,
@@ -99,7 +127,7 @@ export function createGeminiAnalyzer(options: { model: string; models: GeminiMod
       }
       if (typeof text !== 'string') return null;
       try {
-        return JSON.parse(text) as unknown;
+        return geminiAnswerToMm(JSON.parse(text) as unknown);
       } catch {
         return null; // not JSON: fails validation, so no slot found (ADM-015 item 4)
       }

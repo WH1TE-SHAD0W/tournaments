@@ -146,7 +146,7 @@ describe('server error codes and Hono error handlers', () => {
     assert.equal(Object.hasOwn(rootJson, 'field'), false);
   });
 
-  it('I18N-001 AC3: 400, 401, 403, 404, 409, and 429 responses return { code, field? } without prose', async () => {
+  it('I18N-001 AC3: 400, 401, 403, 404, 409, 422 and 429 responses return { code, field? } without prose', async () => {
     const app = createTestApp();
 
     const expected: Array<{

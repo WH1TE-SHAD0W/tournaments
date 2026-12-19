@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../../../lib/errors.js';
 import { DIPLOMA_MAX_BYTES, isA4Portrait, prepareDiplomaFile, sniffDiplomaType } from '../diploma-file.js';
-import { SVG_DIPLOMA, jpegDiplomaWithMetadata, pdfDiploma, pngDiploma } from './synthetic-diplomas.js';
+import { SVG_DIPLOMA, jpegDiplomaWithMetadata, pdfDiploma, pdfWithHugeImage, pngDiploma } from './synthetic-diplomas.js';
 
 async function refusal(bytes: Uint8Array, field = 'place1') {
   try {
@@ -128,5 +128,43 @@ describe('ADM-015 item 2: checking an uploaded diploma file', () => {
     expect(isA4Portrait(612, 792)).toBe(false);
     expect(isA4Portrait(297, 210)).toBe(false);
     expect(isA4Portrait(0, 297)).toBe(false);
+  });
+
+  it('ADM-015 AC2: a PDF image bomb is not decoded: the page is checked quickly and without the image\'s memory', async () => {
+    // 12000 × 16970 pixels (about 800 MB drawn at 4 bytes per pixel) in a file of about 0.5 MB.
+    const bomb = pdfWithHugeImage(12000, 16970);
+    expect(bomb.byteLength).toBeLessThan(DIPLOMA_MAX_BYTES);
+    const before = process.memoryUsage().rss;
+    const started = Date.now();
+    const prepared = await prepareDiplomaFile(bomb).catch((err: unknown) => err);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(process.memoryUsage().rss - before).toBeLessThan(300 * 1024 * 1024);
+    // Either refused or drawn without the oversized image; never the whole image in memory.
+    if (prepared instanceof AppError) expect(prepared.code).toBe('DIPLOMA_FILE_INVALID');
+    else expect((prepared as { contentType: string }).contentType).toBe('application/pdf');
+  });
+
+  it('ADM-015 AC2: an image over 25 million pixels is refused before it is decoded', async () => {
+    // A4 at about 600 dpi: 4961 × 7016, 34.8 million pixels; a uniform image compresses to a small file.
+    const big = new Uint8Array(
+      await sharp({ create: { width: 4961, height: 7016, channels: 3, background: '#ffffff' } }).png({ compressionLevel: 9 }).toBuffer(),
+    );
+    expect(big.byteLength).toBeLessThan(DIPLOMA_MAX_BYTES);
+    expect(await refusal(big)).toEqual(INVALID);
+  });
+
+  it('ADM-015 AC2: PNG text chunks and JPEG comments are not kept', async () => {
+    const png = await sharp(await pngDiploma()).png().withMetadata({ exif: { IFD0: { Artist: 'Synthetic Designer' } } }).toBuffer();
+    const keptPng = (await prepareDiplomaFile(new Uint8Array(png))).bytes;
+    expect(Buffer.from(keptPng).includes('Synthetic Designer')).toBe(false);
+    expect((await sharp(keptPng).metadata()).exif).toBeUndefined();
+    const jpeg = await sharp(await pngDiploma()).jpeg().toBuffer();
+    // Insert a COM segment (0xFFFE) right after SOI.
+    const comment = Buffer.from('Synthetic Designer comment');
+    const com = Buffer.concat([Buffer.from([0xff, 0xfe, 0, comment.length + 2]), comment]);
+    const withComment = Buffer.concat([jpeg.subarray(0, 2), com, jpeg.subarray(2)]);
+    expect(withComment.includes('Synthetic Designer')).toBe(true);
+    const keptJpeg = (await prepareDiplomaFile(new Uint8Array(withComment))).bytes;
+    expect(Buffer.from(keptJpeg).includes('Synthetic Designer')).toBe(false);
   });
 });

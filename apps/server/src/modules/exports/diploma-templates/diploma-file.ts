@@ -12,8 +12,14 @@ const A4_RATIO = A4_MM.height / A4_MM.width;
 const A4_RATIO_TOLERANCE = 0.02;
 /** A smaller image would print blurred: about 72 dpi on A4. */
 const MIN_IMAGE_WIDTH_PX = 595;
-/** Refuses decompression bombs before decoding (about 300 dpi A4 is 8.7 million pixels). */
-const MAX_INPUT_PIXELS = 60_000_000;
+/** Refuses decompression bombs before decoding (about 300 dpi A4 is 8.7 million pixels; this allows about 500 dpi). */
+const MAX_INPUT_PIXELS = 25_000_000;
+/** A PDF's images larger than this are not drawn (pdfjs skips them), so one cannot exhaust memory. */
+const PDF_MAX_IMAGE_PIXELS = 25_000_000;
+/** The canvas pdfjs may allocate while drawing (the analysis page is about 1131 × 1600 × 4 bytes). */
+const PDF_CANVAS_MAX_BYTES = 64_000_000;
+/** Loading and drawing a PDF's first page must finish within this time, or the file is refused. */
+export const PDF_RENDER_DEADLINE_MS = 15_000;
 /** The image sent to the analyser is this tall: enough to read a diploma, small enough to send. */
 const ANALYSIS_HEIGHT_PX = 1600;
 
@@ -111,10 +117,30 @@ async function preparePdf(bytes: Uint8Array, field: string | undefined): Promise
     data: new Uint8Array(bytes),
     disableFontFace: true,
     useSystemFonts: false,
-    stopAtErrors: true,
+    // A designer's export with minor errors still draws; the limits below bound what a broken or hostile file costs.
+    stopAtErrors: false,
+    maxImageSize: PDF_MAX_IMAGE_PIXELS,
+    canvasMaxAreaInBytes: PDF_CANVAS_MAX_BYTES,
     verbosity: 0,
   });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('PDF_RENDER_DEADLINE')), PDF_RENDER_DEADLINE_MS);
+  });
   try {
+    return await Promise.race([renderFirstPage(task, bytes, field), deadline]);
+  } catch {
+    throw invalid(field);
+  } finally {
+    clearTimeout(timer);
+    await task.destroy();
+  }
+}
+
+type PdfTask = ReturnType<typeof import('pdfjs-dist/legacy/build/pdf.mjs').getDocument>;
+
+async function renderFirstPage(task: PdfTask, bytes: Uint8Array, field: string | undefined): Promise<PreparedDiplomaFile> {
+  {
     const doc = await task.promise;
     // ADM-015 item 2: a longer PDF uses its first page.
     const page = await doc.getPage(1);
@@ -139,10 +165,6 @@ async function preparePdf(bytes: Uint8Array, field: string | undefined): Promise
       sha256: sha256Hex(stored),
       preview: { png, widthPx: info.width ?? 0, heightPx: info.height ?? 0 },
     };
-  } catch {
-    throw invalid(field);
-  } finally {
-    await task.destroy();
   }
 }
 

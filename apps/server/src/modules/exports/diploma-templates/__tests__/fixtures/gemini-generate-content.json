@@ -4,7 +4,7 @@
       "content": {
         "parts": [
           {
-            "text": "{\"found\": true, \"slot\": {\"x\": 32.5, \"y\": 128.4, \"width\": 145.2, \"height\": 21.7}, \"color\": \"#7A1F1F\", \"fontSize\": 40}"
+            "text": "{\"found\": true, \"box_2d\": [432, 155, 505, 846], \"color\": \"#7A1F1F\", \"fontSize\": 40}"
           }
         ],
         "role": "model"

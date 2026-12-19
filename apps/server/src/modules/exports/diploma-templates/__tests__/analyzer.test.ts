@@ -18,6 +18,7 @@ import {
   DIPLOMA_PROMPT,
   createDiplomaAnalyzerFromEnv,
   createGeminiAnalyzer,
+  geminiAnswerToMm,
   geminiEnvSchema,
 } from '../gemini-analyzer.js';
 import { pngDiploma } from './synthetic-diplomas.js';
@@ -147,7 +148,7 @@ describe('ADM-015 items 3, 5 and 8: the Gemini adapter (contract test, no networ
     const { analyzer, requests } = stubGemini(() => new Response(RECORDED, { status: 200, headers: { 'content-type': 'application/json' } }));
     const prepared = await prepareDiplomaFile(await pngDiploma());
     const analysis = await analyzeDiploma(analyzer, prepared.preview);
-    expect(analysis).toEqual({ slot: { x: 32.5, y: 128.4, width: 145.2, height: 21.7 }, color: '#7a1f1f', fontSize: 40 });
+    expect(analysis).toEqual({ slot: { x: 32.55, y: 128.3, width: 145.11, height: 21.68 }, color: '#7a1f1f', fontSize: 40 });
 
     expect(requests).toHaveLength(1);
     const [request] = requests;
@@ -163,7 +164,7 @@ describe('ADM-015 items 3, 5 and 8: the Gemini adapter (contract test, no networ
     expect(parts[0]!.inlineData).toEqual({ mimeType: 'image/png', data: Buffer.from(prepared.preview.png).toString('base64') });
     expect(parts[1]!.text).toBe(DIPLOMA_PROMPT);
     expect(body.generationConfig).toMatchObject({ responseMimeType: 'application/json', temperature: 0 });
-    expect(body.generationConfig.responseJsonSchema).toMatchObject({ type: 'object', required: ['found'] });
+    expect(body.generationConfig.responseJsonSchema).toMatchObject({ type: 'object', required: ['found'], properties: { box_2d: { type: 'array' } } });
     // Only the artwork: no key, name, division or tournament in the body (ADM-015 item 5).
     expect(request!.body).not.toContain(API_KEY);
     for (const word of ['Mária', 'Kováčová', 'Rally', 'Muži', 'divízi']) expect(request!.body).not.toContain(word);
@@ -183,6 +184,20 @@ describe('ADM-015 items 3, 5 and 8: the Gemini adapter (contract test, no networ
     expect((caught as AppError).code).toBe('DIPLOMA_ANALYSIS_UNAVAILABLE');
     expect(String((caught as Error).message)).not.toContain(API_KEY);
     expect(JSON.stringify(caught)).not.toContain(API_KEY);
+  });
+
+  it('ADM-015 AC3: Gemini\'s box_2d (0 to 1000, ymin xmin ymax xmax) becomes millimetres on A4', () => {
+    const converted = geminiAnswerToMm({ found: true, box_2d: [500, 100, 600, 900], color: '#000000', fontSize: 30 }) as {
+      slot: Record<'x' | 'y' | 'width' | 'height', number>;
+    };
+    expect(converted).toMatchObject({ found: true, color: '#000000', fontSize: 30 });
+    const expected = { x: 21, y: 148.5, width: 168, height: 29.7 };
+    for (const key of ['x', 'y', 'width', 'height'] as const) expect(converted.slot[key]).toBeCloseTo(expected[key], 9);
+    expect(geminiAnswerToMm({ found: false })).toEqual({ found: false, color: undefined, fontSize: undefined });
+    // A malformed box goes on unchanged, so validation refuses it.
+    expect(validateAnalyzerAnswer(geminiAnswerToMm({ found: true, box_2d: [1, 2, 3], color: '#000000', fontSize: 30 }))).toBeNull();
+    // A reversed box has a negative size: refused.
+    expect(validateAnalyzerAnswer(geminiAnswerToMm({ found: true, box_2d: [600, 900, 500, 100], color: '#000000', fontSize: 30 }))).toBeNull();
   });
 
   it('ADM-015 AC4: a reply that is not JSON, or says no slot, is 422', async () => {
