@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { checkBranch, derivePrRef, parseArgs } from "./check-branch.mjs";
+import { checkBranch, derivePrRef, parseArgs, refreshBase } from "./check-branch.mjs";
 import { writeTestRecord } from "./run-tests.mjs";
 
 const SCRIPT_PATH = resolve(import.meta.dirname, "check-branch.mjs");
@@ -32,7 +32,7 @@ describe("check-branch (FAC-013 / #620)", () => {
       worktree: "/tmp/wt",
       branch: "feat/42-demo",
       prRef: "refs/heads/pr/42-demo",
-      base: "main",
+      base: "origin/main",
     });
     assert.deepEqual(parseArgs(["/tmp/wt", "feat/42-demo", "pr/42-review", "--base", "origin/main"]), {
       worktree: "/tmp/wt",
@@ -61,20 +61,20 @@ describe("check-branch (FAC-013 / #620)", () => {
 
       // 1. Missing worktree fails
       assert.throws(
-        () => checkBranch({ worktree: join(root, "missing"), branch: "feat/620-empty", cwd: mainRepo }),
+        () => checkBranch({ worktree: join(root, "missing"), branch: "feat/620-empty", base: "main", cwd: mainRepo }),
         /does not exist/,
       );
 
       // 2. Empty branch (0 commits ahead of main) fails
       assert.throws(
-        () => checkBranch({ worktree: wtRepo, branch: "feat/620-empty", cwd: mainRepo }),
+        () => checkBranch({ worktree: wtRepo, branch: "feat/620-empty", base: "main", cwd: mainRepo }),
         /0 commits ahead of main/,
       );
 
       // 3. Dirty tracked file fails before fetching
       writeFileSync(join(wtRepo, "README.md"), "uncommitted edit\n", "utf8");
       assert.throws(
-        () => checkBranch({ worktree: wtRepo, branch: "feat/620-empty", cwd: mainRepo }),
+        () => checkBranch({ worktree: wtRepo, branch: "feat/620-empty", base: "main", cwd: mainRepo }),
         /uncommitted tracked changes/,
       );
 
@@ -82,7 +82,7 @@ describe("check-branch (FAC-013 / #620)", () => {
       git(wtRepo, "add", "README.md");
       git(wtRepo, "commit", "-m", "feat: add change");
 
-      const cliRes = spawnSync(process.execPath, [SCRIPT_PATH, wtRepo, "feat/620-empty"], {
+      const cliRes = spawnSync(process.execPath, [SCRIPT_PATH, wtRepo, "feat/620-empty", "--base", "main"], {
         cwd: mainRepo,
         encoding: "utf8",
       });
@@ -116,7 +116,7 @@ describe("check-branch (FAC-013 / #620)", () => {
       git(wtRepo, "commit", "-m", "feat(server): add tap");
       const tipSha = git(wtRepo, "rev-parse", "HEAD");
 
-      const check = () => checkBranch({ worktree: wtRepo, branch: "feat/772-app", cwd: mainRepo });
+      const check = () => checkBranch({ worktree: wtRepo, branch: "feat/772-app", base: "main", cwd: mainRepo });
 
       // 1. No record at all
       assert.throws(check, /no test record/);
@@ -136,5 +136,71 @@ describe("check-branch (FAC-013 / #620)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it("compares with a freshly fetched origin/main, not a stale local main (#947)", () => {
+    const root = mkdtempSync(join(tmpdir(), "check-branch-origin-"));
+    const seed = join(root, "seed");
+    const remote = join(root, "origin.git");
+    const mainRepo = join(root, "main-repo");
+    const wtRepo = join(root, "wt-repo");
+
+    try {
+      git(root, "init", "-b", "main", seed);
+      git(seed, "config", "user.email", "test@example.test");
+      git(seed, "config", "user.name", "Test User");
+      writeFileSync(join(seed, "README.md"), "init\n", "utf8");
+      git(seed, "add", "README.md");
+      git(seed, "commit", "-m", "chore: init");
+      git(root, "clone", "--bare", seed, remote);
+      git(root, "clone", remote, mainRepo);
+      git(mainRepo, "config", "user.email", "test@example.test");
+      git(mainRepo, "config", "user.name", "Test User");
+
+      // origin/main gains a merged app change that the main checkout's local main never pulls.
+      git(seed, "remote", "add", "origin", remote);
+      mkdirSync(join(seed, "apps", "server"), { recursive: true });
+      writeFileSync(join(seed, "apps", "server", "tap.ts"), "export const tap = 1;\n", "utf8");
+      git(seed, "add", "apps/server/tap.ts");
+      git(seed, "commit", "-m", "feat(server): merged elsewhere");
+      git(seed, "push", "origin", "main");
+
+      // A slot branch made from the newer origin/main that changes docs only.
+      git(seed, "worktree", "add", "-b", "chore/947-docs", wtRepo, "main");
+      writeFileSync(join(wtRepo, "NOTES.md"), "docs\n", "utf8");
+      git(wtRepo, "add", "NOTES.md");
+      git(wtRepo, "commit", "-m", "docs: notes");
+
+      // The stale local main would count the merged commit and demand a test record for apps/.
+      assert.throws(
+        () => checkBranch({ worktree: wtRepo, branch: "chore/947-docs", base: "main", cwd: mainRepo }),
+        /no test record/,
+      );
+
+      // The default base fetches origin first and reports only the branch's own commit.
+      const result = checkBranch({ worktree: wtRepo, branch: "chore/947-docs", cwd: mainRepo });
+      assert.equal(result.base, "origin/main");
+      assert.equal(result.commitCount, 1);
+      assert.equal(result.testRecord, null);
+      assert.notEqual(git(mainRepo, "rev-parse", "main"), git(mainRepo, "rev-parse", "origin/main"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fetches only remote-tracking bases and explains a failed fetch (#947)", () => {
+    const calls = [];
+    const run = (fail) => (cmd, args) => {
+      calls.push(args.join(" "));
+      if (args[0] === "remote") return { status: 0, stdout: "origin\n" };
+      return fail ? { status: 128, stderr: "fatal: unable to access" } : { status: 0, stdout: "" };
+    };
+    assert.equal(refreshBase({ base: "origin/main", cwd: ".", runCommand: run(false) }), true);
+    assert.ok(calls.includes("fetch origin main"));
+    calls.length = 0;
+    assert.equal(refreshBase({ base: "main", cwd: ".", runCommand: run(false) }), false);
+    assert.equal(refreshBase({ base: "feat/12-x", cwd: ".", runCommand: run(false) }), false);
+    assert.deepEqual(calls, ["remote"]);
+    assert.throws(() => refreshBase({ base: "origin/main", cwd: ".", runCommand: run(true) }), /--base <ref>/);
   });
 });
