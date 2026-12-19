@@ -267,7 +267,8 @@ export function readReport(reportFile, pkgDir) {
   try {
     const report = JSON.parse(readFileSync(reportFile, "utf8"));
     return new Set(
-      (report.testResults ?? []).map((r) => relative(pkgDir, String(r.name ?? "")).split(sep).join("/")),
+      // Vitest writes real paths, so compare with the package's real path too.
+      (report.testResults ?? []).map((r) => relative(real(pkgDir), String(r.name ?? "")).split(sep).join("/")),
     );
   } catch {
     return null;

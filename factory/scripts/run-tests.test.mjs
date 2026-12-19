@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -429,6 +429,12 @@ describe("run-tests database per worktree and failure reasons (#948)", () => {
       writeFileSync(file, JSON.stringify({ testResults: [{ name: join(pkgDir, "src", "a.test.ts") }] }), "utf8");
       assert.deepEqual([...readReport(file, pkgDir)], ["src/a.test.ts"]);
       assert.equal(readReport(join(root, "missing.json"), pkgDir), null);
+      // Through a link to the package, the report's real paths still come out package-relative.
+      mkdirSync(join(pkgDir, "src"), { recursive: true });
+      const viaLink = join(root, "via-link");
+      symlinkSync(pkgDir, viaLink, process.platform === "win32" ? "junction" : "dir");
+      writeFileSync(file, JSON.stringify({ testResults: [{ name: join(realpathSync(pkgDir), "src", "a.test.ts") }] }), "utf8");
+      assert.deepEqual([...readReport(file, viaLink)], ["src/a.test.ts"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
