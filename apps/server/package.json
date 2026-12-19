@@ -32,6 +32,7 @@
     "admin:create": "tsx src/modules/auth/cli-create-admin.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
     "@hono/node-server": "^2.1.11",
     "@sentry/core": "^11.27.0",
     "@tournaments/rules": "workspace:*",

@@ -1,0 +1,250 @@
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import type { R2Env, ServerEnv } from './env.js';
+
+/**
+ * ADM-017 items 2 to 4: where the server keeps uploaded files (the diploma templates), outside Postgres.
+ *
+ * The browser never gets a bucket URL: the server reads and writes through this interface only. Production uses
+ * a private Cloudflare R2 bucket (`createR2BlobStore`); tests, CI and development use `createMemoryBlobStore` and
+ * never call R2.
+ */
+export interface StoredBlob {
+  body: Uint8Array;
+  contentType: string;
+}
+
+export interface BlobStore {
+  /** Writes (or overwrites) the object at `key`. */
+  put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  /** The object at `key`, or null when there is none. */
+  get(key: string): Promise<StoredBlob | null>;
+  /** Removes the object at `key`; removing a missing object is not an error. */
+  delete(key: string): Promise<void>;
+  /** Removes every object whose key starts with `prefix` (which ends with `/`); returns how many it removed. */
+  deletePrefix(prefix: string): Promise<number>;
+}
+
+export type BlobStoreErrorCode = 'BLOB_KEY_INVALID' | 'BLOB_STORE_FAILED';
+
+/**
+ * Raised when the store refuses a key or the backend fails. Carries a code only, never the backend's own message,
+ * the bucket, the endpoint or a credential (ADM-017 item 2).
+ */
+export class BlobStoreError extends Error {
+  readonly code: BlobStoreErrorCode;
+
+  constructor(code: BlobStoreErrorCode) {
+    super(code);
+    this.name = 'BlobStoreError';
+    this.code = code;
+  }
+}
+
+/** Key segments: letters, digits, `_`, `-` and `.`, never `.` or `..` alone; joined by single `/`. */
+const KEY_PATTERN = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
+const MAX_KEY_LENGTH = 512;
+
+export function isValidBlobKey(key: string): boolean {
+  return key.length <= MAX_KEY_LENGTH && KEY_PATTERN.test(key);
+}
+
+function assertKey(key: string): void {
+  if (!isValidBlobKey(key)) throw new BlobStoreError('BLOB_KEY_INVALID');
+}
+
+/** A prefix is a valid key followed by `/`, so `tournaments/a/` never matches `tournaments/ab/…`. */
+function assertPrefix(prefix: string): void {
+  if (!prefix.endsWith('/') || !isValidBlobKey(prefix.slice(0, -1))) throw new BlobStoreError('BLOB_KEY_INVALID');
+}
+
+const TOURNAMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+
+export type DiplomaPlace = 1 | 2 | 3;
+
+/** ADM-017 item 4: every diploma file of a tournament is stored under this prefix. */
+export function diplomaPrefix(tournamentId: string): string {
+  if (!TOURNAMENT_ID_PATTERN.test(tournamentId)) throw new BlobStoreError('BLOB_KEY_INVALID');
+  return `tournaments/${tournamentId}/diplomas/`;
+}
+
+/** ADM-017 item 4: `tournaments/<tournamentId>/diplomas/<place>-<sha256>`. */
+export function diplomaFileKey(tournamentId: string, place: DiplomaPlace, sha256: string): string {
+  if (place !== 1 && place !== 2 && place !== 3) throw new BlobStoreError('BLOB_KEY_INVALID');
+  if (!SHA256_PATTERN.test(sha256)) throw new BlobStoreError('BLOB_KEY_INVALID');
+  return `${diplomaPrefix(tournamentId)}${place}-${sha256}`;
+}
+
+/** ADM-017 item 4: the store of tests, CI and development; it keeps copies, so callers cannot change what is kept. */
+export function createMemoryBlobStore(): BlobStore & { keys(): string[] } {
+  const objects = new Map<string, StoredBlob>();
+  return {
+    async put(key, body, contentType) {
+      assertKey(key);
+      objects.set(key, { body: new Uint8Array(body), contentType });
+    },
+    async get(key) {
+      assertKey(key);
+      const found = objects.get(key);
+      return found ? { body: new Uint8Array(found.body), contentType: found.contentType } : null;
+    },
+    async delete(key) {
+      assertKey(key);
+      objects.delete(key);
+    },
+    async deletePrefix(prefix) {
+      assertPrefix(prefix);
+      let removed = 0;
+      for (const key of [...objects.keys()]) {
+        if (key.startsWith(prefix)) {
+          objects.delete(key);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+    keys() {
+      return [...objects.keys()].sort();
+    },
+  };
+}
+
+export interface R2Config {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+}
+
+/** The R2 settings of the server's `.env` (validated by `parseR2Env`), or null when R2 is not configured. */
+export function readR2Config(env: R2Env): R2Config | null {
+  if (!env.R2_ACCOUNT_ID || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.R2_BUCKET) return null;
+  return {
+    accountId: env.R2_ACCOUNT_ID,
+    accessKeyId: env.R2_ACCESS_KEY_ID,
+    secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+    bucket: env.R2_BUCKET,
+  };
+}
+
+/** The part of the S3 client the adapter uses, so tests can hand in a fake and never reach R2. */
+export interface S3Sender {
+  send(command: unknown): Promise<unknown>;
+}
+
+export function createR2Client(config: R2Config): S3Client {
+  return new S3Client({
+    region: 'auto',
+    endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    // R2 does not accept every checksum the SDK sends by default; send them only where S3 requires them.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    maxAttempts: 3,
+  });
+}
+
+/** R2 allows at most 1000 keys per DeleteObjects call, like S3. */
+const DELETE_BATCH = 1000;
+
+function isNotFound(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { name, $metadata } = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
+  return name === 'NoSuchKey' || name === 'NotFound' || $metadata?.httpStatusCode === 404;
+}
+
+async function readBody(body: unknown): Promise<Uint8Array> {
+  if (body instanceof Uint8Array) return body;
+  if (body && typeof (body as { transformToByteArray?: unknown }).transformToByteArray === 'function') {
+    return (body as { transformToByteArray(): Promise<Uint8Array> }).transformToByteArray();
+  }
+  throw new BlobStoreError('BLOB_STORE_FAILED');
+}
+
+/**
+ * ADM-017 items 2 and 3: the private R2 bucket over R2's S3-compatible API. Every backend error becomes
+ * `BLOB_STORE_FAILED` without the SDK's message (which can name the bucket or endpoint).
+ */
+export function createR2BlobStore(config: Pick<R2Config, 'bucket'>, client: S3Sender): BlobStore {
+  const Bucket = config.bucket;
+
+  async function call<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof BlobStoreError) throw error;
+      throw new BlobStoreError('BLOB_STORE_FAILED');
+    }
+  }
+
+  return {
+    async put(key, body, contentType) {
+      assertKey(key);
+      await call(() =>
+        client.send(
+          new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType, ContentLength: body.byteLength }),
+        ),
+      );
+    },
+    async get(key) {
+      assertKey(key);
+      try {
+        const out = (await client.send(new GetObjectCommand({ Bucket, Key: key }))) as {
+          Body?: unknown;
+          ContentType?: string;
+        };
+        const body = await readBody(out.Body);
+        return { body, contentType: out.ContentType ?? 'application/octet-stream' };
+      } catch (error) {
+        if (isNotFound(error)) return null;
+        if (error instanceof BlobStoreError) throw error;
+        throw new BlobStoreError('BLOB_STORE_FAILED');
+      }
+    },
+    async delete(key) {
+      assertKey(key);
+      await call(() => client.send(new DeleteObjectCommand({ Bucket, Key: key })));
+    },
+    async deletePrefix(prefix) {
+      assertPrefix(prefix);
+      return call(async () => {
+        let removed = 0;
+        let token: string | undefined;
+        do {
+          const page = (await client.send(
+            new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken: token, MaxKeys: DELETE_BATCH }),
+          )) as { Contents?: Array<{ Key?: string }>; IsTruncated?: boolean; NextContinuationToken?: string };
+          const keys = (page.Contents ?? [])
+            .map((item) => item.Key)
+            .filter((key): key is string => typeof key === 'string' && key.startsWith(prefix));
+          if (keys.length > 0) {
+            const out = (await client.send(
+              new DeleteObjectsCommand({ Bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true } }),
+            )) as { Errors?: unknown[] };
+            if (out.Errors && out.Errors.length > 0) throw new BlobStoreError('BLOB_STORE_FAILED');
+            removed += keys.length;
+          }
+          token = page.IsTruncated ? page.NextContinuationToken : undefined;
+        } while (token);
+        return removed;
+      });
+    },
+  };
+}
+
+/**
+ * The store the server uses: R2 when its four settings are in `.env`; otherwise, outside production, an in-memory
+ * store (files are lost on restart; fine for development); in production without R2, null: uploads are off.
+ */
+export function createBlobStoreFromEnv(env: R2Env & Pick<ServerEnv, 'NODE_ENV'>): BlobStore | null {
+  const config = readR2Config(env);
+  if (config) return createR2BlobStore(config, createR2Client(config));
+  return env.NODE_ENV === 'production' ? null : createMemoryBlobStore();
+}
