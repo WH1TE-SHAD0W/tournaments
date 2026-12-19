@@ -1,7 +1,4 @@
 {
-  "admin": {
-    "title": "Správa turnaja"
-  },
   "signIn": {
     "homeLabel": "Domov turnaja Rally",
     "brand": "Rally",

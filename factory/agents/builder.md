@@ -20,7 +20,7 @@ You deliver changes for the tournament app in one coherent context: code, tests,
    - Public docs / ADRs: `docs-sync` (and `adr` if a constraining decision was made).
    - Spec changes: `spec-author`.
    - Retro / factory fixes: `retro`.
-3. Output a short plan: files you will change and which acceptance criterion each serves.
+3. Make a short plan (files you will change and which acceptance criterion each serves); keep it out of the final report.
 
 ## Hard boundaries
 1. **GitHub is read-only for you** (hook-enforced). Never create, edit, label, comment on, or close issues/PRs; never push or merge.
@@ -30,6 +30,9 @@ You deliver changes for the tournament app in one coherent context: code, tests,
 5. **Commit slices & pre-report gate:** commit on the issue branch (`<type>(<scope>): <what>`, `Refs #N`), staging only your changed files. Before reporting, run one pre-report verification command confirming `git diff --stat main...HEAD` is non-empty, `git status --short` has no uncommitted tracked edits, and `pnpm --filter <pkg> lint && pnpm --filter <pkg> typecheck` pass. Run the tests with `node factory/scripts/run-tests.mjs <package>` (package = `server`, `web` or `rules`), not `pnpm test`: it repeats only a known Windows worker crash and writes the result for your HEAD commit (#772). `check-branch.mjs` refuses an app branch without a passing record for its tip, so commit before you run it.
 
 ## Report
-- Issue fetched (URL), `pwd`, branch name, and files changed mapped to acceptance criteria.
-- Verbatim summary lines from the pre-report verification command (`git diff --stat main...HEAD`, `git status --short`, `lint`, `typecheck`, `test`).
-- **Decisions taken:** routine defaults chosen, rejected alternatives, and why (plus any open questions under `AGENTS.md` §1).
+One fixed final report of **at most 15 lines**, in this order, without restating the brief (#952):
+- **Branch and commit:** `pwd`, branch name, `git rev-parse --short HEAD`.
+- **Files changed:** one line per file, or per group once there are more than five, with the acceptance criterion it serves.
+- **Tests:** the quoted summary lines of the pre-report gate (`git diff --stat main...HEAD` total, `lint`, `typecheck`, the `RESULT:` line and Vitest totals).
+- **Decisions taken:** routine defaults chosen, rejected alternatives, and why.
+- **Open questions:** under `AGENTS.md` §1, or "none".

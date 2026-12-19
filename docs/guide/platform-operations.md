@@ -27,6 +27,24 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<staging-host>/health
 The expected output is `200`. The deploy script's own check is weaker (#820): trust `/health`, not the script's
 "healthy" line.
 
+## Restore a backup
+`compose/restore.sh <stack> <backup file>` brings back one backup of that stack, written by `deploy.sh` (`backups/`)
+or by the 15-minute job (`backups/periodic/`), both next to the `.env`. The step-by-step use is #228; until it is written and tried at the rehearsal
+(#252), do not restore on event day.
+- Before it changes anything it checks the `.env`, that the file is `<stack>-<UTC time>.dump` with mode 600 and yours,
+  that a healthy tag is recorded and that Postgres runs, that `DATABASE_URL` names the same database as `POSTGRES_DB`, checks the Compose file as `deploy.sh` does (valid, no
+  published port), and takes the same lock as `deploy.sh`, so no deploy runs and the 15-minute backup skips meanwhile.
+- A database that holds tables is replaced only when you type the stack's name, or with `--confirm <stack>`.
+- It restores into a **new, empty** database first, in one transaction, stopping at the first error; the site stays up.
+  A file that fails (cut off, damaged) changes nothing: the new database is removed and the site keeps running.
+- Only then it stops the app, swaps the two databases by renaming them, starts the stack (migrations run first) and waits
+  for the health check. The database before stays as `<name>_before_<time>`; the script prints how to go back
+  (`--go-back <name>_before_<time>`) and how to remove it later. It never removes it itself.
+- **A restore brings back every player and detail deleted since the backup** (PRV-003, PRV-004): repeat those
+  deletions right after it. The kept database holds personal data too: remove it once you no longer need it.
+- Errors show exit codes and database names only, never row values. If it is stopped half-way, it prints how to
+  remove the new database it made (empty or half restored; the site still runs on the old one).
+
 ## Error reports (Sentry)
 When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
 error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds the
