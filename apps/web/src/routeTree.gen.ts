@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as NavodRouteImport } from './routes/navod'
+import { Route as PlayerRouteImport } from './routes/player'
+import { Route as RefereeRouteImport } from './routes/referee'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TurnajeRouteImport } from './routes/turnaje'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountsRouteImport } from './routes/admin.accounts'
@@ -26,6 +29,8 @@ import { Route as TTournamentIdRouteImport } from './routes/t.$tournamentId'
 import { Route as AdminTTournamentIdRouteImport } from './routes/admin.t.$tournamentId'
 import { Route as TTournamentIdIndexRouteImport } from './routes/t.$tournamentId.index'
 import { Route as TTournamentIdPublicRouteImport } from './routes/t.$tournamentId._public'
+import { Route as TTournamentIdAdminRouteImport } from './routes/t.$tournamentId.admin'
+import { Route as TTournamentIdBuffetRouteImport } from './routes/t.$tournamentId.buffet'
 import { Route as TTournamentIdPlayerRouteImport } from './routes/t.$tournamentId.player'
 import { Route as TTournamentIdRefereeRouteImport } from './routes/t.$tournamentId.referee'
 import { Route as TTournamentIdRegisterRouteImport } from './routes/t.$tournamentId.register'
@@ -68,6 +73,21 @@ const AdminRoute = AdminRouteImport.update({
 const NavodRoute = NavodRouteImport.update({
   id: '/navod',
   path: '/navod',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayerRoute = PlayerRouteImport.update({
+  id: '/player',
+  path: '/player',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefereeRoute = RefereeRouteImport.update({
+  id: '/referee',
+  path: '/referee',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TurnajeRoute = TurnajeRouteImport.update({
@@ -137,6 +157,16 @@ const TTournamentIdIndexRoute = TTournamentIdIndexRouteImport.update({
 } as any)
 const TTournamentIdPublicRoute = TTournamentIdPublicRouteImport.update({
   id: '/_public',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdAdminRoute = TTournamentIdAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdBuffetRoute = TTournamentIdBuffetRouteImport.update({
+  id: '/buffet',
+  path: '/buffet',
   getParentRoute: () => TTournamentIdRoute,
 } as any)
 const TTournamentIdPlayerRoute = TTournamentIdPlayerRouteImport.update({
@@ -304,6 +334,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/navod': typeof NavodRoute
+  '/player': typeof PlayerRoute
+  '/referee': typeof RefereeRoute
+  '/register': typeof RegisterRoute
   '/turnaje': typeof TurnajeRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/new': typeof AdminNewRoute
@@ -316,6 +349,8 @@ export interface FileRoutesByFullPath {
   '/t/$tournamentId': typeof TTournamentIdRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/admin/t/$tournamentId': typeof AdminTTournamentIdRouteWithChildren
+  '/t/$tournamentId/admin': typeof TTournamentIdAdminRoute
+  '/t/$tournamentId/buffet': typeof TTournamentIdBuffetRoute
   '/t/$tournamentId/player': typeof TTournamentIdPlayerRoute
   '/t/$tournamentId/referee': typeof TTournamentIdRefereeRouteWithChildren
   '/t/$tournamentId/register': typeof TTournamentIdRegisterRouteWithChildren
@@ -349,6 +384,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/navod': typeof NavodRoute
+  '/player': typeof PlayerRoute
+  '/referee': typeof RefereeRoute
+  '/register': typeof RegisterRoute
   '/turnaje': typeof TurnajeRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/new': typeof AdminNewRoute
@@ -360,6 +398,8 @@ export interface FileRoutesByTo {
   '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/admin': typeof AdminIndexRoute
   '/t/$tournamentId': typeof TTournamentIdIndexRoute
+  '/t/$tournamentId/admin': typeof TTournamentIdAdminRoute
+  '/t/$tournamentId/buffet': typeof TTournamentIdBuffetRoute
   '/t/$tournamentId/player': typeof TTournamentIdPlayerRoute
   '/t/$tournamentId/tv': typeof TTournamentIdTvRoute
   '/admin/t/$tournamentId/archive': typeof AdminTTournamentIdArchiveRoute
@@ -392,6 +432,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/navod': typeof NavodRoute
+  '/player': typeof PlayerRoute
+  '/referee': typeof RefereeRoute
+  '/register': typeof RegisterRoute
   '/turnaje': typeof TurnajeRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/new': typeof AdminNewRoute
@@ -405,6 +448,8 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/t/$tournamentId': typeof AdminTTournamentIdRouteWithChildren
   '/t/$tournamentId/_public': typeof TTournamentIdPublicRouteWithChildren
+  '/t/$tournamentId/admin': typeof TTournamentIdAdminRoute
+  '/t/$tournamentId/buffet': typeof TTournamentIdBuffetRoute
   '/t/$tournamentId/player': typeof TTournamentIdPlayerRoute
   '/t/$tournamentId/referee': typeof TTournamentIdRefereeRouteWithChildren
   '/t/$tournamentId/register': typeof TTournamentIdRegisterRouteWithChildren
@@ -441,6 +486,9 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/navod'
+    | '/player'
+    | '/referee'
+    | '/register'
     | '/turnaje'
     | '/admin/accounts'
     | '/admin/new'
@@ -453,6 +501,8 @@ export interface FileRouteTypes {
     | '/t/$tournamentId'
     | '/admin/'
     | '/admin/t/$tournamentId'
+    | '/t/$tournamentId/admin'
+    | '/t/$tournamentId/buffet'
     | '/t/$tournamentId/player'
     | '/t/$tournamentId/referee'
     | '/t/$tournamentId/register'
@@ -486,6 +536,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/navod'
+    | '/player'
+    | '/referee'
+    | '/register'
     | '/turnaje'
     | '/admin/accounts'
     | '/admin/new'
@@ -497,6 +550,8 @@ export interface FileRouteTypes {
     | '/admin/verify-email'
     | '/admin'
     | '/t/$tournamentId'
+    | '/t/$tournamentId/admin'
+    | '/t/$tournamentId/buffet'
     | '/t/$tournamentId/player'
     | '/t/$tournamentId/tv'
     | '/admin/t/$tournamentId/archive'
@@ -528,6 +583,9 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/navod'
+    | '/player'
+    | '/referee'
+    | '/register'
     | '/turnaje'
     | '/admin/accounts'
     | '/admin/new'
@@ -541,6 +599,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/t/$tournamentId'
     | '/t/$tournamentId/_public'
+    | '/t/$tournamentId/admin'
+    | '/t/$tournamentId/buffet'
     | '/t/$tournamentId/player'
     | '/t/$tournamentId/referee'
     | '/t/$tournamentId/register'
@@ -576,6 +636,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   NavodRoute: typeof NavodRoute
+  PlayerRoute: typeof PlayerRoute
+  RefereeRoute: typeof RefereeRoute
+  RegisterRoute: typeof RegisterRoute
   TurnajeRoute: typeof TurnajeRoute
   AdminEmailVerifiedRoute: typeof AdminEmailVerifiedRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
@@ -607,6 +670,27 @@ declare module '@tanstack/react-router' {
       path: '/navod'
       fullPath: '/navod'
       preLoaderRoute: typeof NavodRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/player': {
+      id: '/player'
+      path: '/player'
+      fullPath: '/player'
+      preLoaderRoute: typeof PlayerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/referee': {
+      id: '/referee'
+      path: '/referee'
+      fullPath: '/referee'
+      preLoaderRoute: typeof RefereeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/turnaje': {
@@ -705,6 +789,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/t/$tournamentId'
       preLoaderRoute: typeof TTournamentIdPublicRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/admin': {
+      id: '/t/$tournamentId/admin'
+      path: '/admin'
+      fullPath: '/t/$tournamentId/admin'
+      preLoaderRoute: typeof TTournamentIdAdminRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/buffet': {
+      id: '/t/$tournamentId/buffet'
+      path: '/buffet'
+      fullPath: '/t/$tournamentId/buffet'
+      preLoaderRoute: typeof TTournamentIdBuffetRouteImport
       parentRoute: typeof TTournamentIdRoute
     }
     '/t/$tournamentId/player': {
@@ -1012,6 +1110,8 @@ const TTournamentIdRegisterRouteWithChildren =
 
 interface TTournamentIdRouteChildren {
   TTournamentIdPublicRoute: typeof TTournamentIdPublicRouteWithChildren
+  TTournamentIdAdminRoute: typeof TTournamentIdAdminRoute
+  TTournamentIdBuffetRoute: typeof TTournamentIdBuffetRoute
   TTournamentIdPlayerRoute: typeof TTournamentIdPlayerRoute
   TTournamentIdRefereeRoute: typeof TTournamentIdRefereeRouteWithChildren
   TTournamentIdRegisterRoute: typeof TTournamentIdRegisterRouteWithChildren
@@ -1021,6 +1121,8 @@ interface TTournamentIdRouteChildren {
 
 const TTournamentIdRouteChildren: TTournamentIdRouteChildren = {
   TTournamentIdPublicRoute: TTournamentIdPublicRouteWithChildren,
+  TTournamentIdAdminRoute: TTournamentIdAdminRoute,
+  TTournamentIdBuffetRoute: TTournamentIdBuffetRoute,
   TTournamentIdPlayerRoute: TTournamentIdPlayerRoute,
   TTournamentIdRefereeRoute: TTournamentIdRefereeRouteWithChildren,
   TTournamentIdRegisterRoute: TTournamentIdRegisterRouteWithChildren,
@@ -1036,6 +1138,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   NavodRoute: NavodRoute,
+  PlayerRoute: PlayerRoute,
+  RefereeRoute: RefereeRoute,
+  RegisterRoute: RegisterRoute,
   TurnajeRoute: TurnajeRoute,
   AdminEmailVerifiedRoute: AdminEmailVerifiedRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,

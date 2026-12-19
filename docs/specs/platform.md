@@ -101,13 +101,20 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
-- **Delivered by:** item 2 in part: the restore command `compose/restore.sh` by #748 (test
-  `apps/server/src/lib/restore-script.test.ts`); item 1, the steps (#228) and the rehearsal test (#252) wait for their issues
+- **Delivered by:** item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
+  `apps/server/src/lib/backup-script.test.ts`); item 2 in part: the restore command `compose/restore.sh` by #748 (test
+  `apps/server/src/lib/restore-script.test.ts`); the steps (#228) and the rehearsal test (#252) wait for their issues
 - **Acceptance:**
   1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
   2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
      `docs/development.md`.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: the restore command delivered by #748.
+- **Default:** item 1: one run of `compose/backup.sh` is one dump; cron runs it every 15 minutes. The newest 96 dumps
+  of a stack (24 hours) are kept, and the backup host holds exactly the same set (copied with rsync over SSH); deletions
+  reach the backup host only while the VM holds the full 96, so a lost folder on the VM never empties it. The run never starts the database, skips while a deploy runs, and exits 2 when the dump was made but not
+  copied.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
+  line settled by default (#205). 2026-12-19: the restore command delivered by
+  #748.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
@@ -197,7 +204,12 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted
-- **Delivered by:** waits for its issue (#1093)
+- **Delivered by:** #1093 for items 1 (the routes; the buffet page and its cookie with #1090, the cookie's server
+  side by #1089), 2 (for `/admin` as in its Default, pending the owner), 3 and 4
+  (`apps/web/src/routes/t.$tournamentId.buffet.tsx` with a placeholder page until #1090, `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
+  `apps/web/src/features/tournament-site/LegacyRedirect.tsx`, and the signed-out `/admin` rule in
+  `apps/web/src/features/admin/AdminGuard.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`,
+  `e2e/sign-in-links.spec.ts`, `e2e/route-sweep.ts`)
 - **Acceptance:**
   1. The web app serves, per tournament: `/t/<tournament>/` (the public pages, DSH-001), `/t/<tournament>/buffet`
      (BUF-004), `/t/<tournament>/referee` (SCO-001 item 7) and `/t/<tournament>/admin` (the admin sign-in with that
@@ -205,7 +217,12 @@ The conventions every module follows, and what it takes to run the app reliably 
      SCO-001 item 6).
   2. The old global routes `/referee`, `/admin`, `/register` and `/player` redirect (`302`) to the matching
      `/t/<tournament>/…` route while exactly one tournament is active; with several or none active they open the
-     tournament list (DSH-009) and never guess.
+     tournament list (DSH-009) and never guess. Default: "active" is a tournament `/turnaje` lists (neither archived nor
+     deleted; that list carries no state); the query string travels with the move (`?token=`, `?t=`); a list that
+     cannot be read in 5 s counts as "several or none". Default, pending the owner (asked in #1093): the web app makes
+     the move and replaces the address in the history instead of an HTTP `302` from the server; for `/admin` only a
+     visitor without an admin session is sent on (to the sign-in of `/t/<id>/admin`), and a signed-in admin keeps the
+     tournament list at `/admin` (ADM-011 item 1).
   3. An unknown or deleted `<tournament>` in any of these routes shows the not-found screen (DSH-010); `/buffet`,
      `/referee` and `/admin` of a tournament reveal no data without their role's session (`401`, BUF-007, SCO-001).
   4. Registration stays linked per tournament (`/t/<tournament>/register`, REG-001).
@@ -214,4 +231,6 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-18: new, owner decision on epic #1088 ("all tournaments have to have their own routes"). The
   routes `/t/<id>/…` and `/t/<id>/referee` already exist (DSH-001 item 4, SCO-001 item 7); this requirement adds the
   buffet and admin routes and the redirects. Item 2's redirect rule settled by default, 2026-12-18. Item 5 flags the
-  new public routes for the owner's confirmation (AGENTS §1).
+  new public routes for the owner's confirmation (AGENTS §1). 2026-12-19: items 1 to 4 delivered by #1093, apart from
+  the buffet page itself (#1090); item 2's Default settled by default, 2026-12-19, its `/admin` part and the in-app move
+  pending the owner (#1093).

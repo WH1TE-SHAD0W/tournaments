@@ -198,3 +198,29 @@ export function isSmallChoiceRefusal(error: unknown): boolean {
 export function divisionCardId(divisionId: string): string {
   return `division-card-${divisionId}`;
 }
+
+/**
+ * The card badge's monogram (#1115), ported from the design's `getCategoryMonogram`: two letters of a one-word name
+ * ("Deti" → "DE"), the first letter and the first number for "Muži 18–35" ("M18"), else the two initials ("Ženy B" → "ŽB").
+ */
+export function divisionMonogram(name: string): string {
+  const words = name
+    .replace(/[&·\-–()+]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const upper = (text: string) => text.toLocaleUpperCase('sk');
+  const [first, second] = words;
+  if (!first) return upper('K');
+  if (!second) return upper(first.slice(0, 2));
+  if (/^\d/.test(second)) return upper(`${first[0]}${second.match(/^\d+/)?.[0] ?? ''}`.slice(0, 3));
+  return upper(`${first[0]}${second[0]}`);
+}
+
+/**
+ * DIV-003 item 1 (#1115): a division may be deleted from its card only while it is in the pool and has no players at
+ * all. The server refuses a division that has left the pool; it does not move the players of a deleted division, so a
+ * division with players is merged instead.
+ */
+export function canDeleteDivision(division: Pick<AdminDivision, 'stage'>, members: DivisionMembers | undefined): boolean {
+  return division.stage === 'pool' && members !== undefined && members.everyone === 0;
+}

@@ -200,3 +200,39 @@ describe('DSH-007 AC2, SCO-009 AC1: the countdown on the TV screen ticks on the 
     expect(tvClockOffset()).toBe(1_500);
   });
 });
+
+describe('DSH-007 item 2, SCO-009 item 1 (#1086): the card switches to a timeout view while a timeout runs', () => {
+  it('DSH-007 item 2: the view names who took it, counts down in large type and keeps the score', () => {
+    const table = inPlay({ timeoutEndsAt: iso(T0 + 60_000), timeoutPlayer: 'B', refereeName: 'Martin Tóth' });
+    render(<TvTableCard table={table} live={undefined} now={T0 + 15_000} />);
+    const card = screen.getByRole('article');
+    expect(card.getAttribute('data-state')).toBe('timeout');
+    const view = screen.getByRole('timer');
+    expect(view.getAttribute('aria-label')).toBe('Oddychový čas: Lucia Szabová, zostáva 00:45');
+    expect(view.querySelector('.tv-timeout-who')?.textContent).toBe('Lucia Szabová');
+    expect(view.querySelector('.tv-card-timeout strong')?.textContent).toBe('00:45');
+    // The score stays: both names with the points of the set in play, and the sets won.
+    const rows = Array.from(card.querySelectorAll('.tv-player-row')).map((r) => [r.querySelector('.tv-player-name')?.textContent, r.querySelector('strong')?.textContent]);
+    expect(rows).toEqual([['Mária Kováčová', '7'], ['Lucia Szabová', '5']]);
+    expect(card.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 0');
+    // The normal body's footer and timers are replaced by the view.
+    expect(card.textContent).not.toContain('ROZHODCA');
+  });
+
+  it('DSH-007 item 2: once the countdown ends, or is cancelled live, the card returns to its normal body', () => {
+    const table = inPlay({ timeoutEndsAt: iso(T0 + 60_000), timeoutPlayer: 'A' });
+    const { rerender } = render(<TvTableCard table={table} live={undefined} now={T0} />);
+    expect(screen.getByRole('article').getAttribute('data-state')).toBe('timeout');
+    rerender(<TvTableCard table={table} live={undefined} now={T0 + 60_000} />);
+    expect(screen.getByRole('article').getAttribute('data-state')).toBe('in_play');
+    rerender(<TvTableCard table={table} live={score({ timeoutEndsAt: null })} now={T0 + 1_000} />);
+    expect(screen.getByRole('article').getAttribute('data-state')).toBe('in_play');
+    expect(countdown()).toBeNull();
+  });
+
+  it('DSH-007 item 2: a read without the player (an older server) keeps the countdown row in the normal card', () => {
+    render(<TvTableCard table={inPlay({ timeoutEndsAt: iso(T0 + 60_000) })} live={undefined} now={T0} />);
+    expect(screen.getByRole('article').getAttribute('data-state')).toBe('in_play');
+    expect(left()).toBe('01:00');
+  });
+});

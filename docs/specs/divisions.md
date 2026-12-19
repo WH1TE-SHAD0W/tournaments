@@ -10,8 +10,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** accepted
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning wait for #1114; item 5 ("Opraviť medzery") by #1112
+- **Status:** implemented
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
@@ -30,12 +30,12 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-17: the default divisions are named in Slovak (#272).
   2026-12-18: owner's decision on #1104, 2026-12-18: divisions of the same sex may overlap when the
   admin sets them in free mode (item 4); the defaults still do not overlap. Item 5 settled by
-  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested.
+  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested. 2026-12-19: items 4 and 5 implemented via #1111, #1112, #1114; status implemented.
 - **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272).
 
 ### DIV-002 The app suggests how to split the pool
-- **Status:** accepted
-- **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen waits for its issue
+- **Status:** implemented
+- **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen by #1114 (`SplitReviewDialog.tsx`)
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.
@@ -49,11 +49,11 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4, §6.1. Threshold in item 4 settled by
   default from RUL-005. 2026-12-15: implemented via #113. 2026-12-18: item 5 added for overlapping
   divisions (owner's decision on #1104, 2026-12-18); the narrowest-range rule settled by default,
-  2026-12-18, #1104. Status back to accepted.
+  2026-12-18, #1104. Status back to accepted. 2026-12-19: item 5 implemented via #1110 and #1114; status implemented.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283 (server) and #795 (the locked-group move control on the board, to a locked group of any division or to a division without locked groups); item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock; the age timeline draws a started division locked by #1111, and its edits (split, merge, create, edges) refuse a started division by #1112
+- **Delivered by:** item 2 by #283 (server) and #795 (the locked-group move control on the board, to a locked group of any division or to a division without locked groups); item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock; the age timeline draws a started division locked by #1111, and its edits (split, merge, create, edges) refuse a started division by #1112; the card's quick row (typed ages, "Zlúčiť M+Ž", deleting an empty division) by #1115
 - **Acceptance:**
   1. The admin can create a division, and split and merge a division while it is in stage `pool`; the
      admin can rename a division while its groups are not locked (stage `pool` or `started`); the admin
@@ -61,8 +61,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2. After groups lock, a player who has not played a match can still be moved to another division
      or group; a player who has played cannot.
   3. Every change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule.
-- **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule. 2026-12-18: deleting an empty division settled by default (#1115).
+- **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of. A division is deleted (the card's bin, #1115) only while it is in stage `pool` and has no players at all, withdrawn ones included; otherwise the server refuses it (409 `CONFLICT`, field `players`) and the admin merges it instead (settled by default, 2026-12-18, #1115).
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted

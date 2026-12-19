@@ -44,7 +44,9 @@ The steps (VMs and `.env` in [server-setup.md](runbooks/server-setup.md); deploy
 No migrations after 27 December (freeze). Agents never deploy.
 
 ## Event day
-- `pg_dump` every 15 minutes to another cluster host (PLT-007); restore steps: to be written and
+- `pg_dump` every 15 minutes to another cluster host (PLT-007): `compose/backup.sh <stack>`, run by cron from
+  `compose/backup.crontab`; dumps in `backups/periodic/` next to the `.env`, mirrored to `BACKUP_REMOTE`, newest
+  `BACKUP_KEEP` (96) kept ([platform-operations.md](guide/platform-operations.md)). Restore steps: to be written and
   tested at the 28 December rehearsal.
 - Uptime monitor on the public address and `/health` alerting a phone (PLT-005).
 - Printed group sheets at the venue in case the network fails.

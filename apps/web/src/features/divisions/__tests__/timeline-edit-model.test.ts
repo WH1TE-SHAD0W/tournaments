@@ -3,6 +3,8 @@ import type { AdminDivision } from '../divisions-model';
 import {
   applyRanges,
   closeGaps,
+  edgeMove,
+  freeEdgeMove,
   linkedEdgeMove,
   planAgeMerge,
   planAgeSplit,
@@ -188,5 +190,19 @@ describe('timeline editing model (#1112)', () => {
     expect(rangeName(66, 120)).toBe('66+');
     expect(uniqueName('Ženy', ['ženy', 'Ženy 2'])).toBe('Ženy 3');
     expect(uniqueName('Deti', ['Ženy'])).toBe('Deti');
+  });
+
+  it('DIV-001 AC4: in free mode only the moved edge changes, so two divisions may overlap', () => {
+    expect(freeEdgeMove(defaults, 'm18', 'right', 40, 100)).toEqual({ changes: [{ id: 'm18', maxAge: 40 }], age: 40, locked: false });
+    expect(applyRanges(defaults, freeEdgeMove(defaults, 'm18', 'right', 40, 100)!.changes).find((d) => d.id === 'm36')).toMatchObject({ minAge: 36 });
+    // At least one year; an open range keeps its end at the axis end; a started division does not move.
+    expect(freeEdgeMove(defaults, 'm18', 'left', 50, 100)!.changes).toEqual([{ id: 'm18', minAge: 35 }]);
+    expect(freeEdgeMove(defaults, 'zeny', 'right', 100, 100)!.changes).toEqual([]);
+    expect(freeEdgeMove([{ ...muzi18, stage: 'started' }], 'm18', 'right', 40, 100)).toMatchObject({ changes: [], locked: true });
+  });
+
+  it('DIV-001 AC4: the mode picks the edge move', () => {
+    expect(edgeMove('free', defaults, 'm18', 'right', 40, 100)!.changes).toHaveLength(1);
+    expect(edgeMove('linked', defaults, 'm18', 'right', 40, 100)!.changes).toHaveLength(2);
   });
 });

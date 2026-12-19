@@ -1,4 +1,5 @@
 "use client";
+import { SignInLinks } from "@/features/tournament-site/SignInLinks";
 import { useTournamentId } from "@/lib/tournament-path";
 
 import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
@@ -326,7 +327,10 @@ export function PlayerRegistration({
           <span>{t("brandName")}<span className="brand-period text-primary">{t("brandPeriod")}</span></span>
         </Link>
         <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground"><span className="register-live-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>
-        <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
+        <div className="flex items-center gap-1">
+          <SignInLinks tournamentId={tournamentId} />
+          <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
+        </div>
       </header>
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">
         <section className="registration-intro flex flex-col gap-6">

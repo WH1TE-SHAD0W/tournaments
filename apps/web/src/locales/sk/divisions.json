@@ -237,6 +237,23 @@
         "groups": "Skupín",
         "matches": "Zápasov"
       }
+    },
+    "captionShare": "{{caption}} · {{pct}} %",
+    "quick": {
+      "minAge": "Od veku",
+      "maxAge": "Do veku",
+      "ageLabel": "{{name}}: {{label}}",
+      "noPartner": "Pre zlúčenie nebola nájdená kategória opačného pohlavia s rovnakým vekovým rozsahom.",
+      "delete": "Odstrániť",
+      "deleteLabel": "Odstrániť kategóriu {{name}}",
+      "deleteBlocked": "Kategóriu s hráčmi nie je možné odstrániť. Najprv ju zlúčte s inou kategóriou.",
+      "confirmTitle": "Odstrániť kategóriu?",
+      "confirmText": "Kategória „{{name}}“ sa odstráni. Nie sú v nej žiadni hráči.",
+      "noUndo": "Odstránenie nie je možné vrátiť späť.",
+      "confirm": "Odstrániť",
+      "deleted": "Kategória „{{name}}“ bola odstránená.",
+      "mergeSexLabel": "Zlúčiť M+Ž: {{a}} + {{b}}",
+      "unchanged": "Vek sa nezmenil."
     }
   },
   "suggestion": {
@@ -318,7 +335,8 @@
     "storedAfterLost_other": "Návrh bol uložený: zaradených {{count}} hráčov.",
     "storedAfterLost": "Návrh bol uložený: zaradených {{count}} hráčov.",
     "reloaded": "Zoznam sa znovu načítal.",
-    "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh."
+    "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh.",
+    "fitsTwo": "Hodí sa do dvoch kategórií"
   },
   "smallChoice": {
     "title": "Malá kategória",
@@ -409,6 +427,17 @@
       "women": "Ženy",
       "division": "Kategória",
       "mixed": "Spoločná"
+    },
+    "mode": {
+      "label": "Hranice kategórií",
+      "linked": "Prepojené hranice",
+      "free": "Voľný rozsah"
+    },
+    "overlap": {
+      "label": "Prekrytie",
+      "item": "vek {{min}}–{{max}} ({{lane}})",
+      "warning": "Kategórie sa prekrývajú: {{list}}. Hráči v prekrytí sa hodia do dvoch kategórií; návrh rozdelenia ich označí.",
+      "itemOne": "vek {{age}} ({{lane}})"
     }
   }
 }

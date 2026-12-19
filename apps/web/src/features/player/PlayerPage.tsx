@@ -27,6 +27,8 @@ import {
   type ResultView,
 } from './player-model';
 import { PlayerQrCard } from './PlayerQrCard';
+import { SignInLinks } from '../tournament-site/SignInLinks';
+import { useTournamentId } from '@/lib/tournament-path';
 
 /** The page asks again every 30 s (a match with no table yet is not on the live feed). */
 export const PLAYER_POLL_MS = 30_000;
@@ -76,6 +78,7 @@ export function PlayerPage({
   onGone: () => void;
 }) {
   const { t } = useTranslation('player');
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const connection = useLiveConnection();
   // Per mount, never the token: the cache entry belongs to this page instance only. It sits under liveKeys.player().
@@ -170,9 +173,12 @@ export function PlayerPage({
           <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
           <span>{t('page.brandName')}<span className="brand-period">{t('page.brandPeriod')}</span></span>
         </a>
-        <a className="register-back-link" href="/">
-          <ArrowLeft aria-hidden="true" /> {t('page.back')}
-        </a>
+        <div className="flex items-center gap-1">
+          <SignInLinks tournamentId={tournamentId} />
+          <a className="register-back-link" href="/">
+            <ArrowLeft aria-hidden="true" /> {t('page.back')}
+          </a>
+        </div>
       </header>
 
       <div className="player-profile-content">

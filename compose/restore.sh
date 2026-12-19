@@ -11,7 +11,7 @@
 #   --health-wait SECS   how long to wait for the app's health check (default 120)
 #
 # The backup file is one this project made for this stack: <stack>-<UTC time>.dump, mode 600, yours
-# (compose/deploy.sh writes them to backups/ next to the .env).
+# (compose/deploy.sh writes them to backups/, compose/backup.sh to backups/periodic/, next to the .env).
 #
 # In this order:
 #   1. checks Docker, the .env (mode 600, yours, the right stack, DATABASE_URL naming POSTGRES_DB), the
@@ -142,7 +142,7 @@ trap 'release_lock; exit 130' INT
 trap 'release_lock; exit 143' TERM
 trap 'release_lock; exit 129' HUP
 
-# The same lock as deploy.sh.
+# The same lock as deploy.sh (compose/backup.sh skips its run while it is held).
 printf '%s\n' "$$" >"$LOCK_TMP"
 if ! ln "$LOCK_TMP" "$LOCK_FILE" 2>/dev/null; then
   other=$(cat "$LOCK_FILE" 2>/dev/null || true)

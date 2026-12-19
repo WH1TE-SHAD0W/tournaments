@@ -33,8 +33,15 @@ with a neighbour does not move either (#1112):
 - The round button on the seam between two neighbours of the same sex, and **Zlúčiť M+Ž** between a men's and a
   women's division, merge them after a confirmation: every player of one moves into the other, which then covers both
   ranges, and the emptied division is removed. No undo.
-The buttons show when you point at a block or focus it; on a touch screen they are always shown. Free ranges that
-overlap come later (#1114).
+The buttons show when you point at a block or focus it; on a touch screen they are always shown.
+
+### Linked or free boundaries
+**Prepojené hranice** (the default) keeps divisions edge to edge as described above. **Voľný rozsah** (#1114) moves only
+the edge you drag or type, also from the card's **Od veku** / **Do veku**, so two divisions of the same sex may cover the
+same ages. The shared ages are hatched red and labelled **Prekrytie**, and a line under the controls lists them
+("Kategórie sa prekrývajú: vek 36 (Muži)"). A player in an overlap fits two divisions: the split suggestion puts them
+in the one with the narrowest age range and marks their row **Hodí sa do dvoch kategórií**, so you can change it. The
+mode is only a view setting; nothing about it is saved. Switching back to **Prepojené hranice** does not undo an overlap: edges link only where one division ends and the next begins, so close the overlap by moving an edge.
 
 ## Create
 1. Enter a name that no other division has (case does not matter), the lowest and highest age (0 to 120) and the sex rule.
@@ -63,6 +70,17 @@ overlap come later (#1114).
   The screen says how many players will move before you press **Rozdeliť rovnomerne**.
 - **Zlúčiť** moves every player of this division (withdrawn ones included) into the division you choose and removes
   this division. First press **Zlúčiť hráčov**, then **Potvrdiť zlúčenie**; the confirmation names the players. No undo.
+
+## Card badge, share and quick row
+Each card shows a badge with the division's short mark ("M18" for Muži 18–35, "DE" for Deti) in the division's colour,
+the same colour as its block on the timeline, and its share of all active players next to the age and sex (#1115).
+While the division has not started, a row at the bottom of the card offers:
+- **Od veku** / **Do veku**: type an age (0 to 120) and press Enter or leave the field. It is saved like a dragged edge:
+  a neighbour that touches the same edge moves too. Anything else puts the saved age back.
+- **Zlúčiť M+Ž** (a men's or women's division): merges it with the division of the other sex over exactly the same ages,
+  after a confirmation; the result is one division for any sex. Off when there is no such division.
+- The bin: deletes the division after a confirmation. Only an empty division (no players at all, withdrawn ones
+  included) can be deleted; a division with players is merged into another instead.
 
 ## Divisions with too few players
 A division with fewer than 3 active players shows a warning. Merge it with another division.

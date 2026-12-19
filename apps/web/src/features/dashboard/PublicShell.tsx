@@ -7,6 +7,7 @@ import { ConnectionBadge } from './ConnectionBadge';
 import { useTheme } from './theme';
 import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
+import { SignInLinks } from '../tournament-site/SignInLinks';
 
 const TABS = [
   { to: '/t/$tournamentId/tables', key: 'tables' },
@@ -41,6 +42,7 @@ export function PublicShell() {
             <Link to="/t/$tournamentId/register" params={{ tournamentId }}>{t('nav.register')}</Link>
           </nav>
           <div className="top-actions">
+            <SignInLinks tournamentId={tournamentId} />
             {info && (
               <span className="event-date">
                 <span className="live-pulse" aria-hidden="true" />

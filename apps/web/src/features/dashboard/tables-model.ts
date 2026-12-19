@@ -15,6 +15,12 @@ export interface TableCurrentView {
   /** DSH-002 item 2: each player's cards and used timeout, from the read (a card or timeout sends a table refresh). */
   marksA: PlayerMarksView;
   marksB: PlayerMarksView;
+  /**
+   * DSH-002 item 3 (#1086): the timeout that runs, if any: whose it is and when it ends (server time). The live score's
+   * end wins over the read's when it is for this match; the side comes from the read (a timeout sends a table refresh).
+   * Null when no timeout is set or the read names no player (an older server).
+   */
+  timeout: { side: 'A' | 'B'; endsAt: string } | null;
 }
 
 /** The next match of the table's own queue (the first row the server lists, never the match in play). */
@@ -57,6 +63,7 @@ export function tableCardView(table: PublicTableSnapshot, liveScore: LiveScore |
       setNumber: setIndex + 1,
       marksA: marksOf(playing, 'A'),
       marksB: marksOf(playing, 'B'),
+      timeout: timeoutOf(playing, live),
     };
   }
   const first = table.queue[0];
@@ -64,4 +71,15 @@ export function tableCardView(table: PublicTableSnapshot, liveScore: LiveScore |
     ? { playerA: first.playerA, playerB: first.playerB, called: first.called }
     : null;
   return { id: table.id, label: table.label, status: table.status, current, next };
+}
+
+/** DSH-002 item 3: the running timeout of the match in play, from the read and the live score (see `TableCurrentView`). */
+function timeoutOf(
+  playing: NonNullable<PublicTableSnapshot['current']>,
+  live: LiveScore | null,
+): TableCurrentView['timeout'] {
+  const endsAt = live ? live.timeoutEndsAt : playing.timeoutEndsAt;
+  const side = playing.timeoutPlayer;
+  if (!endsAt || (side !== 'A' && side !== 'B')) return null;
+  return { side, endsAt };
 }

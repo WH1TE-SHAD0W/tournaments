@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
 import { Hono } from 'hono';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { createPublicRoutes } from '../../public/routes.js';
@@ -14,7 +14,7 @@ import { matches, games } from '../../scoring/schema.js';
 import { liveMatchStates } from '../../scoring/live-schema.js';
 import { emit } from '../../../lib/events.js';
 import { createSnapshotReader, readTableSnapshot } from '../snapshot.js';
-import { publicTableSnapshotSchema } from '../snapshot-schema.js';
+import { publicTableSnapshotSchema, type PublicTableSnapshot } from '../snapshot-schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -80,7 +80,7 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
         seq: 7,
         current: {
           matchId: 'm-live', status: 'in_play', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', bestOf: 3,
-          sets: [1, 1], points: [4, 2], setIndex: 2, server: 'B', timeoutEndsAt: null, // RUL-002: third set starts with A, 6 points = 3 changes
+          sets: [1, 1], points: [4, 2], setIndex: 2, server: 'B', timeoutEndsAt: null, timeoutPlayer: null, // RUL-002: third set starts with A, 6 points = 3 changes
           refereeName: 'Martin Tóth', // SCO-003 AC3 / DSH-007 AC2 (#971): the typed name of the started match
           games: [ // DSH-007 AC2 (#993): the finished sets; these seeded rows have no start stamp
             { index: 1, pointsA: 11, pointsB: 7, startedAt: null, endedAt: expect.any(String) },
@@ -103,6 +103,22 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
       for (const secret of ['device-secret', 'private@example.test', '+421900111222', 'hash-secret']) {
         expect(text).not.toContain(secret);
       }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 item 8, DSH-002 item 3: the snapshot names whose timeout runs, and null once its end has passed', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      await db.update(liveMatchStates).set({ timeoutEnd: new Date(Date.now() + 45_000), timeoutPlayer: 'B' }).where(eq(liveMatchStates.matchId, 'm-live'));
+      const running = (await (await appFor(db).request('/api/public/tables/table-1')).json()) as PublicTableSnapshot;
+      expect(running.current?.timeoutPlayer).toBe('B');
+      expectPublicResponse(running, publicTableSnapshotSchema);
+      await db.update(liveMatchStates).set({ timeoutEnd: new Date(Date.now() - 1_000) }).where(eq(liveMatchStates.matchId, 'm-live'));
+      const again = (await (await appFor(db).request('/api/public/tables')).json()) as { tables: PublicTableSnapshot[] };
+      expect(again.tables.find((t) => t.id === 'table-1')?.current?.timeoutPlayer).toBeNull();
     } finally {
       await cleanup();
     }

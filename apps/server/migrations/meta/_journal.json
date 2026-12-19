@@ -155,6 +155,13 @@
       "when": 1797636439008,
       "tag": "0021_buffet_pin_and_refreshments",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797641807014,
+      "tag": "0022_wealthy_beyonder",
+      "breakpoints": true
     }
   ]
 }

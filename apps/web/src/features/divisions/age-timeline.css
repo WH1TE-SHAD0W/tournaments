@@ -36,7 +36,7 @@
 .age-timeline-block:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 /* DIV-003: a started division is locked in place; drawn with a dashed edge and a lock. */
 .age-timeline-block-locked { border-style: dashed; }
-.age-timeline-colour-text { color: var(--block-colour); }
+.age-timeline-colour-text { color: color-mix(in srgb, var(--block-colour), var(--foreground) 35%); }
 .age-timeline-share-track { background: color-mix(in srgb, var(--background), transparent 65%); }
 .age-timeline-share { background: var(--block-colour); }
 
@@ -126,6 +126,25 @@
 .age-timeline-fix:hover { background: color-mix(in srgb, var(--warning), transparent 80%); }
 .age-timeline-fix:disabled { cursor: not-allowed; opacity: .5; }
 .age-timeline-note { margin: 4px 0 0; color: color-mix(in srgb, var(--warning), var(--foreground) 35%); }
+
+/* Free mode (#1114): the boundary toggle and the hatched overlap with its warning (design: .timeline-overlap-pattern). */
+.age-timeline-mode { color: var(--muted-foreground); background: transparent; border: 0; }
+.age-timeline-mode:hover { color: var(--foreground); }
+.age-timeline-mode-on { color: var(--foreground); background: var(--surface-2); }
+.age-timeline-mode:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.age-timeline-overlap {
+  border-color: color-mix(in srgb, var(--danger), transparent 30%);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--danger), transparent 84%),
+    color-mix(in srgb, var(--danger), transparent 84%) 4px,
+    color-mix(in srgb, var(--danger), transparent 97%) 4px,
+    color-mix(in srgb, var(--danger), transparent 97%) 8px
+  );
+}
+.age-timeline-overlap-label { color: color-mix(in srgb, var(--danger), var(--foreground) 30%); background: color-mix(in srgb, var(--background), transparent 5%); }
+.age-timeline-overlap-warning { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; color: color-mix(in srgb, var(--danger), var(--foreground) 30%); }
+.age-timeline-overlap-warning svg { flex: 0 0 auto; margin-top: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .age-timeline-block,
