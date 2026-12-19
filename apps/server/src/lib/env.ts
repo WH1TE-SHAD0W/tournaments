@@ -165,7 +165,7 @@ const R2_NAMES = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', '
  * ADM-017 item 2: the private Cloudflare R2 bucket of uploaded files; all four or none (then R2 is off). Like
  * `signUpRateLimitSchema`, not part of `envSchema` until the Compose files pass the variables on (#1130); the server
  * checks it at start-up with `parseR2Env`. A partial set would fail only at the first upload, so it stops the start
- * and names the missing variables, never a value.
+ * and names the missing variables, never a value. `R2_JURISDICTION=eu` selects the EU endpoint of an EU bucket.
  */
 export const r2EnvSchema = z
   .object({
@@ -173,6 +173,9 @@ export const r2EnvSchema = z
     R2_ACCESS_KEY_ID: optionalSetting(z.string().trim().min(1)),
     R2_SECRET_ACCESS_KEY: optionalSetting(z.string().trim().min(1)),
     R2_BUCKET: optionalSetting(z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)),
+    // A bucket created in a jurisdiction is reachable only at `<account>.<jurisdiction>.r2.cloudflarestorage.com`.
+    // Optional and outside the all-or-none set: empty means the default endpoint. Only `eu` is accepted.
+    R2_JURISDICTION: optionalSetting(z.string().trim().toLowerCase().pipe(z.enum(['eu']))),
   })
   .superRefine((env, ctx) => {
     const set = R2_NAMES.filter((name) => env[name] !== undefined);
