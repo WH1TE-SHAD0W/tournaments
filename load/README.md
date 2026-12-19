@@ -38,8 +38,8 @@ tables set up), or seed a **fresh, empty** database:
 DATABASE_URL=<database-url> REFEREE_PIN=<pin> pnpm load seed --tables 10
 ```
 
-It writes a running tournament with the referee PIN (as a hash), 10 tables (`Stôl 1` …), two divisions of 32
-synthetic players (the sample names of `docs/05-slovak.md`) in locked groups of four, and 96 matches dealt into the
+It writes a running tournament with the referee PIN (as a hash), 10 tables (labelled `1` … `10`, as the Nastavenie
+table buttons do, TAB-001), two divisions of 32 synthetic players (the sample names of `docs/05-slovak.md`) in locked groups of four, and 96 matches dealt into the
 table queues. It refuses a database that already holds a tournament (it never changes or deletes data) and refuses
 production. 96 matches last well over 15 minutes at 2 taps per second.
 

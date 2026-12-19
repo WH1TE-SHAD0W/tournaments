@@ -210,7 +210,7 @@ sets up a tournament, or after step 2.3.
    ```
 
    You should see `64`; the first line is `Jozef Horváth, 30, M` (tried locally).
-2. **Nastavenie**: 10 tables (`Stôl 1` … `Stôl 10`) and the PIN `<staging-pin>` (**Uložiť PIN**)
+2. **Nastavenie**: press table buttons **1** to **10** (TAB-001) and set the PIN `<staging-pin>` (**Uložiť PIN**)
    ([event-setup.md](../guide/event-setup.md)).
 3. **Hráči**, **Importovať hráčov**: choose `~/rehearsal-players.csv`, **Zobraziť náhľad** (64 rows
    **V poriadku**), **Pokračovať**, **Importovať 64 hráčov** ([admin-import.md](../guide/admin-import.md)).
