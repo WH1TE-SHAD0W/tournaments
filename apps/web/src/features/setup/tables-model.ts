@@ -1,15 +1,11 @@
 /**
- * Pure rules for the tables panel (TAB-001 item 1): the limits, the label check, the order of the rows and the
- * count text. No I/O, no clock: the server decides what is saved; this only shows the same limits before a request.
+ * Pure rules for the tables picker (TAB-001 item 1): the limits, which table each number button stands for, and why a
+ * button is off. No I/O, no clock: the server decides what is saved; this only shows the same limits before a request.
  */
 
-import { sortTablesByLabel } from '@tournaments/rules';
+import { MAX_TABLES, MIN_TABLES, sortTablesByLabel, tableNumberOf } from '@tournaments/rules';
 
-/** TAB-001 AC1: 4 to 10 tables. The server refuses a table beyond these (tableCount). */
-export const MIN_TABLES = 4;
-export const MAX_TABLES = 10;
-/** A table label is trimmed and 1 to 40 characters (tables/validation.ts). */
-export const LABEL_MAX = 40;
+export { MAX_TABLES, MIN_TABLES };
 
 export type TableStatus = 'free' | 'in_play' | 'out_of_service';
 
@@ -22,38 +18,27 @@ export interface TableRow {
   eventSeq: number;
 }
 
-export type LabelProblem = 'labelRequired' | 'labelTooLong';
-
-/** The label as the server will store it (trimmed), or the reason it is not valid. Mirrors the server's zod rule. */
-export function checkLabel(raw: string): { label: string; problem: LabelProblem | null } {
-  const label = raw.trim();
-  if (label.length === 0) return { label, problem: 'labelRequired' };
-  // Code points, as zod counts them, so an emoji or a letter with a mark counts once.
-  if (Array.from(label).length > LABEL_MAX) return { label, problem: 'labelTooLong' };
-  return { label, problem: null };
-}
-
-/** Sorted by the saved label, naturally; the id breaks a tie so the order is the same on every read. */
-export function sortTables<T extends { id: string; label: string }>(rows: readonly T[]): T[] {
-  return sortTablesByLabel(rows);
+/** One number button: its number and the table labelled with it, or null when that table does not exist (unselected). */
+export interface NumberSlot {
+  n: number;
+  table: TableRow | null;
 }
 
 /**
- * The order to keep while someone is typing: the rows in the order they had before (`previousIds`), a row that is new
- * goes to the end in its natural place. A label that changed on the server does not move its row.
+ * The picker's view of the list: buttons 1..MAX_TABLES, each with the first table (in natural order) labelled with its
+ * number, and the other tables (a label that is not such a number, or a second table with the same number). These keep
+ * their label and are never renamed (TAB-001 item 1 Default).
  */
-export function keepOrder<T extends { id: string; label: string }>(rows: readonly T[], previousIds: readonly string[]): T[] {
-  const position = new Map(previousIds.map((id, index) => [id, index]));
-  const known = rows.filter((r) => position.has(r.id)).sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
-  const added = sortTables(rows.filter((r) => !position.has(r.id)));
-  return [...known, ...added];
-}
-
-/** Another table already has this label (the trimmed texts are compared). The server accepts it; the screen warns. */
-export function sameLabelElsewhere(rows: readonly { id: string; label: string }[], label: string, exceptId?: string): boolean {
-  const wanted = label.trim();
-  if (wanted === '') return false;
-  return rows.some((r) => r.id !== exceptId && r.label.trim() === wanted);
+export function pickerOf(rows: readonly TableRow[]): { slots: NumberSlot[]; others: TableRow[] } {
+  const byNumber = new Map<number, TableRow>();
+  const others: TableRow[] = [];
+  for (const row of sortTablesByLabel(rows)) {
+    const n = tableNumberOf(row.label);
+    if (n !== null && !byNumber.has(n)) byNumber.set(n, row);
+    else others.push(row);
+  }
+  const slots = Array.from({ length: MAX_TABLES }, (_, i) => ({ n: i + 1, table: byNumber.get(i + 1) ?? null }));
+  return { slots, others };
 }
 
 /** How many tables are still missing to reach the minimum (0 when the event has enough). */
@@ -69,4 +54,28 @@ export function canAddTable(count: number): boolean {
 /** Removing is offered above the minimum. */
 export function canRemoveTable(count: number): boolean {
   return count > MIN_TABLES;
+}
+
+/** Why a button cannot be pressed, or null when it can. */
+export type OffReason = 'limitMin' | 'limitMax' | 'inPlay' | 'matchLocked';
+
+/**
+ * Why a table cannot be removed: a match is playing on it (its status says so), matches wait or play on it (`busyIds`,
+ * from the control room board's queues; the server refuses those), or the event is at the minimum.
+ */
+export function removeOffReason(table: TableRow, count: number, busyIds: ReadonlySet<string>): OffReason | null {
+  if (table.status === 'in_play') return 'inPlay';
+  if (busyIds.has(table.id)) return 'matchLocked';
+  if (!canRemoveTable(count)) return 'limitMin';
+  return null;
+}
+
+/** The tables with a match in play or in their queue, from the board (TAB-006); the server refuses to remove those. */
+export function busyTableIds(board: readonly { id: string; current: unknown; queue: readonly unknown[] }[]): Set<string> {
+  return new Set(board.filter((t) => t.current !== null || t.queue.length > 0).map((t) => t.id));
+}
+
+/** Why an unselected number cannot be added: the event is at the maximum. */
+export function addOffReason(count: number): OffReason | null {
+  return canAddTable(count) ? null : 'limitMax';
 }

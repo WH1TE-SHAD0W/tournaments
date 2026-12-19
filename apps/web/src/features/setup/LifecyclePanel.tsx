@@ -22,6 +22,7 @@ import {
   type LifecycleStatus,
   type UncheckedFact,
 } from './lifecycle-model';
+import { MIN_TABLES } from './tables-model';
 import { formatSlovakDate } from './setup-model';
 import { SetupConfirmDialog } from './SetupConfirmDialog';
 
@@ -216,7 +217,7 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
   const notes: string[] =
     asking === 'start'
       ? startMissing(facts).map((missing) =>
-          missing.key === 'tables' ? t('setup.lifecycle.missing.tables', { count: missing.count }) : t(`setup.lifecycle.missing.${missing.key}`),
+          missing.key === 'tables' ? t('setup.lifecycle.missing.tables', { count: missing.count, min: MIN_TABLES }) : t(`setup.lifecycle.missing.${missing.key}`),
         )
       : asking === 'complete'
         ? (() => {

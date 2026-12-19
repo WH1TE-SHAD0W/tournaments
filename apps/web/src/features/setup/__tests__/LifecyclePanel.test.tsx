@@ -221,19 +221,19 @@ describe('ADM-002 AC2: the tournament lifecycle panel', () => {
     fakeServer(fresh({ tables: 0, refereePinSet: false, divisionStages: ['pool', 'pool'] }));
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Spustiť turnaj$/ }));
-    await waitFor(() => expect(dialog()?.textContent).toContain('Chýbajú 4 stoly.'));
+    await waitFor(() => expect(dialog()?.textContent).toContain('Chýbajú 2 stoly.'));
     const text = dialog()?.textContent ?? '';
-    expect(text).toContain('Podujatie musí mať aspoň 4 stoly.');
+    expect(text).toContain('Podujatie musí mať aspoň 2 stoly.');
     expect(text).toContain('Rozhodcovia nemajú PIN.');
     expect(text).toContain('Ešte nie je spustená žiadna kategória.');
     await waitFor(() => expect(button(/^Áno, spustiť turnaj$/)).toBeEnabled());
   });
 
-  it('ADM-002 AC2: a start with 1 to 3 tables warns about the tables still missing, in the plural that fits', async () => {
+  it('ADM-002 AC2: a start with 1 table warns about the table still missing, in the plural that fits', async () => {
     fakeServer(fresh({ tables: 1 }));
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Spustiť turnaj$/ }));
-    await waitFor(() => expect(dialog()?.textContent).toContain('Chýbajú 3 stoly.'));
+    await waitFor(() => expect(dialog()?.textContent).toContain('Chýba 1 stôl.'));
   });
 
   it('ADM-002 AC2: while the dialog reads the tables, divisions and the record again it says so and the confirm is off', async () => {
@@ -259,11 +259,11 @@ describe('ADM-002 AC2: the tournament lifecycle panel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Spustiť turnaj$/ }));
     expect(await screen.findByText('Stoly sa nepodarilo overiť.')).toBeTruthy();
     expect(dialog()?.textContent).toContain('Turnaj môžete potvrdiť aj bez overenia.');
-    expect(dialog()?.textContent).not.toContain('Podujatie musí mať aspoň 4 stoly.');
+    expect(dialog()?.textContent).not.toContain('Podujatie musí mať aspoň 2 stoly.');
     expect(button(/^Áno, spustiť turnaj$/)).toBeEnabled();
     options.failTables = false;
     fireEvent.click(button(/^Overiť znova$/));
-    await waitFor(() => expect(dialog()?.textContent).toContain('Chýbajú 4 stoly.'));
+    await waitFor(() => expect(dialog()?.textContent).toContain('Chýbajú 2 stoly.'));
     expect(screen.queryByText('Stoly sa nepodarilo overiť.')).toBeNull();
   });
 

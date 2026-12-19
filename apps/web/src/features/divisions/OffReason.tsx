@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
  * (it is `aria-disabled`, not `disabled`, which gets no pointer events in Chromium and WebKit). The bubble opens on
  * mouse hover, on keyboard focus and on a tap (a second tap, a tap outside or Escape closes it, WCAG 1.4.13), the same
  * way as the console's section help (ADM-014, `SectionHelp`), and it reuses that help's `admin-help-bubble` card. It
- * is always in the document (hidden when closed) as the button's `aria-describedby` target. With no reason, the button
- * is rendered as it is and no bubble exists.
+ * is always in the document (hidden when closed) as the button's `aria-describedby` target. With no reason no bubble
+ * exists, but the wrapper stays, so a button whose reason comes or goes is not remounted and keeps its focus (#1215).
  */
 export function OffReason({ tipId, reason, children }: { tipId: string; reason: string | null; children: ReactNode }) {
   const root = useRef<HTMLSpanElement>(null);
@@ -39,7 +39,6 @@ export function OffReason({ tipId, reason, children }: { tipId: string; reason: 
     };
   }, [open]);
 
-  if (reason === null) return <>{children}</>;
   // Hover is for a mouse only; a touch also fires pointerenter, and a tap is handled by the click.
   const isMouse = (e: PointerEvent) => e.pointerType === 'mouse';
   return (
@@ -62,13 +61,16 @@ export function OffReason({ tipId, reason, children }: { tipId: string; reason: 
       onClick={() => {
         pointerDown.current = false;
         setFocus(false);
-        setPinned((p) => !p);
+        // A press of a button that is on is its action, not a request for the bubble.
+        if (reason !== null) setPinned((p) => !p);
       }}
     >
       {children}
-      <span id={tipId} role="tooltip" className="admin-help-bubble admin-off-reason-tip" hidden={!open}>
-        {reason}
-      </span>
+      {reason !== null && (
+        <span id={tipId} role="tooltip" className="admin-help-bubble admin-off-reason-tip" hidden={!open}>
+          {reason}
+        </span>
+      )}
     </span>
   );
 }

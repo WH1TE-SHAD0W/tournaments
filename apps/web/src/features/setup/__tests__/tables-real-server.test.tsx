@@ -28,7 +28,6 @@ let playerIds: string[] = [];
 
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
 const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as typeof import('@testing-library/react').screen;
-const within = (el: HTMLElement) => rtl.within(el);
 const waitFor: typeof import('@testing-library/react').waitFor = (...a) => rtl.waitFor(...a);
 
 /** A table row in the database for the current tournament (the panel reads it back from the real route). */
@@ -131,57 +130,33 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     await database.cleanup();
   });
 
-  it('TAB-001 AC1: adds a table through the real route and the database keeps it with its label', async () => {
-    for (const label of ['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4']) await addRow(label);
+  it('TAB-001 AC1: pressing an unselected number adds the table labelled with that number; the database keeps it', async () => {
+    for (let i = 1; i <= 2; i++) await addRow(String(i));
     renderPanel();
-    const input = await screen.findByLabelText('NÁZOV NOVÉHO STOLA');
-    fireEvent.change(input, { target: { value: '  Stôl 5  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Pridaný stôl: Stôl 5.')).toBeTruthy();
-    expect(await labelsInDb()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4', 'Stôl 5']);
+    const three = await screen.findByRole('button', { name: 'Stôl 3' });
+    expect(three.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(three);
+    expect(await screen.findByText('Pridaný stôl: 3.')).toBeTruthy();
+    expect(await labelsInDb()).toEqual(['1', '2', '3']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stôl 3' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByText('3 stoly')).toBeTruthy();
   });
 
-  it('TAB-001 AC1: the server refuses an eleventh table when another admin added the tenth after the screen loaded', async () => {
-    for (let i = 1; i <= 9; i++) await addRow(`Stôl ${i}`);
+  it('TAB-001 AC1: the server refuses a table beyond the maximum when another admin added the last one after the screen loaded', async () => {
+    for (let i = 1; i <= 9; i++) await addRow(String(i));
     renderPanel();
     await screen.findByText('9 stolov');
-    await addRow('Stôl 10');
-    fireEvent.change(screen.getByLabelText('NÁZOV NOVÉHO STOLA'), { target: { value: 'Stôl 11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
+    await addRow('Hala B');
+    fireEvent.click(screen.getByRole('button', { name: 'Stôl 10' }));
     expect(
       await screen.findByText('Podujatie už má 10 stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.'),
     ).toBeTruthy();
-    expect(await labelsInDb()).not.toContain('Stôl 11');
-    expect((screen.getByLabelText('NÁZOV NOVÉHO STOLA') as HTMLInputElement).value).toBe('Stôl 11');
+    expect(await labelsInDb()).not.toContain('10');
   });
 
-  it('TAB-001 AC1: a rename is saved in the database and the list shows the server label', async () => {
-    const id = await addRow('Stôl 1');
-    for (let i = 2; i <= 4; i++) await addRow(`Stôl ${i}`);
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 1')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Hala A' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Premenovať' })[0]);
-    expect(await screen.findByText('Uložený názov: Hala A.')).toBeTruthy();
-    const [row] = await database.db.select().from(tablesTable).where(eq(tablesTable.id, id));
-    expect(row.label).toBe('Hala A');
-  });
-
-  it('TAB-001 AC1: a table removed by another admin makes the rename say it is gone and keeps the other rows', async () => {
-    const id = await addRow('Stôl 1');
-    for (let i = 2; i <= 4; i++) await addRow(`Stôl ${i}`);
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 1')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Stôl 1 nový' } });
-    await database.db.delete(tablesTable).where(eq(tablesTable.id, id));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Premenovať' })[0]);
-    expect(await screen.findByText('Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.')).toBeTruthy();
-    expect(await labelsInDb()).toEqual(['Stôl 2', 'Stôl 3', 'Stôl 4']);
-  });
-
-  it('TAB-001 AC1: removing a table with a waiting match is refused by the server and stays', async () => {
-    for (let i = 1; i <= 4; i++) await addRow(`Stôl ${i}`);
-    const busy = await addRow('Stôl 5');
+  it('TAB-001 AC1: a table with a waiting match (read from the real board) is selected and off before any tap, with its reason; the database keeps it', async () => {
+    for (let i = 1; i <= 2; i++) await addRow(String(i));
+    const busy = await addRow('3');
     await database.db.insert(matchesRef).values({
       id: `m-tab-${busy}`,
       divisionId: 'div-tab',
@@ -195,23 +170,26 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
       status: 'scheduled',
     });
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(
-      await screen.findByText('Stôl sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.'),
-    ).toBeTruthy();
-    expect(await labelsInDb()).toContain('Stôl 5');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stôl 3' }).getAttribute('aria-disabled')).toBe('true'));
+    const three = screen.getByRole('button', { name: 'Stôl 3' });
+    expect(three.getAttribute('aria-pressed')).toBe('true');
+    expect(document.getElementById(three.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Stôl má zápasy v rade alebo v hre, preto sa nedá odstrániť.',
+    );
+    fireEvent.click(three);
+    expect(await labelsInDb()).toContain('3');
+    expect(screen.queryByText(/Odstránený stôl/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stôl 2' }).getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('TAB-001 AC1: removing a table with nothing waiting deletes it; at 4 tables the removal is off and the reason is shown', async () => {
-    for (let i = 1; i <= 4; i++) await addRow(`Stôl ${i}`);
-    await addRow('Stôl 5');
+  it('TAB-001 AC1: deselecting a table with nothing waiting deletes it; at 2 tables removal is off with its reason', async () => {
+    for (let i = 1; i <= 3; i++) await addRow(String(i));
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Odstránený stôl: Stôl 5.')).toBeTruthy();
-    expect(await labelsInDb()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4']);
-    await waitFor(() => expect(screen.getByText('Podujatie musí mať aspoň 4 stoly, preto sa stôl nedá odstrániť.')).toBeTruthy());
+    fireEvent.click(await screen.findByRole('button', { name: 'Stôl 3' }));
+    expect(await screen.findByText('Odstránený stôl: 3.')).toBeTruthy();
+    expect(await labelsInDb()).toEqual(['1', '2']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stôl 1' }).getAttribute('aria-disabled')).toBe('true'));
+    expect(screen.getAllByText('Podujatie musí mať aspoň 2 stoly, preto sa stôl nedá odstrániť.').length).toBeGreaterThan(0);
   });
 });
 

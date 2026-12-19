@@ -17,7 +17,6 @@ interface TablesRoute {
   $get: () => Promise<Response>;
   $post: (args: { json: { label: string } }, options: RequestOptions) => Promise<Response>;
   ':id': {
-    $patch: (args: { param: { id: string }; json: { label: string } }, options: RequestOptions) => Promise<Response>;
     $delete: (args: { param: { id: string } }, options: RequestOptions) => Promise<Response>;
   };
 }
@@ -32,19 +31,13 @@ export async function fetchTables(): Promise<TableRow[]> {
   return Array.isArray(body) ? (body as TableRow[]) : [];
 }
 
-/** Adds one table with this label (TAB-001 item 1); the server makes the id and refuses an eleventh table. */
+/** Adds one table with this label (TAB-001 item 1); the server makes the id and refuses one beyond MAX_TABLES. */
 export async function createTable(label: string, requestId: string): Promise<TableRow> {
   const res = await tableRoutes.$post({ json: { label } }, withRequestId(requestId));
   return (await res.json()) as unknown as TableRow;
 }
 
-/** Renames one table (TAB-001 item 1). Only the label is sent; the status is not this screen's to change. */
-export async function renameTable(id: string, label: string, requestId: string): Promise<TableRow> {
-  const res = await tableRoutes[':id'].$patch({ param: { id }, json: { label } }, withRequestId(requestId));
-  return (await res.json()) as unknown as TableRow;
-}
-
-/** Removes one table. The server refuses it at 4 tables or fewer, and when a match is waiting or playing on it. */
+/** Removes one table. The server refuses it at the minimum of 2 tables (MIN_TABLES), and when a match is waiting or playing on it. */
 export async function deleteTable(id: string, requestId: string): Promise<void> {
   await tableRoutes[':id'].$delete({ param: { id } }, withRequestId(requestId));
 }

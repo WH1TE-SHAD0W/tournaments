@@ -10,8 +10,8 @@ import { registerErrorHandlers } from '../../lib/errors.js';
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
 
-describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and removal checks', () => {
-  it('TAB-001 AC1 & PLT-001: should define 4 to 10 tables, support relabeling and removal checks, with validation, idempotency, and audit', async () => {
+describe('TAB-001 & PLT-001: Table definition, 2-10 limits, relabeling, and removal checks', () => {
+  it('TAB-001 AC1 & PLT-001: should define 2 to 10 tables, support relabeling and removal checks, with validation, idempotency, and audit', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tournamentId = 'current';
@@ -24,8 +24,8 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
         refereePinHash: 'dummyhash',
       });
 
-      // Seed 4 initial tables
-      for (let i = 1; i <= 4; i++) {
+      // Seed 2 initial tables (the minimum)
+      for (let i = 1; i <= 2; i++) {
         await db.insert(tables).values({
           id: `tbl-${i}`,
           tournamentId,
@@ -41,7 +41,7 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
       const getRes = await app.request('/api/tables');
       expect(getRes.status).toBe(200);
       const listBody = (await getRes.json()) as Array<{ label: string }>;
-      expect(listBody).toHaveLength(4);
+      expect(listBody).toHaveLength(2);
 
       // Relabel table 1 via PATCH (TAB-001 AC1)
       const patchRes = await app.request('/api/tables/tbl-1', {
@@ -62,8 +62,8 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
       const audits = await db.select().from(auditEntries);
       expect(audits.some((a) => a.what === 'table.update')).toBe(true);
 
-      // Try removing table when exactly 4 tables remain -> should fail (min 4 tables required)
-      const minDelRes = await app.request('/api/tables/tbl-4', {
+      // Try removing a table when exactly 2 tables remain -> should fail (min 2 tables required)
+      const minDelRes = await app.request('/api/tables/tbl-2', {
         method: 'DELETE',
         headers: {
           'x-request-id': 'req-t-del-min',
@@ -71,7 +71,7 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
       });
       expect(minDelRes.status).toBe(400);
 
-      // Create a 5th table via POST
+      // Create a 3rd table via POST
       const createRes = await app.request('/api/tables', {
         method: 'POST',
         headers: {

@@ -252,7 +252,7 @@
     "tables": {
       "eyebrow": "POČET STOLOV",
       "title": "Stoly podujatia",
-      "listLabel": "Zoznam stolov",
+      "listLabel": "Čísla stolov",
       "loading": "Načítavajú sa stoly…",
       "loadError": {
         "title": "Stoly sa nepodarilo načítať",
@@ -267,49 +267,38 @@
       "notReady_one": "Podujatie nie je pripravené. Chýba ešte {{count}} stôl.",
       "notReady_few": "Podujatie nie je pripravené. Chýbajú ešte {{count}} stoly.",
       "notReady_other": "Podujatie nie je pripravené. Chýba ešte {{count}} stolov.",
-      "label": "NÁZOV STOLA",
-      "newLabel": "NÁZOV NOVÉHO STOLA",
-      "rename": "Premenovať",
-      "remove": "Odstrániť",
-      "removeNamed": "Odstrániť stôl s názvom {{label}}",
-      "add": "Pridať stôl",
-      "status": {
-        "in_play": "Hrá sa",
-        "out_of_service": "Mimo prevádzky"
+      "hint": "Ťuknutím na číslo stôl pridáte alebo odstránite. Podujatie má {{min}} až {{max}} stolov.",
+      "pick": "Stôl {{label}}",
+      "pickOut": "Stôl {{label}}, mimo prevádzky",
+      "othersLabel": "Ďalšie stoly",
+      "removeOther": "Odstrániť stôl {{label}}",
+      "outHint": "Stôl s prerušovaným okrajom je mimo prevádzky.",
+      "othersHint": "Tieto stoly nemajú číslo od 1 do {{max}}. Ťuknutím ich odstránite.",
+      "off": {
+        "limitMin_one": "Podujatie musí mať aspoň {{count}} stôl, preto sa stôl nedá odstrániť.",
+        "limitMin_few": "Podujatie musí mať aspoň {{count}} stoly, preto sa stôl nedá odstrániť.",
+        "limitMin_other": "Podujatie musí mať aspoň {{count}} stolov, preto sa stôl nedá odstrániť.",
+        "limitMax": "Podujatie má najviac {{max}} stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.",
+        "inPlay": "Na stole sa práve hrá, preto sa nedá odstrániť.",
+        "matchLocked": "Stôl má zápasy v rade alebo v hre, preto sa nedá odstrániť."
       },
-      "duplicate": "Iný stôl má rovnaký názov. Uložiť sa dá, ale stoly sa potom nedajú rozlíšiť.",
-      "limitMax": "Podujatie má najviac {{max}} stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.",
-      "limitMin": "Podujatie musí mať aspoň 4 stoly, preto sa stôl nedá odstrániť.",
       "added": "Pridaný stôl: {{label}}.",
-      "renamed": "Uložený názov: {{label}}.",
       "removed": "Odstránený stôl: {{label}}.",
-      "unchanged": "Nič sa nezmenilo. Názov je už uložený.",
-      "validation": {
-        "labelRequired": "Zadajte názov stola.",
-        "labelTooLong": "Názov stola môže mať najviac 40 znakov."
-      },
       "refused": {
-        "noAnswer": "Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Stlačte tlačidlo znova; odošle sa rovnaká žiadosť a zmena sa nepoužije dvakrát.",
+        "noAnswer": "Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Ťuknite na stôl znova; odošle sa rovnaká žiadosť a zmena sa nepoužije dvakrát.",
         "session": "Relácia skončila. Prihláste sa znova a zmenu skúste ešte raz.",
         "gone": "Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.",
-        "matchLocked": "Stôl sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.",
-        "limitMax": "Podujatie už má 10 stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.",
-        "limitMin": "Podujatie musí mať aspoň 4 stoly, stôl sa neodstránil. Zoznam sa obnovil.",
+        "matchLocked": "Stôl {{label}} sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.",
+        "limitMax": "Podujatie už má {{max}} stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.",
+        "limitMin_one": "Podujatie musí mať aspoň {{count}} stôl, stôl sa neodstránil. Zoznam sa obnovil.",
+        "limitMin_few": "Podujatie musí mať aspoň {{count}} stoly, stôl sa neodstránil. Zoznam sa obnovil.",
+        "limitMin_other": "Podujatie musí mať aspoň {{count}} stolov, stôl sa neodstránil. Zoznam sa obnovil.",
         "rateLimited": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
         "rateLimited_one": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundu.",
         "rateLimited_few": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",
         "rateLimited_other": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
         "conflict": "Zmenu sa nepodarilo uložiť, lebo medzitým prišla iná zmena. Zoznam sa obnovil; skontrolujte ho a skúste znova.",
-        "inProgress": "Táto zmena sa ešte spracúva. Počkajte chvíľu a stlačte tlačidlo znova; odošle sa rovnaká žiadosť."
-      },
-      "removeDialog": {
-        "title": "Odstrániť stôl s názvom {{label}}?",
-        "close": "Zavrieť",
-        "text": "Odstráni sa stôl s názvom {{label}} zo zoznamu podujatia.",
-        "matches": "Stôl, ktorý má zápasy v rade alebo v hre, sa neodstráni a zoznam sa obnoví.",
-        "cancel": "Zrušiť",
-        "confirm": "Odstrániť stôl",
-        "removing": "Odstraňuje sa…"
+        "inProgress": "Táto zmena sa ešte spracúva. Počkajte chvíľu a ťuknite na stôl znova; odošle sa rovnaká žiadosť."
       }
     },
     "save": "Uložiť nastavenie",
@@ -574,12 +563,12 @@
       },
       "missingLabel": "Ešte nie je hotové:",
       "missing": {
-        "tables_one": "Podujatie musí mať aspoň 4 stoly. Chýba {{count}} stôl.",
-        "tables_few": "Podujatie musí mať aspoň 4 stoly. Chýbajú {{count}} stoly.",
-        "tables_other": "Podujatie musí mať aspoň 4 stoly. Chýba {{count}} stolov.",
+        "tables_one": "Podujatie musí mať aspoň {{min}} stoly. Chýba {{count}} stôl.",
+        "tables_few": "Podujatie musí mať aspoň {{min}} stoly. Chýbajú {{count}} stoly.",
+        "tables_other": "Podujatie musí mať aspoň {{min}} stoly. Chýba {{count}} stolov.",
         "noPin": "Rozhodcovia nemajú PIN. Nastavte ho v sekcii Spoločný PIN rozhodcov.",
         "noDivisionStarted": "Ešte nie je spustená žiadna kategória.",
-        "tables": "Podujatie musí mať aspoň 4 stoly. Chýba {{count}} stolov."
+        "tables": "Podujatie musí mať aspoň {{min}} stoly. Chýba {{count}} stolov."
       },
       "complete": {
         "openDivisions_one": "Ešte nie je dokončená {{count}} kategória.",

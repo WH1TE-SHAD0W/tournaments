@@ -1,50 +1,36 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError, RpcNetworkError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
-import { createTable, deleteTable, fetchTables, renameTable, tablesKey } from './tables-api';
-import { TableRemoveDialog } from './TableRemoveDialog';
+import { OffReason } from '../divisions/OffReason';
+import { boardKey, fetchBoard } from '../control-room/board-api';
+import { createTable, deleteTable, fetchTables, tablesKey } from './tables-api';
 import {
-  canAddTable,
-  canRemoveTable,
-  checkLabel,
-  keepOrder,
+  addOffReason,
+  busyTableIds,
   missingTables,
-  sameLabelElsewhere,
-  sortTables,
+  pickerOf,
+  removeOffReason,
   MAX_TABLES,
   MIN_TABLES,
   type TableRow,
 } from './tables-model';
 
 type Operation =
-  | { kind: 'add'; label: string; requestId: string }
-  | { kind: 'rename'; id: string; label: string; requestId: string }
-  | { kind: 'remove'; id: string; label: string; requestId: string };
+  | { kind: 'add'; key: string; label: string; requestId: string }
+  | { kind: 'remove'; key: string; id: string; label: string; requestId: string };
+/** An operation before its request id is chosen (one per member of the union). */
+type Unsent = Operation extends infer O ? (O extends Operation ? Omit<O, 'requestId'> : never) : never;
 type Notice = { tone: 'status' | 'error'; text: string } | null;
-/** A request whose answer is not known: its id is kept only for an untouched retry (same field, same text). */
+/** An operation whose answer is not known: a press of the same button sends the same request id again. */
 interface Pending {
-  id: string;
-  label: string;
+  key: string;
   requestId: string;
 }
-/** What a failed answer means: the text, whether the request id is kept for a retry, and whether the table is gone. */
-interface Failure {
-  text: string;
-  keepId: boolean;
-  gone: boolean;
-}
-
-const withoutKey = <V,>(record: Record<string, V>, key: string): Record<string, V> => {
-  if (!(key in record)) return record;
-  const next = { ...record };
-  delete next[key];
-  return next;
-};
 
 /** The list with one row replaced by its id, or the row added at the end when it is new (a replayed add is not a second table). */
 function upsert(list: TableRow[], row: TableRow): TableRow[] {
@@ -52,19 +38,19 @@ function upsert(list: TableRow[], row: TableRow): TableRow[] {
 }
 
 /**
- * The tables of the event (TAB-001 item 1), ported from the prototype's "POČET STOLOV" setting, which only had a count:
- * here each table has its own editable label, and the admin adds and removes them one by one.
+ * The tables of the event (TAB-001 item 1, owner request 19 Dec 2026): a row of square number buttons 1..MAX_TABLES. A
+ * selected button (the orange primary style, `aria-pressed`) is table "k"; pressing an unselected one adds table "k",
+ * pressing a selected one removes it. The count line counts the tables. Tables are not renamed.
  *
- * - From 0 to 3 tables the event is not ready, and the panel says how many are still missing; adding one at a time is
- *   allowed below the maximum of 10. Removing is not allowed at 4 tables or fewer. A disabled button always has its reason
- *   as text.
- * - The panel owns the request id of each operation. An untouched retry (same field, same text, after no answer, or a
- *   request that is still running, or a gateway failure) sends the same id, so the server answers the stored result; an
- *   edited field, a settled operation, a refusal, a conflict or a rate limit gets a new id.
- * - A rename is kept in the row as typed (drafts are keyed by table id): a background refetch, a refused save, or the add
- *   or removal of another table does not lose it.
- * - A label that another table already has is warned about before saving; the server accepts it.
- * - Rows keep their order while someone is typing; a draft counts only while its table is listed and its text differs.
+ * - A button that cannot be pressed (the minimum of 2, the maximum, or a table with matches waiting or playing, read from
+ *   the control room board) is `aria-disabled`, keeps focus and hover, and says why in the bubble of `OffReason`.
+ * - A table whose label is not a number 1..MAX_TABLES (or a second table with the same number) is an extra outline
+ *   button after the numbers, with its label; it removes that table under the same rules and never renames it
+ *   (TAB-001 item 1 Default). The count line counts every table, these included, as the server does.
+ * - A table out of service has a dashed edge, explained by a line under the buttons.
+ * - The panel owns the request id of each operation: a press of the same button after no answer (or after
+ *   REQUEST_IN_PROGRESS from another tab) sends the same id, so the server answers the stored result; a settled operation, a refusal, a conflict or a rate limit gets a new one.
+ * - Removing has no dialog: a table that is removed can be added again with one press, and one with matches is refused.
  */
 export function TablesPanel() {
   const { t } = useTranslation('admin');
@@ -79,211 +65,117 @@ export function TablesPanel() {
   });
   const rows: TableRow[] = useMemo(() => query.data ?? [], [query.data]);
   const count = rows.length;
+  const { slots, others } = useMemo(() => pickerOf(rows), [rows]);
 
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [rowError, setRowError] = useState<Record<string, string>>({});
-  const [renameKeys, setRenameKeys] = useState<Record<string, Pending>>({});
-  const [addText, setAddText] = useState('');
-  const [addError, setAddError] = useState<string | null>(null);
-  const [addKey, setAddKey] = useState<Pending | null>(null);
-  const [removing, setRemoving] = useState<TableRow | null>(null);
-  const [removeError, setRemoveError] = useState<string | null>(null);
-  const [removeKey, setRemoveKey] = useState<Pending | null>(null);
+  // Which tables have matches waiting or playing: the control room board's queues (TAB-006). Without it (not read yet,
+  // or the read failed) a table looks removable and the server's refusal says why.
+  const board = useQuery({ queryKey: boardKey(), queryFn: () => adminRequest(queryClient, fetchBoard), staleTime: 0, retry: false });
+  const busy = useMemo(() => busyTableIds(board.data ?? []), [board.data]);
+
+  const [pending, setPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
-  const addRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (notice) noticeRef.current?.focus();
-  }, [notice]);
-
-  // A draft counts only while its table is still listed and its text differs from the saved label (a vanished table
-  // must not keep the order frozen).
-  const editing = rows.some((r) => drafts[r.id] !== undefined && drafts[r.id] !== r.label) || addText.trim() !== '' || removing !== null;
-  const [frozen, setFrozen] = useState<string[] | null>(null);
-  if (editing && frozen === null) setFrozen(sortTables(rows).map((r) => r.id));
-  if (!editing && frozen !== null) setFrozen(null);
-  const ordered = frozen !== null ? keepOrder(rows, frozen) : sortTables(rows);
-
-  const addEnabled = canAddTable(count) || addKey !== null;
-
-  function focusAfterRemove(rowId: string | null) {
-    setTimeout(() => {
-      const back = rowId ? (document.getElementById(`tables-remove-${rowId}`) as HTMLButtonElement | null) : null;
-      if (back && !back.disabled) {
-        back.focus();
-      } else if (addRef.current && !addRef.current.disabled) {
-        addRef.current.focus();
-      } else {
-        panelRef.current?.focus();
-      }
-    });
-  }
-
-  /** What a failed answer means on this screen. The rate limit and the conflict are refusals, not "may have been saved". */
-  function failureOf(error: unknown, kind: Operation['kind']): Failure {
+  /** What a failed answer means: the text, whether the request id is kept for a retry, and a table the server keeps. */
+  function failureOf(error: unknown, op: Operation): { text: string; keepId: boolean } {
     if (error instanceof RpcError && error.status === 429) {
-      return { text: t('setup.tables.refused.rateLimited', { count: Math.max(1, Math.ceil(error.retryAfter ?? 1)) }), keepId: false, gone: false };
+      return { text: t('setup.tables.refused.rateLimited', { count: Math.max(1, Math.ceil(error.retryAfter ?? 1)) }), keepId: false };
     }
-    if (error instanceof RpcError && error.code === 'CONFLICT') {
-      return { text: t('setup.tables.refused.conflict'), keepId: false, gone: false };
-    }
-    if (error instanceof RpcError && error.code === 'REQUEST_IN_PROGRESS') {
-      return { text: t('setup.tables.refused.inProgress'), keepId: true, gone: false };
-    }
-    if (isUnanswered(error) || error instanceof RpcNetworkError) {
-      return { text: t('setup.tables.refused.noAnswer'), keepId: true, gone: false };
-    }
+    if (error instanceof RpcError && error.code === 'CONFLICT') return { text: t('setup.tables.refused.conflict'), keepId: false };
+    if (error instanceof RpcError && error.code === 'REQUEST_IN_PROGRESS') return { text: t('setup.tables.refused.inProgress'), keepId: true };
+    if (isUnanswered(error) || error instanceof RpcNetworkError) return { text: t('setup.tables.refused.noAnswer'), keepId: true };
     if (error instanceof RpcError) {
-      if (error.status === 401) return { text: t('setup.tables.refused.session'), keepId: false, gone: false };
-      if (error.code === 'NOT_FOUND') return { text: t('setup.tables.refused.gone'), keepId: false, gone: true };
-      if (error.code === 'MATCH_LOCKED') return { text: t('setup.tables.refused.matchLocked'), keepId: false, gone: false };
+      if (error.status === 401) return { text: t('setup.tables.refused.session'), keepId: false };
+      if (error.code === 'NOT_FOUND') return { text: t('setup.tables.refused.gone'), keepId: false };
+      if (error.code === 'MATCH_LOCKED' && op.kind === 'remove') {
+        return { text: t('setup.tables.refused.matchLocked', { label: op.label }), keepId: false };
+      }
       if (error.code === 'VALIDATION_ERROR' && error.field === 'tableCount') {
-        return { text: kind === 'add' ? t('setup.tables.refused.limitMax') : t('setup.tables.refused.limitMin'), keepId: false, gone: false };
+        return op.kind === 'add'
+          ? { text: t('setup.tables.refused.limitMax', { max: MAX_TABLES }), keepId: false }
+          : { text: t('setup.tables.refused.limitMin', { count: MIN_TABLES }), keepId: false };
       }
-      if (error.code === 'VALIDATION_ERROR' && error.field === 'label') {
-        return { text: t('setup.tables.validation.labelRequired'), keepId: false, gone: false };
-      }
-      return { text: translateErrorCode(error.code), keepId: false, gone: false };
+      return { text: translateErrorCode(error.code), keepId: false };
     }
-    return { text: t('setup.error.network'), keepId: false, gone: false };
+    return { text: t('setup.error.network'), keepId: false };
   }
 
   const mutation = useMutation({
     mutationFn: (op: Operation) =>
       adminRequest(queryClient, async () => {
         if (op.kind === 'add') return createTable(op.label, op.requestId);
-        if (op.kind === 'rename') return renameTable(op.id, op.label, op.requestId);
         await deleteTable(op.id, op.requestId);
         return null;
       }),
     onSuccess: (result, op) => {
+      setPending(null);
       if (op.kind === 'add') {
-        setAddKey(null);
-        setAddText('');
-        setAddError(null);
         setNotice({ tone: 'status', text: t('setup.tables.added', { label: op.label }) });
         if (result) queryClient.setQueryData<TableRow[]>(tablesKey, (list) => upsert(list ?? [], result));
-      } else if (op.kind === 'rename') {
-        setRenameKeys((k) => withoutKey(k, op.id));
-        setDrafts((d) => withoutKey(d, op.id));
-        setRowError((e) => withoutKey(e, op.id));
-        setNotice({ tone: 'status', text: t('setup.tables.renamed', { label: op.label }) });
-        if (result) queryClient.setQueryData<TableRow[]>(tablesKey, (list) => (list ?? []).map((r) => (r.id === op.id ? result : r)));
       } else {
-        setRemoveKey(null);
-        setDrafts((d) => withoutKey(d, op.id));
-        setRemoving(null);
-        setRemoveError(null);
         setNotice({ tone: 'status', text: t('setup.tables.removed', { label: op.label }) });
         queryClient.setQueryData<TableRow[]>(tablesKey, (list) => (list ?? []).filter((r) => r.id !== op.id));
-        focusAfterRemove(op.id);
       }
       void queryClient.invalidateQueries({ queryKey: tablesKey });
+      void queryClient.invalidateQueries({ queryKey: boardKey() });
     },
     onError: (error, op) => {
+      const failure = failureOf(error, op);
+      setPending(failure.keepId ? { key: op.key, requestId: op.requestId } : null);
+      setNotice({ tone: 'error', text: failure.text });
       // The answer may have been lost after a save, or another admin may have changed the list: read it again.
       void queryClient.invalidateQueries({ queryKey: tablesKey });
-      const failure = failureOf(error, op.kind);
-      const kept: Pending = { id: op.kind === 'add' ? '' : op.id, label: op.label, requestId: op.requestId };
-      if (op.kind === 'add') {
-        setAddKey(failure.keepId ? kept : null);
-        setAddError(failure.text);
-        return;
-      }
-      if (op.kind === 'rename') {
-        setRenameKeys((k) => (failure.keepId ? { ...k, [op.id]: kept } : withoutKey(k, op.id)));
-        if (failure.gone) {
-          // The row leaves the list on the refetch: the message goes to the screen, not to the row that is gone.
-          setDrafts((d) => withoutKey(d, op.id));
-          setRowError((e) => withoutKey(e, op.id));
-          setNotice({ tone: 'error', text: failure.text });
-        } else {
-          setRowError((e) => ({ ...e, [op.id]: failure.text }));
-        }
-        return;
-      }
-      setRemoveKey(failure.keepId ? kept : null);
-      if (failure.gone) setDrafts((d) => withoutKey(d, op.id));
-      if (failure.keepId) {
-        // No answer: the dialog stays open, so the same request (same id) can be sent again.
-        setRemoveError(failure.text);
-        return;
-      }
-      setRemoving(null);
-      setRemoveError(null);
-      setNotice({ tone: 'error', text: failure.text });
-      focusAfterRemove(op.id);
+      void queryClient.invalidateQueries({ queryKey: boardKey() });
     },
   });
   const busyNow = mutation.isPending;
 
-  function typedRename(row: TableRow, value: string) {
-    setDrafts((d) => ({ ...d, [row.id]: value }));
-    setRowError((e) => withoutKey(e, row.id));
-    setRenameKeys((k) => withoutKey(k, row.id));
-  }
-
-  function saveRename(event: FormEvent<HTMLFormElement>, row: TableRow) {
-    event.preventDefault();
+  function send(op: Unsent) {
     if (busyNow) return;
-    const typed = drafts[row.id] ?? row.label;
-    const { label, problem } = checkLabel(typed);
-    if (problem) {
-      setRowError((e) => ({ ...e, [row.id]: t(`setup.tables.validation.${problem}`) }));
-      document.getElementById(`tables-label-${row.id}`)?.focus();
-      return;
-    }
-    if (label === row.label) {
-      setDrafts((d) => withoutKey(d, row.id));
-      setRowError((e) => withoutKey(e, row.id));
-      setRenameKeys((k) => withoutKey(k, row.id));
-      setNotice({ tone: 'status', text: t('setup.tables.unchanged') });
-      return;
-    }
+    const requestId = pending && pending.key === op.key ? pending.requestId : randomRequestId();
+    setPending({ key: op.key, requestId });
     setNotice(null);
-    const kept = renameKeys[row.id];
-    const requestId = kept && kept.label === label ? kept.requestId : randomRequestId();
-    setRenameKeys((k) => ({ ...k, [row.id]: { id: row.id, label, requestId } }));
-    mutation.mutate({ kind: 'rename', id: row.id, label, requestId });
+    mutation.mutate({ ...op, requestId } as Operation);
   }
 
-  function addTable(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busyNow || !addEnabled) return;
-    const { label, problem } = checkLabel(addText);
-    if (problem) {
-      setAddError(t(`setup.tables.validation.${problem}`));
-      addRef.current?.focus();
-      return;
-    }
-    setNotice(null);
-    // An unanswered add keeps its id while the field is untouched; at 10 tables it is still sent, and the server replays it.
-    const requestId = addKey && addKey.label === label ? addKey.requestId : randomRequestId();
-    setAddKey({ id: '', label, requestId });
-    mutation.mutate({ kind: 'add', label, requestId });
-  }
-
-  function confirmRemove() {
-    if (!removing || busyNow) return;
-    setRemoveError(null);
-    const requestId = removeKey && removeKey.id === removing.id ? removeKey.requestId : randomRequestId();
-    setRemoveKey({ id: removing.id, label: removing.label, requestId });
-    mutation.mutate({ kind: 'remove', id: removing.id, label: removing.label, requestId });
-  }
-
-  function closeRemove() {
-    const row = removing;
-    setRemoving(null);
-    setRemoveError(null);
-    setRemoveKey(null);
-    focusAfterRemove(row ? row.id : null);
+  /**
+   * One button. A number button is a toggle: selected (`aria-pressed`, the orange primary style) when its table exists.
+   * An extra table (a label that is not a number 1..MAX_TABLES) is an outline button that removes it, named for that.
+   */
+  function pickerButton(key: string, label: string, table: TableRow | null, extra = false) {
+    const reason = table ? removeOffReason(table, count, busy) : addOffReason(count);
+    const tipId = `tables-off-${key}`;
+    const off = reason !== null;
+    const running = busyNow && pending?.key === (table ? `remove:${table.id}` : `add:${label}`);
+    const out = table?.status === 'out_of_service';
+    const name = extra ? t('setup.tables.removeOther', { label }) : t(out ? 'setup.tables.pickOut' : 'setup.tables.pick', { label });
+    return (
+      <li key={key} className="admin-table-pick-item">
+        <OffReason tipId={tipId} reason={reason ? t(`setup.tables.off.${reason}`, { count: MIN_TABLES, max: MAX_TABLES }) : null}>
+          <button
+            type="button"
+            className={[table && !extra ? 'admin-primary-button' : 'admin-secondary-button', 'admin-table-pick', extra ? 'admin-table-pick-extra' : '']
+              .filter(Boolean)
+              .join(' ')}
+            data-out={out || undefined}
+            aria-pressed={extra ? undefined : table !== null}
+            aria-label={name}
+            aria-disabled={off || undefined}
+            aria-describedby={off ? tipId : undefined}
+            aria-busy={running || undefined}
+            onClick={() => {
+              if (off || busyNow) return;
+              if (table) send({ kind: 'remove', key: `remove:${table.id}`, id: table.id, label: table.label });
+              else send({ kind: 'add', key: `add:${label}`, label });
+            }}
+          >
+            {label}
+          </button>
+        </OffReason>
+      </li>
+    );
   }
 
   const missing = missingTables(count);
-  const removeAllowed = canRemoveTable(count);
-  const addDuplicate = sameLabelElsewhere(rows, addText);
 
   if (query.isPending) {
     return (
@@ -296,7 +188,7 @@ export function TablesPanel() {
   }
 
   return (
-    <section ref={panelRef} tabIndex={-1} className="admin-panel admin-tables" aria-label={t('setup.tables.title')}>
+    <section className="admin-panel admin-tables" aria-label={t('setup.tables.title')}>
       <PanelHeading eyebrow={t('setup.tables.eyebrow')} title={t('setup.tables.title')} />
       {query.isError && query.data === undefined ? (
         <div className="admin-load-error">
@@ -308,7 +200,9 @@ export function TablesPanel() {
         </div>
       ) : (
         <>
-          <p className="admin-tables-count">{t('setup.tables.count', { count })}</p>
+          <p className="admin-tables-count" id="tables-count">
+            {t('setup.tables.count', { count })}
+          </p>
           {missing > 0 && (
             <p className="admin-notice admin-notice-warning" role="status">
               {t('setup.tables.notReady', { count: missing })}
@@ -319,120 +213,27 @@ export function TablesPanel() {
               {t('setup.tables.refreshFailed')}
             </p>
           )}
-          <ul className="admin-tables-list" aria-label={t('setup.tables.listLabel')}>
-            {ordered.map((row) => {
-              const value = drafts[row.id] ?? row.label;
-              const { problem } = checkLabel(value);
-              const duplicate = !problem && sameLabelElsewhere(rows, value, row.id);
-              const describedBy = [rowError[row.id] ? `tables-row-error-${row.id}` : null, duplicate ? `tables-dup-${row.id}` : null]
-                .filter(Boolean)
-                .join(' ');
-              return (
-                <li key={row.id} className="admin-tables-row">
-                  <form className="admin-tables-rename" onSubmit={(event) => saveRename(event, row)} noValidate>
-                    <label className="admin-field">
-                      {t('setup.tables.label')}
-                      <input
-                        id={`tables-label-${row.id}`}
-                        name="label"
-                        value={value}
-                        readOnly={busyNow}
-                        onChange={(event) => typedRename(row, event.target.value)}
-                        aria-invalid={rowError[row.id] ? true : undefined}
-                        aria-describedby={describedBy || undefined}
-                      />
-                    </label>
-                    <button className="admin-secondary-button" type="submit" disabled={busyNow}>
-                      {t('setup.tables.rename')}
-                    </button>
-                  </form>
-                  {row.status !== 'free' && <p className="admin-tables-status">{t(`setup.tables.status.${row.status}`)}</p>}
-                  {rowError[row.id] && (
-                    <p id={`tables-row-error-${row.id}`} className="admin-field-error" role="alert">
-                      {rowError[row.id]}
-                    </p>
-                  )}
-                  {duplicate && (
-                    <p id={`tables-dup-${row.id}`} className="admin-field-hint" role="status">
-                      {t('setup.tables.duplicate')}
-                    </p>
-                  )}
-                  <button
-                    id={`tables-remove-${row.id}`}
-                    className="admin-secondary-button"
-                    type="button"
-                    disabled={busyNow || !removeAllowed}
-                    aria-label={t('setup.tables.removeNamed', { label: row.label })}
-                    aria-describedby={removeAllowed ? undefined : 'tables-limit-min'}
-                    onClick={() => {
-                      setRemoveError(null);
-                      setRemoving(row);
-                    }}
-                  >
-                    {t('setup.tables.remove')}
-                  </button>
-                </li>
-              );
-            })}
+          <p className="admin-field-hint" id="tables-hint">
+            {t('setup.tables.hint', { min: MIN_TABLES, max: MAX_TABLES })}
+          </p>
+          <ul className="admin-table-picker" aria-label={t('setup.tables.listLabel')} aria-describedby="tables-count tables-hint">
+            {slots.map((slot) => pickerButton(`n${slot.n}`, String(slot.n), slot.table))}
           </ul>
-          {!removeAllowed && (
-            <p id="tables-limit-min" className="admin-field-hint">
-              {t('setup.tables.limitMin', { min: MIN_TABLES })}
-            </p>
+          {rows.some((r) => r.status === 'out_of_service') && <p className="admin-field-hint">{t('setup.tables.outHint')}</p>}
+          {others.length > 0 && (
+            <>
+              <p className="admin-field-hint" id="tables-others-hint">
+                {t('setup.tables.othersHint', { max: MAX_TABLES })}
+              </p>
+              <ul className="admin-table-picker" aria-label={t('setup.tables.othersLabel')} aria-describedby="tables-others-hint">
+                {others.map((row) => pickerButton(`x${row.id}`, row.label, row, true))}
+              </ul>
+            </>
           )}
-          <form className="admin-tables-add" onSubmit={addTable} noValidate>
-            <label className="admin-field">
-              {t('setup.tables.newLabel')}
-              <input
-                ref={addRef}
-                id="tables-new-label"
-                name="newLabel"
-                value={addText}
-                readOnly={busyNow}
-                disabled={!addEnabled}
-                onChange={(event) => {
-                  setAddText(event.target.value);
-                  setAddError(null);
-                  setAddKey(null);
-                }}
-                aria-invalid={addError ? true : undefined}
-                aria-describedby={
-                  [addError ? 'tables-add-error' : null, addDuplicate ? 'tables-add-dup' : null, !addEnabled ? 'tables-limit-max' : null]
-                    .filter(Boolean)
-                    .join(' ') || undefined
-                }
-              />
-            </label>
-            {addDuplicate && (
-              <p id="tables-add-dup" className="admin-field-hint" role="status">
-                {t('setup.tables.duplicate')}
-              </p>
-            )}
-            {!addEnabled && (
-              <p id="tables-limit-max" className="admin-field-hint">
-                {t('setup.tables.limitMax', { max: MAX_TABLES })}
-              </p>
-            )}
-            {addError && (
-              <p id="tables-add-error" className="admin-field-error" role="alert">
-                {addError}
-              </p>
-            )}
-            <button className="admin-primary-button" type="submit" disabled={busyNow || !addEnabled}>
-              <Plus aria-hidden="true" />
-              {t('setup.tables.add')}
-            </button>
-          </form>
         </>
       )}
-      {removing && <TableRemoveDialog table={removing} busy={busyNow} failure={removeError} onCancel={closeRemove} onConfirm={confirmRemove} />}
       {notice && (
-        <p
-          ref={noticeRef}
-          tabIndex={-1}
-          className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
-          role={notice.tone === 'status' ? 'status' : 'alert'}
-        >
+        <p className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'} role={notice.tone === 'status' ? 'status' : 'alert'}>
           {notice.text}
         </p>
       )}
