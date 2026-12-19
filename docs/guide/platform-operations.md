@@ -75,7 +75,7 @@ runs it every 15 minutes (`compose/backup.crontab`).
   rebuilt VM, a lost folder) nothing is deleted there. Other files in that folder are left alone.
 - Needs rsync on both hosts, and the deploy user in the `docker` group. `BACKUP_REMOTE` is added to
   `/srv/tournaments/.env` by hand (`init-env.sh` does not ask for it). Preparing the backup host, the key and the cron
-  line step by step: the backups runbook (#680) and the backup host (#91).
+  line step by step: [backup-and-monitoring.md](../runbooks/backup-and-monitoring.md) (the backup host is #91).
 - It never starts the database and skips its run while a deploy holds the deploy lock (the deploy takes its own
   backup). A deploy that starts during a dump can make that one run fail; the next run 15 minutes later is normal.
 - One log line per run: `ok: ...`, `FAILED: ...` (exit code 1, nothing new kept) or `NOT COPIED: ...` (exit code 2,
@@ -86,7 +86,9 @@ runs it every 15 minutes (`compose/backup.crontab`).
   turned off after the event, the dumps left on both hosts must be deleted by hand.
 
 ## Not built yet
-- The backup target (#91), the restore runbook (#228) and its test at the rehearsal (#252). Until they are merged and
-  tried, do not restore a dump yourself.
+- The backup target (#91) and the restore test at the rehearsal (#252). The restore steps are in
+  [development.md](../development.md#restore-a-dump-into-an-empty-database-plt-007-item-2); until #252 has tried them,
+  do not restore a dump on event day.
 - The external uptime monitor (PLT-005 item 2: #282).
-- The runbooks for backups and monitoring (#680) and for the event day (#682).
+- The runbook for the event day (#682). Backups and monitoring step by step:
+  [backup-and-monitoring.md](../runbooks/backup-and-monitoring.md).

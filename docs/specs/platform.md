@@ -103,7 +103,8 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Status:** accepted
 - **Delivered by:** item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
   `apps/server/src/lib/backup-script.test.ts`); item 2 in part: the restore command `compose/restore.sh` by #748 (test
-  `apps/server/src/lib/restore-script.test.ts`); the steps (#228) and the rehearsal test (#252) wait for their issues
+  `apps/server/src/lib/restore-script.test.ts`) and the steps in `docs/development.md` by #228; the rehearsal test (#252)
+  waits for its issue
 - **Acceptance:**
   1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
   2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
@@ -114,7 +115,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   copied.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
   line settled by default (#205). 2026-12-19: the restore command delivered by
-  #748.
+  #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging).
 
 ### PLT-008 Build and deploy
 - **Status:** accepted

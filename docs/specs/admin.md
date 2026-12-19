@@ -356,6 +356,7 @@ and manage every tournament.
 
 ### ADM-017 Diploma templates are kept in Postgres and their files in Cloudflare R2
 - **Status:** accepted
+- **Delivered by:** items 2 and 4, and item 3's file deletion (`deletePrefix`), by #1124 (`apps/server/src/lib/blob-store.ts`, settings in `apps/server/src/lib/env.ts`, test `apps/server/src/lib/blob-store.test.ts`); calling it when a template or tournament is deleted, and items 1 and 5, wait for #1123 and #1127
 - **Acceptance:**
   1. Postgres keeps each tournament's template: its three files' storage keys, their checksums and
      content types, and the slot, colour and font size Gemini found for each place.

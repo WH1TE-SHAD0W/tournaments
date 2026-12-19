@@ -18,6 +18,7 @@ Every runbook follows the same rules:
 | [server-setup.md](server-setup.md) | You set up the DNS, the two VMs, the Cloudflare Tunnels, the mailbox, Turnstile, Sentry, the edge rate limits and the `.env` files, in this order. | #54, #71, #82, #83, #84, #72, #94, #204 |
 | [deploy-and-rollback.md](deploy-and-rollback.md) | You deploy a tag to staging, create the two admin accounts, check that a deploy is healthy, promote the same tag to production, roll back, or prepare for the 27 December freeze. | #227, #250, #251, #679 |
 | [rehearsals.md](rehearsals.md) | You run the load test on staging and keep its result, run the dress rehearsal with the seed and auto-play, rehearse at the venue on 28 December with a real iPhone, clear the rehearsal data from staging, or check that seed and auto-play cannot touch production. | #407, #433, #275, #681 |
+| [backup-and-monitoring.md](backup-and-monitoring.md) | You prepare the backup host, connect each VM to it, turn the 15-minute dumps on and check them, test a restore at the rehearsal, set up the uptime monitor and its phone alert, or clean the backups up after the event. | #91, #205, #252, #282, #680 |
 
 More runbooks are added here as they are written.
 
