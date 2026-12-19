@@ -297,7 +297,7 @@ export function useTimeout({
     endsAt,
     running: timeoutRunning(endsAt),
     /** SCO-009 item 1: whose timeout runs; null when none runs or the server did not say. */
-    player: endsAt !== null ? (runningPlayer ?? listedPlayer ?? null) : null,
+    player: endsAt !== null ? runningPlayer : null,
     /** The player the last choice or its notice concerns (the pending line, the refusals); null when not known. */
     subject,
     busy,

@@ -106,10 +106,10 @@ of every set, the deciding one included.
 
 - **Oddychový čas** (in each player's row under their panel, when no point waits): asks **Spustiť oddychový čas** for
   that player, then starts a one-minute countdown that fills the phone and names the player whose timeout it is
-  (**Oddychový čas: <name>**). **Ukončiť oddychový čas hráča <name>** ends it early. When
+  (**Oddychový čas: <name>**). **Ukončiť oddychový čas: <name>** ends it early. When
   the minute is over the screen goes back to scoring by itself. The countdown runs on the server's clock, so a phone
   clock that is minutes off does not change it. Each player has one timeout per match: once used, their button is
-  greyed (**Oddychový čas hráča <name> využitý** to a screen reader), and tapping it asks **Vrátiť oddychový čas** to give it back (SCO-009).
+  greyed (**Oddychový čas využitý: <name>** to a screen reader), and tapping it asks **Vrátiť oddychový čas** to give it back (SCO-009).
 - **Žltá karta** and **Červená karta** (in the same row): each asks a confirmation naming the player. A yellow card
   changes nothing but shows in colour on the phone, the Tables tab and the TV; tapping it again takes it back. A red
   card ends the match at once as a walkover for the opponent, whom the confirmation names, and returns to the list
