@@ -221,8 +221,10 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1093)
+- **Status:** implemented
+- **Delivered by:** #1093 (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site,
+  the registration pages, the player page, the referee pages and the buffet page; tests
+  `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`)
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
@@ -238,4 +240,6 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      belong to no tournament, shows none.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (buttons for everyone, "Rozhodca" label, collapse on a
   phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
-  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only.
+  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only. 2026-12-19: delivered by #1093;
+  settled by default, 2026-12-19: below 400 px the "Prihlásenie" menu shows its icon only (the name is kept for screen
+  readers) so the header does not overflow at 390 px; the TV page has no links (no controls).

@@ -53,5 +53,21 @@
       "title": "TV režim",
       "loading": "Načítava sa TV obrazovka..."
     }
+  },
+  "signIn": {
+    "label": "Prihlásenie pre bufet, rozhodcov a správcu",
+    "menu": "Prihlásenie",
+    "buffet": "Bufet",
+    "referee": "Rozhodca",
+    "admin": "Admin"
+  },
+  "buffet": {
+    "brandHome": "Živý turnaj",
+    "brandName": "RALLY",
+    "brandPeriod": ".",
+    "back": "Živý turnaj",
+    "eyebrow": "BUFET",
+    "title": "Prihlásenie do bufetu",
+    "preparing": "Prihlásenie pre bufet sa pripravuje. Zatiaľ tu nič nie je."
   }
 }

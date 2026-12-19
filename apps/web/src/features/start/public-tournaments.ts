@@ -34,3 +34,23 @@ export function usePublicTournaments() {
 export function tournamentTablesHref(id: string): string {
   return `/t/${encodeURIComponent(id)}/tables`;
 }
+
+/**
+ * The one active tournament's id, or null with several, none, or no answer (PLT-014 item 2: "active" is a tournament
+ * `/turnaje` lists, neither archived nor deleted; the list carries no state). Never guesses between several.
+ */
+export function soleTournamentId(list: readonly { id: string }[] | undefined): string | null {
+  return list && list.length === 1 ? list[0]!.id : null;
+}
+
+/** Asks for the public list and answers `soleTournamentId` of it; a failed request is null (never guess). */
+export async function fetchSoleTournamentId(): Promise<string | null> {
+  try {
+    const res = await api.api.public.tournaments.$get();
+    if (!res.ok) return null;
+    const body = (await res.json()) as { tournaments: { id: string }[] };
+    return soleTournamentId(body.tournaments);
+  } catch {
+    return null;
+  }
+}

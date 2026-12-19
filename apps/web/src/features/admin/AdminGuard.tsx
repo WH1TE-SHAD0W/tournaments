@@ -6,6 +6,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { getSessionState, signOut, type SessionState } from './auth-api';
 import { AuthShell } from './AuthShell';
 import { currentAdminPath, SESSION_KEY } from './session';
+import { fetchSoleTournamentId } from '../start/public-tournaments';
 
 /**
  * Wraps every /admin screen (ADM-001 item 2). Shows nothing of the console until a session is confirmed; sends a
@@ -44,12 +45,26 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (state !== 'signed-out') return;
-    const next = currentAdminPath();
-    void navigate({
-      to: '/admin/sign-in',
-      search: { next: next ?? undefined, ended: seenSignedIn.current ? true : undefined },
-      replace: true,
-    });
+    const path = window.location.pathname;
+    // Already on its way out: a late run on the sign-in address must not send the visitor again without `next`.
+    if (path === '/admin/sign-in') return;
+    let live = true;
+    const ended = seenSignedIn.current ? true : undefined;
+    const asked = currentAdminPath();
+    const signIn = (next: string | null) =>
+      void navigate({ to: '/admin/sign-in', search: { next: next ?? undefined, ended }, replace: true });
+    // PLT-014 item 2: a signed-out visit to the old `/admin` with exactly one active tournament signs in to that
+    // tournament (as `/t/<id>/admin` does); a signed-in admin keeps the tournament list here (ADM-011 item 1).
+    if (path === '/admin' || path === '/admin/') {
+      void fetchSoleTournamentId().then((id) => {
+        if (live) signIn(id ? `/admin/t/${encodeURIComponent(id)}/setup` : asked);
+      });
+    } else {
+      signIn(asked);
+    }
+    return () => {
+      live = false;
+    };
   }, [state, navigate, location.href]);
 
   if (state === 'signed-in') return <>{children}</>;

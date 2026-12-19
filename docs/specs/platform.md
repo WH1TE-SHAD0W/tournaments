@@ -195,8 +195,12 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-18: added for #1067 (settled by default, 2026-12-18).
 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1093)
+- **Status:** implemented
+- **Delivered by:** #1093 (`apps/web/src/routes/t.$tournamentId.buffet.tsx` with the page placeholder until #1090,
+  `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
+  `apps/web/src/features/tournament-site/LegacyRedirect.tsx`, and the signed-out `/admin` rule in
+  `apps/web/src/features/admin/AdminGuard.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`,
+  `e2e/sign-in-links.spec.ts`, `e2e/route-sweep.ts`)
 - **Acceptance:**
   1. The web app serves, per tournament: `/t/<tournament>/` (the public pages, DSH-001), `/t/<tournament>/buffet`
      (BUF-004), `/t/<tournament>/referee` (SCO-001 item 7) and `/t/<tournament>/admin` (the admin sign-in with that
@@ -213,4 +217,8 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-18: new, owner decision on epic #1088 ("all tournaments have to have their own routes"). The
   routes `/t/<id>/…` and `/t/<id>/referee` already exist (DSH-001 item 4, SCO-001 item 7); this requirement adds the
   buffet and admin routes and the redirects. Item 2's redirect rule settled by default, 2026-12-18. Item 5 flags the
-  new public routes for the owner's confirmation (AGENTS §1).
+  new public routes for the owner's confirmation (AGENTS §1). 2026-12-19: delivered by #1093; settled by default,
+  2026-12-19: "active" is a tournament `/turnaje` lists (that list has no state); the redirect is done by the web app
+  (it replaces the address, as a 302 would) rather than by the server; the query string travels with it (`?token=`,
+  `?t=`). Item 2 for `/admin`: only a visitor without an admin session is sent on (to `/t/<id>/admin`'s sign-in); a
+  signed-in admin keeps the tournament list at `/admin` (ADM-011 item 1), pending the owner's answer.

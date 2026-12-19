@@ -5,6 +5,7 @@ import "./referee-polish.css";
 
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { SignInLinks } from "../tournament-site/SignInLinks";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -21,6 +22,7 @@ export function RefereeShell({ offline = false, children }: { offline?: boolean;
           <span>{t("pin.brand_name")}<span className="brand-period">{t("pin.period")}</span></span>
         </Link>
         <div className="ref-header-actions">
+          <SignInLinks tournamentId={tournamentId} />
           {offline && <span className="ref-offline-badge" role="status"><WifiOff />{t("list.offline")}</span>}
           <Link className="ref-public-link" to="/t/$tournamentId/tables" params={{ tournamentId }}>{t("list.link_public")}</Link>
         </div>
