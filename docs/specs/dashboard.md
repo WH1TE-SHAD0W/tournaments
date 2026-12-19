@@ -251,3 +251,33 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
   merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only. 2026-12-19: items 1, 2, 4 and 5 delivered by
   #1093; the Defaults of items 2 and 5 settled by default, 2026-12-19.
+
+### DSH-013 The start page presents the platform in arrow-navigated sections
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#913)
+- **Acceptance:**
+  1. Default: the showcase is the start page `/` (DSH-008) itself, as a short stack of full-screen
+     sections, one idea each. No new route.
+  2. Default: the sections are, in this order: the hero (the app's name and logo, PLT-012, one line on
+     what it is, a button to `/turnaje`); register by QR (players sign up by scanning a code and keep a
+     personal link); tap-to-score (referees score on their phones with big buttons, undo and timeouts);
+     live everywhere (tables, matches, standings and the bracket update live on a phone or the venue TV);
+     groups to bracket (balanced round-robin groups, then a single-elimination bracket with a third-place
+     match); run the day (the admin console and live control room, results export and diplomas); and the
+     closing section.
+  3. The visitor moves between the sections with previous and next buttons on screen, with the keyboard's
+     arrow keys (Left or Up for the previous section, Right or Down for the next) and with normal scrolling or swiping on a phone. An indicator shows which section is shown.
+  4. The buttons and the indicator can be reached by keyboard and are labelled for screen readers. With
+     `prefers-reduced-motion` the page moves between sections without animation.
+  5. Default: the closing section links to `/turnaje` (DSH-009), `/navod` (DSH-011) and the organisers'
+     sign-in `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login, and the page calls no endpoint and
+     loads no tournament data, so it has no registration button.
+  6. Pictures are compositions of the real screens' parts (ADR 0015) with synthetic names only
+     (`docs/05-slovak.md`); never age or sex (PRV-001), no WTT branding. All copy comes from
+     `apps/web/src/locales/sk/`.
+  7. Default: the page is laid out for a phone (390×844) first with no horizontal scrolling, and the
+     sections fill the viewport on a TV-sized screen (1920×1080) too.
+- **History:** 2026-12-19: added for #913. The owner asked for the defaults ("do only defaults, then we may
+  change it"), so its four questions took the recommended answer: the showcase is `/` with no new route
+  (item 1), the seven sections of #913 (item 2), no registration button (item 5), and the spec before the
+  build. Items 1, 2, 5 and 7 settled by default, 2026-12-19.

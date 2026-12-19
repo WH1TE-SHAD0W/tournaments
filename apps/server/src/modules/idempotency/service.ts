@@ -193,7 +193,7 @@ export function startIdempotencyPruning(
  *       ... do the writes with `tx` ...
  *       return { status: 201, body };                       // what a repeat will get
  *     }, tx));                                              // pass the transaction as `txDb`
- *   return c.json(result.body, result.status);
+ *   return c.json(result.body, result.status);            // a 204/304 needs c.body(null, status)
  *
  * Inside the transaction use only `tx`, never `db` (a second connection would not see the claim and
  * could deadlock on it), and let the transaction commit right after `checkAndStore` returns, with
@@ -344,8 +344,7 @@ export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number }
       if (row && row.status !== PENDING_STATUS) {
         const opened = await openStoredReply(db, row, route);
         if (opened.kind === 'reply') {
-          c.header('X-Idempotent-Replay', 'true');
-          return c.json(opened.body as never, opened.status as Parameters<Context['json']>[1]);
+          return replayReply(c, opened.status, opened.body);
         }
         // Another route's id, or a reply that can no longer be read: never run the mutation again.
         return opened.kind === 'pending' ? inProgress(c) : errorResponse(c, 409, ERROR_CODES.CONFLICT);
@@ -488,6 +487,19 @@ export async function clearRepliesMentioningAny(
   return { cleared, unreadable };
 }
 
+/** Statuses whose answer must have no body: a `Response` built with one throws (#1190). */
+const BODILESS_STATUSES = new Set([204, 205, 304]);
+
+/**
+ * Sends a stored reply again, marked as a replay. A bodiless status (204, 205, 304) is answered with
+ * no body, as the first answer was; `c.json()` would give it one and the replay would answer 500.
+ */
+function replayReply(c: Context, status: number, body: unknown): Response {
+  c.header('X-Idempotent-Replay', 'true');
+  if (BODILESS_STATUSES.has(status)) return c.body(null, status as Parameters<Context['body']>[1]);
+  return c.json(body as never, status as Parameters<Context['json']>[1]);
+}
+
 /**
  * Answers a repeated request id from its stored reply before any limiter runs, so a replay uses up
  * nothing (PLT-004 AC1). A new id, or one still running (a claim), falls through and is counted.
@@ -505,8 +517,7 @@ export function createReplayMiddleware(db: Db): MiddlewareHandler {
       if (row && row.status !== PENDING_STATUS) {
         const opened = await openStoredReply(db, row, routeKey(c.req.method, c.req.path));
         if (opened.kind === 'reply') {
-          c.header('X-Idempotent-Replay', 'true');
-          return c.json(opened.body as never, opened.status as Parameters<Context['json']>[1]);
+          return replayReply(c, opened.status, opened.body);
         }
         if (opened.kind === 'other-route') {
           return errorResponse(c, 409, ERROR_CODES.CONFLICT);
