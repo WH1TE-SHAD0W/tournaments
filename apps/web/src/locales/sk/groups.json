@@ -52,7 +52,7 @@
     "round": "{{round}}. kolo",
     "loading": "Rozpis sa načítava…",
     "error": "Rozpis sa nepodarilo načítať.",
-    "notLocked": "Rozpis tejto skupiny ešte nie je. Vznikne, keď správca zamkne skupiny.",
+    "notLocked": "Rozpis tejto skupiny ešte nie je. Vznikne, keď sa začnú zápasy v skupinách.",
     "noMatches": "V tejto skupine nie sú žiadne zápasy.",
     "noMatchesFew": "V tejto skupine nebudú žiadne zápasy: má menej ako dvoch hráčov.",
     "count_one": "{{count}} zápas, každý s každým.",

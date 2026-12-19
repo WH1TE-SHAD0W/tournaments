@@ -101,7 +101,7 @@
     "error": "Skupiny sa nepodarilo načítať.",
     "retry": "Skúsiť znova",
     "empty": "Žiadne skupiny",
-    "emptyText": "Skupiny sa zobrazia, keď ich organizátori uzamknú.",
+    "emptyText": "Skupiny sa zobrazia, keď sa začnú zápasy.",
     "qualifiersPerGroup": "{{count}} postupujúci",
     "qualifiersPerGroup_one": "{{count}} postupujúci",
     "qualifiersPerGroup_few": "{{count}} postupujúci",

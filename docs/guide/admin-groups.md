@@ -67,11 +67,11 @@ is not active. A group left with fewer than two players is refused. The move is 
 part of the preview. If a group is locked while you have the board open, the board shows that the change was not saved
 and reads the groups again.
 
-## Lock the groups and read the schedule
-- While the division is **Začatá**, **Zamknúť skupiny** is shown. Its confirmation is the same as on the divisions
+## Start the group matches and read the schedule
+- While the division is **Začatá**, **Začať zápasy v skupinách** is shown. Its confirmation is the same as on the divisions
   screen: it counts the groups and the players and names every group with fewer than two players, which gets no match.
 - The lock is refused while any group has fewer than two players (DIV-008): **Niektorá skupina má menej ako dvoch
-  hráčov, preto sa skupiny nedajú zamknúť.** Move players into that group, or draw again, and lock once more.
+  hráčov, preto sa zápasy v skupinách nedajú začať.** Move players into that group, or draw again, and start once more.
 - After the lock the board is read again. **Bergerov rozpis** shows each group's matches by round; pick the group and
   the round, or **Všetky kolá**. An odd group names the player who rests in each round.
 - Before the lock the schedule says that it is not there yet.

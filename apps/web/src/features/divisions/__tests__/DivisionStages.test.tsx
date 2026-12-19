@@ -109,7 +109,7 @@ afterEach(() => {
 
 /** The lock confirmation, once the group sizes are read: the dialog keeps Confirm off until then (DIV-008 AC1). */
 async function lockConfirm(): Promise<HTMLElement> {
-  const button = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Zamknúť skupiny' });
+  const button = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Začať zápasy' });
   await waitFor(() => expect(button).toBeEnabled());
   return button;
 }
@@ -125,14 +125,22 @@ describe('DIV-004 AC1: the stage of each division and its one next move', () => 
     expect(within(deti).getByRole('button', { name: 'Spustiť kategóriu' })).toBeEnabled();
   });
 
-  it('DIV-004 AC1: a started division offers the lock, and the stage route is not used for it', async () => {
+  it('DIV-004 AC1, DIV-008 (#1234 AC1): a started division offers "Začať zápasy v skupinách"; the dialog leads with the matches that start and still says the groups then freeze; the stage route is not used for it', async () => {
     const state: StageState = { divisions: [division('d-deti', 'Deti', 'started')], calls: [], listReads: 0 };
     fakeServer(state);
     renderScreen();
     const deti = await region('Deti');
-    fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Zamknúť skupiny kategórie Deti?');
-    expect(within(screen.getByRole('dialog')).getByText('Rady stolov sa hneď doplnia prvými zápasmi; ostatné sa zaradia postupne.')).toBeInTheDocument();
+    fireEvent.click(within(deti).getByRole('button', { name: 'Začať zápasy v skupinách' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Začať zápasy v skupinách kategórie Deti?');
+    expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeInTheDocument();
+    const lines = within(dialog).getAllByRole('listitem').map((li) => li.textContent ?? '');
+    const matches = lines.indexOf('Pre každú skupinu s aspoň dvoma hráčmi sa vytvoria zápasy podľa Bergerovho rozpisu.');
+    const queues = lines.indexOf('Zápasy sa zaradia do radov stolov a prvé zápasy na voľných stoloch sa vyvolajú; ostatné nasledujú postupne.');
+    const freeze = lines.indexOf('Potom sa skupiny zamknú: hráčov už nebude možné vymieňať ani pripínať. Presunúť sa dá len hráč, ktorý ešte nehral.');
+    expect(matches).toBeGreaterThanOrEqual(0);
+    expect(queues).toBeGreaterThan(matches);
+    expect(freeze).toBeGreaterThan(queues);
     expect(state.calls.filter((c) => c.method === 'PATCH')).toHaveLength(0);
   });
 
@@ -196,9 +204,9 @@ describe('DIV-004 AC1-2: a confirmed move reaches the server and the card shows 
     fakeServer(state);
     renderScreen();
     const deti = await region('Deti');
-    fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(within(deti).getByRole('button', { name: 'Začať zápasy v skupinách' }));
     fireEvent.click(await lockConfirm());
-    expect(await screen.findByText('Skupiny kategórie Deti sú zamknuté. Vytvorilo sa 6 zápasov.')).toBeInTheDocument();
+    expect(await screen.findByText('Zápasy v skupinách kategórie Deti sa začali. Vytvorilo sa 6 zápasov.')).toBeInTheDocument();
     const again = await region('Deti');
     expect(within(again).getByText('Skupinová fáza')).toHaveAttribute('aria-current', 'step');
   });
@@ -210,20 +218,20 @@ describe('DIV-008 AC1: the lock confirmation from the card', () => {
     fakeServer(state);
     renderScreen();
     const deti = await region('Deti');
-    fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(within(deti).getByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Zamknú sa 2 skupiny.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Kategória má 2 skupiny.')).toBeInTheDocument();
     expect(within(dialog).getByText('V skupinách je 5 hráčov.')).toBeInTheDocument();
     expect(within(dialog).getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeEnabled();
     expect(state.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 });
 
 describe('DIV-004 AC2: every refusal has its own text and the list shows the stage the server has', () => {
   const cases: Array<{ name: string; move: 'start' | 'lock'; stage: string; refusal: 'startRefusal' | 'lockRefusal'; answer: Refusal; text: string }> = [
-    { name: 'the groups are not drawn', move: 'lock', stage: 'started', refusal: 'lockRefusal', answer: { status: 400, code: 'VALIDATION_ERROR' }, text: 'Skupiny ešte nie sú vytvorené, preto sa nedajú zamknúť. Najprv kategóriu spustite.' },
-    { name: 'a group has fewer than two players', move: 'lock', stage: 'started', refusal: 'lockRefusal', answer: { status: 409, code: 'INVALID_STATE', field: 'groupSize' }, text: 'Niektorá skupina má menej ako dvoch hráčov, preto sa skupiny nedajú zamknúť. Presuňte hráčov v obrazovke Skupiny a skúste to znova.' },
+    { name: 'the groups are not drawn', move: 'lock', stage: 'started', refusal: 'lockRefusal', answer: { status: 400, code: 'VALIDATION_ERROR' }, text: 'Skupiny ešte nie sú vytvorené, preto sa zápasy v skupinách nedajú začať. Najprv kategóriu spustite.' },
+    { name: 'a group has fewer than two players', move: 'lock', stage: 'started', refusal: 'lockRefusal', answer: { status: 409, code: 'INVALID_STATE', field: 'groupSize' }, text: 'Niektorá skupina má menej ako dvoch hráčov, preto sa zápasy v skupinách nedajú začať. Presuňte hráčov v obrazovke Skupiny a skúste to znova.' },
     { name: 'a player has no group', move: 'lock', stage: 'started', refusal: 'lockRefusal', answer: { status: 409, code: 'INVALID_STATE', field: 'playerId' }, text: 'Nie každý aktívny hráč má skupinu, alebo je v skupine odhlásený hráč. Priraďte hráčov v obrazovke Skupiny a skúste to znova.' },
     { name: 'the division is empty', move: 'start', stage: 'pool', refusal: 'startRefusal', answer: { status: 400, code: 'VALIDATION_ERROR', field: 'divisionId' }, text: 'V kategórii nie sú žiadni hráči, preto sa nedá spustiť. Najprv do nej pridajte hráčov.' },
     { name: 'another admin moved it', move: 'start', stage: 'pool', refusal: 'startRefusal', answer: { status: 409, code: 'MATCH_LOCKED' }, text: 'Kategóriu medzitým posunul iný správca. Zoznam sa obnovil a ukazuje aktuálnu fázu.' },
@@ -240,9 +248,9 @@ describe('DIV-004 AC2: every refusal has its own text and the list shows the sta
       renderScreen();
       const deti = await region('Deti');
       const readsBefore = state.listReads;
-      fireEvent.click(within(deti).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Zamknúť skupiny' }));
+      fireEvent.click(within(deti).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Začať zápasy v skupinách' }));
       if (item.move === 'lock') await lockConfirm();
-      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Zamknúť skupiny' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Začať zápasy' }));
       expect(await screen.findByText(item.text)).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
       // A session that ended is not read again (the admin is signed out); every other refusal reads the list.
@@ -387,7 +395,7 @@ describe('DIV-008 AC1: a group size from an earlier opening is not shown as the 
   /** Opens the lock of Deti from its card and returns the dialog. */
   async function openLock() {
     const deti = await region('Deti');
-    fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(within(deti).getByRole('button', { name: 'Začať zápasy v skupinách' }));
     return screen.findByRole('dialog');
   }
 
@@ -412,7 +420,7 @@ describe('DIV-008 AC1: a group size from an earlier opening is not shown as the 
     const dialog = await openLock();
     expect(within(dialog).queryByText('V skupinách sú 4 hráči.')).not.toBeInTheDocument();
     expect(within(dialog).getByText('Načítavam skupiny, aby sa ukázala ich veľkosť…')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeDisabled();
     state.holdGroups = undefined;
     release();
     expect(await within(dialog).findByText('V skupinách je 5 hráčov.')).toBeInTheDocument();
@@ -430,7 +438,7 @@ describe('DIV-008 AC1: a group size from an earlier opening is not shown as the 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Skupiny sa nepodarilo načítať');
     expect(within(dialog).queryByText('V skupinách sú 4 hráči.')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Skúsiť znova' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeDisabled();
     expect(state.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 });

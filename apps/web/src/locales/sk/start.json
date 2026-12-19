@@ -101,7 +101,7 @@
         "2": "Nastavte turnaj: názov, dátum, miesto konania, stoly a formáty zápasov.",
         "3": "Otvorte registráciu, vyveste QR kód v hale a hráčov, ktorí prídu bez registrácie, pridajte ručne.",
         "4": "Skontrolujte spoločný zoznam hráčov, prijmite navrhnuté rozdelenie do kategórií a vyriešte duplicity.",
-        "5": "Vytvorte skupiny každej kategórie (zamiešanie, pripnutie, výmena hráčov), potom ich uzamknite a kategóriu spustite.",
+        "5": "Spustite každú kategóriu (vytvoria sa skupiny), upravte skupiny (zamiešanie, pripnutie, výmena hráčov) a potom začnite zápasy v skupinách.",
         "6": "Dajte rozhodcom spoločný PIN.",
         "7": "Počas dňa riaďte turnaj z tabule stolov: rady zápasov, vyvolávanie hráčov, presuny, riešenie nahlásených problémov a opravy skóre.",
         "8": "Keď sa skupiny dohrajú, potvrďte postupujúcich a odohrajte pavúk až po finále a zápas o 3. miesto.",

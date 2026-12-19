@@ -24,7 +24,7 @@ Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the
    that division closes.
 6. **Adjust the groups** on **Skupiny**: draw again with **Automaticky rozdeliť do skupín**, move or swap players,
    then **Uložiť zmeny** ([admin-groups.md](admin-groups.md)).
-7. **Lock the groups** with **Zamknúť skupiny**. The round-robin matches are created and the first ones go into the
+7. **Start the group matches** with **Začať zápasy v skupinách** (this also locks the groups). The round-robin matches are created and the first ones go into the
    table queues at once ([tables-and-control-room.md](tables-and-control-room.md)).
 8. When the group matches are played, go on to [playoffs.md](playoffs.md).
 

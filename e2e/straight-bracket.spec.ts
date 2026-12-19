@@ -352,7 +352,7 @@ test.describe('DIV-005, BRK-004: a division of four players straight to the brac
     await expect(card.getByText('Začatá')).toHaveAttribute('aria-current', 'step');
     // The next step is the bracket preview, not locking groups.
     await expect(card.getByRole('link', { name: 'Otvoriť pavúk' })).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Zamknúť skupiny' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true })).toHaveCount(0);
 
     // No groups, no group matches; the preview is open at once and waits for the draw (BRK-004 AC4 Default).
     const groups = await getJson<unknown[]>(request, s, `/api/admin/divisions/${DIVISION}/groups`);

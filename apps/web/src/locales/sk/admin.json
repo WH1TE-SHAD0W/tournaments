@@ -181,7 +181,7 @@
         "eyebrow": "SKUPINOVÁ FÁZA",
         "title": "Náhľad skupín",
         "description": "Rozdeľ hráčov do skupín a priprav spravodlivý rozpis.",
-        "help": "Rozdelenie hráčov kategórie do vyrovnaných skupín. Môžeš ich premiešať, hráča pripnúť alebo vymeniť a potom skupiny zamknúť."
+        "help": "Rozdelenie hráčov kategórie do vyrovnaných skupín. Môžeš ich premiešať, hráča pripnúť alebo vymeniť a potom začať zápasy v skupinách."
       },
       "bracket": {
         "label": "Pavúk",

@@ -216,7 +216,7 @@ sets up a tournament, or after step 2.3.
    **V poriadku**), **Pokračovať**, **Importovať 64 hráčov** ([admin-import.md](../guide/admin-import.md)).
 4. **Kategórie**: **Potvrdiť zaradenie** on the suggested split, then **Spustiť kategóriu** for each division
    that has players ([divisions-and-groups.md](../guide/divisions-and-groups.md)).
-5. **Skupiny**: for each started division, **Zamknúť skupiny**. The matches go into the table queues.
+5. **Skupiny**: for each started division, **Začať zápasy v skupinách**. The matches go into the table queues.
 6. **Nastavenie**: **Spustiť turnaj** ([admin-lifecycle.md](../guide/admin-lifecycle.md)).
 7. Check: **Živá réžia** (`/admin/control`) shows matches **NASLEDUJE** on the tables.
 

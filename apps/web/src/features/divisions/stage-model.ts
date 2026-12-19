@@ -71,7 +71,8 @@ export function confirmLines(move: SentMove, straight = false): ConfirmLine[] {
   if (move === 'start' && straight) return ['start.straight', 'start.registration', 'start.time', 'start.noRename', 'start.format', 'noBack'];
   return move === 'start'
     ? ['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
-    : ['lock.locks', 'lock.matches', 'lock.queues', 'lock.everyPlayer', 'noBack'];
+    : // #1234: the step starts the group matches; the confirmation leads with what starts, then that the groups freeze.
+      ['lock.matches', 'lock.queues', 'lock.locks', 'lock.everyPlayer', 'noBack'];
 }
 
 /** The stage a sent move moves the division to. */

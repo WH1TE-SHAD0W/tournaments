@@ -25,7 +25,7 @@
     "noDivisionTitle": "Zatiaľ nie sú žiadne kategórie",
     "noDivisionDetail": "Kategórie vytvoríte v nastavení turnaja.",
     "noGroupsTitle": "Kategória nemá zamknuté skupiny",
-    "noGroupsDetail": "Postupujúci sa ukážu, keď sa skupiny zamknú a začnú sa hrať zápasy.",
+    "noGroupsDetail": "Postupujúci sa ukážu, keď sa začnú zápasy v skupinách.",
     "provisionalTitle": "Predbežné poradie",
     "provisionalDetail": "Nedohraté zápasy skupín: {{n}}. Postupujúci a nasadenie sa ešte môžu zmeniť.",
     "confirmedTitle": "Pavúk je potvrdený",
