@@ -363,6 +363,75 @@ describe("refresh-roadmap (FAC-015)", () => {
     assert.deepEqual(afterBothClosed.groups.locked, []);
   });
 
+  it("FAC-015 AC1: an issue closed as not planned or duplicate is outside every count and the graph, and listed as not planned (#1196)", () => {
+    const issues = [
+      { number: 4, title: "Epic: Scaffold", state: "OPEN", labels: ["type:epic"], milestone: null, body: "" },
+      { number: 70, title: "done", state: "CLOSED", stateReason: "COMPLETED", labels: [], milestone: WAVE1, body: "Part of #4." },
+      { number: 71, title: "closed, no reason", state: "CLOSED", labels: [], milestone: WAVE1, body: "Part of #4." },
+      { number: 72, title: "dropped", state: "CLOSED", stateReason: "NOT_PLANNED", labels: [], milestone: WAVE1, body: "Part of #4." },
+      { number: 73, title: "dup (REST shape)", state: "closed", state_reason: "duplicate", labels: [], milestone: FACTORY, body: "Part of #9." },
+      { number: 74, title: "open", state: "OPEN", labels: [], milestone: WAVE1, body: "Part of #4." },
+    ];
+    const status = computeRoadmapStatus({ issues, repo: "owner/repo" });
+
+    assert.deepEqual(status.groups.done.map((i) => i.number), [70, 71]);
+    assert.deepEqual(status.groups.notPlanned.map((i) => i.number), [72, 73]);
+    assert.equal(status.totals.total, 3);
+    assert.equal(status.totals.done, 2);
+    assert.deepEqual(
+      status.waves.map((w) => [w.key, w.total, w.done]),
+      [["wave-1", 3, 2]],
+      "a wave with only not-planned issues gets no row",
+    );
+    assert.doesNotMatch(status.mermaidGraph, /#9\b/, "not-planned issues are no box in the graph");
+    assert.match(status.mermaidGraph, /#4 Scaffold \(2\/3\)/, "a shared box counts only the counted issues");
+
+    const rendered = renderRoadmapStatus(status);
+    assert.match(
+      rendered,
+      /- \*\*Not planned \(2, not counted\):\*\* Wave 1 \(1\): \[#72\]\(https:\/\/github\.com\/owner\/repo\/issues\/72\); Factory \(1\): \[#73\]/,
+    );
+    assert.match(rendered, /\*\*3 wave\/factory tasks\*\*/);
+
+    const none = renderRoadmapStatus(computeRoadmapStatus({ issues: issues.slice(0, 2) }));
+    assert.match(none, /- \*\*Not planned \(0, not counted\):\*\* none/);
+  });
+
+  it("FAC-015 AC2: a blocker closed as not planned no longer locks its dependants (#1196)", () => {
+    const issues = [
+      { number: 70, title: "dropped blocker", state: "CLOSED", stateReason: "NOT_PLANNED", labels: [], milestone: WAVE1, body: "" },
+      {
+        number: 101,
+        title: "waits on #70",
+        state: "OPEN",
+        labels: [],
+        milestone: WAVE1,
+        blockedBy: [{ number: 70, state: "CLOSED" }],
+        body: "",
+      },
+      { number: 102, title: "body-blocked on #70", state: "OPEN", labels: [], milestone: WAVE1, body: "Depends on: #70." },
+    ];
+    const status = computeRoadmapStatus({ issues });
+    assert.deepEqual(status.groups.startable.map((i) => i.number), [101, 102]);
+    assert.deepEqual(status.groups.locked, []);
+  });
+
+  it("FAC-015 AC1: the GraphQL query asks for each issue's close reason (#1196)", async () => {
+    let sentQuery = "";
+    await fetchIssuesGraphql({
+      repo: "owner/repo",
+      token: "dummy",
+      fetchImpl: async (_url, init) => {
+        sentQuery = JSON.parse(init.body).query;
+        return {
+          ok: true,
+          json: async () => ({ data: { repository: { issues: { pageInfo: { hasNextPage: false }, nodes: [] } } } }),
+        };
+      },
+    });
+    assert.match(sentQuery, /\bstateReason\b/);
+  });
+
   it("FAC-015 AC3: --write updates only between markers and preserves outside content byte-for-byte; --check fails on drift", () => {
     withTempWorkspace(({ root, specsDir }) => {
       writeFileSync(join(specsDir, "factory.md"), "### FAC-015 Roadmap\n- **Status:** accepted\n", "utf8");

@@ -273,7 +273,7 @@ answers (ADR 0013).
 
 ### FAC-015 CI keeps the roadmap's status current; an agent writes the rest of the public docs
 - **Status:** implemented
-- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-roadmap-refresh-writes-status-to-main.md`); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93); item 6, the direct commit to `main` with its marker-only check (#1198)
+- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-roadmap-refresh-writes-status-to-main.md`); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93); not-planned closures (#1196); item 6, the direct commit to `main` with its marker-only check (#1198)
 - **Acceptance:**
   1. The roadmap's status view is produced by a script from the GitHub issues: each issue's state
      and labels, its "blocked by" links, whether a cited requirement still has an **Open:** line,
@@ -292,12 +292,16 @@ answers (ADR 0013).
      only the content between the roadmap markers and matches the generator output. It creates no
      refresh branch or pull request. The workflow retains only the permissions needed to read issues
      and write repository contents.
+- **Default:** an issue closed as not planned or as a duplicate is dropped work: it is in no group
+  and no count, and no box in the dependency graph; it is listed on one "Not planned" line by wave.
+  As a blocker it counts as closed.
 - **History:** 2026-12-14: carried over from the source factory, where ADRs recorded CI's write
   access; this repository has no such ADR yet, so building it needs one. 2026-12-14: ADR 0014
   (requested by #79) proposed for owner acceptance to record the refresh branch, pull request,
   marker boundary, and minimal workflow permissions.
   2026-12-15: the owner chose the direct-to-`main` exception for this generated status view; ADR
   0014 records the updated boundary.
+  2026-12-19: not-planned and duplicate closures leave the counts (settled by default, 2026-12-19; #1196).
   2026-12-19: item 6 delivered: the workflow commits to `main` instead of opening refresh pull
   requests, and also runs on pushes to `main` that change the specs, the roadmap or the generator (#1198).
 

@@ -340,7 +340,8 @@ and manage every tournament.
   Item 9 settled by default, 2026-12-19 (#1125).
 
 ### ADM-016 Diplomas are printed on the uploaded template
-- **Status:** accepted
+- **Status:** implemented
+- **Delivered by:** #1126: `renderDiplomaPage` and `placeName` in `apps/server/src/modules/exports/diploma-templates/render.ts` (`pdf-lib`, `@pdf-lib/fontkit`; the bundled font `apps/server/assets/fonts/GreatVibes-Regular.ttf`, OFL-1.1, `GreatVibes-OFL.txt`); `exportDiplomasPdf` in `apps/server/src/modules/exports/service.ts` uses the template when the tournament has one (files from the file store, checked by sha256); tests `diploma-templates/__tests__/render.test.ts`, `print-on-template.test.ts`
 - **Acceptance:**
   1. When the tournament has a diploma template, the diplomas PDF (ADM-008) has one A4 portrait page
      per player placed 1 to 3 in the division: that place's diploma as the full-page background and
@@ -352,7 +353,7 @@ and manage every tournament.
   3. The font is embedded (subset) in the PDF; PDF backgrounds stay vector, image backgrounds keep
      their resolution.
   4. Printing works without Gemini and without network access to it.
-- **History:** 2026-12-18: added by owner's decisions on #1105.
+- **History:** 2026-12-18: added by owner's decisions on #1105. 2026-12-19: implemented via #1126.
 
 ### ADM-017 Diploma templates are kept in Postgres and their files in Cloudflare R2
 - **Status:** accepted
