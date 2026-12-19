@@ -168,12 +168,12 @@
         "lock": {
           "locks": "Potom sa skupiny zamknú: hráčov už nebude možné vymieňať ani pripínať. Presunúť sa dá len hráč, ktorý ešte nehral.",
           "matches": "Pre každú skupinu s aspoň dvoma hráčmi sa vytvoria zápasy podľa Bergerovho rozpisu.",
-          "queues": "Zápasy sa hneď rozdelia do radov stolov a prvé zápasy sa vyvolajú; ostatné sa zaradia postupne.",
+          "queues": "Zápasy sa zaradia do radov stolov a prvé zápasy na voľných stoloch sa vyvolajú; ostatné nasledujú postupne.",
           "everyPlayer": "Každý aktívny hráč kategórie musí mať skupinu. Inak sa zápasy nezačnú.",
-          "groupsCount_one": "Zápasy sa začnú v {{count}} skupine.",
-          "groupsCount_few": "Zápasy sa začnú v {{count}} skupinách.",
-          "groupsCount_many": "Zápasy sa začnú v {{count}} skupinách.",
-          "groupsCount_other": "Zápasy sa začnú v {{count}} skupinách.",
+          "groupsCount_one": "Kategória má {{count}} skupinu.",
+          "groupsCount_few": "Kategória má {{count}} skupiny.",
+          "groupsCount_many": "Kategória má {{count}} skupín.",
+          "groupsCount_other": "Kategória má {{count}} skupín.",
           "playersCount_one": "V skupinách je {{count}} hráč.",
           "playersCount_few": "V skupinách sú {{count}} hráči.",
           "playersCount_many": "V skupinách je {{count}} hráčov.",
@@ -183,7 +183,7 @@
           "loading": "Načítavam skupiny, aby sa ukázala ich veľkosť…",
           "loadError": "Skupiny sa nepodarilo načítať, preto nevieme ukázať ich veľkosť. Začatie zápasov zatiaľ nie je možné potvrdiť.",
           "retry": "Skúsiť znova",
-          "groupsCount": "Zápasy sa začnú v {{count}} skupinách.",
+          "groupsCount": "Kategória má {{count}} skupín.",
           "playersCount": "V skupinách je {{count}} hráčov."
         },
         "noBack": "Kategória prejde do ďalšej fázy a späť sa nevráti."

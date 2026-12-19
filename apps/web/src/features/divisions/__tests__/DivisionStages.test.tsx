@@ -136,7 +136,7 @@ describe('DIV-004 AC1: the stage of each division and its one next move', () => 
     expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeInTheDocument();
     const lines = within(dialog).getAllByRole('listitem').map((li) => li.textContent ?? '');
     const matches = lines.indexOf('Pre každú skupinu s aspoň dvoma hráčmi sa vytvoria zápasy podľa Bergerovho rozpisu.');
-    const queues = lines.indexOf('Zápasy sa hneď rozdelia do radov stolov a prvé zápasy sa vyvolajú; ostatné sa zaradia postupne.');
+    const queues = lines.indexOf('Zápasy sa zaradia do radov stolov a prvé zápasy na voľných stoloch sa vyvolajú; ostatné nasledujú postupne.');
     const freeze = lines.indexOf('Potom sa skupiny zamknú: hráčov už nebude možné vymieňať ani pripínať. Presunúť sa dá len hráč, ktorý ešte nehral.');
     expect(matches).toBeGreaterThanOrEqual(0);
     expect(queues).toBeGreaterThan(matches);
@@ -220,7 +220,7 @@ describe('DIV-008 AC1: the lock confirmation from the card', () => {
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Zápasy sa začnú v 2 skupinách.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Kategória má 2 skupiny.')).toBeInTheDocument();
     expect(within(dialog).getByText('V skupinách je 5 hráčov.')).toBeInTheDocument();
     expect(within(dialog).getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeEnabled();

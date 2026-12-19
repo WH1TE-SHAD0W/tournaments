@@ -141,7 +141,7 @@ test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmat
 
   await page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Zápasy sa začnú v 2 skupinách.')).toBeVisible();
+  await expect(dialog.getByText('Kategória má 2 skupiny.')).toBeVisible();
   await expect(dialog.getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Začať zápasy', exact: true })).toBeEnabled();
   // The touch targets of the dialog are at least 44 px.

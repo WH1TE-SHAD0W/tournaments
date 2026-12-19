@@ -18,7 +18,7 @@ by pinned players) shows **Bez miesta** and the start stays off until it is remo
 - groups can still be changed (players moved, swapped or pinned) until the lock; the name can still be changed (**Premenovať**) until the lock; age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
 
 **Začať zápasy v skupinách** (started to group stage, DIV-008; the dialog asks **Začať zápasy v skupinách kategórie …?** and confirms with **Začať zápasy**):
-- the round-robin matches of every group are created; the table queues take the first matches at once and call them, the others follow as tables free up;
+- the round-robin matches of every group are created and go into the table queues; the first match on each free table is called, the others follow as tables free up;
 - then the groups lock: players can no longer be swapped or pinned, and only a player who has not played yet can be moved;
 - every active player must have a group first.
 

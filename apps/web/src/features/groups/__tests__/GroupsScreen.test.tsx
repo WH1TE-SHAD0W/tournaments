@@ -461,7 +461,7 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     await screen.findByRole('region', { name: 'Skupina 1' });
     fireEvent.click(screen.getByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Zápasy sa začnú v 2 skupinách.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Kategória má 2 skupiny.')).toBeInTheDocument();
     expect(within(dialog).getByText('V skupinách sú 4 hráči.')).toBeInTheDocument();
     expect(within(dialog).getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeEnabled());
