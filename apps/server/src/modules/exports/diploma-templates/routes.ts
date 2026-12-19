@@ -13,6 +13,7 @@ import {
   checkDiplomaUpload,
   deleteDiplomaFiles,
   deleteDiplomaTemplateWithAudit,
+  openDraftForSave,
   publicPlaces,
   readDiplomaTemplate,
   renderDraftPreview,
@@ -26,9 +27,7 @@ const draftBodySchema = z.object({ draft: z.string().min(1).max(16_384) }).stric
 /** The three files and the multipart overhead; a larger body is refused before it is read. */
 const MAX_UPLOAD_BYTES = 3 * DIPLOMA_MAX_BYTES + 512 * 1024;
 
-function who(c: Context<TournamentEnv>): string {
-  return (c.get('user' as never) as { email?: string } | undefined)?.email || 'admin';
-}
+const who = (c: Context<TournamentEnv>): string => c.get('user').email;
 
 function refusal(c: Context, err: unknown) {
   if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
@@ -121,20 +120,20 @@ export function createDiplomaTemplateRoutes(db: Db, deps: DiplomaTemplateDeps) {
     })
     .put('/', idempotency, async (c) => {
       try {
-        const draft = await readDraft(c);
+        const places = await openDraftForSave(tournamentId(c), await readDraft(c), deps);
         let stale: string[] = [];
         const out = await answerInTransaction(
           c,
           db,
           200,
           async (tx) => {
-            const result = await saveDiplomaDraft(tx, tournamentId(c), draft, who(c), deps);
+            const result = await saveDiplomaDraft(tx, tournamentId(c), places, who(c));
             stale = result.stale;
             return result.saved;
           },
           (saved) => ({ template: { places: publicPlaces(saved.places), updatedAt: saved.updatedAt.toISOString() } }),
         );
-        await afterSave(deps, stale);
+        await afterSave(db, tournamentId(c), deps, stale);
         return c.json(out.body, out.status);
       } catch (err) {
         return refusal(c, err);
