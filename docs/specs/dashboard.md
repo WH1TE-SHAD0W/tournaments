@@ -198,8 +198,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`)
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
-     tournament data and calls no endpoint. It never shows the referee PIN, the registration key or
-     any personal data.
+     tournament data and calls no endpoint. It never shows the referee PIN or any personal data
+     (registration has no key, REG-001).
   2. It has three walkthroughs, each a numbered list of steps in Slovak, in this order:
      - **Organiser** (the admin who runs the event): sign in to the admin console with email and
        password; set up the tournament (name, date, venue, tables, match formats); open
@@ -231,6 +231,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-18: added by owner's decision on #914 ("Use the defaults"): the path is
   `/navod`, the walkthroughs follow the outline in #914 as written, and the start page links to the
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
+  2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin, and a register button
 - **Status:** implemented

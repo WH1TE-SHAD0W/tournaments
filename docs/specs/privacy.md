@@ -76,7 +76,7 @@ everything else is kept to the minimum and removed when no longer needed.
 - **Status:** accepted
 - **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent); AC2 waits for its issue
 - **Acceptance:**
-  1. Personal-link tokens and the registration key are stored only as hashes. The referee PIN is stored
+  1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
      encryption, key only in the server's `.env`, PLT-013) so the admin can show it (ADM-004); no
      plaintext PIN is ever stored, and a database dump alone does not reveal it.
@@ -92,6 +92,7 @@ everything else is kept to the minimum and removed when no longer needed.
   delivered. `context.md` §6 still says the PIN is stored only as a hash; it is human-owned and the
   owner updates it. 2026-12-18: item 4 says `403` for everyone with a session who may not see the PIN (owner's
   answer on #1067).
+  2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
