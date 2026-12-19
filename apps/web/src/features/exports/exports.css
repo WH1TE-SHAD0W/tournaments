@@ -35,3 +35,10 @@
   .admin-export-card { min-height: 135px; }
   .admin-export-note { align-items: start; }
 }
+/* ADM-015: the diploma template card's three upload slots, composed from the players import's file picker. */
+.exports-diploma-slots { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.exports-diploma-slot { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 5px; padding: 9px; background: var(--background); }
+.exports-diploma-slot strong { font-size: 13px; }
+.exports-diploma-slot .admin-secondary-button { min-height: 44px; font-size: 12px; padding: 0 12px; }
+.exports-diploma-slot .exports-error { margin: 0; }
+.admin-export-card .exports-diploma-slots p { margin: 0; }

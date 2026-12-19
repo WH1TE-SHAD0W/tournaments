@@ -15,12 +15,13 @@ import {
   fetchExportDivisions,
   fetchMatchesCsv,
   fetchPlacingsStatus,
+  openForPrinting,
   placingsReady,
   saveFile,
   type DivisionFile,
   type ExportDivision,
-  type ServerFile,
 } from './exports-api';
+import { DiplomaTemplateCard } from './DiplomaTemplateCard';
 import { EventDataCard } from './EventDataCard';
 
 /** The screen's own texts for the codes an export can answer; any other code gets the shared error text. */
@@ -115,6 +116,7 @@ export function ExportsScreen() {
       <div className="admin-export-grid">
         <MatchesCard />
         {body}
+        <DiplomaTemplateCard />
         <EventDataCard />
       </div>
     </div>
@@ -152,31 +154,6 @@ function MatchesCard() {
       </div>
     </article>
   );
-}
-
-/**
- * ADM-008: show the diplomas PDF the server built, in a new tab, where the browser's viewer prints it. The tab is
- * opened before the request (inside the click) so a pop-up blocker lets it through; if the browser still refuses it,
- * the file is saved instead. On a refusal the empty tab is closed again.
- */
-async function openForPrinting(load: () => Promise<ServerFile>): Promise<'opened' | 'saved'> {
-  const tab = window.open('', '_blank');
-  let file: ServerFile;
-  try {
-    file = await load();
-  } catch (error) {
-    tab?.close();
-    throw error;
-  }
-  if (!tab) {
-    saveFile(file);
-    return 'saved';
-  }
-  const url = URL.createObjectURL(file.blob);
-  tab.location.href = url;
-  // The tab keeps the document it loaded; free the bytes once it has had time to read them.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return 'opened';
 }
 
 /** One division: its placings CSV and results PDF (ADM-007 items 1 and 2) and its diplomas (ADM-008). */

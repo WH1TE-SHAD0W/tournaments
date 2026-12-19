@@ -18,6 +18,21 @@ Everything is on the console section **Export** (`/admin/t/<id>/export`). Every 
 
 At the end of the day, **Stiahnuť CSV** under **Rozpis zápasov** saves `zapasy.csv` with every match.
 
+## Your own diploma design
+Optional, once per tournament, before printing. Details: [admin-exports.md](admin-exports.md#the-diploma-template).
+1. Get three finished diplomas from your designer (1., 2. and 3. miesto), each with only the name missing: PNG, JPEG
+   or PDF, A4 portrait, at most 10 MB each.
+2. On **Export**, in the **Šablóna diplomu** card, choose the three files with **Vybrať súbor**.
+3. Press **Skontrolovať diplomy** and wait, up to about a minute and a half. Only the artwork is sent to Google Gemini to find the name
+   slot, never any player's data.
+4. Press **Ukážka** and look at the PDF: the sample name Mária Kováčová must sit in the right place.
+5. Press **Uložiť** (offered only after the preview; save within an hour or check again).
+6. **Tlačiť diplomy** now prints each name on your design, for every division. **Nahradiť** swaps the set,
+   **Odstrániť** removes it and returns to the basic look.
+
+If a check fails, the card says why: an unusable file, no free name area, or a check that is not available right now
+(try again; if it persists, tell the owner).
+
 ## What the screen shows
 A note that the files are made by the server and hold names and results only, the matches CSV, and one card per
 division with its three buttons. Until a division's places are fixed its card says **Konečné poradie zatiaľ nie je

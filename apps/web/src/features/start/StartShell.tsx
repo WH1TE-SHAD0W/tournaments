@@ -8,13 +8,14 @@ import { useTheme } from '../dashboard/theme';
 
 /**
  * The frame of the platform's own pages (`/`, `/turnaje`): the public site's top bar (brand and theme
- * toggle, from `TournamentDashboard` of the prototype) without a tournament's event strip or tabs.
+ * toggle, from `TournamentDashboard` of the prototype) without a tournament's event strip or tabs. With
+ * `fill`, the shell is exactly the viewport and its content fills what the top bar leaves (`/`, DSH-013).
  */
-export function StartShell({ children }: { children: ReactNode }) {
+export function StartShell({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
   const { t } = useTranslation('dashboard');
   const { theme, toggle } = useTheme();
   return (
-    <main className="app-shell">
+    <main className={fill ? 'app-shell app-shell-fill' : 'app-shell'}>
       <header className="topbar">
         <div className="topbar-inner">
           <Link className="brand" to="/" aria-label={t('brand.home')}>

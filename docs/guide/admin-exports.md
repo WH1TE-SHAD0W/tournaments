@@ -49,6 +49,45 @@ The files are also at the addresses below, opened while signed in as an admin.
   until it fits; it is never cut off or split over two lines. Printing does not contact Google. If a template file
   cannot be read, the download fails (the server answers an error) rather than printing the built-in layout instead.
 
+## The diploma template
+The **Šablóna diplomu** card on the **Export** screen (ADM-015, ADM-016, ADM-017) lets the admin print names on the
+tournament's own diplomas instead of the built-in layout. One template serves every division of the tournament.
+
+**What to upload.** Three finished diplomas from a designer, one each for **1. miesto**, **2. miesto** and
+**3. miesto**, each with the place already printed and only the player's name missing.
+- Each file is PNG, JPEG or PDF (a longer PDF uses its first page), A4 portrait, at most 10 MB. SVG is refused.
+- A file over 10 MB is refused on its slot before it is sent.
+
+**The card.**
+1. **Vybrať súbor** (later **Zmeniť súbor**) for each of the three places.
+2. **Skontrolovať diplomy**: the server checks each file and sends only the artwork image, once per file, to
+   Google Gemini to find the empty name slot, the text colour and the size. No name or other player data is sent.
+   It can take up to about a minute and a half (**Kontrolujem…**).
+3. **Ukážka** opens a PDF with the sample name Mária Kováčová on each diploma (saved as a file if the browser blocks
+   the new tab).
+4. **Uložiť** is offered only after the preview was opened (**Uložiť sa dá až po otvorení ukážky.**). A checked
+   upload must be saved within an hour; after that the card says **Kontrola diplomov už neplatí** and you check
+   again. **Zrušiť** drops the draft.
+5. Once saved the card shows **Šablóna je uložená** with the date and offers **Ukážka**, **Nahradiť** (upload and check
+   a new set, which replaces the old one only when saved) and **Odstrániť**, which asks for confirmation
+   (**Odstrániť šablónu**) and cannot be undone. Without a template the card says diplomas print in the basic look.
+
+**Messages.**
+- **DIPLOMA_FILE_INVALID** (400): "Súbor diplomu musí byť PNG, JPEG alebo PDF na výšku vo formáte A4, najviac 10 MB."
+  The file's content is not an accepted type, is not A4 portrait, is too big, or an image is under 595 px wide.
+  Export it again in an accepted format.
+- **DIPLOMA_SLOT_NOT_FOUND** (422): "Na diplome sa nenašlo voľné miesto pre meno. Skúste iný súbor." Gemini found no
+  usable empty area (or one under 30 x 6 mm). Nothing was saved; leave a clear empty area for the name and retry.
+- **DIPLOMA_ANALYSIS_UNAVAILABLE** (503): "Diplom sa teraz nedá skontrolovať. Skúste to prosím znova." Gemini timed out
+  (30 s) or failed. Nothing was saved; try again. If it keeps happening, the server may have no Gemini key or R2
+  bucket configured: that is the owner's set-up task (#1130).
+
+**Data.** Only the artwork goes to Google. The files are kept in Cloudflare R2 and the slot, colour and size in
+Postgres; printing never calls Google. Deleting the template, or the tournament, deletes its files. Uploading,
+replacing and deleting are audited, without file contents.
+
+(ADM-015 items 1 to 10, ADM-016, ADM-017: `apps/web/src/features/exports/DiplomaTemplateCard.tsx`, #1128.)
+
 ## Players' data after the event
 The last card on this screen, **Údaje hráčov po turnaji**, removes every player's age, sex, phone and e-mail once the
 tournament and all its divisions are completed; names and results stay. Download the files you need first: they never
