@@ -108,3 +108,28 @@ export function saveFile(file: ServerFile): void {
   // The browser has taken the bytes once the click is handled; free them a little later.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/**
+ * ADM-008, ADM-015 item 6: show a PDF the server built (the diplomas, a template's preview), in a new tab, where the browser's viewer prints it. The tab is
+ * opened before the request (inside the click) so a pop-up blocker lets it through; if the browser still refuses it,
+ * the file is saved instead. On a refusal the empty tab is closed again.
+ */
+export async function openForPrinting(load: () => Promise<ServerFile>): Promise<'opened' | 'saved'> {
+  const tab = window.open('', '_blank');
+  let file: ServerFile;
+  try {
+    file = await load();
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+  if (!tab) {
+    saveFile(file);
+    return 'saved';
+  }
+  const url = URL.createObjectURL(file.blob);
+  tab.location.href = url;
+  // The tab keeps the document it loaded; free the bytes once it has had time to read them.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return 'opened';
+}

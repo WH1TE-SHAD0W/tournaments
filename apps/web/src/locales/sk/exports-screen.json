@@ -81,5 +81,52 @@
         "INVALID_STATE": "Turnaj alebo niektorá kategória ešte nie je ukončená. Nič sa nezmenilo."
       }
     }
+  },
+  "diplomaTemplate": {
+    "type": "PNG · JPEG · PDF",
+    "name": "Šablóna diplomu",
+    "description": "Nahrajte tri hotové diplomy od grafika, pre 1., 2. a 3. miesto, každý s vytlačeným miestom a bez mena hráča. Šablóna platí pre všetky kategórie; aplikácia na ňu dopíše iba meno.",
+    "loading": "Zisťujem stav šablóny…",
+    "statusError": "Stav šablóny sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "none": "Turnaj zatiaľ nemá šablónu, diplomy sa tlačia v základnom vzhľade.",
+    "saved": "Šablóna je uložená ({{date}}). Diplomy všetkých kategórií sa tlačia na ňu.",
+    "places": {
+      "1": "1. miesto",
+      "2": "2. miesto",
+      "3": "3. miesto"
+    },
+    "choose": "Vybrať súbor",
+    "change": "Zmeniť súbor",
+    "chooseLabel": "Súbor diplomu: {{place}}",
+    "fileHint": "Každý súbor: PNG, JPEG alebo PDF, A4 na výšku, najviac 10 MB.",
+    "gemini": "Pri kontrole sa do služby Google Gemini posiela iba obrázok diplomu, nikdy mená ani iné údaje hráčov.",
+    "check": "Skontrolovať diplomy",
+    "checking": "Kontrolujem…",
+    "analysing": "Kontrolujem diplomy a hľadám na nich miesto pre meno. Môže to trvať až jeden a pol minúty.",
+    "checked": "Diplomy sú skontrolované. Pozrite si ukážku so vzorovým menom a potom šablónu uložte.",
+    "previewFirst": "Uložiť sa dá až po otvorení ukážky.",
+    "preview": "Ukážka",
+    "busy": "Pripravujem…",
+    "previewSaved": "Prehliadač nedovolil otvoriť novú kartu, preto sa ukážka stiahla ako súbor.",
+    "save": "Uložiť",
+    "saving": "Ukladám…",
+    "cancel": "Zrušiť",
+    "replace": "Nahradiť",
+    "remove": "Odstrániť",
+    "expired": "Kontrola diplomov už neplatí. Skontrolujte ich prosím znova.",
+    "savedNow": "Šablóna je uložená.",
+    "removedNow": "Šablóna je odstránená. Diplomy sa tlačia v základnom vzhľade.",
+    "dialog": {
+      "title": "Odstrániť šablónu diplomu?",
+      "close": "Zavrieť",
+      "what": "Odstránia sa všetky tri diplomy šablóny. Diplomy sa potom budú tlačiť v základnom vzhľade.",
+      "irreversible": "Odstránenie sa nedá vrátiť späť.",
+      "cancel": "Zrušiť",
+      "confirm": "Odstrániť šablónu",
+      "submitting": "Odstraňujem…",
+      "refused": "Šablóna nebola odstránená.",
+      "noAnswer": "Nie je isté, či sa šablóna odstránila: odpoveď servera nedorazila. Stav sa obnovuje."
+    }
   }
 }
