@@ -340,11 +340,11 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-016 Yellow and red cards
 - **Status:** implemented
-- **Delivered by:** #1076 (`POST /api/referee/matches/:id/card` and `/card/remove`, `apps/server/src/modules/scoring/card.ts`, the red card through `closeLiveMatch` in `finish-match.ts`; columns `yellow_card_a/b`, `red_card_a/b`; the phone in `ScoringScreen.tsx`, `ControlSheet.tsx`; the public table and the TV in `PlayerMarks.tsx`, `TablesTab.tsx`, `TvTableCard.tsx`)
+- **Delivered by:** #1076 (`POST /api/referee/matches/:id/card` and `/card/remove`, `apps/server/src/modules/scoring/card.ts`, the red card through `closeLiveMatch` in `finish-match.ts`; columns `yellow_card_a/b`, `red_card_a/b`; the phone in `ScoringScreen.tsx`, `ControlSheet.tsx`; the public table and the TV in `PlayerMarks.tsx`, `TablesTab.tsx`, `TvTableCard.tsx`); the striped ungiven cards of item 1 by #1235 (`referee-scoring.css`, `e2e/referee-card-stripes.spec.ts`)
 - **Acceptance:**
   1. Each player's card on the scoring screen has a yellow card and a red card in its control row
      (SCO-005 item 5). Each player can be given one yellow and one red card per match. A card not
-     given is greyed; a given card shows in its real colour (yellow, red).
+     given is grey with stripes of its colour (yellow, red); a given card shows in its real colour.
   2. Giving a card asks for a confirmation that names the player and the card. A yellow card is only
      recorded: it changes no point, set or result.
   3. A red card ends the match: after its confirmation (which says that the match ends and who wins),
@@ -379,3 +379,5 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   migrated before the 27 Dec freeze. The red-card result recorded like a walkover, the columns' shape,
   the version rule and the fact that a red card cannot be taken back on the phone settled by default
   (2026-12-18). 2026-12-18: implemented by #1076.
+  2026-12-19: owner's decision, #1235: item 1 changed: a card not given is grey with diagonal stripes
+  of its own colour (yellow, red) instead of plain grey, so the two can be told apart before a tap.
