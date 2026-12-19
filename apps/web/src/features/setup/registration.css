@@ -1,8 +1,11 @@
-/* The registration window panel (REG-001 item 1), scoped under the setup screen. Every control is at least 44 px high.
+/* The registration window panel (REG-001 items 1-4), scoped under the setup screen. Every control is at least 44 px high.
    The look is the setup panels' (setup.css); the large view is the only white surface, for the projector. */
 .admin-setup .registration-state { display: flex; flex-direction: column; gap: 12px; }
 .admin-setup .registration-qr { align-self: flex-start; width: 220px; max-width: 100%; border-radius: 6px; overflow: hidden; }
 .admin-setup .registration-qr svg { display: block; width: 100%; height: auto; }
+/* While the window is closed the same QR stays on screen, faded, so it reads as inactive (no new colour). Here and in the
+   large view; never on the print sheet, which may be printed before the window opens. */
+.registration-qr-inactive { opacity: .35; filter: grayscale(1); }
 .admin-setup .registration-address-label { margin: 0; color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .04em; }
 /* The address is plain text, so it can be selected by hand when copying fails. */
 .admin-setup .registration-address {

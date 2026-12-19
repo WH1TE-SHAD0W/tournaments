@@ -120,6 +120,12 @@ describe('BUF-004 and BUF-002 on the buffet page', () => {
     expect(screen.getByText('Prihlásený: Zuzana Balážová')).toBeTruthy();
   });
 
+  it('DSH-012 AC8: a buffet sign-in leaves this tournament\'s PIN-session note (the role only), so the public header hides the register button', async () => {
+    await signInAs();
+    expect(localStorage.getItem(`rally_pin_session:${T}`)).toBe('buffet');
+    expect(JSON.stringify({ ...localStorage })).not.toContain(PIN);
+  });
+
   it('BUF-002 AC1, AC3: a wrong PIN says so and keeps the PIN screen; a short PIN or an empty name is not sent', async () => {
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });

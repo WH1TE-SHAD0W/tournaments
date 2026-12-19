@@ -1,6 +1,6 @@
 # Player: the registration form
 
-The form a player fills in from the QR code (REG-002 item 2, PRV-002 item 1).
+The form a player fills in from the QR code, the **Registrácia** button in the tournament's header or **Registrovať sa** on the **Hráč** tab (REG-001, REG-002 item 2, PRV-002 item 1). It works while the admin keeps registration open; when it is closed the form says so.
 
 ## What the form asks
 - **Meno a priezvisko**, **Vek** and **Pohlavie** are required. Phone and e-mail appear only when the admin has turned them on; both are optional.

@@ -24,7 +24,7 @@ const PHONE = '+421 900 123 456';
 const EMAIL = 'jakub.kovac@example.test';
 
 function stubServer(fields: unknown) {
-  mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, valid: true, fields }) }));
+  mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, fields }) }));
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 })),

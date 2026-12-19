@@ -25,7 +25,9 @@
     "live": "NAŽIVO",
     "tv": "TV režim",
     "tournamentError": "Údaje o turnaji sa nepodarilo načítať.",
-    "separator": "·"
+    "separator": "·",
+    "register": "Registrácia",
+    "registrationClosed": "Registrácia uzavretá"
   },
   "connection": {
     "connected": "Synchronizované",
@@ -153,7 +155,10 @@
     "next": "Ďalší zápas",
     "matches": "Moje zápasy",
     "goneTitle": "Odkaz už nie je platný",
-    "goneText": "Uložený osobný odkaz sme zabudli. Ak ho máš inde, otvor ho znova. Inak sa spýtaj organizátorov."
+    "goneText": "Uložený osobný odkaz sme zabudli. Ak ho máš inde, otvor ho znova. Inak sa spýtaj organizátorov.",
+    "register": "Registrovať sa",
+    "registerText": "Registrácia je otvorená. Zaregistruj sa a dostaneš osobný odkaz.",
+    "registrationClosed": "Registrácia uzavretá"
   },
   "tables": {
     "loading": "Načítavame stoly…",

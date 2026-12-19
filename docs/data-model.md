@@ -13,8 +13,8 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
 - Migration `0000` creates the `unaccent` extension and the ICU collation `sk_sk_icu` (locale `sk-SK`).
   No column carries the collation: queries that sort by a name add `COLLATE "sk_sk_icu"` (I18N-005), and
   name search compares `unaccent(lower(…))` (I18N-006, `lib/search.ts`, `modules/registration/service.ts`).
-- Secrets are stored as hashes only: the registration key and the referee PIN (scrypt, salted), the
-  personal-link token (SHA-256) (PRV-005). Admin passwords are hashed by Better Auth.
+- Secrets are stored as hashes only: the referee PIN (scrypt, salted) and the personal-link token (SHA-256)
+  (PRV-005). There is no registration key any more (REG-001, #1226). Admin passwords are hashed by Better Auth.
 - `live_match_states` is one row per match in play, overwritten on every tap and deleted when the match
   ends (finish, retirement or walkover); single points are never stored as history (ADR 0006, LIV-001).
 - Referees have no table; the name typed at match start is a column on the match (ADR 0007).
@@ -41,7 +41,7 @@ work on the single stored tournament (the first by id, `lib/current-tournament.t
 | `name`, `date`, `venue` | text | no | | event details; `date` is `YYYY-MM-DD` |
 | `status` | text | no | `'Draft'` | lifecycle: `Draft`, `Running`, `Completed`, `Archived` (ADM-002, ADM-012) |
 | `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount` (`modules/tournament/validation.ts`) |
-| `registration_key_hash` | text | yes | | hash of the window key; not null = registration open (REG-001) |
+| `registration_key_hash` | text | yes | | not null = registration open (REG-001). Since #1226 it holds a random marker, never shown, sent or compared (the name is kept: no migration) |
 | `referee_pin_hash` | text | no | | hash of the shared referee PIN (SCO-001, ADM-004) |
 | `referee_pin_encrypted` | text | yes | | AES-256-GCM copy of the current PIN, key `PIN_ENCRYPTION_KEY` in `.env`; written with the hash and version; null when the PIN was set before the copy existed (ADM-004 item 4, PLT-013, PRV-005) |
 | `pin_version` | integer | no | `1` | raised on every PIN change; older referee cookies stop working |

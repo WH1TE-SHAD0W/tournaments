@@ -4,10 +4,10 @@ import { getOrCreateTournament } from '../service.js';
 import { createTournamentRoutes } from '../routes.js';
 import { Hono } from 'hono';
 
-// REG-001 AC4 and PLT-001 AC3: a new code by another admin changes the version, so a screen that holds the old one is refused
-// (409) instead of sending a change against a code it no longer shows. The stored hash is never in a reply.
-describe('REG-001: the tournament version follows the registration key', () => {
-  it('REG-001 AC4: opening again (a new code) changes the version, and a change sent with the old version is refused with 409', async () => {
+// REG-001 AC4 (#1226) and PLT-001 AC3: there is no key. Reopening opens the same address again; closing and opening change
+// the version, so a screen that holds the old one is refused (409). The stored marker is never in a reply.
+describe('REG-001: the tournament version follows the registration window', () => {
+  it('REG-001 AC4: opening an open window changes nothing; close and reopen change the version, and a change sent with the old version is refused with 409', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
@@ -19,25 +19,37 @@ describe('REG-001: the tournament version follows the registration key', () => {
           body: JSON.stringify(body),
         });
 
-      const first = (await (await patch({ registrationAction: 'open' }, 'req-ver-1')).json()) as { version: string; registrationKey: string };
+      const first = (await (await patch({ registrationAction: 'open' }, 'req-ver-1')).json()) as { version: string; registrationOpen: boolean };
+      expect(first.registrationOpen).toBe(true);
+      expect(first).not.toHaveProperty('registrationKey');
+      const marker = (await getOrCreateTournament(db)).registrationKeyHash as string;
+      expect(marker).toMatch(/^[0-9a-f]{64}$/);
 
-      // Another admin opens again while the window is open: a new code, so a new version.
-      const second = (await (await patch({ registrationAction: 'open' }, 'req-ver-2')).json()) as { version: string; registrationKey: string };
-      expect(second.registrationKey).not.toBe(first.registrationKey);
-      expect(second.version).not.toBe(first.version);
-      const storedHash = (await getOrCreateTournament(db)).registrationKeyHash as string;
-      expect(storedHash).toMatch(/^[0-9a-f]{64}$/);
+      // Another admin opens again while the window is open: nothing changes (no new code to print).
+      const again = (await (await patch({ registrationAction: 'open' }, 'req-ver-2')).json()) as { version: string };
+      expect(again.version).toBe(first.version);
+      expect((await getOrCreateTournament(db)).registrationKeyHash).toBe(marker);
 
-      // A renew sent with the version the screen held before that change is refused, and changes nothing.
-      const stale = await patch({ registrationAction: 'open', expectedVersion: first.version }, 'req-ver-3');
+      // Close and reopen: a new version each time.
+      const closed = (await (await patch({ registrationAction: 'close' }, 'req-ver-3')).json()) as { version: string; registrationOpen: boolean };
+      expect(closed.registrationOpen).toBe(false);
+      const reopened = (await (await patch({ registrationAction: 'open' }, 'req-ver-4')).json()) as { version: string; registrationOpen: boolean };
+      expect(reopened.registrationOpen).toBe(true);
+      expect(new Set([first.version, closed.version, reopened.version]).size).toBe(3);
+
+      // A close sent with the version the screen held before is refused, and changes nothing.
+      const stale = await patch({ registrationAction: 'close', expectedVersion: first.version }, 'req-ver-5');
       expect(stale.status).toBe(409);
       const staleBody = (await stale.json()) as { code: string };
       expect(staleBody.code).toBe('STALE_VERSION');
-      expect((await getOrCreateTournament(db)).registrationKeyHash).toBe(storedHash);
+      const storedNow = (await getOrCreateTournament(db)).registrationKeyHash as string;
+      expect(storedNow).not.toBeNull();
 
-      // No reply carries the stored hash, in any form.
-      const bodies = [JSON.stringify(first), JSON.stringify(second), JSON.stringify(staleBody)];
-      for (const body of bodies) expect(body).not.toContain(storedHash);
+      // No reply carries the stored marker, in any form.
+      for (const body of [first, again, closed, reopened, staleBody].map((b) => JSON.stringify(b))) {
+        expect(body).not.toContain(marker);
+        expect(body).not.toContain(storedNow);
+      }
     } finally {
       await cleanup();
     }

@@ -1,6 +1,6 @@
 import './dashboard.css';
 import { Link, Outlet } from '@tanstack/react-router';
-import { Expand, MapPin, Moon, Sun } from 'lucide-react';
+import { Expand, MapPin, Moon, Sun, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format';
 import { ConnectionBadge } from './ConnectionBadge';
@@ -8,6 +8,7 @@ import { useTheme } from './theme';
 import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
 import { SignInLinks } from '../tournament-site/SignInLinks';
+import { useSignedIn } from '../tournament-site/use-signed-in';
 
 const TABS = [
   { to: '/t/$tournamentId/tables', key: 'tables' },
@@ -28,6 +29,10 @@ export function PublicShell() {
   const tournament = useTournament();
   const tournamentId = useTournamentId();
   const info = tournament.data;
+  // DSH-012 items 6-8 (#1226): open -> the register button in place of the live badge; closed -> the badge and a quiet
+  // note; signed in (or not known yet) -> the badge only, nothing about registration.
+  const signedIn = useSignedIn(tournamentId);
+  const registration = info && signedIn === false ? (info.registrationOpen ? 'open' : 'closed') : 'none';
 
   return (
     <main className="app-shell">
@@ -43,11 +48,26 @@ export function PublicShell() {
           </nav>
           <div className="top-actions">
             <SignInLinks tournamentId={tournamentId} />
-            {info && (
-              <span className="event-date">
-                <span className="live-pulse" aria-hidden="true" />
-                {t('header.live')} <span aria-hidden="true">{t('header.separator')}</span> {eventDateLabel(info.date)}
-              </span>
+            {registration === 'open' ? (
+              <Link
+                className="header-register inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+                to="/t/$tournamentId/register"
+                params={{ tournamentId }}
+                data-header-register=""
+              >
+                <UserPlus aria-hidden="true" className="h-4 w-4" />
+                {t('header.register')}
+              </Link>
+            ) : (
+              info && (
+                <span className="event-date-block">
+                  <span className="event-date">
+                    <span className="live-pulse" aria-hidden="true" />
+                    {t('header.live')} <span aria-hidden="true">{t('header.separator')}</span> {eventDateLabel(info.date)}
+                  </span>
+                  {registration === 'closed' && <span className="header-registration-closed">{t('header.registrationClosed')}</span>}
+                </span>
+              )
             )}
             <button
               type="button"

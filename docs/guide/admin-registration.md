@@ -1,24 +1,28 @@
 # Admin: the registration window
 
-For the panel **Registrácia hráčov** on the setup screen, **Nastavenie** (REG-001 item 1). Players register by scanning the QR code, so the window must be open while they register.
+For the panel **Registrácia hráčov** on the setup screen, **Nastavenie** (REG-001 item 1). Players register from the QR code, the header's **Registrácia** button or the **Hráč** tab, so the window must be open while they register.
 
-## Open, close, new code
-1. **Otvoriť registráciu** opens the window and makes a new code. The QR code and the address (`…/register?t=…`) appear.
-2. **Zavrieť registráciu** asks first. The code stops working at once and the form says the registration is closed.
-3. **Vytvoriť nový kód** asks first. The old code stops working at once, so a printed old code no longer registers anyone.
+## One QR code for the tournament
+- The QR code and the address point to the tournament's form, `…/t/<id>/register`. There is no key in it and it never changes, so print it once.
+- The panel always shows the QR code, the address, **Kopírovať adresu**, **Vytlačiť** and **Zobraziť na celú obrazovku**: also after a page reload, on another admin's screen, and while the window is closed. While it is closed the code is faded and its text says registration is closed.
+- Codes printed before 19 December 2026 end in `?t=…`. They still open the same form: the part after `?t=` is ignored.
+
+## Open and close
+1. **Otvoriť registráciu** opens the window. The screen says **Registrácia je otvorená. QR kód a adresa fungujú.**
+2. **Zavrieť registráciu** asks first. The form stops taking registrations at once (a submission is refused) and says the registration is closed. The screen says **Registrácia je zatvorená. Nové prihlášky sa už neprijímajú.**
+3. Opening again uses the same QR code and address: nothing has to be printed anew.
 
 ## Print and show
 - **Kopírovať adresu** copies the address. If the browser cannot copy, the screen says so: select the address by hand.
-- **Vytlačiť** prints one A4 page: the tournament name, the QR code, the address and the instruction **Naskenujte QR kód telefónom a vyplňte prihlášku.** Other pages print as before.
-- **Zobraziť na celú obrazovku** shows the code on white for a projector. **Zavrieť zobrazenie** or Escape returns to the panel.
+- **Vytlačiť** prints one A4 page: the tournament name, the QR code, the address and the instruction **Naskenujte QR kód telefónom a vyplňte prihlášku.** It can be printed before the window opens. Other pages print as before.
+- **Zobraziť na celú obrazovku** shows the code on white for a projector. **Zavrieť zobrazenie** or Escape returns to the panel. While the window is closed the projected code is faded and says **Registrácia je zatvorená.**
 - On localhost the screen says: **Telefóny túto adresu z localhostu neotvoria. Otvorte stránku z adresy, ktorú uvidia hráči.** Phones cannot open that address.
 
-## What the screen can and cannot show
-- While a code is shown, the screen asks the server whether it still works: when the page opens, when the page gets focus, and every 30 seconds. If another admin made a new code, the screen drops this one and says **Iný správca medzitým vytvoril nový kód. Tento kód už nefunguje.**; if another admin closed the window, it says **Registráciu medzitým zatvoril iný správca. Tento kód už nefunguje.** If the check cannot be made (no connection, server error), the code stays.
-- The code is kept only in this browser tab. After a reload the screen cannot show it again and says **Registrácia je otvorená. Tento kód sa tu už nedá zobraziť znova; naposledy vytvorený kód funguje ďalej.** Print or save the code right away: **Vytlačte alebo uložte kód teraz. Po obnovení stránky sa už nedá zobraziť.**
+## What protects the form
+Opening and closing the window is the only gate. While it is open, anyone with the address can register; the form is still protected by the Turnstile check, the limit of attempts per internet address, and the player cap and waitlist. Close the window when registration is over.
 
 ## When an answer is lost
-- The screen says **Spojenie zlyhalo a nevieme, či sa zmena uložila.** and shows only **Skúsiť znova**. Press it: the same change is sent again with the same request, so it is applied once. Nothing else can be pressed until the answer comes.
+- The screen says **Spojenie zlyhalo a nevieme, či sa zmena uložila.** and shows only **Skúsiť znova**. Press it: the same change is sent again with the same request, so it is applied once. Nothing else can be pressed until the answer comes. The QR code stays on screen.
 
 ## Refusals
 - **Údaje medzitým zmenil iný správca. Nič sa neuložilo.** The window was changed elsewhere; nothing was saved. Look at the panel again and try once more.

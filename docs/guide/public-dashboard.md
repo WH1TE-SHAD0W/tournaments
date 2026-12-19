@@ -29,6 +29,13 @@ sign-in with this tournament already chosen). On a phone they are in one **Prihl
 everyone and stay after you sign in; each page still asks for its PIN or password (DSH-012). The buffet page
 is described in `buffet.md`.
 
+**Registrácia in the header.** While the tournament's registration is open, the public site's header shows a big
+orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the registration form (`/t/<id>/register`,
+`player-registration.md`). While registration is closed the header shows **NAŽIVO** with a small
+**Registrácia uzavretá** under it. A visitor who is signed in sees only **NAŽIVO**: a phone that keeps this
+tournament's personal link, a referee or buffet PIN session of this tournament, or an admin session (DSH-012
+items 6 to 9). The other pages (registration, player page, referee, buffet) do not show it.
+
 **The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): three numbered
 walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
 is the same for every tournament, needs no login and loads no data.
@@ -83,7 +90,9 @@ player came in on a bye. The third-place match is never part of a path, but it i
 division, place in the group, next match and table, and the matches with their results; while the match is
 called, a banner names the table and the opponent (DSH-006). "Otvoriť kartu hráča" opens the full player
 page (`player-page.md`). A phone with no link kept says the personal link is needed; a link that no longer
-works is forgotten and the tab says so.
+works is forgotten and the tab says so. On such a phone, while registration is open, the tab also shows a
+**Registrovať sa** button to the registration form; while it is closed, a small **Registrácia uzavretá** (DSH-006
+item 3).
 
 **How fresh it is.** The tabs follow the live feed: points appear as they are tapped, and a finished match,
 a call or a change of the queues updates the tab within about a second. While the live connection is down

@@ -20,7 +20,7 @@ vi.mock('@tanstack/react-router', () => ({
 const translation = { t: (key: string) => key };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('@/lib/api', () => ({
-  api: { api: { public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }) } }, register: { $post: (...a: unknown[]) => mockRegisterPost(...a), $get: async () => ({ json: async () => ({ open: true, valid: true, fields: {} }) }) } } },
+  api: { api: { public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }) } }, register: { $post: (...a: unknown[]) => mockRegisterPost(...a), $get: async () => ({ json: async () => ({ open: true, fields: {} }) }) } } },
 }));
 
 describe('REG-003 AC1: from the form to the link on the confirmation page when the browser keeps nothing', () => {

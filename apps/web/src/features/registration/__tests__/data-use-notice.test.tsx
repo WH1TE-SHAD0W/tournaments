@@ -23,7 +23,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 function stubServer(fields: { phone: boolean; email: boolean }) {
-  mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, valid: true, fields }) }));
+  mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, fields }) }));
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 })),
