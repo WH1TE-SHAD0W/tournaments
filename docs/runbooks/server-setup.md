@@ -553,6 +553,7 @@ same tag (step 8.1). Do not run `init-env.sh` for a change: it never overwrites.
 | `REGISTRATION_RATE_LIMIT` | Empty: 600 attempts per address per 10 minutes. Leave it empty at the venue, where all players share one address; a number only overrides it. | VM (optional) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Step 4. `SMTP_FROM` is `noreply@<domain>`; the default `noreply@tournaments.local` is refused by mail servers. | VM |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Step 3. | VM |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | The private Cloudflare R2 bucket of uploaded diploma templates (ADM-017; created by the owner, #1130). All four or none: a partial set stops the app at start and names the missing variables. `R2_ACCOUNT_ID` is the 32-hex account id; `R2_BUCKET` the bucket name. Empty: no template uploads in production. The Compose files pass them on once #1130 adds them. | VM (optional) |
 
 Development and tooling variables (`BASE_URL`, `CI`, `GITHUB_*`, `GH_TOKEN`, the drizzle `DATABASE_URL`)
 are not for a VM.

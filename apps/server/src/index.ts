@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { createDb, createPool } from './lib/db.js';
-import { loadEnv } from './lib/env.js';
+import { loadEnv, parseR2Env } from './lib/env.js';
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
@@ -15,6 +15,8 @@ import { listLiveTables } from './modules/live/service.js';
 let env;
 try {
   env = loadEnv();
+  // ADM-017 item 2: a partial or malformed R2 setting stops the start (the store itself is used from #1127).
+  parseR2Env();
 } catch (err) {
   console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
   process.exit(1);
