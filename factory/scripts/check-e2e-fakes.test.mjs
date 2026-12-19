@@ -51,6 +51,21 @@ describe("check-e2e-fakes (#733)", () => {
     assert.deepEqual(findFakers(root), ["e2e/a.spec.ts", "e2e/b.spec.ts", "e2e/c.spec.ts", "e2e/helpers/mock.ts"]);
   });
 
+  it("#733: a matcher whose reach cannot be read counts as a fake unless it names a third-party host", () => {
+    const fakes = ["page.route(/[/]api[/]register/, h)", "page.route(url, h)", "page.route(/.*/, h)", "page.route('/**', h)", "page.route(() => true, h)"];
+    for (const code of fakes) assert.deepEqual(routeMatchers(code).map(fakesApi), [true], code);
+    const allowed = ["page.route((u) => u.hostname === 'challenges.cloudflare.com', h)", "page.route('https://challenges.cloudflare.com/**', h)", "page.route('**/*.png', h)"];
+    for (const code of allowed) assert.deepEqual(routeMatchers(code).map(fakesApi), [false], code);
+  });
+
+  it("#733: any routeFromHAR counts as a fake", () => {
+    assert.deepEqual(findFakers(repo({ "e2e/h.spec.ts": "await page.routeFromHAR('e2e/net.har');" })), ["e2e/h.spec.ts"]);
+  });
+
+  it("#733: a base ref git cannot read stops the check instead of skipping the shrink rule", () => {
+    assert.throws(() => main(["--base", "no-such-ref"], repo({ "e2e/real.spec.ts": REAL })));
+  });
+
   it("#733: a listed exception passes; a stale entry must be removed", () => {
     assert.deepEqual(main([], repo({ "e2e/old.spec.ts": FAKE }, ["e2e/old.spec.ts"])), []);
     const errors = main([], repo({ "e2e/old.spec.ts": REAL }, ["e2e/old.spec.ts"]));

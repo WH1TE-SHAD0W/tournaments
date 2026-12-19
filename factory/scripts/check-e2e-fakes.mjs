@@ -5,7 +5,8 @@
 // `routeFromHAR`) answers with what its author expects, not what the server does; #712, #173,
 // #196 and #222 passed CI that way while the real screen was broken. Fakes of other sites
 // (Cloudflare Turnstile) stay allowed. Error states that are hard to cause on the real server
-// belong in component tests.
+// belong in component tests. Not covered: a fake made by overriding `window.fetch` in
+// `addInitScript`, or route helpers kept outside e2e/.
 //
 // Files that already did it are listed in factory/scripts/e2e-api-fakes.json. The list may only
 // get shorter: an entry for a file that no longer fakes /api/ fails, and with `--base <git-ref>`
@@ -28,12 +29,15 @@ export function routeMatchers(code) {
     let i = m.index + m[0].length;
     let depth = 0;
     let quote = null;
+    let inClass = false; // inside a regex character class, where `/` does not end the regex
     const start = i;
     for (; i < code.length; i++) {
       const c = code[i];
       if (quote) {
         if (c === "\\") i++;
-        else if (c === quote) quote = null;
+        else if (quote === "/" && c === "[") inClass = true;
+        else if (quote === "/" && c === "]") inClass = false;
+        else if (c === quote && !inClass) quote = null;
         continue;
       }
       if (c === "'" || c === '"' || c === "`") quote = c;
@@ -49,10 +53,18 @@ export function routeMatchers(code) {
   return out;
 }
 
-/** Does this matcher reach our own server: anything naming `api`, or a catch-all glob? */
+const THIRD_PARTY_HOST = /:\/\/|\b[a-z0-9-]+\.(?:com|net|org|io|dev|sk)\b/i;
+
+/**
+ * Does this matcher reach our own server? A string literal does when it names `api` or is a catch-all
+ * glob. Anything else (a variable, a predicate, a regex) does unless it names a third-party host,
+ * since its reach cannot be read from the text.
+ */
 export function fakesApi(matcher) {
   if (/api/i.test(matcher)) return true;
-  return /^(['"`])\*\*(\/\*+)?\1$/.test(matcher);
+  const literal = /^(['"`])((?:\\.|(?!\1).)*)\1$/s.exec(matcher);
+  if (literal) return /^\/?\*+(\/\*+)?$/.test(literal[2]);
+  return !THIRD_PARTY_HOST.test(matcher);
 }
 
 /** The e2e files (relative to `root`) that fake an address under /api/. */
@@ -66,7 +78,8 @@ export function findFakers(root) {
         if (entry.name !== "node_modules") walk(full);
       } else if (/\.(m?[jt]sx?)$/.test(entry.name)) {
         const code = fs.readFileSync(full, "utf8");
-        if (routeMatchers(code).some(fakesApi)) found.push(path.relative(root, full).split(path.sep).join("/"));
+        // `routeFromHAR` replays whatever the HAR recorded, our /api/ answers included.
+        if (/\.routeFromHAR\s*\(/.test(code) || routeMatchers(code).some(fakesApi)) found.push(path.relative(root, full).split(path.sep).join("/"));
       }
     }
   };
@@ -116,9 +129,11 @@ export function main(argv = process.argv.slice(2), root = repoRoot) {
   let baseListed = null;
   if (baseRef) {
     try {
-      baseListed = parseList(execFileSync("git", ["show", `${baseRef}:${LIST_PATH}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-    } catch {
-      baseListed = null; // the base has no list yet (the PR that adds it)
+      baseListed = parseList(execFileSync("git", ["show", `${baseRef}:${LIST_PATH}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+    } catch (err) {
+      // Only a base without the list yet (the PR that adds it) skips the shrink check; any other failure stops.
+      if (!/does not exist in|exists on disk, but not in/.test(String(err.stderr ?? ""))) throw err;
+      baseListed = null;
     }
   }
   return check({ fakers: findFakers(root), listed, baseListed });
