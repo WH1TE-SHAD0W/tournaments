@@ -284,8 +284,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.
 
 ### SCO-015 The referee sets the players' sides at the start, and the screens follow them
-- **Status:** implemented
-- **Delivered by:** #1070
+- **Status:** accepted
+- **Delivered by:** items 1 to 7 by #1070
 - **Acceptance:**
   1. The start dialog (SCO-003 item 1) shows the two players in two columns, as they stand at the
      table from the referee's point of view: the left column is the player on the referee's left. At
@@ -308,7 +308,17 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   6. The public table snapshot and the TV card (DSH-007 item 2) show the two players on the same sides
      as the scoring screen for the set in play. The side is not personal data and is a public field.
   7. A match started before this requirement, with no side saved, shows player A on the left in every set.
-- **Default:** (item 5) the panels swap after each set, and in the deciding set they also swap once,
+  8. In the deciding set, at the moment the panels swap at 5 points (item 5's Default), the scoring
+     screen shows a popup telling the referee that the players change ends. It stays until the referee
+     dismisses it with one large button (at least 44×44 CSS pixels on the 390×844 phone); while it is
+     open, a tap on the panels adds no point. An undo back below 5 followed by reaching 5 again shows it
+     again. It is display only: no server change and no stored state. The TV card and the public table
+     page show no popup; they follow the sides (item 6).
+- **Default:** (item 8) the popup is composed from the scoring screen's existing dialogs. It opens when the
+  score on the open scoring screen reaches 5 by a tap (the first player to 5 in the deciding set); a phone
+  that opens or reloads the match with the deciding set already at 5 or more shows no popup, since the panels
+  already stand swapped. Every other set and a match with no side saved (item 7) shows no popup.
+  (item 5) the panels swap after each set, and in the deciding set they also swap once,
   when either player first reaches 5 points (the standard change of ends); an undo back below that
   point swaps them back. (item 4) the side is stored on the match as `matches.start_left`, text `A` or `B`,
   nullable with no default (null for a match not yet started or started before it existed); the side for the set in
@@ -321,6 +331,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   default (2026-12-18).
   2026-12-18: owner's answer on #1081: the deciding set also swaps at 5 points (changed from the default).
   2026-12-18: implemented by #1070 (migration 0018 adds `matches.start_left`).
+  2026-12-19: owner's request #1257, 2026-12-19: item 8 added (the change-of-ends popup at 5 points in the
+  deciding set); the referee dismisses it, taps are blocked until then, no TV popup. Its Default settled by default (2026-12-19).
 
 ### SCO-016 Yellow and red cards
 - **Status:** implemented
