@@ -135,9 +135,9 @@ describe('ADM-004 items 4 to 10, PLT-013, PRV-005: the admin sees the current re
     await setPin('jozef', id, PIN_A);
     expect((await showPin('jozef', id)).status).toBe(200);
     expect((await showPin('admin', id)).status).toBe(200);
-    // Another organiser gets the same answer as an unknown tournament (ADR 0016, ADM-011 item 4).
+    // Another organiser: 403 (owner's answer of 2026-12-18; an unknown tournament stays 404).
     const other = await showPin('maria', id);
-    expect(other.status).toBe(404);
+    expect(other.status).toBe(403);
     expect(await other.text()).not.toContain(PIN_A);
     const anonymous = await showPin(null, id);
     expect(anonymous.status).toBe(401);

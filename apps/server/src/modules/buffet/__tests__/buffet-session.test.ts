@@ -177,17 +177,17 @@ describe('BUF-001, BUF-002, BUF-003, BUF-011: the buffet PIN, its session and th
     expect(JSON.stringify(entry)).not.toContain(BUFFET_PIN);
   });
 
-  it('BUF-001 AC5: a PIN not of 4 to 8 digits is 400; someone without rights gets 401 or 404 and nothing changes', async () => {
+  it('BUF-001 AC5: a PIN not of 4 to 8 digits is 400; someone without rights gets 401 or 403 and nothing changes', async () => {
     const id = await seedTournament();
     for (const bad of ['123', '123456789', '12a4', '']) {
       expect((await patch('jozef', id, { buffetPin: bad })).status).toBe(400);
     }
     expect((await patch('jozef', id, { buffetPin: '0472' })).status).toBe(200);
     const before = await rowOf(id);
-    // Another organiser: the same answer as an unknown tournament (ADR 0016); no session: 401.
-    expect((await call('maria', 'PATCH', `/api/admin/t/${id}/tournament`, { buffetPin: BUFFET_PIN })).status).toBe(404);
+    // Another organiser: 403 (owner's answer of 2026-12-18, ADR 0016 amendment); no session: 401.
+    expect((await call('maria', 'PATCH', `/api/admin/t/${id}/tournament`, { buffetPin: BUFFET_PIN })).status).toBe(403);
     expect((await call(null, 'PATCH', `/api/admin/t/${id}/tournament`, { buffetPin: BUFFET_PIN })).status).toBe(401);
-    expect((await call('maria', 'GET', `/api/admin/t/${id}/tournament/buffet-pin`)).status).toBe(404);
+    expect((await call('maria', 'GET', `/api/admin/t/${id}/tournament/buffet-pin`)).status).toBe(403);
     const after = await rowOf(id);
     expect(after).toMatchObject({ buffetPinHash: before.buffetPinHash, buffetPinEncrypted: before.buffetPinEncrypted, buffetPinVersion: before.buffetPinVersion });
   });

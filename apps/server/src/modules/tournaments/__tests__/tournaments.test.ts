@@ -157,9 +157,11 @@ describe('Tournament list, create, archive and delete, and the public list (ADM-
         ['DELETE', '/api/admin/tournaments/neexistuje0'],
       ] as const) {
         const res = await call('jozef', method, path);
-        expect(res.status, `${method} ${path}`).toBe(404);
+        // Owner's answer of 2026-12-18: another organiser's tournament is 403, an unknown id 404.
+        const unknown = path.includes('neexistuje0');
+        expect(res.status, `${method} ${path}`).toBe(unknown ? 404 : 403);
         const text = await res.text();
-        expect(JSON.parse(text)).toEqual({ code: 'NOT_FOUND' });
+        expect(JSON.parse(text)).toEqual({ code: unknown ? 'NOT_FOUND' : 'FORBIDDEN' });
         expect(text).not.toContain('Cudzí');
       }
       const rows = await db.select().from(tournaments).where(eq(tournaments.ownerId, accounts.maria!.id));
@@ -167,13 +169,14 @@ describe('Tournament list, create, archive and delete, and the public list (ADM-
       expect(rows.find((r) => r.id === draft)).toBeDefined();
     });
 
-    it('ADM-011 AC4: under /api/admin/t/:tournamentId another organiser\'s tournament and an unknown id answer 404 NOT_FOUND, and no session answers 401', async () => {
+    it('ADM-011 AC4: under /api/admin/t/:tournamentId another organiser\'s tournament answers 403 FORBIDDEN, an unknown id 404 NOT_FOUND, and no session 401', async () => {
       const theirs = await seedTournament('maria', { name: 'Cudzí rozsah', date: '2026-09-11' });
       for (const path of [`/api/admin/t/${theirs}/players`, '/api/admin/t/neexistuje0/players']) {
         const res = await call('jozef', 'GET', path);
-        expect(res.status, path).toBe(404);
+        const unknown = path.includes('neexistuje0');
+        expect(res.status, path).toBe(unknown ? 404 : 403);
         const text = await res.text();
-        expect(JSON.parse(text)).toEqual({ code: 'NOT_FOUND' });
+        expect(JSON.parse(text)).toEqual({ code: unknown ? 'NOT_FOUND' : 'FORBIDDEN' });
         expect(text).not.toContain('Cudzí');
       }
       expect((await call(null, 'GET', `/api/admin/t/${theirs}/players`)).status).toBe(401);
@@ -268,15 +271,15 @@ describe('Tournament list, create, archive and delete, and the public list (ADM-
       expect(p).toMatchObject({ name: 'Zuzana Balážová', age: 15, sex: 'F', phone: '+421900000001', email: 'zuzana@example.test' });
     });
 
-    it('ADM-012 AC5: the owner and any platform admin may archive and delete; another organiser gets 404', async () => {
+    it('ADM-012 AC5: the owner and any platform admin may archive and delete; another organiser gets 403', async () => {
       const a = await seedTournament('maria', { name: 'Máriin hotový', date: '2026-04-04', status: 'Completed' });
-      expect((await call('jozef', 'POST', `/api/admin/tournaments/${a}/archive`)).status).toBe(404);
+      expect((await call('jozef', 'POST', `/api/admin/tournaments/${a}/archive`)).status).toBe(403);
       expect((await call('admin', 'POST', `/api/admin/tournaments/${a}/archive`)).status).toBe(200);
       const [entry] = await auditOf(a, 'tournament.archive');
       expect(entry!.who).toBe(accounts.admin!.email);
 
       const d = await seedTournament('maria', { name: 'Máriin návrh', date: '2026-04-05' });
-      expect((await call('jozef', 'DELETE', `/api/admin/tournaments/${d}`)).status).toBe(404);
+      expect((await call('jozef', 'DELETE', `/api/admin/tournaments/${d}`)).status).toBe(403);
       expect((await call('admin', 'DELETE', `/api/admin/tournaments/${d}`)).status).toBe(200);
 
       const own = await seedTournament('maria', { name: 'Máriin vlastný', date: '2026-04-06', status: 'Completed' });

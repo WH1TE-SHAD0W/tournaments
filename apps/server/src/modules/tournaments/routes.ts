@@ -21,8 +21,8 @@ async function run<T>(c: Context, action: () => Promise<T>, status: 200 | 201 = 
 /**
  * `/api/admin/tournaments` (ADM-011 items 1, 2 and 4; ADM-012): the console's list, create, archive,
  * unarchive and delete. The console session middleware that mounts this router checks the sign-in;
- * every route about one tournament goes through `requireTournamentAccess` (an unknown id and another
- * organiser's tournament both answer `404`), and creating needs an approved account (`403`).
+ * every route about one tournament goes through `requireTournamentAccess` (an unknown id answers `404`,
+ * another organiser's tournament `403`), and creating needs an approved account (`403`).
  * Every write carries a request id (PLT-001) and writes its audit entry in the same transaction.
  */
 export function createTournamentsConsoleRoutes(db: Db) {
@@ -41,7 +41,7 @@ export function createTournamentsConsoleRoutes(db: Db) {
     })
     .post('/:tournamentId/archive', access, idempotency, async (c: Context<TournamentEnv>) =>
       run(c, () => archiveTournament(db, c.get('tournament').id, c.get('user').email)))
-    // ADM-012 item 6: the access check first (another organiser's tournament stays a 404), then only a platform admin.
+    // ADM-012 item 6: the access check first (another organiser's tournament is a 403), then only a platform admin.
     .post('/:tournamentId/unarchive', access, requirePlatformAdmin(403), idempotency, async (c: Context<TournamentEnv>) =>
       run(c, () => unarchiveTournament(db, c.get('tournament').id, c.get('user').email)))
     .delete('/:tournamentId', access, idempotency, async (c: Context<TournamentEnv>) =>
