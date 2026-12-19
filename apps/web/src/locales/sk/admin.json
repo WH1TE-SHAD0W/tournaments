@@ -275,7 +275,9 @@
       "outHint": "Stôl s prerušovaným okrajom je mimo prevádzky.",
       "othersHint": "Tieto stoly nemajú číslo od 1 do {{max}}. Ťuknutím ich odstránite.",
       "off": {
-        "limitMin": "Podujatie musí mať aspoň {{min}} stoly, preto sa stôl nedá odstrániť.",
+        "limitMin_one": "Podujatie musí mať aspoň {{count}} stôl, preto sa stôl nedá odstrániť.",
+        "limitMin_few": "Podujatie musí mať aspoň {{count}} stoly, preto sa stôl nedá odstrániť.",
+        "limitMin_other": "Podujatie musí mať aspoň {{count}} stolov, preto sa stôl nedá odstrániť.",
         "limitMax": "Podujatie má najviac {{max}} stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.",
         "inPlay": "Na stole sa práve hrá, preto sa nedá odstrániť.",
         "matchLocked": "Stôl má zápasy v rade alebo v hre, preto sa nedá odstrániť."
@@ -288,7 +290,9 @@
         "gone": "Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.",
         "matchLocked": "Stôl {{label}} sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.",
         "limitMax": "Podujatie už má {{max}} stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.",
-        "limitMin": "Podujatie musí mať aspoň {{min}} stoly, stôl sa neodstránil. Zoznam sa obnovil.",
+        "limitMin_one": "Podujatie musí mať aspoň {{count}} stôl, stôl sa neodstránil. Zoznam sa obnovil.",
+        "limitMin_few": "Podujatie musí mať aspoň {{count}} stoly, stôl sa neodstránil. Zoznam sa obnovil.",
+        "limitMin_other": "Podujatie musí mať aspoň {{count}} stolov, stôl sa neodstránil. Zoznam sa obnovil.",
         "rateLimited": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
         "rateLimited_one": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundu.",
         "rateLimited_few": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",

@@ -92,7 +92,7 @@ export function TablesPanel() {
       if (error.code === 'VALIDATION_ERROR' && error.field === 'tableCount') {
         return op.kind === 'add'
           ? { text: t('setup.tables.refused.limitMax', { max: MAX_TABLES }), keepId: false }
-          : { text: t('setup.tables.refused.limitMin', { min: MIN_TABLES }), keepId: false };
+          : { text: t('setup.tables.refused.limitMin', { count: MIN_TABLES }), keepId: false };
       }
       return { text: translateErrorCode(error.code), keepId: false };
     }
@@ -150,7 +150,7 @@ export function TablesPanel() {
     const name = extra ? t('setup.tables.removeOther', { label }) : t(out ? 'setup.tables.pickOut' : 'setup.tables.pick', { label });
     return (
       <li key={key} className="admin-table-pick-item">
-        <OffReason tipId={tipId} reason={reason ? t(`setup.tables.off.${reason}`, { min: MIN_TABLES, max: MAX_TABLES }) : null}>
+        <OffReason tipId={tipId} reason={reason ? t(`setup.tables.off.${reason}`, { count: MIN_TABLES, max: MAX_TABLES }) : null}>
           <button
             type="button"
             className={[table && !extra ? 'admin-primary-button' : 'admin-secondary-button', 'admin-table-pick', extra ? 'admin-table-pick-extra' : '']
