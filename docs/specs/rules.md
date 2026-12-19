@@ -121,19 +121,13 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **Status:** accepted
 - **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`)
 - **Acceptance:**
-  1. Players are ranked by standings points (RUL-007), then set difference, then point difference,
-     then head-to-head, then the points ratio (points won divided by points lost, higher first), then
-     the admin's decision or a draw.
-     Default: a player with points won and none lost has a higher ratio than any player who lost
-     points, and between two such players more points won is higher; 0:0 (for example only walkovers,
-     which count no points) counts as a ratio of 1. Ratios are compared exactly (no rounding).
-  2. The order of these criteria is configurable per tournament. Matches won stays a criterion the
-     admin can choose.
-     Default: the setup screen lists every criterion, matches won last (after the points ratio), and
-     the server ranks by the same full list. A stored order equal to the earlier default (matches won,
-     set difference, point difference, head-to-head) is read as the default, because it was stored
-     when nothing else could be chosen. Any other stored order that leaves out some criteria is
-     followed by them in that same order. No data is changed.
+  1. Players are ranked by matches won, then set difference, then point difference, then
+     head-to-head, then total points won (every point the player won in the group's counted matches,
+     higher first), then the admin's decision or a draw.
+  2. The order of these criteria is configurable per tournament.
+     Default: when the stored order leaves out some criteria, they follow it in the default order of
+     item 1, and the setup screen shows that full order. A tournament saved with the earlier list
+     (the first four criteria) therefore gets total points won last, with no change to its data.
   3. Head-to-head between more than two tied players uses only the matches among them (mini-table:
      matches won, a walkover counting as a won match, then set difference, then point difference).
      While the group is being played it uses the matches among them played so far. When the
@@ -147,12 +141,12 @@ server is the authority; the phone uses the same functions for prompts and offli
      cannot separate them.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default (the usual
   mini-table rule). 2026-12-15: item 1 implemented via #224.
-  2026-12-19: owner's request (track 26): item 1 ranks by standings points, sets, points,
-  head-to-head, then the points ratio ("points per each won ball"), instead of starting with matches
-  won; the same ranking updates the line in the groups (item 5).
+  2026-12-19: owner's request and answer (track 26, #1246): matches won stays first; after
+  head-to-head, total points won breaks what is still level ("points per each won ball"); the same
+  ranking updates the line in the groups (item 5).
   2026-12-19: from the gap analysis of #1246: item 3 repeats head-to-head for the players the
-  mini-table leaves level and uses the matches played so far; Defaults under items 1 and 2 (ratio
-  edge cases; an earlier default or shorter stored order). (settled by default, 2026-12-19)
+  mini-table leaves level and uses the matches played so far; Default under item 2 (a shorter stored
+  order is completed). (settled by default, 2026-12-19)
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented
