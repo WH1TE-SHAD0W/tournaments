@@ -1,7 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';
 import { fontFile } from '../pdf.js';
-import { A4_MM, type DiplomaContentType, type DiplomaSlot } from './places.js';
+import type { DiplomaContentType, DiplomaSlot } from './places.js';
 
 /**
  * ADM-016 items 1 to 3: printing a name on an uploaded diploma. The background is the whole page (a PDF's first page
@@ -16,6 +16,13 @@ export const DIPLOMA_NAME_FONT_FILE = 'GreatVibes-Regular.ttf';
 /** A4 in PDF points (1 pt = 1/72 inch). */
 export const A4_PT = { width: 595.28, height: 841.89 } as const;
 const PT_PER_MM = 72 / 25.4;
+/**
+ * Script capitals swing past their advance width; the name is fitted into the slot less this share on each side so
+ * the ink stays inside it.
+ */
+export const SWASH_INSET = 0.03;
+/** The smallest size drawn; unreachable with ADM-017's limits, but never 0. */
+const MIN_SIZE_PT = 0.25;
 
 export interface DiplomaBackground {
   contentType: DiplomaContentType;
@@ -45,14 +52,15 @@ function hexToRgb(hex: string) {
 }
 
 /**
- * ADM-016 item 2, pure: the largest size up to the stored one at which the name fits the slot's width and height
- * (font ascent to descent), centred both ways. Sizes step down by 0.25 pt so the result is stable.
+ * ADM-016 item 2, pure: the largest size up to the stored one at which the name fits the slot's width (less
+ * `SWASH_INSET` on each side) and height (font ascent to descent), centred both ways. Sizes step down by 0.25 pt so the result is stable.
  */
 export function placeName(font: PDFFont, name: string, style: DiplomaNameStyle): NamePlacement {
+  const inset = style.slot.width * SWASH_INSET * PT_PER_MM;
   const box = {
-    left: style.slot.x * PT_PER_MM,
+    left: style.slot.x * PT_PER_MM + inset,
     top: A4_PT.height - style.slot.y * PT_PER_MM,
-    width: style.slot.width * PT_PER_MM,
+    width: style.slot.width * PT_PER_MM - 2 * inset,
     height: style.slot.height * PT_PER_MM,
   };
   const measure = (size: number) => ({
@@ -66,10 +74,12 @@ export function placeName(font: PDFFont, name: string, style: DiplomaNameStyle):
     // Width and height grow linearly with the size: scale once, then step down for rounding.
     size = Math.floor(size * Math.min(box.width / m.width, box.height / m.height) * 4) / 4;
     m = measure(size);
-    while (size > 0.25 && (m.width > box.width || m.height > box.height)) {
+    while (size > MIN_SIZE_PT && (m.width > box.width || m.height > box.height)) {
       size -= 0.25;
       m = measure(size);
     }
+    size = Math.max(size, MIN_SIZE_PT);
+    m = measure(size);
   }
   const bottom = box.top - box.height + (box.height - m.height) / 2;
   return {
@@ -120,4 +130,3 @@ export async function createDiplomaDocument(title: string): Promise<{ doc: PDFDo
   return { doc, font };
 }
 
-export { A4_MM };

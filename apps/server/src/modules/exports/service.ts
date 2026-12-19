@@ -191,6 +191,17 @@ export async function exportDiplomasPdf(
 }
 
 /**
+ * A template that cannot be printed; its name is the reason (no store, a file missing, a file changed), so the
+ * error log tells them apart. The client gets `500 INTERNAL_ERROR`, never the reason.
+ */
+export class DiplomaTemplateUnavailableError extends Error {
+  constructor(reason: 'DIPLOMA_TEMPLATE_STORE_MISSING' | 'DIPLOMA_TEMPLATE_FILE_MISSING' | 'DIPLOMA_TEMPLATE_FILE_CHANGED') {
+    super(reason);
+    this.name = reason;
+  }
+}
+
+/**
  * ADM-016 items 1 to 4: one page per placed player on that place's uploaded diploma. Each file is read once from the
  * file store and checked against its stored sha256. A template whose files cannot be read fails the export (500,
  * reported) rather than printing ADM-008's layout instead without saying so. Never calls Gemini.
@@ -201,15 +212,16 @@ async function printOnTemplate(
   placed: PlacedPlayer[],
   title: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  if (!store) throw new Error('DIPLOMA_TEMPLATE_STORE_MISSING');
+  if (!store) throw new DiplomaTemplateUnavailableError('DIPLOMA_TEMPLATE_STORE_MISSING');
   const backgrounds = new Map<DiplomaPlaceNumber, DiplomaBackground>();
   const backgroundFor = async (place: DiplomaPlaceNumber): Promise<DiplomaBackground> => {
     const known = backgrounds.get(place);
     if (known) return known;
     const entry = template.places[String(place) as '1' | '2' | '3'];
     const file = await store.get(entry.storageKey);
-    if (!file || createHash('sha256').update(file.body).digest('hex') !== entry.sha256) {
-      throw new Error('DIPLOMA_TEMPLATE_FILE_MISSING');
+    if (!file) throw new DiplomaTemplateUnavailableError('DIPLOMA_TEMPLATE_FILE_MISSING');
+    if (createHash('sha256').update(file.body).digest('hex') !== entry.sha256) {
+      throw new DiplomaTemplateUnavailableError('DIPLOMA_TEMPLATE_FILE_CHANGED');
     }
     const background = { contentType: entry.contentType, bytes: file.body };
     backgrounds.set(place, background);
