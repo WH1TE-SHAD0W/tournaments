@@ -13,7 +13,7 @@ import type { DbTransaction } from '../../lib/events.js';
 import type { Match } from '../scoring/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
-import { bergerRounds, swapBlockedHeads } from '@tournaments/rules';
+import { bergerRounds, sortTablesByLabel, swapBlockedHeads } from '@tournaments/rules';
 import type { QueuedMatch, QueueTable } from '@tournaments/rules';
 import { planDeal, type PlanGroup, type PlanMatch } from './deal-plan.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -866,7 +866,8 @@ export const tablesService = {
 
   async listTables(db: Db, tournamentIdInput?: string): Promise<Table[]> {
     const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
-    return await db.select().from(tables).where(eq(tables.tournamentId, tournamentId));
+    // Natural order (#1094): "2" before "10".
+    return sortTablesByLabel(await db.select().from(tables).where(eq(tables.tournamentId, tournamentId)));
   },
 
   async createTable(db: Db, input: CreateTableInput, actorWho = 'admin@tournaments.sk'): Promise<Table> {

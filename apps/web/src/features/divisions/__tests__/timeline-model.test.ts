@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import type { AdminDivision } from '../divisions-model';
+import {
+  ageAtPointer,
+  agePercent,
+  axisTicks,
+  buildHistogram,
+  coverage,
+  coveringDivisions,
+  densityPaths,
+  divisionColour,
+  placeBlocks,
+  sharePercent,
+  usesDualLanes,
+} from '../timeline-model';
+
+// Synthetic divisions only (the server's defaults, #272).
+function division(id: string, minAge: number, maxAge: number, sexRule: AdminDivision['sexRule'], stage: AdminDivision['stage'] = 'pool'): AdminDivision {
+  return { id, name: id, minAge, maxAge, sexRule, stage };
+}
+const defaults = [
+  division('deti', 0, 17, 'any'),
+  division('muzi-18', 18, 35, 'male'),
+  division('muzi-36', 36, 65, 'male'),
+  division('muzi-66', 66, 120, 'male'),
+  division('zeny', 18, 120, 'female'),
+];
+
+describe('age timeline model (#1111)', () => {
+  it('DIV-001 AC4: places one block per division on its lane, clipped to the visible axis', () => {
+    const blocks = placeBlocks(defaults, 100);
+    expect(blocks.map((block) => [block.division.id, block.lane])).toEqual([
+      ['deti', 'all'],
+      ['muzi-18', 'M'],
+      ['zeny', 'F'],
+      ['muzi-36', 'M'],
+      ['muzi-66', 'M'],
+    ]);
+    const deti = blocks[0]!;
+    expect(deti.leftPct).toBe(0);
+    expect(deti.widthPct).toBeCloseTo((18 / 101) * 100);
+    // 66–120 is clipped to 66–100 on a 100 axis and reaches its end.
+    const top = blocks.find((block) => block.division.id === 'muzi-66')!;
+    expect(top.leftPct).toBeCloseTo(agePercent(66, 100));
+    expect(top.widthPct).toBeCloseTo((35 / 101) * 100);
+    expect(top.reachesEnd).toBe(true);
+    expect(deti.reachesEnd).toBe(false);
+  });
+
+  it('DIV-001 AC4: a division that starts above the axis is not drawn', () => {
+    expect(placeBlocks([division('a', 70, 90, 'any')], 60)).toEqual([]);
+  });
+
+  it('DIV-003 AC1: a division that has left the pool is drawn locked', () => {
+    const blocks = placeBlocks([division('a', 0, 17, 'any', 'started'), division('b', 18, 120, 'any')], 100);
+    expect(blocks.map((block) => block.locked)).toEqual([true, false]);
+  });
+
+  it('DIV-001 AC4: two lanes as soon as one division is for one sex only', () => {
+    expect(usesDualLanes(defaults)).toBe(true);
+    expect(usesDualLanes([division('a', 0, 120, 'any')])).toBe(false);
+  });
+
+  it('DIV-002 AC1: the histogram counts active players with a known age, per year and sex, with a running total', () => {
+    const histogram = buildHistogram(
+      [
+        { age: 12, sex: 'M', status: 'active' },
+        { age: 12, sex: 'F', status: 'active' },
+        { age: 30, sex: 'M', status: 'active' },
+        { age: 30, sex: 'M', status: 'withdrawn' },
+        { age: 40, sex: 'F', status: 'waitlist' },
+        { age: null, sex: 'M', status: 'active' },
+        { age: 105, sex: 'other', status: 'active' },
+      ],
+      100,
+    );
+    expect(histogram.total).toBe(4);
+    expect(histogram.bins).toHaveLength(101);
+    expect(histogram.bins[12]).toEqual({ age: 12, count: 2, countM: 1, countF: 1, cumulative: 2 });
+    expect(histogram.bins[30]).toMatchObject({ count: 1, countM: 1, cumulative: 3 });
+    expect(histogram.bins[40]!.count).toBe(0);
+    // An age above the axis goes into the last bin; a sex other than M or F is only in the total.
+    expect(histogram.bins[100]).toMatchObject({ count: 1, countM: 0, countF: 0, cumulative: 4 });
+    expect(histogram.maxBin).toBe(2);
+  });
+
+  it('DIV-002 AC1: the density line is a weighted average over ±2 years and its paths fit the view box', () => {
+    const histogram = buildHistogram([{ age: 2, sex: 'M', status: 'active' }], 4);
+    // At age 2 every neighbour exists: 3 / (1 + 2 + 3 + 2 + 1).
+    expect(histogram.smooth[2]).toBeCloseTo(3 / 9);
+    // At age 0 only ages 0–2 exist: 1 / (3 + 2 + 1).
+    expect(histogram.smooth[0]).toBeCloseTo(1 / 6);
+    const { line, area } = densityPaths(histogram);
+    expect(line.startsWith('M 100.0,')).toBe(true);
+    expect(area.endsWith('L 900.0,100 L 100.0,100 Z')).toBe(true);
+    expect(densityPaths({ smooth: [], maxSmooth: 0.5 })).toEqual({ line: '', area: '' });
+  });
+
+  it('DIV-002 AC1: an empty pool gives an empty histogram without dividing by zero', () => {
+    const histogram = buildHistogram([], 60);
+    expect(histogram.total).toBe(0);
+    expect(histogram.maxBin).toBe(1);
+    expect(histogram.maxSmooth).toBe(0.5);
+  });
+
+  it('DIV-001 AC5: the defaults leave no gap and no overlap on either lane', () => {
+    expect(coverage(defaults, 100)).toEqual({ gaps: [], overlaps: [] });
+  });
+
+  it('DIV-001 AC5: finds the ages of each sex that no division covers', () => {
+    const divisions = [division('deti', 0, 15, 'any'), division('muzi', 20, 120, 'male'), division('zeny', 18, 60, 'female')];
+    expect(coverage(divisions, 100).gaps).toEqual([
+      { lane: 'M', start: 16, end: 19 },
+      { lane: 'F', start: 16, end: 17 },
+      { lane: 'F', start: 61, end: 100 },
+    ]);
+  });
+
+  it('DIV-001 AC5: with one lane the gaps are found on the one row', () => {
+    expect(coverage([division('a', 5, 40, 'any')], 60).gaps).toEqual([
+      { lane: 'all', start: 0, end: 4 },
+      { lane: 'all', start: 41, end: 60 },
+    ]);
+  });
+
+  it('DIV-001 AC4: finds overlapping ages per sex', () => {
+    const divisions = [division('a', 0, 20, 'any'), division('b', 18, 120, 'male'), division('c', 21, 120, 'female')];
+    expect(coverage(divisions, 100).overlaps).toEqual([{ lane: 'M', start: 18, end: 20 }]);
+  });
+
+  it('DIV-001 AC4: the tooltip names every division covering the age', () => {
+    expect(coveringDivisions(defaults, 17).map((d) => d.id)).toEqual(['deti']);
+    expect(coveringDivisions(defaults, 40).map((d) => d.id)).toEqual(['muzi-36', 'zeny']);
+    expect(coveringDivisions([division('a', 0, 10, 'any')], 11)).toEqual([]);
+  });
+
+  it('DIV-001 AC4: ticks every 5 years up to 60 and every 10 above, ending on the max age', () => {
+    expect(axisTicks(60)).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+    expect(axisTicks(90)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90]);
+    expect(axisTicks(120).at(-1)).toBe(120);
+  });
+
+  it('DIV-001 AC4: the pointer maps to an age slot inside the axis', () => {
+    expect(ageAtPointer(0, 1010, 100)).toBe(0);
+    expect(ageAtPointer(15, 1010, 100)).toBe(1);
+    expect(ageAtPointer(5000, 1010, 100)).toBe(100);
+    expect(ageAtPointer(-5, 1010, 100)).toBe(0);
+    expect(ageAtPointer(10, 0, 100)).toBe(0);
+  });
+
+  it('DIV-002 AC1: a share is a whole percent of the pool, 0 for an empty pool', () => {
+    expect(sharePercent(7, 70)).toBe(10);
+    expect(sharePercent(1, 3)).toBe(33);
+    expect(sharePercent(3, 0)).toBe(0);
+  });
+
+  it('DIV-001 AC4: division colours are theme variables by list place, repeating after eight', () => {
+    expect(divisionColour(0)).toBe('var(--division-1)');
+    expect(divisionColour(7)).toBe('var(--division-8)');
+    expect(divisionColour(8)).toBe('var(--division-1)');
+  });
+});

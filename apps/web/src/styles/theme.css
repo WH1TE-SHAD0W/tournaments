@@ -47,6 +47,16 @@
   --warning: #FACC15;
   --danger: #EF4444;
   --radius: 0.75rem;
+  /* Division colours on the age timeline and the division cards (#1111), by the division's place in the list: the
+     design's palette (COLOR_PALETTE); the light theme uses darker shades of the same hues. */
+  --division-1: #F97316;
+  --division-2: #38BDF8;
+  --division-3: #FB7185;
+  --division-4: #34D399;
+  --division-5: #A78BFA;
+  --division-6: #FBBF24;
+  --division-7: #2DD4BF;
+  --division-8: #60A5FA;
 }
 
 .light, .light-mode {
@@ -64,6 +74,14 @@
   --warning: #CA8A04;
   --danger: #DC2626;
   --radius: 0.75rem;
+  --division-1: #EA580C;
+  --division-2: #0284C7;
+  --division-3: #E11D48;
+  --division-4: #059669;
+  --division-5: #7C3AED;
+  --division-6: #D97706;
+  --division-7: #0D9488;
+  --division-8: #2563EB;
 }
 
 @layer base {
