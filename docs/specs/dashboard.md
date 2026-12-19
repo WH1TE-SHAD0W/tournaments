@@ -266,12 +266,12 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      match); run the day (the admin console and live control room, results export and diplomas); and the
      closing section.
   3. The visitor moves between the sections with previous and next buttons on screen, with the keyboard's
-     arrow keys and with normal scrolling or swiping on a phone. An indicator shows which section is shown.
+     arrow keys (Left or Up for the previous section, Right or Down for the next) and with normal scrolling or swiping on a phone. An indicator shows which section is shown.
   4. The buttons and the indicator can be reached by keyboard and are labelled for screen readers. With
      `prefers-reduced-motion` the page moves between sections without animation.
   5. Default: the closing section links to `/turnaje` (DSH-009), `/navod` (DSH-011) and the organisers'
-     sign-in `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login and no tournament data, so it
-     has no registration button.
+     sign-in `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login, and the page calls no endpoint and
+     loads no tournament data, so it has no registration button.
   6. Pictures are compositions of the real screens' parts (ADR 0015) with synthetic names only
      (`docs/05-slovak.md`); never age or sex (PRV-001), no WTT branding. All copy comes from
      `apps/web/src/locales/sk/`.
@@ -280,4 +280,4 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-19: added for #913. The owner asked for the defaults ("do only defaults, then we may
   change it"), so its four questions took the recommended answer: the showcase is `/` with no new route
   (item 1), the seven sections of #913 (item 2), no registration button (item 5), and the spec before the
-  build. Items 1, 2, 5 and 7 settled by default, 19 Dec 2026.
+  build. Items 1, 2, 5 and 7 settled by default, 2026-12-19.
