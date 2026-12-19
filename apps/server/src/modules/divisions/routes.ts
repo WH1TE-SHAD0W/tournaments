@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, divisionIdParamSchema } from './validation.js';
-import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
+import type { Division } from './schema.js';
 import { validateRequest } from '../../lib/validator.js';
 import { routeTournamentId, scopeConsoleToTournament } from '../../lib/tournament-scope.js';
 import { namedIdsInTournament, str, strs } from './scope.js';
@@ -15,6 +16,25 @@ import { namedIdsInTournament, str, strs } from './scope.js';
 function actorOf(c: Context): string {
   const user = c.get('user' as never) as { email?: string } | undefined;
   return user?.email || 'admin@tournaments.sk';
+}
+
+/** The JSON of a created division (create and split answer the same fields). */
+function createdDivisionJson(created: Division) {
+  return {
+    id: created.id,
+    tournamentId: created.tournamentId,
+    name: created.name,
+    minAge: created.minAge,
+    maxAge: created.maxAge,
+    sexRule: created.sexRule,
+    groupSize: created.groupSize,
+    groupCount: created.groupCount,
+    qualifiersCount: created.qualifiersCount,
+    bracketMode: created.bracketMode,
+    tieDecider: created.tieDecider,
+    bestOfOverrides: JSON.parse(created.bestOfOverrides),
+    stage: created.stage,
+  };
 }
 
 /**
@@ -68,22 +88,9 @@ export function createDivisionsRoutes(db: Db) {
     async (c) => {
       const parsed = createDivisionSchema.parse(await c.req.json());
       const input = { ...parsed, tournamentId: tournamentOf(c, parsed.tournamentId) };
-      const created = await service.createDivision(db, input, actorOf(c));
-      return c.json({
-        id: created.id,
-        tournamentId: created.tournamentId,
-        name: created.name,
-        minAge: created.minAge,
-        maxAge: created.maxAge,
-        sexRule: created.sexRule,
-        groupSize: created.groupSize,
-        groupCount: created.groupCount,
-        qualifiersCount: created.qualifiersCount,
-        bracketMode: created.bracketMode,
-        tieDecider: created.tieDecider,
-        bestOfOverrides: JSON.parse(created.bestOfOverrides),
-        stage: created.stage,
-      }, 201);
+      // PLT-001 item 2 (#758): the division and the stored reply commit together.
+      const out = await answerInTransaction(c, db, 201, (tx) => service.createDivision(tx, input, actorOf(c)), createdDivisionJson);
+      return c.json(out.body, out.status);
     }
   )
 
@@ -178,22 +185,9 @@ export function createDivisionsRoutes(db: Db) {
       const body = await c.req.json();
       // The new division joins the route's tournament, whatever the body says.
       const input = routeTournamentId(c) ? { ...body, newDivision: { ...body.newDivision, tournamentId: routeTournamentId(c) } } : body;
-      const split = await service.splitDivision(db, input, actorOf(c));
-      return c.json({
-        id: split.id,
-        tournamentId: split.tournamentId,
-        name: split.name,
-        minAge: split.minAge,
-        maxAge: split.maxAge,
-        sexRule: split.sexRule,
-        groupSize: split.groupSize,
-        groupCount: split.groupCount,
-        qualifiersCount: split.qualifiersCount,
-        bracketMode: split.bracketMode,
-        tieDecider: split.tieDecider,
-        bestOfOverrides: JSON.parse(split.bestOfOverrides),
-        stage: split.stage,
-      }, 201);
+      // PLT-001 item 2 (#758): the new division, the moved players and the stored reply commit together.
+      const out = await answerInTransaction(c, db, 201, (tx) => service.splitDivision(tx, input, actorOf(c)), createdDivisionJson);
+      return c.json(out.body, out.status);
     }
   )
 
@@ -257,8 +251,9 @@ export function createDivisionsRoutes(db: Db) {
     async (c) => {
       const id = c.req.param('id') || '';
       const input = await c.req.json();
-      const result = await service.runDivisionDraw(db, id, input, actorOf(c));
-      return c.json(result);
+      // PLT-001 item 2 (#758): the drawn groups and the stored reply commit together (a repeat never draws again).
+      const out = await answerInTransaction(c, db, 200, (tx) => service.runDivisionDraw(tx, id, input, actorOf(c)), (result) => result);
+      return c.json(out.body, out.status);
     }
   )
 
@@ -307,8 +302,9 @@ export function createDivisionsRoutes(db: Db) {
     async (c) => {
       const id = c.req.param('id') || '';
       const input = await c.req.json();
-      const result = await service.lockDivisionGroupsAndGenerateFixtures(db, id, input, actorOf(c));
-      return c.json(result);
+      // PLT-001 item 2 (#758): the fixtures and the stored reply commit together.
+      const out = await answerInTransaction(c, db, 200, (tx) => service.lockDivisionGroupsAndGenerateFixtures(tx, id, input, actorOf(c)), (result) => result);
+      return c.json(out.body, out.status);
     }
   )
   // Admin start a division: generates groups, closes division registration, records start time (DIV-004 AC3, REG-006 AC2-3)
@@ -321,8 +317,8 @@ export function createDivisionsRoutes(db: Db) {
       const id = c.req.param('id') || '';
       const contentType = c.req.header('content-type') || '';
       const input = contentType.includes('application/json') ? await c.req.json() : {};
-      const result = await service.startDivision(db, id, input, actorOf(c));
-      return c.json({
+      // PLT-001 item 2 (#758): the generated groups, the start and the stored reply commit together.
+      const out = await answerInTransaction(c, db, 200, (tx) => service.startDivision(tx, id, input, actorOf(c)), (result) => ({
         division: {
           id: result.division.id,
           tournamentId: result.division.tournamentId,
@@ -343,7 +339,8 @@ export function createDivisionsRoutes(db: Db) {
         memberships: result.memberships,
         unevenWarning: result.unevenWarning,
         lockedSummary: result.lockedSummary,
-      });
+      }));
+      return c.json(out.body, out.status);
     }
   )
 
