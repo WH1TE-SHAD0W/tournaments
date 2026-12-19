@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../../lib/errors.js';
+import { tournaments } from '../../tournament/schema.js';
 import { diplomaTemplates } from '../schema.js';
 import {
   DIPLOMA_PLACES,
@@ -49,18 +50,25 @@ export async function saveDiplomaTemplate(
   places: unknown,
 ): Promise<{ saved: DiplomaTemplate; replaced: DiplomaTemplate | null }> {
   const valid = parseDiplomaTemplatePlaces(tournamentId, places);
-  const [before] = await db
-    .select()
-    .from(diplomaTemplates)
-    .where(eq(diplomaTemplates.tournamentId, tournamentId))
-    .for('update')
-    .limit(1);
-  const [saved] = await db
-    .insert(diplomaTemplates)
-    .values({ tournamentId, places: valid })
-    .onConflictDoUpdate({ target: diplomaTemplates.tournamentId, set: { places: valid, updatedAt: sql`now()` } })
-    .returning();
-  return { saved: saved!, replaced: before ?? null };
+  // Nested in the caller's transaction this is a savepoint; alone it is its own transaction.
+  return db.transaction(async (tx) => {
+    // Lock the tournament first: two saves of a first template then run one after the other, so the second one
+    // sees the first as `replaced` and its files are not left behind.
+    const [owner] = await tx
+      .select({ id: tournaments.id })
+      .from(tournaments)
+      .where(eq(tournaments.id, tournamentId))
+      .for('update')
+      .limit(1);
+    if (!owner) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+    const [before] = await tx.select().from(diplomaTemplates).where(eq(diplomaTemplates.tournamentId, tournamentId)).limit(1);
+    const [saved] = await tx
+      .insert(diplomaTemplates)
+      .values({ tournamentId, places: valid })
+      .onConflictDoUpdate({ target: diplomaTemplates.tournamentId, set: { places: valid, updatedAt: sql`now()` } })
+      .returning();
+    return { saved: saved!, replaced: before ?? null };
+  });
 }
 
 /**

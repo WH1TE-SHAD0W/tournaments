@@ -33,7 +33,11 @@ export const diplomaTemplatePlaceSchema = z
     sha256: z.string().regex(SHA256),
     contentType: z.enum(DIPLOMA_CONTENT_TYPES),
     slot: diplomaSlotSchema,
-    color: z.string().regex(/^#[0-9a-f]{6}$/),
+    /** `#rrggbb`; upper case is accepted and stored in lower case. */
+    color: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .transform((value) => value.toLowerCase()),
     fontSize: z.number().finite().min(DIPLOMA_FONT_SIZE.min).max(DIPLOMA_FONT_SIZE.max),
   })
   .strict();

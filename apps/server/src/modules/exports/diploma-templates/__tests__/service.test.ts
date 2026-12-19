@@ -13,7 +13,7 @@ import {
   getDiplomaTemplate,
   parseDiplomaTemplatePlaces,
   saveDiplomaTemplate,
-} from '../repository.js';
+} from '../service.js';
 
 const sha = (c: string) => c.repeat(64);
 
@@ -131,8 +131,32 @@ describe('ADM-017: the diploma_template table', () => {
     expect(await getDiplomaTemplate(db, id)).toBeNull();
   });
 
-  it('ADM-017 AC5: a template needs an existing tournament', async () => {
-    await expect(saveDiplomaTemplate(db, 'missing', placesFor('missing'))).rejects.toThrow();
+  it('ADM-017 AC5: a template needs an existing tournament (404 NOT_FOUND)', async () => {
+    await expect(saveDiplomaTemplate(db, 'missing', placesFor('missing'))).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('ADM-017 AC5: two first saves at once: one replaces the other, so no file is left unaccounted for', async () => {
+    const id = await newTournament();
+    const [a, b] = await Promise.all([
+      saveDiplomaTemplate(db, id, placesFor(id, 'a')),
+      saveDiplomaTemplate(db, id, placesFor(id, 'd')),
+    ]);
+    const replacedCount = [a.replaced, b.replaced].filter((r) => r !== null).length;
+    expect(replacedCount).toBe(1);
+    const last = a.replaced === null ? b : a;
+    const first = a.replaced === null ? a : b;
+    expect(last.replaced?.places).toEqual(first.saved.places);
+    expect((await getDiplomaTemplate(db, id))?.places).toEqual(last.saved.places);
+  });
+
+  it('ADM-017 AC5: an upper-case colour is stored in lower case', async () => {
+    const id = await newTournament();
+    const good = placesFor(id);
+    const { saved } = await saveDiplomaTemplate(db, id, { ...good, '1': { ...good['1'], color: '#ABCDEF' } });
+    expect(saved.places['1'].color).toBe('#abcdef');
   });
 
   it('ADM-017 AC5: the server validates the places before saving; nothing invalid reaches the table', async () => {
@@ -145,7 +169,7 @@ describe('ADM-017: the diploma_template table', () => {
       ['an extra field', { ...good, '1': { ...good['1'], name: 'Mária Kováčová' } }],
       ['SVG content type', { ...good, '1': { ...good['1'], contentType: 'image/svg+xml' } }],
       ['a short checksum', { ...good, '1': { ...good['1'], sha256: 'abc' } }],
-      ['an upper-case colour', { ...good, '1': { ...good['1'], color: '#ABCDEF' } }],
+      ['a short colour', { ...good, '1': { ...good['1'], color: '#abc' } }],
       ['a colour name', { ...good, '1': { ...good['1'], color: 'red' } }],
       ['font size 0', { ...good, '1': { ...good['1'], fontSize: 0 } }],
       ['font size 145', { ...good, '1': { ...good['1'], fontSize: 145 } }],
