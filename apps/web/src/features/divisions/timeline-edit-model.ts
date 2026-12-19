@@ -87,6 +87,31 @@ export function linkedEdgeMove(divisions: readonly Range[], id: string, side: Ed
   return { changes, age: side === 'left' ? seam + 1 : seam, locked: false };
 }
 
+/** How a dragged or typed edge behaves (#1114): linked keeps neighbours edge to edge; free moves only that division. */
+export type BoundaryMode = 'linked' | 'free';
+
+/**
+ * Free mode (DIV-001 item 4): only the moved division's edge changes, so two divisions of the same sex may overlap (the
+ * timeline then shows the overlap hatched with a warning). The range keeps at least one year and stays on the visible
+ * axis; an open range keeps its end while its edge stays at the axis end, as in linked mode.
+ */
+export function freeEdgeMove(divisions: readonly Range[], id: string, side: EdgeSide, target: number, axisMax: number): EdgeMove | null {
+  const moved = divisions.find((division) => division.id === id);
+  if (!moved) return null;
+  const old = side === 'left' ? moved.minAge : moved.maxAge;
+  if (!isEditable(moved)) return { changes: [], age: old, locked: true };
+  const wanted = clamp(Math.round(target), 0, axisMax);
+  if (side === 'right' && old > axisMax && wanted >= axisMax) return { changes: [], age: old, locked: false };
+  const age = side === 'left' ? clamp(wanted, 0, moved.maxAge) : clamp(wanted, moved.minAge, axisMax);
+  if (age === old) return { changes: [], age, locked: false };
+  return { changes: [side === 'left' ? { id, minAge: age } : { id, maxAge: age }], age, locked: false };
+}
+
+/** The edge move of the chosen mode. */
+export function edgeMove(mode: BoundaryMode, divisions: readonly Range[], id: string, side: EdgeSide, target: number, axisMax: number): EdgeMove | null {
+  return mode === 'free' ? freeEdgeMove(divisions, id, side, target, axisMax) : linkedEdgeMove(divisions, id, side, target, axisMax);
+}
+
 /** The divisions with their new ranges applied (the drag preview). */
 export function applyRanges<T extends Range>(divisions: readonly T[], changes: readonly RangeChange[]): T[] {
   const byId = new Map(changes.map((change) => [change.id, change]));

@@ -12,6 +12,8 @@ export interface SuggestionReply {
   counts: Array<{ divisionId: string; count: number }>;
   unplaced: string[];
   flagged: string[];
+  /** DIV-002 item 5 (#1110): players who fit more than one division (overlapping ranges); absent from older servers. */
+  fitsTwo?: string[];
 }
 
 /** A player as the admin players list answers it, reduced to what the review shows. Names, age and sex are admin-only. */
@@ -40,6 +42,8 @@ export interface ReviewRow {
   reason: UnplacedReason | null;
   /** The division the admin chose, or null: the player is left out and the server does not touch them. */
   chosen: string | null;
+  /** DIV-002 item 5: the player fits two divisions, so the suggestion took the narrowest; the admin may change it. */
+  fitsTwo: boolean;
 }
 
 /**
@@ -139,6 +143,7 @@ export function buildReview(suggestion: SuggestionReply, players: readonly Split
   const targets = sortDivisions(divisions.filter((d) => openIds.has(d.id)));
   const closed = divisions.filter((d) => !openIds.has(d.id));
   const suggestedBy = new Map(suggestion.assignments.map((a) => [a.playerId, a.divisionId]));
+  const fitsTwo = new Set(suggestion.fitsTwo ?? []);
 
   const rows: ReviewRow[] = [];
   for (const playerId of [...suggestedBy.keys(), ...suggestion.unplaced]) {
@@ -153,6 +158,7 @@ export function buildReview(suggestion: SuggestionReply, players: readonly Split
       suggested,
       reason: suggested === null ? reasonOf(player, closed) : null,
       chosen: suggested,
+      fitsTwo: fitsTwo.has(playerId),
     });
   }
   const existing: Record<string, number> = {};
