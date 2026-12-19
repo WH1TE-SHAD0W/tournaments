@@ -4,7 +4,7 @@ import { createServer as createNetServer } from 'node:net';
 import { resolve } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-// #1189: the timeout view (SCO-009 items 1, 2 and 8, delivered by #1152). The referee starts a player's timeout on the
+// #1189: the timeout view (SCO-009 items 1, 2 and 8, and the greyed button of item 4; delivered by #1152). The referee starts a player's timeout on the
 // phone (390x844) and the full-screen countdown shows; the public Tables card (phone) and the TV card (1920x1080)
 // switch to the timeout view naming that player; cancelling it returns both to the normal view, and the public table
 // snapshot carries `current.timeoutPlayer` ("A"/"B", then null). Nothing is faked: each project's run starts the real
