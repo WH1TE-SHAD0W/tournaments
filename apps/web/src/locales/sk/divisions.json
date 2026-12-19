@@ -237,6 +237,23 @@
         "groups": "Skupín",
         "matches": "Zápasov"
       }
+    },
+    "captionShare": "{{caption}} · {{pct}} %",
+    "quick": {
+      "minAge": "Od veku",
+      "maxAge": "Do veku",
+      "ageLabel": "{{name}}: {{label}}",
+      "noPartner": "Pre zlúčenie nebola nájdená kategória opačného pohlavia s rovnakým vekovým rozsahom.",
+      "delete": "Odstrániť",
+      "deleteLabel": "Odstrániť kategóriu {{name}}",
+      "deleteBlocked": "Kategóriu s hráčmi nie je možné odstrániť. Najprv ju zlúčte s inou kategóriou.",
+      "confirmTitle": "Odstrániť kategóriu?",
+      "confirmText": "Kategória „{{name}}“ sa odstráni. Nie sú v nej žiadni hráči.",
+      "noUndo": "Odstránenie nie je možné vrátiť späť.",
+      "confirm": "Odstrániť",
+      "deleted": "Kategória „{{name}}“ bola odstránená.",
+      "mergeSexLabel": "Zlúčiť M+Ž: {{a}} + {{b}}",
+      "unchanged": "Vek sa nezmenil."
     }
   },
   "suggestion": {

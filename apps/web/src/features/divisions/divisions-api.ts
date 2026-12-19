@@ -12,6 +12,7 @@ interface DivisionsRoutes {
   $post: (args: Json) => Promise<Response>;
   ':id': {
     $patch: (args: { param: { id: string }; json: unknown }) => Promise<Response>;
+    $delete: (args: { param: { id: string } }) => Promise<Response>;
     start: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
     lock: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
   };
@@ -82,6 +83,15 @@ export async function saveSmallDivisionChoice(id: string, choice: SmallDivisionC
 export async function patchDivision(id: string, change: RuleChange & { name?: string }) {
   const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
   return res.json();
+}
+
+/**
+ * DIV-003 AC1 (#1115): deletes a division from its card. The screen offers it only for an empty division in the pool;
+ * the server refuses one that has left the pool (MATCH_LOCKED).
+ */
+export async function deleteDivision(id: string) {
+  const res = await divisionsRoutes[':id'].$delete({ param: { id } });
+  return res.ok;
 }
 
 /** DIV-003 AC1: renames a division that has not locked its groups. */

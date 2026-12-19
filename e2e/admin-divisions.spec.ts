@@ -104,7 +104,7 @@ test('DIV-003 AC1: the admin creates, renames, splits and merges a division, and
 
   // Merge Seniori into Mladší žiaci 2 (it has no players, so the source just goes).
   const seniori = page.getByRole('region', { name: 'Seniori', exact: true });
-  await seniori.getByRole('button', { name: 'Zlúčiť' }).click();
+  await seniori.getByRole('button', { name: 'Zlúčiť', exact: true }).click();
   await seniori.getByRole('combobox', { name: 'Zlúčiť do kategórie' }).selectOption({ label: 'Mladší žiaci 2' });
   await seniori.getByRole('button', { name: 'Zlúčiť hráčov' }).click();
   // The first step names the source, the target and the players; the confirm button arms after a short pause.

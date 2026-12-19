@@ -90,11 +90,13 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
     }
   });
 
-  it('SCO-006 AC2 & SCO-014 AC1 & LIV-007 AC1: the set is stored with points and server-clock times, the next set opens, the version rises by one', async () => {
+  it('SCO-006 AC2 & SCO-014 AC1 & LIV-007 AC1: the set is stored with points and server-clock times, the next set opens, the version rises by one; SCO-009 item 8 & LIV-001 item 1: a running timeout and its player are cleared', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db, {}, finishedSet);
       await db.update(games).set({ startedAt }).where(eq(games.matchId, f.id));
+      // SCO-009 item 8, LIV-001 item 1 (#1086): a timeout left running at the set's end goes with it, player included.
+      await db.update(liveMatchStates).set({ timeoutEnd: new Date(Date.now() + 30_000), timeoutPlayer: 'B' }).where(eq(liveMatchStates.matchId, f.id));
       const t0 = Date.now();
       const res = await confirm(f, body({ seq: 19 }));
       const t1 = Date.now();
@@ -110,7 +112,7 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       expect(r.set.endedAt).toBe(gs[0].endedAt!.toISOString());
       expect(gs[1]).toMatchObject({ index: 2, pointsA: 0, pointsB: 0, endedAt: null });
       expect(gs[1].startedAt!.getTime()).toBeGreaterThanOrEqual(t0 - 1000);
-      expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 19, undoHistory: { pointHistory: [], setPointHistory: [[]] }, timeoutEnd: null });
+      expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 19, undoHistory: { pointHistory: [], setPointHistory: [[]] }, timeoutEnd: null, timeoutPlayer: null });
       expect((await db.select().from(matches).where(eq(matches.id, f.id)))[0]).toMatchObject({ version: 2, status: 'in_play' });
     } finally {
       await cleanup();

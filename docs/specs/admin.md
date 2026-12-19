@@ -267,9 +267,9 @@ and manage every tournament.
      platform admin, ADM-001 item 3) and every one of its records is reachable under the new ID; a test over a seeded tournament checks the counts
      before and after.
   3. Several tournaments can then be created; nothing limits the database to one.
-  4. Default: the old routes without a tournament (`/tv`, `/register?t=<key>`, `/player?token=<token>`
-     and the dashboard tabs at the root) show the not-found screen and are not redirected, because no
-     real event has used them yet.
+  4. Default: the old routes without a tournament (`/tv` and the dashboard tabs at the root) show the
+     not-found screen and are not redirected, because no real event has used them yet. `/referee`,
+     `/register` and `/player` follow PLT-014 item 2.
   5. Default: the migration cannot read the `.env`, so the owner of item 2 is set when the server
      next starts, by the step that creates the `.env` accounts; until then the tournament has no
      owner. That step gives the first `.env` account every tournament without an owner and never
@@ -278,6 +278,8 @@ and manage every tournament.
   default, 2026-12-18. Must land before the 27 December freeze (no migrations after it).
   2026-12-18: owner's answer on #1001: item 2 changed: the owner is the first account listed in the `.env`.
   Item 5 settled by owner, 2026-12-18 (#1024). 2026-12-18: item 4 delivered by #1030; implemented.
+  2026-12-19: item 4's default narrowed by the later owner decision PLT-014 (#1088, #1095): `/referee`,
+  `/register` and `/player` now redirect to the one active tournament or open `/turnaje` (#1093).
 
 ### ADM-014 Each console section explains itself in a help message
 - **Status:** implemented
