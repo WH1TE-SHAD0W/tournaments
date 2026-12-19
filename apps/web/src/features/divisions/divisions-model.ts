@@ -227,3 +227,16 @@ export function divisionMonogram(name: string): string {
 export function canDeleteDivision(division: Pick<AdminDivision, 'stage'>, members: DivisionMembers | undefined): boolean {
   return division.stage === 'pool' && members !== undefined && members.everyone === 0;
 }
+
+/** Why the card's delete is off (#1115 follow-up): the reason shown in its tooltip, or null when it may be deleted. */
+export type DeleteBlock = 'started' | 'loading' | 'failed' | 'players';
+
+/**
+ * The reason behind `canDeleteDivision` being false. A started division is never deleted; while the player count is
+ * loading or after it failed, the card cannot tell whether the division is empty; otherwise it has players.
+ */
+export function deleteBlockReason(division: Pick<AdminDivision, 'stage'>, members: DivisionMembers | undefined, membersFailed: boolean): DeleteBlock | null {
+  if (division.stage !== 'pool') return 'started';
+  if (members === undefined) return membersFailed ? 'failed' : 'loading';
+  return members.everyone > 0 ? 'players' : null;
+}
