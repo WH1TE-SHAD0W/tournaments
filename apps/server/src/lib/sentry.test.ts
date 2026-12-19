@@ -1,0 +1,232 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { createTransport, type ErrorEvent } from '@sentry/core';
+import { createTestDatabase, type TestDatabase } from './test-db.js';
+import { ERROR_CODES, registerErrorHandlers } from './errors.js';
+import { combineReporters, createSentryReporter, dropBreadcrumb, scrubPath, scrubServerEvent } from './sentry.js';
+import { createRegistrationRoutes } from '../modules/registration/routes.js';
+
+/**
+ * #124, PLT-006 item 1 (server) and item 2, PRV-005 item 3: unexpected server errors go to Sentry
+ * only when SENTRY_DSN is set, and what is sent holds no names, tokens, keys, the PIN, emails, phone
+ * numbers, query strings, cookies or request bodies. The envelopes are caught by a test transport,
+ * so nothing leaves the machine.
+ */
+
+// Synthetic: not a real key, a real project or a real host (docs/05-slovak.md for the names).
+const DSN = 'https://testkey@o0.ingest.example.test/42';
+const NAME = 'Mária Kováčová';
+const EMAIL = 'maria.kovacova@example.test';
+const PHONE = '+421 900 123 456';
+const TOKEN = crypto.randomUUID().replaceAll('-', '');
+const PIN = '482915';
+const KEY = `key-${crypto.randomUUID()}`;
+
+/** A Sentry reporter whose transport keeps every envelope body. */
+function captured() {
+  const bodies: string[] = [];
+  const reporter = createSentryReporter({
+    dsn: DSN,
+    environment: 'test',
+    transport: (options) =>
+      createTransport(options, async (request) => {
+        bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
+        return { statusCode: 200 };
+      }),
+  })!;
+  return { reporter, bodies };
+}
+
+/** The event items in what was sent. */
+function sentEvents(bodies: string[]): Array<Record<string, unknown>> {
+  const events: Array<Record<string, unknown>> = [];
+  for (const body of bodies) {
+    for (const line of body.split('\n')) {
+      try {
+        const parsed = JSON.parse(line) as Record<string, unknown>;
+        if ('exception' in parsed) events.push(parsed);
+      } catch {
+        // header lines
+      }
+    }
+  }
+  return events;
+}
+
+function expectNoPersonalData(text: string) {
+  for (const secret of [NAME, 'Kováčová', EMAIL, '900 123', TOKEN, PIN, KEY, 'testkey', 'sid=']) {
+    expect(text).not.toContain(secret);
+  }
+}
+
+describe('#124 PLT-006 item 1: Sentry on the server is optional', () => {
+  it('PLT-006 AC1: with no SENTRY_DSN (unset, empty or blanks) no reporter is created and nothing is sent', () => {
+    expect(createSentryReporter({})).toBeNull();
+    expect(createSentryReporter({ dsn: null })).toBeNull();
+    expect(createSentryReporter({ dsn: '   ' })).toBeNull();
+  });
+
+  it('PLT-006 AC1: with a DSN the reporter installs no process handlers or module hooks', () => {
+    const before = ['uncaughtException', 'unhandledRejection'].map((e) => process.listenerCount(e));
+    captured();
+    expect(['uncaughtException', 'unhandledRejection'].map((e) => process.listenerCount(e))).toEqual(before);
+    expect((globalThis as { __SENTRY_ORCHESTRION__?: unknown }).__SENTRY_ORCHESTRION__).toBeUndefined();
+  });
+
+  it('PLT-006 AC1: combineReporters reports through each reporter, and one that throws does not stop the next', () => {
+    const seen: string[] = [];
+    const report = combineReporters(
+      () => {
+        throw new Error('down');
+      },
+      null,
+      () => seen.push('second'),
+    );
+    report(new Error('x'), {} as never);
+    expect(seen).toEqual(['second']);
+  });
+});
+
+describe('#124 PLT-006 AC2, PRV-005 AC3: the server beforeSend filter', () => {
+  it('PLT-006 AC2: a sample event loses the message, user, request body, cookies, headers, query string, extras, host and breadcrumbs', () => {
+    const sample = {
+      type: undefined,
+      event_id: 'abc123',
+      level: 'error',
+      platform: 'node',
+      server_name: 'staging-vm-1',
+      message: `Hráč ${NAME} ${EMAIL}`,
+      user: { id: '1', username: NAME, email: EMAIL, ip_address: '192.0.2.10' },
+      extra: { body: { name: NAME, phone: PHONE } },
+      tags: { method: 'POST', path: `/p/${TOKEN}`, player: NAME },
+      request: {
+        method: 'POST',
+        url: `https://app.example.test/api/register?key=${KEY}&pin=${PIN}`,
+        query_string: `key=${KEY}`,
+        cookies: { sid: TOKEN },
+        headers: { Cookie: `sid=${TOKEN}`, Authorization: `Bearer ${TOKEN}` },
+        data: JSON.stringify({ name: NAME, email: EMAIL, phone: PHONE, pin: PIN }),
+      },
+      exception: {
+        values: [
+          {
+            type: 'DatabaseError',
+            value: `duplicate key value violates unique constraint: Key (name)=(${NAME})`,
+            mechanism: { type: 'generic', handled: true, data: { name: NAME } },
+            stacktrace: {
+              frames: [
+                {
+                  filename: `/app/dist/modules/registration/service.js`,
+                  function: 'registerPlayer',
+                  lineno: 12,
+                  colno: 4,
+                  in_app: true,
+                  context_line: `const name = '${NAME}'`,
+                  pre_context: [EMAIL],
+                  vars: { name: NAME, token: TOKEN },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      breadcrumbs: [{ category: 'console', message: `${NAME} ${PHONE}` }],
+      contexts: { runtime: { name: 'node', version: 'v22' }, app: { name: NAME } },
+    } as unknown as ErrorEvent;
+
+    const out = scrubServerEvent(sample);
+    expectNoPersonalData(JSON.stringify(out));
+    expect(out.message).toBeUndefined();
+    expect(out.user).toBeUndefined();
+    expect(out.extra).toBeUndefined();
+    expect(out.breadcrumbs).toBeUndefined();
+    expect(out.server_name).toBeUndefined();
+    expect(out.request).toEqual({ method: 'POST', url: '/api/register' });
+    expect(out.tags).toEqual({ method: 'POST', path: '/p/[redacted]' });
+    expect(out.exception?.values?.[0]).toEqual({
+      type: 'DatabaseError',
+      mechanism: { type: 'generic', handled: true },
+      stacktrace: {
+        frames: [
+          { filename: '/app/dist/modules/registration/service.js', function: 'registerPlayer', lineno: 12, colno: 4, in_app: true },
+        ],
+      },
+    });
+    expect(out.contexts).toEqual({ runtime: { name: 'node', version: 'v22' } });
+  });
+
+  it('PRV-005 AC3: paths keep no query string, personal-link token, confirmation token, email or phone', () => {
+    expect(scrubPath(`/api/player/${TOKEN}?t=${TOKEN}`)).toBe('/api/player/[redacted]');
+    expect(scrubPath(`/p/${TOKEN}`)).toBe('/p/[redacted]');
+    expect(scrubPath(`/t/7/register/confirmation/${TOKEN}#x`)).toBe('/t/7/register/confirmation/[redacted]');
+    expect(scrubPath(`/api/admin/players/${EMAIL}`)).toBe('/api/admin/players/[redacted-email]');
+    expect(scrubPath('/api/admin/players/0f8fad5b-d9cb-469f-a165-70867728950e')).toBe(
+      '/api/admin/players/0f8fad5b-d9cb-469f-a165-70867728950e',
+    );
+  });
+
+  it('PRV-005 AC3: the server sends no breadcrumbs', () => {
+    expect(dropBreadcrumb({ category: 'console', message: NAME })).toBeNull();
+  });
+});
+
+describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once, scrubbed', () => {
+  let failing: TestDatabase;
+
+  beforeAll(async () => {
+    failing = await createTestDatabase({ migrate: false });
+  });
+
+  afterAll(async () => {
+    await failing?.cleanup();
+  });
+
+  it('PLT-006 AC1: a route that throws with a name, email, token and PIN in its message is reported once, without any of them', async () => {
+    const { reporter, bodies } = captured();
+    const app = registerErrorHandlers(
+      new Hono().post('/p/:token', () => {
+        throw new Error(`lookup failed for ${NAME} <${EMAIL}> pin ${PIN} token ${TOKEN}`);
+      }),
+      { report: reporter.report },
+    );
+
+    const res = await app.request(`/p/${TOKEN}?key=${KEY}&pin=${PIN}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `sid=${TOKEN}`, Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ name: NAME, email: EMAIL, phone: PHONE, pin: PIN }),
+    });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ code: ERROR_CODES.INTERNAL_ERROR });
+
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ tags: { method: 'POST', path: '/p/[redacted]' }, level: 'error' });
+    expect((events[0]!.exception as { values: Array<{ type: string }> }).values[0]!.type).toBe('Error');
+    expectNoPersonalData(bodies.join('\n'));
+    expect(bodies.join('\n')).not.toContain('lookup failed');
+  });
+
+  it('PLT-006 AC1: a real database failure while adding a player is reported with its SQLSTATE, not the name, phone or SQL', async () => {
+    const { reporter, bodies } = captured();
+    const app = registerErrorHandlers(new Hono().route('/api/admin/players', createRegistrationRoutes(failing.db)), {
+      report: reporter.report,
+    });
+
+    const res = await app.request(`/api/admin/players?q=${encodeURIComponent(NAME)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-request-id': `req-${crypto.randomUUID()}` },
+      body: JSON.stringify({ name: NAME, age: 30, sex: 'F', phone: PHONE }),
+    });
+    expect(res.status).toBe(500);
+
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ tags: { method: 'POST', path: '/api/admin/players', code: '42P01' } });
+    const text = bodies.join('\n');
+    expectNoPersonalData(text);
+    expect(text).not.toContain('does not exist');
+    expect(text.toLowerCase()).not.toContain('insert into');
+  });
+});
