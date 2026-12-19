@@ -4,8 +4,8 @@ import { createServer as createNetServer } from 'node:net';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-// #1246: the public Groups tab orders each group by the RUL-008 ranking (the owner's order of 2026-12-19: standings
-// points, set difference, point difference, head-to-head, points ratio) and draws the cut line from the same ranking
+// #1246: the public Groups tab orders each group by the RUL-008 ranking (the owner's answer of 2026-12-19: matches won,
+// set difference, point difference, head-to-head, total points won) and draws the cut line from the same ranking
 // (RUL-008 AC5, BRK-002 item 2, DSH-004). Phone (390x844) and TV (1920x1080), WebKit. Nothing is faked: the spec starts
 // the real server against a fresh, migrated Postgres database of its own (`createTestDatabase`, PLT-009), seeded with
 // a locked group and its finished matches, and a Vite dev server whose /api and /ws proxy points at that server
@@ -102,15 +102,15 @@ process.exit(0);
 `;
 
 /**
- * One division in its group stage, one locked group of four, three finished matches and one still to play:
- * a beat c, b beat d, c beat b (every set 11-5); a v d is scheduled. a, b and c have one win each, but b and c also have
- * a played loss (3 points) and a has 2. b and c are level on sets and points; c beat b. So the table is c, b, a, d,
- * and the first two (c and b) are above the line. Matches won first would have put a on top.
+ * One division in its group stage, one locked group of four, two finished matches and one still to play:
+ * a beat c 13-11 11-9 (24:20), b beat d 11-9 11-9 (22:18); a v b is scheduled. a and b are level on wins, sets (2-0) and
+ * point difference (+4) and have not met: a won more points in all, so a is first. c (20) is above d (18) the same way.
+ * Before total points won was a criterion, both pairs were shown sharing a place.
  */
 function seedRows() {
   const ids = NAMES.map(() => randomUUID());
   const [a, b, c, d] = ids as [string, string, string, string];
-  const played: Array<[string, string]> = [[a, c], [b, d], [c, b]];
+  const played: Array<[string, string, Array<[number, number]>]> = [[a, c, [[13, 11], [11, 9]]], [b, d, [[11, 9], [11, 9]]]];
   const matchRows = played.map(([winner, loser], i) => ({
     id: `e2e-poradie-m${i + 1}`, divisionId: DIVISION, groupId: GROUP, stage: 'group', round: i + 1,
     playerAId: winner, playerBId: loser, status: 'completed', winnerId: winner, bestOf: 3,
@@ -134,10 +134,10 @@ function seedRows() {
     memberships: ids.map((playerId, i) => ({ id: `${GROUP}-m${i}`, groupId: GROUP, playerId, position: i + 1 })),
     matches: [
       ...matchRows,
-      { id: 'e2e-poradie-m4', divisionId: DIVISION, groupId: GROUP, stage: 'group', round: 3, playerAId: a, playerBId: d, status: 'scheduled', bestOf: 3 },
+      { id: 'e2e-poradie-m3', divisionId: DIVISION, groupId: GROUP, stage: 'group', round: 3, playerAId: a, playerBId: b, status: 'scheduled', bestOf: 3 },
     ],
-    games: matchRows.flatMap((m) => [1, 2].map((index) => ({
-      id: `${m.id}-s${index}`, matchId: m.id, index, pointsA: 11, pointsB: 5, endedAt: '2026-12-29T10:00:00Z',
+    games: matchRows.flatMap((m, i) => played[i]![2].map(([pointsA, pointsB], s) => ({
+      id: `${m.id}-s${s + 1}`, matchId: m.id, index: s + 1, pointsA, pointsB, endedAt: '2026-12-29T10:00:00Z',
     }))),
   };
 }
@@ -241,14 +241,14 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
     stack = null;
   });
 
-  test('RUL-008 AC1, AC5, BRK-002 AC2: standings points rank first, positions are not shared, and the cut line falls below the first two', async ({ page }) => {
+  test('RUL-008 AC1, AC5, BRK-002 AC2: total points won separate players level on wins, sets and point difference; no shared place, and the cut line falls below the first two', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto(`${stack!.web}/t/current/groups`);
     const card = page.locator('.group-card', { hasText: 'Skupina A' });
     const rows = card.locator('.standings-row');
     await expect(rows).toHaveCount(4, { timeout: 30_000 });
     const [a, b, c, d] = NAMES as [string, string, string, string];
-    const expected: Array<[string, string, string]> = [['1', c, '3'], ['2', b, '3'], ['3', a, '2'], ['4', d, '1']];
+    const expected: Array<[string, string, string]> = [['1', a, '2'], ['2', b, '2'], ['3', c, '1'], ['4', d, '1']];
     for (const [i, [position, name, points]] of expected.entries()) {
       const row = rows.nth(i);
       await expect(row.locator('.standings-player b')).toHaveText(position);

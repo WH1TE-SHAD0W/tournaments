@@ -7,8 +7,8 @@
 import { RANKING_CRITERIA, resolveRankingCriteria, type RankingCriterion } from '@tournaments/rules';
 
 /**
- * The criteria the server accepts, in the order a full list takes (RUL-008 items 1 and 2: matches won last). The admin's
- * decision or a draw is not one of them: it always comes last.
+ * The criteria the server accepts, in their default order (RUL-008 item 1). The admin's decision or a draw is not one of
+ * them: it always comes last.
  */
 export { RANKING_CRITERIA };
 export type { RankingCriterion };
@@ -18,8 +18,8 @@ export interface StandingsSettings {
   playedLossPoints: number;
   walkoverLossPoints: number;
   tiebreakOrder: RankingCriterion[];
-  /** True when the stored order is not the full list the server ranks by (some criteria left out, or the earlier default): the
-   *  screen shows the full list, and the next save writes it. */
+  /** True when the stored order left out some criteria: the screen shows the full list the server ranks by, and the next save
+   *  writes it. */
   orderPartial: boolean;
 }
 
@@ -49,7 +49,7 @@ export function standingsOf(settings: unknown): StandingsSettings {
   const points = record.standingsPoints && typeof record.standingsPoints === 'object' ? (record.standingsPoints as Record<string, unknown>) : {};
   const whole = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
   // The server takes any list of the criteria (RUL-008 AC2) and ranks by the full list `resolveRankingCriteria` makes of it
-  // (the earlier default reads as today's; a shorter list is completed), so the screen shows that list. A list with an
+  // (a shorter list is completed in the default order), so the screen shows that list. A list with an
   // unknown or repeated value is not a valid order: the default is shown.
   const order = Array.isArray(record.tiebreakOrder) ? record.tiebreakOrder : null;
   const valid = order !== null && order.length > 0 && order.every(isCriterion) && new Set(order).size === order.length;

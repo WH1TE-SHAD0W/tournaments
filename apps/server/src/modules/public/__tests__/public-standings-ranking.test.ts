@@ -57,7 +57,7 @@ const get = async (db: Db, path: string) => {
   return { res, body: (await res.json()) as any };
 };
 
-type Row = { name: string; position: number; tied: boolean; points: number };
+type Row = { name: string; position: number; tied: boolean };
 async function standingsOf(db: Db) {
   const { res, body } = await get(db, '/api/public/standings');
   expect(res.status).toBe(200);
@@ -68,9 +68,9 @@ async function standingsOf(db: Db) {
 // Synthetic Slovak names only (docs/05-slovak.md).
 const NAMES = ['Ján Mrkvička', 'Žofia Kováčová', 'Eva Hudáková', 'Peter Novák'];
 
-describe('RUL-008: the public group table and its cut line follow one ranking (owner order of 2026-12-19)', () => {
-  it('RUL-008 AC1 / AC5: standings points come first while the group is played, and the cut line takes the first two of the table', async () => {
-    // The earlier default order, stored before 2026-12-19, reads as today's default (item 2 Default).
+describe('RUL-008: the public group table and its cut line follow one ranking (owner answer of 2026-12-19)', () => {
+  it('RUL-008 AC1 / AC2 / AC5: total points won separate equal wins, sets and point difference, and the cut line takes the first two of the table', async () => {
+    // The earlier four-item order, stored before 2026-12-19, is completed with total points won (item 2 Default).
     for (const settings of ['{}', JSON.stringify({ tiebreakOrder: ['matches_won', 'set_diff', 'point_diff', 'head_to_head'] })]) {
       const { db, cleanup } = await createTestDatabase();
       try {
@@ -78,21 +78,19 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
         const id = await addPlayers(db, NAMES);
         const [a, b, c, d] = NAMES.map((n) => id.get(n)!);
         await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!, d!]);
-        // a beat c; b beat d; c beat b. One win each for a, b and c, but b and c also have a played loss (3 points) and a has 2.
-        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, winner: a!, sets: [[11, 5], [11, 5]] });
-        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: d!, winner: b!, sets: [[11, 5], [11, 5]] });
-        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: c!, b: b!, winner: c!, sets: [[11, 5], [11, 5]] });
-        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: d!, status: 'scheduled' }); // still to play
+        // a beat c 24:20, b beat d 22:18: both 2-0 and +4, not played each other. a won more points; c (20) more than d (18).
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, winner: a!, sets: [[13, 11], [11, 9]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: d!, winner: b!, sets: [[11, 9], [11, 9]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: b!, status: 'scheduled' }); // still to play
         const { rows, qualifiers } = await standingsOf(db);
-        // b and c are level on points, sets and points; c beat b (head-to-head). Matches won first would have put a on top.
-        expect(rows.map((r) => [r.name, r.points, r.position, r.tied]), settings).toEqual([
-          ['Eva Hudáková', 3, 1, false],
-          ['Žofia Kováčová', 3, 2, false],
-          ['Ján Mrkvička', 2, 3, false],
-          ['Peter Novák', 1, 4, false],
+        expect(rows.map((r) => [r.name, r.position, r.tied]), settings).toEqual([
+          ['Ján Mrkvička', 1, false],
+          ['Žofia Kováčová', 2, false],
+          ['Eva Hudáková', 3, false],
+          ['Peter Novák', 4, false],
         ]);
         expect(qualifiers.status).toBe('provisional');
-        expect(qualifiers.qualified.sort()).toEqual([b, c].sort());
+        expect(qualifiers.qualified.sort()).toEqual([a, b].sort());
         expect(qualifiers.tied).toEqual([]);
       } finally {
         await cleanup();
@@ -100,25 +98,30 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
     }
   });
 
-  it('RUL-008 AC1 / AC5: equal points, sets and point difference are separated by the points ratio, not shown as a tie', async () => {
+  it('RUL-008 AC1 / AC5: players level on wins, sets and point difference are separated by their own match (head-to-head)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedBase(db);
       const id = await addPlayers(db, NAMES);
       const [a, b, c, d] = NAMES.map((n) => id.get(n)!);
       await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!, d!]);
-      // a beat c 24:20, b beat d 22:18: both +4 on points, 2-0 on sets; ratio b 1.22 > a 1.2, and c 0.83 > d 0.82.
-      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, winner: a!, sets: [[13, 11], [11, 9]] });
-      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: d!, winner: b!, sets: [[11, 9], [11, 9]] });
-      const { rows, qualifiers } = await standingsOf(db);
+      const match = (w: string, l: string, sets: Array<[number, number]>) =>
+        addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: w, b: l, winner: w, bestOf: 5, sets });
+      // a > b 3-1, b > c 3-2, c > a 3-0; each beats d 3-0. All three have 2 wins; c is +5 on sets, a and b are both +2 on sets
+      // and +3 on points, and a beat b. (The mini-table of three is covered in packages/rules.)
+      await match(a!, b!, [[11, 9], [11, 9], [7, 11], [11, 6]]);
+      await match(b!, c!, [[11, 9], [11, 9], [9, 11], [8, 11], [11, 8]]);
+      await match(c!, a!, [[11, 8], [11, 8], [11, 9]]);
+      await match(a!, d!, [[11, 9], [11, 9], [11, 9]]);
+      await match(b!, d!, [[11, 9], [11, 9], [11, 9]]);
+      await match(c!, d!, [[11, 9], [11, 9], [11, 9]]);
+      const { rows } = await standingsOf(db);
       expect(rows.map((r) => [r.name, r.position, r.tied])).toEqual([
-        ['Žofia Kováčová', 1, false],
+        ['Eva Hudáková', 1, false],
         ['Ján Mrkvička', 2, false],
-        ['Eva Hudáková', 3, false],
+        ['Žofia Kováčová', 3, false],
         ['Peter Novák', 4, false],
       ]);
-      expect(qualifiers.qualified.sort()).toEqual([a, b].sort());
-      expect(qualifiers.tied).toEqual([]);
     } finally {
       await cleanup();
     }

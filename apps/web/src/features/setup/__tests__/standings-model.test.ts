@@ -43,14 +43,14 @@ describe('RUL-007: the points for a win, a played loss and a walkover loss', () 
 });
 
 describe('RUL-008: the order of the ranking criteria', () => {
-  const order = ['standings_points', 'set_diff', 'point_diff', 'head_to_head', 'point_ratio', 'matches_won'] as const;
+  const order = ['matches_won', 'set_diff', 'point_diff', 'head_to_head', 'points_won'] as const;
 
-  it('RUL-008 AC1: the default order is standings points, set difference, point difference, head-to-head, points ratio, then matches won', () => {
+  it('RUL-008 AC1: the default order is matches won, set difference, point difference, head-to-head, total points won', () => {
     expect(standingsOf({}).tiebreakOrder).toEqual([...order]);
     expect(DEFAULT_STANDINGS.tiebreakOrder).toEqual([...order]);
   });
 
-  it('RUL-008 AC2 Default: the earlier default order is shown as today\'s default, and the next save writes the full list', () => {
+  it('RUL-008 AC2 Default: the earlier four-item order is shown with total points won last, and the next save writes the full list', () => {
     const earlier = standingsOf({ tiebreakOrder: ['matches_won', 'set_diff', 'point_diff', 'head_to_head'] });
     expect(earlier.tiebreakOrder).toEqual([...order]);
     expect(earlier.orderPartial).toBe(true);
@@ -59,7 +59,7 @@ describe('RUL-008: the order of the ranking criteria', () => {
 
   it('RUL-008 AC2: a stored order that names only some criteria is shown in its stored order, the missing ones after it, and a save writes them all', () => {
     const partial = standingsOf({ tiebreakOrder: ['set_diff', 'head_to_head'] });
-    expect(partial.tiebreakOrder).toEqual(['set_diff', 'head_to_head', 'standings_points', 'point_diff', 'point_ratio', 'matches_won']);
+    expect(partial.tiebreakOrder).toEqual(['set_diff', 'head_to_head', 'matches_won', 'point_diff', 'points_won']);
     expect(partial.orderPartial).toBe(true);
     expect(standingsPatch(partial, toStandingsForm(partial))).toEqual({ tiebreakOrder: [...partial.tiebreakOrder] });
     expect(standingsOf({ tiebreakOrder: [...order] }).orderPartial).toBe(false);
@@ -72,20 +72,20 @@ describe('RUL-008: the order of the ranking criteria', () => {
   });
 
   it('RUL-008 AC2: a moved criterion swaps with its neighbour; a move past either end changes nothing', () => {
-    expect(moveCriterion([...order], 1, -1)).toEqual(['set_diff', 'standings_points', 'point_diff', 'head_to_head', 'point_ratio', 'matches_won']);
-    expect(moveCriterion([...order], 5, -1)).toEqual(['standings_points', 'set_diff', 'point_diff', 'head_to_head', 'matches_won', 'point_ratio']);
+    expect(moveCriterion([...order], 1, -1)).toEqual(['set_diff', 'matches_won', 'point_diff', 'head_to_head', 'points_won']);
+    expect(moveCriterion([...order], 4, -1)).toEqual(['matches_won', 'set_diff', 'point_diff', 'points_won', 'head_to_head']);
     expect(moveCriterion([...order], 0, -1)).toEqual([...order]);
-    expect(moveCriterion([...order], 5, 1)).toEqual([...order]);
+    expect(moveCriterion([...order], 4, 1)).toEqual([...order]);
   });
 
   it('RUL-008 AC2: the form refuses an order that does not hold each criterion exactly once', () => {
-    expect(checkStandingsForm(form({ tiebreakOrder: ['standings_points', 'standings_points', 'point_diff', 'head_to_head', 'point_ratio', 'matches_won'] }))).toBe('orderInvalid');
+    expect(checkStandingsForm(form({ tiebreakOrder: ['matches_won', 'matches_won', 'point_diff', 'head_to_head', 'points_won'] }))).toBe('orderInvalid');
     expect(checkStandingsForm(form({ tiebreakOrder: ['matches_won', 'set_diff', 'point_diff', 'head_to_head'] }))).toBe('orderInvalid');
-    expect(checkStandingsForm(form({ tiebreakOrder: ['matches_won', 'head_to_head', 'point_ratio', 'point_diff', 'set_diff', 'standings_points'] }))).toBeNull();
+    expect(checkStandingsForm(form({ tiebreakOrder: ['points_won', 'head_to_head', 'point_diff', 'set_diff', 'matches_won'] }))).toBeNull();
   });
 
   it('RUL-008 AC2: a changed order is sent whole; an unchanged one is not sent', () => {
-    const next = ['head_to_head', 'standings_points', 'set_diff', 'point_diff', 'point_ratio', 'matches_won'] as const;
+    const next = ['head_to_head', 'matches_won', 'set_diff', 'point_diff', 'points_won'] as const;
     expect(standingsPatch(saved, form({ tiebreakOrder: [...next] }))).toEqual({ tiebreakOrder: [...next] });
     expect(standingsPatch(standingsOf({}), toStandingsForm(standingsOf({})))).toBeNull();
     expect(standingsPatch(saved, form({ tiebreakOrder: [...order] }))).toBeNull();

@@ -160,7 +160,6 @@ function statsFor(ids: readonly string[], finished: readonly FinishedMatch[], po
     }
     return {
       playerId: id,
-      standingsPoints: r.points,
       matchesWon: r.won,
       matchesPlayed: r.played,
       setsWon: r.setsFor,

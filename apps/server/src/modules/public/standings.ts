@@ -187,7 +187,6 @@ function standingsFor(
     }
     return {
       playerId: id,
-      standingsPoints: r.points,
       matchesWon: r.won,
       matchesPlayed: r.played,
       setsWon: r.setsFor,

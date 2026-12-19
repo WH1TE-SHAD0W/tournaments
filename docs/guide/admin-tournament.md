@@ -43,8 +43,8 @@ round (BUF-011).
 
 ## Points and tiebreak order
 - **Výhra**, **Prehra v zápase** and **Prehra kontumáciou**: the points for a win, a played loss and a walkover loss (whole numbers from 0; defaults 2, 1 and 0). Saving recalculates the standings.
-- **Poradie kritérií v skupine**: the order in which the players of a group are ranked, moved up or down one place at a time. The default is **Body za zápasy** (the points above), **Rozdiel setov**, **Rozdiel bodov**, **Vzájomný zápas** (only the matches among the level players, repeated for those still level), **Pomer bodov (získané : stratené)**, then **Počet výhier**. The admin's decision or a draw always comes last. The same order sorts every group table, on the public Groups tab, on the TV and in the preview, and decides where the qualifying line falls. Players share a place only when no criterion separates them (RUL-008).
-- A tournament saved before 19 December 2026 with the old default order (wins first) is ranked by the new default; save the panel to store it.
+- **Poradie kritérií v skupine**: the order in which the players of a group are ranked, moved up or down one place at a time. The default is **Počet výhier**, **Rozdiel setov**, **Rozdiel bodov**, **Vzájomný zápas** (only the matches among the level players, repeated for those still level), then **Získané body spolu** (all points won in the group's matches). The admin's decision or a draw always comes last. The same order sorts every group table, on the public Groups tab, on the TV and in the preview, and decides where the qualifying line falls. Players share a place only when no criterion separates them (RUL-008).
+- A tournament saved before 19 December 2026 with the earlier four criteria gets **Získané body spolu** added last; the panel shows it, and the next save stores it.
 
 ## Tap-to-confirm for the table queues
 - **Potvrdzovať doplnenie a výmeny radov** (panel **Rady zápasov pri stoloch**), off by default. When it is on, a queue
