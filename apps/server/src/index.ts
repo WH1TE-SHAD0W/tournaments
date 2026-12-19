@@ -6,7 +6,8 @@ import { loadEnv } from './lib/env.js';
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
-import { createLogger } from './lib/logger.js';
+import { createLogger, createLogReporter } from './lib/logger.js';
+import { combineReporters, createSentryReporter } from './lib/sentry.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
 import { listLiveTables } from './modules/live/service.js';
@@ -38,7 +39,14 @@ try {
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
 void liveListener.start();
 
-const app = createApp({ db, listener: liveListener });
+/** PLT-006 item 1: unexpected errors go to the log and, when SENTRY_DSN is set, to Sentry (scrubbed, PRV-005). */
+const logger = createLogger();
+const sentry = createSentryReporter({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
+const app = createApp({
+  db,
+  listener: liveListener,
+  reportError: combineReporters(createLogReporter(logger), sentry?.report),
+});
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
@@ -65,9 +73,9 @@ function shutdown(signal: NodeJS.Signals): void {
   server.close((err) => {
     if (err) {
       console.error('Error while closing HTTP server', err);
-      process.exit(1);
     }
-    process.exit(0);
+    // Send the error reports still queued (at most 2 s) before the process ends.
+    void Promise.allSettled([sentry?.flush(2000)]).then(() => process.exit(err ? 1 : 0));
   });
 }
 
