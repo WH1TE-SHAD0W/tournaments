@@ -17,7 +17,9 @@ When the user invokes `/batch-issues`, **do not implement any code**. Instead, i
 
 ## 1. Inspect live startable issues
 
-Run:
+**Pick order (#1071):** `node factory/scripts/next-issues.mjs` lists the open, unblocked issues in the order to take them, from their labels alone (priority, then features and frontend, then chores, then factory lessons; epics, `owner:action`, blocked, in-review, Stripe, Wave 7, issues with an open PR or an open dependency left out; `--json` also gives each left-out issue's reason). Fill tracks in that order, and whenever a track frees up, give it the first listed issue that touches none of a running track's files. Never keep a queue of your own in notes.
+
+Then run:
 ```bash
 node factory/scripts/refresh-roadmap.mjs
 ```
