@@ -72,7 +72,7 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
@@ -101,6 +101,24 @@ and manage every tournament.
      then. A tournament with no PIN set answers `404` `PIN_NOT_SET`.
   10. Changing the PIN replaces the encrypted copy and the hash and bumps the version; the previous
       copy is not kept, and SCO-001 is unchanged.
+  11. The panel on the setup screen (Nastavenie), the same for the buffet PIN (BUF-001 item 7):
+      a. On a wide screen the referee PIN panel and the buffet PIN panel sit side by side, the referee PIN
+         on the left; on the 390×844 phone they stack, the referee PIN first.
+      b. The status line under the heading ("PIN je nastavený. Nový PIN ho nahradí.") stands 10 px further
+         from the heading than before.
+      c. "Zobraziť aktuálny PIN" (item 5) shows only while a PIN is set; with no PIN set it is hidden.
+      d. With no PIN set the save button reads **Uložiť PIN**; with a PIN set it reads **Zmeniť PIN**. The
+         field and the Zobraziť / Vygenerovať buttons stay as they are, and so does the confirmation question
+         that a change asks before it is sent.
+      e. The panel shows no warning box. The warning ("Zmena PIN-u odhlási všetkých rozhodcov naraz…")
+         shows instead as a popup while the pointer hovers over **Zmeniť PIN**; with no PIN set (the
+         button reads **Uložiť PIN**) there is no popup.
+- **Default:** (item 11) the popup also shows while **Zmeniť PIN** has the keyboard focus, and the button
+  names it as its description, so a screen reader reads it. On a touch screen (no hover) the first tap on
+  **Zmeniť PIN** shows the popup and sends nothing; a second tap while it shows acts as a click does (the
+  confirmation question of item 11 d follows). The popup is a small tooltip-style card on a wrapper around
+  the button, not the native `title` (a disabled button's `title` does not show); it shows on a disabled
+  button too. It closes when the pointer leaves, the focus moves away, or Escape is pressed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
   2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
@@ -108,6 +126,10 @@ and manage every tournament.
   `accepted` so the change is built and tested. The new column must migrate before the 27 December freeze.
   2026-12-18: owner's answer (#1067): another organiser gets `403`, not `404` (tournaments are publicly
   findable, so their existence is not hidden); item 6 keeps `403`, ADM-011 item 4 and ADR 0016 amended.
+  2026-12-19: changed, owner's request #1264, 2026-12-19 (annotated screenshot): item 11 added (panels side by
+  side, more space under the heading, "Zobraziť aktuálny PIN" only when set, **Zmeniť PIN** when set, the warning
+  as a popup on hover instead of a box). Its Default (focus, touch, a tooltip card on a wrapper) settled by default,
+  2026-12-19. Back to `accepted` until the build delivers item 11.
 
 ### ADM-005 Audit log
 - **Status:** accepted
