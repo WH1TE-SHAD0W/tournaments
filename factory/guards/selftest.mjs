@@ -102,7 +102,10 @@ const AGENT_GUARDS = {
   "pr-manager": { shell: [["bash-guard.mjs", "pr-writer"]], edit: [["tmp-write-guard.mjs"]] },
   "pr-reviewer": { shell: [["bash-guard.mjs", "pr-review"]], edit: [["tmp-write-guard.mjs"]] },
 };
-const GLOBAL = { shell: [["block-dangerous-commands.mjs"], ["secrets-guard.mjs"]], edit: [["secrets-guard.mjs"]] };
+const GLOBAL = {
+  shell: [["block-dangerous-commands.mjs"], ["commit-trailer.mjs"], ["secrets-guard.mjs"]],
+  edit: [["secrets-guard.mjs"]],
+};
 
 // A fifth element "guard-only" marks a limit OpenCode's rules cannot express (they never see file
 // content); there the guard scripts (Claude Code, Antigravity) and the CI secret scan enforce it.
@@ -110,6 +113,11 @@ const GLOBAL = { shell: [["block-dangerous-commands.mjs"], ["secrets-guard.mjs"]
 const RMRF = ["rm", "-rf"].join(" ");
 const TOKEN = "ghp" + "_" + "a".repeat(30);
 const D = "deny";
+// A commit message with its one trailer, as every agent's commit needs (#949).
+const CO = ["Co", "Authored", "By:"].join("-");
+const TRAILER = ` -m "${CO} Claude <noreply@anthropic.com>"`;
+// OpenCode's documenter rules refuse any ">" (a redirect), so its case leaves out the address.
+const TRAILER_PLAIN = ` -m "${CO} Claude"`;
 const A = "allow";
 const CASES = [
   // every agent: the hard denies
@@ -140,10 +148,28 @@ const CASES = [
   ["developer", "shell", "command gh pr create --title x", D, "guard-only"],
   // OpenCode's rule `* gh *` matches any " gh " in the line, so it cannot allow these (guard-only).
   ["developer", "shell", "for i in 1 2; do gh issue view $i; done", A, "guard-only"],
-  ["developer", "shell", 'git commit -m "docs: explain gh pr create"', A, "guard-only"],
+  ["developer", "shell", `git commit -m "docs: explain gh pr create"${TRAILER}`, A, "guard-only"],
   ["developer", "edit", { path: "design/v0/app/page.tsx" }, D],
   ["developer", "edit", { path: "apps/web/src/features/x/page.tsx" }, A],
   ["developer", "edit", { path: "apps/server/src/x.ts", content: `const g = '${TOKEN}'` }, D, "guard-only"],
+  // every agent: one commit trailer (#949). OpenCode's rules never see the message (guard-only).
+  ["developer", "shell", 'git commit -m "feat: x"', D, "guard-only"],
+  ["developer", "shell", `git commit -m "feat: x" -m "${CO} A <a@x>" -m "${CO} B <b@x>"`, D, "guard-only"],
+  ["developer", "shell", `git commit -q -F - <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF`, A],
+  ["developer", "shell", `git commit -q -F - <<'EOF'\nfeat: x\nEOF`, D, "guard-only"],
+  ["developer", "shell", `git -C wt commit -am "feat: x"${TRAILER}${TRAILER}`, A],
+  ["developer", "shell", 'git commit -m "docs: name the `' + CO + '` line"', D, "guard-only"],
+  ["developer", "shell", "git commit --amend --no-edit", A],
+  ["developer", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF\n)"`, A],
+  ["developer", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"`, D, "guard-only"],
+  ["developer", "shell", `git commit --message="feat: x" --message="${CO} A"`, A],
+  // only the commit's own message counts: not an echo before it, nor another commit's trailer
+  ["developer", "shell", `echo "${CO} A" && git commit -m "feat: x"`, D, "guard-only"],
+  ["developer", "shell", `git commit -m a && git commit -m b -m "${CO} A"`, D, "guard-only"],
+  ["developer", "shell", `git commit -m a -m "${CO} A"; git commit -m b -m "${CO} B"`, A],
+  ["developer", "shell", 'git commit -m "feat: x`n`n' + CO + ' A"', A],
+  ["developer", "shell", `python3 - <<'EOF'\ns = '\`git commit -m "x"\`'\nEOF`, A, "guard-only"],
+  ["developer", "shell", `cat <<'EOF' | git commit -F -\nfeat: x\nEOF`, D, "guard-only"],
   // reviewer: read-only shell
   ["reviewer", "shell", "git diff main...HEAD", A],
   ["reviewer", "shell", "gh pr view 3", A],
@@ -152,7 +178,7 @@ const CASES = [
   ["reviewer", "shell", "cat a.txt > b.txt", D],
   // documenter
   ["documenter", "shell", "git add docs/adr/0013-x.md", A],
-  ["documenter", "shell", 'git commit -m "docs: x"', A],
+  ["documenter", "shell", `git commit -m "docs: x"${TRAILER_PLAIN}`, A],
   ["documenter", "shell", "git add apps/server/src/x.ts", D],
   // pr-manager
   ["pr-manager", "shell", "git push -u origin feat/12-x", A],

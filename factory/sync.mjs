@@ -125,6 +125,7 @@ put(
       hooks: {
         PreToolUse: [
           { matcher: SHELL, hooks: [cmdHook(GUARD("block-dangerous-commands"), 10)] },
+          { matcher: SHELL, hooks: [cmdHook(GUARD("commit-trailer"), 10)] },
           { matcher: `${SHELL}|${EDIT}`, hooks: [cmdHook(GUARD("secrets-guard"), 10)] },
         ],
         Stop: [{ hooks: [cmdHook(GUARD("verify-on-stop"), 180)] }],
@@ -331,6 +332,7 @@ put(
       "factory-guards": {
         PreToolUse: [
           agHook(AG_SHELL, agCmd("block-dangerous-commands")),
+          agHook(AG_SHELL, agCmd("commit-trailer")),
           agHook(`${AG_SHELL}|${AG_EDIT}`, agCmd("secrets-guard")),
         ],
         Stop: [{ type: "command", command: agCmd("verify-on-stop"), timeout: 180 }],
