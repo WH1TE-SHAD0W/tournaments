@@ -34,8 +34,8 @@ field, a buffet report for organisers.
   Dec freeze; no migration after it. PR #1078 (not merged) changes ADM-004; this requirement refers to it by ID only.
 
 ### BUF-002 A buffet server signs in with the PIN and a typed name
-- **Status:** accepted
-- **Delivered by:** items 1 to 3, 5, 6 and item 4's name kept on the device by #1089 (`apps/server/src/modules/buffet/`); item 4's audit of confirms and undos waits for #1090
+- **Status:** implemented
+- **Delivered by:** items 1 to 3, 5, 6 and item 4's name kept on the device by #1089 (`apps/server/src/modules/buffet/`); item 4's audit of confirms and undos (`buffet: <name> (<device>)`) and the PIN screen by #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. A correct PIN plus a name (1 to 60 characters, trimmed) gives the device a signed cookie valid for 12 hours that
      names the tournament and carries its buffet PIN version. An empty or over-long name, or a missing PIN, is `400`.
@@ -52,6 +52,7 @@ field, a buffet report for organisers.
      (`401`).
   6. The sign-in endpoint and cookie live under `/api/buffet/t/<id>`; the page under `/t/<id>/buffet` (PLT-014).
 - **History:** 2026-12-18: new, owner decision on epic #1088. Items 3 and 6 settled by default, 2026-12-18.
+  2026-12-19: delivered by #1090.
 
 ### BUF-003 Refreshments are stored one row per player per tournament
 - **Status:** implemented
@@ -70,8 +71,8 @@ field, a buffet report for organisers.
   before the 27 Dec freeze.
 
 ### BUF-004 The buffet page lists the tournament's players with a received flag
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1090)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
      full name and a received flag only. It shows no sex, age, division, group, contact, token or personal link, and
@@ -82,13 +83,15 @@ field, a buffet report for organisers.
   4. Without a buffet session the page shows the PIN screen and the endpoint answers `401`; a referee, an admin
      session in the same browser, or a player's personal-link token does not open it.
   5. Slovak text only from `apps/web/src/locales/sk/`; errors are codes. Withdrawn or cancelled registrations
-     (REG-007) are not listed.
+     (REG-007) are not listed. Default: waitlisted and pending registrations are listed (they may eat too); the
+     search asks the server 200 ms after the last key.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Item 5's exclusion of withdrawn or cancelled players
   settled by default, 2026-12-18.
+  2026-12-19: delivered by #1090; item 5's Default (waitlisted and pending listed, 200 ms search delay) settled by default, 2026-12-19.
 
 ### BUF-005 Clicking a player opens a popup that confirms the food once
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1090)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name, the received flag and one
      Confirm button (and, if already received, no Confirm button and the time as `hh:mm`).
@@ -100,10 +103,11 @@ field, a buffet report for organisers.
   5. A player id that is not a player of this tournament is `404`; a confirm without a buffet session is `401`.
   6. Each successful confirm writes an audit entry with the player id, the time and the server's name (BUF-002 item 4).
 - **History:** 2026-12-18: new, owner decision on epic #1088 (only once a `received_at`; reject another).
+  2026-12-19: delivered by #1090.
 
 ### BUF-006 A confirmation can be undone with confirmation, and is audited
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1090)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. A player already received shows an Undo action in the popup; it asks "are you sure" (a second explicit tap) before
      sending anything.
@@ -111,10 +115,11 @@ field, a buffet report for organisers.
   3. Undo of a player who has no row is `404` and changes nothing; undo without a buffet session is `401`.
   4. Each undo writes an audit entry with the player id, the time the food had been received and the server's name.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (undo with confirmation, audited).
+  2026-12-19: delivered by #1090.
 
 ### BUF-007 Two routes by player id accept only a buffet session
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1090)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`)
 - **Acceptance:**
   1. Exactly two routes take a player id from a buffet session: look up one player (`GET
      /api/buffet/t/<id>/players/<playerId>`) and confirm that player (`POST` on it, BUF-005). Undo (BUF-006) acts on
@@ -129,6 +134,7 @@ field, a buffet report for organisers.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (reuse the player's existing id, no new column; it works
   only inside a signed-in buffet session). The id is already public, so a shared or screenshotted QR gives a person
   without the buffet PIN nothing.
+  2026-12-19: delivered by #1090.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
 - **Status:** implemented
@@ -168,8 +174,8 @@ field, a buffet report for organisers.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Item 4 is the epic's own constraint on the dependency.
 
 ### BUF-010 Horizontal escalation between buffet servers is accepted
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1090)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`)
 - **Acceptance:**
   1. Any signed-in buffet session of a tournament can look up, confirm and undo any player of that tournament; there
      is no per-server limit.
@@ -178,6 +184,7 @@ field, a buffet report for organisers.
      refreshments (`401`, BUF-002 item 5).
 - **History:** 2026-12-18: recorded as an owner decision on epic #1088: a village tournament where people know who is
   who; any buffet server may confirm any player.
+  2026-12-19: delivered by #1090.
 
 ### BUF-011 A browser holds one PIN role at a time
 - **Status:** implemented

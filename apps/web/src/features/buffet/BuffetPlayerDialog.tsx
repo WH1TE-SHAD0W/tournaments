@@ -1,0 +1,183 @@
+import '../admin/admin-dialog.css';
+import '../dashboard/dashboard.css';
+import '../referee/referee.css';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { CheckCircle2, UtensilsCrossed, X } from 'lucide-react';
+import { RpcError, isNoAnswer } from '@/lib/rpc';
+import { buffetKeys, confirmBuffetPlayer, fetchBuffetPlayer, receivedTime, undoBuffetPlayer, type BuffetPlayer } from './buffet-api';
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+type Notice = { tone: 'ok' | 'info' | 'error'; text: string };
+
+/**
+ * The popup for one player (BUF-005, BUF-006), opened by a row click or, later, a scanned QR (BUF-009): the full name,
+ * the received flag and one Confirm button; a player already received shows the time and an Undo that asks a second
+ * time. Composed from the admin confirmation dialog (`admin-dialog.css`) and the referee primary button (ADR 0015).
+ * The player is read again by id (BUF-007 item 1), so the popup never shows a stale state.
+ */
+export function BuffetPlayerDialog({
+  tournamentId,
+  playerId,
+  onClose,
+  onSessionEnded,
+}: {
+  tournamentId: string;
+  playerId: string;
+  onClose: () => void;
+  onSessionEnded: () => void;
+}) {
+  const { t } = useTranslation('buffet');
+  const queryClient = useQueryClient();
+  const sheet = useRef<HTMLElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const [asking, setAsking] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const query = useQuery({
+    queryKey: [...buffetKeys.all(tournamentId), 'player', playerId],
+    queryFn: () => fetchBuffetPlayer(tournamentId, playerId),
+    retry: false,
+  });
+  const player: BuffetPlayer | undefined = query.data;
+
+  const settle = (updated: BuffetPlayer) => {
+    queryClient.setQueryData([...buffetKeys.all(tournamentId), 'player', playerId], updated);
+    void queryClient.invalidateQueries({ queryKey: [...buffetKeys.all(tournamentId), 'players'] });
+  };
+  const failed = (error: unknown) => {
+    if (error instanceof RpcError && error.status === 401) return onSessionEnded();
+    if (isNoAnswer(error)) {
+      setNotice({ tone: 'error', text: t('dialog.noAnswer') });
+      void query.refetch();
+      return;
+    }
+    if (error instanceof RpcError && error.status === 404) return setNotice({ tone: 'error', text: t('dialog.notFound') });
+    setNotice({ tone: 'error', text: t('dialog.failed') });
+  };
+
+  const confirm = useMutation({
+    mutationFn: () => confirmBuffetPlayer(tournamentId, playerId),
+    onSuccess: (updated) => {
+      settle(updated);
+      setNotice({ tone: 'ok', text: t('dialog.confirmed', { time: receivedTime(updated.receivedAt) }) });
+    },
+    onError: async (error) => {
+      if (error instanceof RpcError && error.code === 'ALREADY_RECEIVED') {
+        // BUF-005 item 3: the stored time, read again; nothing changed.
+        const fresh = await query.refetch();
+        if (fresh.data) settle(fresh.data);
+        setNotice({ tone: 'info', text: t('dialog.alreadyReceived', { time: receivedTime(fresh.data?.receivedAt ?? null) }) });
+        return;
+      }
+      failed(error);
+    },
+  });
+  const undo = useMutation({
+    mutationFn: () => undoBuffetPlayer(tournamentId, playerId),
+    onSuccess: (updated) => {
+      setAsking(false);
+      settle(updated);
+      setNotice({ tone: 'ok', text: t('dialog.undone') });
+    },
+    onError: (error) => {
+      setAsking(false);
+      if (error instanceof RpcError && error.status === 404) {
+        void query.refetch().then((fresh) => fresh.data && settle(fresh.data));
+      }
+      failed(error);
+    },
+  });
+  const busy = confirm.isPending || undo.isPending;
+
+  useEffect(() => {
+    if (query.isError && query.error instanceof RpcError && query.error.status === 401) onSessionEnded();
+  }, [query.isError, query.error, onSessionEnded]);
+
+  useEffect(() => {
+    closeButton.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!busy) onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !sheet.current) return;
+      const items = Array.from(sheet.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  const notFound = query.isError && query.error instanceof RpcError && query.error.status === 404;
+
+  return (
+    <div className="admin-dialog-backdrop" onClick={(event) => event.target === event.currentTarget && !busy && onClose()}>
+      <section ref={sheet} role="dialog" aria-modal="true" aria-labelledby="buffet-dialog-title" className="admin-dialog" tabIndex={-1}>
+        <div className="admin-dialog-heading">
+          <UtensilsCrossed aria-hidden="true" style={{ color: 'var(--primary)' }} />
+          <h2 id="buffet-dialog-title">{player?.name ?? t('dialog.title')}</h2>
+          <button ref={closeButton} type="button" className="icon-button grid min-h-11 min-w-11 place-items-center" aria-label={t('dialog.close')} onClick={onClose} disabled={busy}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="admin-dialog-text">
+          {query.isPending && <p role="status">{t('table.loading')}</p>}
+          {notFound && <p role="alert">{t('dialog.notFound')}</p>}
+          {player && (
+            <p data-received={player.received}>
+              {player.received ? t('dialog.stateReceived', { time: receivedTime(player.receivedAt) }) : t('dialog.stateNotReceived')}
+            </p>
+          )}
+          {notice && (
+            <p role={notice.tone === 'error' ? 'alert' : 'status'} className={notice.tone === 'error' ? 'admin-form-error' : 'font-semibold text-foreground'}>
+              {notice.text}
+            </p>
+          )}
+          {asking && <p className="font-semibold text-foreground">{t('dialog.undoAsk')}</p>}
+        </div>
+
+        {player && (
+          <div className="admin-dialog-actions">
+            {!player.received && (
+              <button type="button" className="ref-primary-button" onClick={() => confirm.mutate()} disabled={busy}>
+                <CheckCircle2 aria-hidden="true" /> {confirm.isPending ? t('dialog.confirming') : t('dialog.confirm')}
+              </button>
+            )}
+            {player.received && !asking && (
+              <button type="button" className="outline-action" onClick={() => { setNotice(null); setAsking(true); }} disabled={busy}>
+                {t('dialog.undo')}
+              </button>
+            )}
+            {player.received && asking && (
+              <>
+                <button type="button" className="outline-action" onClick={() => setAsking(false)} disabled={busy}>
+                  {t('dialog.close')}
+                </button>
+                <button type="button" className="ref-primary-button" onClick={() => undo.mutate()} disabled={busy}>
+                  {undo.isPending ? t('dialog.undoing') : t('dialog.undoYes')}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
