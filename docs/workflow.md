@@ -114,6 +114,8 @@ The app commands exist once the scaffold issue (wave 1) has landed. Until then, 
 pnpm install --frozen-lockfile
 pnpm lint && pnpm typecheck
 pnpm db:up && pnpm test           # Vitest: packages/rules + apps/server against Postgres
+node factory/scripts/run-tests.mjs server   # one package's suite, recorded for HEAD; in a linked worktree on its own
+                                            # database tournaments_<folder> (the role needs CREATEDB), see docs/development.md
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 pnpm build
 pnpm e2e                          # when apps/web changed: Playwright WebKit, phone and TV size
