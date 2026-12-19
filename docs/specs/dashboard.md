@@ -256,24 +256,28 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Status:** accepted
 - **Delivered by:** waits for its issue (#913)
 - **Acceptance:**
-  1. The start page `/` (DSH-008) shows a short stack of full-screen sections, one idea each, in this order:
-     the hero (the app's name and logo, PLT-012, one line on what it is, a button to `/turnaje`); register by
-     QR (players sign up by scanning a code and keep a personal link); tap-to-score (referees score on their
-     phones with big buttons, undo and timeouts); live everywhere (tables, matches, standings and the bracket
-     update live on a phone or the venue TV); groups to bracket (balanced round-robin groups, then a
-     single-elimination bracket with a third-place match); run the day (the admin console and live control
-     room, results export and diplomas); and the closing section. No new route.
-  2. The visitor moves between the sections with previous and next buttons on screen, with the keyboard's
+  1. Default: the showcase is the start page `/` (DSH-008) itself, as a short stack of full-screen
+     sections, one idea each. No new route.
+  2. Default: the sections are, in this order: the hero (the app's name and logo, PLT-012, one line on
+     what it is, a button to `/turnaje`); register by QR (players sign up by scanning a code and keep a
+     personal link); tap-to-score (referees score on their phones with big buttons, undo and timeouts);
+     live everywhere (tables, matches, standings and the bracket update live on a phone or the venue TV);
+     groups to bracket (balanced round-robin groups, then a single-elimination bracket with a third-place
+     match); run the day (the admin console and live control room, results export and diplomas); and the
+     closing section.
+  3. The visitor moves between the sections with previous and next buttons on screen, with the keyboard's
      arrow keys and with normal scrolling or swiping on a phone. An indicator shows which section is shown.
-  3. The buttons and the indicator can be reached by keyboard and are labelled for screen readers. With
+  4. The buttons and the indicator can be reached by keyboard and are labelled for screen readers. With
      `prefers-reduced-motion` the page moves between sections without animation.
-  4. The closing section links to `/turnaje` (DSH-009), `/navod` (DSH-011) and the organisers' sign-in
-     `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login and no tournament data, so it has no
-     registration button.
-  5. Pictures are compositions of the real screens' parts (ADR 0015) with synthetic names only
+  5. Default: the closing section links to `/turnaje` (DSH-009), `/navod` (DSH-011) and the organisers'
+     sign-in `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login and no tournament data, so it
+     has no registration button.
+  6. Pictures are compositions of the real screens' parts (ADR 0015) with synthetic names only
      (`docs/05-slovak.md`); never age or sex (PRV-001), no WTT branding. All copy comes from
      `apps/web/src/locales/sk/`.
-  6. Default: the page is laid out for a phone (390×844) first with no horizontal scrolling, and the
+  7. Default: the page is laid out for a phone (390×844) first with no horizontal scrolling, and the
      sections fill the viewport on a TV-sized screen (1920×1080) too.
-- **History:** 2026-12-19: added for #913 with the recommended answers to its four questions (on `/`, the seven
-  sections of #913, no registration button, spec first); item 6 settled by default, 2026-12-19.
+- **History:** 2026-12-19: added for #913. The owner asked for the defaults ("do only defaults, then we may
+  change it"), so its four questions took the recommended answer: the showcase is `/` with no new route
+  (item 1), the seven sections of #913 (item 2), no registration button (item 5), and the spec before the
+  build. Items 1, 2, 5 and 7 settled by default, 19 Dec 2026.
