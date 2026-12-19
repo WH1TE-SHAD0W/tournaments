@@ -1,10 +1,26 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { classify, crashedFiles, hasOtherFailure, parseTotals, readTestRecord, runTests } from "./run-tests.mjs";
+import {
+  ROUTE_TREE,
+  classify,
+  crashedFiles,
+  ensureVitestLink,
+  explainFailure,
+  hasOtherFailure,
+  linkMissingDeps,
+  parseTotals,
+  readReport,
+  readTestRecord,
+  restoreRouteTreeNoise,
+  runTests,
+  summaryLine,
+  withDatabase,
+  worktreeDatabaseName,
+} from "./run-tests.mjs";
 
 const CRASH = 3221226505;
 const PLAYERS = "src/modules/players/players.test.ts";
@@ -186,6 +202,276 @@ describe("run-tests (#772)", () => {
       assert.throws(() => runTests({ cwd: root, pkg: "server", runVitest }), /uncommitted tracked changes/);
       assert.deepEqual(calls, []);
       assert.equal(readTestRecord(root), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+/** makeRepo() plus a committed web package and route tree. */
+function makeWebRepo() {
+  const root = makeRepo();
+  mkdirSync(join(root, "apps", "web", "src"), { recursive: true });
+  writeFileSync(join(root, "apps", "web", "package.json"), '{"name":"@tournaments/web"}\n', "utf8");
+  writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\nexport const b = 2;\n", "utf8");
+  git(root, "add", "apps/web");
+  git(root, "commit", "-m", "chore: web");
+  return root;
+}
+
+const crlf = (root) =>
+  writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\r\nexport const b = 2;\r\n", "utf8");
+
+describe("run-tests worktree noise (#946)", () => {
+  it("restores a route tree with line-ending changes only, before and after the run, twice in a row", () => {
+    const root = makeWebRepo();
+    try {
+      const lines = [];
+      // Vitest's router plugin rewrites the file with CRLF on every run.
+      const runVitest = () => {
+        crlf(root);
+        return { exitCode: 0, output: CLEAN };
+      };
+      crlf(root);
+      for (let i = 0; i < 2; i++) {
+        const record = runTests({ cwd: root, pkg: "web", runVitest, log: (l) => lines.push(l) });
+        assert.equal(record.result, "passed");
+        assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+      }
+      assert.ok(lines.some((l) => l.startsWith(`restored ${ROUTE_TREE}`)));
+      assert.equal(readFileSync(join(root, ROUTE_TREE), "utf8"), "export const a = 1;\nexport const b = 2;\n");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a real route change and still refuses to run", () => {
+    const root = makeWebRepo();
+    try {
+      writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\r\nexport const c = 3;\r\n", "utf8");
+      assert.equal(restoreRouteTreeNoise(root), false);
+      const { runVitest, calls } = fakeVitest({ exitCode: 0, output: CLEAN });
+      assert.throws(() => runTests({ cwd: root, pkg: "web", runVitest }), /uncommitted tracked changes/);
+      assert.deepEqual(calls, []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("links a missing package Vitest to the root's, in a worktree to the main checkout's, and says so", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-wt-")), "wt");
+    try {
+      mkdirSync(join(root, "node_modules", "vitest"), { recursive: true });
+      writeFileSync(join(root, "node_modules", "vitest", "vitest.mjs"), "// fake\n", "utf8");
+      git(root, "worktree", "add", "-b", "chore/946-x", wt, "main");
+
+      const lines = [];
+      const { runVitest } = fakeVitest({ exitCode: 0, output: CLEAN });
+      const record = runTests({ cwd: wt, pkg: "server", runVitest, env: {}, log: (l) => lines.push(l) });
+      assert.equal(record.result, "passed");
+      const link = join(wt, "apps", "server", "node_modules", "vitest");
+      assert.ok(existsSync(join(link, "vitest.mjs")));
+      assert.equal(realpathSync(link), realpathSync(join(root, "node_modules", "vitest")));
+      // The worktree's root node_modules is linked to the main checkout's, then the package's Vitest.
+      assert.ok(lines.includes(`linked ${join(wt, "node_modules")} -> ${join(root, "node_modules")}`));
+      assert.ok(lines.some((l) => l.startsWith(`linked ${link} -> `)));
+
+      // The link names the real folder, not a path through the worktree, so it outlives the worktree.
+      assert.equal(readlinkSync(link), realpathSync(join(root, "node_modules", "vitest")));
+      // Already linked: nothing more to do.
+      assert.equal(ensureVitestLink(join(wt, "apps", "server"), [wt, root]), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("links a worktree's missing package node_modules to the main checkout's", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-wt-")), "wt");
+    try {
+      mkdirSync(join(root, "apps", "server", "node_modules", "hono"), { recursive: true });
+      git(root, "worktree", "add", "-b", "chore/946-y", wt, "main");
+      const lines = [];
+      const linked = linkMissingDeps(wt, { log: (l) => lines.push(l) });
+      assert.deepEqual(linked, [join(wt, "apps", "server", "node_modules")]);
+      assert.ok(existsSync(join(wt, "apps", "server", "node_modules", "hono")));
+      assert.equal(lines.length, 1);
+      // The main checkout itself links nothing.
+      assert.deepEqual(linkMissingDeps(root), []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("says what to do when the package Vitest is there but broken", () => {
+    const root = makeRepo();
+    try {
+      mkdirSync(join(root, "node_modules", "vitest"), { recursive: true });
+      writeFileSync(join(root, "node_modules", "vitest", "vitest.mjs"), "// fake\n", "utf8");
+      mkdirSync(join(root, "apps", "server", "node_modules", "vitest"), { recursive: true });
+      const lines = [];
+      assert.equal(ensureVitestLink(join(root, "apps", "server"), [root], { log: (l) => lines.push(l) }), null);
+      assert.match(lines[0], /exists but has no vitest\.mjs; remove it or run pnpm install/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("links nothing when no root Vitest exists", () => {
+    const root = makeRepo();
+    try {
+      assert.equal(ensureVitestLink(join(root, "apps", "server"), [root]), null);
+      assert.equal(existsSync(join(root, "apps", "server", "node_modules")), false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("run-tests database per worktree and failure reasons (#948)", () => {
+  const LOCAL = "postgres://tournaments:tournaments@localhost:5432/tournaments";
+
+  it("gives a linked worktree its own database, created when missing, and passes it to Vitest", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-db-")), "Slot-B.2");
+    try {
+      git(root, "worktree", "add", "-b", "chore/948-x", wt, "main");
+      assert.equal(worktreeDatabaseName(root), null);
+      assert.equal(worktreeDatabaseName(wt), "tournaments_slot_b_2");
+
+      const ensured = [];
+      const seen = [];
+      const lines = [];
+      const runVitest = (pkgDir, files, env) => {
+        seen.push(env.DATABASE_URL);
+        return { exitCode: 0, output: CLEAN };
+      };
+      const ensureDatabase = (serverDir, adminUrl, name) => {
+        ensured.push([adminUrl, name]);
+        return "created";
+      };
+      const record = runTests({
+        cwd: wt,
+        pkg: "server",
+        runVitest,
+        ensureDatabase,
+        env: { DATABASE_URL: LOCAL },
+        log: (l) => lines.push(l),
+      });
+      assert.deepEqual(ensured, [[LOCAL, "tournaments_slot_b_2"]]);
+      assert.deepEqual(seen, ["postgres://tournaments:tournaments@localhost:5432/tournaments_slot_b_2"]);
+      assert.equal(record.database, "tournaments_slot_b_2");
+      assert.ok(lines.includes("test database: tournaments_slot_b_2 (created; one per worktree)"));
+      assert.ok(!lines.some((l) => l.includes("tournaments:tournaments@")), "the URL is never logged");
+
+      // Two worktrees never share a database.
+      const other = join(dirname(wt), "slot-c");
+      git(root, "worktree", "add", "-b", "chore/948-y", other, "main");
+      assert.notEqual(worktreeDatabaseName(other), worktreeDatabaseName(wt));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the main checkout's database and invents none without DATABASE_URL", () => {
+    const root = makeRepo();
+    try {
+      const seen = [];
+      const runVitest = (pkgDir, files, env) => {
+        seen.push(env.DATABASE_URL);
+        return { exitCode: 0, output: CLEAN };
+      };
+      const ensureDatabase = () => assert.fail("no database is created in the main checkout");
+      runTests({ cwd: root, pkg: "server", runVitest, ensureDatabase, env: { DATABASE_URL: LOCAL } });
+      runTests({ cwd: root, pkg: "server", runVitest, ensureDatabase, env: {} });
+      assert.deepEqual(seen, [LOCAL, undefined]);
+      assert.equal(withDatabase(LOCAL, "tournaments_x"), `${LOCAL}_x`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Vitest 5 prints no line for a passed file when its output is a pipe: only RUN and the summary.
+  const CUT = [" RUN  v5.1.2 /repo/apps/server", "", " Test Files  2 passed (3)", "      Tests  4 passed (4)"].join("\n");
+  const LISTED = () => ["src/a.test.ts", "src/b.test.ts", "src/c.test.ts"];
+
+  it("names the file that never reported, from the JSON report, when a run fails with no failed test", () => {
+    const reported = new Set(["src/a.test.ts", "src/b.test.ts"]);
+    assert.equal(explainFailure(CUT, { reported, listFiles: LISTED }), "no test failed, but src/c.test.ts never reported");
+    assert.equal(explainFailure(ASSERTION, { reported, listFiles: LISTED }), null);
+    assert.equal(
+      explainFailure(`${CUT}\nError: [vitest-worker]: Worker exited unexpectedly`, { reported, listFiles: LISTED }),
+      "no test failed, but src/c.test.ts never reported; crash class: a worker crash",
+    );
+    assert.equal(
+      explainFailure(CRASH_OUTPUT, { reported, listFiles: LISTED }),
+      `no test failed, but ${PLAYERS} failed to run; crash class: a worker crash`,
+    );
+    assert.equal(
+      explainFailure(CUT, { reported: null, listFiles: LISTED }),
+      "no test failed, but Vitest wrote no per-file report, so the run was cut before its end",
+    );
+    assert.equal(
+      explainFailure(CUT, { reported: new Set(LISTED()), listFiles: LISTED }),
+      "no test failed, but the guard could not tell which file; read the Vitest output",
+    );
+  });
+
+  it("reads the JSON report's files relative to the package", () => {
+    const root = mkdtempSync(join(tmpdir(), "run-tests-report-"));
+    try {
+      const pkgDir = join(root, "apps", "server");
+      const file = join(root, "report.json");
+      writeFileSync(file, JSON.stringify({ testResults: [{ name: join(pkgDir, "src", "a.test.ts") }] }), "utf8");
+      assert.deepEqual([...readReport(file, pkgDir)], ["src/a.test.ts"]);
+      assert.equal(readReport(join(root, "missing.json"), pkgDir), null);
+      // Through a link to the package, the report's real paths still come out package-relative.
+      mkdirSync(join(pkgDir, "src"), { recursive: true });
+      const viaLink = join(root, "via-link");
+      symlinkSync(pkgDir, viaLink, process.platform === "win32" ? "junction" : "dir");
+      writeFileSync(file, JSON.stringify({ testResults: [{ name: join(realpathSync(pkgDir), "src", "a.test.ts") }] }), "utf8");
+      assert.deepEqual([...readReport(file, viaLink)], ["src/a.test.ts"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("records the reason of a cut run, and the CLI's last output line states it", () => {
+    const root = makeRepo();
+    try {
+      // A fake Vitest: `list` names three files, `run` reports two of them and exits 1, as a cut run does.
+      const bin = join(root, "apps", "server", "node_modules", "vitest");
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(
+        join(bin, "vitest.mjs"),
+        [
+          'import { writeFileSync } from "node:fs";',
+          'import { join } from "node:path";',
+          "const args = process.argv.slice(2);",
+          'if (args[0] === "list") { console.log("src/a.test.ts\\nsrc/b.test.ts\\nsrc/c.test.ts"); process.exit(0); }',
+          'const out = args.find((a) => a.startsWith("--outputFile.json="));',
+          'if (out) writeFileSync(out.slice(18), JSON.stringify({ testResults: ["a", "b"].map((n) => ({ name: join(process.cwd(), "src", n + ".test.ts") })) }));',
+          `console.log(${JSON.stringify(CUT)});`,
+          "process.exit(1);",
+        ].join("\n"),
+        "utf8",
+      );
+      const env = { ...process.env };
+      delete env.DATABASE_URL;
+      const cli = spawnSync(process.execPath, [join(import.meta.dirname, "run-tests.mjs"), "server"], {
+        cwd: root,
+        encoding: "utf8",
+        env,
+      });
+      assert.equal(cli.status, 1);
+      const lines = cli.stdout.trim().split("\n");
+      assert.equal(lines.at(-1), "REASON: no test failed, but src/c.test.ts never reported (exit code 1)");
+      assert.equal(readTestRecord(root).reason, "no test failed, but src/c.test.ts never reported (exit code 1)");
+      assert.match(summaryLine(readTestRecord(root)), /src\/c\.test\.ts never reported/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
