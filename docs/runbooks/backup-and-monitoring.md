@@ -8,8 +8,7 @@ Read first: [server-setup.md](server-setup.md) (placeholders, the `dc` helper, t
 [deploy-and-rollback.md](deploy-and-rollback.md) (the stack must be deployed and healthy). What the backup script does
 and why is in [platform-operations.md](../guide/platform-operations.md#backups-every-15-minutes-plt-007-item-1). The
 restore steps are in [development.md](../development.md#restore-a-dump-into-an-empty-database-plt-007-item-2); this page
-does not repeat them. Those steps come with #228 (PR #1175): until it is merged, the two links to them lead to the top
-of that page.
+does not repeat them.
 
 **What was tried.** Written from `main` on 19 December 2026. `compose/backup.sh` and `compose/restore.sh` were run by
 their tests against a local Postgres 16 with a stand-in for Docker and SSH (`apps/server/src/lib/backup-script.test.ts`,
