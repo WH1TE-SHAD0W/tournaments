@@ -107,11 +107,16 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-19: item 3 delivered by #1238.
 
 ### DSH-007 TV mode
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250)
 - **Acceptance:**
-  1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except one: the footer's
-     "Späť na turnaj" link back to the public dashboard's Tables tab.
+  1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except two in the
+     footer: the "Späť na turnaj" link back to the public dashboard's Tables tab, and a fullscreen toggle that enters
+     and leaves the browser's fullscreen (Fullscreen API). Every TV page (the table pages with up to 12 tables, the
+     group standings and the brackets, in the largest match formats) fits a 1920×1080 viewport with no scrollbars,
+     clipped cards or overflowing text. Default: the toggle sits beside the exit link, styled from the footer's
+     existing parts (ADR 0015); its label switches between entering and leaving fullscreen and follows the real
+     fullscreen state, so leaving with Esc updates it; in a browser without fullscreen support it is not shown.
   2. One card per table: label, status, the players, the referee name once started, sets won, the
      points of every set played (one column per set), a running set timer and total match
      time (from server timestamps, SCO-014), and the next few games of that table's own queue. While a
@@ -133,10 +138,15 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      the third-place match "O 3. miesto". No sex or age is added to the snapshot. The score is a tennis-style overlay: each player's row reads name, serve dot, `SETY` (sets won), then one column per set with that set's points; there is no separate `BODY` column. Columns appear as play goes on: one per finished set plus the set in play, which is the last column, drawn bigger and highlighted (a best of 5 that ends 3–0 shows three columns); `NAJLEPŠÍ Z N` stays in the header. In a finished set's column the winner's points are in the accent colour. A small accent-coloured dot beside the serving player's row follows the live state's serve (RUL serve rules). Once the match is over there is no serve dot and no highlighted column: only the final set columns stay, with `ZÁPAS UKONČENÝ`. There is no strip of set chips under the names and no per-set duration; the footer keeps the running set time and the match time. Each row's accessible label reads like "Sety 1, 1. set 11, 2. set 0, 3. set 7, podáva". The public Tables tab (DSH-002) is unchanged. The timeout view uses the same rows. On each player's side: the cards given (SCO-016 item 7), and the timeout
      icon once that player's timeout is used, when the tournament's TV timeout-icon setting is on
      (SCO-009 item 6, ADM-002 item 1). The players stand on the sides of SCO-015 item 6.
-  3. With more than 6 tables, the cards are split evenly over two pages that alternate.
+  3. With more than 6 tables, the cards are split evenly over two pages that alternate. Each page fits 1920×1080
+     (item 1).
   4. The screen rotates: the tables (with two pages, they alternate every 15 s); every 2 minutes the
      group standings for 20 s, then, when playoffs exist, the bracket diagram (DSH-005) for 20 s;
-     then back to the tables.
+     then back to the tables. When the groups do not fit on one 1920×1080 page, the standings split into pages
+     of whole groups (a group is never split across pages), as many groups per page as fit. Each division with playoffs shows its bracket in turn,
+     one division per rotation round, scaled to fit the screen and never cut off. The timings and slots of the
+     rotation do not change. Default: each rotation round shows the next standings page, one page per round, cycling
+     round by round as the brackets cycle through the divisions.
   5. Full names are shown. No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
@@ -169,6 +179,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   points in the accent, no `BODY` column); the set-chip strip and its per-set durations are removed;
   after the match no serve dot and no highlighted column. Status back to accepted.
   2026-12-20: item 2's tennis-style scoreboard implemented (#1308).
+  2026-12-20: owner's request (#1310): item 1 adds a fullscreen toggle beside the exit link (its place, a label that
+  follows the real fullscreen state, and hiding without fullscreen support settled by default, 2026-12-20) and requires every TV page to fit 1920×1080;
+  item 3 notes that each table page fits; item 4 adds the standings pages of whole groups, one page per rotation
+  round (settled by default, 2026-12-20), and the brackets of several divisions in turn, scaled to fit. The rotation
+  timings are unchanged. Status back to accepted.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
