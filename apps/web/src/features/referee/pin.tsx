@@ -75,7 +75,7 @@ export function RefereePinScreen() {
           <BrandLogo className="brand-mark" />
           <span>
             {t("pin.brand_name")}
-            <span className="brand-period">{t("pin.period", ".")}</span>
+            <span className="brand-period">{t("pin.period")}</span>
           </span>
         </Link>
         <div className="ref-header-event">
