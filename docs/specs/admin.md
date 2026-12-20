@@ -167,9 +167,9 @@ and manage every tournament.
   action buttons centred, every wrapped line, in both PIN panels). Back to `accepted` until the build
   delivers item 11 f.
   2026-12-19: item 11 f delivered by #1276.
-  2026-12-20: changed, owner's request, 2026-12-20, #1285 (screenshot): item 11 f now stacks the action buttons in one
-  centred column, one per line (was one group that wraps as needed). Its Default (natural widths, 8 px gap)
-  settled by default, 2026-12-20. Back to `accepted` until the build delivers it.
+  2026-12-20: changed, owner's request, 2026-12-20, #1285 (screenshot): item 11 f now stacks the action
+  buttons in one centred column, one per line (was one group that wraps as needed). Its Default (natural
+  widths, 8 px gap) settled by default, 2026-12-20. Back to `accepted` until the build delivers it.
 
 ### ADM-005 Audit log
 - **Status:** accepted
