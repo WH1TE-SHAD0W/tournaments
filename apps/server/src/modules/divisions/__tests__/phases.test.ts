@@ -11,6 +11,7 @@ import { acceptPlayer, addPlayerByHand, executeBulkImport, registerPlayer } from
 import { createRegistrationRoutes } from '../../registration/routes.js';
 import { auditEntries } from '../../audit/schema.js';
 import { divisions } from '../schema.js';
+import { groups, groupMemberships } from '../group-schema.js';
 import { createDivisionsRoutes } from '../routes.js';
 import { createDivisionsService } from '../service.js';
 
@@ -300,15 +301,21 @@ describe('DIV-012 (#1317): phases and "Vytvoriť ďalšiu fázu"', () => {
     }
   });
 
-  it('ADM-003 AC1: the admin players list carries each player\'s phase', async () => {
+  it('ADM-003 AC1, DIV-001 AC7: the admin players list carries each player\'s phase and whether they are placed in a group', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedTournament(db);
       await player(db, 'Peter Novák', 30, 'M', { phase: 2 });
+      // DIV-001 item 7 (#1333): a player placed in a group is flagged, so the screen counts them where stored.
+      await division(db, 'kids', 0, 12);
+      const placed = await player(db, 'Ján Vlček', 10, 'M', { divisionId: 'kids' });
+      await db.insert(groups).values({ id: 'kids-a', divisionId: 'kids', name: 'A' });
+      await db.insert(groupMemberships).values({ id: 'kids-a-1', groupId: 'kids-a', playerId: placed, position: 1 });
       const res = await registerErrorHandlers(new Hono().route('/players', createRegistrationRoutes(db))).request("/players");
       expect(res.status).toBe(200);
-      const body = (await res.json()) as { players: Array<{ name: string; phase: number }> };
-      expect(body.players.find((p) => p.name === 'Peter Novák')?.phase).toBe(2);
+      const body = (await res.json()) as { players: Array<{ name: string; phase: number; inGroup: boolean }> };
+      expect(body.players.find((p) => p.name === 'Peter Novák')).toMatchObject({ phase: 2, inGroup: false });
+      expect(body.players.find((p) => p.name === 'Ján Vlček')).toMatchObject({ phase: 1, inGroup: true });
     } finally {
       await cleanup();
     }

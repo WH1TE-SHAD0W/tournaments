@@ -225,7 +225,7 @@ describe('countByRange: a division counts the players its age range shows', () =
 });
 
 describe('DIV-001 AC7 and DIV-012 (#1317): the count is the start set, per phase', () => {
-  type P = { id: string; age: number | null; sex: string | null; divisionId: string | null; status: string; phase?: number; divisionManual?: boolean };
+  type P = { id: string; age: number | null; sex: string | null; divisionId: string | null; status: string; phase?: number; divisionManual?: boolean; inGroup?: boolean };
   const player = (id: string, age: number | null, sex: string | null, divisionId: string | null = null, extra: Partial<P> = {}): P => ({ id, age, sex, divisionId, status: 'active', ...extra });
   const inPhase = (d: AdminDivision, phase: number) => ({ ...d, phase });
 
@@ -276,6 +276,18 @@ describe('DIV-001 AC7 and DIV-012 (#1317): the count is the start set, per phase
     const players = [player('a', 10, 'M', null), player('b', 12, 'F', 'kids'), player('c', 30, 'M', 'men'), player('w', 10, 'M', null, { status: 'withdrawn' })];
     expect(nextPhaseMoves(divisions, players)).toEqual({ players: 2, divisions: 1 });
     expect(nextPhaseMoves([division('men', 18, 120, 'male', 'started')], [player('c', 30, 'M', 'men')])).toEqual({ players: 0, divisions: 0 });
+  });
+
+  it('DIV-001 AC7: a player placed in a group of a pool division counts there, like the start set on the server', () => {
+    const divisions = [division('young', 0, 12, 'any'), division('teen', 13, 17, 'any')];
+    const players = [player('a', 9, 'M', 'teen', { inGroup: true }), player('b', 9, 'M', 'teen')];
+    const counts = countByRange(divisions, players);
+    expect(counts.get('teen')).toBe(1);
+    expect(counts.get('young')).toBe(1);
+  });
+
+  it('DIV-012 AC3: the phase a new phase names counts players of any status, as the server does', () => {
+    expect(phasesOf([division('k', 0, 17, 'any')], [player('w', 10, 'M', null, { status: 'withdrawn', phase: 2 })])).toEqual([1, 2]);
   });
 
   it('DIV-012 AC4: the phases are stacked from 1, and a phase reads its own divisions\' players and its own unstored players', () => {

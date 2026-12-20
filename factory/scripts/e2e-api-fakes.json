@@ -7,7 +7,6 @@
     "e2e/admin-division-card-quick.spec.ts",
     "e2e/admin-division-rules-popup.spec.ts",
     "e2e/admin-division-rules.spec.ts",
-    "e2e/admin-division-split.spec.ts",
     "e2e/admin-division-stages.spec.ts",
     "e2e/admin-division-start-preview.spec.ts",
     "e2e/admin-division-timeline-edit.spec.ts",

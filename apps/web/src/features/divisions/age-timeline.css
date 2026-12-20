@@ -162,4 +162,5 @@
 .age-timeline-block:hover .age-timeline-float,
 .age-timeline-block:focus-within .age-timeline-float,
 .age-timeline-float[data-open='true'] { display: block; }
+.age-timeline-block[data-bar-dismissed='true'] .age-timeline-float { display: none; }
 .age-timeline-float-bar { min-height: 32px; }

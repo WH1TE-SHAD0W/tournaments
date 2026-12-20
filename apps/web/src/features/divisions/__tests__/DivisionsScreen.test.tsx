@@ -634,6 +634,26 @@ describe('DIV-012 (#1317): the stats block, the next phase and the stacked phase
     expect(within(screen.getByTestId('division-phase-1')).getByRole('heading', { level: 3, name: exactName('Muži') })).toBeInTheDocument();
   });
 
+  it('DIV-012 AC3 (Default): a 409 on phase (another admin moved everything first) says nothing would move, reloads the lists and creates nothing', async () => {
+    const state = phaseOne();
+    fakeServer(state);
+    renderScreen();
+    await region('Deti');
+    const button = await screen.findByRole('button', { name: 'Vytvoriť ďalšiu fázu' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    // Meanwhile every division started and every active player is in one: the server has nothing to move.
+    for (const d of state.divisions) d.stage = 'started';
+    const held = state.divisions[0]!.id;
+    for (const p of state.players) p.divisionId = p.divisionId ?? held;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vytvoriť fázu' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Do novej fázy by sa nepresunul žiadny hráč ani kategória.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('division-phase-2')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Vytvoriť ďalšiu fázu' })).toBeDisabled());
+  });
+
   it('DIV-012 AC3 (Default): the button is off when nothing would move (every player in a started division, no pool division)', async () => {
     fakeServer(
       setup({

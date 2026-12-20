@@ -139,6 +139,8 @@ export interface CountedPlayer extends TimelinePlayer {
   phase?: number;
   /** Moved by hand by the admin: counts where stored (DIV-001 item 7). */
   divisionManual?: boolean;
+  /** Placed in a group of their division: counts where stored, as the server's `startSet` (DIV-001 item 7). */
+  inGroup?: boolean;
 }
 
 type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' | 'sexRule' | 'stage'> & { phase?: number };
@@ -173,7 +175,7 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
     placed.set(player.id, storedId);
     if (stored && stored.stage !== 'pool') continue;
     const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
-    if (player.divisionManual || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
+    if (player.divisionManual || (stored && player.inGroup) || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
     const phase = stored ? stored.phase ?? 1 : player.phase ?? 1;
     const list = profilesOf.get(phase) ?? [];
     list.push({ id: player.id, name: '', age: Math.floor(player.age), sex });
@@ -230,13 +232,14 @@ export function nextPhaseMoves(divisions: readonly CountedDivision[], players: r
 }
 
 /**
- * DIV-012 item 4: the phases the screen stacks, phase 1 first: every phase of a division or an active player, and at least
+ * DIV-012 item 4: the phases the screen stacks, phase 1 first: every phase of a division or a player (any status), and at least
  * phase 1.
  */
 export function phasesOf(divisions: readonly { phase?: number }[], players: readonly CountedPlayer[]): number[] {
   const phases = new Set<number>([1]);
   for (const division of divisions) phases.add(division.phase ?? 1);
-  for (const player of players) if (player.status === 'active') phases.add(player.phase ?? 1);
+  // Every player's phase, any status, as the server's `latestPhase` reads it, so "Fáza N+1" names the phase it creates.
+  for (const player of players) phases.add(player.phase ?? 1);
   return [...phases].sort((a, b) => a - b);
 }
 

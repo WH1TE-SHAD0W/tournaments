@@ -50,6 +50,8 @@ export interface PlayerMembership {
   phase?: number;
   /** DIV-001 item 7: moved by hand, so the player counts in the division they are in. */
   divisionManual?: boolean;
+  /** DIV-001 item 7: placed in a group (by hand or a draw), so the player counts in the division they are in. */
+  inGroup?: boolean;
 }
 
 /** DIV-012 item 1: the phase of a division or a player (an older answer without the field is phase 1). */

@@ -85,6 +85,24 @@ describe('DIV-001 AC11 (#1317): a narrow block shows its split buttons in a floa
     expect(focusable.slice(1, 3).map((el) => el.textContent)).toEqual(['Rozdeliť M/Ž', 'Rozdeliť vek']);
   });
 
+  it('DIV-001 AC11: Escape dismisses a bar shown by focus or a tap, from the block or from the bar, until the focus leaves the block', () => {
+    renderTimeline();
+    const block = screen.getByTestId('age-timeline-block-tiny');
+    const main = block.querySelector<HTMLElement>('.age-timeline-block-main')!;
+    const chip = within(screen.getByTestId('age-timeline-float-tiny')).getAllByRole('button')[0]!;
+    chip.focus();
+    fireEvent.keyDown(chip, { key: 'Escape' });
+    expect(block).toHaveAttribute('data-bar-dismissed', 'true');
+    fireEvent.blur(chip, { relatedTarget: document.body });
+    expect(block).not.toHaveAttribute('data-bar-dismissed');
+    fireEvent.pointerDown(main, { pointerType: 'touch' });
+    fireEvent.click(main);
+    expect(screen.getByTestId('age-timeline-float-tiny')).toHaveAttribute('data-open', 'true');
+    fireEvent.keyDown(main, { key: 'Escape' });
+    expect(screen.getByTestId('age-timeline-float-tiny')).not.toHaveAttribute('data-open');
+    expect(block).toHaveAttribute('data-bar-dismissed', 'true');
+  });
+
   it('DIV-001 AC11: on a touch screen the first tap on a narrow block opens its bar (no hover there); the next tap opens the card', () => {
     const { onSelect } = renderTimeline();
     const block = screen.getByTestId('age-timeline-block-tiny');

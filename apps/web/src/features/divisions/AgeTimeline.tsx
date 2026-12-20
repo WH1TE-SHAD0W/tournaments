@@ -94,6 +94,9 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   // DIV-001 item 11: the narrow block whose floating bar a tap opened (a touch screen has no hover, and WebKit does not
   // focus a tapped button); hover and keyboard focus open it with CSS alone.
   const [barFor, setBarFor] = useState<string | null>(null);
+  // DIV-001 item 11: a bar the admin closed with Escape stays hidden (also on hover and focus) until the pointer and the
+  // focus have left its block, so content shown on hover or focus can be dismissed (WCAG 1.4.13).
+  const [barDismissed, setBarDismissed] = useState<string | null>(null);
   const lastPointer = useRef<string | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const divisions = useMemo(() => (drag ? applyRanges(saved, drag.changes) : saved), [saved, drag]);
@@ -458,6 +461,18 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                     data-locked={block.locked ? 'true' : undefined}
                     data-small={small ? 'true' : undefined}
                     data-bar-open={barOpen ? 'true' : undefined}
+                    data-bar-dismissed={floatBar && barDismissed === division.id ? 'true' : undefined}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Escape' || !floatBar) return;
+                      setBarFor(null);
+                      setBarDismissed(division.id);
+                    }}
+                    onBlur={(event) => {
+                      if (barDismissed === division.id && !event.currentTarget.contains(event.relatedTarget as Node | null)) setBarDismissed(null);
+                    }}
+                    onMouseLeave={(event) => {
+                      if (barDismissed === division.id && !event.currentTarget.contains(document.activeElement)) setBarDismissed(null);
+                    }}
                     className={`age-timeline-block group absolute rounded-md border ${block.locked ? 'age-timeline-block-locked' : ''} ${dragging ? 'age-timeline-block-active' : ''}`}
                     style={{
                       left: `calc(${block.leftPct}% + 1px)`,
@@ -481,9 +496,6 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                           return;
                         }
                         onSelect(division.id);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape' && barOpen) setBarFor(null);
                       }}
                       className="age-timeline-block-main absolute inset-0 rounded-md"
                     />

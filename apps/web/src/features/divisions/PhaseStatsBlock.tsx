@@ -26,7 +26,9 @@ export function PhaseStatsBlock({
 }) {
   const { t } = useTranslation('divisions');
   const value = (count: number | undefined) => (count === undefined ? '–' : count);
-  const nothing = moves.players === 0 && moves.divisions === 0;
+  // Unknown counts (players loading, failed or settling): the button is off, without the "nothing to move" hint.
+  const unknown = stats === undefined;
+  const nothing = !unknown && moves.players === 0 && moves.divisions === 0;
   return (
     <section className="admin-stat-grid admin-phase-stats" aria-label={t('phase.stats.label')} data-testid="phase-stats">
       <StatCard label={t('phase.stats.registered')} value={value(stats?.registered)} meta={t('phase.stats.registeredMeta')} icon={<Users aria-hidden="true" />} />
@@ -39,7 +41,7 @@ export function PhaseStatsBlock({
           type="button"
           className="admin-secondary-button admin-next-phase"
           onClick={onNextPhase}
-          disabled={busy || nothing}
+          disabled={busy || unknown || nothing}
           aria-describedby={nothing ? `${buttonId}-hint` : undefined}
         >
           <Layers aria-hidden="true" />

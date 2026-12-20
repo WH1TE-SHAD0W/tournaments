@@ -453,7 +453,8 @@ export function DivisionsScreen() {
     <div className="admin-screen-content admin-divisions">
       {divisionsLoaded && (
         <PhaseStatsBlock
-          stats={membersLoaded && !anySettling ? stats : undefined}
+          // The counts and the button wait until the players are loaded, current and settled (a move needs real counts).
+          stats={membersLoaded && !membershipQuery.isError && !anySettling ? stats : undefined}
           moves={moves}
           buttonId={NEXT_PHASE_ID}
           busy={busy}
