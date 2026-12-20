@@ -73,11 +73,14 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
   3. A club player (ADM-018) is listed in the standings at their place with the mark "mimo postupu"
      and is never marked as going through; the mark itself and the word "klub" are not shown.
+  4. The cut line is drawn under the last eligible qualifier, not under a fixed row, so a skipped
+     club player sits above or below it by their rank (ADM-019 item 6).
 - **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
 - **Default:** the server decides who qualifies (RUL-009, for a rule per group or a total for the division) and the tab only draws it. Players who go through are green with the mark "POSTUPUJE" and a green line after the last of them; players tied for the last spot are orange, the line goes below the whole tied block, and tapping their mark opens a popup saying the organisers decide. While group matches remain the line follows the current table and is marked "PRIEBEŽNE".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-17: hidden-until-locked default settled by default.
   2026-12-18: owner's answer (#895): the server marks the qualifiers; green for going through, orange for a tie for the last spot with a popup, the line below a tied block.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added. Status back to accepted until #1323's build.
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 6).
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
@@ -92,7 +95,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: settled by default (#1053): the sheet layout, the podium derived from the final and third-place results, and the third place at the bottom (the defaults in the Default line above).
 
 ### DSH-006 Player view
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the Player view tab on the public site by #351 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`); item 3, the register link in the Hráč tab, by #1238 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`)
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
@@ -102,12 +105,16 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      public site shows a clear "Registrovať sa" button that opens the registration form (`/t/<id>/register`).
      Default: while the window is closed it shows the small quiet text "Registrácia uzavretá" instead; with a
      personal link it shows the player's summary as before, with neither.
+  4. A club player's own player card (ADM-018) shows the note "Hráš mimo postupu"; the note is on
+     that card only, other public pages and the TV show only the standings mark "mimo postupu"
+     (DSH-004 item 3) (ADM-019 item 5).
 - **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
   2026-12-17: settled by default (#331): the defaults in the Default line above.
   2026-12-19: owner's decision (#1226): item 3 added (a register link in the Hráč tab while registration is open);
   its closed text settled by default, 2026-12-19.
   2026-12-19: item 3 delivered by #1238.
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 5). Status back to accepted until #1326's build.
 
 ### DSH-007 TV mode
 - **Status:** implemented

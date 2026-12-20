@@ -136,10 +136,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      18 (ADM-018) is taken by the adult division their age would fit if it were 18, never by the 0–18
      division (item 7 of DIV-001).
   4. One division can be in the playoffs while another is still in the pool.
+  5. The start confirmation warns when club players (ADM-018) would be more than a quarter of a
+     group's players, from the planned group sizes and the players already placed; it is a warning only, the admin may start anyway or regroup by
+     hand (ADM-019 item 3).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 3 changed: starting no longer closes registration, and
   the start takes the division's fitting players of its phase, with the real count in the confirmation.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 takes a club player under 18 into an adult division (ADM-018).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 3).
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
