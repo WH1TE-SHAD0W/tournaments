@@ -9,6 +9,7 @@ import type { PublicTable } from './tv-api';
 import { PlayerMarks } from '../dashboard/PlayerMarks';
 import { marksOf } from '../dashboard/player-marks';
 import { useStageText } from './stage-text';
+import { tvSetColumns, type Side, type TvSetColumn } from './scoreboard';
 
 /** How many of the table's next games the card lists ("the next few games", DSH-007 item 2; the prototype shows 3). */
 export const TV_NEXT_GAMES = 3;
@@ -76,7 +77,7 @@ function TvTimeout({ leftMs }: { leftMs: number }) {
  * The timeout view (SCO-009 item 1, DSH-007 item 2, #1086): while a player's timeout runs, the card's body shows who
  * took it, the countdown in large type and the score, as the referee's phone does full screen. Composed (ADR 0015) from
  * the card's own parts: the "ODDYCHOVÝ ČAS" countdown row (`tv-duration`, the TimerReset icon), the name in the
- * player-name type, the two player rows with their points and the sets row's total.
+ * player-name type, and the two scoreboard rows (#1308).
  */
 function TvTimeoutView({ leftMs, name }: { leftMs: number; name: string }) {
   const { t } = useTranslation('tv');
@@ -93,8 +94,6 @@ function TvTimeoutView({ leftMs, name }: { leftMs: number; name: string }) {
   );
 }
 
-type CurrentMatch = NonNullable<PublicTable['current']>;
-
 /** ms from an ISO stamp to `to`, or null when the stamp is missing or unreadable. */
 function sinceStamp(stamp: string | null, to: number): number | null {
   if (!stamp) return null;
@@ -102,71 +101,107 @@ function sinceStamp(stamp: string | null, to: number): number | null {
   return Number.isNaN(start) ? null : to - start;
 }
 
+type Marks = ReturnType<typeof marksOf>;
+
+/** The grid columns of the scoreboard: the name, the serve dot, `SETY`, then one per set, the set in play wider. */
+function scoreTemplate(columns: TvSetColumn[]): string {
+  return ['minmax(0, 1fr)', 'var(--tv-dot)', 'var(--tv-col)', ...columns.map((c) => (c.inPlay ? 'var(--tv-col-live)' : 'var(--tv-col)'))].join(' ');
+}
+
 /**
- * The finished sets (DSH-007 item 2, #409), the prototype's set chips (`tv-set-history > b`, "11–7") in set order, each
- * with its duration from the server's stamps (SCO-014): its end minus its start. A set whose row has no start stamp
- * shows the score with a dash for the time.
+ * DSH-007 item 2 (#1308): the scoreboard's head, the small "SETY" caption over the sets won and each set's number over
+ * its column, the set in play's highlighted like its points. Composed from the card's former "SETY / BODY" captions.
  */
-function TvFinishedSets({ games }: { games: CurrentMatch['games'] }) {
+function TvScoreHead({ columns }: { columns: TvSetColumn[] }) {
   const { t } = useTranslation('tv');
   return (
-    <>
-      {games.map((game) => {
-        const took = sinceStamp(game.startedAt, Date.parse(game.endedAt));
-        const duration = took === null || Number.isNaN(took) ? t('table.duration.unknown') : formatElapsed(took);
-        const points = t('table.setScore', { a: game.pointsA, b: game.pointsB });
+    <div className="tv-score-head" aria-hidden="true" style={{ gridTemplateColumns: scoreTemplate(columns) }}>
+      <span />
+      <span />
+      <span>{t('table.sets')}</span>
+      {columns.map((c) => (
+        <span key={c.index} className={c.inPlay ? 'tv-head-live' : undefined}>
+          {t('table.setColumn', { index: c.index })}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * DSH-007 item 2 (#1308): one player's row of the tennis-style scoreboard: the full name with their marks, the serve dot
+ * while they serve, the sets won (accent), then their points in each set. A finished set's winner is in the accent; the
+ * set in play is the last column, bigger and highlighted. Screen readers get the row as one line ("Sety 1, 1. set 11,
+ * 2. set 0, 3. set 7, podáva"); the drawn figures are hidden from them.
+ */
+function TvScoreRow({
+  side,
+  name,
+  marks,
+  showTimeout,
+  sets,
+  columns,
+  serving,
+}: {
+  side: Side;
+  name: string | null;
+  marks: Marks;
+  showTimeout: boolean;
+  sets: number;
+  columns: TvSetColumn[];
+  serving: boolean;
+}) {
+  const { t } = useTranslation('tv');
+  const at = side === 'A' ? 0 : 1;
+  const missing = t('table.row.missing');
+  const parts = [
+    t('table.row.sets', { sets }),
+    ...columns.map((c) => t('table.row.set', { index: c.index, points: c.points[at] ?? missing })),
+    ...(serving ? [t('table.row.serving')] : []),
+  ];
+  return (
+    <div className="tv-player-row tv-score-row" data-side={side} style={{ gridTemplateColumns: scoreTemplate(columns) }}>
+      <span className="tv-player-name">
+        {name ?? t('table.unknownPlayer')}
+        <PlayerMarks marks={marks} showTimeout={showTimeout} />
+      </span>
+      <span className="tv-serve-cell" aria-hidden="true">
+        {serving && <i className="tv-serve-dot" />}
+      </span>
+      <strong className="tv-row-sets" aria-hidden="true">
+        {sets}
+      </strong>
+      {columns.map((c) => {
+        const value = c.points[at];
+        const cls = ['tv-row-set', c.inPlay ? 'tv-row-points tv-row-set-live' : '', c.winner === side ? 'tv-row-set-won' : '']
+          .filter(Boolean)
+          .join(' ');
         return (
-          <b
-            key={game.index}
-            className="tv-set-chip"
-            data-set-index={game.index}
-            aria-label={t('table.setLabel', { index: game.index, points, duration })}
-          >
-            {points}
-            <small className="tv-set-chip-time">{duration}</small>
-          </b>
+          <strong key={c.index} className={cls} data-set-index={c.index} aria-hidden="true">
+            {value ?? missing}
+          </strong>
         );
       })}
-    </>
-  );
-}
-
-/**
- * DSH-007 item 2 (#1250): the scoreboard on each player's row, the sets won (accent) beside the points of the set in
- * play, under the small "SETY" / "BODY" captions of `TvScoreHead`.
- */
-function TvRowScore({ sets, points }: { sets: number; points: number }) {
-  const { t } = useTranslation('tv');
-  return (
-    <span className="tv-row-score" aria-label={t('table.scoreLabel', { sets, points })}>
-      <strong className="tv-row-sets">{sets}</strong>
-      <strong className="tv-row-points">{points}</strong>
-    </span>
-  );
-}
-
-function TvScoreHead() {
-  const { t } = useTranslation('tv');
-  return (
-    <div className="tv-score-head" aria-hidden="true">
-      <span>{t('table.sets')}</span>
-      <span>{t('table.points')}</span>
+      <span className="sr-only tv-row-label">{parts.join(t('table.row.separator'))}</span>
     </div>
   );
 }
 
 /**
  * One table on the TV (DSH-007 item 2), ported from the prototype's `LiveTvMode` card: the label and the match
- * format, both full names with the points of the set in play, the sets won ("SETY … 1 : 0") and the status
- * ("SET PREBIEHA" / "ZÁPAS UKONČENÝ"). The live score of the table's channel wins over the read when it is for the
- * same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
- * service. Under the sets, the prototype's footer with the referee's typed name once the match has started
+ * format, then the score as a tennis-style overlay (#1308): each player's row reads the full name, the serve dot, the
+ * sets won ("SETY") and one points column per set played, the set in play last, bigger and highlighted; a finished
+ * set's winner is in the accent. Once the match is over there is no serve dot and no highlighted column, and the status
+ * reads "ZÁPAS UKONČENÝ" ("SET PREBIEHA" before). The live score of the table's channel wins over the read when it is
+ * for the same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
+ * service. Under the rows, the prototype's footer with the referee's typed name once the match has started
  * ("ROZHODCA: …", "—" when none was typed; #358), led by the match's stage line, its group or playoff round (#1102,
- * the prototype's group and round; the division is left out); a called match and each queued game show theirs too. While a timeout runs, its countdown (#384). The sets row lists each finished set with
- * its duration, and the prototype's "TRVANIE SETU" row runs the set time beside the status, with a "TRVANIE ZÁPASU" row
- * composed from it for the match time (#409): both tick on the TV's server-corrected clock from the server's stamps
- * (SCO-014 item 2), a dash when a stamp is missing, and stop once the match is over. Below, the next games of the
- * table's own queue (#357). Beside each name, that player's cards and, when the tournament's setting is on, the used-timeout
+ * the prototype's group and round; the division is left out); a called match and each queued game show theirs too.
+ * While a timeout runs, its countdown (#384). The prototype's "TRVANIE SETU" row runs the set time beside the status,
+ * with a "TRVANIE ZÁPASU" row composed from it for the match time (#409): both tick on the TV's server-corrected clock
+ * from the server's stamps (SCO-014 item 2), a dash when a stamp is missing, and stop once the match is over. Below,
+ * the next games of the table's own queue (#357). Beside each name, that player's cards and, when the tournament's
+ * setting is on, the used-timeout
  * icon (#1076). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
  * #971).
  */
@@ -232,19 +267,29 @@ export function TvTableCard({
   // the ends change after each set and at 5 points in the deciding set. A read without a side (an older server) keeps
   // player A first.
   const leftIsB = panelOrder(current.startLeft, score.setIndex + 1, { bestOf: current.bestOf, points: score.points })[0] === 'B';
-  const byAB = <T,>(pair: readonly [T, T] | readonly T[]): [T, T] => (leftIsB ? [pair[1]!, pair[0]!] : [pair[0]!, pair[1]!]);
-  const [pointsFirst, pointsSecond] = byAB(score.points);
-  const [setsFirst, setsSecond] = byAB(score.sets);
-  const [nameFirst, nameSecond] = byAB([current.playerA, current.playerB]);
-  // DSH-007 item 2: each player's cards and used timeout, on that player's row.
-  const [marksFirst, marksSecond] = byAB([marksOf(current, 'A'), marksOf(current, 'B')]);
+  const sides: [Side, Side] = leftIsB ? ['B', 'A'] : ['A', 'B'];
   const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
-  const finished = format !== null && Math.max(setsFirst, setsSecond) >= setsNeededToWin(format);
+  const finished = format !== null && Math.max(score.sets[0] ?? 0, score.sets[1] ?? 0) >= setsNeededToWin(format);
   const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
+  // DSH-007 item 2 (#1308): the set columns, the finished sets from the read (none from an older server) and the set in
+  // play last; once over, the sets played only. The serve dot follows the live score's server, gone once over.
+  const columns = tvSetColumns({ games: current.games, sets: score.sets, points: score.points, setIndex: score.setIndex, finished });
+  const serving = finished ? null : (score.server ?? null);
+  // DSH-007 item 2: each player's row, with their cards and used timeout (SCO-015 AC6 sides).
+  const rows = sides.map((side) => (
+    <TvScoreRow
+      key={side}
+      side={side}
+      name={side === 'A' ? current.playerA : current.playerB}
+      marks={marksOf(current, side)}
+      showTimeout={showTimeoutIcon}
+      sets={score.sets[side === 'A' ? 0 : 1] ?? 0}
+      columns={columns}
+      serving={serving === side}
+    />
+  ));
   // The running times (SCO-014 item 2): only while the match runs and the screen has a clock. A live score already in
   // a later set than the read means the read's set stamp is an earlier set's, so it shows a dash until the re-read.
-  // A read without these fields (an older server during a deploy) shows no chips and dashes, as for a missing stamp.
-  const games = (current.games ?? []).map((g) => (leftIsB ? { ...g, pointsA: g.pointsB, pointsB: g.pointsA } : g));
   const running = !finished && now !== undefined;
   const setStamp = score.setIndex === current.setIndex ? (current.setStartedAt ?? null) : null;
   const setElapsed = running ? sinceStamp(setStamp, now) : null;
@@ -269,21 +314,8 @@ export function TvTableCard({
           {pill && <span className="tv-game-pill">{pill}</span>}
         </div>
         <TvTimeoutView leftMs={timeoutLeft} name={who} />
-        <TvScoreHead />
-        <div className="tv-player-row">
-          <span className="tv-player-name">
-            {nameFirst ?? t('table.unknownPlayer')}
-            <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
-          </span>
-          <TvRowScore sets={setsFirst} points={pointsFirst} />
-        </div>
-        <div className="tv-player-row">
-          <span className="tv-player-name">
-            {nameSecond ?? t('table.unknownPlayer')}
-            <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
-          </span>
-          <TvRowScore sets={setsSecond} points={pointsSecond} />
-        </div>
+        <TvScoreHead columns={columns} />
+        {rows}
         {nextGames}
       </article>
     );
@@ -300,26 +332,8 @@ export function TvTableCard({
         <span>{label}</span>
         {pill && <span className="tv-game-pill">{pill}</span>}
       </div>
-      <TvScoreHead />
-      <div className="tv-player-row">
-        <span className="tv-player-name">
-          {nameFirst ?? t('table.unknownPlayer')}
-          <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
-        </span>
-        <TvRowScore sets={setsFirst} points={pointsFirst} />
-      </div>
-      <div className="tv-player-row">
-        <span className="tv-player-name">
-          {nameSecond ?? t('table.unknownPlayer')}
-          <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
-        </span>
-        <TvRowScore sets={setsSecond} points={pointsSecond} />
-      </div>
-      <div className="tv-set-history">
-        <span>{t('table.sets')}</span>
-        <TvFinishedSets games={games} />
-        {games.length === 0 && setsFirst + setsSecond === 0 && <i>{t('table.noFinishedSet')}</i>}
-      </div>
+      <TvScoreHead columns={columns} />
+      {rows}
       <div className="tv-court-footer">
         {stage && <span className="tv-court-stage">{stage}</span>}
         <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>

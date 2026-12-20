@@ -13,8 +13,9 @@ import '@/lib/i18n';
 const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
 
 
-// #409: every finished set's score and duration, the running set time and the match time on the TV card (DSH-007 item 2),
-// from the server's stamps on the TV's server-corrected clock (SCO-014 item 2). Synthetic names (docs/05-slovak.md).
+// #409, #1308: every set's points in its own column of the TV card's scoreboard (DSH-007 item 2), and the running set
+// time and the match time from the server's stamps on the TV's server-corrected clock (SCO-014 item 2). The per-set
+// durations of the former chip strip are gone (#1308). Synthetic names (docs/05-slovak.md).
 
 const tablesGet = vi.fn();
 const standingsGet = vi.fn();
@@ -89,11 +90,16 @@ const score = (over: Partial<LiveScore> = {}): LiveScore => ({
   ...over,
 });
 
-const chips = () =>
-  Array.from(document.querySelectorAll('.tv-set-history .tv-set-chip')).map((chip) => [
-    chip.firstChild?.textContent,
-    chip.querySelector('.tv-set-chip-time')?.textContent,
-  ]);
+/** DSH-007 item 2 (#1308): each row's points per set column, top row first. */
+const columns = () =>
+  Array.from(document.querySelectorAll('.tv-player-row')).map((row) =>
+    Array.from(row.querySelectorAll('.tv-row-set')).map((c) => c.textContent),
+  );
+/** Per row, the set numbers whose points are drawn as won (accent). */
+const won = () =>
+  Array.from(document.querySelectorAll('.tv-player-row')).map((row) =>
+    Array.from(row.querySelectorAll('.tv-row-set.tv-row-set-won')).map((c) => c.getAttribute('data-set-index')),
+  );
 const setTime = () => document.querySelector('.tv-set-time')?.textContent ?? null;
 const matchTime = () => document.querySelector('.tv-match-time')?.textContent ?? null;
 
@@ -112,29 +118,46 @@ afterEach(() => {
   resetTvClock();
 });
 
-describe('DSH-007 AC2: finished sets with their durations on the TV card (#409)', () => {
-  it('DSH-007 AC2: each finished set shows its score and how long it took, in set order, with the sets won', () => {
+describe('DSH-007 AC1–AC3, AC5: one points column per set on the TV card (#1308)', () => {
+  it('DSH-007 AC1: DSH-007 AC2: the finished sets in set order, then the set in play last and highlighted', () => {
     render(<TvTableCard table={inPlay()} live={undefined} now={T0 + 20 * min} />);
-    expect(chips()).toEqual([
-      ['11–7', '08:12'],
-      ['9–11', '09:05'],
+    expect(columns()).toEqual([
+      ['11', '9', '3'],
+      ['7', '11', '2'],
     ]);
-    const first = document.querySelector('[data-set-index="1"]');
-    expect(first?.getAttribute('aria-label')).toBe('1. set 11–7, trvanie 08:12');
+    expect(Array.from(document.querySelectorAll('.tv-row-set-live')).map((c) => c.getAttribute('data-set-index'))).toEqual(['3', '3']);
+    expect(document.querySelector('.tv-head-live')?.textContent).toBe('3');
     expect(setsOf(document)).toBe('1 : 1');
-    expect(screen.queryByText('Zatiaľ bez ukončeného setu')).toBeNull();
   });
 
-  it('DSH-007 AC2: SCO-014 AC1: a set without a start stamp shows its score and a dash for its time', () => {
-    const games = [{ ...twoSets[0]!, startedAt: null }, twoSets[1]!];
-    render(<TvTableCard table={inPlay({ games })} live={undefined} now={T0 + 20 * min} />);
-    expect(chips()).toEqual([
-      ['11–7', '—'],
-      ['9–11', '09:05'],
+  it('DSH-007 AC3: in a finished set the winner’s points are in the accent; the set in play has no winner', () => {
+    render(<TvTableCard table={inPlay()} live={undefined} now={T0 + 20 * min} />);
+    expect(won()).toEqual([['1'], ['2']]);
+  });
+
+  it('DSH-007 AC2: a best of 5 that ends 3–0 shows three columns', () => {
+    const games = [
+      { index: 1, pointsA: 11, pointsB: 4, startedAt: null, endedAt: iso(T0 + 5 * min) },
+      { index: 2, pointsA: 11, pointsB: 6, startedAt: null, endedAt: iso(T0 + 10 * min) },
+    ];
+    render(<TvTableCard table={inPlay({ games, sets: [2, 0], setIndex: 2, points: [10, 3] })} live={score({ sets: [3, 0], points: [11, 3], setIndex: 2 })} now={T0 + 15 * min} />);
+    expect(columns()).toEqual([
+      ['11', '11', '11'],
+      ['4', '6', '3'],
     ]);
+    expect(won()).toEqual([['1', '2', '3'], []]);
   });
 
-  it('DSH-007 AC2: before the first set ends there are no chips and the prototype’s empty line', () => {
+  it('DSH-007 AC5: the set-chip strip and its per-set durations are gone; the footer keeps the set and match times', () => {
+    render(<TvTableCard table={inPlay()} live={undefined} now={T0 + 20 * min} />);
+    expect(document.querySelector('.tv-set-history')).toBeNull();
+    expect(document.body.textContent).not.toContain('08:12');
+    expect(document.body.textContent).not.toContain('09:05');
+    expect(setTime()).toBe('01:30');
+    expect(matchTime()).toBe('20:00');
+  });
+
+  it('DSH-007 AC2: before the first set ends there is one column, the set in play, and the times run', () => {
     render(
       <TvTableCard
         table={inPlay({ games: [], sets: [0, 0], setIndex: 0, setStartedAt: iso(T0), matchStartedAt: iso(T0) })}
@@ -142,8 +165,7 @@ describe('DSH-007 AC2: finished sets with their durations on the TV card (#409)'
         now={T0 + 65_000}
       />,
     );
-    expect(chips()).toEqual([]);
-    expect(screen.getByText('Zatiaľ bez ukončeného setu')).toBeTruthy();
+    expect(columns()).toEqual([['3'], ['2']]);
     expect(setTime()).toBe('01:05');
     expect(matchTime()).toBe('01:05');
   });
@@ -173,7 +195,7 @@ describe('DSH-007 AC2, SCO-014 AC2: the running set and match time from the serv
     expect(setTime()).toBeNull();
     expect(matchTime()).toBeNull();
     expect(screen.getByText('SET PREBIEHA')).toBeTruthy();
-    expect(chips()).toHaveLength(2);
+    expect(columns()[0]).toHaveLength(3);
   });
 
   it('DSH-007 AC2: a live score already in the next set shows a dash for the set until the table is read again', () => {
@@ -182,12 +204,18 @@ describe('DSH-007 AC2, SCO-014 AC2: the running set and match time from the serv
     expect(matchTime()).toBe('30:00');
   });
 
-  it('DSH-007 AC2: a finished match stops both times and keeps its finished sets', () => {
+  it('DSH-007 AC4: a finished match stops both times and keeps only its set columns, none highlighted', () => {
     render(<TvTableCard table={inPlay()} live={score({ sets: [3, 1], points: [11, 4], setIndex: 3 })} now={T0 + 30 * min} />);
     expect(screen.getByText('ZÁPAS UKONČENÝ')).toBeTruthy();
     expect(setTime()).toBeNull();
     expect(matchTime()).toBeNull();
-    expect(chips()).toHaveLength(2);
+    // Set 3 ended after the last read, so it has no points until the table is read again; set 4 is the live score's.
+    expect(columns()).toEqual([
+      ['11', '9', '—', '11'],
+      ['7', '11', '—', '4'],
+    ]);
+    expect(document.querySelector('.tv-row-set-live')).toBeNull();
+    expect(document.querySelector('.tv-serve-dot')).toBeNull();
   });
 
   it('PRV-001: the card shows names, scores and times only, never sex or age', () => {
@@ -221,12 +249,12 @@ describe('DSH-007 AC2, SCO-014 AC2 on the TV screen: injected clock and live upd
     expect(matchTime()).toBe('20:10');
   });
 
-  it('DSH-007 AC2: a finished set read again after the refresh adds its chip and restarts the set time', async () => {
+  it('DSH-007 AC2: a finished set read again after the refresh adds its column and restarts the set time', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let clock = T0 + 20 * min;
     const { queryClient } = renderTab(<TvScreen now={() => clock} />);
     await screen.findByText('Mária Kováčová');
-    await waitFor(() => expect(chips()).toHaveLength(2));
+    await waitFor(() => expect(columns()[0]).toHaveLength(3));
     const third = { index: 3, pointsA: 11, pointsB: 5, startedAt: iso(T0 + 18 * min + 30_000), endedAt: iso(T0 + 25 * min) };
     clock = T0 + 26 * min;
     act(() => {
@@ -241,10 +269,9 @@ describe('DSH-007 AC2, SCO-014 AC2 on the TV screen: injected clock and live upd
       vi.advanceTimersByTime(TV_TICK_MS);
     });
     await waitFor(() =>
-      expect(chips()).toEqual([
-        ['11–7', '08:12'],
-        ['9–11', '09:05'],
-        ['11–5', '06:30'],
+      expect(columns()).toEqual([
+        ['11', '9', '11', '0'],
+        ['7', '11', '5', '0'],
       ]),
     );
     expect(setTime()).toBe('00:30');

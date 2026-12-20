@@ -10,6 +10,8 @@ import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import '@/lib/i18n';
 /** DSH-007 item 2 (#1250): the sets won, read from each player's row, as "a : b". */
 const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
+/** DSH-007 item 2 (#1308): a row's points per set column, in set order. */
+const setCells = (row: Element) => Array.from(row.querySelectorAll('.tv-row-set')).map((c) => c.textContent);
 
 
 const tablesGet = vi.fn();
@@ -147,30 +149,47 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
       ['Mária Kováčová', '7'],
       ['Lucia Szabová', '5'],
     ]);
-    const sets = el.querySelector('.tv-set-history') as HTMLElement;
-    expect(within(sets).getByText('SETY')).toBeTruthy();
+    expect(el.querySelector('.tv-score-head')?.textContent).toContain('SETY');
     expect(setsOf(el)).toBe('1 : 0');
-    expect(within(sets).queryByText('Zatiaľ bez ukončeného setu')).toBeNull();
     expect(within(el).getByText('SET PREBIEHA')).toBeTruthy();
     expect(el.className).toContain('tv-active-session');
   });
 
-  it("DSH-007 AC2 (#1250): each player's row shows their sets won beside their points; the history row has no separate total", () => {
-    const el = card(inPlay());
+  it("DSH-007 AC1 (#1308): each row reads name, serve dot, SETY, the finished sets' points and the set in play last; no BODY column", () => {
+    const games = [{ index: 1, pointsA: 11, pointsB: 0, startedAt: null, endedAt: '2026-12-29T10:08:00.000Z' }];
+    const el = card(inPlay({ games }));
     const rowsEl = Array.from(el.querySelectorAll('.tv-player-row'));
-    expect(rowsEl.map((r) => [r.querySelector('.tv-row-sets')?.textContent, r.querySelector('.tv-row-points')?.textContent])).toEqual([
-      ['1', '7'],
-      ['0', '5'],
+    expect(rowsEl.map((r) => [r.querySelector('.tv-row-sets')?.textContent, ...setCells(r)])).toEqual([
+      ['1', '11', '7'],
+      ['0', '0', '5'],
     ]);
-    expect(rowsEl[0]!.querySelector('.tv-row-score')?.getAttribute('aria-label')).toBe('Sety 1, body 7');
-    expect(el.querySelector('.tv-score-head')?.textContent).toBe('SETYBODY');
-    expect(el.querySelector('.tv-set-history > strong')).toBeNull();
+    expect(rowsEl.map((r) => r.querySelector('.tv-row-set-live')?.textContent)).toEqual(['7', '5']);
+    expect(rowsEl.map((r) => r.querySelectorAll('.tv-row-set')[1]?.className.includes('tv-row-set-live'))).toEqual([true, true]);
+    expect(el.querySelector('.tv-score-head')?.textContent).toBe('SETY12');
+    expect(el.textContent).not.toContain('BODY');
+    expect(rowsEl.map((r) => r.querySelector('.tv-serve-dot') !== null)).toEqual([true, false]);
+    expect(rowsEl.map((r) => r.querySelector('.tv-row-label')?.textContent)).toEqual([
+      'Sety 1, 1. set 11, 2. set 7, podáva',
+      'Sety 0, 1. set 0, 2. set 5',
+    ]);
   });
 
-  it('DSH-007 AC2: before the first set ends the sets row says no set is finished yet', () => {
+  it('DSH-007 AC1 (#1308): the serve dot moves to the live score’s server', () => {
+    const el = card(inPlay(), score({ server: 'B' }));
+    const rowsEl = Array.from(el.querySelectorAll('.tv-player-row'));
+    expect(rowsEl.map((r) => r.querySelector('.tv-serve-dot') !== null)).toEqual([false, true]);
+  });
+
+  it('DSH-007 AC5 (#1308): there is no strip of set chips under the names', () => {
+    const el = card(inPlay());
+    expect(el.querySelector('.tv-set-history')).toBeNull();
+    expect(el.querySelector('.tv-set-chip')).toBeNull();
+  });
+
+  it('DSH-007 AC2 (#1308): before the first set ends there is one column, the set in play', () => {
     const el = card(inPlay({ sets: [0, 0], points: [0, 0], setIndex: 0 }));
-    expect(within(el).getByText('Zatiaľ bez ukončeného setu')).toBeTruthy();
     expect(setsOf(el)).toBe('0 : 0');
+    expect(Array.from(el.querySelectorAll('.tv-player-row')).map((r) => setCells(r))).toEqual([['0'], ['0']]);
     expect(rows(el)).toEqual([
       ['Mária Kováčová', '0'],
       ['Lucia Szabová', '0'],
@@ -197,6 +216,10 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
     expect(within(el).queryByText('SET PREBIEHA')).toBeNull();
     expect(el.className).not.toContain('tv-active-session');
     expect(el.getAttribute('data-state')).toBe('finished');
+    // DSH-007 AC4 (#1308): no serve dot and no highlighted set once the match is over.
+    expect(el.querySelector('.tv-serve-dot')).toBeNull();
+    expect(el.querySelector('.tv-row-set-live')).toBeNull();
+    expect(el.querySelector('.tv-head-live')).toBeNull();
   });
 
   it('DSH-007 AC2: the sets to win follow the match format', () => {
@@ -252,9 +275,9 @@ describe('DSH-007 AC2: SCO-003 AC3: the referee name once the match has started 
   it('DSH-007 AC2: SCO-003 AC3: a started match shows the referee’s typed name under the sets', () => {
     const el = card(inPlay({ refereeName: 'Katarína Molnárová' }));
     expect(footer(el)).toBe('ROZHODCA: Katarína Molnárová');
-    // The prototype's order: sets, then the referee line, then the status.
-    const sets = el.querySelector('.tv-set-history') as HTMLElement;
-    expect(sets.nextElementSibling?.className).toBe('tv-court-footer');
+    // The prototype's order: the score rows, then the referee line, then the status.
+    const lastRow = Array.from(el.querySelectorAll('.tv-player-row')).at(-1) as HTMLElement;
+    expect(lastRow.nextElementSibling?.className).toBe('tv-court-footer');
   });
 
   it('DSH-007 AC2: a finished match keeps the referee name', () => {
