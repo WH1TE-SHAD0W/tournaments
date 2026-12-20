@@ -335,3 +335,43 @@ test('DIV-001 AC4: a drag that passes the other half of a sex split ends on rele
   await expect(page.getByTestId('age-timeline-edge-deti-m-left')).toHaveAttribute('aria-valuenow', '3');
   expect(data.sent).toHaveLength(1);
 });
+
+// #1304's safety net: a handle that loses its capture before the release ends the drag, saving the last preview once.
+test('DIV-001 AC4: a lost pointer capture ends the drag, saving a moved edge once and a tap not at all', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const track = page.getByTestId('age-timeline-track');
+  await track.scrollIntoViewIfNeeded();
+  const box = (await track.boundingBox())!;
+  const edge = page.getByTestId('age-timeline-edge-zeny-left');
+  const loseCapture = () => edge.evaluate((node) => node.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 })));
+
+  // A tap: the capture is lost before any move, so nothing is saved.
+  let handle = (await edge.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 4);
+  await page.mouse.down();
+  await loseCapture();
+  await page.mouse.up();
+  await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
+  expect(data.sent).toEqual([]);
+
+  // A moved edge: the capture is lost mid-drag, the drag ends and the last preview is saved; the release adds nothing.
+  handle = (await edge.boundingBox())!;
+  const grabY = handle.y + handle.height / 4;
+  await page.mouse.move(handle.x + handle.width / 2, grabY);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (21 / 101) * box.width, grabY, { steps: 5 });
+  await expect(page.getByTestId('age-timeline-readout')).toHaveText('Vek: 21');
+  await loseCapture();
+  await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
+  await page.mouse.up();
+  // Linked mode: the seam at 18 is shared with Deti and Muži 18–35, and each of the three is saved once.
+  const seam = [
+    { method: 'PATCH', path: '/divisions/deti', body: { maxAge: 20 } },
+    { method: 'PATCH', path: '/divisions/m18', body: { minAge: 21 } },
+    { method: 'PATCH', path: '/divisions/zeny', body: { minAge: 21 } },
+  ];
+  await expect.poll(() => changes(data).sort((a, b) => a.path.localeCompare(b.path))).toEqual(seam);
+  await expect(edge).toHaveAttribute('aria-valuenow', '21');
+  expect(data.sent).toHaveLength(3);
+});
