@@ -188,8 +188,8 @@ The remaining application modules (`SCO` beyond the items listed, `LIV` beyond t
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
-  - `FAC-008`: The whole factory is described in one place (`factory/scripts/check-factory-docs.mjs`, `.github/workflows/factory.yml`).
-  - `FAC-014`: The factory files describe this repository (`factory/scripts/check-factory-drift.mjs`, `.github/workflows/factory.yml`).
+  - `FAC-008`: The whole factory is described in one place (`factory/scripts/check-factory-docs.mjs`, the `factory` job of `.github/workflows/pipeline.yml`).
+  - `FAC-014`: The factory files describe this repository (`factory/scripts/check-factory-drift.mjs`, the `factory` job of `.github/workflows/pipeline.yml`).
   - `FAC-015`: CI keeps the roadmap's status view current: `factory/scripts/refresh-roadmap.mjs` generates it from the issues and the specs' **Open:** lines (issues closed as not planned or duplicate are listed apart and left out of the counts), and `.github/workflows/roadmap-refresh.yml` commits it straight to `main` after any issue change or a push that changes the specs or the roadmap, refusing any change outside its markers (ADR 0014; #1196, #1198).
 - **Partially delivered (remaining items await their issues):**
   - `FAC-003` (item 2): PR template requires test-to-requirement mapping (`.github/pull_request_template.md`).
