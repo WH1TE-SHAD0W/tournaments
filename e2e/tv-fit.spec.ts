@@ -10,7 +10,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 // (1920x1080, WebKit). Nothing is faked: the spec starts the real server against a fresh, migrated Postgres database of
 // its own (`createTestDatabase`, PLT-009) and a Vite dev server whose /api and /ws proxy points at that server (factory
 // lesson #733). Two divisions are seeded, 12 tables: a men's division of 44 in 11 groups of 4 (best of 5), which gives
-// 22 qualifiers and a large bracket, and a women's division of 4 in one group (best of 7). The admin starts and locks
+// 22 qualifiers and a large bracket, and a women's division of 6 in one group (best of 7). The admin starts and locks
 // both, a referee starts a match on all 12 tables and leaves each in its deciding set, the screen is checked, then every
 // group match is played through the referee API and both brackets are confirmed. The rotation is stepped with
 // Playwright's clock. Names are synthetic (docs/05-slovak.md); the PIN, the admin password and the signing secrets are
@@ -29,7 +29,8 @@ const FIRST = ['Jozef', 'Peter', 'Martin', 'Ján', 'Tomáš', 'Dušan', 'Lukáš
 const LAST = ['Hruška', 'Novák', 'Tomčík', 'Vlček', 'Horváth', 'Varga', 'Kováč'];
 /** Strongest first: the earlier name wins every match it plays. */
 const MEN_NAMES = FIRST.flatMap((f) => LAST.map((l) => `${f} ${l}`)).slice(0, 44);
-const WOMEN_NAMES = ['Mária Kováčová', 'Lucia Sokolová', 'Zuzana Bieliková', 'Katarína Mlynárová'];
+// Six, in one group of 6: a division of one group under 6 players has no bracket since #1321 (DIV-005 item 4).
+const WOMEN_NAMES = ['Mária Kováčová', 'Lucia Sokolová', 'Zuzana Bieliková', 'Katarína Mlynárová', 'Eva Hudáková', 'Zuzana Kráľová'];
 const NAMES = [...MEN_NAMES, ...WOMEN_NAMES];
 /** The part of Vite's API this spec uses (Vite is a dependency of apps/web, not of e2e/). */
 interface ViteModule {
@@ -138,7 +139,7 @@ function seedRows() {
     },
     divisions: [
       { id: MEN, tournamentId: 'current', name: 'Muži 18–35', sexRule: 'male', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
-      { id: WOMEN, tournamentId: 'current', name: 'Ženy', sexRule: 'female', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
+      { id: WOMEN, tournamentId: 'current', name: 'Ženy', sexRule: 'female', groupSize: 6, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
     ],
     players: [...MEN_NAMES.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
     tables: TABLES.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),
@@ -356,7 +357,12 @@ async function playAllGroups(request: APIRequestContext, stack: Stack): Promise<
     }
     if (picks.length === 0) return played;
     for (const pick of picks) {
-      const m = await start(request, stack, pick);
+      // A match finished on one table can move the other queues (RUL-013): read the pick again, and leave it to the
+      // next round when it is no longer waiting.
+      const now = await matchList(request, stack);
+      const fresh = [...now.tables.flatMap((table) => table.matches), ...now.rest].find((m) => m.id === pick.id);
+      if (!fresh || (fresh.status !== 'called' && fresh.status !== 'scheduled')) continue;
+      const m = await start(request, stack, fresh);
       for (let set = 0; set < Math.ceil(m.bestOf / 2); set += 1) {
         await tap(request, stack, m, m.winner, 11);
         await confirmSet(request, stack, m);
@@ -435,8 +441,11 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
       .filter((m): m is ListMatch => Boolean(m));
     expect(heads, 'a match dealt to every table').toHaveLength(12);
     const scoring: Scoring[] = [];
-    for (const head of heads) {
-      const m = await start(request, s, head);
+    for (const first of heads) {
+      // Each start can move the other queues (RUL-013) and so their versions: read the match again just before it.
+      const now = await matchList(request, s);
+      const fresh = [...now.tables.flatMap((table) => table.matches), ...now.rest].find((m) => m.id === first.id) ?? first;
+      const m = await start(request, s, fresh);
       await playToDecider(request, s, m);
       scoring.push(m);
     }
@@ -464,7 +473,8 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
 
     // Every group match is played and both brackets are confirmed.
     for (const m of scoring) await finishDecider(request, s, m);
-    expect(await playAllGroups(request, s)).toBe(66 + 6 - 12);
+    // 11 groups of 4 (66 matches) and one group of 6 (15), less the 12 already finished.
+    expect(await playAllGroups(request, s)).toBe(66 + 15 - 12);
     for (const division of [MEN, WOMEN]) {
       const playoffs = `/api/admin/playoffs/${division}`;
       const get = async () => (await (await request.get(`${s.web}${playoffs}/bracket-preview`)).json()) as { canConfirm: boolean; blocker: string | null; version: string | null; defaultMode: string };
