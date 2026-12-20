@@ -18,7 +18,12 @@ const box = async (locator: Locator) => {
 const font = (locator: Locator) =>
   locator.evaluate((el) => {
     const style = getComputedStyle(el);
-    return { family: style.fontFamily, size: style.fontSize, weight: style.fontWeight, color: style.color };
+    return {
+      family: style.fontFamily,
+      size: style.fontSize,
+      weight: style.fontWeight,
+      color: style.color,
+    };
   });
 
 test.describe('registration settings layout', () => {
@@ -34,7 +39,9 @@ test.describe('registration settings layout', () => {
     await stack?.stop();
   });
 
-  test('REG-005 AC1, AC2, REG-002 AC1: narrow cap with its hint beside it, left checkboxes of one size, the row-label font', async ({ page }, testInfo) => {
+  test('#1329 (layout of REG-005 and REG-002 controls): narrow cap with its hint beside it, left checkboxes of one size, the row-label font', async ({
+    page,
+  }, testInfo) => {
     const phone = testInfo.project.name === 'phone-webkit';
     await signInAdminPage(page, stack.fixture.web);
     await page.goto(`${stack.fixture.web}${SETUP}`);
@@ -55,7 +62,12 @@ test.describe('registration settings layout', () => {
     }
 
     // Items 2 to 4: every checkbox the same size, on the left of its label, the label on the same line.
-    const names = ['Čakacia listina, keď je limit naplnený', 'Schvaľovať nových hráčov', 'Telefónne číslo', 'E-mail'];
+    const names = [
+      'Čakacia listina, keď je limit naplnený',
+      'Schvaľovať nových hráčov',
+      'Telefónne číslo',
+      'E-mail',
+    ];
     const boxes = panel.locator('input[type="checkbox"]');
     await expect(boxes).toHaveCount(names.length);
     const first = await box(boxes.first());
@@ -65,7 +77,9 @@ test.describe('registration settings layout', () => {
       expect(checkboxBox.width).toBeCloseTo(first.width, 0);
       expect(checkboxBox.height).toBeCloseTo(first.height, 0);
       expect(checkboxBox.x).toBeCloseTo(first.x, 0);
-      const label = panel.locator('.admin-setup-reg-check .admin-setup-reg-label', { hasText: name });
+      const label = panel.locator('.admin-setup-reg-check .admin-setup-reg-label', {
+        hasText: name,
+      });
       const labelBox = await box(label);
       expect(labelBox.x).toBeGreaterThanOrEqual(checkboxBox.x + checkboxBox.width);
       const middle = labelBox.y + Math.min(labelBox.height, 20) / 2;
@@ -78,16 +92,25 @@ test.describe('registration settings layout', () => {
     expect(waitlistHint.y).toBeGreaterThanOrEqual(waitlistLabel.y + waitlistLabel.height - 1);
 
     // Item 5: the control labels use the match format table's row-label font; the hints keep theirs.
-    const rowLabel = await font(page.locator('.admin-best-of-table tbody th').first());
+    const rowLabel = await font(
+      page
+        .locator(
+          'section.admin-setup-formats[aria-label="Počet setov v zápasoch"] .admin-best-of-table tbody th',
+        )
+        .first(),
+    );
     const labels = panel.locator('.admin-setup-reg-label');
     await expect(labels).toHaveCount(6);
-    for (let index = 0; index < 6; index += 1) expect(await font(labels.nth(index))).toEqual(rowLabel);
+    for (let index = 0; index < 6; index += 1)
+      expect(await font(labels.nth(index))).toEqual(rowLabel);
     const hintFont = await font(capHint);
     expect(hintFont.size).toBe('13px');
     expect(hintFont.weight).toBe('500');
 
     // Nothing in the panel overflows it, and the page has no sideways scroll.
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
   });
 });

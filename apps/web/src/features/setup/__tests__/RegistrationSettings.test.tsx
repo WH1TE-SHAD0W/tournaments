@@ -261,7 +261,7 @@ describe('#1329: the registration settings panel layout', () => {
     vi.restoreAllMocks();
   });
 
-  it('REG-005 AC1: the cap hint sits in the same row as the narrow cap input, right after it', async () => {
+  it('#1329 (layout of REG-005 AC1): the cap hint sits in the same row as the narrow cap input, right after it', async () => {
     fakeServer(storedNow());
     renderPanel();
     await waitFor(() => expect(cap()).toBeTruthy());
@@ -272,7 +272,7 @@ describe('#1329: the registration settings panel layout', () => {
     expect(row.previousElementSibling).toHaveTextContent(/^Limit počtu hráčov$/);
   });
 
-  it('REG-005 AC1, AC2, REG-002 AC1: every checkbox comes first in its row, its label beside it in the row-label font class', async () => {
+  it('#1329 (layout of REG-005 and REG-002 controls): every checkbox comes first in its row, its label beside it in the row-label font class', async () => {
     fakeServer(storedNow());
     renderPanel();
     await waitFor(() => expect(cap()).toBeTruthy());
