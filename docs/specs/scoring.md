@@ -103,8 +103,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-18: implemented; the admin takeover from the board (#382, #403).
 
 ### SCO-005 Scoring by tapping a player's panel
-- **Status:** accepted
-- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`); items 5 to 7 by #1076 (the control row per player card, the serve ball in the panel, the large Undo with retirement and the issue flag under it: `ScoringScreen.tsx`, `ControlSheet.tsx`, `referee-scoring.css`)
+- **Status:** implemented
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`); items 5 to 7 by #1076 (the control row per player card, the serve ball in the panel, the large Undo with retirement and the issue flag under it: `ScoringScreen.tsx`, `ControlSheet.tsx`, `referee-scoring.css`); item 5's sizing and item 2's removed set strip by #1314 (`.ref-points-fit` in `ScoringScreen.tsx` and `referee-scoring.css`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
@@ -141,6 +141,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   the sizing rule (the points fill the card's free height, scaled to fit its width; the sets figure
   and the SETY/BODY captions a step larger); item 2 notes the sets won stay on each card and the set
   strip above the cards is removed, its height going to the cards.
+  2026-12-20: implemented by #1314.
 
 ### SCO-006 The app asks to finish a set
 - **Status:** implemented

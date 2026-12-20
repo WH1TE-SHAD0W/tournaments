@@ -19,7 +19,8 @@ to hand to the referees.
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
 3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who
    serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set, and at 5 points in the deciding set.
-4. **Tap the panel of the player who won the point.** The filled ball on a panel shows who serves (**PODÁVA**). The
+4. **Tap the panel of the player who won the point.** Each panel shows the name, the sets won (**SETY**) and the
+   points as a number that fills the panel. The filled ball on a panel shows who serves (**PODÁVA**). The
    big **Späť** takes back the last point; **Zaznamenať odstúpenie** and **Nahlásiť problém** sit side by side under it.
    In the deciding set, when a player first reaches 5 points, **Výmena strán** opens: the players change ends and the
    panels have already swapped. Tap **Rozumiem** to go on (the panels take no point until then); its **Späť** takes the
