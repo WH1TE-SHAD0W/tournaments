@@ -125,3 +125,29 @@ describe('DIV-001 AC11 (#1317): a bar opened by a tap closes on a tap elsewhere'
     expect(screen.getByTestId('age-timeline-float-tiny')).not.toHaveAttribute('data-open');
   });
 });
+
+describe('DIV-001 AC11 (#1317): on a touch screen the edge handles cover a narrow block', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('sk');
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('DIV-001 AC11: a tap on a narrow block\'s edge handle that does not move opens its bar and saves nothing', () => {
+    const { edit } = renderTimeline();
+    const handle = screen.getByTestId('age-timeline-edge-tiny-left');
+    fireEvent.pointerDown(handle, { pointerType: 'touch', pointerId: 1, clientX: 100 });
+    fireEvent.pointerUp(handle, { pointerType: 'touch', pointerId: 1, clientX: 100 });
+    expect(screen.getByTestId('age-timeline-float-tiny')).toHaveAttribute('data-open', 'true');
+    expect(edit.onRanges).not.toHaveBeenCalled();
+  });
+
+  it('DIV-001 AC11: the same tap with a mouse opens no bar (the bar shows on hover)', () => {
+    renderTimeline();
+    const handle = screen.getByTestId('age-timeline-edge-tiny-left');
+    fireEvent.pointerDown(handle, { pointerType: 'mouse', pointerId: 1, clientX: 100 });
+    fireEvent.pointerUp(handle, { pointerType: 'mouse', pointerId: 1, clientX: 100 });
+    expect(screen.getByTestId('age-timeline-float-tiny')).not.toHaveAttribute('data-open');
+  });
+});

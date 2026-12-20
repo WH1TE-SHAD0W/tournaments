@@ -72,8 +72,9 @@ test.describe('DIV-012 and DIV-001 item 11: phases, the stats block and the narr
     await block.scrollIntoViewIfNeeded();
     await expect(bar).toBeHidden();
     const main = block.locator('.age-timeline-block-main');
-    if (testInfo.project.name.startsWith('phone')) await main.tap();
-    else await main.hover();
+    // On a touch screen the block is covered by its 44 px edge handles: a tap on it (a handle that does not move) opens the bar.
+    if (testInfo.project.name.startsWith('phone')) await block.tap();
+    else await block.hover();
     await expect(bar).toBeVisible();
     // Under 5.2 % the bar carries the name and the count as well as both splits.
     await expect(bar).toContainText('Kadeti');

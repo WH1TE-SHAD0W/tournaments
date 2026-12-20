@@ -171,6 +171,9 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
     const moved = drag.moved || Math.abs(event.clientX - drag.startX) >= DRAG_THRESHOLD;
     if (!moved) {
       setDrag(null);
+      // DIV-001 item 11: on a touch screen a narrow block is covered by its two 44 px edge handles, so a tap on a
+      // handle that does not move opens the block's floating bar, as a tap on the block does.
+      if (event.pointerType !== 'mouse' && blocks.some((block) => block.division.id === drag.id && block.widthPct < SPLITS_INSIDE_PCT)) setBarFor(drag.id);
       return;
     }
     const move = edgeMove(edit?.mode ?? 'linked', saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
