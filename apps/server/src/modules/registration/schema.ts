@@ -22,6 +22,9 @@ export const players = pgTable('players', {
   isDuplicate: boolean('is_duplicate').notNull().default(false),
   // DIV-012 item 1 (#1317, owner's decision 2026-12-20): the player's phase ("Fáza"), 1, 2, …; no separate table.
   phase: integer('phase').notNull().default(1),
+  // ADM-018 (#1323): a club player, marked by the admin only; ranked in the group but never advances. Admin-only:
+  // public routes expose only the derived "mimo postupu" (ineligible) mark (PRV-001 item 5).
+  clubPlayer: boolean('club_player').notNull().default(false),
   finalPlacing: integer('final_placing'), // nullable: 1 to 4 once the division is final (BRK-004)
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

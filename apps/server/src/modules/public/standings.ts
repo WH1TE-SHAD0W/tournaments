@@ -55,7 +55,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   const groupIds = groupRows.map((g) => g.id);
 
   const memberRows = groupIds.length === 0 ? [] : await db
-    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status })
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status, clubPlayer: players.clubPlayer })
     .from(groupMemberships)
     .innerJoin(players, eq(groupMemberships.playerId, players.id))
     .where(inArray(groupMemberships.groupId, groupIds));
@@ -101,10 +101,10 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   const gamesByMatch = groupGames(gameRows);
 
   const groupDivision = new Map(groupRows.map((g) => [g.id, g.divisionId]));
-  const membersByGroup = new Map<string, Array<{ playerId: string; name: string }>>();
+  const membersByGroup = new Map<string, Array<{ playerId: string; name: string; clubPlayer: boolean }>>();
   for (const m of memberRows) {
     const list = membersByGroup.get(m.groupId) ?? [];
-    list.push({ playerId: m.playerId, name: m.name });
+    list.push({ playerId: m.playerId, name: m.name, clubPlayer: m.clubPlayer });
     membersByGroup.set(m.groupId, list);
   }
   const matchesByGroup = new Map<string, typeof matchRows>();
@@ -168,11 +168,13 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
 }
 
 function standingsFor(
-  members: ReadonlyArray<{ playerId: string; name: string }>,
+  members: ReadonlyArray<{ playerId: string; name: string; clubPlayer: boolean }>,
   finished: readonly FinishedMatch[],
   settings: Awaited<ReturnType<typeof getStandingsSettings>>,
 ): Row[] {
   const nameById = new Map(members.map((m) => [m.playerId, m.name]));
+  // DSH-004 item 3, PRV-001 item 5: only the derived "mimo postupu" mark leaves the server, never the club flag itself.
+  const ineligibleIds = new Set(members.filter((m) => m.clubPlayer).map((m) => m.playerId));
   const ids = members.map((m) => m.playerId);
   const table = groupTable(ids, finished, settings.points);
   const rowById = new Map(table.map((r) => [r.playerId, r]));
@@ -229,6 +231,7 @@ function standingsFor(
         setsAgainst: r.setsAgainst,
         pointsFor: r.pointsFor,
         pointsAgainst: r.pointsAgainst,
+        ineligible: ineligibleIds.has(pid),
       });
     }
     i += blockIds.length;

@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, setClubPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
-import { addPlayerSchema, adminPlayersQuerySchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
+import { addPlayerSchema, adminPlayersQuerySchema, clubPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
 import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
@@ -109,6 +109,18 @@ export function createRegistrationRoutes(db: Db) {
           return errorResponse(c, err.status, err.code, err.field);
         }
         // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
+      }
+    })
+    // ADM-018 (#1323): mark or unmark a club player; request id, audited without the name.
+    .put('/:id/club-player', idempotency, validateRequest({ param: playerIdParamSchema, body: clubPlayerSchema }), async (c) => {
+      try {
+        const { clubPlayer } = validBody(c, clubPlayerSchema);
+        const updated = await setClubPlayer(db, c.req.param('id'), clubPlayer, actorOf(c), routeTournamentId(c));
+        if (!updated) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+        return c.json({ player: updated });
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
         throw err;
       }
     })

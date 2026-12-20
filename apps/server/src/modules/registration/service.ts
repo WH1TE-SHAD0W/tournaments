@@ -57,6 +57,7 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
     divisionId: p.divisionId,
     divisionManual: p.divisionManual,
     isDuplicate: p.isDuplicate,
+    clubPlayer: p.clubPlayer,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };
@@ -479,6 +480,41 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
       playerId: updated.id,
     });
 
+    return sanitizePlayerRecord(updated);
+  });
+}
+
+/**
+ * ADM-018 (#1323): marks or unmarks a club player. Allowed while the player's division has not started and, after
+ * the start, until the bracket is confirmed (the qualifiers are computed from then on): a division in stage
+ * `playoffs` or `completed` refuses it (409 `INVALID_STATE`, field `clubPlayer`). The division lock is the one the
+ * bracket confirmation takes, so the two cannot cross. The audit entry holds the flag only, never the name
+ * (ADM-018 Default). Returns null for an unknown player.
+ */
+export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolean, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
+  return await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    const tid = await scopeTournamentId(t, tournamentId);
+    const [peek] = await tx.select({ divisionId: players.divisionId }).from(players).where(playerOf(playerId, tid)).limit(1);
+    if (!peek) return null;
+    await lockDivisions(t, [peek.divisionId]);
+    const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
+    if (!existing) return null;
+    if (existing.divisionId) {
+      const [division] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, existing.divisionId)).limit(1);
+      if (division && (division.stage === 'playoffs' || division.stage === 'completed')) {
+        throw new AppError(409, ERROR_CODES.INVALID_STATE, 'clubPlayer');
+      }
+    }
+    if (existing.clubPlayer === clubPlayer) return sanitizePlayerRecord(existing);
+    const [updated] = await tx.update(players).set({ clubPlayer, updatedAt: new Date() }).where(eq(players.id, playerId)).returning();
+    await auditService.record(t, {
+      who: actorWho,
+      what: 'player.club_player',
+      before: { clubPlayer: existing.clubPlayer },
+      after: { clubPlayer },
+      playerId,
+    });
     return sanitizePlayerRecord(updated);
   });
 }
@@ -958,7 +994,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   const result = await db.execute(sql`
     SELECT id, name, age, sex, phone, email, status, source, division_id as "divisionId", 
            division_manual as "divisionManual", phase,
-           personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", 
+           personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer",
            created_at as "createdAt", updated_at as "updatedAt"
     FROM ${players}
     ${whereClause}
@@ -979,6 +1015,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     phase: Number(row.phase ?? 1),
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
+    clubPlayer: Boolean(row.clubPlayer),
     createdAt: isoTime(row.createdAt),
     updatedAt: isoTime(row.updatedAt),
   }));

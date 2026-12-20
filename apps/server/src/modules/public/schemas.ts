@@ -78,6 +78,8 @@ export const publicStandingRowSchema = z.strictObject({
   setsAgainst: z.number().int(),
   pointsFor: z.number().int(),
   pointsAgainst: z.number().int(),
+  /** DSH-004 item 3 (ADM-018): "mimo postupu", ranked here but never a qualifier. The club flag itself is never public (PRV-001 item 5). */
+  ineligible: z.boolean(),
 });
 
 export const publicGroupSchema = z.strictObject({

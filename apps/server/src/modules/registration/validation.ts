@@ -39,6 +39,11 @@ export const editPlayerSchema = z.object({
   divisionId: z.string().min(1).optional().nullable(),
 });
 
+/** ADM-018 (#1323): mark or unmark a club player. */
+export const clubPlayerSchema = z.strictObject({
+  clubPlayer: z.boolean(),
+});
+
 export const importPreviewSchema = z.object({
   content: z.string().min(1, 'Content is required').max(100_000, 'Content is too large'),
   parentConfirmed: z.boolean().optional(),
