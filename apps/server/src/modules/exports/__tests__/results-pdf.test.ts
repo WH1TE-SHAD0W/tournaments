@@ -19,7 +19,7 @@ describe('ADM-007 item 2: a PDF of the results per division, in Slovak', () => {
       expect(pages[0]!.width).toBeCloseTo(A4.width, 1);
       expect(pages[0]!.height).toBeCloseTo(A4.height, 1);
       const text = pages[0]!.text;
-      for (const label of ['RALLY', 'Výsledky', 'Muži 18–35', 'KONEČNÉ PORADIE', 'Miesto', 'Meno', 'Rally — Slovenský pohár', '29. 12. 2026', 'Športová hala Žilina']) {
+      for (const label of ['CHOPPA', 'Výsledky', 'Muži 18–35', 'KONEČNÉ PORADIE', 'Miesto', 'Meno', 'Rally — Slovenský pohár', '29. 12. 2026', 'Športová hala Žilina']) {
         expect(text).toContain(label);
       }
       // Every placed player, in place order with the Slovak ordinal; nobody unplaced.

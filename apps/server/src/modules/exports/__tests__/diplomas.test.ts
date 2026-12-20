@@ -14,7 +14,7 @@ describe('ADM-008: printable diplomas for a division placed players', () => {
       expect(res.headers.get('cache-control')).toBe('no-store');
       const pages = await pdfPages(await res.arrayBuffer());
       pages.forEach((page, i) => {
-        for (const part of ['RALLY', 'RALLY — SLOVENSKÝ POHÁR', 'DIPLOM', `za ${i + 1}. miesto`, PLACED[i]!, 'v kategórii Muži 18–35', '29. 12. 2026', 'Športová hala Žilina']) {
+        for (const part of ['CHOPPA', 'RALLY — SLOVENSKÝ POHÁR', 'DIPLOM', `za ${i + 1}. miesto`, PLACED[i]!, 'v kategórii Muži 18–35', '29. 12. 2026', 'Športová hala Žilina']) {
           expect(page.text).toContain(part);
         }
       });

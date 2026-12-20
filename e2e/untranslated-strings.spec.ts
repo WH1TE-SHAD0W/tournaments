@@ -42,7 +42,7 @@ const ENGLISH_WORDS = new Set(
  */
 const ALLOWED_WORDS: Record<string, string> = {
   tv: 'the venue screen mode is called "TV" in the Slovak copy (docs/05-slovak.md, DSH-007)',
-  rally: 'the app name "Rally — Slovenský pohár" (PLT-012 item 4)',
+  choppa: 'the app name "Choppa" (PLT-012 item 4)',
   live: 'the "LIVE" badge of a match in play is the v0 copy kept by the port (ADR 0012)',
 };
 
@@ -197,7 +197,7 @@ test('I18N-001 AC1: the English word list catches English and lets Slovak and th
   expect(englishIn(['http://127.0.0.1:4173/t/current/register'])).toEqual([]);
   expect(englishIn(['Register at http://127.0.0.1/t/x/register'])).toHaveLength(1);
   expect(
-    englishIn(['Uložiť', 'Načítava sa…', 'Prihlásiť sa', 'TV', 'Set 1', 'Rally — Slovenský pohár']),
+    englishIn(['Uložiť', 'Načítava sa…', 'Prihlásiť sa', 'TV', 'Set 1', 'Choppa']),
   ).toEqual([]);
   expect(
     rawKeysIn([

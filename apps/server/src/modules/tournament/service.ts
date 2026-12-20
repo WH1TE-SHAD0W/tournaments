@@ -153,7 +153,7 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
     }
     const defaultTournament = {
       id: generateTournamentId(),
-      name: 'Rally — Slovenský pohár',
+      name: 'Choppa',
       date: '2026-12-29',
       venue: 'Bratislava',
       status: 'Draft' as const,

@@ -89,7 +89,7 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
     const tournamentId = generateTournamentId();
     await db.insert(tournaments).values({
       id: tournamentId,
-      name: 'Rally — Slovenský pohár (záťažový test)',
+      name: 'Choppa (záťažový test)',
       date: '2026-12-29',
       venue: 'Bratislava',
       status: 'Running',

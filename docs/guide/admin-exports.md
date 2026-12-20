@@ -35,7 +35,7 @@ The files are also at the addresses below, opened while signed in as an admin.
 
 ## The results (PDF)
 - Address: `/api/admin/export/divisions/<division>/results.pdf`, saved as `vysledky-<division>.pdf`.
-- One A4 portrait page: the RALLY brand, the tournament's name, date (`29. 12. 2026`) and venue, **Výsledky**,
+- One A4 portrait page: the Choppa brand (the logo and **CHOPPA.**), the tournament's name, date (`29. 12. 2026`) and venue, **Výsledky**,
   the division, then **Konečné poradie** with each place (`1.` to `4.`) and name.
 
 ## The diplomas (PDF)

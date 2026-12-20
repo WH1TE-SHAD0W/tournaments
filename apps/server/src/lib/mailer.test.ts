@@ -7,8 +7,10 @@ import {
   EmailDeliveryError,
   buildTransportOptions,
   createMailService,
+  passwordResetEmail,
   sendPasswordResetSlovak,
   sendVerificationEmailSlovak,
+  verificationEmail,
 } from './mailer.js';
 import { loadEnv } from './env.js';
 import { createLogger } from './logger.js';
@@ -343,5 +345,20 @@ describe('Account emails when email is off (ADM-001 AC1, #698)', () => {
     } finally {
       await cleanup();
     }
+  });
+});
+
+describe('PLT-012 item 4: the account e-mails carry the Choppa brand (#1290)', () => {
+  it('PLT-012 AC4: the verification and password reset subjects and sign-off name Choppa, never the old brand', () => {
+    const url = 'https://app.example.test/reset?token=synthetic';
+    for (const mail of [verificationEmail(url), passwordResetEmail(url)]) {
+      expect(mail.subject).toMatch(/ — Choppa$/);
+      expect(mail.text).toContain('Tím Choppa');
+      expect(mail.html).toContain('Tím Choppa');
+      expect(`${mail.subject} ${mail.text} ${mail.html}`).not.toMatch(/Rally|Turnaje/);
+      expect(mail.text).toContain(url);
+    }
+    expect(verificationEmail(url).subject).toBe('Overenie emailovej adresy — Choppa');
+    expect(passwordResetEmail(url).subject).toBe('Obnovenie hesla — Choppa');
   });
 });
