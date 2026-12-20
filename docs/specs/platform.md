@@ -175,7 +175,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-012 Theme
 - **Status:** accepted
-- **Delivered by:** item 4 by #1292 (the logo SVG, icons and web app) and the server PR of #1290 (PDFs, sign-in
+- **Delivered by:** item 4 by #1292 (the logo SVG, icons and web app) and #1294 (PDFs, sign-in
   e-mails, default tournament name); items 1–3 wait for their issue
 - **Acceptance:**
   1. All colours are CSS variables in one file: a dark theme (the default) and a light theme, both
