@@ -40,6 +40,10 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      players in the division's groups, and fills it in when the admin switches to a total that is not already the
      saved rule (15 players in 3 groups of 5 get 8: 3, 3 and 2). It is a suggestion, not a rule: the admin may save any
      other total, with no warning, and the bracket modes (BRK-004, RUL-011) handle it.
+  3. A club player (ADM-018) takes no qualifying place; the cut line is drawn among the eligible
+     players, and the next eligible player in the ranking takes the spot (RUL-009 item 4). If a group
+     has fewer eligible players than spots, the spots stay empty and the bracket is built as BRK-004
+     builds it for missing qualifiers.
   2. The qualifying places are highlighted with a cut line on the public Groups tab, in TV mode and in
      the admin preview.
      Default: players who go through are marked green (`--success`) with a green cut line after the last of them;
@@ -49,6 +53,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
   2026-12-18: Default under item 2: green for those who go through and the cut line, orange for a tie for the last spot, each with a text label or icon. (owner's answer, 2026-12-18 (#413))
   2026-12-18: Default under item 1: a power-of-two total is suggested, not required. (owner's answer, 2026-12-18 (#899))
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added; empty spots stay empty settled by default, 2026-12-20, #1323.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
@@ -62,9 +67,11 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
   3. A random draw is shown with its result and written to the audit log.
+  4. The tie and its decider are among eligible players only; a club player (ADM-018) is never in it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
   owner's change to RUL-010 (#186).
   2026-12-18: Default under item 1: a flashing notice while the tie is open opens its resolution, the choice of decider. (owner's answer, 2026-12-18 (#413))
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added.
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
@@ -148,6 +155,9 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      Default: a bracket without a third-place match (fewer than four qualifiers) places the loser of the
      match before the final 3rd and nobody 4th; with only a final there are places 1 and 2.
   2. The placings feed the CSV export (ADM-007) and the diplomas (ADM-008).
+  3. A club player (ADM-018) never enters a bracket and gets no final placing. In a division that
+     takes its placings from one group with no bracket, the placings go to the eligible players only.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/03-data-and-api.md`.
   2026-12-18: Default under item 1: without a third-place match the loser of the match before the final is 3rd and nobody is 4th. (settled by default, 2026-12-18)
   2026-12-18: owner's choice on PR #909 (Questions item 1), delivered by #936: the divisions stage route (`PATCH /api/admin/divisions/:id/stage`) also refuses `completed` (409 `INVALID_STATE`, field `placings`) until the placings are fixed, through `placingsFixed` in the playoffs service.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added; the one-group case settled by default, 2026-12-20, #1323.

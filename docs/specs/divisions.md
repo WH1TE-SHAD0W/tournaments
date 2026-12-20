@@ -33,6 +33,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      fits more than one division goes to the one with the narrowest age range (tie: the one listed
      first, as DIV-002 item 5). A player who fits no division (an age in a gap) stays where they are.
      The reassignment is one audit entry ("divisions reassigned by age") with the counts and no names.
+     A club player under 18 (ADM-018) is placed as if their age were 18, never in the 0–18 division.
   7. On the divisions screen (timeline blocks and division cards), a division in stage `pool` shows
      the number of active players of its phase (DIV-012) whose age and sex fit its range, wherever
      they are stored (in no division or in another division in stage `pool`); a player who fits two
@@ -42,6 +43,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      division in stage `pool` of the phase count in the division they are in. This is the set of
      players a start takes (DIV-004 item 3). A division with fewer than 3 players by this count is
      flagged so the admin can merge it into another, and the share percentage uses the same count.
+     A club player under 18 (ADM-018) counts as if their age were 18: in the narrowest adult range
+     that fits their sex, never in the 0–18 division; with no such division they count as a player
+     who fits no division. A club player aged 18 or over counts by their age as anyone else.
   8. While an edge is dragged on the timeline, the blocks, the cards' counts, captions and age fields
      follow the dragged ranges (a live preview), and keep them until the save answers.
   9. The division cards are listed by lower age, then by sex rule (any sex, men, women), then by name
@@ -74,6 +78,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   and item 7 is the set a start takes; item 11 (split buttons of a narrow block on hover and focus,
   outside the block). Item 7's handling of manual moves and of stored players who fit nothing, and
   item 11's name and count in the bar, settled by default, 2026-12-20, #1317. Status back to accepted.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): items 6 and 7 count and place a club player under 18 as if aged 18 (ADM-018).
 - **Default:** Item 1: the division of a new tournament is named "Deti" (settled by default, 2026-12-20, #1317). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273). Items 6 and 7: saving a timeline edit (range, sex rule, create, merge, split) does not store active players who are in no division yet; they count in the division they fit (item 7) and are stored in it when it starts (DIV-004 item 3) (settled by default, 2026-12-20, #1295, #1317). Item 7: a player the admin moved by hand, and a stored player who fits no division in stage `pool` of the phase, count in the division they are in, so the card's count is exactly the set its start takes (settled by default, 2026-12-20, #1317). Item 11: a block shows its split buttons inside it when it is at least 8 % of the timeline wide and its name and count when at least 5.2 % wide; below that, they move to the floating bar (settled by default, 2026-12-20, #1317).
 
 ### DIV-002 The app suggests how to split the pool
@@ -127,11 +132,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      phase in no division or in another division in stage `pool` whose age and sex fit it, plus those
      it already holds). The start confirmation shows that real count before the admin confirms.
      Starting a division does not close registration: the window stays as the admin set it
-     (REG-001), and the confirmation does not say that it closes registration.
+     (REG-001), and the confirmation does not say that it closes registration. A club player under
+     18 (ADM-018) is taken by the adult division their age would fit if it were 18, never by the 0–18
+     division (item 7 of DIV-001).
   4. One division can be in the playoffs while another is still in the pool.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 3 changed: starting no longer closes registration, and
   the start takes the division's fitting players of its phase, with the real count in the confirmation.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 takes a club player under 18 into an adult division (ADM-018).
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
