@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TV_TABLES_PER_PAGE, TV_TIMING, tvCycleAt, tvSlideAt, tvTablePages } from '../rotation';
+import { TV_STAGE, TV_STANDINGS, TV_TABLES_PER_PAGE, TV_TIMING, tvCycleAt, tvFitScale, tvGroupHeight, tvSlideAt, tvStandingsPages, tvTablePages } from '../rotation';
 
 const s = 1_000;
 
@@ -61,5 +61,66 @@ describe('DSH-007 AC3: more than 6 tables are split evenly over two pages', () =
     expect(tvTablePages(ids(8)).map((p) => p.length)).toEqual([4, 4]);
     expect(tvTablePages(ids(9)).map((p) => p.length)).toEqual([5, 4]);
     expect(tvTablePages(ids(10))).toEqual([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]);
+  });
+});
+
+describe('DSH-007 AC1 (#1310): every TV page fits the screen', () => {
+  it('DSH-007 AC1: content that fits keeps its size', () => {
+    expect(tvFitScale({ width: 1720, height: 700 }, { width: 1720, height: 650 })).toBe(1);
+  });
+
+  it('DSH-007 AC1: content taller or wider than the room is scaled down by the larger overflow, rounded down', () => {
+    expect(tvFitScale({ width: 1720, height: 700 }, { width: 1720, height: 933 })).toBe(0.75);
+    expect(tvFitScale({ width: 1000, height: 700 }, { width: 3000, height: 700 })).toBe(0.33);
+  });
+
+  it('DSH-007 AC1: an unmeasured room or content keeps the size', () => {
+    expect(tvFitScale({ width: 0, height: 0 }, { width: 1720, height: 900 })).toBe(1);
+    expect(tvFitScale({ width: 1720, height: 700 }, { width: 0, height: 0 })).toBe(1);
+  });
+});
+
+describe('DSH-007 AC4 (#1310): the group standings split into pages of whole groups', () => {
+  const groups = (sizes: number[]) => sizes.map((players, i) => ({ id: `g${i + 1}`, players }));
+  const ids = (pages: Array<Array<{ id: string }>>) => pages.map((p) => p.map((g) => g.id));
+  const players = (g: { players: number }) => g.players;
+
+  it('DSH-007 AC4: groups that fit stay on one page', () => {
+    expect(ids(tvStandingsPages(groups([4, 4, 4, 4, 4, 4]), players))).toEqual([['g1', 'g2', 'g3', 'g4', 'g5', 'g6']]);
+  });
+
+  it('DSH-007 AC4: more groups than fit split into pages of whole rows of the grid, in order, as many as fit', () => {
+    // At 1720×640, three columns; a group of 4 is 246 px, so two rows fit (507 px) and a third does not.
+    const pages = tvStandingsPages(groups([4, 4, 4, 4, 4, 4, 4, 4, 4]), players, TV_STAGE);
+    expect(ids(pages)).toEqual([
+      ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'],
+      ['g7', 'g8', 'g9'],
+    ]);
+    expect(pages.flat()).toHaveLength(9);
+  });
+
+  it('DSH-007 AC4: a row is as tall as its tallest group, and a group is never split', () => {
+    // A group of 10 is 498 px: its row and a row of 4s (498 + 15 + 246 = 759) do not fit 640 together.
+    expect(ids(tvStandingsPages(groups([10, 4, 4, 4, 4, 4]), players, TV_STAGE))).toEqual([
+      ['g1', 'g2', 'g3'],
+      ['g4', 'g5', 'g6'],
+    ]);
+  });
+
+  it('DSH-007 AC4: a row taller than the room gets a page of its own', () => {
+    expect(ids(tvStandingsPages(groups([20, 4]), players, { width: 500, height: 300 }))).toEqual([['g1'], ['g2']]);
+  });
+
+  it('DSH-007 AC4: the columns follow the room’s width; no groups, no pages', () => {
+    expect(ids(tvStandingsPages(groups([4, 4, 4]), players, { width: 980, height: 260 }))).toEqual([['g1', 'g2'], ['g3']]);
+    expect(tvStandingsPages([], players)).toEqual([]);
+    expect(tvGroupHeight(4)).toBe(TV_STANDINGS.cardBase + 4 * TV_STANDINGS.row);
+  });
+
+  it('DSH-007 AC4: one standings page per rotation round, cycling through the pages', () => {
+    const opts = { standings: true, bracket: true };
+    const cycle = TV_TIMING.tablesMs + TV_TIMING.standingsMs + TV_TIMING.bracketMs;
+    const pageAt = (ms: number, pages: number) => tvCycleAt(ms, opts) % pages;
+    expect([0, 1, 2, 3].map((round) => pageAt(round * cycle + 125 * s, 3))).toEqual([0, 1, 2, 0]);
   });
 });

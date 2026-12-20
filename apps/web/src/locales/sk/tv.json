@@ -7,6 +7,10 @@
   "offline": "BEZ SPOJENIA",
   "separator": "·",
   "exit": "Späť na turnaj",
+  "fullscreen": {
+    "enter": "Na celú obrazovku",
+    "leave": "Zrušiť celú obrazovku"
+  },
   "title": {
     "tables": "Práve pri stole",
     "standings": "Tabuľky skupín",

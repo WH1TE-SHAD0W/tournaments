@@ -1,9 +1,15 @@
 # Organisers: the TV screen for the projector
 
-Open `/t/<id>/tv` (`<id>` is the tournament's address, as in its row on `/turnaje`) on the computer connected to the venue's projector or TV, in a plain browser, full screen
-(F11). The screen is made for 1920×1080 and needs no login. It has no buttons or sound: nobody touches it
-during the day (DSH-007 items 1 and 5). Its one link, **Späť na turnaj** at the bottom right, goes back to the
-dashboard's Tables tab (#1000); you can also close the tab or press F11 again.
+Open `/t/<id>/tv` (`<id>` is the tournament's address, as in its row on `/turnaje`) on the computer connected to the venue's projector or TV, in a plain browser,
+and press **Na celú obrazovku** at the bottom right (or F11) for full screen. The button then reads **Zrušiť celú
+obrazovku**; pressing it or Esc leaves full screen, and the label follows either way. A browser that cannot go full
+screen shows no such button (DSH-007 item 1, #1310). The screen is made for 1920×1080 and needs no login. It has no
+other button and no sound: nobody touches it during the day (DSH-007 items 1 and 5). Its link, **Späť na turnaj** at the bottom right, goes back to the
+dashboard's Tables tab (#1000); you can also close the tab.
+
+**Everything fits the screen.** Every page (the tables, the group standings and the brackets) fits 1920×1080 with
+nothing cut off and nothing to scroll. When a page holds more than fits (6 cards with long matches and their queues,
+a large bracket), it is drawn slightly smaller as a whole rather than cut off (DSH-007 item 1).
 
 **What it shows.** The header names the tournament and the venue. Under **Práve pri stole** there is one
 card per table: its label (STÔL 1, STÔL 2, …) and, while a match is in play, the match format (NAJLEPŠÍ Z 5) and
@@ -58,11 +64,13 @@ item 3). At full HD width the cards sit three to a row.
 under the score (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
 name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
 
-**Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's
-table (place, wins, sets, points) for 20 seconds; then, once a division has playoffs, **Pavúk play-off** shows
+**Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows the locked groups'
+tables (place, wins, sets, points) for 20 seconds. When the groups do not fit one screen they are split into pages of
+whole groups, as many as fit; each round of the rotation shows the next page, so over a few rounds every group comes
+up (DSH-007 item 4, #1310); then, once a division has playoffs, **Pavúk play-off** shows
 its bracket for 20 seconds: the same tournament sheet as the **Play-off** tab (rounds as columns, a box per player,
 elbow lines, the match in play marked **NAŽIVO**, the final placings and the third-place match under the final),
-scaled to fill the screen. With brackets in
+scaled to fit the screen without cutting anything off. With brackets in
 several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
 item 4). Before any group is locked and with no bracket, the tables stay on screen all the time.
 

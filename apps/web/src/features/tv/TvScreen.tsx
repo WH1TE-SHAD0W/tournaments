@@ -1,11 +1,11 @@
 import { useTournamentId } from '@/lib/tournament-path';
 import '../dashboard/dashboard.css';
 import './tv.css';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
-import { X } from 'lucide-react';
+import { Maximize, Minimize, X } from 'lucide-react';
 import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { usePublicLive } from '../dashboard/usePublicLive';
@@ -13,7 +13,9 @@ import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
 import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
 import { tvBracketZoom } from './bracket-zoom';
-import { tvCycleAt, tvSlideAt, tvTablePages, type TvView } from './rotation';
+import { TV_STAGE, tvCycleAt, tvSlideAt, tvStandingsPages, tvTablePages, type TvView } from './rotation';
+import { useFullscreen } from './fullscreen';
+import { TvFit } from './TvFit';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 import { tvClockOffset } from './tv-clock';
@@ -44,7 +46,9 @@ function useClock(now: () => number): { elapsed: number; at: number } {
 
 /**
  * TV mode (DSH-007), ported from the prototype's `LiveTvMode` for a plain browser at 1920×1080: large type, high
- * contrast and no controls (no links, buttons or sound; the prototype's "Späť na turnaj" is not built). One card per
+ * contrast and two controls in the footer, the "Späť na turnaj" exit link (#1000) and a fullscreen toggle where the
+ * browser supports it (item 1, #1310); no sound. Every view sits in `TvFit`, scaled down when it would not fit the
+ * screen; the group standings are split into pages of whole groups, one page per round (item 4, #1310). One card per
  * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
  * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). More than 6 tables are split evenly over
  * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. When a division
@@ -96,7 +100,18 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
   const page = Math.min(slide.page, pages.length - 1);
-  const shownBracket = brackets.length > 0 ? brackets[tvCycleAt(elapsed, rotation) % brackets.length] : undefined;
+  const cycle = tvCycleAt(elapsed, rotation);
+  const shownBracket = brackets.length > 0 ? brackets[cycle % brackets.length] : undefined;
+  // DSH-007 item 4 (#1310): the standings split into pages of whole groups that fit the room; each round of the
+  // rotation shows the next page, as the brackets go through the divisions.
+  // Below the TV layout the page scrolls, so all the groups are one page (`null` from TvFit).
+  const [area, setArea] = useState<{ width: number; height: number } | null>(TV_STAGE);
+  const onArea = useCallback((next: { width: number; height: number } | null) => {
+    setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
+  }, []);
+  const standingsPages = area ? tvStandingsPages(groups, (g) => g.group.standings.length, area) : groups.length > 0 ? [groups] : [];
+  const shownGroups = standingsPages.length > 0 ? standingsPages[cycle % standingsPages.length]! : [];
+  const fullscreen = useFullscreen();
 
   // DSH-007 item 6, LIV-006 item 3: while the socket is wanted but down, the last data stays and a badge says so.
   const connection = useLiveConnection();
@@ -141,17 +156,25 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         )}
       </section>
 
-      {view === 'standings' ? (
-        <TvStandings groups={groups} />
-      ) : view === 'bracket' && shownBracket ? (
-        <TvBracket division={shownBracket} live={live} />
-      ) : (
-        <TvTables query={tables} tables={pages[page] ?? []} live={live} now={serverNow} />
-      )}
+      <TvFit onArea={onArea}>
+        {view === 'standings' ? (
+          <TvStandings groups={shownGroups} />
+        ) : view === 'bracket' && shownBracket ? (
+          <TvBracket division={shownBracket} live={live} />
+        ) : (
+          <TvTables query={tables} tables={pages[page] ?? []} live={live} now={serverNow} />
+        )}
+      </TvFit>
 
       <footer className="tv-footer">
         <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
+        {fullscreen.supported && (
+          <button type="button" className="tv-exit tv-fullscreen" onClick={fullscreen.toggle}>
+            {fullscreen.active ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+            {fullscreen.active ? t('fullscreen.leave') : t('fullscreen.enter')}
+          </button>
+        )}
         <Link className="tv-exit" to="/t/$tournamentId/tables" params={{ tournamentId }}>
           <X aria-hidden="true" />
           {t('exit')}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { fullscreenSupported } from '../fullscreen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Outlet,
@@ -77,5 +78,77 @@ describe('DSH-007 AC1: the TV footer leads back to the dashboard (#1000)', () =>
     fireEvent.click(exit);
     expect(await screen.findByText('dashboard tables tab')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/t/t1/tables');
+  });
+});
+
+/** A stand-in for the browser's Fullscreen API on jsdom's document, which has none; removed after each test. */
+function fakeFullscreen() {
+  let element: Element | null = null;
+  const change = () => document.dispatchEvent(new Event('fullscreenchange'));
+  const request = vi.fn(async () => {
+    element = document.documentElement;
+    change();
+  });
+  const exit = vi.fn(async () => {
+    element = null;
+    change();
+  });
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true });
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => element });
+  Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+  Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+  return {
+    request,
+    exit,
+    /** The viewer presses Esc: the browser leaves fullscreen by itself. */
+    escape: () => {
+      element = null;
+      change();
+    },
+    restore: () => {
+      for (const key of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen'] as const) delete (document as unknown as Record<string, unknown>)[key];
+      delete (document.documentElement as unknown as Record<string, unknown>).requestFullscreen;
+    },
+  };
+}
+
+describe('DSH-007 AC1 (#1310): the fullscreen toggle in the TV footer', () => {
+  it('DSH-007 AC1: Default: the toggle sits in the footer beside the exit link and enters, then leaves fullscreen', async () => {
+    const fs = fakeFullscreen();
+    try {
+      renderTvRoute();
+      const toggle = await screen.findByRole('button', { name: 'Na celú obrazovku' });
+      expect(toggle.closest('footer')).not.toBeNull();
+      expect(toggle.nextElementSibling?.getAttribute('href')).toBe('/t/t1/tables');
+      await act(async () => fireEvent.click(toggle));
+      expect(fs.request).toHaveBeenCalledTimes(1);
+      const leave = await screen.findByRole('button', { name: 'Zrušiť celú obrazovku' });
+      await act(async () => fireEvent.click(leave));
+      expect(fs.exit).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole('button', { name: 'Na celú obrazovku' })).toBeTruthy();
+    } finally {
+      fs.restore();
+    }
+  });
+
+  it('DSH-007 AC1: Default: leaving with Esc puts the label back, as it follows the real fullscreen state', async () => {
+    const fs = fakeFullscreen();
+    try {
+      renderTvRoute();
+      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Na celú obrazovku' })));
+      await screen.findByRole('button', { name: 'Zrušiť celú obrazovku' });
+      act(() => fs.escape());
+      expect(await screen.findByRole('button', { name: 'Na celú obrazovku' })).toBeTruthy();
+      expect(fs.exit).not.toHaveBeenCalled();
+    } finally {
+      fs.restore();
+    }
+  });
+
+  it('DSH-007 AC1: Default: a browser without fullscreen support shows no toggle, only the exit link', async () => {
+    renderTvRoute();
+    expect(await screen.findByRole('link', { name: 'Späť na turnaj' })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(fullscreenSupported(document as never)).toBe(false);
   });
 });

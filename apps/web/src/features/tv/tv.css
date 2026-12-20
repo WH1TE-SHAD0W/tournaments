@@ -49,6 +49,11 @@
 /* The one control (DSH-007 item 1, #1000): the prototype's exit button, as a link to the dashboard. */
 .tv-exit { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; margin-left: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0 11px; color: var(--muted-foreground); background: var(--surface); font-size: 10px; text-decoration: none; }
 .tv-exit svg { width: 13px; height: 13px; }
+/* DSH-007 item 1 (#1310): the fullscreen toggle, the exit link's own style beside it (ADR 0015). */
+.tv-fullscreen { min-height: 44px; font: inherit; font-size: 10px; cursor: pointer; }
+.tv-mode .tv-footer .tv-exit { min-height: 44px; }
+.tv-fullscreen + .tv-exit { margin-left: 8px; }
+.tv-exit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* Composed: a free or out-of-service table, and the loading, error and empty lines. */
 .tv-table-idle { color: var(--muted-foreground); font-size: clamp(16px, 1.6vw, 21px); font-weight: 550; }
@@ -181,3 +186,32 @@
  */
 .tv-offline { color: var(--warning); }
 .tv-offline .sync-dot { width: 9px; height: 9px; }
+
+/*
+ * DSH-007 item 1 (#1310): every page fits the screen. On a TV-sized screen the page is exactly the viewport, never
+ * scrolls, and the room between the title and the footer (TvFit) scales its content down when it would not fit. On a
+ * narrow screen the page scrolls as before and no scale applies.
+ */
+.tv-fit { min-height: 0; }
+.tv-fit-inner { transform-origin: top center; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tv-mode { height: 100vh; min-height: 0; overflow: hidden; }
+  .tv-fit { flex: 1 1 auto; overflow: hidden; }
+  .tv-mode .tv-footer { flex: 0 0 auto; min-height: 44px; padding-top: 12px; }
+  /* The room is the screen's height: the page and each card sit tighter so the content needs little or no scaling. */
+  .tv-mode { padding-top: clamp(20px, 2vw, 32px); }
+  .tv-header { padding-bottom: 14px; }
+  .tv-title { margin: 16px 0 14px; }
+  .tv-title h1 { margin-top: 4px; }
+  .tv-court-card { padding: 14px 18px; }
+  .tv-court-top { margin-bottom: 6px; }
+  .tv-player-row { min-height: 50px; }
+  .tv-court-card .tv-duration { margin-top: 5px; padding-top: 5px; }
+  .tv-court-footer { margin-top: 5px; }
+  .tv-card-upnext { margin-top: 8px; }
+  .tv-card-upnext .tv-upnext-head { min-height: 26px; }
+  .tv-card-upnext .tv-queue-row { min-height: 30px; }
+}
+@media not ((min-width: 1024px) and (min-height: 600px)) {
+  .tv-fit-inner { transform: none !important; }
+}
