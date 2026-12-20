@@ -159,7 +159,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-19: items 1 and 2 of the revised order implemented via #1259.
 
 ### RUL-009 Qualifiers and the cross-group ranking
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #316, #335, #352 (`qualifiers`, `packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`)
 - **Acceptance:**
   1. Qualifiers are set either per group (default 2) or as a total for the division.
@@ -183,10 +183,16 @@ server is the authority; the phone uses the same functions for prompts and offli
      `seed_ties` (qualifiers final, seeds between level players of different groups are not) or
      `ties_to_settle` (not final: settle the group ties first, run the qualifiers again with the settled
      ranking, then settle the last-spot tie). Seed numbers are final only when `settled`.
+  4. A player marked ineligible (a club player, ADM-018) keeps their place in the group ranking but
+     takes no qualifying spot: the next eligible player in the same ranking takes it, within the group
+     for "per group" and in the cross-group comparison for a total. Ineligible players are left out
+     of the tie for the last spot and of its decider (RUL-010). A group with fewer eligible players
+     than its spots leaves the rest empty; they are not filled from other groups.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
   2026-12-17: Default under item 2: the same comparison gives the seed order for equal groups and an even total; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
   2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled, seed ties or ties to settle; seeds are final only when settled. (settled by default, 2026-12-17)
   2026-12-19: owner's answer (track 26, #1246): qualifiers stay position first (group winners above runners-up); players in the same position and the extra places of a total are compared on win percentage, then set difference, then point difference, as in item 2. Head-to-head does not apply between players of different groups, who have not met. No change to the behaviour.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ineligible players are skipped; empty spots stay empty, settled by default, 2026-12-20, #1323). Status back to accepted until #1323's build.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** implemented

@@ -20,9 +20,13 @@ everything else is kept to the minimum and removed when no longer needed.
   4. An organiser account's email and name are never public: no public page, TV mode, public
      endpoint or `/turnaje` shows them. `/turnaje` and its endpoint show a tournament's name, venue
      and date only (DSH-009); the public-fields test covers that endpoint too.
+  5. The club-player mark (ADM-018) is admin-only. Public pages, TV mode, public endpoints and exports
+     never return it; public standings carry only the "mimo postupu" mark (an ineligible flag on the
+     standings row), and the public-fields test covers it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
   2026-12-18: owner's decision (multi-tournament platform): item 4 added (organiser accounts are never public; `/turnaje`
   shows public fields only).
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 5 added.
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented
