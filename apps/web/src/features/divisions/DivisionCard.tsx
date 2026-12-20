@@ -49,6 +49,11 @@ interface CardProps {
   division: AdminDivision;
   /** Undefined while the players are loading or after they failed: no count and no warning is shown then. */
   members?: DivisionMembers;
+  /**
+   * DIV-001 item 7: the players the division's age range covers, shown as its count and used by the too-small warning
+   * (the share is passed ready). The merge form and the rules pop-up keep the stored placement (`members`).
+   */
+  rangeCount?: number;
   membersFailed: boolean;
   /** Names of the other divisions: a rename or split may not repeat them (case is ignored). */
   otherNames: string[];
@@ -79,14 +84,15 @@ interface CardProps {
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
  * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
+export function DivisionCard({ division, members, rangeCount, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
   // DIV-003 AC1 (#794): a started division keeps its rename until the groups lock; split, merge and the rule stay closed.
   const renameOpen = !hasLockedGroups(division);
   const shownKind = closed ? (renameOpen && openKind === 'rename' ? 'rename' : null) : openKind;
-  const small = members !== undefined && isTooSmall(members.active) && !closed;
+  const shownCount = members === undefined ? undefined : (rangeCount ?? members.active);
+  const small = shownCount !== undefined && isTooSmall(shownCount) && !closed;
   const sex = t(`screen.sex.${division.sexRule}`);
   // A stored upper age of 120 is "no upper limit", so the caption never reads "65–120" as a rule.
   const caption = isOpenEnd(division)
@@ -121,7 +127,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
         <div className="admin-division-player-count">
           {members ? (
             <>
-              <strong>{members.active}</strong>
+              <strong>{shownCount}</strong>
               <span>{t('screen.card.playerCount')}</span>
             </>
           ) : (
@@ -139,114 +145,118 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
         </div>
       )}
 
-      {closed && (
-        <p className="admin-division-locked" role="note">
-          {hasLockedGroups(division) ? t('screen.locked') : t('screen.startedNameOpen')}
-        </p>
-      )}
-      {(!closed || renameOpen) && (
-        shownKind !== 'rename' && (
-          <div className="admin-division-actions">
-            {shownKind === 'split' ? (
-              <SplitForm divisionId={division.id} movableCount={members?.movable.length ?? 0} taken={[...otherNames, division.name]} busy={busy} onSubmit={onSplit} onClose={onClose} />
-            ) : shownKind === 'merge' && members ? (
-              <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} totalCount={members.everyone} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
-            ) : (
-              <>
-                <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
-                  <Pencil aria-hidden="true" />
-                  {t('screen.actions.rename')}
-                </button>
-                {!closed && (
-                  <>
-                    <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
-                      <SlidersHorizontal aria-hidden="true" />
-                      {t('screen.actions.rule')}
-                    </button>
-                    <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
-                      <ArrowDownUp aria-hidden="true" />
-                      {t('screen.actions.split')}
-                    </button>
-                    <button id={triggerId('merge')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('merge', triggerId('merge'))}>
-                      <Shuffle aria-hidden="true" />
-                      {t('screen.actions.merge')}
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        )
-      )}
+      {/* Everything below the header and the warning sits at the card's foot, so the cards of a row line up and a card
+          without a warning keeps that space empty. */}
+      <div className="admin-division-card-bottom">
+        {closed && (
+          <p className="admin-division-locked" role="note">
+            {hasLockedGroups(division) ? t('screen.locked') : t('screen.startedNameOpen')}
+          </p>
+        )}
+        {(!closed || renameOpen) && (
+          shownKind !== 'rename' && (
+            <div className="admin-division-actions">
+              {shownKind === 'split' ? (
+                <SplitForm divisionId={division.id} movableCount={members?.movable.length ?? 0} taken={[...otherNames, division.name]} busy={busy} onSubmit={onSplit} onClose={onClose} />
+              ) : shownKind === 'merge' && members ? (
+                <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} totalCount={members.everyone} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
+              ) : (
+                <>
+                  <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
+                    <Pencil aria-hidden="true" />
+                    {t('screen.actions.rename')}
+                  </button>
+                  {!closed && (
+                    <>
+                      <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
+                        <SlidersHorizontal aria-hidden="true" />
+                        {t('screen.actions.rule')}
+                      </button>
+                      <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
+                        <ArrowDownUp aria-hidden="true" />
+                        {t('screen.actions.split')}
+                      </button>
+                      <button id={triggerId('merge')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('merge', triggerId('merge'))}>
+                        <Shuffle aria-hidden="true" />
+                        {t('screen.actions.merge')}
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )
+        )}
 
-      {shownKind === 'rule' && (
-        <RulesDialog
-          division={division}
-          caption={caption}
-          activeCount={members?.active}
-          busy={busy}
-          failure={ruleFailure}
-          onSubmit={onRule}
-          onClose={onClose}
-        />
-      )}
+        {shownKind === 'rule' && (
+          <RulesDialog
+            division={division}
+            caption={caption}
+            activeCount={members?.active}
+            busy={busy}
+            failure={ruleFailure}
+            onSubmit={onRule}
+            onClose={onClose}
+          />
+        )}
 
-      {!closed && shownKind === null && quick && (
-        <div className="admin-division-quick">
-          <div className="admin-division-quick-ages">
-            <AgeInput key={`min-${division.minAge}`} label={t('screen.quick.minAge')} name={division.name} value={division.minAge} busy={busy} onCommit={(age) => quick.onAge('left', age)} />
-            <AgeInput key={`max-${division.maxAge}`} label={t('screen.quick.maxAge')} name={division.name} value={division.maxAge} busy={busy} onCommit={(age) => quick.onAge('right', age)} />
-          </div>
-          <div className="admin-division-quick-actions">
-            {division.sexRule !== 'any' && (
-              // The accessible name starts with the visible text (WCAG 2.5.3); the reason it is off is its description.
-              // Off for a reason, it stays focusable (aria-disabled) so its bubble can show; a click then does nothing.
-              <OffReason tipId={`${triggerId('mergeSex')}-why`} reason={mergeSexReason}>
+        {!closed && shownKind === null && quick && (
+          <div className="admin-division-quick">
+            <div className="admin-division-quick-ages">
+              <AgeInput key={`min-${division.minAge}`} label={t('screen.quick.minAge')} name={division.name} value={division.minAge} busy={busy} onCommit={(age) => quick.onAge('left', age)} />
+              <AgeInput key={`max-${division.maxAge}`} label={t('screen.quick.maxAge')} name={division.name} value={division.maxAge} busy={busy} onCommit={(age) => quick.onAge('right', age)} />
+            </div>
+            <div className="admin-division-quick-actions">
+              {division.sexRule !== 'any' && (
+                // The accessible name starts with the visible text (WCAG 2.5.3); the reason it is off is its description.
+                // Off for a reason, it stays focusable (aria-disabled) so its bubble can show; a click then does nothing.
+                <OffReason tipId={`${triggerId('mergeSex')}-why`} reason={mergeSexReason}>
+                  <button
+                    id={triggerId('mergeSex')}
+                    type="button"
+                    className="admin-action-button"
+                    disabled={busy}
+                    aria-disabled={mergeSexReason !== null ? true : undefined}
+                    title={mergeSexReason === null ? t('timeline.edit.mergeSexTitle') : undefined}
+                    aria-label={quick.sexPartnerName === undefined ? undefined : t('screen.quick.mergeSexLabel', { a: division.name, b: quick.sexPartnerName })}
+                    aria-describedby={mergeSexReason !== null ? `${triggerId('mergeSex')}-why` : undefined}
+                    onClick={() => {
+                      if (mergeSexReason === null) quick.onMergeSex(triggerId('mergeSex'));
+                    }}
+                  >
+                    <Combine aria-hidden="true" />
+                    <span>{t('timeline.edit.mergeSex')}</span>
+                  </button>
+                </OffReason>
+              )}
+              <OffReason tipId={`${triggerId('delete')}-why`} reason={deleteReason}>
                 <button
-                  id={triggerId('mergeSex')}
+                  id={triggerId('delete')}
                   type="button"
-                  className="admin-action-button"
+                  className="admin-icon-button admin-danger-icon"
                   disabled={busy}
-                  aria-disabled={mergeSexReason !== null ? true : undefined}
-                  title={mergeSexReason === null ? t('timeline.edit.mergeSexTitle') : undefined}
-                  aria-label={quick.sexPartnerName === undefined ? undefined : t('screen.quick.mergeSexLabel', { a: division.name, b: quick.sexPartnerName })}
-                  aria-describedby={mergeSexReason !== null ? `${triggerId('mergeSex')}-why` : undefined}
+                  aria-disabled={deleteReason !== null ? true : undefined}
+                  title={deleteReason === null ? t('screen.quick.delete') : undefined}
+                  aria-label={t('screen.quick.deleteLabel', { name: division.name })}
+                  aria-describedby={deleteReason !== null ? `${triggerId('delete')}-why` : undefined}
                   onClick={() => {
-                    if (mergeSexReason === null) quick.onMergeSex(triggerId('mergeSex'));
+                    if (deleteReason === null) quick.onDelete(triggerId('delete'));
                   }}
                 >
-                  <Combine aria-hidden="true" />
-                  <span>{t('timeline.edit.mergeSex')}</span>
+                  <Trash2 aria-hidden="true" />
                 </button>
               </OffReason>
+            </div>
+            {deleteBlocked && (
+              <p className="admin-division-quick-hint">
+                {t('screen.quick.deleteBlocked')}
+              </p>
             )}
-            <OffReason tipId={`${triggerId('delete')}-why`} reason={deleteReason}>
-              <button
-                id={triggerId('delete')}
-                type="button"
-                className="admin-icon-button admin-danger-icon"
-                disabled={busy}
-                aria-disabled={deleteReason !== null ? true : undefined}
-                title={deleteReason === null ? t('screen.quick.delete') : undefined}
-                aria-label={t('screen.quick.deleteLabel', { name: division.name })}
-                aria-describedby={deleteReason !== null ? `${triggerId('delete')}-why` : undefined}
-                onClick={() => {
-                  if (deleteReason === null) quick.onDelete(triggerId('delete'));
-                }}
-              >
-                <Trash2 aria-hidden="true" />
-              </button>
-            </OffReason>
           </div>
-          {deleteBlocked && (
-            <p className="admin-division-quick-hint">
-              {t('screen.quick.deleteBlocked')}
-            </p>
-          )}
-        </div>
-      )}
+        )}
 
-      <StageControl division={division} busy={stageBusy} triggerId={triggerId('stage')} onOpen={() => onOpenStage(triggerId('stage'))} />
+        <StageControl division={division} busy={stageBusy} triggerId={triggerId('stage')} onOpen={() => onOpenStage(triggerId('stage'))} />
+      </div>
     </section>
   );
 }

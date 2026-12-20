@@ -1,3 +1,4 @@
+import { suggestSplit } from '@tournaments/rules';
 import type { AdminDivision } from './divisions-model';
 
 /**
@@ -123,6 +124,42 @@ export function buildHistogram(players: readonly TimelinePlayer[], maxAge: numbe
     return sum / weights;
   });
   return { bins, maxBin, smooth, maxSmooth: Math.max(0.5, ...smooth), total };
+}
+
+/** A player as the range count reads it: the timeline's fields plus the id and the stored division. */
+export interface CountedPlayer extends TimelinePlayer {
+  id: string;
+  divisionId: string | null;
+}
+
+/**
+ * The active players of each division as the age timeline shows them, so a block's and a card's number match the bars
+ * under it and follow a dragged edge at once. A division still in the pool counts every active player whose age and
+ * sex fit its range (one who fits two goes to the narrowest, tie: first by name, as the server's reassignment by age,
+ * DIV-001 item 6 and DIV-002 item 5, uses the same `suggestSplit`). A started division keeps the players it holds, and
+ * they are not counted again elsewhere. A player without an age or sex is counted in the division they are in.
+ */
+export function countByRange(divisions: readonly AdminDivision[], players: readonly CountedPlayer[]): Map<string, number> {
+  const counts = new Map(divisions.map((division) => [division.id, 0]));
+  const open = new Set(divisions.filter((division) => division.stage === 'pool').map((division) => division.id));
+  const collator = new Intl.Collator('sk');
+  const rules = divisions
+    .filter((division) => open.has(division.id))
+    .sort((a, b) => collator.compare(a.name, b.name))
+    .map((division) => ({ id: division.id, name: division.name, minAge: division.minAge, maxAge: division.maxAge, sex: division.sexRule }));
+  const profiles: Array<{ id: string; name: string; age: number; sex: 'male' | 'female' }> = [];
+  const add = (id: string | null) => {
+    if (id !== null && counts.has(id)) counts.set(id, counts.get(id)! + 1);
+  };
+  for (const player of players) {
+    if (player.status !== 'active') continue;
+    const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
+    const held = player.divisionId !== null && counts.has(player.divisionId) && !open.has(player.divisionId);
+    if (held || player.age === null || !Number.isFinite(player.age) || sex === null) add(player.divisionId);
+    else profiles.push({ id: player.id, name: '', age: Math.floor(player.age), sex });
+  }
+  for (const [id, count] of suggestSplit(profiles, rules).counts) counts.set(id, (counts.get(id) ?? 0) + count);
+  return counts;
 }
 
 /** The density line and its filled area as SVG paths in a 1000 × 100 view box (the design's sparkline). */

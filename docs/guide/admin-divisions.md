@@ -17,6 +17,15 @@ Above the division cards, the **Časová os veku** shows every division as a blo
   "18–100+". Nothing is saved.
 - Press a block (or focus it and press Enter) to go to its card. On a phone the axis scrolls sideways.
 
+**What the numbers count (#1296).** A block and its card show, for a division that has not started, the active players
+whose age and sex fit its range, wherever they are placed, so the number matches the bars under the block. A player who
+fits two divisions counts once, in the narrower range (tie: first by name). A started division shows the players it
+holds, and they are not counted anywhere else. A player without an age or sex counts in the division they are in. The
+**V kategórii je málo hráčov.** warning and the share use the same number. The line above the cards ("N hráčov V M
+kategóriách") still counts where the players are actually placed: a player in no division yet is placed only when you
+accept **Návrh rozdelenia**; saving a timeline edit does not place them. While you drag an edge, the blocks, the cards'
+counts, captions and age fields follow it at once and keep the new ranges while the save runs.
+
 ### Editing on the timeline
 Only divisions that have not started can be changed here; a started division keeps its edges, and an edge it shares
 with a neighbour does not move either (#1112):
@@ -82,6 +91,9 @@ mode is only a view setting; nothing about it is saved. Switching back to **Prep
   this division. First press **Zlúčiť hráčov**, then **Potvrdiť zlúčenie**; the confirmation names the players. No undo.
 
 ## Card badge, share and quick row
+The cards are listed in the timeline's order: by lower age, then any sex, men, women, then by name. Every card has the
+same height, with its actions, age fields, stage strip and start button at the foot, so the cards of a row line up
+whether or not they show the small-division warning (#1296).
 Each card shows a badge with the division's short mark ("M18" for Muži 18–35, "DE" for Deti) in the division's colour,
 the same colour as its block on the timeline, and its share of all active players next to the age and sex (#1115).
 While the division has not started, a row at the bottom of the card offers:

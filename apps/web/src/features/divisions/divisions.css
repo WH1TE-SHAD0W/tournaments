@@ -35,8 +35,9 @@
 .admin-divisions .admin-small-primary:disabled { cursor: not-allowed; opacity: .45; }
 .admin-divisions .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
 .admin-divisions .admin-secondary-button:hover { border-color: var(--primary); color: var(--primary); }
-.admin-divisions .admin-division-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.admin-divisions .admin-division-card { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; background: var(--background); }
+.admin-divisions .admin-division-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
+.admin-divisions .admin-division-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 12px; background: var(--background); }
+.admin-divisions .admin-division-card-bottom { margin-top: auto; }
 .admin-divisions .admin-division-card.division-small { border-color: color-mix(in srgb, var(--warning), transparent 52%); }
 .admin-divisions .admin-division-card-main { display: flex; align-items: center; gap: 10px; }
 .admin-divisions .admin-division-badge { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid color-mix(in srgb, var(--primary), transparent 70%); border-radius: 6px; color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 94%); font: 700 14px 'Geist Mono', monospace; }

@@ -13,12 +13,12 @@ import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
-import { divisionColour, sharePercent } from './timeline-model';
+import { countByRange, divisionColour, sharePercent } from './timeline-model';
 import { OPEN_END_AGE } from './divisions-model';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SplitSuggestionCard } from './SplitSuggestionCard';
 import { createDivision, deleteDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
-import { edgeMove, sexPartner, planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type BoundaryMode, type EditStep, type NameWords } from './timeline-edit-model';
+import { applyRanges, edgeMove, sexPartner, planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type BoundaryMode, type RangeChange, type EditStep, type NameWords } from './timeline-edit-model';
 import { useStageMove } from './use-stage-move';
 import {
   canDeleteDivision,
@@ -26,7 +26,7 @@ import {
   divisionCardId,
   isDivisionClosed,
   membersByDivision,
-  sortDivisions,
+  sortDivisionsByAge,
   splitPlayerIds,
   type AdminDivision,
   type DivisionMembers,
@@ -225,7 +225,7 @@ export function DivisionsScreen() {
   // Edits made on the age timeline (#1112): the requests of one edit are sent in order. A refusal or a lost answer part
   // way through reloads the list, so the screen shows what the server kept.
   const timelineMutation = useMutation({
-    mutationFn: async (input: { steps: EditStep[]; done: string; returnFocus?: string }) => {
+    mutationFn: async (input: { steps: EditStep[]; done: string; returnFocus?: string; ranges?: RangeChange[] }) => {
       for (const [index, step] of input.steps.entries()) {
         try {
           await adminRequest(queryClient, () => sendStep(step));
@@ -255,6 +255,8 @@ export function DivisionsScreen() {
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
   // #1114: linked (default) or free boundaries, shared by the timeline and the cards' age inputs; view state only.
   const [boundaryMode, setBoundaryMode] = useState<BoundaryMode>('linked');
+  // The live ranges of a dragged edge (see `shownDivisions`); the ranges of a save on its way are its mutation's input.
+  const [dragPreview, setDragPreview] = useState<RangeChange[] | null>(null);
   // #1115: an empty division waiting for the delete confirmation.
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const deleteMutation = useMutation({
@@ -287,7 +289,7 @@ export function DivisionsScreen() {
     returnFocusTo.current = null;
   }, [open, busy]);
 
-  const divisions = useMemo(() => sortDivisions(divisionsQuery.data ?? []), [divisionsQuery.data]);
+  const divisions = useMemo(() => sortDivisionsByAge(divisionsQuery.data ?? []), [divisionsQuery.data]);
   const stage = useStageMove({ divisions, notify: (notice) => setNotice(notice), fallbackFocusId: LIST_ID });
   const membersLoaded = membershipQuery.data !== undefined;
   const membersFailed = membershipQuery.isError && !membersLoaded;
@@ -302,6 +304,15 @@ export function DivisionsScreen() {
   const settlingNow = (id: string) => settling.has(id) && membershipUpdates === settling.get(id);
   const anySettling = divisions.some((division) => settlingNow(division.id));
   const countKnown = (id: string) => membersLoaded && !settlingNow(id);
+  // The ranges as the admin sees them: a dragged edge's preview, or the ranges being saved until the save answers, so
+  // the numbers and the cards follow the edge live and do not jump back while the save runs.
+  // DIV-001 item 8: only the save that carries these ranges keeps them shown, so a later merge or split never shows them.
+  const savingRanges = timelineMutation.isPending ? timelineMutation.variables?.ranges ?? null : null;
+  const savingDivisions = useMemo(() => (savingRanges ? applyRanges(divisions, savingRanges) : divisions), [divisions, savingRanges]);
+  const shownDivisions = useMemo(() => (dragPreview ? applyRanges(divisions, dragPreview) : savingDivisions), [divisions, dragPreview, savingDivisions]);
+  // The player count of each division follows its age range (the bars under the timeline), not the stored placement.
+  const rangeCounts = useMemo(() => countByRange(shownDivisions, membershipQuery.data ?? []), [shownDivisions, membershipQuery.data]);
+  const countOf = (id: string) => (countKnown(id) ? rangeCounts.get(id) ?? 0 : undefined);
   const activeTotal = divisions.reduce((sum, division) => sum + (countKnown(division.id) ? members.get(division.id)?.active ?? 0 : 0), 0);
   // Every active player of the tournament, with or without an age or a division: the base of a division's share.
   const activePlayers = (membershipQuery.data ?? []).filter((player) => player.status === 'active').length;
@@ -314,10 +325,10 @@ export function DivisionsScreen() {
     mixed: t('timeline.names.mixed'),
   };
   const byId = (id: string) => divisions.find((division) => division.id === id);
-  const runEdit = (steps: EditStep[] | null, done: string) => {
+  const runEdit = (steps: EditStep[] | null, done: string, ranges?: RangeChange[]) => {
     if (!steps || steps.length === 0) return;
     setNotice(null);
-    timelineMutation.mutate({ steps, done });
+    timelineMutation.mutate({ steps, done, ranges });
   };
   /** A merge from the timeline is confirmed first: it moves every player and removes a division (no undo). */
   const askMerge = (steps: EditStep[] | null, target: AdminDivision, source: AdminDivision, triggerId?: string) => {
@@ -343,7 +354,8 @@ export function DivisionsScreen() {
           busy,
           mode: boundaryMode,
           onMode: setBoundaryMode,
-          onRanges: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.ranges')),
+          onPreview: setDragPreview,
+          onRanges: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.ranges'), changes),
           onGap: (gap) => {
             const step = planGapDivision(divisions, gap, words, newDivisionId());
             runEdit([step], t('timeline.edit.saved.created', { name: step.kind === 'create' ? step.input.name : '' }));
@@ -566,9 +578,9 @@ export function DivisionsScreen() {
 
       {divisionsLoaded && divisions.length > 0 && (
         <AgeTimeline
-          divisions={divisions}
+          divisions={savingDivisions}
           players={membersLoaded ? membershipQuery.data : undefined}
-          countOf={(id) => (countKnown(id) ? members.get(id)?.active ?? 0 : undefined)}
+          countOf={countOf}
           activeTotal={activePlayers}
           edit={timelineEdit}
           onSelect={(id) => {
@@ -581,7 +593,7 @@ export function DivisionsScreen() {
 
       {divisionsLoaded && divisions.length > 0 && (
         <div id={LIST_ID} tabIndex={-1} className="admin-division-list">
-          {divisions.map((division) => {
+          {sortDivisionsByAge(shownDivisions).map((division) => {
             const others = divisions.filter((other) => other.id !== division.id);
             const openKind = open?.divisionId === division.id ? open.kind : null;
             return (
@@ -589,6 +601,7 @@ export function DivisionsScreen() {
                 key={division.id}
                 division={division}
                 members={countKnown(division.id) ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
+                rangeCount={countOf(division.id)}
                 membersFailed={membershipQuery.isError && (!membersLoaded || settlingNow(division.id))}
                 otherNames={others.map((other) => other.name)}
                 targets={others.filter((other) => !isDivisionClosed(other))}
@@ -622,8 +635,8 @@ export function DivisionsScreen() {
                 stageBusy={stage.stageBusyFor(division.id)}
                 onOpenStage={(triggerId) => stage.openStage(division.id, triggerId)}
                 ruleFailure={openKind === 'rule' ? ruleFailure : null}
-                colour={divisionColour(divisions.indexOf(division))}
-                share={countKnown(division.id) ? sharePercent(members.get(division.id)?.active ?? 0, activePlayers) : undefined}
+                colour={divisionColour(divisions.findIndex((saved) => saved.id === division.id))}
+                share={countKnown(division.id) ? sharePercent(rangeCounts.get(division.id) ?? 0, activePlayers) : undefined}
                 quick={
                   timelineEdit
                     ? {
