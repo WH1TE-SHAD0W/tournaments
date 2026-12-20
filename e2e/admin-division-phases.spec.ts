@@ -73,7 +73,11 @@ test.describe('DIV-012 and DIV-001 item 11: phases, the stats block and the narr
     await expect(bar).toBeHidden();
     const main = block.locator('.age-timeline-block-main');
     // On a touch screen the block is covered by its 44 px edge handles: a tap on it (a handle that does not move) opens the bar.
-    if (testInfo.project.name.startsWith('phone')) await block.tap();
+    // The tap goes near the block's top: its vertical middle holds the neighbour's age-merge seam button.
+    if (testInfo.project.name.startsWith('phone')) {
+      const box = (await block.boundingBox())!;
+      await block.tap({ position: { x: box.width / 2, y: 6 } });
+    }
     else await block.hover();
     await expect(bar).toBeVisible();
     // Under 5.2 % the bar carries the name and the count as well as both splits.
