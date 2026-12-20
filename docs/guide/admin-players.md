@@ -29,6 +29,18 @@ Press **Upraviť** in the row, change what you need and press **Uložiť zmeny**
 Editing never changes the division, and a given age or sex cannot be cleared. Lowering the age under 16 asks for no new consent.
 A player whose age and sex were removed after the event can still be edited (for example renamed); a phone or email left as it is is never refused, even with spaces around it. The audit log names the admin who saved the change.
 
+## Club players
+Press **Hráč klubu** in a player's row to mark them as **Registrovaný hráč klubu** (ADM-018); the button then reads
+**Hráč klubu ✓** and the name gets the chip. Press it again to unmark. Only admins see the mark; it is not on the
+registration form.
+- A marked player under 18 is counted in and started into the adult division of their sex, as if aged 18, never
+  into 0–18. A marked adult stays where their age fits.
+- In the group they play and are ranked normally; the public standings show **MIMO POSTUPU** next to their name.
+- At qualification they are skipped: the next player takes the spot. They never play the bracket and get no placing
+  or diploma.
+- The change is audited without the name. It can be made until the division's bracket is confirmed; after that the
+  button says **Po potvrdení pavúka sa to už zmeniť nedá.**
+
 ## Closing and failures
 - **Zrušiť**, **Zavrieť formulár** or Escape close the form; unsaved changes ask first.
 - **Nie je spojenie so serverom.** The player may or may not be saved. Press the button again with the same details:

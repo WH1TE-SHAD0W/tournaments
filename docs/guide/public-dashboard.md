@@ -66,7 +66,8 @@ of them (DSH-004 item 2). With a number for the whole division a group may send 
 in 3 groups of 5 with 8 going through send 3, 3 and 2, the best third-placed players taking the last places.
 Players tied for the last place are orange and marked "REMÍZA", and the line goes below all of them; tapping
 "REMÍZA" says the organisers decide. As soon as they do, the line moves by itself. While group matches are
-still to play the line follows the table as it stands and the card says "PRIEBEŽNE".
+still to play the line follows the table as it stands and the card says "PRIEBEŽNE". A player marked "MIMO POSTUPU" plays
+and is ranked like anyone but does not go through; the next player takes the place (DSH-004 item 3).
 
 **Play-off (bracket).** One bracket per division whose playoffs the organisers have confirmed, drawn as a
 tournament sheet (DSH-005 item 1, #1053): the rounds are columns from left to right ("Predkolo" for a play-in
