@@ -313,11 +313,6 @@ export function DivisionsScreen() {
   // The player count of each division follows its age range (the bars under the timeline), not the stored placement.
   const rangeCounts = useMemo(() => countByRange(shownDivisions, membershipQuery.data ?? []), [shownDivisions, membershipQuery.data]);
   const countOf = (id: string) => (countKnown(id) ? rangeCounts.get(id) ?? 0 : undefined);
-  const withCount = (id: string): DivisionMembers | undefined => {
-    if (!countKnown(id)) return undefined;
-    const stored = members.get(id) ?? EMPTY_MEMBERS;
-    return { ...stored, active: rangeCounts.get(id) ?? 0 };
-  };
   const activeTotal = divisions.reduce((sum, division) => sum + (countKnown(division.id) ? members.get(division.id)?.active ?? 0 : 0), 0);
   // Every active player of the tournament, with or without an age or a division: the base of a division's share.
   const activePlayers = (membershipQuery.data ?? []).filter((player) => player.status === 'active').length;
@@ -605,7 +600,8 @@ export function DivisionsScreen() {
               <DivisionCard
                 key={division.id}
                 division={division}
-                members={withCount(division.id)}
+                members={countKnown(division.id) ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
+                rangeCount={countOf(division.id)}
                 membersFailed={membershipQuery.isError && (!membersLoaded || settlingNow(division.id))}
                 otherNames={others.map((other) => other.name)}
                 targets={others.filter((other) => !isDivisionClosed(other))}

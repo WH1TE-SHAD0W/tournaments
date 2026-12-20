@@ -95,6 +95,8 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   useEffect(() => {
     onPreview?.(previewChanges);
   }, [onPreview, previewChanges]);
+  // A drag cut short by unmounting the timeline leaves no preview behind.
+  useEffect(() => () => onPreview?.(null), [onPreview]);
   const gapFix = useMemo(() => (edit ? closeGaps(saved) : []), [edit, saved]);
   const selectId = useId();
   const gradientId = `${useId()}-density`;

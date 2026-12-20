@@ -49,6 +49,11 @@ interface CardProps {
   division: AdminDivision;
   /** Undefined while the players are loading or after they failed: no count and no warning is shown then. */
   members?: DivisionMembers;
+  /**
+   * DIV-001 item 7: the players the division's age range covers, shown as its count and used by the too-small warning
+   * (the share is passed ready). The merge form and the rules pop-up keep the stored placement (`members`).
+   */
+  rangeCount?: number;
   membersFailed: boolean;
   /** Names of the other divisions: a rename or split may not repeat them (case is ignored). */
   otherNames: string[];
@@ -79,14 +84,15 @@ interface CardProps {
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
  * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
+export function DivisionCard({ division, members, rangeCount, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
   // DIV-003 AC1 (#794): a started division keeps its rename until the groups lock; split, merge and the rule stay closed.
   const renameOpen = !hasLockedGroups(division);
   const shownKind = closed ? (renameOpen && openKind === 'rename' ? 'rename' : null) : openKind;
-  const small = members !== undefined && isTooSmall(members.active) && !closed;
+  const shownCount = members === undefined ? undefined : (rangeCount ?? members.active);
+  const small = shownCount !== undefined && isTooSmall(shownCount) && !closed;
   const sex = t(`screen.sex.${division.sexRule}`);
   // A stored upper age of 120 is "no upper limit", so the caption never reads "65–120" as a rule.
   const caption = isOpenEnd(division)
@@ -121,7 +127,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
         <div className="admin-division-player-count">
           {members ? (
             <>
-              <strong>{members.active}</strong>
+              <strong>{shownCount}</strong>
               <span>{t('screen.card.playerCount')}</span>
             </>
           ) : (
