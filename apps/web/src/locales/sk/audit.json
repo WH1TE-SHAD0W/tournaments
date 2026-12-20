@@ -61,6 +61,7 @@
     "player_register": "Registrácia hráča",
     "player_add_admin": "Hráč pridaný správcom",
     "player_edit": "Úprava hráča",
+    "player_club_player": "Hráč klubu označený alebo zrušený",
     "player_import": "Import hráčov",
     "player_accept": "Hráč prijatý do turnaja",
     "player_merge": "Zlúčenie hráčov",

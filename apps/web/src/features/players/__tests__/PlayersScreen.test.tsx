@@ -234,12 +234,12 @@ describe('ADM-003 AC1: the admin players list', () => {
     expect(names).toEqual(['Mária Kováčová', 'Peter Novák', 'Ján Varga']);
   });
 
-  it('ADM-003 AC1: edit, withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
+  it('ADM-003 AC1 / ADM-003 AC4: edit, the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
     fakeServer();
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     const buttons = within(row).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Upraviť hráča Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Upraviť hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
     expect(screen.queryByRole('button', { name: /zlúčiť|presunúť|exportovať/i })).toBeNull();
   });
 

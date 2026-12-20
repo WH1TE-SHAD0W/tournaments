@@ -33,7 +33,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); the suggested power-of-two total under item 1 by #899 (`suggestedTotal` in `apps/web/src/features/playoffs/playoffs-model.ts`); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); the suggested power-of-two total under item 1 by #899 (`suggestedTotal` in `apps/web/src/features/playoffs/playoffs-model.ts`); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue; item 3 by #1323 (club players passed as `ineligible` in `apps/server/src/modules/playoffs/compute.ts`)
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
@@ -63,7 +63,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue; item 4 by #1323 (the same `ineligible` list keeps club players out of every tie)
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1).
@@ -157,7 +157,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-006 Final placings
 - **Status:** accepted
-- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run with the advance in the finishing transaction (#903), stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008); the stage-route guard on `completed` by #936 (`placingsFixed` in `apps/server/src/modules/playoffs/service.ts`); item 4 waits for #1321
+- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run with the advance in the finishing transaction (#903), stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008); the stage-route guard on `completed` by #936 (`placingsFixed` in `apps/server/src/modules/playoffs/service.ts`); item 4 waits for #1321; item 3's first sentence by #1323 (a club player never qualifies, so never enters a bracket); its one-group case waits for #1321's build
 - **Acceptance:**
   1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
      and the admin can move the division to `completed`.

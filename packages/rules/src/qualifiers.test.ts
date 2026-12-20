@@ -624,3 +624,55 @@ describe('qualifiers: a withdrawn player takes no place (BRK-002 Default)', () =
     expect(qualifiers([{ ...withdrawnA(), withdrawn: ['A1', 'X9'] }], { perGroup: 1 })).toEqual({ ok: false, error: 'invalid_group' });
   });
 });
+
+describe('qualifiers: ineligible (club) players are ranked but skipped (RUL-009 AC4, ADM-018)', () => {
+  it('RUL-009 AC4: per group, a club player who wins the group keeps first place and the next eligible player takes the spot', () => {
+    const a: RankedGroup = { ...group('A', 4), ineligible: ['A1'] };
+    const r = ok(qualifiers([a, group('B', 4)], { perGroup: 2 }));
+    expect(ids(r)).not.toContain('A1');
+    expect(r.qualifiers.find((q) => q.playerId === 'A2')).toMatchObject({ groupId: 'A', position: 1 });
+    expect(new Set(ids(r))).toEqual(new Set(['A2', 'A3', 'B1', 'B2']));
+    expect(a.ranking[0]).toBe('A1'); // the ranking itself is unchanged
+  });
+
+  it('RUL-009 AC4: for a total the cross-group comparison runs among eligible players, the results against the club player counted', () => {
+    const a: RankedGroup = { ...group('A', 3), ineligible: ['A1'] };
+    const r = ok(qualifiers([a, group('B', 3)], { total: 2 }));
+    expect(ids(r)).toEqual(['B1', 'A2']);
+    expect(ids(ok(qualifiers([group('A', 3), group('B', 3)], { total: 2 })))).toContain('A1');
+  });
+
+  it('RUL-009 AC4: a group with fewer eligible players than its spots leaves them empty, not filled from another group', () => {
+    const a: RankedGroup = { ...group('A', 3), ineligible: ['A1', 'A2'] };
+    const r = ok(qualifiers([a, group('B', 3)], { perGroup: 2 }));
+    expect(new Set(ids(r))).toEqual(new Set(['A3', 'B1', 'B2']));
+    const none: RankedGroup = { ...group('A', 3), ineligible: ['A1', 'A2', 'A3'] };
+    expect(new Set(ids(ok(qualifiers([none, group('B', 3)], { perGroup: 2 }))))).toEqual(new Set(['B1', 'B2']));
+  });
+
+  it('RUL-009 AC4 / BRK-003: an unbroken group tie is reported among eligible players only; a club player is never in it', () => {
+    // A1, A2 and A3 beat each other in a circle (all 1-1, level on sets and points): one tie of three.
+    const a: RankedGroup = {
+      groupId: 'A', ranking: ['A1', 'A2', 'A3'], ineligible: ['A1'],
+      matches: [win('A1', 'A2'), win('A2', 'A3'), win('A3', 'A1')],
+      unresolvedTies: [['A1', 'A2', 'A3']],
+    };
+    const r = ok(qualifiers([a], { perGroup: 1 }));
+    expect(r.groupTies.flatMap((t) => t.players)).not.toContain('A1');
+    expect(new Set(r.groupTies.flatMap((t) => t.players))).toEqual(new Set(['A2', 'A3']));
+    expect(ids(r)).not.toContain('A1');
+  });
+
+  it('RUL-009 AC4: a last-spot tie between groups never names a club player', () => {
+    const a: RankedGroup = { ...group('A', 3), ineligible: ['A1'] };
+    const b: RankedGroup = { ...group('B', 3), ineligible: ['B1'] };
+    const r = ok(qualifiers([a, b], { total: 1 }));
+    const named = [...ids(r), ...(r.lastSpotTie?.players.map((p) => p.playerId) ?? [])];
+    expect(named).not.toContain('A1');
+    expect(named).not.toContain('B1');
+  });
+
+  it('RUL-009 AC4: an ineligible player outside the ranking is invalid_group', () => {
+    expect(qualifiers([{ ...group('A', 3), ineligible: ['X9'] }], { perGroup: 1 })).toEqual({ ok: false, error: 'invalid_group' });
+  });
+});

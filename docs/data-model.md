@@ -69,6 +69,7 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | `phase` | integer | no | `1` | the player's phase, "Fáza" (DIV-012, #1317); a new player is in the latest phase |
 | `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
 | `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
+| `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark |
 | `final_placing` | integer | yes | | 1 to 4 once the division is final (BRK-006); check `players_final_placing_range` |
 | `created_at`, `updated_at` | timestamptz | no | now | `updated_at` is also the edit version the admin screens send back |
 
@@ -371,3 +372,11 @@ after a deletion do not hold the data.
 
 ### Diploma templates (migration 0024, #1123)
 The `diploma_template` table (ADM-017). Lands after the 29 December event: no migrations after the 27 December freeze.
+
+### Club players (migration after #1317's, #1323)
+`players.club_player` (boolean, not null, default `false`, no index): ADM-018, owner's approved schema change. Set only
+through `PUT /api/admin/players/:id/club-player` (request id; audited as `player.club_player` with the flag only, no
+name), refused once the player's division is in `playoffs` or `completed` (409 `INVALID_STATE`, field `clubPlayer`).
+A club player under 18 is counted and started only in an adult division, one whose whole range is 18 or over, never in 0–18 (DIV-001 items 6 and 7, DIV-004 item 3, ADM-018 Default); at qualification
+they are passed to the rules as `ineligible` (RUL-009 item 4). Public standings rows carry `ineligible` only
+(DSH-004 item 3, PRV-001 item 5); the column itself is never public or exported.

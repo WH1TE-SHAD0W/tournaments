@@ -36,7 +36,8 @@ export interface ComputeInput {
     tieDraw: unknown;
   };
   groups: ReadonlyArray<{ id: string; name: string; locked: boolean }>;
-  members: ReadonlyArray<{ groupId: string; playerId: string; name: string; status: string }>;
+  /** `clubPlayer` (ADM-018): ranked in the group, never a qualifier; absent counts as false. */
+  members: ReadonlyArray<{ groupId: string; playerId: string; name: string; status: string; clubPlayer?: boolean }>;
   matches: ReadonlyArray<MatchRow & { groupId: string | null }>;
   /** The division's decider matches (BRK-003): no group, so they never change the group ranking. */
   deciderMatches: ReadonlyArray<MatchRow & { groupId: string | null }>;
@@ -291,7 +292,9 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
     // BRK-002 Default: a withdrawn player takes no qualifying place (the next one moves up) but still counts for
     // the size of the group and for who is last-placed; every result against him, walkovers included, stands.
     const out = members.filter((id) => memberInfo.get(id)?.status === 'withdrawn');
-    ranked.push(settleGroupTies({ groupId: g.id, ranking: result.ranking, matches: finished, unresolvedTies: result.tiedGroups, withdrawn: out }, division.tieDecider));
+    // RUL-009 item 4 (ADM-018): a club player keeps their place in the ranking and takes no qualifying place either.
+    const ineligible = members.filter((id) => memberInfo.get(id)?.clubPlayer === true && memberInfo.get(id)?.status !== 'withdrawn');
+    ranked.push(settleGroupTies({ groupId: g.id, ranking: result.ranking, matches: finished, unresolvedTies: result.tiedGroups, withdrawn: out, ineligible }, division.tieDecider));
   }
 
   const complete = ranked.length > 0 && unfinishedMatches === 0;

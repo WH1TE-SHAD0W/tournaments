@@ -35,3 +35,4 @@ export * from './matchStage.js';
 export * from './tableOrder.js';
 export * from './tableLimits.js';
 export * from './matchFormat.js';
+export * from './clubPlayer.js';
