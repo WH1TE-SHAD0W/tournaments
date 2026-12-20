@@ -10,7 +10,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`)
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
@@ -32,6 +32,21 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      fits more than one division goes to the one with the narrowest age range (tie: the one listed
      first, as DIV-002 item 5). A player who fits no division (an age in a gap) stays where they are.
      The reassignment is one audit entry ("divisions reassigned by age") with the counts and no names.
+  7. On the divisions screen (timeline blocks and division cards), a division in stage `pool` shows
+     the number of active players whose age and sex fit its range, wherever they are stored; a player
+     who fits two divisions counts in the one with the narrowest age range, tie by name (the rule of
+     DIV-002 item 5 and item 6). A started division shows the players it holds, and they are not
+     counted in any other division. A player without an age or a sex counts in the division they are
+     in. The too-small warning (DIV-002 item 4) and the share percentage use the same count. The
+     screen summary ("N hráčov v M kategóriách") keeps counting the actual placement.
+  8. While an edge is dragged on the timeline, the blocks, the cards' counts, captions and age fields
+     follow the dragged ranges (a live preview), and keep them until the save answers.
+  9. The division cards are listed by lower age, then by sex rule (any sex, men, women), then by name
+     (Slovak collation), so they follow the timeline. The server's "listed first" tie-break (DIV-002
+     item 5, item 6) stays by name.
+  10. Every division card has the same height; the actions, the age fields, the stage strip and the
+     start button sit at the card's foot, so a card without the too-small warning keeps that space
+     empty and the feet of the cards in a row line up.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-14: owner's answer to
   `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
   2026-12-17: men 65+ starts at 66 (settled by default, #272), so that 65 belongs only to men 36–65 and the two do not overlap.
@@ -41,10 +56,13 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested. 2026-12-19: items 4 and 5 implemented via #1111, #1112, #1114; status implemented. 2026-12-19: owner's decision on #1273, 2026-12-19: the timeline reassigns players on release
   (item 6); manual moves kept, pool-stage only, narrowest range, gap stays put, one audit entry with
   counts, and all timeline edits included settled by default, 2026-12-19, #1273. Status back to accepted. 2026-12-19: a player placed or pinned in a group by hand keeps their division (settled by default, #1273). Item 6 implemented via #1273; status implemented.
-- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273).
+  2026-12-20: items 7 to 10 added (the screen's count by age range, the live preview while dragging,
+  the card order and the card layout), #1295. Saving a timeline edit does not place active players
+  who are in no division yet (settled by default, 2026-12-20, #1295). Status back to accepted.
+- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273). Items 6 and 7: saving a timeline edit (range, sex rule, create, merge, split) does not place active players who are in no division yet; the suggestion card ("Návrh rozdelenia", DIV-002) stays the way to place them, so the screen's count (item 7) can differ from the actual placement until it is accepted (settled by default, 2026-12-20, #1295).
 
 ### DIV-002 The app suggests how to split the pool
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen by #1114 (`SplitReviewDialog.tsx`)
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
@@ -53,7 +71,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      the reassignment when a timeline edit is saved (DIV-001 item 6).
   3. A later suggestion never overwrites a manual move.
   4. A division with too few players for a group stage (fewer than 3) is flagged so the admin can
-     merge it into another.
+     merge it into another. On the divisions screen the flag uses the count of DIV-001 item 7.
   5. Default: a player who fits more than one division (overlapping ranges, DIV-001 item 4) is
      suggested to the one with the narrowest age range (tie: the one listed first) and is flagged
      "fits two divisions" so the admin can change it; as in item 2, nothing is assigned until accepted.
@@ -62,6 +80,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   divisions (owner's decision on #1104, 2026-12-18); the narrowest-range rule settled by default,
   2026-12-18, #1104. Status back to accepted. 2026-12-19: item 5 implemented via #1110 and #1114; status implemented. 2026-12-19: item 2 names the
   exception for timeline edits (owner's decision on #1273, 2026-12-19, DIV-001 item 6).
+  2026-12-20: item 4's flag on the divisions screen uses the count by age range (DIV-001 item 7,
+  #1295). Status back to accepted.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
