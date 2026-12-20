@@ -52,7 +52,7 @@ the final placings. The public **Play-off** tab draws the same bracket for spect
 
 ## Straight to the bracket
 A division of 2 to 5 players whose **Malá kategória** choice is **Rovno do pavúka** plays no groups (DIV-005 item 4).
-1. Start it on the divisions screen (**Spustiť kategóriu**). The confirmation says no groups are made; registration closes.
+1. Start it on the divisions screen (**Spustiť kategóriu**). The confirmation says no groups are made; registration stays open.
 2. Press **Otvoriť pavúk** on its card. With no group results the seed order is a random draw: press **Vylosovať
    nasadenie**. The draw is written to the audit log; **Vylosovať znova** draws a fresh order until you confirm.
 3. Check **Poradie nasadenia** and the bracket. Seed 1 meets the lowest seed; pick **Voľné žreby** or **Predkolo** as for any

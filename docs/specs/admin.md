@@ -80,7 +80,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column waits for part 2; item 3 waits for its issues
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column by #1317 part 2 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted with Slovak collation (I18N-005).
@@ -88,7 +88,8 @@ and manage every tournament.
   3. From the list the admin can edit, withdraw, merge duplicates (REG-004), move between divisions
      (DIV-003), import (REG-007), export (ADM-007) and delete a player's data (PRV-004).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
-  owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
+  owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division. 2026-12-20: item 1's
+  "Fáza" column implemented via #1317; status stays accepted (item 3).
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
