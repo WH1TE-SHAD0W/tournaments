@@ -20,6 +20,8 @@ export const players = pgTable('players', {
   divisionManual: boolean('division_manual').notNull().default(false),
   personalTokenHash: text('personal_token_hash').notNull(),
   isDuplicate: boolean('is_duplicate').notNull().default(false),
+  // DIV-012 item 1 (#1317, owner's decision 2026-12-20): the player's phase ("Fáza"), 1, 2, …; no separate table.
+  phase: integer('phase').notNull().default(1),
   finalPlacing: integer('final_placing'), // nullable: 1 to 4 once the division is final (BRK-004)
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

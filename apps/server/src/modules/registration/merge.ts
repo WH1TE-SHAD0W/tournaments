@@ -18,6 +18,10 @@ import { moveRefreshment } from '../buffet/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
 
+/** DIV-012 Default (#1317): a player stored in a division takes that division's phase. */
+const divisionPhase = (divisionId: string) =>
+  sql<number>`coalesce((SELECT ${divisions.phase} FROM ${divisions} WHERE ${divisions.id} = ${divisionId}), ${players.phase})`;
+
 /** Why a merge was refused (REG-004 AC2); `matchIds` are the matches that stand in the way. */
 export type MergeRefusalReason =
   | 'PLAYER_IN_PLAY'
@@ -217,10 +221,10 @@ export async function mergePlayers(
       if (removeMem) {
         await t.update(groupMemberships).set({ playerId: keepId, updatedAt: when }).where(eq(groupMemberships.id, removeMem.mem.id));
         if (!keep.divisionId) {
-          await t.update(players).set({ divisionId: removeMem.grp.divisionId, divisionManual: true, updatedAt: when }).where(eq(players.id, keepId));
+          await t.update(players).set({ divisionId: removeMem.grp.divisionId, divisionManual: true, phase: divisionPhase(removeMem.grp.divisionId), updatedAt: when }).where(eq(players.id, keepId));
         }
       } else if (!keep.divisionId && removeMatches.length > 0 && remove.divisionId) {
-        await t.update(players).set({ divisionId: remove.divisionId, divisionManual: true, updatedAt: when }).where(eq(players.id, keepId));
+        await t.update(players).set({ divisionId: remove.divisionId, divisionManual: true, phase: divisionPhase(remove.divisionId), updatedAt: when }).where(eq(players.id, keepId));
       }
 
       for (const m of removeMatches) {

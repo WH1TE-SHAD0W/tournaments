@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { divisions } from '../schema.js';
 import { createDivisionsService } from '../service.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
@@ -14,6 +15,7 @@ describe('DIV-001 AC2, DIV-003 AC1: a division edit holds the division lock', ()
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       const service = createDivisionsService();
 
@@ -38,7 +40,7 @@ describe('DIV-001 AC2, DIV-003 AC1: a division edit holds the division lock', ()
   it('DIV-001 AC3: an age is stored as typed, with no birth date and no cut-off', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await getOrCreateTournament(db);
+      await addClassicDivisions(db, (await getOrCreateTournament(db)).id);
       await addPlayerByHand(db, {
         name: 'Ľubomír Hudák',
         age: 17,
@@ -59,6 +61,7 @@ describe('DIV-003 AC1: rename works in stage started until the groups lock; spli
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
       const service = createDivisionsService();
@@ -78,6 +81,7 @@ describe('DIV-003 AC1: rename works in stage started until the groups lock; spli
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'group_stage' }).where(eq(divisions.id, id));
       const before = await db.select().from(divisions).where(eq(divisions.id, id));
@@ -100,6 +104,7 @@ describe('DIV-003 AC1: rename works in stage started until the groups lock; spli
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
       const service = createDivisionsService();
@@ -125,6 +130,7 @@ describe('DIV-003 AC1: rename works in stage started until the groups lock; spli
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
       const service = createDivisionsService();
@@ -154,6 +160,7 @@ describe('DIV-003 AC1: a started division takes only a rename (#794)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
       const [before] = await db.select().from(divisions).where(eq(divisions.id, id));
@@ -177,6 +184,7 @@ describe('DIV-003 AC1: a started division takes only a rename (#794)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
       const [before] = await db.select().from(divisions).where(eq(divisions.id, id));
@@ -197,6 +205,7 @@ describe('DIV-003 AC1: a started division takes only a rename (#794)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
+      await addClassicDivisions(db, tourn.id);
       const id = `${tourn.id}-men-18-35`;
       await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
       await db.insert(groups).values({ id: `${id}-g1`, divisionId: id, name: 'Skupina 1', pinned: false, locked: true });

@@ -13,7 +13,7 @@ import { groups, groupMemberships } from '../group-schema.js';
 import { createDivisionsRoutes } from '../routes.js';
 import { createDivisionsService } from '../service.js';
 
-describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its registration', () => {
+describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration stays open', () => {
   it('DIV-004 AC3 & PLT-001 AC2, AC4: starting a division generates its groups, records start time, writes audit entry, and replays idempotently', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -92,7 +92,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
       expect(startBody.memberships).toHaveLength(6);
       expect(startBody.lockedSummary).toEqual({
         groupsLocked: false,
-        registrationClosed: true,
+        registrationClosed: false, // DIV-004 item 3 (#1317): starting never closes registration
         startTimeRecorded: true,
       });
 

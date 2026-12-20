@@ -39,7 +39,9 @@ beforeAll(async () => {
   database = await createTestDatabase();
   process.env.DATABASE_URL = database.connectionString;
   const tournament = await getOrCreateTournament(database.db);
-  // getOrCreateTournament creates the default divisions (DIV-001): the test uses those, found by name.
+  // The five classic divisions (since #1317 a new tournament starts with one, DIV-001 item 1), found by name.
+  const { addClassicDivisions } = await import('../../../../../server/src/lib/classic-divisions.test-util');
+  await addClassicDivisions(database.db, tournament.id);
   const defaults = await database.db.select().from(divisionsTable).where(eqFn(divisionsTable.tournamentId, tournament.id));
   const byName = (name: string) => {
     const found = defaults.find((d) => d.name === name);

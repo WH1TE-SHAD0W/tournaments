@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { tournaments } from '../../tournament/schema.js';
 import { players } from '../../registration/schema.js';
@@ -25,8 +26,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
         refereePinHash: 'dummyhash',
       });
 
-      const service = createDivisionsService();
-      await service.createDefaultDivisions(db, tournamentId);
+      await addClassicDivisions(db, tournamentId);
 
       const p1Id = randomUUID();
       const p2Id = randomUUID();
@@ -133,7 +133,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       });
 
       const service = createDivisionsService();
-      await service.createDefaultDivisions(db, tournamentId);
+      await addClassicDivisions(db, tournamentId);
 
       // Add a custom open division
       const customDivId = randomUUID();
@@ -373,8 +373,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
         refereePinHash: 'dummyhash',
       });
 
-      const service = createDivisionsService();
-      await service.createDefaultDivisions(db, tournamentId);
+      await addClassicDivisions(db, tournamentId);
 
       const activeId = randomUUID();
       const withdrawnId = randomUUID();

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { tournaments } from '../../tournament/schema.js';
 import { players } from '../../registration/schema.js';
 import { createDivisionsRoutes } from '../routes.js';
-import { createDivisionsService } from '../service.js';
 
 describe('DIV-001 AC4 & DIV-002 AC5: overlapping divisions and players who fit two', () => {
   it('DIV-001 AC4: an overlapping age range of the same sex is saved; DIV-002 AC5: the suggestion takes the narrowest range and flags the player', async () => {
@@ -20,7 +20,7 @@ describe('DIV-001 AC4 & DIV-002 AC5: overlapping divisions and players who fit t
         status: 'Draft',
         refereePinHash: 'dummyhash',
       });
-      await createDivisionsService().createDefaultDivisions(db, tournamentId);
+      await addClassicDivisions(db, tournamentId);
       const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       // Free mode: Muži 18–35 widened to 18–40 now overlaps Muži 36–65 for ages 36 to 40.

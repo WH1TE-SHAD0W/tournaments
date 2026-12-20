@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { tournaments } from '../../tournament/schema.js';
 import { players } from '../../registration/schema.js';
 import { divisions } from '../schema.js';
 import { createDivisionsRoutes } from '../routes.js';
-import { createDivisionsService } from '../service.js';
 
 // DIV-002 AC2-3 on the server: an accept refuses a target that is not open, whatever `manual` says, and stores nothing
 // when it refuses; an explicit `manual: false` is automatic, so a second admin's accept leaves the players automatic.
@@ -24,7 +24,7 @@ async function setup() {
     status: 'Draft',
     refereePinHash: 'dummyhash',
   });
-  await createDivisionsService().createDefaultDivisions(db, 'current');
+  await addClassicDivisions(db, 'current');
   const rows = await db.select().from(divisions);
   const idOf = (name: string) => {
     const found = rows.find((d) => d.name === name);

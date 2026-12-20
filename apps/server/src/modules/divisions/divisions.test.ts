@@ -6,33 +6,15 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { eq } from 'drizzle-orm';
 
 describe('Division Table & Rules (DIV-001, DIV-004)', () => {
-  it('DIV-001 AC1: should create default divisions (kids under 18, men 18-35, men 36-65, men 65+, women 18+) automatically upon new tournament creation', async () => {
+  it('DIV-001 AC1: a new tournament starts with phase 1 holding one division, Deti 0–18, any sex', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tourn = await getOrCreateTournament(db);
       expect(tourn).toBeDefined();
 
       const divs = await db.select().from(divisions).where(eq(divisions.tournamentId, tourn.id));
-      expect(divs).toHaveLength(5);
-
-      // The five default divisions, Slovak names (I18N-001) with the ids, age ranges and sex rules of DIV-001.
-      const expected = [
-        { id: `${tourn.id}-kids`, name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any' },
-        { id: `${tourn.id}-men-18-35`, name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male' },
-        { id: `${tourn.id}-men-36-65`, name: 'Muži 36–65', minAge: 36, maxAge: 65, sexRule: 'male' },
-        { id: `${tourn.id}-men-65plus`, name: 'Muži 65+', minAge: 66, maxAge: 120, sexRule: 'male' },
-        { id: `${tourn.id}-women`, name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female' },
-      ];
-      const byId = new Map(divs.map((d) => [d.id, d]));
-      for (const want of expected) {
-        expect(byId.get(want.id), `division ${want.id}`).toMatchObject({
-          name: want.name,
-          minAge: want.minAge,
-          maxAge: want.maxAge,
-          sexRule: want.sexRule,
-        });
-      }
-      expect(divs.map((d) => d.name).sort()).toEqual(expected.map((e) => e.name).sort());
+      expect(divs).toHaveLength(1);
+      expect(divs[0]).toMatchObject({ id: `${tourn.id}-kids`, name: 'Deti', minAge: 0, maxAge: 18, sexRule: 'any', stage: 'pool', phase: 1 });
     } finally {
       await cleanup();
     }

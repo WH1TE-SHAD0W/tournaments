@@ -339,6 +339,7 @@ async function createPlayerInPool(
       source: options.source,
       tournamentId: tournament.id, // ADM-011 item 7
       divisionId: null, // REG-006 AC1: new players always enter the shared pool
+      phase: await latestPhase(tx as unknown as Db, tournament.id), // REG-006 item 1, DIV-012 item 1: the latest phase
       personalTokenHash,
       isDuplicate: possibleDuplicates.length > 0,
     }).returning({
@@ -796,8 +797,11 @@ export async function executeBulkImport(
         if (row.age! < 16) underSixteen++;
       }
 
-      // One multi-row insert (a 500-row import stays one statement).
-      if (toInsert.length > 0) await txDb.insert(players).values(toInsert);
+      // One multi-row insert (a 500-row import stays one statement). DIV-012 item 1: every row in the latest phase.
+      if (toInsert.length > 0) {
+        const phase = await latestPhase(txDb, tournament.id);
+        await txDb.insert(players).values(toInsert.map((row) => ({ ...row, phase })));
+      }
 
       await auditService.record(txDb, {
         who: actorWho,
@@ -864,7 +868,8 @@ export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@t
       }
     }
 
-    await txDb.update(players).set({ status: 'active', updatedAt: new Date() }).where(eq(players.id, playerId));
+    // DIV-012 item 1 (#1317): a pending or waitlisted player becomes active in the latest phase, like a new one.
+    await txDb.update(players).set({ status: 'active', phase: await latestPhase(txDb, existing.tournamentId), updatedAt: new Date() }).where(eq(players.id, playerId));
     await auditService.record(txDb, {
       who: actorWho,
       what: 'player.accept',
@@ -882,6 +887,20 @@ export interface GetPlayersQuery {
   q?: string;
 }
 
+/**
+ * DIV-012 item 1 (#1317): the tournament's latest phase, the highest phase of its divisions and players (1 when it has
+ * neither). A new player (QR, admin add, import) is stored in it.
+ */
+export async function latestPhase(db: Db, tournamentId: string): Promise<number> {
+  const res = await db.execute(sql`
+    SELECT greatest(
+      coalesce((SELECT max(${divisions.phase}) FROM ${divisions} WHERE ${divisions.tournamentId} = ${tournamentId}), 1),
+      coalesce((SELECT max(${players.phase}) FROM ${players} WHERE ${players.tournamentId} = ${tournamentId}), 1)
+    ) AS phase
+  `);
+  return Number((res.rows[0] as { phase?: unknown } | undefined)?.phase ?? 1);
+}
+
 export async function updatePlayersDivision(
   db: Db,
   playerIds: string[],
@@ -889,10 +908,14 @@ export async function updatePlayersDivision(
   options: { manual?: boolean } = {}
 ) {
   if (playerIds.length === 0) return;
-  const setFields: { divisionId: string | null; divisionManual?: boolean; updatedAt: Date } = {
+  const setFields: { divisionId: string | null; divisionManual?: boolean; phase?: SQL; updatedAt: Date } = {
     divisionId: targetDivisionId,
     updatedAt: new Date(),
   };
+  // DIV-012 Default (#1317): a player moved into a division takes that division's phase; out of a division they keep theirs.
+  if (targetDivisionId !== null) {
+    setFields.phase = sql`coalesce((SELECT ${divisions.phase} FROM ${divisions} WHERE ${divisions.id} = ${targetDivisionId}), ${players.phase})`;
+  }
   if (targetDivisionId === null) {
     setFields.divisionManual = false;
   } else if (options.manual !== undefined) {
@@ -934,7 +957,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
   const result = await db.execute(sql`
     SELECT id, name, age, sex, phone, email, status, source, division_id as "divisionId", 
-           division_manual as "divisionManual",
+           division_manual as "divisionManual", phase,
            personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", 
            created_at as "createdAt", updated_at as "updatedAt"
     FROM ${players}
@@ -953,6 +976,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     source: String(row.source),
     divisionId: row.divisionId ? String(row.divisionId) : null,
     divisionManual: Boolean(row.divisionManual),
+    phase: Number(row.phase ?? 1),
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
     createdAt: isoTime(row.createdAt),
