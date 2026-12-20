@@ -10,6 +10,7 @@ import {
   splitMoveCount,
   splitPlayerIds,
   SMALL_DIVISION_MIN_PLAYERS,
+  sortDivisionsByAge,
   type AdminDivision,
 } from '../divisions-model';
 
@@ -107,5 +108,13 @@ describe('DIV-003 AC1: divisions are listed in Slovak order', () => {
     const sorted = sortDivisions(input).map((d) => d.name);
     expect(sorted).toEqual(['Čerství', 'Deti', 'Chlapci', 'Ženy']);
     expect(input[0].name).toBe('Čerství');
+  });
+});
+
+describe('sortDivisionsByAge: the cards follow the age timeline', () => {
+  it('orders by lower age, then any before men before women, then by name', () => {
+    const d = (id: string, name: string, minAge: number, sexRule: AdminDivision['sexRule']): AdminDivision => ({ id, name, minAge, maxAge: minAge + 5, sexRule, stage: 'pool' });
+    const sorted = sortDivisionsByAge([d('w', 'Ženy', 0, 'female'), d('k', 'Deti', 10, 'any'), d('m', 'Muži', 0, 'male'), d('s', 'Seniori', 0, 'any')]);
+    expect(sorted.map((x) => x.id)).toEqual(['s', 'm', 'w', 'k']);
   });
 });

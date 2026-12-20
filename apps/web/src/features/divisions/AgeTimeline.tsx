@@ -1,6 +1,6 @@
 import './age-timeline.css';
 
-import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { AlertTriangle, CircleAlert, Columns2, Combine, GitMerge, Link2, Lock, Plus, Rows2, SlidersHorizontal, Unlink2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isTooSmall, type AdminDivision } from './divisions-model';
@@ -32,6 +32,8 @@ export interface TimelineEditing {
   mode: BoundaryMode;
   onMode: (mode: BoundaryMode) => void;
   onRanges: (changes: RangeChange[]) => void;
+  /** The ranges a dragged edge would save, while it is dragged (null when no drag runs), so the cards follow it live. */
+  onPreview?: (changes: RangeChange[] | null) => void;
   onGap: (gap: AgeSegment) => void;
   onSplitAge: (divisionId: string, axisMax: number) => void;
   onSplitSex: (divisionId: string) => void;
@@ -88,6 +90,11 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   const trackRef = useRef<HTMLDivElement>(null);
   const divisions = useMemo(() => (drag ? applyRanges(saved, drag.changes) : saved), [saved, drag]);
   const canEdit = edit !== undefined && !edit.busy;
+  const onPreview = edit?.onPreview;
+  const previewChanges = drag?.changes ?? null;
+  useEffect(() => {
+    onPreview?.(previewChanges);
+  }, [onPreview, previewChanges]);
   const gapFix = useMemo(() => (edit ? closeGaps(saved) : []), [edit, saved]);
   const selectId = useId();
   const gradientId = `${useId()}-density`;
