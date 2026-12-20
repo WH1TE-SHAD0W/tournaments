@@ -28,6 +28,8 @@ export const divisions = pgTable('divisions', {
   // BRK-004 item 4 (#893, owner's answer 2026-12-18): a division straight to its bracket keeps its random seed draw here,
   // `{ seed, order }` (the RNG seed and the player ids in seed order; ids only, no names). Null until drawn. No index.
   bracketDraw: jsonb('bracket_draw'),
+  // DIV-012 item 1 (#1317, owner's decision 2026-12-20): the division's phase ("Fáza"), 1, 2, …; no separate table.
+  phase: integer('phase').notNull().default(1),
 });
 
 export type Division = typeof divisions.$inferSelect;

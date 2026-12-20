@@ -111,7 +111,10 @@ try {
 process.exit(0);
 `;
 
-/** One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. */
+/**
+ * One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. The divisions carry
+ * their sex rules: since #1317 a start takes every fitting player of other pool divisions (DIV-004 item 3).
+ */
 function seedRows() {
   const player = (divisionId: string, sex: 'M' | 'F') => (name: string, i: number) => ({
     tournamentId: 'current',
@@ -134,8 +137,8 @@ function seedRows() {
       pinVersion: 1,
     },
     divisions: [
-      { id: MEN, tournamentId: 'current', name: 'Muži 18–35', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
-      { id: WOMEN, tournamentId: 'current', name: 'Ženy', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
+      { id: MEN, tournamentId: 'current', name: 'Muži 18–35', sexRule: 'male', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
+      { id: WOMEN, tournamentId: 'current', name: 'Ženy', sexRule: 'female', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
     ],
     players: [...MEN_NAMES.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
     tables: TABLES.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),

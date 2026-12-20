@@ -66,6 +66,7 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | `source` | `player_source` | no | `qr` | `qr` or `admin` |
 | `division_id` | text | yes | | the player's division; null while in the pool (no foreign key) |
 | `division_manual` | boolean | no | `false` | the admin placed the player by hand (DIV-003) |
+| `phase` | integer | no | `1` | the player's phase, "Fáza" (DIV-012, #1317); a new player is in the latest phase |
 | `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
 | `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
 | `final_placing` | integer | yes | | 1 to 4 once the division is final (BRK-006); check `players_final_placing_range` |
@@ -93,6 +94,7 @@ A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `
 | `stage` | text | no | `pool` | `pool`, `started`, `group_stage`, `playoffs`, `completed` (DIV-004) |
 | `start_time` | timestamptz | yes | | when the division started |
 | `small_division_choice` | text | yes | | `one_group`, `straight_to_bracket` (DIV-005 item 3) |
+| `phase` | integer | no | `1` | the division's phase, "Fáza" (DIV-012, #1317) |
 
 ### `groups` (module `divisions`, `group-schema.ts`)
 A group of a division (DIV-005 to DIV-008). FKs: `division_id` → `divisions.id` (cascade), `table_id` →
@@ -334,6 +336,14 @@ Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 
 after a deletion do not hold the data.
 
 ## Notes per migration
+
+### Phases (migration 0026, #1317)
+- `players.phase` and `divisions.phase` (integer, not null, default `1`, no index, no new table; owner's decision
+  on #1317, 2026-12-20). The default fills every existing row with phase 1. The tournament's latest phase is the
+  highest phase of its divisions and players. "Vytvoriť ďalšiu fázu" (`POST /api/admin/t/<id>/divisions/next-phase`,
+  DIV-012 item 3) moves every division in stage `pool` and every active player not in a started division to the next
+  phase in one transaction, audited as `division.next_phase` with counts only. A player moved into a division takes its
+  phase.
 
 ### Columns added for the playoffs (migration 0012, #186)
 - `divisions.qualifiers_mode` (text, `per_group` default; `qualifiers_count` holds the number for either mode).

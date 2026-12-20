@@ -80,7 +80,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 3 waits for its issues
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column waits for part 2; item 3 waits for its issues
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted with Slovak collation (I18N-005).

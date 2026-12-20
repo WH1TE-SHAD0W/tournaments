@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, divisionIdParamSchema, listDivisionsQuerySchema, divisionSuggestionQuerySchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, nextPhaseSchema, divisionIdParamSchema, listDivisionsQuerySchema, divisionSuggestionQuerySchema } from './validation.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import type { Division } from './schema.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
@@ -34,6 +34,7 @@ function createdDivisionJson(created: Division) {
     tieDecider: created.tieDecider,
     bestOfOverrides: JSON.parse(created.bestOfOverrides),
     stage: created.stage,
+    phase: created.phase,
   };
 }
 
@@ -76,11 +77,20 @@ export function createDivisionsRoutes(db: Db) {
         tieDecider: div.tieDecider,
         bestOfOverrides: JSON.parse(div.bestOfOverrides),
         stage: div.stage,
+        phase: div.phase,
         startTime: div.startTime,
         smallDivisionChoice: div.smallDivisionChoice,
       }))
     );
   })
+
+  // DIV-012 item 3 (#1317): "Vytvoriť ďalšiu fázu", with a request id; one transaction and one audit entry (counts only).
+    .post('/next-phase', idempotency, validateRequest({ body: nextPhaseSchema }), async (c) => {
+      const parsed = validBody(c, nextPhaseSchema);
+      const tournamentId = tournamentOf(c, parsed.tournamentId);
+      const out = await answerInTransaction(c, db, 201, (tx) => service.createNextPhase(tx, tournamentId, actorOf(c)), (r) => r);
+      return c.json(out.body, out.status);
+    })
 
   // Admin create division
     .post(

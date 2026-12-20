@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import pkg from 'pg';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { createApp } from '../../../app.js';
 import { createAuth } from '../../auth/auth.js';
 import { user } from '../../auth/schema.js';
@@ -21,7 +22,7 @@ import { mergePlayers } from '../merge.js';
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function fixture(db: TestDb) {
-  await getOrCreateTournament(db);
+  await addClassicDivisions(db, (await getOrCreateTournament(db)).id);
   const all = await db.select().from(divisions);
   await db.insert(tables).values({ id: 't1', tournamentId: theTournamentId, label: '1' });
   const mk = (name: string, age = 30) => addPlayerByHand(db, { name, age, sex: 'M' });

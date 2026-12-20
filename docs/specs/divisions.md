@@ -11,7 +11,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-001 Default divisions with editable rules
 - **Status:** accepted
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`)
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`; #272), since #1317 one division `Deti` 0–18 in phase 1 (`divisions.test.ts`); items 6 and 7 within one phase on the server by #1317 part 1 (`reassignByAge` and `startSet` take the phase; `__tests__/phases.test.ts`), the screen's per-phase count waits for part 2; item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`)
 - **Acceptance:**
   1. A new tournament starts with phase 1 (DIV-012) holding one division covering ages 0–18, any
      sex. Every other division is created on the timeline ("+ Nová kategória", DIV-003 item 1).
@@ -122,7 +122,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
-- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113. The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
+- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113; item 3 on the server by #1317 part 1 (`startSet` and `takeStartSet` in the divisions service, the count of `GET …/divisions/:id/group-sizes`; `__tests__/phases.test.ts`), the confirmation text waits for part 2. The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
 - **Acceptance:**
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
@@ -326,7 +326,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-012 Phases and the stats block
 - **Status:** accepted
-- **Delivered by:** not yet (#1317)
+- **Delivered by:** items 1, 3 and 5 on the server by #1317 part 1 (`phase` on `players` and `divisions`, migration 0026; `latestPhase` in `apps/server/src/modules/registration/service.ts`; `createNextPhase` and `POST /api/admin/t/<id>/divisions/next-phase` in `apps/server/src/modules/divisions/`; test `apps/server/src/modules/divisions/__tests__/phases.test.ts`); items 2 and 4 (the screen) wait for part 2
 - **Acceptance:**
   1. Every player and every division belongs to a phase ("Fáza"), stored as an integer phase number
      on the player and on the division (no separate table). Existing players and divisions are in

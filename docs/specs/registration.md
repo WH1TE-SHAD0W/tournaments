@@ -115,7 +115,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-006 Everyone goes into one shared pool
 - **Status:** accepted
-- **Delivered by:** #144 (item 3)
+- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 part 1 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`)
 - **Acceptance:**
   1. A new player has no division (the pool) and is in the latest phase (DIV-012). Their division
      follows the phase's age ranges (DIV-001 item 7) and is fixed when that division starts (DIV-004
