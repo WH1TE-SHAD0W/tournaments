@@ -80,16 +80,21 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column by #1317 part 2 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted with Slovak collation (I18N-005).
   2. Search by name ignores diacritics (I18N-006).
   3. From the list the admin can edit, withdraw, merge duplicates (REG-004), move between divisions
      (DIV-003), import (REG-007), export (ADM-007) and delete a player's data (PRV-004).
+  4. From the list the admin marks or unmarks a club player (ADM-018).
+  5. The list has a "Klub" filter, a count of the marked players and a badge next to a marked
+     player's name, admin only (ADM-019 item 1).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
-  owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division. 2026-12-20: item 1's
-  "Fáza" column implemented via #1317; status stays accepted (item 3).
+  owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 1).
+  2026-12-20: item 1's "Fáza" column implemented via #1317 and #1333; status stays accepted (item 3).
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
@@ -207,26 +212,31 @@ and manage every tournament.
   the later matches on confirm; only a change that would need the bracket drawn again is refused.
 
 ### ADM-007 Exports
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`)
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
      and winner; headers and values in Slovak, UTF-8 with diacritics intact.
   2. A PDF of the results per division, in Slovak.
   3. Exports hold names and results only; never age, sex, phone or email.
+  4. A club player (ADM-018) is listed with their match results but no rank or placing, and no
+     export shows the mark (ADM-019 item 7).
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. Item 3 settled by default
   (PRV-001).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 7). Status back to accepted until #1326's build.
 
 ### ADM-008 Printable diplomas
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); #444 (item 1: printing from the console, which opens that PDF in a new tab, `apps/web/src/features/exports/`)
 - **Acceptance:**
   1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
      date, division, placing and player name.
   2. Default: the top three per division get one; A4 portrait.
+  3. A club player (ADM-018) has no placing and gets no diploma.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
   spec's stated assumption. 2026-12-14: owner's answer to `context.md` §8 item 4 (#42, option a):
   items 1 and 2 confirmed; the layout comes from a v0 design.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added (ADM-018). Status back to accepted until #1323's build.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** implemented
@@ -449,3 +459,100 @@ and manage every tournament.
 - **History:** 2026-12-18: added by owner's decisions on #1105 (tables in Postgres, files in R2).
   2026-12-18: item 5, the table shape, is the owner's answer on #1122 (option a, one row per
   tournament; rejected: one row per place). 2026-12-19: implemented via #1123, #1124 and #1127.
+
+### ADM-018 Club players are marked by the admin and never advance
+- **Status:** accepted
+- **Delivered by:** waits for #1323's build
+- **Acceptance:**
+  1. In the players section (ADM-003) the admin marks or unmarks a player as **"Registrovaný hráč
+     klubu"** (a club player) by hand. The mark is admin-only: it is not on the public registration
+     form (REG-002) and it is never shown on public pages, the TV or exports, except as the
+     "mimo postupu" mark of item 4 (PRV-001).
+  2. The rule covers every marked player, of any age; the admin marks whoever applies. It is stored in
+     the column `players.club_player` (boolean, NOT NULL, default false), with its own migration.
+  3. A marked player under 18 is counted in and started into the adult divisions of their sex, as if
+     their age were 18 (the narrowest adult range that fits their sex), never into the 0–18 division
+     (DIV-001 items 6 and 7, DIV-004 item 3). A marked adult stays in the division their age and sex fit.
+  4. In the group a marked player plays and is ranked normally, and their matches count for everyone's
+     standings (RUL-007, RUL-008). In the standings they carry the mark **"mimo postupu"** (DSH-004).
+  5. At qualification a marked player is skipped: the next eligible player in the ranking takes the
+     spot (RUL-009 item 4, BRK-002, BRK-003). A marked player never enters a bracket and gets no final
+     placing or diploma (BRK-006, ADM-008).
+- **Default:** changing the mark is an admin change written to the audit log with no name, as for other
+  player edits (ADM-005, REG-007 item 3). It is allowed while the player's division has not started;
+  after the start it is allowed until the qualifiers of the player's group are computed (the bracket is
+  confirmed), and refused after that (409 `INVALID_STATE`, field `clubPlayer`) (settled by default,
+  2026-12-20, #1323).
+- **Default:** a small division that plays one group and no bracket takes its final placings from the
+  eligible players only; a marked player in it has no placing (settled by default, 2026-12-20, #1323).
+- **Default:** if a group has fewer eligible players than qualifying spots, the spots stay empty and are
+  not filled from other groups; the bracket is built as BRK-004 builds it for missing qualifiers (byes)
+  (settled by default, 2026-12-20, #1323).
+- **Default:** public standings show "mimo postupu" next to the marked player's name, so the public
+  understands the cut line; the mark itself and the word "klub" are never shown publicly (settled by
+  default, 2026-12-20, #1323).
+- **History:** 2026-12-20: added on the owner's decision on #1323, 2026-12-20 (club players, edge case
+  42): an admin-only mark, marked kids counted and started in the adult divisions, ranked in the group
+  with "mimo postupu", skipped at qualification, no placing or diploma; the column `players.club_player`
+  is the owner's approved schema change. The four Defaults settled by default, 2026-12-20, #1323.
+
+### ADM-019 Club players are shown and explained around the mark
+- **Status:** accepted
+- **Delivered by:** waits for #1326's build (after #1323's build adds `players.club_player`)
+- **Acceptance:**
+  1. **Players list (admin only).** The players section (ADM-003) has a **"Klub"** filter that shows
+     only the marked players (ADM-018), a count of the marked players, and a small badge next to a
+     marked player's name. None of it is on a public page, the TV or a public endpoint (PRV-001 item 5).
+  2. **Import.** The player import (REG-007 item 2) accepts an optional fourth cell **"Klub"**
+     (`áno` or `nie`, `ano` accepted; empty or missing is `nie`) that sets the mark of the imported player. An unknown
+     value makes that row invalid with its own reason, like the other import errors; the other rows
+     are not affected.
+  3. **Start dialog warning.** When the admin starts a division (DIV-004 item 3), the start
+     confirmation warns when club players would be more than a quarter of a group's players. It is a warning only: the admin may start anyway or regroup by hand (DIV-007).
+     Nothing spreads club players across groups automatically.
+  4. **Bracket preview.** The bracket preview (BRK-004) has a **"Preskočení"** row for each group
+     that lists the group's skipped club players (BRK-002 item 3) and the eligible player who moved
+     up into each spot they would have taken.
+  5. **Player card.** The marked player's own player card, the page reached with their personal link
+     (DSH-006), shows the note **"Hráš mimo postupu"**. The note is on that card only; other public
+     pages and the TV show only the standings mark "mimo postupu" (DSH-004 item 3), and the word
+     "klub" is never shown (PRV-001 item 5).
+  6. **Public standings cut line.** On the public Groups tab (DSH-004) and wherever the cut line is
+     drawn (BRK-002 item 2), it is drawn under the last eligible qualifier, not under a fixed row, so a skipped club
+     player ranked among the qualifying places sits above the line without being marked as going
+     through (RUL-009 item 4, BRK-002 item 3).
+  7. **Results export.** The results exports (ADM-007) list a club player with their match results
+     but no rank or placing. No export shows the mark, a "Klub" column or the word "klub" (ADM-018
+     item 1, PRV-001 item 5).
+- **Default:** "more than a quarter" in item 3 is strictly more than a quarter of the group's players
+  (a group of 4 or 5 is over from 2 club players, a group of 8 from 3). The groups are drawn only when
+  the start is confirmed, so the confirmation checks what it already knows, the planned group sizes
+  (DIV-005) and the players already placed in a group (DIV-006): it warns (a) for each planned group
+  whose already placed club players alone are over the threshold, naming the group, and (b) when the
+  division's club players are more than the sum of a quarter, rounded down, of each planned group's
+  size, so no draw can keep every group under the threshold, giving the count of club players and
+  that limit. The warning is shown with the start confirmation's other warnings and never blocks the
+  start; after the draw the admin regroups by hand (DIV-007) (settled by default, 2026-12-20, #1326).
+- **Default:** the import's fourth cell is always read as "Klub", ignoring case and diacritics (`áno`,
+  `ano`, `Áno`, `nie`); any other non-empty value makes the row invalid with the reason code
+  `CLUB_INVALID`, as `SEX_INVALID` does for the sex cell (a file that used a fourth cell for something
+  else now fails on those rows). The optional header row is still recognised by its second cell, as
+  today; its fourth cell may read "Klub". The mark is saved with the player in the import's one
+  transaction; its one audit entry is unchanged (counts only, no names) (settled by default,
+  2026-12-20, #1326).
+- **Default:** in the bracket preview's "Preskočení" row, a qualifier rule per group pairs each
+  skipped club player with the next eligible player of the same group; for a total for the division
+  the row lists the group's skipped club players and the eligible players who took the spots in the
+  cross-group comparison. When a spot stays empty (ADM-018, BRK-002 item 3) the row says that nobody
+  moved up. A group without skipped club players has no row (settled by default, 2026-12-20, #1326).
+- **Default:** the player card's note of item 5 comes from the ineligible flag that the personal-link
+  endpoint (`GET /api/player?token=`) carries for the player's own row, never from the mark itself;
+  it sits with the player's group position (settled by default, 2026-12-20, #1326).
+- **Default:** in the results exports of item 7 the club player keeps their row with the rank and
+  placing cells left empty; the export gives no reason (settled by default, 2026-12-20, #1326).
+- **History:** 2026-12-20: added on the owner's review of the club-player user stories, 2026-12-20
+  (#1326, on top of ADM-018 from #1323): the players-list filter, count and badge; the import's
+  "Klub" column; the start warning; the bracket preview's "Preskočení" row; the player card's note;
+  the cut line under the eligible qualifiers; club players without rank in the exports. Item 3, the
+  warning only at more than a quarter, settled by default, 2026-12-20, #1326; the other Defaults
+  settled by default, 2026-12-20, #1326.

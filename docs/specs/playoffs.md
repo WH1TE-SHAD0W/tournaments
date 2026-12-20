@@ -10,8 +10,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 ## Requirements
 
 ### BRK-001 Advancing to the playoffs
-- **Status:** implemented
-- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); item 1 server side by #406 (`groupStageState` in `packages/rules/src/groupStage.ts`; `GET /api/admin/playoffs/:divisionId/group-stage`, the bracket preview closed (blocker `group_stage_incomplete`) and the confirmation refused (409 `INVALID_STATE`, field `group_stage_incomplete`) in `apps/server/src/modules/playoffs/groupStage.ts`); forcing (item 1's other half, item 2) server side by #416 (`GET /api/admin/playoffs/:divisionId/unplayed-matches`, `POST …/unplayed-matches/:matchId/walkover` and `…/cancel` in `apps/server/src/modules/playoffs/forceGroupStage.ts`); its admin screen by #428 (`apps/web/src/features/playoffs/UnplayedMatchesPanel.tsx` in the bracket preview); the preview and the confirmation screen by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`, `ConfirmBracketDialog.tsx`)
+- **Status:** accepted
+- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); item 1 server side by #406 (`groupStageState` in `packages/rules/src/groupStage.ts`; `GET /api/admin/playoffs/:divisionId/group-stage`, the bracket preview closed (blocker `group_stage_incomplete`) and the confirmation refused (409 `INVALID_STATE`, field `group_stage_incomplete`) in `apps/server/src/modules/playoffs/groupStage.ts`); forcing (item 1's other half, item 2) server side by #416 (`GET /api/admin/playoffs/:divisionId/unplayed-matches`, `POST …/unplayed-matches/:matchId/walkover` and `…/cancel` in `apps/server/src/modules/playoffs/forceGroupStage.ts`); its admin screen by #428 (`apps/web/src/features/playoffs/UnplayedMatchesPanel.tsx` in the bracket preview); the preview and the confirmation screen by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`, `ConfirmBracketDialog.tsx`); item 4 waits for #1321
 - **Acceptance:**
   1. When all group matches of a division are complete, or the admin forces completion, the admin can
      open the bracket preview.
@@ -22,8 +22,14 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      or an admin takeover first. A walkover is the flagged one (RUL-014); a cancelled match counts for neither player.
      Nothing can be forced once the bracket is confirmed.
   3. Confirming the bracket moves the division to `playoffs` (DIV-004).
+  4. A division whose groups hold fewer than 6 players has no bracket (DIV-005 item 4): its bracket
+     preview stays closed and confirming a bracket is refused (409 `INVALID_STATE`); it completes
+     from its group standings (BRK-006 item 4).
+     Default: the preview answers with the blocker `small_division`; the stage route refuses
+     `playoffs` for it (409 `INVALID_STATE`, field `stage`). (settled by default, 2026-12-20, #1321)
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4a. Item 2 settled by default.
   2026-12-18: Default under item 2: only a match that has not started is forced, one at a time; a match in play is ended first. (settled by default, 2026-12-18)
+  2026-12-20: item 4 added on the owner's decision on #1321, 2026-12-20: a division under 6 players skips the bracket. Its blocker and refusal settled by default, 2026-12-20, #1321. Status back to accepted.
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
@@ -40,6 +46,10 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      players in the division's groups, and fills it in when the admin switches to a total that is not already the
      saved rule (15 players in 3 groups of 5 get 8: 3, 3 and 2). It is a suggestion, not a rule: the admin may save any
      other total, with no warning, and the bracket modes (BRK-004, RUL-011) handle it.
+  3. A club player (ADM-018) takes no qualifying place; the cut line is drawn among the eligible
+     players, and the next eligible player in the ranking takes the spot (RUL-009 item 4). If a group
+     has fewer eligible players than spots, the spots stay empty and the bracket is built as BRK-004
+     builds it for missing qualifiers.
   2. The qualifying places are highlighted with a cut line on the public Groups tab, in TV mode and in
      the admin preview.
      Default: players who go through are marked green (`--success`) with a green cut line after the last of them;
@@ -49,6 +59,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
   2026-12-18: Default under item 2: green for those who go through and the cut line, orange for a tie for the last spot, each with a text label or icon. (owner's answer, 2026-12-18 (#413))
   2026-12-18: Default under item 1: a power-of-two total is suggested, not required. (owner's answer, 2026-12-18 (#899))
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added; empty spots stay empty settled by default, 2026-12-20, #1323.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
@@ -62,9 +73,11 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
   3. A random draw is shown with its result and written to the audit log.
+  4. The tie and its decider are among eligible players only; a club player (ADM-018) is never in it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
   owner's change to RUL-010 (#186).
   2026-12-18: Default under item 1: a flashing notice while the tie is open opens its resolution, the choice of decider. (owner's answer, 2026-12-18 (#413))
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added.
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
@@ -110,6 +123,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      409 `MATCH_LOCKED` and nothing changes. The lock is computed from the match statuses, not
      stored: it lifts by itself when such a match is back to not started (`scheduled` or `called`)
      and no other match of the bracket has started or finished.
+  7. A "Preskočení" row for each group lists its skipped club players (ADM-018, BRK-002 item 3) and
+     the eligible player who moved up in their place (ADM-019 item 4).
 - **Open:** the specs have no action yet that resets a started match to not started; it is a separate
   action to specify before the lifting of the lock in item 6 can be built or tested (owner's note on
   #893, 18 Dec 2026). The refusal in item 6 does not depend on it.
@@ -121,6 +136,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: owner's answer (#893): the drawn order is stored in a new nullable column `divisions.bracket_draw` (jsonb, seed and player ids in seed order, ids only), with its own migration; item 4 changed.
   2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused; a move into an empty (bye) slot is a swap with the seed whose slot it is. (settled by default, 2026-12-18)
   2026-12-18: items 4 to 6 implemented by #1150 (the reset action of item 6 stays **Open:**).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 7 added (ADM-019 item 4).
 
 ### BRK-005 Winners advance
 - **Status:** accepted
@@ -141,13 +157,26 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-006 Final placings
 - **Status:** accepted
-- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run with the advance in the finishing transaction (#903), stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008); the stage-route guard on `completed` by #936 (`placingsFixed` in `apps/server/src/modules/playoffs/service.ts`)
+- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run with the advance in the finishing transaction (#903), stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008); the stage-route guard on `completed` by #936 (`placingsFixed` in `apps/server/src/modules/playoffs/service.ts`); item 4 waits for #1321
 - **Acceptance:**
   1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
      and the admin can move the division to `completed`.
      Default: a bracket without a third-place match (fewer than four qualifiers) places the loser of the
      match before the final 3rd and nobody 4th; with only a final there are places 1 and 2.
   2. The placings feed the CSV export (ADM-007) and the diplomas (ADM-008).
+  3. A club player (ADM-018) never enters a bracket and gets no final placing. In a division that
+     takes its placings from one group with no bracket, the placings go to the eligible players only.
+  4. A division without a bracket (DIV-005 item 4) takes its final placings from its one group's
+     standings (RUL-007, RUL-008) once its group stage is complete (BRK-001 item 1 or item 2), and the
+     admin can then move it to `completed`. The top three get diplomas as usual (ADM-008).
+     Default: the eligible players (item 3: club players are skipped) take places 1 to 4 in the
+     group's standings order, as a bracket's places 1 to 4 (a fifth gets none: the stored place stays
+     1 to 4, no migration); players the ranking cannot separate (RUL-008 item 4) share the place. The places are stored in the same field as a
+     bracket's (`players.final_placing`) and are fixed again when a group result is corrected while
+     the division is not completed. (settled by default,
+     2026-12-20, #1321)
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/03-data-and-api.md`.
   2026-12-18: Default under item 1: without a third-place match the loser of the match before the final is 3rd and nobody is 4th. (settled by default, 2026-12-18)
   2026-12-18: owner's choice on PR #909 (Questions item 1), delivered by #936: the divisions stage route (`PATCH /api/admin/divisions/:id/stage`) also refuses `completed` (409 `INVALID_STATE`, field `placings`) until the placings are fixed, through `placingsFixed` in the playoffs service.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added; the one-group case settled by default, 2026-12-20, #1323.
+  2026-12-20: item 4 added on the owner's decision on #1321, 2026-12-20: a small division's group standings are its final placings. Places 1 to 4, shared places and correction settled by default, 2026-12-20, #1321.

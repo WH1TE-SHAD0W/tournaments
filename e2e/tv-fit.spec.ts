@@ -4,8 +4,9 @@ import { createServer as createNetServer } from 'node:net';
 import { resolve } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-// #1310: every TV page fits 1920×1080 (DSH-007 AC1, AC3), the group standings split into pages of whole groups, one
-// page per rotation round, and two divisions' brackets show in turn, scaled to fit (DSH-007 AC4). TV project only
+// #1310, #1318: every TV page fits 1920×1080 (DSH-007 AC1, AC3), the group standings split per division into pages of
+// whole groups, all shown in the same round with a STRANA x / y pill, and two divisions' brackets show in turn, scaled
+// to fit (DSH-007 AC4). TV project only
 // (1920x1080, WebKit). Nothing is faked: the spec starts the real server against a fresh, migrated Postgres database of
 // its own (`createTestDatabase`, PLT-009) and a Vite dev server whose /api and /ws proxy points at that server (factory
 // lesson #733). Two divisions are seeded, 12 tables: a men's division of 44 in 11 groups of 4 (best of 5), which gives
@@ -110,7 +111,10 @@ try {
 process.exit(0);
 `;
 
-/** One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. */
+/**
+ * One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. The divisions carry
+ * their sex rules: since #1317 a start takes every fitting player of other pool divisions (DIV-004 item 3).
+ */
 function seedRows() {
   const player = (divisionId: string, sex: 'M' | 'F') => (name: string, i: number) => ({
     tournamentId: 'current',
@@ -133,8 +137,8 @@ function seedRows() {
       pinVersion: 1,
     },
     divisions: [
-      { id: MEN, tournamentId: 'current', name: 'Muži 18–35', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
-      { id: WOMEN, tournamentId: 'current', name: 'Ženy', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
+      { id: MEN, tournamentId: 'current', name: 'Muži 18–35', sexRule: 'male', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
+      { id: WOMEN, tournamentId: 'current', name: 'Ženy', sexRule: 'female', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
     ],
     players: [...MEN_NAMES.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
     tables: TABLES.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),
@@ -394,7 +398,7 @@ async function overflows(page: Page): Promise<string[]> {
   });
 }
 
-test.describe('DSH-007: every TV page fits 1920×1080 (#1310)', () => {
+test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
   test.describe.configure({ mode: 'serial' });
   let stack: Stack | null = null;
 
@@ -409,7 +413,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310)', () => {
     stack = null;
   });
 
-  test('DSH-007 AC1, AC3, AC4: 12 tables in deciding sets, standings pages of whole groups and two brackets in turn, all within the screen', async ({ page }, testInfo) => {
+  test('DSH-007 AC1, AC3, AC4: 12 tables in deciding sets, every per-division standings page in one round and two brackets in turn, all within the screen', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
     test.setTimeout(480_000);
     const s = stack!;
@@ -473,38 +477,65 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310)', () => {
       await admin(request, s, 'POST', `/playoffs/${division}/bracket`, { mode: preview.defaultMode, version: preview.version });
     }
 
-    // A fresh screen: tables 2 min, standings 20 s, bracket 20 s per round. Step the clock round by round and note what
-    // each standings and bracket slot shows.
+    // A fresh screen: tables 2 min, then every standings page for 20 s each, then the bracket for 20 s (#1318). Walk one
+    // round page by page and note what each standings slot shows, then the brackets of the next rounds.
     await page.goto(`${s.web}/t/current/tv`);
     await expect(page.locator('article.tv-court-card').first()).toBeVisible({ timeout: 30_000 });
-    const standingsPages: string[][] = [];
-    const bracketDivisions: string[] = [];
-    for (let round = 0; round < 3; round += 1) {
-      await page.clock.fastForward(round === 0 ? 125_000 : 160_000 - 20_000);
-      await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'standings');
-      const groups = await page.locator('.tv-group-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('data-group-id') ?? ''));
-      standingsPages.push(groups);
-      expect(await overflows(page), `standings round ${round + 1}`).toEqual([]);
-      await testInfo.attach(`tv-standings-round-${round + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
+    const main = page.locator('main.tv-mode');
+    const pill = page.locator('.tv-page-pill');
+    const title = page.getByRole('heading', { level: 1 });
+    const shown: Array<{ division: string; groups: string[]; title: string; pill: string }> = [];
+    let roomHeight = 0;
+    await page.clock.fastForward(125_000);
+    for (let i = 0; i < 20; i += 1) {
+      await expect(main).toHaveAttribute('data-view', i === 0 ? 'standings' : /standings|bracket/);
+      if ((await main.getAttribute('data-view')) !== 'standings') break;
+      const standings = page.locator('.tv-fit-inner .tv-standings');
+      await expect(standings).toHaveCount(1);
+      if (i === 0) roomHeight = await page.locator('.tv-fit').evaluate((el) => el.getBoundingClientRect().height);
+      shown.push({
+        division: (await standings.getAttribute('data-division-id')) ?? '',
+        groups: await page.locator('.tv-group-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('data-group-id') ?? '')),
+        title: (await title.textContent()) ?? '',
+        pill: (await pill.textContent()) ?? '',
+      });
+      expect(await overflows(page), `standings page ${i + 1}`).toEqual([]);
+      await testInfo.attach(`tv-standings-page-${i + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
       await page.clock.fastForward(20_000);
-      await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'bracket');
-      const bracket = page.locator('.tv-bracket');
-      await expect(bracket).toBeVisible();
-      bracketDivisions.push((await bracket.getAttribute('data-division-id')) ?? '');
-      expect(await overflows(page), `bracket round ${round + 1}`).toEqual([]);
-      await testInfo.attach(`tv-bracket-round-${round + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
     }
 
-    // DSH-007 AC4: 12 groups do not fit one page; the pages hold whole groups, take turns round by round and together
-    // show every group exactly once.
-    expect(standingsPages[0]!.length).toBeLessThan(12);
-    expect(standingsPages[1]).not.toEqual(standingsPages[0]);
-    const cycleLength = standingsPages.findIndex((p, i) => i > 0 && p.join() === standingsPages[0]!.join());
-    const pages = cycleLength > 0 ? standingsPages.slice(0, cycleLength) : standingsPages.slice(0, 2);
-    const all = pages.flat();
+    // DSH-007 AC4 (#1318): 12 groups over two divisions need more than one page; every page comes up in this one round,
+    // before the bracket, and together they show every group exactly once.
+    const n = shown.length;
+    expect(n).toBeGreaterThan(2);
+    const all = shown.flatMap((p) => p.groups);
     expect(new Set(all).size).toBe(all.length);
     expect(all).toHaveLength(12);
-    // DSH-007 AC4: each division with playoffs shows its bracket in turn.
+    // Each page holds one division's groups, headed with its name; the divisions come in the screen's order (here
+    // both start at age 0 for any sex, so by name: Muži 18–35, then Ženy).
+    expect(shown.map((p) => p.division)).toEqual([...Array(n - 1).fill(MEN), WOMEN]);
+    expect(shown.slice(0, n - 1).every((p) => p.title === 'Muži 18–35 — skupiny')).toBe(true);
+    expect(shown[n - 1]!.title).toBe('Ženy — skupiny');
+    expect(shown[n - 1]!.groups).toHaveLength(1);
+    // DSH-007 AC3, AC4: the STRANA x / y pill counts the standings pages across the divisions.
+    expect(shown.map((p) => p.pill)).toEqual(shown.map((_, i) => `STRANA ${i + 1} / ${n}`));
+
+    // DSH-007 AC4: then the bracket; each division with playoffs shows its bracket in turn, one per round.
+    const round = 120_000 + n * 20_000 + 20_000;
+    const bracketDivisions: string[] = [];
+    for (let r = 0; r < 3; r += 1) {
+      await expect(main).toHaveAttribute('data-view', 'bracket');
+      const bracket = page.locator('.tv-bracket');
+      await expect(bracket).toBeVisible();
+      await expect(pill).toHaveCount(0);
+      // #1318: the pill's room is kept without a pill, so the room (and the number of standings pages) never changes.
+      // (Sub-pixel differences come from the heading's glyphs, not from the pill.)
+      expect(Math.abs((await page.locator('.tv-fit').evaluate((el) => el.getBoundingClientRect().height)) - roomHeight)).toBeLessThan(1);
+      bracketDivisions.push((await bracket.getAttribute('data-division-id')) ?? '');
+      expect(await overflows(page), `bracket round ${r + 1}`).toEqual([]);
+      await testInfo.attach(`tv-bracket-round-${r + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.clock.fastForward(round);
+    }
     expect(bracketDivisions.slice(0, 2).sort()).toEqual([MEN, WOMEN].sort());
     expect(bracketDivisions[2]).toBe(bracketDivisions[0]);
   });

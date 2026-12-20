@@ -115,7 +115,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-006 Everyone goes into one shared pool
 - **Status:** implemented
-- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 part 1 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1317 part 2 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`)
+- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1333 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`)
 - **Acceptance:**
   1. A new player has no division (the pool) and is in the latest phase (DIV-012). Their division
      follows the phase's age ranges (DIV-001 item 7) and is fixed when that division starts (DIV-004
@@ -127,11 +127,11 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4. 2026-12-20: owner's decision on
   #1317, 2026-12-20: items 1 and 2 changed: the suggestion is gone (DIV-002 retired), a player's
   division follows the phase's age ranges and is fixed at the division's start, and starting a
-  division leaves registration open. Status back to accepted. 2026-12-20: items 1 and 2 implemented via #1317; status
-  implemented.
+  division leaves registration open. Status back to accepted. 2026-12-20: items 1 and 2 implemented via #1317 and #1333;
+  status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
@@ -140,6 +140,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      age, sex); the preview shows each row as valid, invalid (with the reason) or a possible
      duplicate before anything is saved.
   3. Every add, edit, withdrawal and import writes an audit entry.
+  4. The import accepts an optional fourth cell "Klub" (`áno` or `nie`, `ano` accepted, empty is `nie`) that sets
+     the club-player mark (ADM-018); an unknown value makes the row invalid (ADM-019 item 2).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
   withdraw their own registration; they ask at the desk and the admin does it here.
@@ -152,3 +154,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-17: **Default:** an edit that lowers a player's age below 16 needs no new parent or guardian confirmation; the desk handles it. The edit form does not ask for the checkbox (only the add form does, REG-002 AC1), and the stored answer is not changed by an edit (#270).
   2026-12-17: **Default:** an edit refuses `status: withdrawn` (only the withdraw route withdraws: it walks over the unplayed matches and writes its audit, `INVALID_STATE`, field `status`), and a withdrawn player becomes `active` only while he has no group place (`INVALID_STATE`, field `status`) (#292).
   2026-12-18: **Default:** settled by default (#763): an edit treats an age, sex, phone or email sent back as stored (empty after the event, PRV-003, and ignoring outer spaces) as unchanged and neither checks nor writes it; a changed age or sex meets the add form's limits (4 to 100; M, F or other), and an edit cannot empty a stored age or sex (`VALIDATION_ERROR`, field `age` or `sex`; removing them is PRV-003's action). An edit locks the player row first, so a withdrawal or accept made at the same moment is never overwritten (REG-005).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 2). Status back to accepted until #1326's build.

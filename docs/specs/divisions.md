@@ -10,8 +10,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** implemented
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`; #272), since #1317 one division `Deti` 0–18 in phase 1 (`divisions.test.ts`); items 6 and 7 within one phase on the server by #1317 part 1 (`reassignByAge` and `startSet` take the phase; `__tests__/phases.test.ts`), and on the screen by #1317 part 2 (`placeByRange` and `countByRange` per phase in `apps/web/src/features/divisions/timeline-model.ts`, one timeline per phase in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-counts.spec.ts`, `e2e/admin-division-phases.spec.ts`); item 11 by #1317 part 2 (the floating bar in `AgeTimeline.tsx` and `age-timeline.css`; `__tests__/AgeTimelineNarrow.test.tsx`, `e2e/admin-division-phases.spec.ts`); item 1's create only on the timeline by #1317 part 2 (the create form is removed); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`)
+- **Status:** accepted
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`; #272), since #1317 one division `Deti` 0–18 in phase 1 (`divisions.test.ts`); items 6 and 7 within one phase on the server by #1317 (`reassignByAge` and `startSet` take the phase; `__tests__/phases.test.ts`), and on the screen by #1333 (`placeByRange` and `countByRange` per phase in `apps/web/src/features/divisions/timeline-model.ts`, one timeline per phase in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-counts.spec.ts`, `e2e/admin-division-phases.spec.ts`); item 11 by #1333 (the floating bar in `AgeTimeline.tsx` and `age-timeline.css`; `__tests__/AgeTimelineNarrow.test.tsx`, `e2e/admin-division-phases.spec.ts`); item 1's create only on the timeline by #1333 (the create form is removed); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`)
 - **Acceptance:**
   1. A new tournament starts with phase 1 (DIV-012) holding one division covering ages 0–18, any
      sex. Every other division is created on the timeline ("+ Nová kategória", DIV-003 item 1).
@@ -33,6 +33,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      fits more than one division goes to the one with the narrowest age range (tie: the one listed
      first, as DIV-002 item 5). A player who fits no division (an age in a gap) stays where they are.
      The reassignment is one audit entry ("divisions reassigned by age") with the counts and no names.
+     A club player under 18 (ADM-018) is placed as if their age were 18, never in the 0–18 division.
   7. On the divisions screen (timeline blocks and division cards), a division in stage `pool` shows
      the number of active players of its phase (DIV-012) whose age and sex fit its range, wherever
      they are stored (in no division or in another division in stage `pool`); a player who fits two
@@ -42,6 +43,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      division in stage `pool` of the phase count in the division they are in. This is the set of
      players a start takes (DIV-004 item 3). A division with fewer than 3 players by this count is
      flagged so the admin can merge it into another, and the share percentage uses the same count.
+     A club player under 18 (ADM-018) counts as if their age were 18: in the narrowest adult range
+     that fits their sex, never in the 0–18 division; with no such division they count as a player
+     who fits no division. A club player aged 18 or over counts by their age as anyone else.
   8. While an edge is dragged on the timeline, the blocks, the cards' counts, captions and age fields
      follow the dragged ranges (a live preview), and keep them until the save answers.
   9. The division cards are listed by lower age, then by sex rule (any sex, men, women), then by name
@@ -74,7 +78,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   and item 7 is the set a start takes; item 11 (split buttons of a narrow block on hover and focus,
   outside the block). Item 7's handling of manual moves and of stored players who fit nothing, and
   item 11's name and count in the bar, settled by default, 2026-12-20, #1317. Status back to accepted.
-  2026-12-20: items 1, 6, 7 and 11 implemented via #1317 (part 1 server, part 2 screen); status implemented.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): items 6 and 7 count and place a club player under 18 as if aged 18 (ADM-018).
+  2026-12-20: items 1, 6, 7 (per phase) and 11 implemented via #1317 (server) and #1333 (screen); status stays accepted
+  until the club-player change of items 6 and 7 (#1323) is built.
 - **Default:** Item 1: the division of a new tournament is named "Deti" (settled by default, 2026-12-20, #1317). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273). Items 6 and 7: saving a timeline edit (range, sex rule, create, merge, split) does not store active players who are in no division yet; they count in the division they fit (item 7) and are stored in it when it starts (DIV-004 item 3) (settled by default, 2026-12-20, #1295, #1317). Item 7: a player the admin moved by hand, and a stored player who fits no division in stage `pool` of the phase, count in the division they are in, so the card's count is exactly the set its start takes (settled by default, 2026-12-20, #1317). Item 11: a block shows its split buttons inside it when it is at least 8 % of the timeline wide and its name and count when at least 5.2 % wide; below that, they move to the floating bar (settled by default, 2026-12-20, #1317).
 
 ### DIV-002 The app suggests how to split the pool
@@ -104,7 +110,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283 (server) and #795 (the locked-group move control on the board, to a locked group of any division or to a division without locked groups); item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock; the age timeline draws a started division locked by #1111, and its edits (split, merge, create, edges) refuse a started division by #1112; the card's quick row (typed ages, "Zlúčiť M+Ž", deleting an empty division) by #1115; item 1's create only on the timeline, in the phase of that timeline, by #1317 part 2 (the create form is removed from `DivisionsScreen.tsx`; a gap create sends `phase`; `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-divisions.spec.ts`)
+- **Delivered by:** item 2 by #283 (server) and #795 (the locked-group move control on the board, to a locked group of any division or to a division without locked groups); item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock; the age timeline draws a started division locked by #1111, and its edits (split, merge, create, edges) refuse a started division by #1112; the card's quick row (typed ages, "Zlúčiť M+Ž", deleting an empty division) by #1115; item 1's create only on the timeline, in the phase of that timeline, by #1333 (the create form is removed from `DivisionsScreen.tsx`; a gap create sends `phase`; `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-divisions.spec.ts`)
 - **Acceptance:**
   1. The admin can create a division (only on the timeline, "+ Nová kategória"; there is no create
      form), and split and merge a division while it is in stage `pool`; the
@@ -118,7 +124,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
-- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113; item 3 on the server by #1317 part 1 (`startSet` and `takeStartSet` in the divisions service, the count of `GET …/divisions/:id/group-sizes`; `__tests__/phases.test.ts`), and its confirmation by #1317 part 2 (the real count from `group-sizes` before Confirm, no closing-registration line, the seed list is the start set: `StageDialog.tsx`, `StartPreview.tsx`, `stage-model.ts`, `use-start-preview.ts`; `__tests__/DivisionStages.test.tsx`, `__tests__/stage-model.test.ts`, `e2e/admin-division-stages.spec.ts`, `e2e/admin-division-start-preview.spec.ts`). The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
+- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113; item 3 on the server by #1317 (`startSet` and `takeStartSet` in the divisions service, the count of `GET …/divisions/:id/group-sizes`; `__tests__/phases.test.ts`), and its confirmation by #1333 (the real count from `group-sizes` before Confirm, no closing-registration line, the seed list is the start set: `StageDialog.tsx`, `StartPreview.tsx`, `stage-model.ts`, `use-start-preview.ts`; `__tests__/DivisionStages.test.tsx`, `__tests__/stage-model.test.ts`, `e2e/admin-division-stages.spec.ts`, `e2e/admin-division-start-preview.spec.ts`). The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
 - **Acceptance:**
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
@@ -128,52 +134,71 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      phase in no division or in another division in stage `pool` whose age and sex fit it, plus those
      it already holds). The start confirmation shows that real count before the admin confirms.
      Starting a division does not close registration: the window stays as the admin set it
-     (REG-001), and the confirmation does not say that it closes registration.
+     (REG-001), and the confirmation does not say that it closes registration. A club player under
+     18 (ADM-018) is taken by the adult division their age would fit if it were 18, never by the 0–18
+     division (item 7 of DIV-001).
   4. One division can be in the playoffs while another is still in the pool.
+  5. The start confirmation warns when club players (ADM-018) would be more than a quarter of a
+     group's players, from the planned group sizes and the players already placed; it is a warning only, the admin may start anyway or regroup by
+     hand (ADM-019 item 3).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 3 changed: starting no longer closes registration, and
   the start takes the division's fitting players of its phase, with the real count in the confirmation.
-  2026-12-20: item 3 implemented via #1317 (server and confirmation); status stays accepted until the bracket moves.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 takes a club player under 18 into an adult division (ADM-018).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 3).
+  2026-12-20: item 3 implemented via #1317 (server) and #1333 (confirmation); status stays accepted until the bracket moves
+  and items 3 and 5 for club players (#1323, #1326) are built.
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`).
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`). Items 3 and 4 as changed on 2026-12-20 wait for #1321.
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
   2. Sizes are recalculated when players join, leave or move, until the groups lock.
-  3. A division with fewer than 6 players offers one group or going straight to the bracket.
-  4. Starting (DIV-004) a division of 2 to 5 players whose stored choice
-     (`divisions.small_division_choice`) is `straight_to_bracket` creates no groups and no group
-     matches; the division goes straight to its bracket, drawn and built as BRK-004 items 4 to 6 say.
-     Default: the bracket holds every active player of the division (not withdrawn, waitlisted or
-     pending); no one is cut. Starting moves the division to stage `started` and opens its bracket
-     preview at once; it never enters `group_stage`, and confirming the bracket moves it to
-     `playoffs` (BRK-001 item 3). With fewer than 2 or more than 5 active players the start is
-     refused (409 `INVALID_STATE`) and nothing changes; the admin picks one group or groups instead.
-     A division that has grown to 6 or more active players since the choice was saved (item 3 offers
-     it only under 6) starts into groups as any division does, and the start clears the saved choice.
+  3. A division with fewer than 6 players always plays one group. There is no choice: the
+     "Malá kategória" card is gone and going straight to the bracket is no longer offered.
+     Default: the count is the players the start stores in the division (DIV-004 item 3, the count
+     of DIV-001 item 7); the start
+     makes one group whatever target size or group count is set. The column
+     `divisions.small_division_choice` stays in the database, unused: a stored `one_group` or
+     `straight_to_bracket` is ignored, and the start makes one group (no migration).
+  4. A division whose groups hold fewer than 6 players skips the bracket: its bracket preview is
+     closed and it never enters `playoffs`. When its group stage is complete (all group matches
+     decided, or forced as BRK-001 item 2 says), its group standings (RUL-007, RUL-008) are its final
+     placings (BRK-006 item 4) and the admin moves it from `group_stage` to `completed`.
+     Default: the count is the players in the division's groups who are not withdrawn, taken when the
+     bracket preview or the completion is asked for, so a division that shrank below 6 after its
+     start also completes from its standings.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
   2026-12-18: item 4 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): a division of 2 to 5 players with `straight_to_bracket` starts straight into the bracket, with no groups and no group matches. 2026-12-18: Default under item 4: every active player is in the bracket; the start goes to the bracket preview without `group_stage`; a start with fewer than 2 active players is refused; from 6 on the choice no longer applies and the start clears it. (settled by default, 2026-12-18) 2026-12-18: item 1's input limits settled by default (#1116).
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
   2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
+  2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321.
 
 ### DIV-006 Shuffle, pre-assign and pin
-- **Status:** implemented
-- **Delivered by:** item 1 by #276; item 2 by #230 and #277 (item 3 retired)
+- **Status:** accepted
+- **Delivered by:** item 1 by #276 (the draw at the start); item 2 by #230 and #277 (the server keeps stored pins; item 3 retired); item 4 waits for #1321
 - **Acceptance:**
-  1. The admin runs a random draw (RUL-006) and can re-run it as often as needed before the groups
-     lock.
-  2. Before shuffling, the admin can place chosen players in a group on purpose and pin a player or a
-     whole group; pinned players stay put on every re-shuffle.
+  1. The groups come from the random draw (RUL-006) run when the division starts (DIV-004 item 3,
+     DIV-011). The groups page offers no re-draw ("Automaticky rozdeliť do skupín" is gone);
+     after the start the groups change only by moves and swaps (DIV-007).
+  2. A player or a group pinned before (stored pins, DIV-011 seeds) stays put when the server draws.
+     The admin no longer places or pins players on the groups page.
   3. Retired: there are no seeds. Only the players placed or pinned in item 2 stay put; everyone
      else is shuffled.
+  4. The groups page has no "Vopred priradení hráči" card (the pre-assign and pin form) and no pin
+     buttons; a player is placed in another group only by drag and drop or the move and swap
+     controls (DIV-007).
+     Default: the pin and unpin buttons on the group cards go with the card, since without a re-draw
+     a pin has no effect; the server's pin and place routes stay, unused by the page.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-14: owner's answer to
   `context.md` §8 item 13 (#48, option b): no seeds; pre-assigned players stay locked in their group
   and only the others are shuffled. Item 1 is random only; item 3 retired. 2026-12-17: pinned-group fill, tiny-group warning and
   placing before the draw settled by default (#230). 2026-12-18: owner's decision on #1104, 2026-12-18:
   DIV-011 brings seeds back for the players the admin picks when starting a division; item 3 stays
   retired. `context.md` §8 item 13 is now out of date for the group draw; the owner updates it.
+  2026-12-20: owner's decision on #1321, 2026-12-20: no re-draw on the groups page (item 1), the pre-assign and pin card removed (items 2 and 4); moving is by drag and drop. The pin buttons going with it settled by default, 2026-12-20, #1321. Status back to accepted.
 - **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
@@ -302,7 +327,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-012 Phases and the stats block
 - **Status:** implemented
-- **Delivered by:** items 1, 3 and 5 on the server by #1317 part 1 (`phase` on `players` and `divisions`, migration 0026; `latestPhase` in `apps/server/src/modules/registration/service.ts`; `createNextPhase` and `POST /api/admin/t/<id>/divisions/next-phase` in `apps/server/src/modules/divisions/`; test `apps/server/src/modules/divisions/__tests__/phases.test.ts`); items 2 and 4 and item 3's confirmation by #1317 part 2 (`PhaseStatsBlock.tsx`, `phaseStats`, `nextPhaseMoves`, `phasesOf` and `playersOfPhase` in `timeline-model.ts`, `createNextPhase` in `divisions-api.ts`, the stacked phases in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-phases.spec.ts`)
+- **Delivered by:** items 1, 3 and 5 on the server by #1317 (`phase` on `players` and `divisions`, migration 0026; `latestPhase` in `apps/server/src/modules/registration/service.ts`; `createNextPhase` and `POST /api/admin/t/<id>/divisions/next-phase` in `apps/server/src/modules/divisions/`; test `apps/server/src/modules/divisions/__tests__/phases.test.ts`); items 2 and 4 and item 3's confirmation by #1333 (`PhaseStatsBlock.tsx`, `phaseStats`, `nextPhaseMoves`, `phasesOf` and `playersOfPhase` in `timeline-model.ts`, `createNextPhase` in `divisions-api.ts`, the stacked phases in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-phases.spec.ts`)
 - **Acceptance:**
   1. Every player and every division belongs to a phase ("Fáza"), stored as an integer phase number
      on the player and on the division (no separate table). Existing players and divisions are in
@@ -335,7 +360,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   timelines. The migration is approved by the owner before the 27 December freeze. The counts in the
   pop-up, a new player in the latest phase, the median and the empty case of item 3 d, and the
   refusal of a phase with nothing to move settled by default, 2026-12-20, #1317. 2026-12-20: implemented via #1317
-  (part 1 server, part 2 screen); status implemented.
+  (server) and #1333 (screen); status implemented.
 - **Default:** Item 3 d: the median is the lower middle age of the phase's players with an age (for
   an even count the smaller of the two middle ages); with no player with an age, the division covers
   0–18; the division is named "Fáza N+1" (settled by default, 2026-12-20, #1317). Item 3: the
@@ -343,3 +368,37 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   disabled then; only active players move, other players keep their phase (settled by default,
   2026-12-20, #1317). A player the admin moves by hand into a division takes that division's phase
   (settled by default, 2026-12-20, #1317).
+
+### DIV-013 The groups page shows the chosen divisions' groups live
+- **Status:** accepted
+- **Delivered by:** not yet (#1321)
+- **Acceptance:**
+  1. At the top of the groups page ("Náhľad skupín") a row of division toggles replaces the division
+     dropdown. They look and work like the tables picker's toggle buttons in the settings
+     (`TablesPanel`), one per division, in the order of the divisions screen. They are multi-select:
+     any number can be on.
+  2. The groups of every division that is on are shown stacked, each division's groups under its
+     name, in the order of the toggles. Moving and swapping players (DIV-007) and locking (DIV-008)
+     work per division as before.
+  3. The page has no "Obnoviť" and no "Automaticky rozdeliť do skupín" button, no "Malá kategória"
+     card (DIV-005 item 3) and no "Vopred priradení hráči" card (DIV-006 item 4).
+  4. Once a division is in stage `group_stage`, each of its group cards shows the group's standings:
+     position, matches played, won and lost, sets, and points, ranked as RUL-007 and RUL-008 say
+     (the same table as the public Groups tab, DSH-004 item 1). The standings update from the live
+     system without a reload (LIV-004, about 2 seconds, LIV-008), and while the socket is down they
+     are read again every 3 seconds (LIV-006).
+- **Default:** (item 1) A toggle is shown for every division; a division whose groups do not exist
+  yet (stage `pool`) is shown off and cannot be turned on. With no choice in the URL, the first
+  division in the divisions screen's order whose groups exist is on. The toggles' state lives in the
+  URL query (`?divisions=<id>,<id>`), so a reload or a shared link keeps it. (settled by default,
+  2026-12-20, #1321)
+- **Default:** (item 4) The standings come from the same server ranking as the public standings
+  read the page already uses for the schedule (`GET /api/public/standings`, RUL-008, public
+  fields only); no new route. The live update follows the tables' channels (LIV-004, one channel per table) the
+  way the public tabs do and reads the standings again when a match on them ends or changes; there
+  is no per-division channel. Before `group_stage` the cards show the members as today. (settled
+  by default, 2026-12-20, #1321)
+- **History:** 2026-12-20: added on the owner's decision on #1321, 2026-12-20 (annotated screenshot
+  of the groups page): multi-select division toggles in the tables-picker style, divisions stacked,
+  live standings per group during `group_stage`; "Obnoviť", "Automaticky rozdeliť do skupín", the
+  small-division card and the pre-assign card removed. Defaults settled by default, 2026-12-20, #1321.

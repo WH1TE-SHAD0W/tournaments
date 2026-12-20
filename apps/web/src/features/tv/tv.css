@@ -170,7 +170,11 @@
  * format pill (tv-game-pill) under the title; at TV width the cards sit three to a row so a page of up to 6 cards
  * with their next games fits 1080 px of height.
  */
-.tv-page-pill { display: inline-block; margin-top: 12px; font: 700 clamp(9px, .8vw, 15px) 'Geist Mono', monospace; letter-spacing: .1em; }
+.tv-page-pill, .tv-page-pill-slot { display: inline-block; margin-top: 12px; font: 700 clamp(9px, .8vw, 15px)/1.2 'Geist Mono', monospace; letter-spacing: .1em; vertical-align: top; }
+/* #1318: an empty slot the pill's size, so the room under the title is the same with or without a pill. */
+.tv-page-pill-slot { visibility: hidden; }
+/* Below the TV layout the page scrolls, so no room needs keeping. */
+@media not ((min-width: 1024px) and (min-height: 600px)) { .tv-page-pill-slot { display: none; } }
 @media (min-width: 1600px) { .tv-courts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /*
@@ -215,3 +219,10 @@
 @media not ((min-width: 1024px) and (min-height: 600px)) {
   .tv-fit-inner { transform: none !important; }
 }
+
+/*
+ * DSH-007 item 4 (#1318): below the TV layout the standings are one scrolling page, grouped per division, each under
+ * its division's name. On the TV the name is the page's own heading (`.tv-title h1`), so a page needs no extra row.
+ */
+.tv-standings-divisions { display: grid; gap: 22px; }
+.tv-standings-division-title { margin: 0 0 10px; font-size: clamp(22px, 2.4vw, 34px); font-weight: 720; letter-spacing: -.04em; }
