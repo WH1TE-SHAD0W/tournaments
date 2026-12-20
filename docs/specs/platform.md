@@ -134,10 +134,17 @@ The conventions every module follows, and what it takes to run the app reliably 
   6. Host names are configuration, not code: each stack's public host is set in its `.env` and its
      Cloudflare Tunnel by the owner, and the repository names none. The staging host is chosen; the
      production host is chosen once staging runs.
+  7. Staging continuous delivery deploys the commit whose image build started the run. An automatic run is
+     skipped as stale only when `main` has a newer commit whose own image build will run: a commit after the
+     run's SHA whose author is not `github-actions[bot]`. When every newer commit on `main` is a bot commit
+     (such as the roadmap refresh, which starts no workflow and builds no image), the run deploys its own SHA.
+     A SHA that is not on `main` is refused, a slow build never puts an older version back over a newer human
+     or merge commit, and a manual run deploys the full SHA it is given.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7. 2026-12-14: owner's answer
   to `context.md` §8 item 10 (#51): staging host chosen by the owner, production later; item 6
   added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
-  (self-hosted runner, workflow_run on main) added at the owner's request (#1201).
+  (self-hosted runner, workflow_run on main) added at the owner's request (#1201). 2026-12-20: item 7 (what counts as a stale
+  automatic run; bot-only commits after the SHA no longer skip the deploy) added at the owner's request (#1299).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented

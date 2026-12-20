@@ -101,7 +101,9 @@ from outside collaborators" to **Require approval for all outside collaborators*
 change a workflow to ask for the `staging` runner; the approval is the second barrier, after the job guard. A deploy that fails
 stops with its exit code; the script's own output and its way back are in
 `/srv/tournaments/deploy-logs/<sha>.log` on the VM (mode 600, the deploy user only), never in the public workflow
-log. Deploys queue one at a time, and an automatic run for a commit `main` has already moved past is skipped. To redeploy or go back by
+log. Deploys queue one at a time. An automatic run is skipped only when `main` has a newer commit whose author is not
+`github-actions[bot]` (that commit's own run deploys it); bot-only commits after the SHA, such as the roadmap
+refresh, build no image, so the run deploys its own SHA (PLT-008 item 7). To redeploy or go back by
 hand, run the workflow from the Actions tab with a full SHA, or use 2.0.
 
 ### 2.1 Check out the SHA

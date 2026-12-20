@@ -10,7 +10,8 @@ behind Cloudflare Tunnel.
 1. Deploy a tag to staging, check it, then promote the same tag to production:
    [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md). Staging is deployed automatically: every push to
    `main` goes to staging after its image is pushed (`.github/workflows/deploy-staging.yml`, on a self-hosted runner
-   on the staging VM; runbook section 2.0a). A manual run from the Actions tab takes a full SHA that must be on
+   on the staging VM; runbook section 2.0a). A run is skipped only if a newer non-bot commit is on `main`; a
+   later roadmap-bot commit alone does not stop it. A manual run from the Actions tab takes a full SHA that must be on
    `main`. Production is always deployed by hand.
 2. To go back, redeploy the previous tag: the **ROLLBACK** section at the top of the same runbook. A version that ran a
    database migration needs the extra steps there.
