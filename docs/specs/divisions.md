@@ -143,43 +143,54 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`).
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`). Items 3 and 4 as changed on 2026-12-20 wait for #1321.
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
   2. Sizes are recalculated when players join, leave or move, until the groups lock.
-  3. A division with fewer than 6 players offers one group or going straight to the bracket.
-  4. Starting (DIV-004) a division of 2 to 5 players whose stored choice
-     (`divisions.small_division_choice`) is `straight_to_bracket` creates no groups and no group
-     matches; the division goes straight to its bracket, drawn and built as BRK-004 items 4 to 6 say.
-     Default: the bracket holds every active player of the division (not withdrawn, waitlisted or
-     pending); no one is cut. Starting moves the division to stage `started` and opens its bracket
-     preview at once; it never enters `group_stage`, and confirming the bracket moves it to
-     `playoffs` (BRK-001 item 3). With fewer than 2 or more than 5 active players the start is
-     refused (409 `INVALID_STATE`) and nothing changes; the admin picks one group or groups instead.
-     A division that has grown to 6 or more active players since the choice was saved (item 3 offers
-     it only under 6) starts into groups as any division does, and the start clears the saved choice.
+  3. A division with fewer than 6 players always plays one group. There is no choice: the
+     "Malá kategória" card is gone and going straight to the bracket is no longer offered.
+     Default: the count is the players the start stores in the division (DIV-004 item 3, the count
+     of DIV-001 item 7); the start
+     makes one group whatever target size or group count is set. The column
+     `divisions.small_division_choice` stays in the database, unused: a stored `one_group` or
+     `straight_to_bracket` is ignored, and the start makes one group (no migration).
+  4. A division whose groups hold fewer than 6 players skips the bracket: its bracket preview is
+     closed and it never enters `playoffs`. When its group stage is complete (all group matches
+     decided, or forced as BRK-001 item 2 says), its group standings (RUL-007, RUL-008) are its final
+     placings (BRK-006 item 4) and the admin moves it from `group_stage` to `completed`.
+     Default: the count is the players in the division's groups who are not withdrawn, taken when the
+     bracket preview or the completion is asked for, so a division that shrank below 6 after its
+     start also completes from its standings.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
   2026-12-18: item 4 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): a division of 2 to 5 players with `straight_to_bracket` starts straight into the bracket, with no groups and no group matches. 2026-12-18: Default under item 4: every active player is in the bracket; the start goes to the bracket preview without `group_stage`; a start with fewer than 2 active players is refused; from 6 on the choice no longer applies and the start clears it. (settled by default, 2026-12-18) 2026-12-18: item 1's input limits settled by default (#1116).
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
   2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
+  2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321.
 
 ### DIV-006 Shuffle, pre-assign and pin
-- **Status:** implemented
-- **Delivered by:** item 1 by #276; item 2 by #230 and #277 (item 3 retired)
+- **Status:** accepted
+- **Delivered by:** item 1 by #276 (the draw at the start); item 2 by #230 and #277 (the server keeps stored pins; item 3 retired); item 4 waits for #1321
 - **Acceptance:**
-  1. The admin runs a random draw (RUL-006) and can re-run it as often as needed before the groups
-     lock.
-  2. Before shuffling, the admin can place chosen players in a group on purpose and pin a player or a
-     whole group; pinned players stay put on every re-shuffle.
+  1. The groups come from the random draw (RUL-006) run when the division starts (DIV-004 item 3,
+     DIV-011). The groups page offers no re-draw ("Automaticky rozdeliť do skupín" is gone);
+     after the start the groups change only by moves and swaps (DIV-007).
+  2. A player or a group pinned before (stored pins, DIV-011 seeds) stays put when the server draws.
+     The admin no longer places or pins players on the groups page.
   3. Retired: there are no seeds. Only the players placed or pinned in item 2 stay put; everyone
      else is shuffled.
+  4. The groups page has no "Vopred priradení hráči" card (the pre-assign and pin form) and no pin
+     buttons; a player is placed in another group only by drag and drop or the move and swap
+     controls (DIV-007).
+     Default: the pin and unpin buttons on the group cards go with the card, since without a re-draw
+     a pin has no effect; the server's pin and place routes stay, unused by the page.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-14: owner's answer to
   `context.md` §8 item 13 (#48, option b): no seeds; pre-assigned players stay locked in their group
   and only the others are shuffled. Item 1 is random only; item 3 retired. 2026-12-17: pinned-group fill, tiny-group warning and
   placing before the draw settled by default (#230). 2026-12-18: owner's decision on #1104, 2026-12-18:
   DIV-011 brings seeds back for the players the admin picks when starting a division; item 3 stays
   retired. `context.md` §8 item 13 is now out of date for the group draw; the owner updates it.
+  2026-12-20: owner's decision on #1321, 2026-12-20: no re-draw on the groups page (item 1), the pre-assign and pin card removed (items 2 and 4); moving is by drag and drop. The pin buttons going with it settled by default, 2026-12-20, #1321. Status back to accepted.
 - **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
@@ -348,3 +359,37 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   disabled then; only active players move, other players keep their phase (settled by default,
   2026-12-20, #1317). A player the admin moves by hand into a division takes that division's phase
   (settled by default, 2026-12-20, #1317).
+
+### DIV-013 The groups page shows the chosen divisions' groups live
+- **Status:** accepted
+- **Delivered by:** not yet (#1321)
+- **Acceptance:**
+  1. At the top of the groups page ("Náhľad skupín") a row of division toggles replaces the division
+     dropdown. They look and work like the tables picker's toggle buttons in the settings
+     (`TablesPanel`), one per division, in the order of the divisions screen. They are multi-select:
+     any number can be on.
+  2. The groups of every division that is on are shown stacked, each division's groups under its
+     name, in the order of the toggles. Moving and swapping players (DIV-007) and locking (DIV-008)
+     work per division as before.
+  3. The page has no "Obnoviť" and no "Automaticky rozdeliť do skupín" button, no "Malá kategória"
+     card (DIV-005 item 3) and no "Vopred priradení hráči" card (DIV-006 item 4).
+  4. Once a division is in stage `group_stage`, each of its group cards shows the group's standings:
+     position, matches played, won and lost, sets, and points, ranked as RUL-007 and RUL-008 say
+     (the same table as the public Groups tab, DSH-004 item 1). The standings update from the live
+     system without a reload (LIV-004, about 2 seconds, LIV-008), and while the socket is down they
+     are read again every 3 seconds (LIV-006).
+- **Default:** (item 1) A toggle is shown for every division; a division whose groups do not exist
+  yet (stage `pool`) is shown off and cannot be turned on. With no choice in the URL, the first
+  division in the divisions screen's order whose groups exist is on. The toggles' state lives in the
+  URL query (`?divisions=<id>,<id>`), so a reload or a shared link keeps it. (settled by default,
+  2026-12-20, #1321)
+- **Default:** (item 4) The standings come from the same server ranking as the public standings
+  read the page already uses for the schedule (`GET /api/public/standings`, RUL-008, public
+  fields only); no new route. The live update follows the tables' channels (LIV-004, one channel per table) the
+  way the public tabs do and reads the standings again when a match on them ends or changes; there
+  is no per-division channel. Before `group_stage` the cards show the members as today. (settled
+  by default, 2026-12-20, #1321)
+- **History:** 2026-12-20: added on the owner's decision on #1321, 2026-12-20 (annotated screenshot
+  of the groups page): multi-select division toggles in the tables-picker style, divisions stacked,
+  live standings per group during `group_stage`; "Obnoviť", "Automaticky rozdeliť do skupín", the
+  small-division card and the pre-assign card removed. Defaults settled by default, 2026-12-20, #1321.
