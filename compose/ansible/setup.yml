@@ -1,5 +1,5 @@
 ---
-# Prepare a plain Ubuntu 22.04 or 24.04 LTS VM. Safe to run again: a second run changes nothing.
+# Prepare a plain Ubuntu 22.04, 24.04 or 26.04 LTS VM. Safe to run again: a second run changes nothing.
 # Usage: ansible-playbook -i <inventory> setup.yml --ask-become-pass
 - name: Prepare the VM for the tournament stack
   hosts: tournaments_vms

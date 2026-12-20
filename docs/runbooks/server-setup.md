@@ -193,8 +193,8 @@ not on a VM. Sections 2.1 to 2.4 are the manual fallback: the same result by han
 
 Ansible prepares the VM: Docker and the Compose plugin, the container log limits, the clock, automatic
 security updates (no reboot, no Docker restart), the deploy user and the clone. It never handles secrets:
-create the `.env` by hand in step 7. Run it from Ubuntu in WSL over SSH with a key. Supported: **Ubuntu 22.04
-or 24.04 LTS** (x86_64 or arm64). Any other system is refused before anything changes.
+create the `.env` by hand in step 7. Run it from Ubuntu in WSL over SSH with a key. Supported: **Ubuntu 22.04, 24.04
+or 26.04 LTS** (x86_64 or arm64). Any other system is refused before anything changes.
 
 Keep the clone and the inventory on the WSL file system (`~/`), not under `/mnt/c`: Ansible ignores
 `ansible.cfg` in a world-writable folder.
