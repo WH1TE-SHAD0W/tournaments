@@ -258,7 +258,7 @@ describe('DIV-012 (#1317): phases and "Vytvoriť ďalšiu fázu"', () => {
     }
   });
 
-  it('DIV-012 AC4: a division is created in the phase named, never above the latest; merges stay within one phase', async () => {
+  it('DIV-003 AC1, DIV-012 AC4: a division is created in the phase named, never above the latest; merges stay within one phase', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedTournament(db);
