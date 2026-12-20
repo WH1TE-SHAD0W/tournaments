@@ -34,6 +34,9 @@ interface RegistrationSettingsPanelProps {
  * approval mode and the optional phone and email fields. Only the keys the admin changed are sent, against the version the
  * admin was looking at. What was typed stays on a failed save. A lost answer or a gateway answer (520 up) keeps the attempt:
  * the form then offers only its retry, which sends the same request id.
+ *
+ * Layout (#1329): the cap input is narrow with its hint beside it; every checkbox is a 44 px box on the left with its label
+ * on the same line, the explanation under the label; the labels use the match format table's row-label font.
  */
 export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved, onNotice }: RegistrationSettingsPanelProps) {
   const { t } = useTranslation('admin');
@@ -106,27 +109,29 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
       <PanelHeading eyebrow={t('setup.regSettings.eyebrow')} title={t('setup.regSettings.title')} />
       <form className="admin-setup-form" onSubmit={submit} noValidate>
         <div className="admin-form-grid">
-          <label className="admin-field">
-            {t('setup.regSettings.cap')}
-            <input
-              ref={capRef}
-              id="setup-reg-cap"
-              name="playerCap"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={form.playerCap}
-              disabled={locked}
-              onChange={(event) => change({ playerCap: event.target.value })}
-              aria-invalid={problem ? true : undefined}
-              aria-describedby={problem ? 'setup-reg-error setup-reg-cap-hint' : 'setup-reg-cap-hint'}
-            />
-            <small id="setup-reg-cap-hint" className="admin-field-hint">
-              {t('setup.regSettings.capHint')}
-            </small>
+          <label className="admin-field admin-field-wide admin-setup-reg-cap">
+            <span className="admin-setup-reg-label">{t('setup.regSettings.cap')}</span>
+            <span className="admin-setup-reg-cap-row">
+              <input
+                ref={capRef}
+                id="setup-reg-cap"
+                name="playerCap"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={form.playerCap}
+                disabled={locked}
+                onChange={(event) => change({ playerCap: event.target.value })}
+                aria-invalid={problem ? true : undefined}
+                aria-describedby={problem ? 'setup-reg-error setup-reg-cap-hint' : 'setup-reg-cap-hint'}
+              />
+              <small id="setup-reg-cap-hint" className="admin-field-hint">
+                {t('setup.regSettings.capHint')}
+              </small>
+            </span>
           </label>
-          <label className="admin-field admin-field-wide">
+          <label className="admin-field admin-field-wide admin-setup-reg-check">
             <input
               type="checkbox"
               name="waitlistEnabled"
@@ -135,12 +140,12 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
               onChange={(event) => change({ waitlistEnabled: event.target.checked })}
               aria-describedby="setup-reg-waitlist-hint"
             />
-            {t('setup.regSettings.waitlist')}
+            <span className="admin-setup-reg-label">{t('setup.regSettings.waitlist')}</span>
             <small id="setup-reg-waitlist-hint" className="admin-field-hint">
               {t('setup.regSettings.waitlistHint')}
             </small>
           </label>
-          <label className="admin-field admin-field-wide">
+          <label className="admin-field admin-field-wide admin-setup-reg-check">
             <input
               type="checkbox"
               name="approvalMode"
@@ -149,14 +154,14 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
               onChange={(event) => change({ approvalMode: event.target.checked })}
               aria-describedby="setup-reg-approval-hint"
             />
-            {t('setup.regSettings.approval')}
+            <span className="admin-setup-reg-label">{t('setup.regSettings.approval')}</span>
             <small id="setup-reg-approval-hint" className="admin-field-hint">
               {t('setup.regSettings.approvalHint')}
             </small>
           </label>
-          <fieldset className="admin-field admin-field-wide">
-            <legend>{t('setup.regSettings.contactLegend')}</legend>
-            <label>
+          <fieldset className="admin-field admin-field-wide admin-setup-reg-contacts">
+            <legend className="admin-setup-reg-label">{t('setup.regSettings.contactLegend')}</legend>
+            <label className="admin-setup-reg-check">
               <input
                 type="checkbox"
                 name="phoneEnabled"
@@ -164,9 +169,9 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
                 disabled={locked}
                 onChange={(event) => change({ phoneEnabled: event.target.checked })}
               />
-              {t('setup.regSettings.phone')}
+              <span className="admin-setup-reg-label">{t('setup.regSettings.phone')}</span>
             </label>
-            <label>
+            <label className="admin-setup-reg-check">
               <input
                 type="checkbox"
                 name="emailEnabled"
@@ -174,7 +179,7 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
                 disabled={locked}
                 onChange={(event) => change({ emailEnabled: event.target.checked })}
               />
-              {t('setup.regSettings.email')}
+              <span className="admin-setup-reg-label">{t('setup.regSettings.email')}</span>
             </label>
             <small className="admin-field-hint">{t('setup.regSettings.contactHint')}</small>
           </fieldset>
