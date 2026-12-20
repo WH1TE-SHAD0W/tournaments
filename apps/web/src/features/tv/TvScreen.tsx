@@ -104,11 +104,12 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const shownBracket = brackets.length > 0 ? brackets[cycle % brackets.length] : undefined;
   // DSH-007 item 4 (#1310): the standings split into pages of whole groups that fit the room; each round of the
   // rotation shows the next page, as the brackets go through the divisions.
-  const [area, setArea] = useState<{ width: number; height: number }>(TV_STAGE);
-  const onArea = useCallback((next: { width: number; height: number }) => {
-    setArea((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
+  // Below the TV layout the page scrolls, so all the groups are one page (`null` from TvFit).
+  const [area, setArea] = useState<{ width: number; height: number } | null>(TV_STAGE);
+  const onArea = useCallback((next: { width: number; height: number } | null) => {
+    setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
   }, []);
-  const standingsPages = tvStandingsPages(groups, (g) => g.group.standings.length, area);
+  const standingsPages = area ? tvStandingsPages(groups, (g) => g.group.standings.length, area) : groups.length > 0 ? [groups] : [];
   const shownGroups = standingsPages.length > 0 ? standingsPages[cycle % standingsPages.length]! : [];
   const fullscreen = useFullscreen();
 
@@ -169,7 +170,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
         {fullscreen.supported && (
-          <button type="button" className="tv-exit tv-fullscreen" aria-pressed={fullscreen.active} onClick={fullscreen.toggle}>
+          <button type="button" className="tv-exit tv-fullscreen" onClick={fullscreen.toggle}>
             {fullscreen.active ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
             {fullscreen.active ? t('fullscreen.leave') : t('fullscreen.enter')}
           </button>

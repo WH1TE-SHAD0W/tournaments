@@ -120,11 +120,9 @@ describe('DSH-007 AC1 (#1310): the fullscreen toggle in the TV footer', () => {
       const toggle = await screen.findByRole('button', { name: 'Na celú obrazovku' });
       expect(toggle.closest('footer')).not.toBeNull();
       expect(toggle.nextElementSibling?.getAttribute('href')).toBe('/t/t1/tables');
-      expect(toggle.getAttribute('aria-pressed')).toBe('false');
       await act(async () => fireEvent.click(toggle));
       expect(fs.request).toHaveBeenCalledTimes(1);
       const leave = await screen.findByRole('button', { name: 'Zrušiť celú obrazovku' });
-      expect(leave.getAttribute('aria-pressed')).toBe('true');
       await act(async () => fireEvent.click(leave));
       expect(fs.exit).toHaveBeenCalledTimes(1);
       expect(await screen.findByRole('button', { name: 'Na celú obrazovku' })).toBeTruthy();

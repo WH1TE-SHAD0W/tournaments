@@ -50,7 +50,8 @@
 .tv-exit { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; margin-left: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0 11px; color: var(--muted-foreground); background: var(--surface); font-size: 10px; text-decoration: none; }
 .tv-exit svg { width: 13px; height: 13px; }
 /* DSH-007 item 1 (#1310): the fullscreen toggle, the exit link's own style beside it (ADR 0015). */
-.tv-fullscreen { font: inherit; font-size: 10px; cursor: pointer; }
+.tv-fullscreen { min-height: 44px; font: inherit; font-size: 10px; cursor: pointer; }
+.tv-mode .tv-footer .tv-exit { min-height: 44px; }
 .tv-fullscreen + .tv-exit { margin-left: 8px; }
 .tv-exit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 

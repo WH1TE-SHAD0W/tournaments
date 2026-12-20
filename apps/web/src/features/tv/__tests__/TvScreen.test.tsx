@@ -288,6 +288,28 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
     expect(document.querySelectorAll('.tv-group-card .tv-standings-row')).toHaveLength(18);
   });
 
+  it('DSH-007 AC4 (#1310): below the TV layout the page scrolls, so every group is on the one standings page', async () => {
+    standingsGet.mockResolvedValue(standings(12));
+    // A narrow screen: the room is measured, but the TV layout's media query does not match.
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    try {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      let clock = 0;
+      renderTab(<TvScreen now={() => clock} />);
+      await screen.findByText('Mária Kováčová');
+      await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+      clock = 125_000;
+      await act(async () => {
+        vi.advanceTimersByTime(TV_TICK_MS);
+      });
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
+      expect(document.querySelectorAll('.tv-group-card')).toHaveLength(12);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('DSH-007 AC4: with no locked groups the tables stay on screen', async () => {
     standingsGet.mockResolvedValue(okJson({ divisions: [] }));
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
