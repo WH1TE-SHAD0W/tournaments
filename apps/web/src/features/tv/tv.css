@@ -19,12 +19,31 @@
 .tv-player-row { min-height: 59px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); }
 .tv-player-name { font-size: clamp(21px, 2.2vw, 30px); font-weight: 650; letter-spacing: -.035em; }
 .tv-player-row strong { min-width: 49px; text-align: right; color: var(--foreground); font: 750 clamp(29px, 3.2vw, 43px) 'Geist Mono', monospace; }
-/* DSH-007 item 2 (#1250): the sets won (accent) beside the points on each player's row, under small captions. */
-.tv-row-score { display: inline-flex; align-items: baseline; gap: clamp(14px, 1.6vw, 30px); }
-.tv-player-row .tv-row-sets { min-width: 1.2em; text-align: center; color: var(--primary); font-size: clamp(22px, 2.4vw, 34px); }
-.tv-score-head { display: flex; justify-content: flex-end; gap: clamp(14px, 1.6vw, 30px); margin-bottom: 3px; color: var(--muted-foreground); font: 650 clamp(8px, .7vw, 12px) 'Geist Mono', monospace; letter-spacing: .08em; }
-.tv-score-head > span:first-child { min-width: clamp(26px, 2.9vw, 41px); text-align: center; }
-.tv-score-head > span:last-child { min-width: 49px; text-align: right; }
+/*
+ * DSH-007 item 2 (#1308): the score as a tennis-style overlay, composed from the card's own parts: each player's row is
+ * a grid of the name, the serve dot, the sets won (accent, as before) and one points column per set in the row's mono
+ * figure; the set in play is the last column, in the full points size on an accent tint like the format pill; a finished
+ * set's winner is in the accent. The head's small captions are the former "SETY / BODY" captions over the same columns.
+ */
+.tv-court-card { --tv-dot: clamp(10px, .95vw, 18px); --tv-col: clamp(24px, 1.9vw, 36px); --tv-col-live: clamp(36px, 2.9vw, 56px); }
+.tv-score-head, .tv-player-row.tv-score-row { display: grid; align-items: center; column-gap: clamp(3px, .35vw, 6px); }
+.tv-score-head { margin-bottom: 3px; color: var(--muted-foreground); font: 650 clamp(8px, .7vw, 12px) 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-score-head > span { text-align: center; }
+.tv-score-head > .tv-head-live { color: var(--primary); }
+.tv-score-row .tv-player-name { min-width: 0; overflow-wrap: break-word; }
+/* Many sets (5 or more columns): the name and the figures draw smaller and the columns narrow, so full names fit. */
+.tv-score-wide { --tv-col: clamp(22px, 1.6vw, 30px); --tv-col-live: clamp(32px, 2.4vw, 46px); }
+.tv-score-row.tv-score-wide .tv-player-name { font-size: clamp(16px, 1.3vw, 24px); }
+.tv-player-row.tv-score-wide .tv-row-sets { font-size: clamp(18px, 1.7vw, 28px); }
+.tv-player-row.tv-score-wide .tv-row-set { font-size: clamp(14px, 1.25vw, 22px); }
+.tv-player-row.tv-score-wide .tv-row-set.tv-row-set-live { font-size: clamp(22px, 2.2vw, 34px); }
+.tv-serve-cell { display: flex; justify-content: center; }
+.tv-serve-dot { width: clamp(8px, .6vw, 12px); height: clamp(8px, .6vw, 12px); border-radius: 50%; background: var(--primary); }
+.tv-player-row .tv-row-sets, .tv-player-row .tv-row-set { min-width: 0; text-align: center; }
+.tv-player-row .tv-row-sets { color: var(--primary); font-size: clamp(22px, 2.4vw, 34px); }
+.tv-player-row .tv-row-set { color: var(--muted-foreground); font-size: clamp(17px, 1.7vw, 28px); }
+.tv-player-row .tv-row-set.tv-row-set-won { color: var(--primary); }
+.tv-player-row .tv-row-set.tv-row-set-live { align-self: stretch; display: flex; align-items: center; justify-content: center; color: var(--foreground); background: color-mix(in srgb, var(--primary), transparent 88%); font-size: clamp(29px, 3.2vw, 43px); }
 .tv-footer { min-height: 52px; display: flex; align-items: end; gap: 25px; margin-top: auto; padding-top: 24px; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .04em; }
 .tv-footer > span:first-child { color: var(--foreground); }
 /* The one control (DSH-007 item 1, #1000): the prototype's exit button, as a link to the dashboard. */
@@ -81,13 +100,9 @@
 [data-state='called'] .tv-card-status > small { color: var(--primary); }
 
 /*
- * DSH-007 item 2, SCO-014 item 2 (#409): each finished set is the prototype's set chip (.tv-set-history > b) with its
- * duration under the score in the muted mono of the "TRVANIE SETU" label; a best of 7 wraps rather than overflow. The
- * set and match times keep the prototype's row figure, grown for the hall like the sets won.
+ * DSH-007 item 2, SCO-014 item 2 (#409): the set and match times keep the prototype's row figure, grown for the hall
+ * like the sets won.
  */
-.tv-set-history { flex-wrap: wrap; }
-.tv-set-history > b.tv-set-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: clamp(10px, .9vw, 17px); }
-.tv-set-chip-time { color: var(--muted-foreground); font: 600 clamp(8px, .65vw, 12px) 'Geist Mono', monospace; letter-spacing: .04em; }
 .tv-card-status > span, .tv-card-match-time > span { font-size: clamp(8px, .8vw, 15px); }
 .tv-duration > strong.tv-set-time, .tv-duration > strong.tv-match-time { font-size: clamp(15px, 1.6vw, 30px); }
 .tv-card-match-time { margin-top: 4px; border-top: 0; padding-top: 0; }

@@ -6,9 +6,8 @@ during the day (DSH-007 items 1 and 5). Its one link, **Späť na turnaj** at th
 dashboard's Tables tab (#1000); you can also close the tab or press F11 again.
 
 **What it shows.** The header names the tournament and the venue. Under **Práve pri stole** there is one
-card per table: its label (STÔL 1, STÔL 2, …) and, while a match is in play, both players' full names with
-the points of the set in play, the match format (NAJLEPŠÍ Z 5), the sets won (**SETY 1 : 0**; before the
-first set ends, **Zatiaľ bez ukončeného setu**) and the status: **SET PREBIEHA** while the match is on (the
+card per table: its label (STÔL 1, STÔL 2, …) and, while a match is in play, the match format (NAJLEPŠÍ Z 5) and
+the score laid out like a tennis TV overlay (see **Score** below), and the status: **SET PREBIEHA** while the match is on (the
 card is outlined in orange), **ZÁPAS UKONČENÝ** once a player has won the sets needed. When a free table's
 next match is called, its card shows both names and **VYHLÁSENÝ** (TAB-005 item 1). A free table says
 **Stôl je voľný**; a table taken out of service says **Stôl je mimo prevádzky**. Under the match, each card
@@ -24,16 +23,23 @@ its group (**Skupina B**). A playoff match shows the round being played, named f
 third-place match. A play-in round shows **Predkolo**, an earlier round of a bigger bracket shows **Kolo 1**, **Kolo 2**, …,
 and a tie decider shows **Rozhodujúci zápas** (DSH-007 item 2).
 
-**Sets and times.** In the **SETY** row, each finished set shows its score (**11–7**) with how long it took under
-it (**08:12**), in the order played. Under the referee, **TRVANIE SETU** runs the time of the set in play beside the
+**Score.** Each player has one row: the full name, a small orange dot beside the player who serves (it moves at
+each change of serve), **SETY** with the sets won in orange, then one column per set with that player's points in
+it, numbered **1**, **2**, **3** … in the head. A column appears for each finished set, plus the set in play, which
+is always the last column, drawn bigger on an orange tint; there is no separate points column. In a finished set,
+the winner's points are orange. A best of 5 that ends 3–0 shows three columns. Once the match is over there is no
+serve dot and no highlighted column: only the sets played stay, with **ZÁPAS UKONČENÝ** (DSH-007 item 2, #1308).
+A screen reader reads a row as "Sety 1, 1. set 11, 2. set 0, 3. set 7, podáva".
+
+**Times.** Under the referee, **TRVANIE SETU** runs the time of the set in play beside the
 status, and **TRVANIE ZÁPASU** the time since the match's first set started, second by second (DSH-007 item 2). Both
 come from the times the server stamped, on the server's clock (SCO-014), so every screen shows the same time whatever
 the venue computer's clock says. A set or match without a stamped start shows **—** for its time; once the match is
-over, the running times stop and the finished sets stay until the table moves on.
+over, the running times stop and the set columns stay until the table moves on. Sets have no times of their own.
 
 **Time-out.** When a referee starts a time-out, that table's card switches to a time-out view: **ODDYCHOVÝ ČAS**
 with a countdown from **01:00** in large orange type, second by second, the full name of the player who took it, and
-the score (both names with the points of the set in play, and the sets won). The next games stay below. The card
+the score (both players' rows, as above). The next games stay below. The card
 returns to normal when the minute is over, the referee ends the time-out early or takes it back (SCO-009 item 1,
 DSH-007 item 2). Only that table's card changes; the pages and the rotation go on as usual. The end time comes from the server, and the screen reads the server's clock from each
 answer, so a venue computer whose clock is a few minutes off still counts down the right time.
@@ -49,7 +55,7 @@ pill under the title says which page is on screen. Both pages stay live while th
 item 3). At full HD width the cards sit three to a row.
 
 **The referee.** Once a match has started, its card shows **ROZHODCA:** and the name the referee typed on their phone,
-under the sets (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
+under the score (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
 name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
 
 **Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's

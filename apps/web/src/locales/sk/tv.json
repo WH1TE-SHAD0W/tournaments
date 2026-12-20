@@ -29,11 +29,14 @@
     "outOfService": "Stôl je mimo prevádzky",
     "unknownPlayer": "Neurčený hráč",
     "sets": "SETY",
-    "points": "BODY",
-    "scoreLabel": "Sety {{sets}}, body {{points}}",
-    "noFinishedSet": "Zatiaľ bez ukončeného setu",
-    "setScore": "{{a}}–{{b}}",
-    "setLabel": "{{index}}. set {{points}}, trvanie {{duration}}",
+    "setColumn": "{{index}}",
+    "row": {
+      "sets": "Sety {{sets}}",
+      "set": "{{index}}. set {{points}}",
+      "serving": "podáva",
+      "missing": "—",
+      "separator": ", "
+    },
     "duration": {
       "set": "TRVANIE SETU",
       "match": "TRVANIE ZÁPASU",

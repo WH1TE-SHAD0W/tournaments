@@ -330,6 +330,63 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     }
     expect(socketClosed, 'the live socket stayed open').toBe(false);
 
+    // DSH-007 item 2 (#1308): the tennis-style scoreboard during play and after the match. The rows follow the ends
+    // (SCO-015), so each player's row is found by its side.
+    const rowA = card.locator('.tv-player-row[data-side="A"]');
+    const rowB = card.locator('.tv-player-row[data-side="B"]');
+    const cells = (row: typeof rowA) => row.locator('.tv-row-set');
+    const tapTo = async (player: 'A' | 'B', times: number) => {
+      for (let i = 0; i < times; i += 1) {
+        seq += 1;
+        const tap = (await referee(request, s, head!.id, 'tap', { version, seq, player })) as { tap: { version: number; seq: number } };
+        version = tap.tap.version;
+        seq = tap.tap.seq;
+      }
+    };
+    const confirmSet = async () => {
+      seq += 1;
+      const done = (await referee(request, s, head!.id, 'confirm-set', { version, seq })) as {
+        confirm: { version: number; seq: number; matchWon: boolean };
+      };
+      version = done.confirm.version;
+      seq = done.confirm.seq;
+      return done.confirm.matchWon;
+    };
+    // Set 1 to 11–1 for A, confirmed: a finished column with A's points in the accent, then set 2 in play, last.
+    await tapTo('A', 9);
+    let matchWon = await confirmSet();
+    await expect(cells(rowA)).toHaveText(['11', '0'], { timeout: 5_000 });
+    await expect(cells(rowB)).toHaveText(['1', '0']);
+    await expect(cells(rowA).nth(0)).toHaveClass(/tv-row-set-won/);
+    await expect(cells(rowB).nth(0)).not.toHaveClass(/tv-row-set-won/);
+    await expect(card.locator('.tv-row-set-live')).toHaveCount(2);
+    await expect(cells(rowA).nth(1)).toHaveClass(/tv-row-set-live/);
+    await expect(card.locator('.tv-score-head')).toHaveText('SETY12');
+    await expect(card.locator('.tv-serve-dot')).toHaveCount(1);
+    await expect(rowA.locator('.tv-row-label')).toHaveText(/^Sety 1, 1\. set 11, 2\. set 0(, podáva)?$/);
+    // No BODY column and no set-chip strip; the footer keeps the set and match times (DSH-007 AC5).
+    await expect(card).not.toContainText('BODY');
+    await expect(card.locator('.tv-set-history')).toHaveCount(0);
+    await expect(card.locator('.tv-set-time')).toBeVisible();
+    await expect(card.locator('.tv-match-time')).toBeVisible();
+    await testInfo.attach('tv-scoreboard-in-play', { body: await page.screenshot(), contentType: 'image/png' });
+
+    // A wins every next set 11–0 until the match is won: once over, only the sets played stay, no dot, none highlighted.
+    let played = 1;
+    while (!matchWon) {
+      await tapTo('A', 11);
+      matchWon = await confirmSet();
+      played += 1;
+    }
+    await expect(card).toHaveAttribute('data-state', 'finished', { timeout: 5_000 });
+    await expect(card.locator('.tv-card-status small')).toHaveText('ZÁPAS UKONČENÝ');
+    await expect(cells(rowA)).toHaveText(['11', ...Array<string>(played - 1).fill('11')]);
+    await expect(cells(rowB)).toHaveText(['1', ...Array<string>(played - 1).fill('0')]);
+    await expect(card.locator('.tv-serve-dot')).toHaveCount(0);
+    await expect(card.locator('.tv-row-set-live')).toHaveCount(0);
+    await expect(card.locator('.tv-head-live')).toHaveCount(0);
+    await testInfo.attach('tv-scoreboard-finished', { body: await page.screenshot(), contentType: 'image/png' });
+
     // The one control: the footer's exit link leads back to the dashboard's Tables tab (DSH-007 AC1, #1000).
     const exit = page.locator('footer.tv-footer').getByRole('link', { name: 'Späť na turnaj' });
     await expect(exit).toBeVisible();
