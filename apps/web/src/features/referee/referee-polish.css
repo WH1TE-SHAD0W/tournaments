@@ -9,7 +9,7 @@
 .ref-current-round { font-size: 10px; }
 .ref-player-line strong { font-size: 16px; }
 .ref-score-matchline { font-size: 9px; }
-.ref-game-summary > span:first-child, .ref-keypad-head { font-size: 8px; }
+.ref-keypad-head { font-size: 8px; }
 .ref-score-player { min-height: 168px; }
 .ref-score-player > strong { font-size: clamp(18px, 2vw, 24px); }
 .ref-select-score { font-size: 8px; }
@@ -41,8 +41,6 @@
   .ref-pin-card h2 { font-size: 22px; }
   .ref-score-player { min-height: 158px; padding: 12px; }
   .ref-score-player > strong { font-size: 17px; }
-  .ref-game-points > b { font-size: 21px; }
-  .ref-game-points > b.ref-current-points { font-size: 27px; }
   .ref-mobile-actions button { font-size: 9px; }
   .ref-sheet-backdrop { padding: 10px; }
   .ref-action-sheet { padding: 9px 17px 18px; }
