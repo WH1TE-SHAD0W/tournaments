@@ -46,8 +46,13 @@ export function createRegistrationRoutes(db: Db) {
   return new Hono()
     .use('*', scopeConsoleToTournament(db))
     .get('/', validateRequest({ query: adminPlayersQuerySchema }), async (c) => {
-      const { status, divisionId, q } = validQuery(c, adminPlayersQuerySchema);
-      const playersList = await getAdminPlayers(db, { status, divisionId, q }, routeTournamentId(c));
+      const { status, divisionId, q, clubPlayer } = validQuery(c, adminPlayersQuerySchema);
+      // ADM-019 item 1: `clubPlayer=true|false` filters on the mark; an empty value is no filter, as for the others.
+      const playersList = await getAdminPlayers(
+        db,
+        { status, divisionId, q, ...(clubPlayer === 'true' || clubPlayer === 'false' ? { clubPlayer: clubPlayer === 'true' } : {}) },
+        routeTournamentId(c),
+      );
       return c.json({ players: playersList });
     })
     // PRV-003 item 1 (#438): whether removing age, sex, phone and email is offered, and how many players hold them.

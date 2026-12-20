@@ -150,3 +150,21 @@
   color: var(--accent-text);
   background: color-mix(in srgb, var(--primary), transparent 90%);
 }
+
+/* ADM-019 item 1: the admin-only "Klub" badge next to a marked player's name and the count in the footer, built from
+   the category chip's shape in a quieter, neutral tint so it never reads as a category. */
+.admin-players .admin-club-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  border: 1px solid color-mix(in srgb, var(--border), var(--foreground) 10%);
+  border-radius: 6px;
+  padding: 0 6px;
+  color: var(--muted-foreground);
+  background: var(--surface-2);
+  font: 600 10px var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.admin-players .admin-club-count { color: var(--muted-foreground); }

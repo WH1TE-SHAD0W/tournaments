@@ -214,3 +214,31 @@ describe('DSH-001 AC3 / PRV-001: the Player view tab shows names and never age o
     expect(leaves.map((el) => el.textContent?.trim())).not.toContain('F');
   });
 });
+
+describe('ADM-019 AC5: the Hráč tab carries the same note from the personal link', () => {
+  it('ADM-019 AC5: an ineligible player reads "Hráš mimo postupu" next to the group position', async () => {
+    storePersonalLink(TOKEN);
+    playerGet.mockResolvedValue(okJson(pageData({ ineligible: true })));
+    renderInRouter();
+    await screen.findByRole('heading', { name: 'Mária Kováčová' });
+    expect(screen.getByText('Hráš mimo postupu')).toBeTruthy();
+    // The mark itself and the word "klub" stay admin-only (PRV-001 item 5).
+    expect(document.body.textContent ?? '').not.toMatch(/klub/i);
+  });
+
+  it('ADM-019 AC5: a player who is not ineligible sees no note', async () => {
+    storePersonalLink(TOKEN);
+    playerGet.mockResolvedValue(okJson(pageData()));
+    renderInRouter();
+    await screen.findByRole('heading', { name: 'Mária Kováčová' });
+    expect(screen.queryByText('Hráš mimo postupu')).toBeNull();
+  });
+
+  it('ADM-019 AC5: without a group yet, the note waits for the group position', async () => {
+    storePersonalLink(TOKEN);
+    playerGet.mockResolvedValue(okJson(pageData({ ineligible: true, group: null })));
+    renderInRouter();
+    await screen.findByRole('heading', { name: 'Mária Kováčová' });
+    expect(screen.queryByText('Hráš mimo postupu')).toBeNull();
+  });
+});

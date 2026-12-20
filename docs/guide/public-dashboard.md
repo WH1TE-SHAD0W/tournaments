@@ -67,7 +67,9 @@ in 3 groups of 5 with 8 going through send 3, 3 and 2, the best third-placed pla
 Players tied for the last place are orange and marked "REMÍZA", and the line goes below all of them; tapping
 "REMÍZA" says the organisers decide. As soon as they do, the line moves by itself. While group matches are
 still to play the line follows the table as it stands and the card says "PRIEBEŽNE". A player marked "MIMO POSTUPU" plays
-and is ranked like anyone but does not go through; the next player takes the place (DSH-004 item 3).
+and is ranked like anyone but does not go through; the next player takes the place (DSH-004 item 3). The green line is
+drawn under the last player who goes through, so a "MIMO POSTUPU" player ranked among the qualifying places sits above
+it without the green mark (DSH-004 item 4, ADM-019 item 6).
 
 **Play-off (bracket).** One bracket per division whose playoffs the organisers have confirmed, drawn as a
 tournament sheet (DSH-005 item 1, #1053): the rounds are columns from left to right ("Predkolo" for a play-in
@@ -89,7 +91,8 @@ player came in on a bye. The third-place match is never part of a path, but it i
 
 **Hráč (player view).** On the phone that opened a personal link, this tab shows that player's name,
 division, place in the group, next match and table, and the matches with their results; while the match is
-called, a banner names the table and the opponent (DSH-006). "Otvoriť kartu hráča" opens the full player
+called, a banner names the table and the opponent (DSH-006). A club player's own view adds the note **Hráš mimo postupu** by their
+place in the group (DSH-006 item 4); no other page or the TV shows it. "Otvoriť kartu hráča" opens the full player
 page (`player-page.md`). A phone with no link kept says the personal link is needed; a link that no longer
 works is forgotten and the tab says so. On such a phone, while registration is open, the tab also shows a
 **Registrovať sa** button to the registration form; while it is closed, a small **Registrácia uzavretá** (DSH-006

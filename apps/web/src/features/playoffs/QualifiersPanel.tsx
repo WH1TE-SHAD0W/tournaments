@@ -87,6 +87,28 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
         </p>
       )}
 
+      {/* BRK-004 item 7 (ADM-019 item 4): one row per group with a skipped club player and who moved up in their
+          place. The club mark itself is never named here, only the skip (PRV-001 item 5). */}
+      {(view.skipped ?? []).length > 0 && (
+        <div className="bracket-group-ties bracket-skipped">
+          <strong>{t('qualifiers.skipped.title')}</strong>
+          {(view.skipped ?? []).map((group) => (
+            <p key={group.groupId}>
+              {t('qualifiers.skipped.line', {
+                group: group.groupName,
+                pairs: group.pairs
+                  .map((pair) =>
+                    pair.movedUp
+                      ? t('qualifiers.skipped.pair', { skipped: pair.skipped.name, movedUp: pair.movedUp.name })
+                      : t('qualifiers.skipped.noneMovedUp', { skipped: pair.skipped.name }),
+                  )
+                  .join(', '),
+              })}
+            </p>
+          ))}
+        </div>
+      )}
+
       {view.groupTies.length > 0 && (
         <div className="bracket-group-ties">
           <strong>{t('qualifiers.groupTieTitle')}</strong>

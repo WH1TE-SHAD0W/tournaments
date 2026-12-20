@@ -219,6 +219,8 @@
         "uneven": "Skupiny nebudú rovnako veľké alebo niektorá bude mať menej ako 3 hráčov.",
         "redraw": "Skupiny už sú rozlosované. Spustenie s nasadenými hráčmi ich rozlosuje znova: pripnutí a ručne zaradení hráči zostanú, nasadení idú prví, ostatní sa rozlosujú nanovo.",
         "noRoom": "Pre niektorých nasadených hráčov nie je v skupinách voľné miesto (zaberajú ho pripnutí hráči). Zrušte ich nasadenie.",
+        "clubGroup": "Skupina {{letter}}: hráči klubu sú viac ako štvrtina skupiny. Môžete kategóriu spustiť aj tak a skupiny potom upraviť ručne.",
+        "clubDivision": "Hráčov klubu je {{clubs}}, pri tomto rozdelení skupín ich môže byť najviac {{limit}}. Niektorá skupina bude mať viac ako štvrtinu.",
         "seedsTitle": "Nasadení hráči ({{count}})",
         "seedsHint": "Kliknite na hráča pre pridanie alebo odstránenie nasadenia. Ostatní idú náhodne.",
         "seedsNone": "Zatiaľ nie sú vybraní žiadni nasadení hráči — všetci budú rozdelení náhodne.",

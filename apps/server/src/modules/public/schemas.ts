@@ -168,6 +168,12 @@ export const playerMatchSchema = z.strictObject({
 
 export const publicPlayerPageSchema = z.strictObject({
   player: z.strictObject({ id: z.string(), name: z.string(), withdrawn: z.boolean() }),
+  /**
+   * ADM-019 item 5 (DSH-006 item 4, PRV-001 item 5): the player plays outside qualification (they are a club
+   * player, ADM-018). The page carries only this derived flag, never the mark itself: the card's note
+   * ("Hráš mimo postupu") is written from it.
+   */
+  ineligible: z.boolean(),
   division: publicDivisionSchema.nullable(),
   group: z.strictObject({
     id: z.string(),

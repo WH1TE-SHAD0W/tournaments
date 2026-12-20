@@ -38,6 +38,7 @@ function match(over: Partial<PlayerPageMatch> & { id: string }): PlayerPageMatch
 function page(over: Partial<PlayerPageData> = {}): PlayerPageData {
   return {
     player: { id: 'p-self', name: 'Jakub Kováč', withdrawn: false },
+    ineligible: false,
     division: { id: 'd-m', name: 'Muži', stage: 'group_stage' },
     group: {
       id: 'g-a',

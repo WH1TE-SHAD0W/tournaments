@@ -9,6 +9,8 @@ const MUST_REFUSE = [
   'age', 'minAge', 'maxAge', 'playerAge', 'sex', 'sexRule', 'gender', 'birthYear', 'birth_date', 'phone', 'phoneNumber',
   'email', 'contactEmail', 'parentConsent', 'personalToken', 'tokenHash', 'registrationKey', 'refereePin', 'pinVersion',
   'refereeDeviceId', 'lock_device_id', 'lockExpiry', 'settings', 'password', 'secret',
+  // ADM-019 items 1 and 5 (PRV-001 item 5): no public endpoint returns the club-player mark.
+  'clubPlayer', 'club_player', 'clubPlayers', 'club',
 ];
 
 describe('PRV-001 AC2: the public field check', () => {

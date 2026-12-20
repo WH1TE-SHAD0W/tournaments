@@ -12,6 +12,7 @@ import { clearStoredPersonalLink, getStoredPersonalToken, useStoredPersonalLink 
 import {
   calledView,
   groupView,
+  isIneligible,
   orderMatches,
   resultOf,
   setScores,
@@ -158,7 +159,11 @@ function PlayerSummary({ token, onGone }: { token: string; onGone: () => void })
           <dl className="player-tab-facts">
             <div>
               <dt>{td('playerView.position')}</dt>
-              <dd>{groupText(group, t)}</dd>
+              <dd>
+                {groupText(group, t)}
+                {/* ADM-019 item 5: the same note as the player card, next to the group position (DSH-006 item 4), once there is a group. */}
+                {isIneligible(data) && group.kind !== 'none' && group.kind !== 'hidden' && <em className="player-ineligible-note">{t('group.ineligible')}</em>}
+              </dd>
             </div>
             <div>
               <dt>{td('playerView.next')}</dt>
