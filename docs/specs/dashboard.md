@@ -143,11 +143,10 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   4. The screen rotates: the tables (with two pages, they alternate every 15 s); every 2 minutes the
      group standings for 20 s, then, when playoffs exist, the bracket diagram (DSH-005) for 20 s;
      then back to the tables. When the groups do not fit on one 1920×1080 page, the standings split into pages
-     of whole groups (a group is never split across pages), as many groups per page as fit; each rotation round
-     shows the next standings page, cycling round by round. Each division with playoffs shows its bracket in turn,
+     of whole groups (a group is never split across pages), as many groups per page as fit. Each division with playoffs shows its bracket in turn,
      one division per rotation round, scaled to fit the screen and never cut off. The timings and slots of the
-     rotation do not change. Default: one standings page per rotation round, as the brackets cycle through the
-     divisions.
+     rotation do not change. Default: each rotation round shows the next standings page, one page per round, cycling
+     round by round as the brackets cycle through the divisions.
   5. Full names are shown. No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
@@ -180,8 +179,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   points in the accent, no `BODY` column); the set-chip strip and its per-set durations are removed;
   after the match no serve dot and no highlighted column. Status back to accepted.
   2026-12-20: item 2's tennis-style scoreboard implemented (#1308).
-  2026-12-20: owner's request (#1310): item 1 adds a fullscreen toggle beside the exit link (its place, toggling label
-  and hiding without fullscreen support settled by default, 2026-12-20) and requires every TV page to fit 1920×1080;
+  2026-12-20: owner's request (#1310): item 1 adds a fullscreen toggle beside the exit link (its place, a label that
+  follows the real fullscreen state, and hiding without fullscreen support settled by default, 2026-12-20) and requires every TV page to fit 1920×1080;
   item 3 notes that each table page fits; item 4 adds the standings pages of whole groups, one page per rotation
   round (settled by default, 2026-12-20), and the brackets of several divisions in turn, scaled to fit. The rotation
   timings are unchanged. Status back to accepted.
