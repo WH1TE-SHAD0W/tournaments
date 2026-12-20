@@ -10,6 +10,8 @@ venue and date, the tables (see `admin-tables.md`), the shared referee PIN and t
 
 ## Set or change the referee PIN
 1. In **SPOLOČNÝ PIN ROZHODCOV** type 4 to 8 digits; leading zeros stay. **Zobraziť PIN** shows what you typed; **Vygenerovať PIN** makes a random 6-digit one.
+   The buttons stand in one centred column: **Zobraziť PIN**, then **Vygenerovať PIN**, then the save button (ADM-004
+   item 11 f); the buffet PIN panel looks the same.
 2. Press **Uložiť PIN**. Once a PIN is set the button reads **Zmeniť PIN** (ADM-004 item 11). Pointing at it, or
    moving the keyboard focus to it, shows the warning that a change signs every referee out at once; on a phone the
    first tap shows the warning and the second tap goes on. A change then asks you to confirm.

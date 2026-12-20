@@ -253,7 +253,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             {t(`${copy}.generate`)}
           </button>
           {/* ADM-004 item 11 d and e: with a PIN set the button reads "Zmeniť PIN" and the warning is its popup. Item 11 f:
-              it wraps with the two buttons above as one group, every line centred. */}
+              it is the last line of the centred column, under the two buttons above. */}
           {!confirming && (
             pinSet ? (
               <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>
