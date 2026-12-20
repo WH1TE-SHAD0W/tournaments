@@ -134,10 +134,41 @@ The conventions every module follows, and what it takes to run the app reliably 
   6. Host names are configuration, not code: each stack's public host is set in its `.env` and its
      Cloudflare Tunnel by the owner, and the repository names none. The staging host is chosen; the
      production host is chosen once staging runs.
+  7. One CI/CD pipeline. The check and test jobs are defined once, in a reusable workflow
+     (`.github/workflows/pipeline.yml`), and two entry workflows call it; the image push and the deploy job live
+     only in the main entry, never in `pipeline.yml`. Stages run in order; the jobs inside a stage run in parallel:
+     - stage 1: `checks` (lint, type check, no tracked `.env`, schema matches migrations, i18n keys, build),
+       `factory` and, on pull requests only, `pr-body`;
+     - stage 2, after stage 1: `tests` (rules and web, server 1/2, server 2/2), `playwright-webkit` (1/3 to 3/3)
+       and `image smoke`;
+     - the `ci` gate, green only when every job before it passed.
+
+     The **pull request entry** (`.github/workflows/pr.yml`, a pull request to `main`) runs only these stages: it
+     pushes no image, has no deploy job and nothing on a self-hosted runner. The **main entry**
+     (`.github/workflows/main.yml`, a push to `main` or a manual run) runs them, then pushes the image to GHCR
+     tagged with the full commit SHA, then deploys staging on the self-hosted runner (backup, migrate, start,
+     health check), as one run. The deploy job exists only in the main entry, and it keeps every guard: this
+     repository only, from `main` only, a SHA of exactly 40 lowercase hex characters that must be on `main`, a
+     checkout that keeps no credentials, and the pinned Ansible in its own virtual environment. The staging
+     runner's job guard on the VM admits only the main entry's jobs from `main` of this repository, started by a
+     push to `main` or by hand; it is updated and re-installed on the staging VM before the pipeline is merged.
+     `image.yml` and `deploy-staging.yml` are removed, and the `factory` and `pr-body` checks move into the pipeline.
+- **Default:** item 7: main-entry runs never overlap and a running one is never cancelled (concurrency group
+  `pipeline-main`). A run deploys its own SHA once its own image is pushed, even when `main` has since moved on by
+  bot-only commits (the roadmap refresh, FAC-015); it skips the deploy when a newer commit by anyone else is on
+  `main`, because that commit's own run deploys it, so an older version never lands after a newer one. A manual run
+  takes an optional `sha`: given, it deploys the image already in GHCR for that commit on `main`, with no checks,
+  tests or build; empty, it runs the whole chain for the head of `main`. The required status checks keep their job
+  names (`checks`, `tests (…)`, `playwright-webkit (n/3)`, `image smoke`, `ci`, `factory`, `pr-body`); GitHub
+  reports a reusable workflow's jobs with the calling job's name in front (`pipeline / checks`), so branch
+  protection is changed to the reported names before the pipeline is merged. `status-labels` stays in its own
+  workflow (`issue-status.yml`) and keeps its name.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7. 2026-12-14: owner's answer
   to `context.md` §8 item 10 (#51): staging host chosen by the owner, production later; item 6
   added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
-  (self-hosted runner, workflow_run on main) added at the owner's request (#1201).
+  (self-hosted runner, workflow_run on main) added at the owner's request (#1201). 2026-12-20: item 7 added: one
+  CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
+  Default settled by default, 2026-12-20.
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -146,7 +177,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. Every pull request runs lint, type check, unit tests (rules and server, against a Postgres service
      container), the schema-matches-migrations check and the build; a failure blocks the merge.
   2. Playwright WebKit tests at phone and TV size run on every pull request that changes `apps/web`.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.7. Item 2 settled by default. 2026-12-15: item 1 and 2 delivered by #114, #136, #137.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.7. Item 2 settled by default. 2026-12-15: item 1 and 2 delivered by #114, #136, #137. 2026-12-20: these checks run as the stages of the one pipeline (PLT-008 item 7), from the pull request entry
+  (owner's request, 2026-12-20, #1301).
 
 ### PLT-010 Works on ordinary phones as a PWA
 - **Status:** accepted
