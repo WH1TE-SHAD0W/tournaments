@@ -49,6 +49,12 @@
     "empty": "Zatiaľ nikto nepostupuje.",
     "groupTieTitle": "Zhoda v skupine",
     "groupTieLine": "{{group}}, miesta {{from}}–{{to}}: {{names}}",
+    "skipped": {
+      "title": "Preskočení",
+      "line": "{{group}}: {{pairs}}",
+      "pair": "{{skipped}} → {{movedUp}}",
+      "noneMovedUp": "{{skipped}} → miesto zostáva prázdne"
+    },
     "deciderResult": {
       "draw": "Žreb o posledné miesto rozhodol: postupuje {{names}}.",
       "play_in": "Zápas o postup rozhodol: postupuje {{names}}.",

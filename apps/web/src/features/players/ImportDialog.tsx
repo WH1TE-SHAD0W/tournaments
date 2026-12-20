@@ -223,6 +223,7 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
       case 'NAME_INVALID': return t('import.reason.NAME_INVALID');
       case 'AGE_INVALID': return t('import.reason.AGE_INVALID');
       case 'SEX_INVALID': return t('import.reason.SEX_INVALID');
+      case 'CLUB_INVALID': return t('import.reason.CLUB_INVALID');
       case 'PARENT_CONFIRMATION_REQUIRED': return t('import.reason.PARENT_CONFIRMATION_REQUIRED');
       case 'REGISTRATION_FULL': return t('import.reason.REGISTRATION_FULL');
       default: return t('import.reason.INVALID_ROW');
@@ -338,7 +339,11 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
                     {shown.rows.map((row) => (
                       <tr key={row.rowNumber} data-status={row.status}>
                         <td>{row.rowNumber}</td>
-                        <td className="admin-import-name">{row.name || t('import.empty')}</td>
+                        <td className="admin-import-name">
+                          {row.name || t('import.empty')}
+                          {/* ADM-019 item 2: the fourth cell said "áno", so this player is imported with the mark. */}
+                          {row.clubPlayer === true && <span className="admin-club-badge">{t('club.badge')}</span>}
+                        </td>
                         <td>{row.age ?? row.ageText ?? t('import.empty')}</td>
                         <td>{sexText(row)}</td>
                         <td>

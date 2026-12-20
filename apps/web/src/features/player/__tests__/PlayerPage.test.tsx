@@ -67,6 +67,7 @@ function match(over: Partial<PlayerPageMatch> & { id: string }): PlayerPageMatch
 function answer(over: Partial<PlayerPageData> = {}): PlayerPageData {
   return {
     player: { id: ME, name: 'Jakub Kováč', withdrawn: false },
+    ineligible: false,
     division: { id: 'd-m', name: 'Muži', stage: 'group_stage' },
     group: {
       id: 'g-a', name: 'Skupina A', position: 2, tied: false,
@@ -500,5 +501,25 @@ describe('BUF-008: the player page shows the QR card for the buffet', () => {
     expect(within(card).getByRole('img', { name: 'qr.imageLabel' })).toBeTruthy();
     expect(card.innerHTML).not.toContain(TOKEN);
     expect(mockPlayerGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('ADM-019 AC5: the club player\'s own card says they play outside qualification', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockConnection.set({ connected: true, wanted: true, since: 0 });
+  });
+  afterEach(() => cleanup());
+
+  it('ADM-019 AC5: the ineligible flag puts the note with the group position, and the club mark is never named', () => {
+    renderPage(answer({ ineligible: true }));
+    expect(screen.getByText('group.ineligible')).toBeTruthy();
+    expect(screen.getByText('group.position|{"position":2}')).toBeTruthy();
+    expect(document.body.textContent ?? '').not.toMatch(/klub/i);
+  });
+
+  it('ADM-019 AC5: a player who is not ineligible has no note', () => {
+    renderPage(answer());
+    expect(screen.queryByText('group.ineligible')).toBeNull();
   });
 });

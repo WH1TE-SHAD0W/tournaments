@@ -73,6 +73,24 @@ export interface QualifiersView {
     heldBack: boolean;
   }>;
   lastSpotTie: LastSpotTie | null;
+  /**
+   * BRK-004 item 7, ADM-019 item 4: per group, the club players skipped at qualification (ADM-018) and the eligible
+   * player who moved up into each spot they would have taken; `movedUp` is null when the spot stayed empty. A group
+   * without a skipped club player has no entry. Optional: an older server leaves it out, which reads as none.
+   */
+  skipped?: SkippedGroup[];
+}
+
+/** One skipped club player and the eligible player who took their spot (null when nobody moved up). */
+export interface SkippedPair {
+  skipped: { playerId: string; name: string };
+  movedUp: { playerId: string; name: string } | null;
+}
+
+export interface SkippedGroup {
+  groupId: string;
+  groupName: string;
+  pairs: SkippedPair[];
 }
 
 export type BracketBlocker = 'group_stage_incomplete' | 'not_settled' | 'confirmed' | 'not_drawn' | 'too_few_qualifiers' | 'invalid_qualifiers';

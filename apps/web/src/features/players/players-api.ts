@@ -41,11 +41,13 @@ export interface AdminDivisionOption {
 
 /**
  * What the list is filtered by. The name search (`q`, ADM-003 AC2, I18N-006) is answered by the server;
- * the division filter is `divisionId`. Empty values are left out of the request.
+ * the division filter is `divisionId`, and `clubPlayer` keeps only the marked or only the unmarked players
+ * (ADM-019 item 1). Empty values are left out of the request.
  */
 export interface PlayersFilter {
   q?: string;
   divisionId?: string;
+  clubPlayer?: boolean;
 }
 
 /** Cache key of one list answer; under `adminKey()`, so a sign-out drops it with the others. */
@@ -113,6 +115,8 @@ export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]
   const query: Record<string, string> = {};
   if (filter.q) query.q = filter.q;
   if (filter.divisionId) query.divisionId = filter.divisionId;
+  // ADM-019 item 1: the "Klub" filter; left out when the admin wants every player.
+  if (filter.clubPlayer !== undefined) query.clubPlayer = filter.clubPlayer ? 'true' : 'false';
   const res = await api.api.admin.players.$get({ query });
   const body = await res.json();
   // A non-2xx answer was already thrown as RpcError by the RPC client (lib/rpc.ts).
