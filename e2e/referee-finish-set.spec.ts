@@ -183,7 +183,7 @@ test('SCO-006 AC2: Confirm stores the set and opens the next one at 0:0; a lost 
   await expect(dialog(page)).toBeVisible();
   await expect(confirmButton(page)).toBeEnabled();
   await confirmButton(page).click();
-  await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+  await expect(panelA(page)).toHaveAccessibleName(/sety 1, body 0$/);
   await expect(dialog(page)).toBeHidden();
   await expect(panelA(page)).toContainText('0');
   expect(server.confirmIds).toHaveLength(2);

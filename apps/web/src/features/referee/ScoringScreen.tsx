@@ -110,7 +110,6 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
-  const totalSets = confirmed ? confirmed.sets[0] + confirmed.sets[1] : 0;
   const undoRef = useRef<HTMLButtonElement>(null);
   // SCO-010 item 3: the flag sheet, and the line that says a flag was sent or refused.
   const [issueOpen, setIssueOpen] = useState(false);
@@ -191,16 +190,6 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         {panelsShown && confirmed && match && (
           <div className="ref-score-layout">
             <div className="ref-score-main">
-              <div className="ref-game-summary">
-                <span>{t("score.set_line", { set: confirmed.currentSet })}</span>
-                {Array.from({ length: confirmed.bestOf ?? 0 }, (_, i) => (
-                  <span key={i} className={`ref-game-chip ${i < totalSets ? "game-done" : i === totalSets && !wonStored ? "game-current" : ""}`}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                ))}
-                <b>{confirmed.sets[0]} <i>{t("score.sets_sep")}</i> {confirmed.sets[1]}</b>
-              </div>
-
               <MatchTimers setStartedAt={match.score?.setStartedAt ?? null} matchStartedAt={match.score?.matchStartedAt ?? null} />
 
               <div className="ref-player-panels">
@@ -231,7 +220,10 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                         <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
                         <span className="ref-game-points">
                           <span className="ref-sets-won"><b>{confirmed.sets[i]}</b><i>{t("score.sets")}</i></span>
-                          <b className="ref-current-points">{points}</b>
+                          {/* SCO-005 item 5 (#1314): the points fill the card's free height; a two-digit score shrinks to its width. */}
+                          <span className="ref-points-fit">
+                            <b className="ref-current-points" data-digits={String(points).length > 1 ? "2" : "1"}>{points}</b>
+                          </span>
                           <i>{t("score.points")}</i>
                         </span>
                         {shown.pending[i] > 0 && <span className="ref-pending-chip">{t("score.pending_chip", { count: shown.pending[i] })}</span>}

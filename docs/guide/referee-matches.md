@@ -35,6 +35,9 @@ match is not started, the sheet closes and the list says why. If the server's an
 the sheet stays with your name; tap again and the same start is sent, so the match starts only once.
 
 **Scoring a match.** Open a match that is in play on this phone. Two big panels show the players.
+Each panel shows the player's name at the top, the sets won (**SETY**), and the points (**BODY**) as a number that
+fills the panel, so the score reads from across the table; a two-digit score shrinks to fit. There is no separate set
+line above the panels: the sets won are on each panel (SCO-005).
 Tap a player's panel to add one point to that player. Each tap is sent in order and counted once:
 
 - A point shows at once with a dashed "+1 čaká" mark. It is saved when the server has answered; only
