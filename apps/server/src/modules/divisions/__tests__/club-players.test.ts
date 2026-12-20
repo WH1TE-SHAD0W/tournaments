@@ -5,6 +5,8 @@ import { createTestDatabase } from '../../../lib/test-db.js';
 import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { tournaments } from '../../tournament/schema.js';
+import { divisions } from '../schema.js';
+import { createDivisionsService } from '../service.js';
 import { players } from '../../registration/schema.js';
 import { createDivisionsRoutes } from '../routes.js';
 import type { Db } from '../../../lib/db.js';
@@ -66,6 +68,32 @@ describe('ADM-018 item 3: a club kid counts and starts in an adult division', ()
       const men = await send('POST', `/api/divisions/${MEN_YOUNG}/start`, { seed: 7 });
       expect(men.status).toBe(200);
       expect(await divisionOf(club)).toBe(MEN_YOUNG);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-004 AC3 / DIV-001 AC7: with the default Deti 0–18 next to Muži 19–35, the club kid is never taken by Deti', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await db.insert(tournaments).values({ id: T, name: 'Slovenský pohár 2026', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', refereePinHash: 'dummyhash' });
+      await createDivisionsService().createDefaultDivisions(db, T);
+      const [deti] = await db.select().from(divisions).where(eq(divisions.tournamentId, T));
+      expect(deti).toMatchObject({ minAge: 0, maxAge: 18 });
+      await db.insert(divisions).values({ id: `${T}-men-19-35`, tournamentId: T, name: 'Muži 19–35', minAge: 19, maxAge: 35, sexRule: 'male' });
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
+      let seq = 0;
+      const start = (id: string) => app.request(`/api/divisions/${id}/start`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-request-id': `req-club-default-${++seq}` }, body: JSON.stringify({ seed: 3 }) });
+      const add = async (name: string, age: number, clubPlayer = false) =>
+        (await db.insert(players).values({ tournamentId: T, name, age, sex: 'male', status: 'active', source: 'admin', personalTokenHash: `h-${name}`, clubPlayer }).returning({ id: players.id }))[0]!.id;
+      const club = await add('Ján Varga', 12, true);
+      for (const [i, name] of ['Peter Novák', 'Martin Tóth', 'Tomáš Kováč'].entries()) await add(name, 13 + i);
+      for (const [i, name] of ['Marek Horváth', 'Ján Mrkvička', 'Jozef Baláž'].entries()) await add(name, 22 + i);
+      const divisionOf = async () => (await db.select({ d: players.divisionId }).from(players).where(eq(players.id, club)))[0]!.d;
+      expect((await start(deti!.id)).status).toBe(200);
+      expect(await divisionOf()).toBeNull();
+      expect((await start(`${T}-men-19-35`)).status).toBe(200);
+      expect(await divisionOf()).toBe(`${T}-men-19-35`);
     } finally {
       await cleanup();
     }

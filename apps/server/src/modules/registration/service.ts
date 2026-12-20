@@ -500,6 +500,8 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
     await lockDivisions(t, [peek.divisionId]);
     const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
     if (!existing) return null;
+    // A move between the first read and the lock would leave the wrong division locked: take the new one too.
+    if (existing.divisionId !== peek.divisionId) await lockDivisions(t, [existing.divisionId]);
     if (existing.divisionId) {
       const [division] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, existing.divisionId)).limit(1);
       if (division && (division.stage === 'playoffs' || division.stage === 'completed')) {

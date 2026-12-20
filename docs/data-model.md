@@ -377,6 +377,6 @@ The `diploma_template` table (ADM-017). Lands after the 29 December event: no mi
 `players.club_player` (boolean, not null, default `false`, no index): ADM-018, owner's approved schema change. Set only
 through `PUT /api/admin/players/:id/club-player` (request id; audited as `player.club_player` with the flag only, no
 name), refused once the player's division is in `playoffs` or `completed` (409 `INVALID_STATE`, field `clubPlayer`).
-A club player under 18 is counted and started as if aged 18 (DIV-001 items 6 and 7, DIV-004 item 3); at qualification
+A club player under 18 is counted and started only in an adult division, one whose whole range is 18 or over, never in 0–18 (DIV-001 items 6 and 7, DIV-004 item 3, ADM-018 Default); at qualification
 they are passed to the rules as `ineligible` (RUL-009 item 4). Public standings rows carry `ineligible` only
 (DSH-004 item 3, PRV-001 item 5); the column itself is never public or exported.

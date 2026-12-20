@@ -630,7 +630,7 @@ describe('qualifiers: ineligible (club) players are ranked but skipped (RUL-009 
     const a: RankedGroup = { ...group('A', 4), ineligible: ['A1'] };
     const r = ok(qualifiers([a, group('B', 4)], { perGroup: 2 }));
     expect(ids(r)).not.toContain('A1');
-    expect(ids(r)).toEqual(['A2', 'B1', 'A3', 'B2'].sort((x, y) => ids(r).indexOf(x) - ids(r).indexOf(y)));
+    expect(r.qualifiers.find((q) => q.playerId === 'A2')).toMatchObject({ groupId: 'A', position: 1 });
     expect(new Set(ids(r))).toEqual(new Set(['A2', 'A3', 'B1', 'B2']));
     expect(a.ranking[0]).toBe('A1'); // the ranking itself is unchanged
   });

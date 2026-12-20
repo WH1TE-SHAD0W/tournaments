@@ -1,4 +1,4 @@
-import { divisionAge, suggestSplit } from '@tournaments/rules';
+import { suggestSplit } from '@tournaments/rules';
 import type { AdminDivision } from './divisions-model';
 
 /**
@@ -135,7 +135,7 @@ export function buildHistogram(players: readonly TimelinePlayer[], maxAge: numbe
 export interface CountedPlayer extends TimelinePlayer {
   id: string;
   divisionId: string | null;
-  /** ADM-018: a club player under 18 counts as if aged 18, never in the 0–18 division (DIV-001 item 7). */
+  /** ADM-018: a club player under 18 counts only in an adult division, never in 0–18 (DIV-001 item 7). */
   clubPlayer?: boolean;
 }
 
@@ -154,7 +154,7 @@ export function countByRange(divisions: readonly AdminDivision[], players: reado
     .filter((division) => open.has(division.id))
     .sort((a, b) => collator.compare(a.name, b.name))
     .map((division) => ({ id: division.id, name: division.name, minAge: division.minAge, maxAge: division.maxAge, sex: division.sexRule }));
-  const profiles: Array<{ id: string; name: string; age: number; sex: 'male' | 'female' }> = [];
+  const profiles: Array<{ id: string; name: string; age: number; sex: 'male' | 'female'; clubPlayer: boolean }> = [];
   const add = (id: string | null) => {
     if (id !== null && counts.has(id)) counts.set(id, counts.get(id)! + 1);
   };
@@ -163,7 +163,7 @@ export function countByRange(divisions: readonly AdminDivision[], players: reado
     const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
     const held = player.divisionId !== null && counts.has(player.divisionId) && !open.has(player.divisionId);
     if (held || player.age === null || !Number.isFinite(player.age) || sex === null) add(player.divisionId);
-    else profiles.push({ id: player.id, name: '', age: divisionAge(Math.floor(player.age), player.clubPlayer === true) as number, sex });
+    else profiles.push({ id: player.id, name: '', age: Math.floor(player.age), sex, clubPlayer: player.clubPlayer === true });
   }
   for (const [id, count] of suggestSplit(profiles, rules).counts) counts.set(id, (counts.get(id) ?? 0) + count);
   return counts;

@@ -33,8 +33,9 @@ A player whose age and sex were removed after the event can still be edited (for
 Press **Hráč klubu** in a player's row to mark them as **Registrovaný hráč klubu** (ADM-018); the button then reads
 **Hráč klubu ✓**. Press it again to unmark. Only admins see the mark; it is not on the
 registration form.
-- A marked player under 18 is counted in and started into the adult division of their sex, as if aged 18, never
-  into 0–18. A marked adult stays where their age fits.
+- A marked player under 18 is counted in and started into an adult division of their sex (one for ages 18 and
+  over; after **Deti** 0–18 that is the one starting at 19), never into the children's division. A marked adult
+  stays where their age fits.
 - In the group they play and are ranked normally; the public standings show **MIMO POSTUPU** next to their name.
 - At qualification they are skipped: the next player takes the spot. They never play the bracket and get no placing
   or diploma.

@@ -482,6 +482,11 @@ and manage every tournament.
   after the start it is allowed until the qualifiers of the player's group are computed (the bracket is
   confirmed), and refused after that (409 `INVALID_STATE`, field `clubPlayer`) (settled by default,
   2026-12-20, #1323).
+- **Default:** item 3's adult divisions are those whose whole age range is 18 or over, of the player's sex or any sex; a
+  division that covers any age under 18 (the default `Deti` 0–18 included) never takes a club player under 18. When no
+  such division contains age 18 (for example `Deti` 0–18 next to `Muži 19–35`), the club player goes to the one with the
+  lowest lower age (the narrowest on a tie); with no adult division of their sex at all they fit no division (settled by
+  default, 2026-12-20, #1323).
 - **Default:** a small division that plays one group and no bracket takes its final placings from the
   eligible players only; a marked player in it has no placing (settled by default, 2026-12-20, #1323).
 - **Default:** if a group has fewer eligible players than qualifying spots, the spots stay empty and are
@@ -494,7 +499,8 @@ and manage every tournament.
   42): an admin-only mark, marked kids counted and started in the adult divisions, ranked in the group
   with "mimo postupu", skipped at qualification, no placing or diploma; the column `players.club_player`
   is the owner's approved schema change. The four Defaults settled by default, 2026-12-20, #1323.
-  2026-12-20: items 1 to 5 and three of the four Defaults delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted.
+  2026-12-20: the Default on adult divisions (whole range 18 or over; lowest lower age when none contains 18) settled by default, 2026-12-20, #1323, because the #1317 default `Deti` 0–18 holds 18.
+  2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted.
 
 ### ADM-019 Club players are shown and explained around the mark
 - **Status:** accepted
