@@ -1,34 +1,34 @@
 # Admin: the groups board
 
-For drawing the groups, placing and pinning players before the draw (DIV-006), moving and swapping players between
-the groups of one division (DIV-007), and for locking the groups and reading the schedule (DIV-008). Open it from
-**Skupiny**, then pick the division in the **Kategória** list. **Otvoriť skupiny** on a division card of the **Pavúk** section opens the board on that division (`?division=<division>`).
+For seeing the groups of one or more divisions (DIV-013), moving and swapping players between the groups of one
+division (DIV-007), locking the groups and reading the schedule (DIV-008), and following each group's standings live
+while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
 
-## Small divisions (under 6 players)
-- When a division has fewer than 6 active players, the board shows **Malá kategória** with two choices:
-  **Jedna skupina** (one group with every player) or **Rovno do pavúka** (straight to the bracket).
-- The chosen one is shown as pressed and saved at once. Both can be chosen. **Rovno do pavúka** plays no groups: after the start the seed order is drawn in the bracket (see [playoffs.md](playoffs.md#straight-to-the-bracket)).
-- From 6 players on the choice is no longer offered, and the server refuses it once the groups are locked.
-- A draw with **Jedna skupina** puts every player into one group. If the saved choice is **Rovno do pavúka**, no groups
-  are drawn (the group draw says so); start the division and go on in the bracket. The start needs 2 to 5 active players.
-- If saving fails, the board keeps the choice that was saved before and shows the reason.
-- A player placed by hand before the choice is saved is not lost: the draw with **Jedna skupina** puts every player into the one group, and no second group is left behind.
+## Choose the divisions (Kategórie)
+- At the top there is one toggle per division, in the order of the divisions screen. They look and work like the
+  table buttons in the settings: a division that is on is orange and pressed, one that is off is outlined.
+- The toggles are multi-select: turn on as many divisions as you like. The groups of every division that is on are
+  shown one below the other, each under the division's name.
+- A division that has not started has no groups yet: its toggle is greyed out and cannot be turned on.
+- The first division with groups is on when you open the page. The choice is kept in the address
+  (`?divisions=<id>,<id>`), so a reload or a shared link shows the same divisions. The last division that is on stays
+  on: the page never shows nothing.
+- **Otvoriť skupiny** on a division card of the **Pavúk** section opens the page with that division on.
 
-## Draw the groups
-- **Automaticky rozdeliť do skupín** runs the random draw. Run it again as often as you need until the groups are
-  locked; each run places every player who is not pinned or placed.
-- The draw waits while there are unsaved moves or swaps: save them with **Uložiť zmeny** or drop them with
-  **Zrušiť zmeny** first.
-- If the draw leaves uneven group sizes, the board says so; the draw is still done.
+## Where the groups come from
+- The groups are drawn when the division starts (**Spustiť kategóriu** on the divisions screen). There is no draw,
+  reload, placing or pinning on this page any more: change the groups by dragging players or with the move and swap
+  controls below. The page reads its data again by itself.
+- A division with fewer than 6 players always plays one group. It has no bracket: when its group matches are done,
+  the group's standings are its final placings (see [playoffs.md](playoffs.md#a-division-without-a-bracket-under-6-players)).
 
-## Place and pin players before the draw
-- **Priradiť hráča do skupiny** (VOPRED PRIRADENÍ HRÁČI): choose a player and a group, then press **Priradiť**. The
-  player is placed in that group now and stays there on every later draw. Before the first draw there are no groups
-  yet, so the list offers the groups the draw would make (Skupina A, Skupina B, ...).
-- **Pripnúť** on a player keeps that player in place on every draw; **Odopnúť** releases it.
-- **Pripnúť skupinu** on a group keeps its members. The draw fills a pinned group to its normal size with other
-  players; a pinned group is not closed to new players.
-- Placing and pinning are saved at once, one at a time.
+## Live standings
+- Once a division's group matches have started (**Skupinová fáza**), each group card shows the group's table instead
+  of the player list: **Por.** (position), **Hráč**, **Z** (played), **V** (won), **P** (lost), **Sety** and **Body**,
+  in the order of the ranking rules (the same table as the public Groups tab).
+- The table follows the results as they come in, within a couple of seconds and without a reload. If the live
+  connection drops, the page reads the tables again every 3 seconds until it is back.
+- Players the ranking cannot separate share a position.
 
 ## Move or swap by tap
 1. **Presunúť hráča**: choose the player in **Hráč na presun** and the group in **Cieľová skupina**, then press
@@ -71,9 +71,10 @@ and reads the groups again.
 - While the division is **Začatá**, **Začať zápasy v skupinách** is shown. Its confirmation is the same as on the divisions
   screen: it counts the groups and the players and names every group with fewer than two players, which gets no match.
 - The lock is refused while any group has fewer than two players (DIV-008): **Niektorá skupina má menej ako dvoch
-  hráčov, preto sa zápasy v skupinách nedajú začať.** Move players into that group, or draw again, and start once more.
+  hráčov, preto sa zápasy v skupinách nedajú začať.** Move players into that group and start once more.
 - After the lock the board is read again. **Bergerov rozpis** shows each group's matches by round; pick the group and
-  the round, or **Všetky kolá**. An odd group names the player who rests in each round.
+  the round, or **Všetky kolá**. An odd group names the player who rests in each round. Each division on the page has
+  its own **Bergerov rozpis** and its own **Začať zápasy v skupinách** button.
 - Before the lock the schedule says that it is not there yet.
 
 ## Messages

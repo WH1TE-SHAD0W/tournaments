@@ -75,7 +75,7 @@ export interface QualifiersView {
   lastSpotTie: LastSpotTie | null;
 }
 
-export type BracketBlocker = 'group_stage_incomplete' | 'not_settled' | 'confirmed' | 'not_drawn' | 'too_few_qualifiers' | 'invalid_qualifiers';
+export type BracketBlocker = 'group_stage_incomplete' | 'small_division' | 'not_settled' | 'confirmed' | 'not_drawn' | 'too_few_qualifiers' | 'invalid_qualifiers';
 
 export interface BracketPreviewView {
   divisionId: string;

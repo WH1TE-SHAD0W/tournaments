@@ -387,19 +387,6 @@
     "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh.",
     "fitsTwo": "Hodí sa do dvoch kategórií"
   },
-  "smallChoice": {
-    "title": "Malá kategória",
-    "intro": "Kategória má menej ako 6 hráčov. Vyberte, ako sa bude hrať.",
-    "oneGroup": "Jedna skupina",
-    "straight": "Rovno do pavúka",
-    "unchosen": "Zatiaľ nevybraté.",
-    "chosen": "Vybraté: {{choice}}",
-    "loadError": "Voľbu sa nepodarilo načítať. Skúste to znova.",
-    "noAnswer": "Odpoveď nepríšla. Voľba zostáva bez zmeny; skúste to znova.",
-    "saving": "Ukladá sa…",
-    "straightHint": "Rovno do pavúka: bez skupín, nasadenie určí žreb. Po spustení kategórie pokračujete v pavúku.",
-    "refused": "Pri voľbe Rovno do pavúka sa skupiny nevytvárajú. Kategóriu spustite a nasadenie vylosujte v pavúku, alebo vyberte Jedna skupina."
-  },
   "timeline": {
     "label": "Časová os veku",
     "maxAge": "Max. vek",

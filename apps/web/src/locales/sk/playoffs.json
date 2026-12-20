@@ -197,21 +197,25 @@
       "third_place_not_decided": "Zápas o 3. miesto ešte nie je dohratý. Umiestnenia sa určia po jeho skončení.",
       "no_final": "Pavúk kategórie nemá finále, umiestnenia sa nedajú určiť. Obnovte stránku.",
       "winner_not_in_match": "Víťaz niektorého zápasu pavúka nie je jeho hráčom. Skontrolujte výsledky pavúka.",
+      "group_stage_incomplete": "Zápasy skupiny ešte nie sú dohraté. Umiestnenia sa určia po poslednom z nich.",
       "other": "Umiestnenia ešte nie sú určené."
     },
     "pill": "{{place}}.",
     "place": "{{place}}. miesto",
     "noThirdPlace": "Bez zápasu o 3. miesto: 3. miesto má porazený zápasu pred finále, 4. miesto sa neudeľuje.",
     "finalOnly": "Hralo sa len finále: udeľuje sa 1. a 2. miesto.",
+    "fromGroup": "Kategória má menej ako 6 hráčov a nehrá pavúk: umiestnenia 1 až 4 sú poradie jej skupiny.",
     "completedTitle": "Kategória je dokončená",
     "completedDetail": "Umiestnenia sú uzavreté a použijú sa vo výsledkoch a na diplomoch.",
     "complete": {
       "button": "Dokončiť kategóriu",
       "hint": "Po dokončení sa umiestnenia kategórie už nezmenia.",
       "blocked": "Kategóriu možno dokončiť až po dohratí finále a zápasu o 3. miesto.",
+      "blockedGroup": "Kategóriu možno dokončiť až po dohratí všetkých zápasov skupiny.",
       "dialogTitle": "Dokončiť kategóriu {{division}}?",
       "dialogPlaces": "Umiestnenia 1 až {{n}} sa uzavrú a použijú vo výsledkoch a na diplomoch.",
       "dialogFinal": "Kategória sa potom už nevráti do play-off a umiestnenia sa nezmenia.",
+      "dialogFinalGroup": "Kategória nehrá pavúk: poradie skupiny je konečné a umiestnenia sa potom nezmenia.",
       "cancel": "Zrušiť",
       "submit": "Dokončiť",
       "saving": "Dokončujem…",
@@ -321,5 +325,9 @@
     "openBracket": "Otvoriť pavúk",
     "openGroupsLabel": "Otvoriť skupiny kategórie {{name}}",
     "openBracketLabel": "Otvoriť pavúk kategórie {{name}}"
+  },
+  "small": {
+    "title": "Kategória bez pavúka",
+    "detail": "Kategória má menej ako 6 hráčov, preto hrá jednu skupinu a pavúk nemá. Keď sa dohrajú všetky zápasy skupiny, jej poradie je konečné a kategóriu dokončíte nižšie."
   }
 }

@@ -6,7 +6,7 @@ import { tournaments } from '../tournament/schema.js';
 import { players } from '../registration/schema.js';
 import { getAdminPlayers } from '../registration/service.js';
 import { divisions } from './schema.js';
-import { groups } from './group-schema.js';
+import { groupMemberships, groups } from './group-schema.js';
 import { eq } from 'drizzle-orm';
 import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
@@ -640,7 +640,13 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         body: JSON.stringify({ stage: 'group_stage' }),
       });
       expect(unlockedStage.status).toBe(409);
-      await db.insert(groups).values({ id: randomUUID(), divisionId: divId, name: 'Skupina A', locked: true });
+      // Six players: a division whose groups hold fewer than 6 skips the bracket (BRK-001 item 4, #1321).
+      const lockedGroupId = randomUUID();
+      await db.insert(groups).values({ id: lockedGroupId, divisionId: divId, name: 'Skupina A', locked: true });
+      const six = await db.insert(players).values(Array.from({ length: 6 }, (_, i) => ({
+        tournamentId, name: `Hráč skupiny ${i + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `crud-stage-${divId}-${i}`,
+      }))).returning();
+      await db.insert(groupMemberships).values(six.map((pl, i) => ({ id: randomUUID(), groupId: lockedGroupId, playerId: pl.id, position: i + 1 })));
 
       // Move division to group_stage
       const groupRes = await app.request(`/api/divisions/${divId}/stage`, {

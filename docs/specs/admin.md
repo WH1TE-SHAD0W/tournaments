@@ -460,8 +460,8 @@ and manage every tournament.
   tournament; rejected: one row per place). 2026-12-19: implemented via #1123, #1124 and #1127.
 
 ### ADM-018 Club players are marked by the admin and never advance
-- **Status:** accepted
-- **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings waits for #1321's build
+- **Status:** implemented
+- **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings by #1321 (`groupPlacingsOf` in `apps/server/src/modules/playoffs/service.ts`, test `small-division.test.ts` "BRK-006 AC3, ADM-018")
 - **Acceptance:**
   1. In the players section (ADM-003) the admin marks or unmarks a player as **"Registrovaný hráč
      klubu"** (a club player) by hand. The mark is admin-only: it is not on the public registration
@@ -500,7 +500,7 @@ and manage every tournament.
   with "mimo postupu", skipped at qualification, no placing or diploma; the column `players.club_player`
   is the owner's approved schema change. The four Defaults settled by default, 2026-12-20, #1323.
   2026-12-20: the Default on adult divisions (whole range 18 or over; lowest lower age when none contains 18) settled by default, 2026-12-20, #1323, because the #1317 default `Deti` 0–18 holds 18.
-  2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted.
+  2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted. 2026-12-20: the small-division Default delivered by #1321; status implemented.
 
 ### ADM-019 Club players are shown and explained around the mark
 - **Status:** accepted

@@ -107,7 +107,7 @@ export function BracketOverview({ tournamentId, onOpenBracket }: { tournamentId:
                   <Link
                     to="/admin/t/$tournamentId/groups"
                     params={{ tournamentId }}
-                    search={{ division: division.id }}
+                    search={{ divisions: division.id }}
                     aria-label={t('overview.openGroupsLabel', { name: division.name })}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-muted px-3 text-xs font-semibold text-foreground hover:border-muted-foreground"
                   >

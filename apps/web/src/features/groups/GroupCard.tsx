@@ -1,7 +1,8 @@
 import { useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GripVertical, Lock, Pin } from 'lucide-react';
+import { GripVertical, Lock } from 'lucide-react';
 import { readDraggedPlayerId, type BoardGroup } from './groups-model';
+import type { StandingRow } from './schedule-model';
 
 /** The player id carried by a drag: read from the drag data, null when missing or empty. */
 function readDraggedPlayer(event: DragEvent<HTMLElement>): string | null {
@@ -22,19 +23,19 @@ interface GroupCardProps {
   onMoveDrop: (playerId: string, groupId: string) => void;
   /** A player dropped on another player swaps with that player (DIV-007 AC1, by drag). */
   onSwapDrop: (draggedPlayerId: string, targetPlayerId: string) => void;
-  /** Pin or unpin one player of the group before the draw (DIV-006 AC2). */
-  onTogglePinPlayer: (playerId: string, pinned: boolean) => void;
-  /** Pin or unpin the whole group: the draw keeps its members and fills it to normal size (DIV-006 AC2). */
-  onTogglePinGroup: (groupId: string, pinned: boolean) => void;
-  /** Pins are off while moves or swaps are unsaved: a pin would change the board under the preview (DIV-007 AC3). */
-  pinsDisabled?: boolean;
+  /**
+   * The group's standings once the division plays its group matches (DIV-013 item 4), in the server's order; the card
+   * then shows the table instead of the member list. Undefined before that.
+   */
+  standings?: readonly StandingRow[];
 }
 
 /**
  * One group of the board, ported from the prototype's group card (`GroupsView`). Members are rows that can be dragged
  * when the group is open. Only a drop that really changes something is highlighted and accepted: a card highlights
  * for a move, a player row for a swap. Nothing highlights over the dragged player's own card or a locked card.
- * The tap controls above the board offer the same changes, so no step needs a drag.
+ * The tap controls above the board offer the same changes, so no step needs a drag. There are no pin buttons: the
+ * groups come from the start draw and change only by moves and swaps (DIV-006 item 4, #1321).
  */
 export function GroupCard({
   group,
@@ -47,9 +48,7 @@ export function GroupCard({
   onDragEndPlayer,
   onMoveDrop,
   onSwapDrop,
-  onTogglePinPlayer,
-  onTogglePinGroup,
-  pinsDisabled = false,
+  standings,
 }: GroupCardProps) {
   const { t } = useTranslation('groups');
   const [cardOver, setCardOver] = useState(false);
@@ -96,12 +95,6 @@ export function GroupCard({
           <h2 id={`group-${group.id}-title`}>{group.name}</h2>
         </div>
         <span className="admin-group-count">{group.members.length}</span>
-        {!group.locked && (
-          <button type="button" className="admin-text-button groups-pin-button" disabled={disabled || pinsDisabled} aria-pressed={group.pinned} onClick={() => onTogglePinGroup(group.id, !group.pinned)}>
-            <Pin aria-hidden="true" />
-            {group.pinned ? t('unpinGroupButton') : t('pinGroupButton')}
-          </button>
-        )}
         {group.locked && (
           <span className="groups-locked-badge">
             <Lock aria-hidden="true" />
@@ -109,8 +102,10 @@ export function GroupCard({
           </span>
         )}
       </header>
-      {group.locked && <p className="groups-locked-note">{t('lockedNotice')}</p>}
-      {group.members.length === 0 ? (
+      {group.locked && !standings && <p className="groups-locked-note">{t('lockedNotice')}</p>}
+      {standings ? (
+        <StandingsTable groupName={group.name} rows={standings} />
+      ) : group.members.length === 0 ? (
         <p className="groups-empty-group">{t('emptyGroup')}</p>
       ) : (
         <ol className="groups-members">
@@ -163,24 +158,53 @@ export function GroupCard({
                   <strong>{member.name}</strong>
                   {labels.length > 0 && <small>{labels.join(' · ')}</small>}
                 </span>
-                {!group.locked && (
-                  <button
-                    type="button"
-                    className="admin-text-button groups-pin-button"
-                    disabled={disabled || pinsDisabled}
-                    aria-pressed={member.pinned}
-                    aria-label={member.pinned ? t('unpinPlayerAria', { name: member.name }) : t('pinPlayerAria', { name: member.name })}
-                    onClick={() => onTogglePinPlayer(member.playerId, !member.pinned)}
-                  >
-                    <Pin aria-hidden="true" />
-                    {member.pinned ? t('unpinPlayerButton') : t('pinPlayerButton')}
-                  </button>
-                )}
               </li>
             );
           })}
         </ol>
       )}
     </section>
+  );
+}
+
+/**
+ * A group's live standings (DIV-013 item 4): position, matches played, won and lost, sets and points, in the order and
+ * with the positions the server ranks (RUL-007, RUL-008). Composed from the admin board's table parts (ADR 0015): the
+ * seed pill for the position and the theme's muted text for the head.
+ */
+function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly StandingRow[] }) {
+  const { t } = useTranslation('groups');
+  if (rows.length === 0) return <p className="groups-empty-group">{t('emptyGroup')}</p>;
+  return (
+    <table className="groups-standings" aria-label={t('standings.caption', { name: groupName })} data-testid="group-standings">
+      <thead>
+        <tr>
+          <th scope="col">{t('standings.position')}</th>
+          <th scope="col">{t('standings.player')}</th>
+          <th scope="col" title={t('standings.playedTitle')}>{t('standings.played')}</th>
+          <th scope="col" title={t('standings.wonTitle')}>{t('standings.won')}</th>
+          <th scope="col" title={t('standings.lostTitle')}>{t('standings.lost')}</th>
+          <th scope="col">{t('standings.sets')}</th>
+          <th scope="col">{t('standings.points')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.playerId} data-testid="standing-row" data-player-id={row.playerId}>
+            <td>
+              <span className="admin-seed-pill">{row.position}</span>
+            </td>
+            <th scope="row" className="groups-standings-name">{row.name}</th>
+            <td>{row.played}</td>
+            <td>{row.won}</td>
+            <td>{row.lost}</td>
+            <td>{t('standings.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</td>
+            <td>
+              <strong>{row.points}</strong>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

@@ -1,16 +1,15 @@
 {
   "eyebrow": "SKUPINOVÁ FÁZA",
   "intro": "Presuňte hráča do inej skupiny alebo vymeňte dvoch hráčov v nezamknutých skupinách. Hráča, ktorý ešte nehral, môžete presunúť zo zamknutej skupiny v paneli nižšie.",
-  "divisionLabel": "Kategória",
+  "divisionsLabel": "Kategórie",
+  "divisionsHint": "Zapnite jednu alebo viac kategórií; ich skupiny sa zobrazia pod sebou.",
+  "divisionNoGroups": "Kategória ešte nemá skupiny: vzniknú, keď ju spustíte.",
+  "divisionLastOn": "Aspoň jedna kategória zostáva zapnutá. Najprv zapnite inú.",
   "stage": "SKUPINOVÁ FÁZA",
   "loading": "Načítavam skupiny…",
   "errorTitle": "Skupiny sa nepodarilo načítať",
   "errorDetail": "Skúste to znova alebo obnovte stránku.",
   "retry": "Skúsiť znova",
-  "refresh": "Obnoviť",
-  "drawButton": "Automaticky rozdeliť do skupín",
-  "drawDone": "Žreb je hotový. Skupiny sú rozdelené.",
-  "drawUneven": "Žreb je hotový. Skupiny majú rozdielny počet hráčov alebo má niektorá menej ako 3 hráčov.",
   "noDivisionTitle": "Zatiaľ nie sú žiadne kategórie",
   "noDivisionDetail": "Kategórie vytvoríte v nastavení turnaja.",
   "noGroupsTitle": "Kategória zatiaľ nemá skupiny",
@@ -77,20 +76,6 @@
     "count": "{{count}} zápasov, každý s každým.",
     "resting": "Odpočíva: {{names}}"
   },
-  "pinPlayerButton": "Pripnúť",
-  "unpinPlayerButton": "Odopnúť",
-  "pinPlayerAria": "Pripnúť hráča {{name}}",
-  "unpinPlayerAria": "Odopnúť hráča {{name}}",
-  "pinGroupButton": "Pripnúť skupinu",
-  "unpinGroupButton": "Odopnúť skupinu",
-  "placeEyebrow": "VOPRED PRIRADENÍ HRÁČI",
-  "placeTitle": "Priradiť hráča do skupiny",
-  "placePlayerLabel": "Hráč na priradenie",
-  "placeTargetLabel": "Skupina na priradenie",
-  "placeButton": "Priradiť",
-  "placeGroupOption": "Skupina {{letter}}",
-  "placeHint": "Priradený hráč zostane v skupine aj pri žrebe.",
-  "pinHint": "Pripnutý hráč alebo skupina zostane na mieste aj pri žrebe; ostatných žreb rozdelí znova.",
   "preview": {
     "eyebrow": "NEULOŽENÉ ZMENY",
     "title": "Náhľad zmien",
@@ -99,10 +84,8 @@
     "uneven": "Skupiny majú rozdielny počet hráčov. Zmena je povolená, skontrolujte náhľad.",
     "save": "Uložiť zmeny",
     "cancel": "Zrušiť zmeny",
-    "drawBlocked": "Žreb sa dá spustiť až po uložení alebo zrušení zmien.",
     "uncertain": "Výsledok nie je známy, uložte znova:"
   },
-  "unsavedFirst": "Najprv uložte alebo zrušte zmeny v náhľade. Potom môžete priradiť alebo pripnúť hráčov.",
   "lockedMove": {
     "eyebrow": "ZAMKNUTÉ SKUPINY",
     "title": "Presun hráča zo zamknutej skupiny",
@@ -132,5 +115,20 @@
     "noGroup": "Bez skupiny",
     "noTargets": "Nie je kam presunúť: žiadna iná zamknutá skupina ani kategória bez zamknutých skupín.",
     "divisionsError": "Niektoré kategórie sa nepodarilo načítať, preto nie sú medzi cieľmi."
+  },
+  "standings": {
+    "caption": "Tabuľka skupiny {{name}}",
+    "position": "Por.",
+    "player": "Hráč",
+    "played": "Z",
+    "playedTitle": "Odohrané zápasy",
+    "won": "V",
+    "wonTitle": "Výhry",
+    "lost": "P",
+    "lostTitle": "Prehry",
+    "sets": "Sety",
+    "points": "Body",
+    "setsValue": "{{won}}–{{lost}}",
+    "error": "Tabuľky skupín sa nepodarilo načítať."
   }
 }

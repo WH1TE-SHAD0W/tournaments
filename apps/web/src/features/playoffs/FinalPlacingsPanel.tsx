@@ -16,7 +16,16 @@ import { completeFailure, waitingKey } from './playoffs-model';
  * status dot (`admin-bracket-status`), the trophy and medal icons of the bracket and dashboard, and the playoffs
  * screen's in-app confirmation. Names in full; nothing else about a player is shown.
  */
-export function FinalPlacingsPanel({ divisionId, divisionName }: { divisionId: string; divisionName: string }) {
+export function FinalPlacingsPanel({
+  divisionId,
+  divisionName,
+  fromGroup = false,
+}: {
+  divisionId: string;
+  divisionName: string;
+  /** BRK-006 item 4 (#1321): a division without a bracket, whose placings are its group standings. */
+  fromGroup?: boolean;
+}) {
   const { t } = useTranslation('playoffs');
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -98,7 +107,7 @@ export function FinalPlacingsPanel({ divisionId, divisionName }: { divisionId: s
         </p>
       )}
 
-      {view.placings.length > 0 && <PlacingsList view={view} />}
+      {view.placings.length > 0 && <PlacingsList view={view} fromGroup={fromGroup} />}
 
       {view.status === 'completed' && (
         <div className="bracket-notice bracket-notice-ok" role="status">
@@ -114,7 +123,7 @@ export function FinalPlacingsPanel({ divisionId, divisionName }: { divisionId: s
           ) : (
             <p className="bracket-confirm-why" id="placings-complete-why">
               <CircleAlert aria-hidden="true" />
-              {t('placings.complete.blocked')}
+              {t(fromGroup ? 'placings.complete.blockedGroup' : 'placings.complete.blocked')}
             </p>
           )}
           <button
@@ -148,14 +157,14 @@ export function FinalPlacingsPanel({ divisionId, divisionName }: { divisionId: s
           onConfirm={() => mutation.mutate(view.version ?? '')}
         >
           <p>{t('placings.complete.dialogPlaces', { n: view.placings.length })}</p>
-          <p>{t('placings.complete.dialogFinal')}</p>
+          <p>{t(fromGroup ? 'placings.complete.dialogFinalGroup' : 'placings.complete.dialogFinal')}</p>
         </PlayoffsConfirmDialog>
       )}
     </section>
   );
 }
 
-function PlacingsList({ view }: { view: FinalPlacingsView }) {
+function PlacingsList({ view, fromGroup }: { view: FinalPlacingsView; fromGroup: boolean }) {
   const { t } = useTranslation('playoffs');
   const rows = [...view.placings].sort((a, b) => a.place - b.place);
   return (
@@ -174,8 +183,9 @@ function PlacingsList({ view }: { view: FinalPlacingsView }) {
           </li>
         ))}
       </ol>
-      {rows.length === 3 && <p className="bracket-muted">{t('placings.noThirdPlace')}</p>}
-      {rows.length === 2 && <p className="bracket-muted">{t('placings.finalOnly')}</p>}
+      {fromGroup && <p className="bracket-muted">{t('placings.fromGroup')}</p>}
+      {!fromGroup && rows.length === 3 && <p className="bracket-muted">{t('placings.noThirdPlace')}</p>}
+      {!fromGroup && rows.length === 2 && <p className="bracket-muted">{t('placings.finalOnly')}</p>}
     </>
   );
 }
