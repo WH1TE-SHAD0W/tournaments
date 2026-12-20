@@ -182,16 +182,26 @@ The conventions every module follows, and what it takes to run the app reliably 
   2. The app never uses the WTT name, logo or artwork.
   3. The theme file's tokens are those of the owner's v0 theme export in `design/v0/` (`app/globals.css`)
      (ADR 0012); agents do not choose colours.
-  4. The app is named "Rally — Slovenský pohár". Its app icons are generated from the owner's red
-     table-tennis paddle-with-ball logo (#988), not the v0 `public/icon.svg`: the browser favicon
-     (served for both light and dark browser themes), the apple-touch-icon, and the PWA manifest
-     icons, including at least one icon with `"purpose": "maskable"`. The in-app header logo stays
-     the logo from the v0 export. The toggle is ported from the v0 design.
+  4. The app is named "Choppa", with no subtitle wherever the brand shows (header, browser tab title,
+     PWA install name and short name, TV mode, the public how-to page, diplomas, exports, sign-in
+     screens and emails). A tournament's own name, typed by the admin, is not the brand. The logo is
+     the owner's Choppa mark (#1290): an orange table-tennis paddle (the accent's orange family) with a
+     gap between blade and handle, and four green slanted bars rising left to right; the green is used
+     only inside the logo. It is kept as a vector SVG with a transparent background and replaces the old
+     logo at the same size in the in-app header and wherever the app logo shows (TV, diplomas, sign-in,
+     how-to page). A default tournament name equal to the old brand becomes "Choppa". The app icons are generated from that SVG on a black tile: `favicon.ico` (16, 32,
+     48), `favicon.svg`, a 180 px apple-touch-icon, and PWA manifest icons of 192 px and 512 px plus a
+     512 px icon with `"purpose": "maskable"` and safe padding. The toggle is ported from the v0 design;
+     `design/v0/` keeps the old name, and the port deviates from it here by the owner's decision.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
   owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
   theme and toggle. Items 1 and 4 changed. 2026-12-18: owner decision (#988): the app icons are the
-  owner's paddle logo instead of the v0 `icon.svg`. Item 4 changed.
+  owner's paddle logo instead of the v0 `icon.svg`. Item 4 changed. 2026-12-20: owner's request
+  (#1290; supersedes the Rally name of `context.md` §8 item 7 / #45 and the #988 icons): the app is
+  renamed Choppa with the new logo as an SVG, which also replaces the header logo. The icon set, the
+  logo placement, the brand-only scope and the logo-only green settled by default, 2026-12-20. Item 4
+  changed.
 
 ### PLT-013 A server key encrypts the referee PIN copy
 - **Status:** implemented
