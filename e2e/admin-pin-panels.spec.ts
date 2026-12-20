@@ -6,7 +6,8 @@ import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep
 // (1920x1080) size. Nothing of our own server is faked (#733): the route sweep's stack runs the real server against a
 // fresh, migrated Postgres database seeded with one tournament (`current`) whose referee PIN and buffet PIN are both
 // set. The "no PIN set" state ("Uložiť PIN", no show button) is covered by the component test PinPanels.test.tsx; item
-// 11 f (#1276) also checks its layout here on a tournament created through the real console API.
+// 11 f (#1276, #1285: one centred column) also checks its layout here on a tournament created through the real console
+// API.
 
 const expect = baseExpect.configure({ timeout: 15000 });
 const SETUP = '/admin/t/current/setup';
@@ -14,25 +15,36 @@ const SETUP = '/admin/t/current/setup';
 const panel = (page: Page, heading: string) =>
   page.locator('section.admin-setup-pin').filter({ has: page.getByRole('heading', { name: heading }) });
 /**
- * ADM-004 item 11 f: each line of the action buttons, as the gaps from the group's edges (the panel's content box) to
- * the line's first and last button. A line is the buttons whose tops match within 1 px.
+ * ADM-004 item 11 f (#1285): each line of the action buttons, top to bottom, as its text, the gaps from the group's
+ * edges (the panel's content box) to the line's first and last button, and its width. A line is the buttons whose tops
+ * match within 1 px.
  */
 const buttonLines = (section: Locator) =>
   section.locator('.admin-setup-pin-actions').evaluate((group) => {
     const box = group.getBoundingClientRect();
-    const lines: { top: number; left: number; right: number; count: number }[] = [];
+    const lines: { top: number; left: number; right: number; count: number; text: string }[] = [];
     for (const child of Array.from(group.children)) {
       const r = child.getBoundingClientRect();
+      const text = (child.textContent ?? '').trim();
       const line = lines.find((l) => Math.abs(l.top - r.top) <= 1);
-      if (line) Object.assign(line, { left: Math.min(line.left, r.left), right: Math.max(line.right, r.right), count: line.count + 1 });
-      else lines.push({ top: r.top, left: r.left, right: r.right, count: 1 });
+      if (line) Object.assign(line, { left: Math.min(line.left, r.left), right: Math.max(line.right, r.right), count: line.count + 1, text: `${line.text} ${text}` });
+      else lines.push({ top: r.top, left: r.left, right: r.right, count: 1, text });
     }
-    return lines.map((l) => ({ count: l.count, leftGap: l.left - box.left, rightGap: box.right - l.right }));
+    return lines
+      .sort((x, y) => x.top - y.top)
+      .map((l) => ({ count: l.count, text: l.text, leftGap: l.left - box.left, rightGap: box.right - l.right, width: l.right - l.left, groupWidth: box.width }));
   });
-const expectCentred = async (section: Locator, buttons: number) => {
+/** Item 11 f: three lines, one button each, in this order (show, generate, save), each centred within 1 px at its own width. */
+const expectColumn = async (section: Locator, order: readonly RegExp[]) => {
   const lines = await buttonLines(section);
-  expect(lines.reduce((n, l) => n + l.count, 0)).toBe(buttons);
-  for (const line of lines) expect(Math.abs(line.leftGap - line.rightGap), JSON.stringify(lines)).toBeLessThanOrEqual(1);
+  const seen = JSON.stringify(lines);
+  expect(lines.map((l) => l.count), seen).toEqual([1, 1, 1]);
+  lines.forEach((line, i) => {
+    expect(line.text, seen).toMatch(order[i]!);
+    expect(Math.abs(line.leftGap - line.rightGap), seen).toBeLessThanOrEqual(1);
+    // Default (item 11 f): each button keeps its natural width, so none fills the panel.
+    expect(line.width, seen).toBeLessThan(line.groupWidth - 2);
+  });
 };
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -117,7 +129,7 @@ test.describe('PIN panels on the setup screen', () => {
     }
   });
 
-  test('ADM-004 AC11 (f), BUF-001 AC7: every line of the action buttons is centred in both panels, PIN set and not set', async ({ page }) => {
+  test('ADM-004 AC11 (f), BUF-001 AC7: the action buttons stack in one centred column (show, generate, save), in both panels, PIN set and not set', async ({ page }) => {
     await signInAdminPage(page, stack.fixture.web);
     // PIN set: the seeded tournament. PIN not set: a tournament created now through the real console API (ADM-011).
     const created = await page.request.post(`${stack.fixture.web}/api/admin/tournaments`, {
@@ -135,7 +147,7 @@ test.describe('PIN panels on the setup screen', () => {
         const section = panel(page, heading);
         await expect(section.getByText(state.status[i]!)).toBeVisible();
         await expect(section.getByRole('button', { name: state.save })).toBeVisible();
-        await expectCentred(section, 3);
+        await expectColumn(section, [/^Zobraziť PIN/, /^Vygenerovať PIN/, state.save]);
       }
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     }
