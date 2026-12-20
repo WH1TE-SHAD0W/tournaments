@@ -39,6 +39,8 @@ describe('skipsBracket', () => {
     expect(skipsBracket(1, 5)).toBe(true);
     expect(skipsBracket(1, 2)).toBe(true);
     expect(skipsBracket(2, 6)).toBe(false);
+    // Two groups left with 5 players keep their bracket: several groups do not make one order of places.
+    expect(skipsBracket(2, 5)).toBe(false);
     expect(skipsBracket(0, 0)).toBe(false);
   });
 });

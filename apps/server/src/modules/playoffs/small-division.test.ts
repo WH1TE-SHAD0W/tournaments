@@ -63,6 +63,21 @@ describe('BRK-001 item 4 (#1321): a division under 6 players has no bracket', ()
   });
 });
 
+describe('DIV-005 item 4 (#1321): only a division of one group skips the bracket', () => {
+  it('DIV-005 AC4: two groups left with 5 players (two withdrawn) keep their bracket; no group placings', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3']);
+      await addGroup(ctx.db, 'ga', [p.a1!, p.a2!, p.a3!, p.a4!]);
+      await addGroup(ctx.db, 'gb', [p.b1!, p.b2!, p.b3!]);
+      await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, p.a4!));
+      await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, p.b3!));
+      expect((await ctx.get('d1/bracket-preview')).body.blocker).not.toBe('small_division');
+      expect((await ctx.get('d1/placings')).body).toMatchObject({ status: 'no_bracket', placings: [] });
+    });
+  });
+});
+
 describe('BRK-006 item 4 (#1321): a division without a bracket completes from its group standings', () => {
   it('BRK-006 AC4: while a group match is undecided the placings wait and the completion is refused', async () => {
     await withApp(async (ctx) => {
@@ -101,6 +116,8 @@ describe('BRK-006 item 4 (#1321): a division without a bracket completes from it
       expect(audit).toHaveLength(1);
       expect(audit[0]!.before).toMatchObject({ divisionId: 'd1', stage: 'group_stage' });
       expect((await ctx.get('d1/placings')).body).toMatchObject({ status: 'completed' });
+      // Completed, it still has no bracket: the preview keeps saying so (the screen keeps its small-division wording).
+      expect((await ctx.get('d1/bracket-preview')).body.blocker).toBe('small_division');
     });
   });
 

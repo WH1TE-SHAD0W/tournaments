@@ -165,12 +165,15 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      placings (BRK-006 item 4) and the admin moves it from `group_stage` to `completed`.
      Default: the count is the players in the division's groups who are not withdrawn, taken when the
      bracket preview or the completion is asked for, so a division that shrank below 6 after its
-     start also completes from its standings.
+     start also completes from its standings. Only a division of one group skips the bracket: a
+     division of two or more groups left with fewer than 6 players keeps its bracket, since the
+     standings of several groups make no single order of places (settled by default, 2026-12-20,
+     #1321).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
   2026-12-18: item 4 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): a division of 2 to 5 players with `straight_to_bracket` starts straight into the bracket, with no groups and no group matches. 2026-12-18: Default under item 4: every active player is in the bracket; the start goes to the bracket preview without `group_stage`; a start with fewer than 2 active players is refused; from 6 on the choice no longer applies and the start clears it. (settled by default, 2026-12-18) 2026-12-18: item 1's input limits settled by default (#1116).
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
   2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
-  2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321.
+  2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321. 2026-12-20: item 4's one-group condition settled by default (#1321, from the build's review).
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented

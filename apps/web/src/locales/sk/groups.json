@@ -4,6 +4,7 @@
   "divisionsLabel": "Kategórie",
   "divisionsHint": "Zapnite jednu alebo viac kategórií; ich skupiny sa zobrazia pod sebou.",
   "divisionNoGroups": "Kategória ešte nemá skupiny: vzniknú, keď ju spustíte.",
+  "divisionLastOn": "Aspoň jedna kategória zostáva zapnutá. Najprv zapnite inú.",
   "stage": "SKUPINOVÁ FÁZA",
   "loading": "Načítavam skupiny…",
   "errorTitle": "Skupiny sa nepodarilo načítať",

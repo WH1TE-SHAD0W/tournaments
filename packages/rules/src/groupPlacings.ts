@@ -28,9 +28,13 @@ export interface GroupPlacing {
   readonly playerId: string;
 }
 
-/** Whether a division whose groups hold `playersInGroups` players skips the bracket (DIV-005 item 4). */
+/**
+ * Whether a division skips the bracket (DIV-005 item 4): it plays one group (BRK-006 item 4: "its one group's
+ * standings") and that group holds fewer than 6 players. A division of two or more groups keeps its bracket even when
+ * withdrawals leave it under 6, since standings of several groups do not make one order of places.
+ */
 export function skipsBracket(groupCount: number, playersInGroups: number): boolean {
-  return groupCount > 0 && playersInGroups < SMALL_DIVISION_LIMIT;
+  return groupCount === 1 && playersInGroups < SMALL_DIVISION_LIMIT;
 }
 
 export function groupPlacings(rows: readonly GroupStandingRow[]): GroupPlacing[] {

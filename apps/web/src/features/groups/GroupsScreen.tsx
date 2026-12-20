@@ -76,13 +76,16 @@ export function GroupsScreen({ selected, onSelectedChange }: GroupsScreenProps =
           <ul className="admin-table-picker" aria-labelledby="groups-division-picker-label" aria-describedby="groups-division-picker-hint">
             {divisions.map((d) => {
               const off = !hasGroups(d);
+              const on = shownIds.includes(d.id);
+              // The last division that is on stays on (DIV-013 Default): the button says so instead of doing nothing.
+              const lastOn = on && shownIds.length === 1;
               return (
                 <li key={d.id} className="admin-table-pick-item">
                   <PickToggle
                     wide
-                    pressed={shownIds.includes(d.id)}
-                    aria-disabled={off || undefined}
-                    title={off ? t('divisionNoGroups') : undefined}
+                    pressed={on}
+                    aria-disabled={off || lastOn || undefined}
+                    title={off ? t('divisionNoGroups') : lastOn ? t('divisionLastOn') : undefined}
                     onClick={() => {
                       if (!off) press(d.id);
                     }}

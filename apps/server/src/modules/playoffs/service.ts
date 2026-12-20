@@ -432,7 +432,10 @@ export async function getBracketPreview(db: Db, divisionId: string): Promise<Bra
   });
   // BRK-001 item 4 (#1321): fewer than 6 players in the groups: no bracket at all; the division completes from its
   // group standings (BRK-006 item 4).
-  if (skipsBracketOf(input) && input.division.stage !== 'playoffs' && input.division.stage !== 'completed') return closed(SMALL_DIVISION);
+  // A completed small division still has no bracket (it never entered `playoffs`), so it keeps the same answer.
+  if (skipsBracketOf(input) && input.division.stage !== 'playoffs' && (input.division.stage !== 'completed' || (await loadDivisionBracket(db, divisionId)).length === 0)) {
+    return closed(SMALL_DIVISION);
+  }
   // BRK-001 item 1: the bracket opens only once every group match is finished. The answer stays a 200 so that the
   // admin screen keeps showing the qualifiers so far; it carries the code as its blocker and nothing to confirm.
   if (!groupStageOf(input).bracketOpen) return closed(GROUP_STAGE_INCOMPLETE);

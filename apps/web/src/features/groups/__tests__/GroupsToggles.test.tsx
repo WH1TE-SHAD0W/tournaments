@@ -111,7 +111,9 @@ describe('DIV-013 item 1: multi-select division toggles in the tables picker sty
     expect(within(screen.getByRole('region', { name: 'Deti' })).getByRole('region', { name: 'Skupina A' })).toBeInTheDocument();
     fireEvent.click(toggle('Deti'));
     expect(shownDivisions()).toEqual(['Muži']);
-    // The last division on stays on: the page never shows nothing.
+    // The last division on stays on: the page never shows nothing, and the button says so.
+    expect(toggle('Muži')).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle('Muži')).toHaveAttribute('title', 'Aspoň jedna kategória zostáva zapnutá. Najprv zapnite inú.');
     fireEvent.click(toggle('Muži'));
     expect(shownDivisions()).toEqual(['Muži']);
   });
