@@ -11,7 +11,7 @@ result are in [`load/README.md`](../../load/README.md); in short:
 ```bash
 DATABASE_URL=<database-url> REFEREE_PIN=<pin> pnpm load seed --tables 10      # a fresh database only
 LOAD_BASE_URL=http://localhost:3000 REFEREE_PIN=<pin> pnpm load run --smoke      # 20 viewers, 2 referees, 60 s
-LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --out load/results/staging-<date>.md
+ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --out load/results/staging-<date>.md
 ```
 
 - The seed writes a running tournament with 10 tables and 64 synthetic players (`docs/05-slovak.md` names) in locked

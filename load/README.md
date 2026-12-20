@@ -67,8 +67,8 @@ In PowerShell: `$env:LOAD_BASE_URL = 'http://localhost:3000'; $env:REFEREE_PIN =
 2. From a machine outside the venue network:
 
    ```bash
-   LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --smoke
-   LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --label staging-<date> --out load/results/staging-<date>.md
+   ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --smoke
+   ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --label staging-<date> --out load/results/staging-<date>.md
    ```
 
    With more than one tournament on the server, always give `--tournament`: every call then goes to that
