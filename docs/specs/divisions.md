@@ -122,7 +122,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
-- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113; item 3 on the server by #1317 part 1 (`startSet` and `takeStartSet` in the divisions service, the count of `GET …/divisions/:id/group-sizes`; `__tests__/phases.test.ts`), the confirmation text waits for part 2. The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.; item 3's club-player rule by #1323 (`divisionAge` in `startSet`)
+- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113; item 3 on the server by #1317 part 1 (`startSet` and `takeStartSet` in the divisions service, the count of `GET …/divisions/:id/group-sizes`; `__tests__/phases.test.ts`), the confirmation text waits for part 2. The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.; item 3's club-player rule by #1323 (`divisionAge` in `startSet`); item 5 by #1326 (ADM-019 item 3)
 - **Acceptance:**
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
@@ -144,6 +144,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   the start takes the division's fitting players of its phase, with the real count in the confirmation.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 takes a club player under 18 into an adult division (ADM-018).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 3).
+  2026-12-20: item 5 delivered by #1326.
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted

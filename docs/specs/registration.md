@@ -130,8 +130,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   division leaves registration open. Status back to accepted.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349
+- **Status:** implemented
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -154,3 +154,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-17: **Default:** an edit refuses `status: withdrawn` (only the withdraw route withdraws: it walks over the unplayed matches and writes its audit, `INVALID_STATE`, field `status`), and a withdrawn player becomes `active` only while he has no group place (`INVALID_STATE`, field `status`) (#292).
   2026-12-18: **Default:** settled by default (#763): an edit treats an age, sex, phone or email sent back as stored (empty after the event, PRV-003, and ignoring outer spaces) as unchanged and neither checks nor writes it; a changed age or sex meets the add form's limits (4 to 100; M, F or other), and an edit cannot empty a stored age or sex (`VALIDATION_ERROR`, field `age` or `sex`; removing them is PRV-003's action). An edit locks the player row first, so a withdrawal or accept made at the same moment is never overwritten (REG-005).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 2). Status back to accepted until #1326's build.
+  2026-12-20: item 4 delivered by #1326; status back to implemented.

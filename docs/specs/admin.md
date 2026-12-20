@@ -80,7 +80,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column waits for part 2; item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions)
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column waits for part 2; item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1)
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted with Slovak collation (I18N-005).
@@ -94,6 +94,7 @@ and manage every tournament.
   owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 1).
+  2026-12-20: item 5 delivered by #1326.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
@@ -211,8 +212,8 @@ and manage every tournament.
   the later matches on confirm; only a change that would need the bracket drawn again is refused.
 
 ### ADM-007 Exports
-- **Status:** accepted
-- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`)
+- **Status:** implemented
+- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`); item 4 by #1326 (ADM-019 item 7)
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
      and winner; headers and values in Slovak, UTF-8 with diacritics intact.
@@ -223,6 +224,7 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. Item 3 settled by default
   (PRV-001).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 7). Status back to accepted until #1326's build.
+  2026-12-20: item 4 delivered by #1326; status back to implemented.
 
 ### ADM-008 Printable diplomas
 - **Status:** accepted
@@ -503,8 +505,8 @@ and manage every tournament.
   2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted.
 
 ### ADM-019 Club players are shown and explained around the mark
-- **Status:** accepted
-- **Delivered by:** waits for #1326's build (after #1323's build adds `players.club_player`)
+- **Status:** implemented
+- **Delivered by:** #1326: item 1 by `clubPlayer` on `GET /api/admin/players` (`getAdminPlayers`, `adminPlayersQuerySchema`) and the players screen's filter, count and badge (`apps/web/src/features/players/PlayersScreen.tsx`, `PlayersTable.tsx`); item 2 by `parseImportContent` (`CLUB_INVALID`) and `executeBulkImport` in `apps/server/src/modules/registration/service.ts`, `ImportDialog.tsx`; item 3 by `clubShareWarnings` in `packages/rules/src/clubPlayer.ts` and the start confirmation (`apps/web/src/features/divisions/StartPreview.tsx`, `use-start-preview.ts`); item 4 by `skipped` on the qualifiers view (`apps/server/src/modules/playoffs/compute.ts`) and the "Preskočení" row in `apps/web/src/features/playoffs/QualifiersPanel.tsx`; item 5 by `ineligible` on `GET /api/player?token=` (`apps/server/src/modules/public/player-page.ts`) and `PlayerPage.tsx`, `PlayerViewTab.tsx`; item 6 by `cutLineAfter` in `packages/rules/src/cutLine.ts` on the Groups tab (`GroupsTab.tsx`; TV mode draws no cut line yet, BRK-002 item 2); item 7 by the exports reading the final placings only, checked by `apps/server/src/modules/exports/__tests__/club-players.test.ts`
 - **Acceptance:**
   1. **Players list (admin only).** The players section (ADM-003) has a **"Klub"** filter that shows
      only the marked players (ADM-018), a count of the marked players, and a small badge next to a
@@ -554,11 +556,14 @@ and manage every tournament.
 - **Default:** the player card's note of item 5 comes from the ineligible flag that the personal-link
   endpoint (`GET /api/player?token=`) carries for the player's own row, never from the mark itself;
   it sits with the player's group position (settled by default, 2026-12-20, #1326).
-- **Default:** in the results exports of item 7 the club player keeps their row with the rank and
-  placing cells left empty; the export gives no reason (settled by default, 2026-12-20, #1326).
+- **Default:** in the results exports of item 7 the club player keeps every match row of the matches
+  CSV, which has no rank column, and has no row in the placings CSV, the results PDF or the diplomas,
+  which list placed players only, like any player without a place; the export gives no reason
+  (settled by default, 2026-12-20, #1326).
 - **History:** 2026-12-20: added on the owner's review of the club-player user stories, 2026-12-20
   (#1326, on top of ADM-018 from #1323): the players-list filter, count and badge; the import's
   "Klub" column; the start warning; the bracket preview's "Preskočení" row; the player card's note;
   the cut line under the eligible qualifiers; club players without rank in the exports. Item 3, the
   warning only at more than a quarter, settled by default, 2026-12-20, #1326; the other Defaults
   settled by default, 2026-12-20, #1326.
+  2026-12-20: implemented via #1326. The exports Default reworded by the build to what the exports hold (the matches CSV keeps the club player's rows; the placings list placed players only) (settled by default, 2026-12-20, #1326).

@@ -11,6 +11,13 @@ the next seed; the seeded list shows each seed's number and the group it lands i
 buttons to move a seed up or down or remove it, and **Zrušiť nasadenia** clears them all. When the groups are already
 drawn and seeds are picked, the dialog warns that the start draws the groups again. A seed with no free place (all taken
 by pinned players) shows **Bez miesta** and the start stays off until it is removed. Then:
+**Club players** (ADM-019 item 3): the confirmation warns, with its other warnings, when club players would be more
+than a quarter of a group (a group of 4 or 5 from 2 club players, a group of 8 from 3). The groups are drawn only on
+the start, so it checks what it already knows: a group whose already placed club players alone are over a quarter
+(**Skupina A: hráči klubu sú viac ako štvrtina skupiny…**), and a division with more club players than the planned groups
+can hold at a quarter each (**Hráčov klubu je N, pri tomto rozdelení skupín ich môže byť najviac M…**). It is a warning
+only: you may start anyway and then regroup by hand on the Skupiny screen. Nothing spreads club players by itself.
+
 - the groups are generated now, and players who already have a place keep it;
 - seeds (DIV-011): the start may name some of the division's players, in order, as seeds. They are spread over the groups in snake order (seed 1 to A, 2 to B, … then back) and take the first places in their group. Everyone else is drawn at random around them; pinned and hand-placed players keep their place. Hand-placed and pinned players cannot be seeds. With seeds, the start draws the unpinned players again even if the groups were drawn before. Seeds stay pinned in their group, so a later re-shuffle keeps them. The seed order is kept only in the audit log;
 - registration for this division closes; other divisions stay open;
