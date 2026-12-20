@@ -34,6 +34,13 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   const settings = await getStandingsSettings(db, tournament.id);
 
   const allDivisions = await divisionsService.listDivisions(db, tournament.id);
+  // DSH-007 item 4 (#1318): each division's place in the divisions screen's order (DIV-001 item 9), over all divisions.
+  const sexOrder: Record<string, number> = { any: 0, male: 1, female: 2 };
+  const screenOrder = new Map(
+    [...allDivisions]
+      .sort((a, b) => a.minAge - b.minAge || (sexOrder[a.sexRule] ?? 0) - (sexOrder[b.sexRule] ?? 0) || collator.compare(a.name, b.name) || collator.compare(a.id, b.id))
+      .map((d, i) => [d.id, i]),
+  );
   const divisionRows = allDivisions
     .filter((d) => query.divisionId === undefined || d.id === query.divisionId)
     .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id));
@@ -135,6 +142,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       id: d.id,
       name: d.name,
       stage: d.stage,
+      order: screenOrder.get(d.id) ?? 0,
       qualifiers: qualifiersOf(d),
       groups: groupRows
         .filter((g) => g.divisionId === d.id)
