@@ -114,6 +114,7 @@
     "qualifiersTotal_other": "{{count}} postupujúcich z kategórie",
     "provisional": "PRIEBEŽNE",
     "advancing": "POSTUPUJE",
+    "ineligible": "MIMO POSTUPU",
     "tieMark": "REMÍZA",
     "tieTitle": "Remíza o postupové miesto",
     "tieText": "Títo hráči sú vyrovnaní o posledné postupové miesto. Rozhodnú organizátori; čiara sa posunie hneď po rozhodnutí.",

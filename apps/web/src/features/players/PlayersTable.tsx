@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Pencil, Trash2, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AdminPlayer } from './players-api';
+import { ClubToggle } from './ClubToggle';
 
 /**
  * What the division lookup knows: still loading, failed, or the names by id. An id missing from a loaded lookup
@@ -121,6 +122,7 @@ function PlayerRow({
           <Pencil aria-hidden="true" />
           {t('row.edit')}
         </button>
+        <ClubToggle player={player} disabled={editDisabled || selectionDisabled} />
         {!withdrawn && (
           <button
             type="button"

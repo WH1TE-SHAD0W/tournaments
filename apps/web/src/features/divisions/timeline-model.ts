@@ -141,6 +141,8 @@ export interface CountedPlayer extends TimelinePlayer {
   divisionManual?: boolean;
   /** Placed in a group of their division: counts where stored, as the server's `startSet` (DIV-001 item 7). */
   inGroup?: boolean;
+  /** ADM-018: a club player under 18 counts only in an adult division, never in 0–18 (DIV-001 item 7). */
+  clubPlayer?: boolean;
 }
 
 type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' | 'sexRule' | 'stage'> & { phase?: number };
@@ -167,7 +169,7 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
     rulesOf.set(phase, list);
   }
   const placed = new Map<string, string | null>();
-  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female' }>>();
+  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female'; clubPlayer: boolean }>>();
   for (const player of players) {
     if (player.status !== 'active') continue;
     const stored = player.divisionId !== null ? byId.get(player.divisionId) : undefined;
@@ -178,7 +180,7 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
     if (player.divisionManual || (stored && player.inGroup) || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
     const phase = stored ? stored.phase ?? 1 : player.phase ?? 1;
     const list = profilesOf.get(phase) ?? [];
-    list.push({ id: player.id, name: '', age: Math.floor(player.age), sex });
+    list.push({ id: player.id, name: '', age: Math.floor(player.age), sex, clubPlayer: player.clubPlayer === true });
     profilesOf.set(phase, list);
   }
   for (const [phase, profiles] of profilesOf) {

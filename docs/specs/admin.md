@@ -80,7 +80,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions)
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted with Slovak collation (I18N-005).
@@ -462,7 +462,7 @@ and manage every tournament.
 
 ### ADM-018 Club players are marked by the admin and never advance
 - **Status:** accepted
-- **Delivered by:** waits for #1323's build
+- **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings waits for #1321's build
 - **Acceptance:**
   1. In the players section (ADM-003) the admin marks or unmarks a player as **"Registrovaný hráč
      klubu"** (a club player) by hand. The mark is admin-only: it is not on the public registration
@@ -483,6 +483,11 @@ and manage every tournament.
   after the start it is allowed until the qualifiers of the player's group are computed (the bracket is
   confirmed), and refused after that (409 `INVALID_STATE`, field `clubPlayer`) (settled by default,
   2026-12-20, #1323).
+- **Default:** item 3's adult divisions are those whose whole age range is 18 or over, of the player's sex or any sex; a
+  division that covers any age under 18 (the default `Deti` 0–18 included) never takes a club player under 18. When no
+  such division contains age 18 (for example `Deti` 0–18 next to `Muži 19–35`), the club player goes to the one with the
+  lowest lower age (the narrowest on a tie); with no adult division of their sex at all they fit no division (settled by
+  default, 2026-12-20, #1323).
 - **Default:** a small division that plays one group and no bracket takes its final placings from the
   eligible players only; a marked player in it has no placing (settled by default, 2026-12-20, #1323).
 - **Default:** if a group has fewer eligible players than qualifying spots, the spots stay empty and are
@@ -495,6 +500,8 @@ and manage every tournament.
   42): an admin-only mark, marked kids counted and started in the adult divisions, ranked in the group
   with "mimo postupu", skipped at qualification, no placing or diploma; the column `players.club_player`
   is the owner's approved schema change. The four Defaults settled by default, 2026-12-20, #1323.
+  2026-12-20: the Default on adult divisions (whole range 18 or over; lowest lower age when none contains 18) settled by default, 2026-12-20, #1323, because the #1317 default `Deti` 0–18 holds 18.
+  2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted.
 
 ### ADM-019 Club players are shown and explained around the mark
 - **Status:** accepted

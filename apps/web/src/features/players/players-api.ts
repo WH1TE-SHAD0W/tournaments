@@ -32,6 +32,8 @@ export interface AdminPlayer {
    * refuses it when the record changed after this list was read (PRV-004). Optional only for hand-built records.
    */
   updatedAt?: string | null;
+  /** ADM-018: a club player, marked by the admin; ranked in the group but never advances. Admin-only. */
+  clubPlayer?: boolean;
 }
 
 export interface AdminDivisionOption {
@@ -90,6 +92,7 @@ interface PlayerAnswer {
   /** The server's Date, sent as text; typed loosely here because the typed client reads it as JSON. */
   createdAt?: unknown;
   updatedAt?: unknown;
+  clubPlayer?: boolean;
 }
 
 function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
@@ -106,6 +109,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     email: player.email,
     createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,
     updatedAt: typeof player.updatedAt === 'string' ? player.updatedAt : null,
+    clubPlayer: player.clubPlayer === true,
   };
 }
 
@@ -134,6 +138,15 @@ export async function createPlayer(body: NewPlayerInput): Promise<{ player: Admi
 export async function updatePlayer(id: string, body: PlayerEditInput): Promise<AdminPlayer> {
   // The route's body is read as JSON (the typed client has no body type for it): sent as text with its content type.
   const res = await api.api.admin.players[':id'].$patch({ param: { id } }, { init: { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } });
+  const answer = await res.json();
+  if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
+  return toAdminPlayer(answer.player);
+}
+
+/** Marks or unmarks a club player (ADM-018); the request id comes from the RPC client. */
+export async function setClubPlayer(id: string, clubPlayer: boolean): Promise<AdminPlayer> {
+  // The route's body is read as JSON (the typed client has no body type for it), as in `updatePlayer`.
+  const res = await api.api.admin.players[':id']['club-player'].$put({ param: { id } }, { init: { body: JSON.stringify({ clubPlayer }), headers: { 'content-type': 'application/json' } } });
   const answer = await res.json();
   if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
   return toAdminPlayer(answer.player);

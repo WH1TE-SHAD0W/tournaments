@@ -159,8 +159,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-19: items 1 and 2 of the revised order implemented via #1259.
 
 ### RUL-009 Qualifiers and the cross-group ranking
-- **Status:** accepted
-- **Delivered by:** #316, #335, #352 (`qualifiers`, `packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`)
+- **Status:** implemented
+- **Delivered by:** #316, #335, #352 (`qualifiers`, `packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`); item 4 by #1323 (`RankedGroup.ineligible`, `notEligible`)
 - **Acceptance:**
   1. Qualifiers are set either per group (default 2) or as a total for the division.
   2. When groups differ in size or the total does not divide evenly, players who finished in the same
@@ -193,6 +193,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled, seed ties or ties to settle; seeds are final only when settled. (settled by default, 2026-12-17)
   2026-12-19: owner's answer (track 26, #1246): qualifiers stay position first (group winners above runners-up); players in the same position and the extra places of a total are compared on win percentage, then set difference, then point difference, as in item 2. Head-to-head does not apply between players of different groups, who have not met. No change to the behaviour.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ineligible players are skipped; empty spots stay empty, settled by default, 2026-12-20, #1323). Status back to accepted until #1323's build.
+  2026-12-20: item 4 implemented via #1323; status implemented.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** implemented

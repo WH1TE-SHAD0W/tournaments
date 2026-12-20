@@ -76,7 +76,7 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
     .from(groups)
     .where(eq(groups.divisionId, divisionId));
   const members = await db
-    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status })
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status, clubPlayer: players.clubPlayer })
     .from(groupMemberships)
     .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
     .innerJoin(players, eq(groupMemberships.playerId, players.id))

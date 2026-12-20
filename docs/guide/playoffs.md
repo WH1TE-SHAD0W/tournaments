@@ -10,7 +10,9 @@ own. Everything is on the console section **Pavúk** (`/admin/t/<id>/bracket`), 
 2. **Set how many go through.** Under **Koľko hráčov postupuje**, choose **Z každej skupiny** (2 per group by default)
    or **Spolu za kategóriu** with a total, and press **Uložiť pravidlo**. For a total the panel suggests a power of two
    (8, 16, …) so the bracket needs no byes.
-3. **Check the qualifiers.** The green line **Hranica postupu** follows the last player who goes through.
+3. **Check the qualifiers.** The green line **Hranica postupu** follows the last player who goes through. A club
+   player ([admin-players.md](admin-players.md#club-players)) keeps their place in the group but never goes through:
+   the next player takes the spot, and a group with too few other players leaves the spot empty.
 4. **Settle a tie for the last spot**, if the flashing orange notice **Zhoda o posledné miesto čaká na rozhodnutie**
    shows: choose a match, a mini round-robin or a draw, and press **Potvrdiť rozhodnutie**. Decider matches are played
    like any match.

@@ -138,3 +138,15 @@
 
 /* The empty state (no players, nothing matches the search): the design's centred note with generous space. */
 .admin-players .admin-panel > .admin-empty-state { padding: 48px 0; text-align: center; }
+
+/* ADM-018: the club-player toggle in the row actions, composed from the secondary button and the chip colours. */
+.admin-players .admin-club-toggle {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-players .admin-club-on {
+  border-color: color-mix(in srgb, var(--primary), transparent 50%);
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--primary), transparent 90%);
+}

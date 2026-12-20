@@ -458,5 +458,12 @@
       "leave": "Zatvoriť bez importu",
       "unknown": "Odpoveď servera nedorazila, takže import mohol byť uložený. Skontrolujte zoznam hráčov. Zatvorením sa text zahodí."
     }
+  },
+  "club": {
+    "on": "Hráč klubu ✓",
+    "off": "Hráč klubu",
+    "toggleLabel": "Registrovaný hráč klubu: {{name}}",
+    "locked": "Po potvrdení pavúka sa to už zmeniť nedá.",
+    "failed": "Zmena sa nepodarila. Skúste to znova."
   }
 }
