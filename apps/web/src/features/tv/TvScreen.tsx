@@ -17,6 +17,7 @@ import { tvCycleAt, tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 import { tvClockOffset } from './tv-clock';
+import { BrandLogo } from '@/components/BrandLogo';
 
 /** While a read fails the TV asks again this often: it has no retry button, so nobody can press "retry" (DSH-007 item 1). */
 export const TV_RETRY_MS = 3_000;
@@ -108,7 +109,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     <main className="tv-mode" data-view={view}>
       <header className="tv-header">
         <span className="brand">
-          <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+          <BrandLogo className="brand-mark" />
           <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
         </span>
         {tournament && (
@@ -149,7 +150,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
       )}
 
       <footer className="tv-footer">
-        <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span> {t('brand.series')}</span>
+        <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
         <Link className="tv-exit" to="/t/$tournamentId/tables" params={{ tournamentId }}>
           <X aria-hidden="true" />

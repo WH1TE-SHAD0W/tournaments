@@ -6,7 +6,7 @@ test('I18N-001 AC1: i18n defaults to Slovak and resolves strings from locales/sk
   assert.equal(i18n.language, 'sk');
   assert.deepEqual(i18n.options.fallbackLng, ['sk']);
   assert.equal(i18n.options.defaultNS, 'common');
-  assert.equal(i18n.t('app.title'), 'Rally — Slovenský pohár');
+  assert.equal(i18n.t('app.title'), 'Choppa');
   assert.equal(i18n.t('common:terms.match'), 'Zápas');
   assert.equal(i18n.t('actions.back'), 'Späť');
   assert.equal(i18n.hasResourceBundle('sk', 'common'), true);

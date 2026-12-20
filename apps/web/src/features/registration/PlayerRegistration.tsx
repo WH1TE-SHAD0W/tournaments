@@ -11,6 +11,7 @@ import { RpcError } from "@/lib/rpc";
 import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 import { handOverRegistrationStatus } from "@/lib/registration-handover";
 import { loadPublicConfig, reloadPublicConfig, TURNSTILE_TEST_SITE_KEY, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
+import { BrandLogo } from "@/components/BrandLogo";
 
 declare global {
   interface Window {
@@ -319,7 +320,7 @@ export function PlayerRegistration({
     <main className="player-flow-shell min-h-screen bg-background text-foreground flex flex-col justify-between p-4 md:p-8">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-8">
         <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/t/$tournamentId/tables" params={{ tournamentId }}>
-          <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
+          <BrandLogo className="brand-mark" />
           <span>{t("brandName")}<span className="brand-period text-primary">{t("brandPeriod")}</span></span>
         </Link>
         <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground"><span className="register-live-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>

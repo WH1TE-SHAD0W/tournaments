@@ -7,6 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { StartShell } from './StartShell';
 import { useShowcase } from './useShowcase';
+import { BrandLogo } from '@/components/BrandLogo';
 
 /** DSH-013 item 2: the sections, in order. */
 const SECTIONS = ['hero', 'register', 'score', 'live', 'bracket', 'admin', 'closing'] as const;
@@ -42,7 +43,7 @@ export function StartPage() {
       <div ref={root} className="showcase" aria-label={t('home.showcase.label')} role="region">
         <Section index={0} register={register} labelledBy="showcase-hero" className="showcase-hero">
           <p className="brand showcase-brand">
-            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+            <BrandLogo className="brand-mark" />
             <span>{tBrand('brand.name')}<span className="brand-period">{tBrand('brand.period')}</span></span>
           </p>
           <p className="start-eyebrow">{t('home.eyebrow')}</p>

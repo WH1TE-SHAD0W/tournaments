@@ -5,7 +5,7 @@
 .admin-app :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .admin-header { min-height: 64px; display: flex; align-items: center; gap: 35px; border-bottom: 1px solid var(--border); padding: 0 28px; background: var(--surface); }
 .admin-header .brand { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); text-decoration: none; font-size: 16px; font-weight: 700; letter-spacing: -.03em; }
-.admin-brand-mark { width: 22px; height: 22px; border-radius: 5px; background: var(--primary-gradient); }
+.admin-brand-mark { width: 22px; height: 22px; display: block; flex-shrink: 0; }
 .admin-top-context { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font: 650 10px var(--font-mono); letter-spacing: .08em; }
 .admin-top-context > span:not(.admin-context-dot) { color: var(--primary); }
 .admin-top-sep::before { content: '/'; }

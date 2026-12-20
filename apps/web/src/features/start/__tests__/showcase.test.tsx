@@ -59,7 +59,7 @@ const currentDot = () => screen.getAllByRole('button', { name: /^Sekcia \d zo 7/
 describe('DSH-013 the start page showcase', () => {
   it('DSH-013 AC1: the showcase is / itself, a stack of sections, with no new route and no endpoint called', async () => {
     const router = renderStart();
-    const showcase = await screen.findByRole('region', { name: 'Čo Rally robí' });
+    const showcase = await screen.findByRole('region', { name: 'Čo Choppa robí' });
     expect(showcase.querySelectorAll(':scope > section')).toHaveLength(7);
     expect(router.state.location.pathname).toBe('/');
     expect(apiMock).not.toHaveBeenCalled();
@@ -67,18 +67,18 @@ describe('DSH-013 the start page showcase', () => {
 
   it('DSH-013 AC2: the seven sections come in order: hero, QR, tap-to-score, live, groups to bracket, run the day, closing', async () => {
     renderStart();
-    const showcase = await screen.findByRole('region', { name: 'Čo Rally robí' });
+    const showcase = await screen.findByRole('region', { name: 'Čo Choppa robí' });
     const sections = [...showcase.querySelectorAll(':scope > section')];
     expect(sections.map((s) => s.querySelector('h1, h2')?.textContent)).toEqual(SECTION_TITLES);
     expect(within(sections[0] as HTMLElement).getByRole('link', { name: 'Zoznam turnajov' }).getAttribute('href')).toBe('/turnaje');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(SECTION_TITLES[0]);
-    expect((sections[0] as HTMLElement).querySelector('.showcase-brand')?.textContent).toBe('RALLY.');
+    expect((sections[0] as HTMLElement).querySelector('.showcase-brand')?.textContent).toBe('CHOPPA.');
     expect((sections[0] as HTMLElement).querySelector('.showcase-brand .brand-mark')).toBeTruthy();
   });
 
   it('DSH-013 AC3: previous and next buttons and the arrow keys move between sections, and the indicator follows', async () => {
     renderStart();
-    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    await screen.findByRole('region', { name: 'Čo Choppa robí' });
     expect(currentDot()).toBe(0);
     expect((screen.getByRole('button', { name: 'Predchádzajúca sekcia' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Ďalšia sekcia' }));
@@ -102,7 +102,7 @@ describe('DSH-013 the start page showcase', () => {
 
   it('DSH-013 AC3: stepping past either end scrolls nothing and keeps the indicator', async () => {
     renderStart();
-    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    await screen.findByRole('region', { name: 'Čo Choppa robí' });
     act(() => { fireEvent.keyDown(window, { key: 'ArrowUp' }); });
     expect(currentDot()).toBe(0);
     expect(scrolls).toEqual([]);
@@ -110,14 +110,14 @@ describe('DSH-013 the start page showcase', () => {
 
   it('DSH-013 AC4: the arrow keys move the keyboard focus to the section they show', async () => {
     renderStart();
-    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    await screen.findByRole('region', { name: 'Čo Choppa robí' });
     act(() => { fireEvent.keyDown(window, { key: 'ArrowRight' }); });
     expect(document.activeElement?.getAttribute('aria-labelledby')).toBe('showcase-register');
   });
 
   it('DSH-013 AC3: an arrow key another control already handled is left alone', async () => {
     renderStart();
-    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    await screen.findByRole('region', { name: 'Čo Choppa robí' });
     const event = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
     event.preventDefault();
     act(() => { window.dispatchEvent(event); });
@@ -126,7 +126,7 @@ describe('DSH-013 the start page showcase', () => {
 
   it('DSH-013 AC3: arrow keys with a modifier are left to the browser', async () => {
     renderStart();
-    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    await screen.findByRole('region', { name: 'Čo Choppa robí' });
     act(() => { fireEvent.keyDown(window, { key: 'ArrowDown', altKey: true }); });
     expect(currentDot()).toBe(0);
   });
@@ -145,7 +145,7 @@ describe('DSH-013 the start page showcase', () => {
 
   it('DSH-013 AC4: with prefers-reduced-motion the page moves without the smooth scroll', async () => {
     renderStart();
-    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    await screen.findByRole('region', { name: 'Čo Choppa robí' });
     fireEvent.click(screen.getByRole('button', { name: 'Ďalšia sekcia' }));
     expect(scrolls.at(-1)?.behavior).toBe('smooth');
     reducedMotion = true;
@@ -168,7 +168,7 @@ describe('DSH-013 the start page showcase', () => {
 
   it('DSH-013 AC6: the pictures use only the synthetic names of docs/05-slovak.md and never age or sex', async () => {
     renderStart();
-    const showcase = await screen.findByRole('region', { name: 'Čo Rally robí' });
+    const showcase = await screen.findByRole('region', { name: 'Čo Choppa robí' });
     const doc = readFileSync(resolve(__dirname, '../../../../../../docs/05-slovak.md'), 'utf8');
     const sample = (doc.match(/Slovak names \(for example ([^)]*)\)/)?.[1] ?? '').split(', ');
     expect(sample.length).toBeGreaterThan(5);

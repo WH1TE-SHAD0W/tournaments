@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BrandLogo } from '@/components/BrandLogo';
 
 /** Page shell shared by the admin sign-in and password reset screens (composed from the prototype's referee PIN screen). */
 export function AuthShell({
@@ -24,7 +25,7 @@ export function AuthShell({
     <main className="admin-signin">
       <header className="admin-signin-header">
         <Link className="admin-signin-brand" to="/" aria-label={t('signIn.homeLabel')}>
-          <span className="admin-signin-mark" aria-hidden="true" />
+          <BrandLogo className="admin-signin-mark" />
           <span>{t('signIn.brand')}</span>
         </Link>
       </header>

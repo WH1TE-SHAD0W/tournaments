@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { SignInLinks } from "../tournament-site/SignInLinks";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { BrandLogo } from "@/components/BrandLogo";
 
 /** The referee pages' frame: the header of the prototype (brand, event, offline badge, public link). */
 export function RefereeShell({ offline = false, children }: { offline?: boolean; children: ReactNode }) {
@@ -18,7 +19,7 @@ export function RefereeShell({ offline = false, children }: { offline?: boolean;
     <main className="referee-app">
       <header className="ref-header">
         <Link className="brand" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={commonT.t("app.title")}>
-          <span className="brand-mark"><span /><span /><span /></span>
+          <BrandLogo className="brand-mark" />
           <span>{t("pin.brand_name")}<span className="brand-period">{t("pin.period")}</span></span>
         </Link>
         <div className="ref-header-actions">

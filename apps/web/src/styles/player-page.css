@@ -134,8 +134,4 @@
 /* The brand in the page header (the prototype's rules), scoped so the referee's own brand mark is not restyled. */
 .player-flow-header .brand { display: inline-flex; min-height: 44px; flex-shrink: 0; align-items: center; gap: 10px; color: var(--foreground); text-decoration: none; font-size: 19px; font-weight: 850; letter-spacing: -.06em; }
 .player-flow-header .brand-period { color: var(--primary); }
-.player-flow-header .brand-mark { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; gap: 2px; transform: skew(-16deg); }
-.player-flow-header .brand-mark span { display: block; width: 5px; border-radius: 3px; background: var(--primary); }
-.player-flow-header .brand-mark span:nth-child(1) { height: 12px; opacity: .65; }
-.player-flow-header .brand-mark span:nth-child(2) { height: 20px; }
-.player-flow-header .brand-mark span:nth-child(3) { height: 15px; opacity: .8; }
+.player-flow-header .brand-mark { display: block; width: 25px; height: 25px; flex-shrink: 0; }

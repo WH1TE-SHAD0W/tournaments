@@ -134,7 +134,7 @@ test('DSH-013 AC4: every button of the section nav is a tap target of at least 4
 test('DSH-013 AC2: the hero carries the app\'s name and logo', async ({ page }) => {
   await page.goto('/');
   const hero = sections(page).first();
-  await expect(hero.locator('.showcase-brand')).toHaveText('RALLY.');
+  await expect(hero.locator('.showcase-brand')).toHaveText('CHOPPA.');
   await expect(hero.locator('.showcase-brand .brand-mark')).toBeVisible();
 });
 

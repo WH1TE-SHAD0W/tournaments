@@ -7,8 +7,8 @@
   "unavailableText": "Skús to znova o chvíľu. Ak to nepomôže, skontroluj pripojenie.",
   "retryBtn": "Skúsiť znova",
   "page": {
-    "brandHome": "Domovská stránka turnaja Rally",
-    "brandName": "RALLY",
+    "brandHome": "Domovská stránka turnaja Choppa",
+    "brandName": "CHOPPA",
     "brandPeriod": ".",
     "back": "Živý turnaj",
     "eyebrow": "KARTA HRÁČA",
@@ -91,7 +91,7 @@
     "noWinner": "Výsledok nie je zapísaný"
   },
   "footer": {
-    "series": "RALLY. TURNAJOVÁ SÉRIA"
+    "series": "CHOPPA."
   },
   "qr": {
     "eyebrow": "BUFET",
