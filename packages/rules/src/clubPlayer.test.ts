@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { clubShareWarnings } from './clubPlayer';
 import { suggestSplit, type DivisionRule } from './divisions';
 
 /** ADM-018 item 3: where a club player under 18 is counted, reassigned and started. Synthetic ids. */
@@ -46,5 +47,39 @@ describe('a club kid is placed in an adult division only (ADM-018, DIV-001 AC6, 
   it('DIV-001 AC7: with only the default 0–18 division, a club kid fits no division', () => {
     const r = suggestSplit([kid('p5', 12, 'male')], [{ id: 'deti', name: 'Deti', minAge: 0, maxAge: 18, sex: 'any' }]);
     expect(r.unplaced).toEqual(['p5']);
+  });
+});
+
+describe('the start confirmation warns over a quarter of club players (ADM-019 AC3, DIV-004 AC5)', () => {
+  const warn = (sizes: number[], clubCount: number, placed: number[] = sizes.map(() => 0)) => clubShareWarnings({ sizes, clubCount, placedClubPerGroup: placed });
+
+  it('ADM-019 AC3: a group of 4 or 5 is over from 2 placed club players, a group of 8 from 3', () => {
+    expect(warn([4], 2, [1]).groups).toEqual([]);
+    expect(warn([4], 2, [2]).groups).toEqual([0]);
+    expect(warn([5], 2, [2]).groups).toEqual([0]);
+    expect(warn([8], 3, [2]).groups).toEqual([]);
+    expect(warn([8], 3, [3]).groups).toEqual([0]);
+  });
+
+  it('ADM-019 AC3: each planned group over the threshold is named by its index', () => {
+    expect(warn([4, 4, 4], 5, [2, 0, 3]).groups).toEqual([0, 2]);
+  });
+
+  it('ADM-019 AC3: the division warning gives the club count and the sum of a quarter of each group, rounded down', () => {
+    // Two groups of 5: a quarter rounded down is 1 each, so 3 club players cannot be spread under the threshold.
+    expect(warn([5, 5], 3).division).toEqual({ clubCount: 3, limit: 2 });
+    expect(warn([5, 5], 2).division).toBeNull();
+    // Two groups of 8 hold 2 each.
+    expect(warn([8, 8], 4).division).toBeNull();
+    expect(warn([8, 8], 5).division).toEqual({ clubCount: 5, limit: 4 });
+  });
+
+  it('ADM-019 AC3: the check reads only the planned sizes and the placed players, and warns about nothing without groups', () => {
+    // Nobody placed yet: no group warning, even when the division is over the limit.
+    const none = warn([4, 4], 3);
+    expect(none.groups).toEqual([]);
+    expect(none.division).toEqual({ clubCount: 3, limit: 2 });
+    // A division straight to its bracket has no planned group (DIV-005 item 3).
+    expect(warn([], 4, [])).toEqual({ groups: [], division: null });
   });
 });
