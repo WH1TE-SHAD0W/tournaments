@@ -249,3 +249,55 @@ describe('REG-005: the registration settings panel on the setup screen', () => {
     expect(document.getElementById('setup-reg-cap')).toBeNull();
   });
 });
+
+// #1329 (layout only, no spec line covers it): the panel's order of labels and checkboxes, and the cap hint beside the input.
+describe('#1329: the registration settings panel layout', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('sk');
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('REG-005 AC1: the cap hint sits in the same row as the narrow cap input, right after it', async () => {
+    fakeServer(storedNow());
+    renderPanel();
+    await waitFor(() => expect(cap()).toBeTruthy());
+    const row = cap().parentElement as HTMLElement;
+    expect(row).toHaveClass('admin-setup-reg-cap-row');
+    expect(cap().nextElementSibling).toHaveTextContent('Prázdne pole znamená bez limitu.');
+    expect(row.previousElementSibling).toHaveClass('admin-setup-reg-label');
+    expect(row.previousElementSibling).toHaveTextContent(/^Limit počtu hráčov$/);
+  });
+
+  it('REG-005 AC1, AC2, REG-002 AC1: every checkbox comes first in its row, its label beside it in the row-label font class', async () => {
+    fakeServer(storedNow());
+    renderPanel();
+    await waitFor(() => expect(cap()).toBeTruthy());
+    const rows: Array<[RegExp, string]> = [
+      [/^Čakacia listina/, 'Čakacia listina, keď je limit naplnený'],
+      [/^Schvaľovať nových hráčov/, 'Schvaľovať nových hráčov'],
+      [/^Telefónne číslo$/, 'Telefónne číslo'],
+      [/^E-mail$/, 'E-mail'],
+    ];
+    for (const [name, text] of rows) {
+      const box = checkbox(name);
+      const label = box.parentElement as HTMLElement;
+      expect(label.tagName).toBe('LABEL');
+      expect(label).toHaveClass('admin-setup-reg-check');
+      expect(label.firstElementChild).toBe(box);
+      expect(box.nextElementSibling).toHaveClass('admin-setup-reg-label');
+      expect(box.nextElementSibling).toHaveTextContent(text);
+    }
+    // The explanation stays under the label, after it in the row.
+    expect(checkbox(/^Čakacia listina/).nextElementSibling?.nextElementSibling).toHaveClass('admin-field-hint');
+    expect(screen.getByText('Nepovinné kontaktné údaje vo formulári')).toHaveClass('admin-setup-reg-label');
+    // The order on the panel: cap, waitlist, approval, phone, email.
+    const order = [cap(), ...rows.map(([name]) => checkbox(name))];
+    for (let i = 1; i < order.length; i += 1) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+});
