@@ -14,7 +14,7 @@ describe('ADM-002: Tournament details read and update', () => {
       // #1024 / ADM-002: the id is generated (10 characters a-z0-9), no longer the fixed 'current'.
       expect(tournament.id).toMatch(/^[a-z0-9]{10}$/);
       expect((await getOrCreateTournament(db)).id).toBe(tournament.id);
-      expect(tournament.name).toBe('Rally — Slovenský pohár');
+      expect(tournament.name).toBe('Choppa');
     } finally {
       await cleanup();
     }

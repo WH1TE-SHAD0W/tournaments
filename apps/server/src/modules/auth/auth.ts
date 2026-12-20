@@ -69,7 +69,7 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
   const origin = settings.appOrigin ? new URL(settings.appOrigin).origin : undefined;
   const secure = origin?.startsWith('https://') ?? false;
   return betterAuth({
-    appName: 'Rally',
+    appName: 'Choppa',
     baseURL: origin,
     secret: settings.secret,
     trustedOrigins: origin ? [origin] : [],

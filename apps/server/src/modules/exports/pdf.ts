@@ -2,10 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
+import { BRAND_LOGO_PATHS, BRAND_LOGO_VIEWBOX } from './brand-logo.js';
 
 /**
  * Shared PDF parts of the division exports (ADM-007 item 2, ADM-008), composed from the v0 prototype's own parts
- * (ADR 0012, 0015): its font (Geist), the light theme's colours for print and the RALLY brand mark.
+ * (ADR 0012, 0015): its font (Geist), the light theme's colours for print and the Choppa brand (logo and wordmark, PLT-012 item 4).
  *
  * I18N-004: the font is Geist (SIL Open Font License 1.1, `assets/fonts/OFL.txt`), self-hosted in
  * `apps/server/assets/fonts/` and embedded (subset) in every PDF; it covers á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž and
@@ -40,7 +41,7 @@ export function fontFile(name: string): Buffer {
 
 /** An A4 portrait document with the embedded fonts registered; `finish()` ends it and gives its bytes. */
 export function createA4(title: string): { doc: PDFKit.PDFDocument; finish: () => Promise<Uint8Array<ArrayBuffer>> } {
-  const doc = new PDFDocument({ size: 'A4', layout: 'portrait', margin: 56, info: { Title: title }, lang: 'sk-SK', autoFirstPage: false });
+  const doc = new PDFDocument({ size: 'A4', layout: 'portrait', margin: 56, info: { Title: title, Producer: 'Choppa', Creator: 'Choppa' }, lang: 'sk-SK', autoFirstPage: false });
   doc.registerFont(FONT.regular, fontFile('Geist-Regular.ttf'));
   doc.registerFont(FONT.bold, fontFile('Geist-Bold.ttf'));
   const chunks: Buffer[] = [];
@@ -60,22 +61,19 @@ export function createA4(title: string): { doc: PDFKit.PDFDocument; finish: () =
 }
 
 /**
- * The v0 brand (`.brand`, `.brand-mark`, `.brand-period`): three skewed orange bars, then the word and an orange
- * period. `size` is the word's font size; the mark scales with it (25 px mark for a 19 px word in v0).
+ * The brand as the web header shows it (`.brand`, `.brand-mark`, `.brand-period`): the Choppa logo in the mark's
+ * 25 px box, then the word and an orange period. `size` is the word's font size; the mark scales with it (25 px mark
+ * for a 19 px word in v0).
  */
 export function drawBrand(doc: PDFKit.PDFDocument, word: string, x: number, y: number, size: number): void {
   const k = size / 19;
-  const bars: Array<[number, number]> = [[12, 0.65], [20, 1], [15, 0.8]];
-  const skew = Math.tan((16 * Math.PI) / 180);
-  const centerY = y + 12.5 * k;
+  const [vx, vy, vw, vh] = BRAND_LOGO_VIEWBOX;
+  const scale = (25 * k) / Math.max(vw, vh);
   doc.save();
-  // CSS skew(-16deg) with y downwards: x' = x - tan(16deg) * y, around the mark's middle.
-  doc.transform(1, 0, -skew, 1, skew * centerY, 0);
-  bars.forEach(([h, opacity], i) => {
-    doc.roundedRect(x + 3 * k + i * 7 * k, y + ((25 - h) * k) / 2, 5 * k, h * k, 2.5 * k).fillOpacity(opacity).fill(COLORS.primary);
-  });
+  // The logo is wider than tall: fit its width to the box and centre it vertically.
+  doc.translate(x, y + (25 * k - vh * scale) / 2).scale(scale).translate(-vx, -vy);
+  for (const path of BRAND_LOGO_PATHS) doc.path(path.d).fill(path.fill);
   doc.restore();
-  doc.fillOpacity(1);
   const textX = x + 35 * k;
   const textY = y + (25 * k - size) / 2;
   // No negative letter spacing (v0 has -.06em): a reader would then extract the word in pieces.

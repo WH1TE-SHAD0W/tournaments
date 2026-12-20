@@ -124,8 +124,8 @@ export async function createDiplomaDocument(title: string): Promise<{ doc: PDFDo
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setLanguage('sk');
-  doc.setProducer('Rally');
-  doc.setCreator('Rally');
+  doc.setProducer('Choppa');
+  doc.setCreator('Choppa');
   const font = await embedDiplomaFont(doc);
   return { doc, font };
 }

@@ -156,24 +156,37 @@ async function sendAccountEmail(message: EmailMessage): Promise<boolean> {
   }
 }
 
+/** The app's name in the account e-mails (PLT-012 item 4, #1290). */
+export const APP_BRAND = 'Choppa';
+
+/** The Slovak e-mail verification message (ADM-001 AC1), branded Choppa (PLT-012 item 4). */
+export function verificationEmail(url: string): { subject: string; text: string; html: string } {
+  return {
+    subject: `Overenie emailovej adresy — ${APP_BRAND}`,
+    text: `Dobrý deň,\n\nProsím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):\n\n${url}\n\nS pozdravom,\nTím ${APP_BRAND}`,
+    html: `<p>Dobrý deň,</p><p>Prosím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>S pozdravom,<br>Tím ${APP_BRAND}</p>`,
+  };
+}
+
+/** The Slovak password reset message (ADM-001 AC1), branded Choppa (PLT-012 item 4). */
+export function passwordResetEmail(url: string): { subject: string; text: string; html: string } {
+  return {
+    subject: `Obnovenie hesla — ${APP_BRAND}`,
+    text: `Dobrý deň,\n\nPožiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platnosť odkazu je obmedzená):\n\n${url}\n\nAk ste o to nežiadali, tento email ignorujte.\n\nS pozdravom,\nTím ${APP_BRAND}`,
+    html: `<p>Dobrý deň,</p><p>Požiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>Ak ste o to nežiadali, tento email ignorujte.</p><p>S pozdravom,<br>Tím ${APP_BRAND}</p>`,
+  };
+}
+
 /**
  * Send Slovak email verification message (ADM-001 AC1).
  */
 export async function sendVerificationEmailSlovak(to: string, url: string): Promise<boolean> {
-  const subject = 'Overenie emailovej adresa — Turnaje';
-  const text = `Dobrý deň,\n\nProsím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):\n\n${url}\n\nS pozdravom,\nTím turnaja`;
-  const html = `<p>Dobrý deň,</p><p>Prosím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>S pozdravom,<br>Tím turnaja</p>`;
-
-  return sendAccountEmail({ to, subject, text, html });
+  return sendAccountEmail({ to, ...verificationEmail(url) });
 }
 
 /**
  * Send Slovak password reset message (ADM-001 AC1).
  */
 export async function sendPasswordResetSlovak(to: string, url: string): Promise<boolean> {
-  const subject = 'Obnovenie hesla — Turnaje';
-  const text = `Dobrý deň,\n\nPožiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platnosť odkazu je obmedzená):\n\n${url}\n\nAk ste o to nežiadali, tento email ignorujte.\n\nS pozdravom,\nTím turnaja`;
-  const html = `<p>Dobrý deň,</p><p>Požiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>Ak ste o to nežiadali, tento email ignorujte.</p><p>S pozdravom,<br>Tím turnaja</p>`;
-
-  return sendAccountEmail({ to, subject, text, html });
+  return sendAccountEmail({ to, ...passwordResetEmail(url) });
 }

@@ -26,7 +26,7 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
       const res = await app.request('/api/tournament');
       expect(res.status).toBe(200);
       const body = (await res.json()) as Record<string, unknown>;
-      expect(body).toMatchObject({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: expect.any(String) });
+      expect(body).toMatchObject({ name: 'Choppa', date: '2026-12-29', venue: expect.any(String) });
       expect(typeof body.version).toBe('string');
       const text = JSON.stringify(body);
       expect(text).not.toMatch(/refereePinHash|registrationKeyHash|pinVersion/);
@@ -51,7 +51,7 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
       const entries = await db.select().from(auditEntries);
       const entry = entries.find((e) => e.what === 'tournament.update');
       expect(entry).toBeDefined();
-      expect(entry!.before).toMatchObject({ name: 'Rally — Slovenský pohár', date: '2026-12-29' });
+      expect(entry!.before).toMatchObject({ name: 'Choppa', date: '2026-12-29' });
       expect(entry!.after).toMatchObject({ name: 'Jesenný pohár', venue: 'Košice', date: '2027-01-16' });
     } finally {
       await cleanup();
@@ -108,8 +108,8 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
       expect(stale.status).toBe(409);
       const body = (await stale.json()) as { code: string; current: { name: string; venue: string } };
       expect(body.code).toBe('STALE_VERSION');
-      expect(body.current).toMatchObject({ name: 'Rally — Slovenský pohár', venue: 'Žilina' });
-      expect((await getOrCreateTournament(db)).name).toBe('Rally — Slovenský pohár');
+      expect(body.current).toMatchObject({ name: 'Choppa', venue: 'Žilina' });
+      expect((await getOrCreateTournament(db)).name).toBe('Choppa');
     } finally {
       await cleanup();
     }
