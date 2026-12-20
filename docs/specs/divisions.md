@@ -13,8 +13,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Status:** accepted
 - **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`)
 - **Acceptance:**
-  1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
-     men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
+  1. A new tournament starts with phase 1 (DIV-012) holding one division covering ages 0–18, any
+     sex. Every other division is created on the timeline ("+ Nová kategória", DIV-003 item 1).
+     Each division has an age range and a sex rule.
   2. Every age boundary and sex rule is editable per tournament.
   3. Age is taken as typed; there is no cut-off date and no birth date.
   4. The divisions screen shows the age ranges per sex on a timeline. In linked mode (the default)
@@ -27,21 +28,24 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   6. When the admin releases a dragged edge or saves an edit on the timeline (a typed edge, a seam
      merge, a quick split or "Opraviť medzery"), the players whose age and sex now fit another
      division are moved there in the same save, and the cards' counts and percentages update. Only
-     divisions in stage `pool` take part: a started division and its players are not changed
+     divisions in stage `pool` of the edited division's phase (DIV-012) and that phase's players take part: a started division and its players are not changed
      (DIV-003). A player the admin moved by hand (DIV-002 item 3) keeps their division. A player who
      fits more than one division goes to the one with the narrowest age range (tie: the one listed
      first, as DIV-002 item 5). A player who fits no division (an age in a gap) stays where they are.
      The reassignment is one audit entry ("divisions reassigned by age") with the counts and no names.
      A club player under 18 (ADM-018) is placed as if their age were 18, never in the 0–18 division.
   7. On the divisions screen (timeline blocks and division cards), a division in stage `pool` shows
-     the number of active players whose age and sex fit its range, wherever they are stored; a player
-     who fits two divisions counts in the one with the narrowest age range, tie by name (the rule of
-     DIV-002 item 5 and item 6). A started division shows the players it holds, and they are not
-     counted in any other division. A player without an age or a sex counts in the division they are
-     in. The too-small warning (DIV-002 item 4) and the share percentage use the same count. The
-     screen summary ("N hráčov v M kategóriách") keeps counting the actual placement. A club player
-     under 18 (ADM-018) counts as if their age were 18: in the narrowest adult range that fits their
-     sex, never in the 0–18 division; a club player aged 18 or over counts by their age as anyone else.
+     the number of active players of its phase (DIV-012) whose age and sex fit its range, wherever
+     they are stored (in no division or in another division in stage `pool`); a player who fits two
+     divisions counts in the one with the narrowest age range, tie by name (the rule of item 6). A
+     started division shows the players it holds, and they are not counted in any other division. A
+     player without an age or a sex, a player the admin moved by hand, and a stored player who fits no
+     division in stage `pool` of the phase count in the division they are in. This is the set of
+     players a start takes (DIV-004 item 3). A division with fewer than 3 players by this count is
+     flagged so the admin can merge it into another, and the share percentage uses the same count.
+     A club player under 18 (ADM-018) counts as if their age were 18: in the narrowest adult range
+     that fits their sex, never in the 0–18 division; with no such division they count as a player
+     who fits no division. A club player aged 18 or over counts by their age as anyone else.
   8. While an edge is dragged on the timeline, the blocks, the cards' counts, captions and age fields
      follow the dragged ranges (a live preview), and keep them until the save answers.
   9. The division cards are listed by lower age, then by sex rule (any sex, men, women), then by name
@@ -50,6 +54,11 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   10. Every division card has the same height; the actions, the age fields, the stage strip and the
      start button sit at the card's foot, so a card without the too-small warning keeps that space
      empty and the feet of the cards in a row line up.
+  11. A timeline block too narrow to show its split buttons (sex split "M / Ž" and age split) shows
+     them on hover, outside the block, in a small floating bar above or below it, so a narrow
+     division (for example 13–16) can still be split. The same bar appears when the block has
+     keyboard focus, and its buttons are reachable by keyboard. A block too narrow for its name and
+     count shows them in the same bar.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-14: owner's answer to
   `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
   2026-12-17: men 65+ starts at 66 (settled by default, #272), so that 65 belongs only to men 36–65 and the two do not overlap.
@@ -62,11 +71,18 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: items 7 to 10 added (the screen's count by age range, the live preview while dragging,
   the card order and the card layout), #1295. Saving a timeline edit does not place active players
   who are in no division yet (settled by default, 2026-12-20, #1295). Status back to accepted. 2026-12-20: items 7 to 10 implemented via #1296; status implemented.
-  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): items 6 and 7 count and place a club player under 18 as if aged 18 (ADM-018). Status back to accepted until #1323's build.
-- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273). Items 6 and 7: saving a timeline edit (range, sex rule, create, merge, split) does not place active players who are in no division yet; the suggestion card ("Návrh rozdelenia", DIV-002) stays the way to place them, so the screen's count (item 7) can differ from the actual placement until it is accepted (settled by default, 2026-12-20, #1295).
+  2026-12-20: owner's decisions on #1317, 2026-12-20: phases (DIV-012); a new tournament starts with
+  one division 0–18 in phase 1 (item 1; replaces the five defaults, so `context.md` §4 item 2 and §8
+  item 1 are out of date for the defaults and the owner updates them); divisions are created only on
+  the timeline; the suggestion card is gone (DIV-002 retired), so items 6 and 7 work within one phase
+  and item 7 is the set a start takes; item 11 (split buttons of a narrow block on hover and focus,
+  outside the block). Item 7's handling of manual moves and of stored players who fit nothing, and
+  item 11's name and count in the bar, settled by default, 2026-12-20, #1317. Status back to accepted.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): items 6 and 7 count and place a club player under 18 as if aged 18 (ADM-018).
+- **Default:** Item 1: the division of a new tournament is named "Deti" (settled by default, 2026-12-20, #1317). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273). Items 6 and 7: saving a timeline edit (range, sex rule, create, merge, split) does not store active players who are in no division yet; they count in the division they fit (item 7) and are stored in it when it starts (DIV-004 item 3) (settled by default, 2026-12-20, #1295, #1317). Item 7: a player the admin moved by hand, and a stored player who fits no division in stage `pool` of the phase, count in the division they are in, so the card's count is exactly the set its start takes (settled by default, 2026-12-20, #1317). Item 11: a block shows its split buttons inside it when it is at least 8 % of the timeline wide and its name and count when at least 5.2 % wide; below that, they move to the floating bar (settled by default, 2026-12-20, #1317).
 
 ### DIV-002 The app suggests how to split the pool
-- **Status:** implemented
+- **Status:** retired
 - **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen by #1114 (`SplitReviewDialog.tsx`); item 4's flag on the divisions screen with the count by age range by #1296
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
@@ -86,18 +102,22 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   exception for timeline edits (owner's decision on #1273, 2026-12-19, DIV-001 item 6).
   2026-12-20: item 4's flag on the divisions screen uses the count by age range (DIV-001 item 7,
   #1295). Status back to accepted. 2026-12-20: implemented via #1296; status implemented.
+  2026-12-20: retired on the owner's decision on #1317, 2026-12-20: the suggestion card ("Návrh
+  rozdelenia") and its review flow are removed. A division takes its fitting players when it starts
+  (DIV-004 item 3) and the too-small flag lives in DIV-001 item 7.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
 - **Delivered by:** item 2 by #283 (server) and #795 (the locked-group move control on the board, to a locked group of any division or to a division without locked groups); item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock; the age timeline draws a started division locked by #1111, and its edits (split, merge, create, edges) refuse a started division by #1112; the card's quick row (typed ages, "Zlúčiť M+Ž", deleting an empty division) by #1115
 - **Acceptance:**
-  1. The admin can create a division, and split and merge a division while it is in stage `pool`; the
+  1. The admin can create a division (only on the timeline, "+ Nová kategória"; there is no create
+     form), and split and merge a division while it is in stage `pool`; the
      admin can rename a division while its groups are not locked (stage `pool` or `started`); the admin
      can move players one by one or in bulk while that division's groups are not locked.
   2. After groups lock, a player who has not played a match can still be moved to another division
      or group; a player who has played cannot.
   3. Every change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule. 2026-12-18: deleting an empty division settled by default (#1115).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule. 2026-12-18: deleting an empty division settled by default (#1115). 2026-12-20: owner's decision on #1317, 2026-12-20: a division is created only on the timeline; the create form row is removed. A division created on the timeline belongs to the phase of that timeline (DIV-012).
 - **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of. A division is deleted (the card's bin, #1115) only while it is in stage `pool` and has no players at all, withdrawn ones included; otherwise the server refuses it (409 `CONFLICT`, field `players`) and the admin merges it instead (settled by default, 2026-12-18, #1115).
 
 ### DIV-004 Each division moves through its stages independently
@@ -107,13 +127,19 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
   2. Each move shows a confirmation screen listing what will be locked.
-  3. Starting a division (generating its groups) closes registration for that division and records
-     its start time; the pool stays open for the others. A club player under 18 (ADM-018) is started
-     into the adult division of their sex that their age would fit if it were 18, never into the 0–18
-     division.
+  3. Starting a division (generating its groups) records its start time and, in the same
+     transaction, stores in it every player DIV-001 item 7 counts for it (the active players of its
+     phase in no division or in another division in stage `pool` whose age and sex fit it, plus those
+     it already holds). The start confirmation shows that real count before the admin confirms.
+     Starting a division does not close registration: the window stays as the admin set it
+     (REG-001), and the confirmation does not say that it closes registration. A club player under
+     18 (ADM-018) is taken by the adult division their age would fit if it were 18, never by the 0–18
+     division (item 7 of DIV-001).
   4. One division can be in the playoffs while another is still in the pool.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`.
-  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 starts a club player under 18 in an adult division (ADM-018).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`. 2026-12-20:
+  owner's decision on #1317, 2026-12-20: item 3 changed: starting no longer closes registration, and
+  the start takes the division's fitting players of its phase, with the real count in the confirmation.
+  2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 takes a club player under 18 into an adult division (ADM-018).
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
@@ -279,3 +305,46 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   from group results (BRK-004 unchanged). Items 3–7 settled by default, 2026-12-18, #1104.
   2026-12-18: item 8 is the owner's answer of 2026-12-18 (asked from #1109, option a): a seeded start
   redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109. 2026-12-19: item 1 implemented via #1113; status implemented.
+
+### DIV-012 Phases and the stats block
+- **Status:** accepted
+- **Delivered by:** not yet (#1317)
+- **Acceptance:**
+  1. Every player and every division belongs to a phase ("Fáza"), stored as an integer phase number
+     on the player and on the division (no separate table). Existing players and divisions are in
+     phase 1. A new player (QR or admin add) is in the tournament's latest phase.
+  2. At the top of the divisions screen a stats block shows four counts of the tournament's active
+     players: **Registrovaní** (all), **Priradení** (counted in a division in stage `pool` by DIV-001
+     item 7), **Hrajú** (in a started division, any stage after `pool`) and **Nepriradení** (counted
+     in no division). Priradení + Hrajú + Nepriradení = Registrovaní. Under Nepriradení is the button
+     **"Vytvoriť ďalšiu fázu"**.
+  3. "Vytvoriť ďalšiu fázu" opens a confirmation pop-up that shows how many players and divisions
+     move. On confirm, in one transaction and one audit entry (the new phase number and the counts
+     moved, no names):
+     a. a new phase N+1 is created (N is the latest phase);
+     b. every active player who is not in a started division (in no division, or in a division in
+        stage `pool`) moves to phase N+1;
+     c. every division in stage `pool` moves to phase N+1 with its players; started divisions and
+        their players stay in their phase;
+     d. if no division moved, phase N+1 gets one division covering ages 0 to the median age of its
+        players, any sex, so its timeline shows a block at once.
+  4. The divisions screen shows the phases stacked, phase 1 first ("Fáza 1", "Fáza 2", …), each
+     with its own timeline and division cards. A phase's timeline and its counts (DIV-001 item 7)
+     use only that phase's players and divisions.
+  5. A late registrant is never stored in a started division by the system (REG-006 item 3); they
+     are counted in a division in stage `pool` of the latest phase that they fit, or as
+     Nepriradení until the next phase is created or the admin moves them by hand.
+- **History:** 2026-12-20: added on the owner's decisions on #1317, 2026-12-20 (the owner's "stage";
+  named phase here so it is not confused with a division's stage, DIV-004): integer phase numbers on
+  players and divisions with no new table and a backfill to 1, the four counts, "Vytvoriť ďalšiu
+  fázu" with a confirmation, the moves of item 3, the median division, stacked phases with their own
+  timelines. The migration is approved by the owner before the 27 December freeze. The counts in the
+  pop-up, a new player in the latest phase, the median and the empty case of item 3 d, and the
+  refusal of a phase with nothing to move settled by default, 2026-12-20, #1317.
+- **Default:** Item 3 d: the median is the lower middle age of the phase's players with an age (for
+  an even count the smaller of the two middle ages); with no player with an age, the division covers
+  0–18; the division is named "Fáza N+1" (settled by default, 2026-12-20, #1317). Item 3: the
+  request is refused (409 `CONFLICT`) when no player and no division would move, and the button is
+  disabled then; only active players move, other players keep their phase (settled by default,
+  2026-12-20, #1317). A player the admin moves by hand into a division takes that division's phase
+  (settled by default, 2026-12-20, #1317).

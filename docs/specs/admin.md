@@ -82,13 +82,14 @@ and manage every tournament.
 - **Status:** accepted
 - **Delivered by:** #246 (items 1 and 2); item 3 waits for its issues
 - **Acceptance:**
-  1. The admin sees all players with name, age, sex, status, source and division, sorted with Slovak
-     collation (I18N-005).
+  1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
+     DIV-012, next to the division), sorted with Slovak collation (I18N-005).
   2. Search by name ignores diacritics (I18N-006).
   3. From the list the admin can edit, withdraw, merge duplicates (REG-004), move between divisions
      (DIV-003), import (REG-007), export (ADM-007) and delete a player's data (PRV-004).
   4. From the list the admin marks or unmarks a club player (ADM-018).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
+  owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
 
 ### ADM-004 Referee PIN

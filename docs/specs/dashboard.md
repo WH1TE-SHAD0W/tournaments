@@ -110,7 +110,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-19: item 3 delivered by #1238.
 
 ### DSH-007 TV mode
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250); the fullscreen toggle and the fit to 1920×1080 of item 1, each table page fitting of item 3, and the standings pages of whole groups (one per rotation round) and the brackets scaled to fit of item 4, by #1310 (`fullscreen.ts`, `TvFit.tsx`, `tvFitScale` and `tvStandingsPages` in `rotation.ts`, `TvScreen.tsx`)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except two in the
@@ -142,14 +142,22 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      icon once that player's timeout is used, when the tournament's TV timeout-icon setting is on
      (SCO-009 item 6, ADM-002 item 1). The players stand on the sides of SCO-015 item 6.
   3. With more than 6 tables, the cards are split evenly over two pages that alternate. Each page fits 1920×1080
-     (item 1).
+     (item 1). Every TV view that has more than one page (the table pages and the standings pages of item 4)
+     shows the same "STRANA x / y" page pill.
   4. The screen rotates: the tables (with two pages, they alternate every 15 s); every 2 minutes the
      group standings for 20 s, then, when playoffs exist, the bracket diagram (DSH-005) for 20 s;
-     then back to the tables. When the groups do not fit on one 1920×1080 page, the standings split into pages
-     of whole groups (a group is never split across pages), as many groups per page as fit. Each division with playoffs shows its bracket in turn,
-     one division per rotation round, scaled to fit the screen and never cut off. The timings and slots of the
-     rotation do not change. Default: each rotation round shows the next standings page, one page per round, cycling
-     round by round as the brackets cycle through the divisions.
+     then back to the tables. The standings are shown per division: a standings page holds the groups of one
+     division only, headed with that division's name (e.g. "Deti — skupiny"), readable from across the hall; pages
+     run in the division order of the divisions screen (DIV-001 item 9). When a division's groups do not fit on
+     one 1920×1080 page, they split into several pages of whole groups (a group is never split across pages), as
+     many groups per page as fit. All standings pages are shown in the same rotation round, one after another,
+     before the rotation moves on to the bracket. Each division with playoffs shows its bracket in turn,
+     one division per rotation round, scaled to fit the screen and never cut off.
+     Default: each standings page stays on screen for the standings slot (20 s), so the standings part of a round
+     lasts 20 s × the number of pages; the tables' 2 minutes and the bracket slot are unchanged. The page pill
+     counts pages within the standings view across divisions (e.g. "STRANA 3 / 5"), with the division name in
+     the page heading. Below the TV layout (no fit), the standings stay one scrolling page, grouped per division
+     with headings.
   5. Full names are shown. No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
@@ -188,6 +196,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   round (settled by default, 2026-12-20), and the brackets of several divisions in turn, scaled to fit. The rotation
   timings are unchanged. Status back to accepted.
   2026-12-20: items 1, 3 and 4 of #1310 implemented (#1310).
+  2026-12-20: owner's decisions (#1318): item 4 shows every standings page in the same round before the bracket,
+  and each standings page holds one division's groups under that division's name, in the divisions screen's order;
+  item 3 adds the "STRANA x / y" pill to every multi-page TV view, standings included; this replaces the
+  one-page-per-round Default of #1310. The page time (20 s per standings page), the pill counting across divisions
+  and the per-division scrolling page below the TV layout settled by default, 2026-12-20. Status back to accepted.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
