@@ -132,4 +132,19 @@ describe('ADM-018 items 4 and 5: ranked in the group, skipped at qualification',
       expect(inBracket.has(p.a2!)).toBe(true);
     });
   });
+
+  it('BRK-004 AC1 / AC3: a spot left empty by club players is built as a missing qualifier: byes, with only eligible players in the bracket', async () => {
+    await withApp(async (ctx) => {
+      const p = await twoGroups(ctx, 2);
+      await markClub(ctx.db, p.a1!);
+      await markClub(ctx.db, p.a2!);
+      const preview = await ctx.get('d1/bracket-preview');
+      expect(preview.res.status).toBe(200);
+      const confirmed = await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: preview.body.version });
+      expect(confirmed.res.status).toBe(201);
+      const bracket = await ctx.db.select().from(matches).where(and(eq(matches.divisionId, 'd1'), eq(matches.stage, 'playoff')));
+      const inBracket = new Set(bracket.flatMap((m) => [m.playerAId, m.playerBId]).filter(Boolean));
+      expect(inBracket).toEqual(new Set([p.a3, p.b1, p.b2]));
+    });
+  });
 });
