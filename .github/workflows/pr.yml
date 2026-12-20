@@ -1,0 +1,25 @@
+# Pull request entry of the one CI/CD pipeline (PLT-008 item 7, #1301): the check and test stages
+# only. No image push, no deploy and nothing on a self-hosted runner: those jobs exist only in
+# main.yml. `edited` is here for the pr-body check: editing the PR body runs the pipeline again.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+# A newer push or edit of the same pull request replaces its running pipeline.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read

@@ -1,0 +1,168 @@
+# Main entry of the one CI/CD pipeline (PLT-008 item 7, #1301), as one run:
+#   checks and tests (pipeline.yml) -> push the image to GHCR -> deploy STAGING (self-hosted runner).
+#
+# Safety: this repository is public, so the staging runner must never run pull request code. The
+# image push and the deploy job exist only in this file, which starts only on a push to main or a
+# manual run (both need write access); pr.yml cannot reach them. The runner's job guard on the VM
+# admits only this file from main. Production has no runner and no workflow: it is deployed by hand
+# (docs/runbooks/deploy-and-rollback.md).
+name: main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character commit SHA on main of an image already in GHCR, to deploy only that (empty runs the whole chain for the head of main)
+        required: false
+
+permissions:
+  contents: read
+
+# Runs never overlap and a running one is never cancelled.
+concurrency:
+  group: pipeline-main
+  cancel-in-progress: false
+
+jobs:
+  # Stages 1 and 2 and the ci gate. Skipped when a manual run names a SHA: that run deploys only.
+  pipeline:
+    if: github.event_name == 'push' || !inputs.sha
+    uses: ./.github/workflows/pipeline.yml
+    # pipeline.yml's pr-body job asks for these (read only); it is skipped here, as this is not a
+    # pull request, but a caller must still grant them.
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
+  push-image:
+    name: push image
+    needs: pipeline
+    if: >-
+      github.repository == 'WH1TE-SHAD0W/tournaments' &&
+      github.ref == 'refs/heads/main' &&
+      needs.pipeline.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha,prefix=,format=long
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    name: deploy (staging)
+    needs: [pipeline, push-image]
+    # Only this repository (never a fork's copy) and only from main. Either this run pushed the
+    # image for its own commit, or a manual run names the SHA of an image already in GHCR (then
+    # pipeline and push-image are skipped, so `!cancelled()` replaces the default success() check).
+    if: >-
+      !cancelled() &&
+      github.repository == 'WH1TE-SHAD0W/tournaments' &&
+      github.ref == 'refs/heads/main' &&
+      (
+        (github.event_name == 'workflow_dispatch' && inputs.sha) ||
+        needs.push-image.result == 'success'
+      )
+    runs-on: [self-hosted, staging]
+    timeout-minutes: 30
+
+    steps:
+      - name: Work out the commit to deploy
+        id: sha
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          REF_SHA: ${{ github.sha }}
+        run: |
+          sha="${INPUT_SHA:-$REF_SHA}"
+          case "$sha" in
+            *[!0-9a-f]* | '') echo "Not a lowercase hex SHA" >&2; exit 1 ;;
+          esac
+          [ "${#sha}" -eq 40 ] || { echo "SHA must be 40 characters" >&2; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ -n "$INPUT_SHA" ]; then echo "named=true"; else echo "named=false"; fi >> "$GITHUB_OUTPUT"
+
+      # Check out main with its history, without keeping the token on disk, and refuse any SHA that
+      # is not on main before running anything from it: a manual run cannot deploy a branch or a
+      # pull request commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A run that pushed its own image deploys its own SHA, even when main has moved on by commits
+      # of the roadmap refresh bot only (FAC-015; they start no run). It skips when a newer commit
+      # by anyone else is on main: that commit's own run deploys it, so an older version never
+      # lands after a newer one. A manual run that names a SHA deploys it as asked.
+      - name: Refuse a commit that is not on main, skip a run that a newer commit replaces
+        id: onmain
+        env:
+          SHA: ${{ steps.sha.outputs.sha }}
+          NAMED: ${{ steps.sha.outputs.named }}
+          BOT: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          if ! git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null; then
+            echo "Commit $SHA is not on main. Nothing was deployed." >&2
+            exit 1
+          fi
+          if [ "$NAMED" != true ]; then
+            # Author and committer of every commit main has after this one; any but the bot's is newer work.
+            others=$(git log --format='%ae%n%ce' "$SHA..origin/main" | grep -vxF "$BOT" || true)
+            if [ -n "$others" ]; then
+              echo "::notice::main has a newer commit than $SHA; its own run deploys it. Nothing was deployed."
+              echo "deploy=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+          git checkout --quiet --detach "$SHA"
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "Checkout did not reach $SHA" >&2; exit 1; }
+
+      - name: Install the pinned Ansible
+        if: steps.onmain.outputs.deploy == 'true'
+        run: |
+          python3 -m venv "$HOME/.venvs/tournaments-ansible"
+          "$HOME/.venvs/tournaments-ansible/bin/pip" install --quiet -r compose/ansible/requirements.txt
+
+      - name: Deploy to staging (backup, migrate, start, health check)
+        if: steps.onmain.outputs.deploy == 'true'
+        env:
+          RELEASE_SHA: ${{ steps.sha.outputs.sha }}
+        working-directory: compose/ansible
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          "$HOME/.venvs/tournaments-ansible/bin/ansible-playbook" deploy-local.yml \
+            -e "release_sha=$RELEASE_SHA" -e "app_image=$image"

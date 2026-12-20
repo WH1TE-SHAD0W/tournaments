@@ -319,8 +319,8 @@ without `sudo`. The group gives root rights, so add only
 
 ### 2.2 The image in GHCR
 
-The image is `ghcr.io/wh1te-shad0w/tournaments:<full-commit-sha>`. GitHub Actions builds it on each
-push to `main`. Use only a SHA whose "Push Docker Image to GHCR" run finished green.
+The image is `ghcr.io/wh1te-shad0w/tournaments:<full-commit-sha>`. The main pipeline (`.github/workflows/main.yml`)
+pushes it on each push to `main`, only after that run's checks and tests passed. Use only a SHA whose `main` run finished green.
 
 The package is **public**: on 17 December 2026 an anonymous pull of a `main` tag worked, so the VM needs
 no login. If it is ever made private, run `docker login ghcr.io -u <github-user>` on each VM, type a

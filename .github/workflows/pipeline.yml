@@ -1,8 +1,19 @@
-name: CI
+# The one CI/CD pipeline (PLT-008 item 7, #1301): the check and test jobs, defined once.
+# Called by pr.yml (pull requests) and main.yml (a push to main or a manual run). Stages run in
+# order, the jobs inside a stage at the same time:
+#   1. checks, factory, pr-body (pull requests only)
+#   2. tests, playwright-webkit, image smoke (after stage 1)
+#   3. ci, the gate (after everything)
+# Nothing here pushes an image, deploys or runs on a self-hosted runner: those jobs live only in
+# main.yml, so pull request code can never reach them. GitHub reports these jobs with the calling
+# job's name in front (`pipeline / checks`).
+name: pipeline
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   checks:
@@ -54,10 +65,62 @@ jobs:
       - name: Build
         run: pnpm build
 
+  # The factory's tool configs match their source and the guards behave as specified (ADR 0013).
+  factory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generated tool configs are up to date
+        run: node factory/sync.mjs --check
+      - name: Guards and OpenCode permission rules agree
+        run: node factory/guards/selftest.mjs
+      - name: Factory files describe this repository (FAC-014)
+        run: node factory/scripts/check-factory-drift.mjs
+      - name: Every implemented requirement is named by a test (FAC-002)
+        run: node factory/scripts/check-requirement-tests.mjs
+      - name: Factory agents, skills, guards and rules are described in spec
+        run: node factory/scripts/check-factory-docs.mjs
+      # One glob, so a new factory/scripts/*.test.mjs runs without editing this file (#620).
+      - name: Factory script tests pass (FAC-002, FAC-013, #620)
+        run: node --test factory/scripts/*.test.mjs
+
+  # Fails a PR whose body lacks Lessons, Closes #N, or test lines for cited requirements
+  # (FAC-013 item 2). Pull requests only: a push to main has no PR body.
+  pr-body:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check PR body for Lessons, Closes #N, and cited requirement tests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node factory/scripts/check-pr-body.mjs
+
+  # Stage 2 starts only when all of stage 1 passed; pr-body may be skipped (not a pull request).
+  # `!cancelled()` is needed, or the skipped pr-body would skip every stage 2 job on main.
+
   # The server suite takes most of the time, so it is split in two. Every other
   # package runs in one job; a new package is picked up there by itself.
   tests:
     name: tests (${{ matrix.name }})
+    needs: [checks, factory, pr-body]
+    if: >-
+      !cancelled() &&
+      needs.checks.result == 'success' &&
+      needs.factory.result == 'success' &&
+      (needs.pr-body.result == 'success' || needs.pr-body.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -115,30 +178,9 @@ jobs:
         if: matrix.name == 'rules and web'
         run: pnpm exec vitest run --dir load
 
-  # One check to look at before a merge: green only when every job above passed.
-  # `always()` is needed, or a failed job would leave this one skipped, not failed.
-  # playwright-webkit runs on pull requests only, so `skipped` is accepted for it;
-  # `failure` and `cancelled` are not.
-  ci:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: [checks, tests, playwright-webkit, image-smoke]
-    if: always()
-    env:
-      CHECKS: ${{ needs.checks.result }}
-      TESTS: ${{ needs.tests.result }}
-      PLAYWRIGHT_WEBKIT: ${{ needs.playwright-webkit.result }}
-      IMAGE_SMOKE: ${{ needs.image-smoke.result }}
-    steps:
-      - name: All checks and tests passed
-        run: |
-          echo "checks: $CHECKS, tests: $TESTS, playwright-webkit: $PLAYWRIGHT_WEBKIT, image-smoke: $IMAGE_SMOKE"
-          [ "$CHECKS" = success ] && [ "$TESTS" = success ] && [ "$IMAGE_SMOKE" = success ] || exit 1
-          case "$PLAYWRIGHT_WEBKIT" in success | skipped) ;; *) exit 1 ;; esac
-
   # Split into 3 shards that run at once, each on its own runner with its own Postgres
   # (fullyParallel lets Playwright split by test, not by file). A failed shard makes
-  # needs.playwright-webkit.result a failure, so the `ci` check above needs no change.
+  # needs.playwright-webkit.result a failure, so the `ci` gate below fails.
   playwright-webkit:
     name: playwright-webkit (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
@@ -149,7 +191,12 @@ jobs:
         shard: [1, 2, 3]
     permissions:
       contents: read
-    if: github.event_name == 'pull_request'
+    needs: [checks, factory, pr-body]
+    if: >-
+      !cancelled() &&
+      needs.checks.result == 'success' &&
+      needs.factory.result == 'success' &&
+      (needs.pr-body.result == 'success' || needs.pr-body.result == 'skipped')
 
     services:
       postgres:
@@ -182,7 +229,9 @@ jobs:
 
       # Fails when a file in e2e/ fakes an address under /api/ (#733). The base branch's
       # exception list is fetched so the list can only get shorter.
+      # Pull requests only: it compares with the base branch, and main got here through one.
       - name: No end-to-end test fakes our own server (#733)
+        if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -213,6 +262,12 @@ jobs:
   # Nothing is pushed. Secrets are generated here, two different ones, and never printed.
   image-smoke:
     name: image smoke
+    needs: [checks, factory, pr-body]
+    if: >-
+      !cancelled() &&
+      needs.checks.result == 'success' &&
+      needs.factory.result == 'success' &&
+      (needs.pr-body.result == 'success' || needs.pr-body.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -281,3 +336,32 @@ jobs:
       - name: Remove app container
         if: always()
         run: docker rm -f app || true
+
+  # The gate: green only when every job above passed. `always()` is needed, or a failed job
+  # would leave this one skipped, not failed. pr-body runs on pull requests only, so `skipped`
+  # is accepted for it there and nowhere else; `failure` and `cancelled` never are.
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [checks, factory, pr-body, tests, playwright-webkit, image-smoke]
+    if: always()
+    env:
+      EVENT: ${{ github.event_name }}
+      CHECKS: ${{ needs.checks.result }}
+      FACTORY: ${{ needs.factory.result }}
+      PR_BODY: ${{ needs.pr-body.result }}
+      TESTS: ${{ needs.tests.result }}
+      PLAYWRIGHT_WEBKIT: ${{ needs.playwright-webkit.result }}
+      IMAGE_SMOKE: ${{ needs.image-smoke.result }}
+    steps:
+      - name: All checks and tests passed
+        run: |
+          echo "checks: $CHECKS, factory: $FACTORY, pr-body: $PR_BODY, tests: $TESTS, playwright-webkit: $PLAYWRIGHT_WEBKIT, image-smoke: $IMAGE_SMOKE"
+          for result in "$CHECKS" "$FACTORY" "$TESTS" "$PLAYWRIGHT_WEBKIT" "$IMAGE_SMOKE"; do
+            [ "$result" = success ] || exit 1
+          done
+          if [ "$EVENT" = pull_request ]; then
+            [ "$PR_BODY" = success ] || exit 1
+          else
+            [ "$PR_BODY" = skipped ] || exit 1
+          fi
