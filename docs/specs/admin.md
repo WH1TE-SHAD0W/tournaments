@@ -90,7 +90,7 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen); item 11 by #1264 (`apps/web/src/features/setup/PinChangeWarning.tsx`, `RefereePinPanel.tsx`, `SetupScreen.tsx`, `setup.css`; tests `apps/web/src/features/setup/__tests__/PinPanels.test.tsx`, `e2e/admin-pin-panels.spec.ts`); item 11 f by #1276 (the `admin-setup-pin-actions` group in `RefereePinPanel.tsx`, `setup.css`; test `e2e/admin-pin-panels.spec.ts`)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
@@ -133,10 +133,12 @@ and manage every tournament.
          shows instead as a popup while the pointer hovers over **Zmeniť PIN**; with no PIN set (the
          button reads **Uložiť PIN**) there is no popup.
       f. The action buttons (**Zobraziť PIN**, **Vygenerovať PIN**, **Zmeniť PIN** / **Uložiť PIN**, and their
-         buffet equivalents) form one group that wraps as needed, and every line of the group is centred
-         horizontally in its panel, on both viewports of item 11 a, in both panels and both states (PIN set
-         or not). Nothing else moves: the heading, the status line, "Zobraziť aktuálny PIN", the field and
-         the hints keep their alignment, and the button order and the popup of item 11 e are unchanged.
+         buffet equivalents) form one vertical column, one button per line, in this order: **Zobraziť PIN** /
+         **Skryť PIN**, then **Vygenerovať PIN**, then **Zmeniť PIN** / **Uložiť PIN**. The column is centred
+         horizontally in its panel, and so is every button in it, on both viewports of item 11 a, in both
+         panels and both states (PIN set or not). Nothing else moves: the heading, the status line,
+         "Zobraziť aktuálny PIN", the field and the hints keep their alignment, and the popup of item 11 e
+         and the confirmation question of item 11 d are unchanged.
 - **Default:** (item 11) the popup also shows while **Zmeniť PIN** has the keyboard focus (focus from a tap
   does not count), and the button names it as its description, so a screen reader reads it. On a touch
   screen (a tap, told apart by the pointer type, not by focus) the first tap on **Zmeniť PIN** shows the popup
@@ -146,7 +148,9 @@ and manage every tournament.
   ADM-014) on a wrapper around the button, not the native `title`. It closes when the mouse leaves, the
   keyboard focus moves away, on a tap outside, or on Escape (WCAG 1.4.13). A form sent with Enter from the
   field shows no popup; the confirmation question still asks first. The side-by-side breakpoint is the
-  builder's choice, as long as item 11 a holds at both viewports.
+  builder's choice, as long as item 11 a holds at both viewports. (item 11 f) Each button keeps its own
+  natural width (they are not stretched to one shared width), and the gap between buttons stays the
+  group's 8 px.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
   2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
@@ -163,6 +167,9 @@ and manage every tournament.
   action buttons centred, every wrapped line, in both PIN panels). Back to `accepted` until the build
   delivers item 11 f.
   2026-12-19: item 11 f delivered by #1276.
+  2026-12-20: changed, owner's request, 2026-12-20, #1285 (screenshot): item 11 f now stacks the action
+  buttons in one centred column, one per line (was one group that wraps as needed). Its Default (natural
+  widths, 8 px gap) settled by default, 2026-12-20. Back to `accepted` until the build delivers it.
 
 ### ADM-005 Audit log
 - **Status:** accepted
