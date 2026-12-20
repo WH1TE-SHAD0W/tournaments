@@ -306,8 +306,10 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     // DSH-007 item 2 (#1102): the card's stage line names the group of the match in play, and each queued game's too.
     await expect(card.locator('.tv-court-footer .tv-court-stage')).toHaveText(/^Skupina \S+$/);
     await expect(card.locator('.tv-card-upnext .tv-queue-row .tv-queue-meta').first()).toHaveText(/^Skupina \S+$/);
-    // Full names in large type, and no buttons on the TV (DSH-007 AC1, AC5).
-    await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(0);
+    // Full names in large type; the one button on the TV is the fullscreen toggle, where the browser supports it
+    // (DSH-007 AC1, AC5, #1310).
+    const fullscreen = await page.evaluate(() => Boolean(document.fullscreenEnabled));
+    await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(fullscreen ? 1 : 0);
     const size = page.viewportSize();
     expect(size).toEqual({ width: 1920, height: 1080 });
 

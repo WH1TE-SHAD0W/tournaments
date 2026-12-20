@@ -1,0 +1,511 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer as createNetServer } from 'node:net';
+import { resolve } from 'node:path';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+// #1310: every TV page fits 1920×1080 (DSH-007 AC1, AC3), the group standings split into pages of whole groups, one
+// page per rotation round, and two divisions' brackets show in turn, scaled to fit (DSH-007 AC4). TV project only
+// (1920x1080, WebKit). Nothing is faked: the spec starts the real server against a fresh, migrated Postgres database of
+// its own (`createTestDatabase`, PLT-009) and a Vite dev server whose /api and /ws proxy points at that server (factory
+// lesson #733). Two divisions are seeded, 12 tables: a men's division of 44 in 11 groups of 4 (best of 5), which gives
+// 22 qualifiers and a large bracket, and a women's division of 4 in one group (best of 7). The admin starts and locks
+// both, a referee starts a match on all 12 tables and leaves each in its deciding set, the screen is checked, then every
+// group match is played through the referee API and both brackets are confirmed. The rotation is stepped with
+// Playwright's clock. Names are synthetic (docs/05-slovak.md); the PIN, the admin password and the signing secrets are
+// made here for this run only and never printed.
+
+const ROOT = resolve(__dirname, '..');
+const PIN = String(100000 + (randomBytes(3).readUIntBE(0, 3) % 900000));
+const ADMIN_EMAIL = 'spravca-e2e@example.test';
+const ADMIN_PASSWORD = randomBytes(18).toString('hex');
+const REFEREE = 'Dušan Hudák';
+const DEVICE = 'e2e-tv-fit-referee';
+const MEN = 'e2e-muzi';
+const WOMEN = 'e2e-zeny';
+const TABLES = Array.from({ length: 12 }, (_, i) => `e2e-tbl-${i + 1}`);
+const FIRST = ['Jozef', 'Peter', 'Martin', 'Ján', 'Tomáš', 'Dušan', 'Lukáš'];
+const LAST = ['Hruška', 'Novák', 'Tomčík', 'Vlček', 'Horváth', 'Varga', 'Kováč'];
+/** Strongest first: the earlier name wins every match it plays. */
+const MEN_NAMES = FIRST.flatMap((f) => LAST.map((l) => `${f} ${l}`)).slice(0, 44);
+const WOMEN_NAMES = ['Mária Kováčová', 'Lucia Sokolová', 'Zuzana Bieliková', 'Katarína Mlynárová'];
+const NAMES = [...MEN_NAMES, ...WOMEN_NAMES];
+/** The part of Vite's API this spec uses (Vite is a dependency of apps/web, not of e2e/). */
+interface ViteModule {
+  createServer: (config: Record<string, unknown>) => Promise<{ listen: () => Promise<unknown>; close: () => Promise<void> }>;
+}
+
+interface Stack {
+  web: string;
+  api: string;
+  stop: () => Promise<void>;
+}
+
+async function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const probe = createNetServer();
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      probe.close(() => (typeof address === 'object' && address ? done(address.port) : fail(new Error('no port'))));
+    });
+  });
+}
+
+async function waitFor(url: string, child: ChildProcess, what: string): Promise<void> {
+  const until = Date.now() + 90_000;
+  while (Date.now() < until) {
+    if (child.exitCode !== null) throw new Error(`${what} stopped (exit ${child.exitCode})`);
+    try {
+      const res = await fetch(url);
+      if (res.status < 500) return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`${what} did not answer in time`);
+}
+
+function stopChild(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null) return Promise.resolve();
+  return new Promise((done) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      done();
+    }, 5000);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      done();
+    });
+    child.kill('SIGTERM');
+  });
+}
+
+/**
+ * The database runs in a child process under tsx, because the server's sources are ES modules and this file is not: it
+ * makes a fresh migrated database with the repository's own `createTestDatabase` (PLT-009), inserts the seed, prints
+ * the connection string on one line and, when its stdin closes, removes that database with the same helper.
+ */
+const DATABASE_SCRIPT = `
+import { createTestDatabase } from './src/lib/test-db.js';
+import { hashPin } from './src/modules/tournament/service.js';
+import { tournaments } from './src/modules/tournament/schema.js';
+import { divisions } from './src/modules/divisions/schema.js';
+import { players } from './src/modules/registration/schema.js';
+import { tables } from './src/modules/tables/schema.js';
+const seed = JSON.parse(process.env.E2E_SEED);
+const t = await createTestDatabase();
+const done = new Promise((resolve) => { process.stdin.on('end', resolve); process.stdin.resume(); });
+try {
+  await t.db.insert(tournaments).values({ ...seed.tournament, refereePinHash: await hashPin(process.env.E2E_PIN) });
+  await t.db.insert(divisions).values(seed.divisions);
+  await t.db.insert(players).values(seed.players);
+  await t.db.insert(tables).values(seed.tables);
+  process.stdout.write(JSON.stringify({ url: t.connectionString }) + '\\n');
+  await done;
+} finally {
+  await t.cleanup();
+}
+process.exit(0);
+`;
+
+/** One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. */
+function seedRows() {
+  const player = (divisionId: string, sex: 'M' | 'F') => (name: string, i: number) => ({
+    tournamentId: 'current',
+    name,
+    age: 20 + (i % 30),
+    sex,
+    personalTokenHash: `e2e-token-hash-not-real-${divisionId}-${i}`,
+    divisionId,
+    status: 'active',
+    source: 'admin',
+  });
+  return {
+    tournament: {
+      id: 'current', // a fixture id; ids are generated since #1024, so the seed names it
+      name: 'Rally — Slovenský pohár',
+      date: '2026-12-29',
+      venue: 'Športová hala',
+      status: 'Running',
+      registrationKeyHash: 'e2e-registration-key-hash-not-real',
+      pinVersion: 1,
+    },
+    divisions: [
+      { id: MEN, tournamentId: 'current', name: 'Muži 18–35', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
+      { id: WOMEN, tournamentId: 'current', name: 'Ženy', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
+    ],
+    players: [...MEN_NAMES.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
+    tables: TABLES.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),
+  };
+}
+
+/** Starts the database child and resolves with its connection string once the seed is in. */
+async function startDatabase(): Promise<{ url: string; child: ChildProcess }> {
+  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', DATABASE_SCRIPT], {
+    cwd: resolve(ROOT, 'apps/server'),
+    env: { ...process.env, E2E_SEED: JSON.stringify(seedRows()), E2E_PIN: PIN },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const url = await new Promise<string>((done, fail) => {
+    let buffer = '';
+    child.stdout!.on('data', (chunk: Buffer) => {
+      buffer += chunk.toString();
+      const line = buffer.split('\n').find((l) => l.startsWith('{'));
+      if (line) done((JSON.parse(line) as { url: string }).url);
+    });
+    child.once('exit', (code) => fail(new Error(`the database setup stopped (exit ${code})`)));
+  });
+  return { url, child };
+}
+
+/** A fresh migrated database, the real server on a free port and a Vite dev server that proxies /api and /ws to it. */
+async function startStack(): Promise<Stack> {
+  const stops: Array<() => Promise<void>> = [];
+  const stop = async () => {
+    for (const s of stops.reverse()) await s().catch(() => undefined);
+  };
+  try {
+    const database = await startDatabase();
+    stops.push(
+      () =>
+        new Promise<void>((done) => {
+          if (database.child.exitCode !== null) return done();
+          database.child.once('exit', () => done());
+          database.child.stdin!.end();
+        }),
+    );
+    const [apiPort, webPort] = [await freePort(), await freePort()];
+    const api = `http://127.0.0.1:${apiPort}`;
+    const web = `http://127.0.0.1:${webPort}`;
+    const server = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
+      cwd: resolve(ROOT, 'apps/server'),
+      env: {
+        ...process.env,
+        NODE_ENV: 'test',
+        PORT: String(apiPort),
+        DATABASE_URL: database.url,
+        APP_ORIGIN: web,
+        BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+        REFEREE_COOKIE_SECRET: randomBytes(32).toString('hex'),
+        ADMIN_1_EMAIL: ADMIN_EMAIL,
+        ADMIN_1_PASSWORD: ADMIN_PASSWORD,
+        ADMIN_1_NAME: 'Správca Test',
+        ADMIN_2_EMAIL: '',
+        ADMIN_2_PASSWORD: '',
+      },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    stops.push(() => stopChild(server));
+    await waitFor(`${api}/health`, server, 'the server');
+
+    const vitePath = require.resolve('vite', { paths: [resolve(ROOT, 'apps/web')] });
+    const vite = (await import(vitePath)) as ViteModule;
+    const dev = await vite.createServer({
+      configFile: resolve(ROOT, 'apps/web/vite.config.ts'),
+      root: resolve(ROOT, 'apps/web'),
+      logLevel: 'error',
+      clearScreen: false,
+      server: {
+        host: '127.0.0.1',
+        port: webPort,
+        strictPort: true,
+        proxy: {
+          '/api': { target: api, changeOrigin: false },
+          '/ws': { target: api, ws: true, changeOrigin: false },
+        },
+      },
+    });
+    stops.push(() => dev.close());
+    await dev.listen();
+    return { web, api, stop };
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+}
+
+/** One admin call with the session cookie of `request` and a request id on every mutation. */
+async function admin(request: APIRequestContext, stack: Stack, method: 'POST', path: string, data: unknown = {}) {
+  const res = await request.fetch(`${stack.web}/api/admin${path}`, {
+    method,
+    headers: { 'x-request-id': randomUUID(), origin: stack.web },
+    data,
+  });
+  expect(res.status(), `${method} ${path}`).toBeLessThan(300);
+  return res.json();
+}
+
+async function signInAdmin(request: APIRequestContext, stack: Stack) {
+  const res = await request.post(`${stack.web}/api/auth/sign-in/email`, {
+    headers: { origin: stack.web },
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+  });
+  expect(res.status(), 'admin sign-in').toBe(200);
+}
+
+/** A referee posts to one match route with the device id and a fresh request id. */
+async function referee(request: APIRequestContext, stack: Stack, matchId: string, action: string, body: Record<string, unknown>) {
+  const res = await request.post(`${stack.web}/api/referee/matches/${matchId}/${action}`, {
+    headers: { 'x-request-id': randomUUID(), 'x-device-id': DEVICE, origin: stack.web },
+    data: { ...body, deviceId: DEVICE },
+  });
+  expect(res.status(), `${action}`).toBe(200);
+  return res.json();
+}
+
+interface ListMatch {
+  id: string;
+  version: number;
+  status: 'scheduled' | 'called' | 'in_play';
+  stage: string;
+  bestOf: number;
+  queuePosition: number | null;
+  playerA: { id: string; name: string } | null;
+  playerB: { id: string; name: string } | null;
+}
+
+interface MatchList {
+  tables: { id: string; status: string; matches: ListMatch[] }[];
+  rest: ListMatch[];
+}
+
+const strength = (name: string) => {
+  const i = NAMES.indexOf(name);
+  expect(i, 'a seeded player').toBeGreaterThanOrEqual(0);
+  return i;
+};
+
+async function matchList(request: APIRequestContext, stack: Stack): Promise<MatchList> {
+  const res = await request.get(`${stack.web}/api/referee/matches`, { headers: { 'x-device-id': DEVICE } });
+  expect(res.status(), 'referee match list').toBe(200);
+  return (await res.json()) as MatchList;
+}
+
+/** A match the referee is scoring: its ids, version, sequence number and the stronger player's side. */
+interface Scoring {
+  id: string;
+  version: number;
+  seq: number;
+  winner: 'A' | 'B';
+  bestOf: number;
+}
+
+async function start(request: APIRequestContext, stack: Stack, match: ListMatch): Promise<Scoring> {
+  const started = (await referee(request, stack, match.id, 'start', { version: match.version, refereeName: REFEREE, firstServer: 'A' })) as {
+    match: { version: number; live: { lastTapSeq: number } | null };
+  };
+  const winner: 'A' | 'B' = strength(match.playerA!.name) < strength(match.playerB!.name) ? 'A' : 'B';
+  return { id: match.id, version: started.match.version, seq: started.match.live?.lastTapSeq ?? 0, winner, bestOf: match.bestOf };
+}
+
+async function tap(request: APIRequestContext, stack: Stack, m: Scoring, player: 'A' | 'B', times = 1) {
+  for (let i = 0; i < times; i += 1) {
+    const res = (await referee(request, stack, m.id, 'tap', { version: m.version, seq: m.seq + 1, player })) as { tap: { version: number; seq: number } };
+    ({ version: m.version, seq: m.seq } = res.tap);
+  }
+}
+
+async function confirmSet(request: APIRequestContext, stack: Stack, m: Scoring) {
+  const res = (await referee(request, stack, m.id, 'confirm-set', { version: m.version, seq: m.seq + 1 })) as { confirm: { version: number; seq: number } };
+  ({ version: m.version, seq: m.seq } = res.confirm);
+}
+
+async function finish(request: APIRequestContext, stack: Stack, m: Scoring) {
+  const res = (await referee(request, stack, m.id, 'finish', { version: m.version, seq: m.seq + 1 })) as { finish: { status: string; winner: string } };
+  expect(res.finish.status).toBe('completed');
+}
+
+const other = (side: 'A' | 'B'): 'A' | 'B' => (side === 'A' ? 'B' : 'A');
+
+/** The largest board: the sets won in turn up to the deciding set, which is left in play at 10:10 (every set column). */
+async function playToDecider(request: APIRequestContext, stack: Stack, m: Scoring) {
+  for (let set = 1; set < m.bestOf; set += 1) {
+    await tap(request, stack, m, set % 2 === 1 ? m.winner : other(m.winner), 11);
+    await confirmSet(request, stack, m);
+  }
+  await tap(request, stack, m, m.winner, 10);
+  await tap(request, stack, m, other(m.winner), 10);
+}
+
+/** The stronger player takes the deciding set 12:10 and the match is finished. */
+async function finishDecider(request: APIRequestContext, stack: Stack, m: Scoring) {
+  await tap(request, stack, m, m.winner, 2);
+  await confirmSet(request, stack, m);
+  await finish(request, stack, m);
+}
+
+/** Plays every group match a free table offers, the stronger player winning every set 11:0. */
+async function playAllGroups(request: APIRequestContext, stack: Stack): Promise<number> {
+  let played = 0;
+  for (let round = 0; round < 200; round += 1) {
+    const list = await matchList(request, stack);
+    const picks: ListMatch[] = [];
+    for (const table of list.tables) {
+      if (table.status !== 'free') continue;
+      const waiting = table.matches
+        .filter((m) => (m.status === 'called' || m.status === 'scheduled') && m.playerA && m.playerB && m.stage === 'group')
+        .sort((a, b) => (a.queuePosition ?? 99) - (b.queuePosition ?? 99));
+      const pick = waiting.find((m) => m.status === 'called') ?? waiting[0];
+      if (pick) picks.push(pick);
+    }
+    if (picks.length === 0) return played;
+    for (const pick of picks) {
+      const m = await start(request, stack, pick);
+      for (let set = 0; set < Math.ceil(m.bestOf / 2); set += 1) {
+        await tap(request, stack, m, m.winner, 11);
+        await confirmSet(request, stack, m);
+      }
+      await finish(request, stack, m);
+      played += 1;
+    }
+  }
+  throw new Error('too many matches');
+}
+
+/**
+ * What a viewer would see cut off at 1920×1080: a page that scrolls, the footer below the screen, a card, a standings
+ * card or any part of the bracket outside the room between the title and the footer, or a name wider than its box.
+ */
+async function overflows(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const root = document.scrollingElement ?? document.documentElement;
+    if (root.scrollHeight > vh + 1 || root.scrollWidth > vw + 1) out.push(`the page scrolls (${root.scrollWidth}×${root.scrollHeight})`);
+    const footer = document.querySelector('.tv-footer')!.getBoundingClientRect();
+    if (footer.bottom > vh + 1 || footer.right > vw + 1) out.push('the footer is off the screen');
+    const room = document.querySelector('.tv-fit')!.getBoundingClientRect();
+    if (room.bottom > footer.top + 1) out.push('the room runs under the footer');
+    const parts = document.querySelectorAll('.tv-fit-inner .tv-court-card, .tv-fit-inner .tv-group-card, .tv-fit-inner .tv-bracket *');
+    parts.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      if (r.left < room.left - 1 || r.right > room.right + 1 || r.top < room.top - 1 || r.bottom > room.bottom + 1) {
+        out.push(`${el.className || el.tagName} #${i} is cut off (${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)})`);
+      }
+    });
+    document.querySelectorAll('.tv-player-name, .tv-standings-player, .tv-queue-players').forEach((el) => {
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`text overflows: ${el.className}`);
+    });
+    return out.slice(0, 10);
+  });
+}
+
+test.describe('DSH-007: every TV page fits 1920×1080 (#1310)', () => {
+  test.describe.configure({ mode: 'serial' });
+  let stack: Stack | null = null;
+
+  test.beforeAll(async () => {
+    if (test.info().project.name !== 'tv-webkit') return;
+    test.setTimeout(180_000);
+    stack = await startStack();
+  });
+
+  test.afterAll(async () => {
+    await stack?.stop();
+    stack = null;
+  });
+
+  test('DSH-007 AC1, AC3, AC4: 12 tables in deciding sets, standings pages of whole groups and two brackets in turn, all within the screen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
+    test.setTimeout(480_000);
+    const s = stack!;
+    const request = page.context().request;
+    expect(page.viewportSize()).toEqual({ width: 1920, height: 1080 });
+
+    await signInAdmin(request, s);
+    for (const division of [MEN, WOMEN]) {
+      await admin(request, s, 'POST', `/divisions/${division}/start`, {});
+      await admin(request, s, 'POST', `/divisions/${division}/lock`, {});
+    }
+    const signin = await request.post(`${s.web}/api/referee/signin`, { headers: { 'x-device-id': DEVICE, origin: s.web }, data: { pin: PIN } });
+    expect(signin.status(), 'referee sign-in').toBe(200);
+
+    // A match in its deciding set on every table: the most set columns each card can have (best of 5 and best of 7).
+    const list = await matchList(request, s);
+    const heads = list.tables
+      .map((table) => table.matches.filter((m) => m.playerA && m.playerB).sort((a, b) => (a.queuePosition ?? 99) - (b.queuePosition ?? 99))[0])
+      .filter((m): m is ListMatch => Boolean(m));
+    expect(heads, 'a match dealt to every table').toHaveLength(12);
+    const scoring: Scoring[] = [];
+    for (const head of heads) {
+      const m = await start(request, s, head);
+      await playToDecider(request, s, m);
+      scoring.push(m);
+    }
+
+    // The tables: 12 tables are two pages of 6 (DSH-007 AC3); each fits the screen (AC1).
+    await page.clock.install();
+    await page.goto(`${s.web}/t/current/tv`);
+    await expect(page.locator('article.tv-court-card[data-state="in_play"]')).toHaveCount(6, { timeout: 30_000 });
+    await expect(page.locator('.tv-row-set-live').first()).toBeVisible();
+    await expect(page.locator('.tv-page-pill')).toHaveText('STRANA 1 / 2');
+    expect(await overflows(page), 'table page 1').toEqual([]);
+    await testInfo.attach('tv-tables-page-1', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.clock.fastForward(15_000);
+    await expect(page.locator('.tv-page-pill')).toHaveText('STRANA 2 / 2');
+    await expect(page.locator('article.tv-court-card[data-state="in_play"]')).toHaveCount(6);
+    expect(await overflows(page), 'table page 2').toEqual([]);
+    await testInfo.attach('tv-tables-page-2', { body: await page.screenshot(), contentType: 'image/png' });
+
+    // DSH-007 AC1 (#1310): the footer's two controls; the fullscreen toggle only where the browser supports it.
+    const footer = page.locator('footer.tv-footer');
+    await expect(footer.getByRole('link', { name: 'Späť na turnaj' })).toBeVisible();
+    const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled));
+    await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(supported ? 1 : 0);
+    if (supported) await expect(footer.getByRole('button', { name: 'Na celú obrazovku' })).toBeVisible();
+
+    // Every group match is played and both brackets are confirmed.
+    for (const m of scoring) await finishDecider(request, s, m);
+    expect(await playAllGroups(request, s)).toBe(66 + 6 - 12);
+    for (const division of [MEN, WOMEN]) {
+      const playoffs = `/api/admin/playoffs/${division}`;
+      const get = async () => (await (await request.get(`${s.web}${playoffs}/bracket-preview`)).json()) as { canConfirm: boolean; blocker: string | null; version: string | null; defaultMode: string };
+      let preview = await get();
+      if (!preview.canConfirm) {
+        await admin(request, s, 'POST', `/playoffs/${division}/seed-draw`, {});
+        preview = await get();
+      }
+      expect(preview.canConfirm, `bracket preview blocker: ${preview.blocker}`).toBe(true);
+      await admin(request, s, 'POST', `/playoffs/${division}/bracket`, { mode: preview.defaultMode, version: preview.version });
+    }
+
+    // A fresh screen: tables 2 min, standings 20 s, bracket 20 s per round. Step the clock round by round and note what
+    // each standings and bracket slot shows.
+    await page.goto(`${s.web}/t/current/tv`);
+    await expect(page.locator('article.tv-court-card').first()).toBeVisible({ timeout: 30_000 });
+    const standingsPages: string[][] = [];
+    const bracketDivisions: string[] = [];
+    for (let round = 0; round < 3; round += 1) {
+      await page.clock.fastForward(round === 0 ? 125_000 : 160_000 - 20_000);
+      await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'standings');
+      const groups = await page.locator('.tv-group-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('data-group-id') ?? ''));
+      standingsPages.push(groups);
+      expect(await overflows(page), `standings round ${round + 1}`).toEqual([]);
+      await testInfo.attach(`tv-standings-round-${round + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.clock.fastForward(20_000);
+      await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'bracket');
+      const bracket = page.locator('.tv-bracket');
+      await expect(bracket).toBeVisible();
+      bracketDivisions.push((await bracket.getAttribute('data-division-id')) ?? '');
+      expect(await overflows(page), `bracket round ${round + 1}`).toEqual([]);
+      await testInfo.attach(`tv-bracket-round-${round + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+
+    // DSH-007 AC4: 12 groups do not fit one page; the pages hold whole groups, take turns round by round and together
+    // show every group exactly once.
+    expect(standingsPages[0]!.length).toBeLessThan(12);
+    expect(standingsPages[1]).not.toEqual(standingsPages[0]);
+    const cycleLength = standingsPages.findIndex((p, i) => i > 0 && p.join() === standingsPages[0]!.join());
+    const pages = cycleLength > 0 ? standingsPages.slice(0, cycleLength) : standingsPages.slice(0, 2);
+    const all = pages.flat();
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toHaveLength(12);
+    // DSH-007 AC4: each division with playoffs shows its bracket in turn.
+    expect(bracketDivisions.slice(0, 2).sort()).toEqual([MEN, WOMEN].sort());
+    expect(bracketDivisions[2]).toBe(bracketDivisions[0]);
+  });
+});

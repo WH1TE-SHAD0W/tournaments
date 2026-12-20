@@ -264,6 +264,30 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
     expect(screen.getByText('Lucia Szabová')).toBeTruthy();
   });
 
+  it('DSH-007 AC4 (#1310): more groups than fit split into pages of whole groups, one page per rotation round', async () => {
+    // 12 groups of 2: a 162 px card, three to a row, three rows to the 640 px room, so 9 and then 3.
+    standingsGet.mockResolvedValue(standings(12));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    const shownAt = async (ms: number) => {
+      clock = ms;
+      await act(async () => {
+        vi.advanceTimersByTime(TV_TICK_MS);
+      });
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
+      return Array.from(document.querySelectorAll('.tv-group-card')).map((card) => card.getAttribute('data-group-id'));
+    };
+    const cycle = 140_000;
+    expect(await shownAt(125_000)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']);
+    expect(await shownAt(cycle + 125_000)).toEqual(['g9', 'g10', 'g11']);
+    expect(await shownAt(2 * cycle + 125_000)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']);
+    // Each group is whole: both of its rows are on the card.
+    expect(document.querySelectorAll('.tv-group-card .tv-standings-row')).toHaveLength(18);
+  });
+
   it('DSH-007 AC4: with no locked groups the tables stay on screen', async () => {
     standingsGet.mockResolvedValue(okJson({ divisions: [] }));
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });

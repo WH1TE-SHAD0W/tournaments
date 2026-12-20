@@ -58,3 +58,54 @@ export function tvTablePages<T>(tables: T[]): T[][] {
   const first = Math.ceil(tables.length / 2);
   return [tables.slice(0, first), tables.slice(first)];
 }
+
+/**
+ * DSH-007 item 1 (#1310): how much the TV's content is scaled to fit its room: 1 when it fits, otherwise the largest
+ * scale (rounded down to a hundredth) at which both its width and its height fit. An unmeasured room (0) keeps 1.
+ */
+export function tvFitScale(area: { width: number; height: number }, content: { width: number; height: number }): number {
+  if (area.width <= 0 || area.height <= 0 || content.width <= 0 || content.height <= 0) return 1;
+  const scale = Math.min(1, area.width / content.width, area.height / content.height);
+  return Math.floor(scale * 100) / 100;
+}
+
+/**
+ * The standings cards' sizes at TV scale (tv.css: `.tv-standings`, `.tv-group-card`, `.tv-standings-row`): the grid's
+ * smallest column and gap, and a card's height as its fixed parts plus one row per player.
+ */
+export const TV_STANDINGS = { minColumn: 480, gap: 15, cardBase: 78, row: 42 } as const;
+
+/** The room the standings have at 1920×1080 before the screen has measured it. */
+export const TV_STAGE = { width: 1720, height: 640 } as const;
+
+/** A group card's height at TV scale for a group of `players`. */
+export function tvGroupHeight(players: number): number {
+  return TV_STANDINGS.cardBase + Math.max(0, players) * TV_STANDINGS.row;
+}
+
+/**
+ * DSH-007 item 4 (#1310): the groups split into standings pages that fit the room, whole groups only, in order, as many
+ * per page as fit. The grid lays them out a row of `columns` at a time, each row as tall as its tallest card; a page
+ * takes rows while they fit. A row taller than the room still gets a page of its own (the screen then scales it).
+ */
+export function tvStandingsPages<T>(groups: T[], playersOf: (group: T) => number, area: { width: number; height: number } = TV_STAGE): T[][] {
+  if (groups.length === 0) return [];
+  const columns = Math.max(1, Math.floor((area.width + TV_STANDINGS.gap) / (TV_STANDINGS.minColumn + TV_STANDINGS.gap)));
+  const pages: T[][] = [];
+  let page: T[] = [];
+  let used = 0;
+  for (let i = 0; i < groups.length; i += columns) {
+    const row = groups.slice(i, i + columns);
+    const height = Math.max(...row.map((g) => tvGroupHeight(playersOf(g))));
+    const need = page.length > 0 ? TV_STANDINGS.gap + height : height;
+    if (page.length > 0 && used + need > area.height) {
+      pages.push(page);
+      page = [];
+      used = 0;
+    }
+    used += page.length > 0 ? TV_STANDINGS.gap + height : height;
+    page.push(...row);
+  }
+  pages.push(page);
+  return pages;
+}
