@@ -102,7 +102,9 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   const gradientId = `${useId()}-density`;
 
   const colourOf = useMemo(() => new Map(saved.map((division, index) => [division.id, divisionColour(index)])), [saved]);
-  const blocks = useMemo(() => placeBlocks([...divisions], maxAge), [divisions, maxAge]);
+  // Ordered by the saved ranges: a drag must never move the dragged block in the page, or its handle loses the pointer
+  // capture and the release never reaches it (#1304). With no drag the two are the same, so the tab order follows the axis.
+  const blocks = useMemo(() => placeBlocks([...divisions], maxAge, saved), [divisions, maxAge, saved]);
   const histogram = useMemo(() => buildHistogram(players ?? [], maxAge), [players, maxAge]);
   const density = useMemo(() => densityPaths(histogram), [histogram]);
   const { gaps, overlaps } = useMemo(() => coverage(divisions, maxAge), [divisions, maxAge]);
@@ -157,6 +159,15 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
     const move = edgeMove(edit?.mode ?? 'linked', saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
     setDrag(null);
     if (move && !move.locked && move.changes.length > 0) edit?.onRanges(move.changes);
+  }
+
+  // The safety net (#1304): if the handle loses its capture before the release reaches it, the drag still ends. The
+  // last valid preview is saved if the edge moved, as on release; otherwise nothing is saved. After a normal release
+  // this finds no drag: the browser fires `lostpointercapture` after `pointerup`, and React has re-rendered by then.
+  function lostCapture() {
+    if (!drag) return;
+    setDrag(null);
+    if (drag.moved && drag.changes.length > 0) edit?.onRanges(drag.changes);
   }
 
   // DIV-001 item 4 with the keyboard: the arrow keys move a focused edge by one year, saved at once.
@@ -534,6 +545,7 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                           onPointerMove={moveDrag}
                           onPointerUp={endDrag}
                           onPointerCancel={() => setDrag(null)}
+                          onLostPointerCapture={lostCapture}
                           onKeyDown={(event) => edgeKey(event, division.id, side)}
                           className={`age-timeline-edge absolute bottom-0 top-0 z-30 flex cursor-ew-resize touch-none items-center justify-center ${
                             side === 'left' ? 'age-timeline-edge-left' : 'age-timeline-edge-right'

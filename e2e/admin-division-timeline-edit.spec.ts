@@ -125,7 +125,8 @@ test('DIV-001 AC4: the arrow keys move a focused edge by one year, and the focus
   await expect(edge).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(edge).toHaveAttribute('aria-valuenow', '33');
-  expect(changes(data)).toEqual([
+  // DIV-001 item 8: the edge shows its new age before the save is sent, so wait for the requests themselves.
+  await expect.poll(() => changes(data)).toEqual([
     { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 34 } },
     { method: 'PATCH', path: '/divisions/m36', body: { minAge: 35 } },
     { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 33 } },
@@ -299,4 +300,85 @@ test('DIV-001 AC4: in free mode the card\'s age input changes only its own divis
   await expect(page.getByText('Vekové hranice boli uložené.')).toBeVisible();
   expect(changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/deti', body: { maxAge: 19 } }]);
   await expect(page.getByTestId('age-timeline-overlap')).toHaveCount(2);
+});
+
+// #1304: dragging the left edge of the men's half of a sex split past the women's lower age re-sorted the blocks
+// mid-drag, the dragged block moved in the page and lost its pointer capture, and the release never ended the drag.
+test('DIV-001 AC4: a drag that passes the other half of a sex split ends on release and saves once', async ({ page }) => {
+  const data = state([
+    { id: 'deti-m', name: 'Chlapci', minAge: 0, maxAge: 17, sexRule: 'male', stage: 'pool' },
+    { id: 'deti-z', name: 'Dievčatá', minAge: 0, maxAge: 17, sexRule: 'female', stage: 'pool' },
+    { id: 'm18', name: 'Muži 18+', minAge: 18, maxAge: 120, sexRule: 'male', stage: 'pool' },
+    { id: 'zeny', name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female', stage: 'pool' },
+  ]);
+  await open(page, data);
+  const track = page.getByTestId('age-timeline-track');
+  await track.scrollIntoViewIfNeeded();
+  const box = (await track.boundingBox())!;
+  const handle = (await page.getByTestId('age-timeline-edge-deti-m-left').boundingBox())!;
+  const block = page.getByTestId('age-timeline-block-deti-m');
+  const widthBefore = (await block.boundingBox())!.width;
+  const grabY = handle.y + handle.height / 2;
+  await page.mouse.move(handle.x + handle.width / 2, grabY);
+  await page.mouse.down();
+  // The boundary between ages 2 and 3 on the 0–100 axis: Chlapci would start at 3, after Dievčatá's lower age 0.
+  // The pointer drifts down below the track, as a hand does: a captured drag goes on wherever the pointer is, and no
+  // other edge handle is under it to pick the drag up by chance.
+  const offY = box.y + box.height + 20;
+  await page.mouse.move(box.x + (3 / 101) * box.width, offY, { steps: 5 });
+  await expect(page.getByTestId('age-timeline-readout')).toHaveText('Vek: 3');
+  // Before the release the block already follows the pointer: only its place in the page stays put.
+  await expect(block.getByRole('button', { name: /^Chlapci, 3–17,/ })).toBeVisible();
+  expect((await block.boundingBox())!.width).toBeLessThan(widthBefore - 5);
+  expect(data.sent).toEqual([]);
+  await page.mouse.up();
+  // The drag has ended: no readout, the block is no longer active, and the one change is saved.
+  await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
+  await expect(page.getByTestId('age-timeline-block-deti-m')).not.toHaveClass(/age-timeline-block-active/);
+  await expect.poll(() => changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/deti-m', body: { minAge: 3 } }]);
+  await expect(page.getByTestId('age-timeline-edge-deti-m-left')).toHaveAttribute('aria-valuenow', '3');
+  // Later moves no longer reach the edge: nothing else is sent.
+  await page.mouse.move(box.x + (8 / 101) * box.width, offY, { steps: 3 });
+  await expect(page.getByTestId('age-timeline-edge-deti-m-left')).toHaveAttribute('aria-valuenow', '3');
+  expect(data.sent).toHaveLength(1);
+});
+
+// #1304's safety net: a handle that loses its capture before the release ends the drag, saving the last preview once.
+test('DIV-001 AC4: a lost pointer capture ends the drag, saving a moved edge once and a tap not at all', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const track = page.getByTestId('age-timeline-track');
+  await track.scrollIntoViewIfNeeded();
+  const box = (await track.boundingBox())!;
+  const edge = page.getByTestId('age-timeline-edge-zeny-left');
+  const loseCapture = () => edge.evaluate((node) => node.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 })));
+
+  // A tap: the capture is lost before any move, so nothing is saved.
+  let handle = (await edge.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 4);
+  await page.mouse.down();
+  await loseCapture();
+  await page.mouse.up();
+  await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
+  expect(data.sent).toEqual([]);
+
+  // A moved edge: the capture is lost mid-drag, the drag ends and the last preview is saved; the release adds nothing.
+  handle = (await edge.boundingBox())!;
+  const grabY = handle.y + handle.height / 4;
+  await page.mouse.move(handle.x + handle.width / 2, grabY);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (21 / 101) * box.width, grabY, { steps: 5 });
+  await expect(page.getByTestId('age-timeline-readout')).toHaveText('Vek: 21');
+  await loseCapture();
+  await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
+  await page.mouse.up();
+  // Linked mode: the seam at 18 is shared with Deti and Muži 18–35, and each of the three is saved once.
+  const seam = [
+    { method: 'PATCH', path: '/divisions/deti', body: { maxAge: 20 } },
+    { method: 'PATCH', path: '/divisions/m18', body: { minAge: 21 } },
+    { method: 'PATCH', path: '/divisions/zeny', body: { minAge: 21 } },
+  ];
+  await expect.poll(() => changes(data).sort((a, b) => a.path.localeCompare(b.path))).toEqual(seam);
+  await expect(edge).toHaveAttribute('aria-valuenow', '21');
+  expect(data.sent).toHaveLength(3);
 });
