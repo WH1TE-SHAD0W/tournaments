@@ -104,6 +104,7 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
 - Self-hosted in Docker Compose on the DkIT XCP-ng cluster behind Cloudflare Tunnel; images built by
   GitHub Actions and pushed to GHCR. Later target: Cloudflare Workers, so keep the event shape and
   the rules package transport-neutral.
+- The app is called **Choppa**; its logo is the orange paddle with green bars (PLT-012, #1290).
 - Dark theme (the default) and a light theme with a toggle, both with the warm orange accent, as in
   the v0 export; colours as CSS variables in one file. Never the WTT name,
   logo or artwork.
@@ -126,8 +127,9 @@ numbers stay fixed because the specs' History lines cite them.
 - **5.** A no-show goes straight to a walkover prompt; the timer defaults to 10 minutes. (SCO-011, #43)
 - **6.** No English switch: Slovak only; another language later is only its translation files.
   (I18N-001, #44)
-- **7.** Name ("Rally — Slovenský pohár"), logo and colours from the v0 export, keeping its light theme
-  and toggle. (PLT-012, #45)
+- **7.** Colours from the v0 export, keeping its light theme and toggle. (PLT-012, #45) The name
+  and logo were changed on 20 December 2026: the app is **Choppa**, with the owner's paddle-and-bars
+  logo traced to SVG, replacing "Rally — Slovenský pohár" and the v0 logo. (PLT-012, #1290)
 - **8.** Age is removed after the event, with sex, phone and email. (PRV-003, #46)
 - **10.** The admin accounts are defined in each VM's `.env`. The staging host is chosen and kept in its
   `.env` and Cloudflare Tunnel, not in the repository; production is chosen once staging runs.
