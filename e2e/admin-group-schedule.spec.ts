@@ -152,8 +152,8 @@ test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmat
 
   await expect(page.getByRole('status').filter({ hasText: 'Zápasy v skupinách kategórie Muži sa začali. Vytvorili sa 3 zápasy.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true })).toHaveCount(0);
-  // The focus goes to the board after the lock, since its button is gone.
-  await expect(page.locator('#groups-top')).toBeFocused();
+  // The focus goes to the division's board (its heading) after the lock, since its button is gone (DIV-013, #1321).
+  await expect(page.locator('[data-testid="groups-division"] .groups-division-head')).toBeFocused();
 });
 
 test('DIV-008 AC1: after the lock each group shows its fixtures by round, the resting player of an odd group, and no sideways scroll', async ({ page }, testInfo) => {

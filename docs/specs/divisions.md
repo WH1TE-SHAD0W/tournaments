@@ -143,7 +143,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`). Items 3 and 4 as changed on 2026-12-20 wait for #1321.
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`).
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
@@ -169,8 +169,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321.
 
 ### DIV-006 Shuffle, pre-assign and pin
-- **Status:** accepted
-- **Delivered by:** item 1 by #276 (the draw at the start); item 2 by #230 and #277 (the server keeps stored pins; item 3 retired); item 4 waits for #1321
+- **Status:** implemented
+- **Delivered by:** item 1 by #276 (the draw at the start); item 2 by #230 and #277 (the server keeps stored pins; item 3 retired); items 1 and 4 on the groups page by #1321 (the draw, place and pin controls removed from `apps/web/src/features/groups/`)
 - **Acceptance:**
   1. The groups come from the random draw (RUL-006) run when the division starts (DIV-004 item 3,
      DIV-011). The groups page offers no re-draw ("Automaticky rozdeliť do skupín" is gone);
@@ -190,7 +190,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   placing before the draw settled by default (#230). 2026-12-18: owner's decision on #1104, 2026-12-18:
   DIV-011 brings seeds back for the players the admin picks when starting a division; item 3 stays
   retired. `context.md` §8 item 13 is now out of date for the group draw; the owner updates it.
-  2026-12-20: owner's decision on #1321, 2026-12-20: no re-draw on the groups page (item 1), the pre-assign and pin card removed (items 2 and 4); moving is by drag and drop. The pin buttons going with it settled by default, 2026-12-20, #1321. Status back to accepted.
+  2026-12-20: owner's decision on #1321, 2026-12-20: no re-draw on the groups page (item 1), the pre-assign and pin card removed (items 2 and 4); moving is by drag and drop. The pin buttons going with it settled by default, 2026-12-20, #1321. Status back to accepted. 2026-12-20: item 4 implemented via #1321; status implemented.
 - **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
@@ -361,8 +361,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   (settled by default, 2026-12-20, #1317).
 
 ### DIV-013 The groups page shows the chosen divisions' groups live
-- **Status:** accepted
-- **Delivered by:** not yet (#1321)
+- **Status:** implemented
+- **Delivered by:** #1321: items 1 to 3 by `apps/web/src/features/groups/GroupsScreen.tsx` and `DivisionBoard.tsx` with the shared toggle `apps/web/src/components/PickToggle.tsx` (also used by `TablesPanel.tsx`), the URL query in `apps/web/src/routes/admin.t.$tournamentId.groups.tsx`; item 4 by the standings table in `GroupCard.tsx`, kept live by `GroupsLive` (`usePublicLive`); tests `apps/web/src/features/groups/__tests__/GroupsToggles.test.tsx`, `e2e/small-division-groups.spec.ts`
 - **Acceptance:**
   1. At the top of the groups page ("Náhľad skupín") a row of division toggles replaces the division
      dropdown. They look and work like the tables picker's toggle buttons in the settings
@@ -392,4 +392,4 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-20: added on the owner's decision on #1321, 2026-12-20 (annotated screenshot
   of the groups page): multi-select division toggles in the tables-picker style, divisions stacked,
   live standings per group during `group_stage`; "Obnoviť", "Automaticky rozdeliť do skupín", the
-  small-division card and the pre-assign card removed. Defaults settled by default, 2026-12-20, #1321.
+  small-division card and the pre-assign card removed. Defaults settled by default, 2026-12-20, #1321. 2026-12-20: implemented via #1321.

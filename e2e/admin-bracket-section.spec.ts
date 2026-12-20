@@ -115,8 +115,9 @@ test('#1118: "Otvoriť skupiny" opens the groups board of that division', async 
   await fakeServer(page);
   await page.goto('/admin/t/t1/bracket');
   await page.getByRole('link', { name: 'Otvoriť skupiny kategórie Ženy' }).click();
-  await expect(page).toHaveURL(/\/admin\/t\/t1\/groups\?division=div-z$/);
-  await expect(page.locator('select').filter({ has: page.locator('option[value="div-z"]') }).first()).toHaveValue('div-z');
+  // DIV-013 (#1321): the groups page opens with that division's toggle on.
+  await expect(page).toHaveURL(/\/admin\/t\/t1\/groups\?divisions=div-z$/);
+  await expect(page.getByRole('button', { name: 'Ženy', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('#1118 BRK-004 AC1: a confirmed bracket whose pairings cannot be read says so on its card, never an empty card', async ({ page }) => {
