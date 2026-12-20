@@ -103,18 +103,25 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-18: implemented; the admin takeover from the board (#382, #403).
 
 ### SCO-005 Scoring by tapping a player's panel
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`); items 5 to 7 by #1076 (the control row per player card, the serve ball in the panel, the large Undo with retirement and the issue flag under it: `ScoringScreen.tsx`, `ControlSheet.tsx`, `referee-scoring.css`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
   2. The screen shows the score, sets won, who serves (RUL-002), and an always-visible Undo button.
+     The sets won are shown on each player's card (item 5); there is no separate set strip (no
+     "Set N" line, set chips or sets score above the cards).
   3. Each tap is applied by the server as LIV-001 and LIV-003 describe.
   4. Tap targets are at least 44×44 CSS pixels; the panels fill most of the screen.
   5. Each player's panel (a card) shows the player's full name at the top, the points and the sets
      won in numbers much larger than the rest of the screen, and the serve ball in its bottom-right
      corner: a filled circle on the player who serves, an empty circle on the other (the same ball as
-     the start dialog, SCO-015 item 3). It replaces the "PODÁVA" badge. Under the points each card
+     the start dialog, SCO-015 item 3). It replaces the "PODÁVA" badge. The points fill the card's
+     free height between the name block and the tap hint, centred, on the phone and on the wide
+     layout alike (no fixed size cap); a two-digit score shrinks to fit the card's width and never
+     overflows or clips. The sets figure with its "SETY" caption above the points and the "BODY"
+     caption below them are a step larger than before #1314 and stay clearly
+     smaller than the points. Under the points each card
      has its own control row: the player's timeout button (SCO-009), then a yellow card and a red
      card (SCO-016). A tap on the control row never adds a point.
   6. Under the two cards, Undo is the largest control, and the global row below it holds the
@@ -130,6 +137,10 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-17: Default: a tap writes no audit entry (an entry per point would be a point history, which LIV-001 item 3
   forbids); the version is checked but not raised by a tap, the sequence number orders taps; the holding device's tap
   renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17) 2026-12-18: implemented by #1076.
+  2026-12-20: owner decisions on #1314 (the owner's annotated screenshots of the card): item 5 adds
+  the sizing rule (the points fill the card's free height, scaled to fit its width; the sets figure
+  and the SETY/BODY captions a step larger); item 2 notes the sets won stay on each card and the set
+  strip above the cards is removed, its height going to the cards.
 
 ### SCO-006 The app asks to finish a set
 - **Status:** implemented
