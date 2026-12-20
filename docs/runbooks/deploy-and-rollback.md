@@ -25,8 +25,9 @@ mail, Turnstile, Sentry and `.env` are there, and this page links to them.
 
 **Before**
 - [ ] server-setup steps 1 to 7 are done for this stack, including the `.env`.
-- [ ] The SHA is merged on `main` and its CI is green. The image is built on every push to `main` even
-      when CI is red (`.github/workflows/image.yml:5`), so check CI yourself.
+- [ ] The SHA is merged on `main` and its run of the main pipeline (`.github/workflows/main.yml`) is green. The
+      pipeline pushes the image only after that run's checks and tests passed. Images pushed before the pipeline
+      (by the old `image.yml`) were built even when CI was red, so check their CI yourself.
 - [ ] You wrote down the full 40-character SHA. It is before 27 December, or the commit has no migration (section 6).
 
 **During**
@@ -72,11 +73,27 @@ The manual route (2.1 and 2.2) does the same by hand and is the fallback.
 
 ### 2.0a Automatic deploys to staging (self-hosted runner)
 
-Every push to `main` is deployed to **staging only**, after `image.yml` has pushed the image. The workflow
-`.github/workflows/deploy-staging.yml` runs on a self-hosted runner on the staging VM (labels `self-hosted`,
-`staging`) and calls `compose/ansible/deploy-local.yml`, which does the same checks and the same
-`compose/deploy.sh` run as 2.0, on the VM itself. The runner only connects out to GitHub, so no inbound port is
-opened. Production has no runner and no workflow: promote by hand (section 4).
+Every push to `main` is deployed to **staging only**, by one pipeline run (PLT-008 item 7). All jobs are defined
+once, in the reusable workflow `.github/workflows/pipeline.yml`; two entry workflows call it:
+
+| Entry | Starts on | Runs |
+|---|---|---|
+| `.github/workflows/pr.yml` | a pull request to `main` | the checks and tests stages only; no image push, no deploy, nothing on a self-hosted runner |
+| `.github/workflows/main.yml` | a push to `main`, or a manual run | the same stages, then pushes the image, then deploys staging |
+
+The stages run in order, and the jobs inside a stage run at the same time:
+
+1. `checks` (lint, type check, no tracked `.env`, schema matches migrations, i18n keys, build), `factory`, and
+   `pr-body` (pull requests only).
+2. `tests` (rules and web, server 1/2, server 2/2), `playwright-webkit` (1/3 to 3/3), `image smoke`.
+3. The `ci` gate: green only when every job above passed.
+4. Main entry only: push the image to GHCR, tagged with the full commit SHA, then deploy staging.
+
+The deploy job exists only in `main.yml`, so pull request code never reaches the staging runner. It runs on a
+self-hosted runner on the staging VM (labels `self-hosted`, `staging`) and calls `compose/ansible/deploy-local.yml`,
+which does the same checks and the same `compose/deploy.sh` run (backup, migrate, start, health check) as 2.0, on the
+VM itself. The runner only connects out to GitHub, so no inbound port is opened. Production has no runner and no
+workflow: promote by hand (section 4).
 
 One-time install, from WSL, after the VM is set up (server-setup steps 1 to 7). Create a registration token on
 GitHub (repository Settings, Actions, Runners, New self-hosted runner) and pass it once in the environment, so it is
@@ -90,19 +107,27 @@ unset GITHUB_RUNNER_TOKEN
 ```
 
 The role also installs a job guard on the VM (`/usr/local/libexec/tournaments-runner-guard.sh`, owned by root, run by
-the runner before every job through `ACTIONS_RUNNER_HOOK_JOB_STARTED`). It fails every job except
-`deploy-staging.yml` from `main` of this repository, started by `workflow_run` or by hand. This is what stops a
+the runner before every job through `ACTIONS_RUNNER_HOOK_JOB_STARTED`). It fails every job except the main entry's
+(`main.yml`) from `main` of this repository, started by a push to `main` or by hand. (Until the runner role is
+re-applied with this rule, the guard installed earlier admits only the old `deploy-staging.yml`; re-run `runner.yml`
+as above before the pipeline is merged.) This is what stops a
 branch or a pull request that edits a workflow to ask for the `staging` runner: the workflow file alone cannot.
 
-Rules: the runner must never run pull request code (the workflow runs only from `main` or by hand, and refuses a
-SHA that is not on `main`; the job guard refuses everything else), the runner is registered on this repository only
+Rules: the runner must never run pull request code (the deploy job runs only from `main`, on a push or by hand,
+and refuses a SHA that is not on `main`; the job guard refuses everything else), the runner is registered on this repository only
 (a repository owned by a user account has no runner groups), and the staging VM's `.env` stays by hand. Because the repository is public, also set Settings, Actions, General, "Fork pull request workflows
 from outside collaborators" to **Require approval for all outside collaborators**: a fork's pull request can
 change a workflow to ask for the `staging` runner; the approval is the second barrier, after the job guard. A deploy that fails
 stops with its exit code; the script's own output and its way back are in
 `/srv/tournaments/deploy-logs/<sha>.log` on the VM (mode 600, the deploy user only), never in the public workflow
-log. Deploys queue one at a time, and an automatic run for a commit `main` has already moved past is skipped. To redeploy or go back by
-hand, run the workflow from the Actions tab with a full SHA, or use 2.0.
+log.
+
+Runs of the main entry queue one at a time and a running one is never cancelled (concurrency group `pipeline-main`).
+A run deploys its own SHA once it has pushed that SHA's image, even when `main` has moved on by bot-only commits
+(the roadmap refresh); it skips the deploy, with a notice, when a newer commit by anyone else is on `main`, because
+that commit's own run deploys it. To redeploy or go back by hand, run the main pipeline from the Actions tab with
+the `sha` input set to a full SHA on `main` whose image is already in GHCR: that run deploys only, with no checks,
+tests or build. With `sha` empty it runs the whole chain for the head of `main`. Or use 2.0.
 
 ### 2.1 Check out the SHA
 

@@ -8,10 +8,12 @@ what exists and where to look. It uses placeholders such as `<staging-host>`, ne
 The app runs as one Docker image built by GitHub Actions, in Docker Compose on two VMs (staging and production)
 behind Cloudflare Tunnel.
 1. Deploy a tag to staging, check it, then promote the same tag to production:
-   [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md). Staging is deployed automatically: every push to
-   `main` goes to staging after its image is pushed (`.github/workflows/deploy-staging.yml`, on a self-hosted runner
-   on the staging VM; runbook section 2.0a). A manual run from the Actions tab takes a full SHA that must be on
-   `main`. Production is always deployed by hand.
+   [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md). Staging is deployed automatically by one
+   pipeline run per push to `main`: checks, then tests, then the image push, then the staging deploy on a
+   self-hosted runner on the staging VM (`.github/workflows/main.yml`, calling `.github/workflows/pipeline.yml`;
+   runbook section 2.0a). Pull requests run the same checks and tests from `.github/workflows/pr.yml`, with no
+   deploy. A manual run from the Actions tab takes an optional full SHA that must be on `main` and deploys its image
+   only; without one it runs the whole chain. Production is always deployed by hand.
 2. To go back, redeploy the previous tag: the **ROLLBACK** section at the top of the same runbook. A version that ran a
    database migration needs the extra steps there.
 3. Setting up the VMs, the tunnels, mail and the `.env` files the first time:
