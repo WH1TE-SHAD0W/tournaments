@@ -43,8 +43,8 @@ export type SentMove = 'start' | 'lock';
 
 /**
  * The lines the confirmation lists for a move. Each one is true for the server code in `service.ts`:
- * - start (`startDivision`): the groups are generated now, registration for this division closes (other divisions stay
- *   open), the start time is
+ * - start (`startDivision`): the division takes the players it counts (DIV-004 item 3) and the groups are generated now;
+ *   registration stays as the admin set it (a start does not close it, #1317); the start time is
  *   recorded (lockedSummary), groups stay editable until the lock (`loadDivisionForPins` refuses only group_stage and
  *   later), and rename, split, merge and rule edits refuse any stage but pool.
  * - lock (`lockDivisionGroupsAndGenerateFixtures`): the groups lock, the Berger matches of every group are created in
@@ -55,7 +55,6 @@ export type SentMove = 'start' | 'lock';
 export type ConfirmLine =
   | 'start.draws'
   | 'start.straight'
-  | 'start.registration'
   | 'start.time'
   | 'start.stillEditable'
   | 'start.noRename'
@@ -68,9 +67,9 @@ export type ConfirmLine =
 
 export function confirmLines(move: SentMove, straight = false): ConfirmLine[] {
   // DIV-005 item 4 (#893): straight to the bracket, the start creates no groups; the draw follows in the bracket preview.
-  if (move === 'start' && straight) return ['start.straight', 'start.registration', 'start.time', 'start.noRename', 'start.format', 'noBack'];
+  if (move === 'start' && straight) return ['start.straight', 'start.time', 'start.noRename', 'start.format', 'noBack'];
   return move === 'start'
-    ? ['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
+    ? ['start.draws', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
     : // #1234: the step starts the group matches; the confirmation leads with what starts, then that the groups freeze.
       ['lock.matches', 'lock.queues', 'lock.locks', 'lock.everyPlayer', 'noBack'];
 }

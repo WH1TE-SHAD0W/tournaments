@@ -131,40 +131,125 @@ export function buildHistogram(players: readonly TimelinePlayer[], maxAge: numbe
   return { bins, maxBin, smooth, maxSmooth: Math.max(0.5, ...smooth), total };
 }
 
-/** A player as the range count reads it: the timeline's fields plus the id and the stored division. */
+/** A player as the range count reads it: the timeline's fields plus the id, the stored division, the phase and the manual mark. */
 export interface CountedPlayer extends TimelinePlayer {
   id: string;
   divisionId: string | null;
+  /** DIV-012 item 1: the player's phase (1 when left out). */
+  phase?: number;
+  /** Moved by hand by the admin: counts where stored (DIV-001 item 7). */
+  divisionManual?: boolean;
+}
+
+type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' | 'sexRule' | 'stage'> & { phase?: number };
+
+/**
+ * DIV-001 item 7, DIV-004 item 3 (#1317): where each active player counts on the divisions screen, the same rule as the
+ * server's `startSet` (apps/server/src/modules/divisions/service.ts), so a card's number is the set its start takes.
+ * - A player stored in a started division (any stage after `pool`) counts there.
+ * - Otherwise the player's phase is the phase of the pool division they are in, or their own phase when in no division.
+ *   A player the admin moved by hand, or without an age or a sex, counts where stored (nowhere when in no division).
+ * - Everyone else goes to the pool division of their phase whose age and sex fit (narrowest range, tie: first by Slovak
+ *   name; `suggestSplit` from the rules package); a player who fits none counts where stored.
+ * The answer maps each active player's id to the division they count in, or null when they count in none (Nepriradení).
+ */
+export function placeByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): Map<string, string | null> {
+  const byId = new Map(divisions.map((division) => [division.id, division]));
+  const collator = new Intl.Collator('sk');
+  const rulesOf = new Map<number, Array<{ id: string; name: string; minAge: number; maxAge: number; sex: AdminDivision['sexRule'] }>>();
+  for (const division of [...divisions].sort((a, b) => collator.compare(a.name, b.name))) {
+    if (division.stage !== 'pool') continue;
+    const phase = division.phase ?? 1;
+    const list = rulesOf.get(phase) ?? [];
+    list.push({ id: division.id, name: division.name, minAge: division.minAge, maxAge: division.maxAge, sex: division.sexRule });
+    rulesOf.set(phase, list);
+  }
+  const placed = new Map<string, string | null>();
+  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female' }>>();
+  for (const player of players) {
+    if (player.status !== 'active') continue;
+    const stored = player.divisionId !== null ? byId.get(player.divisionId) : undefined;
+    const storedId = stored ? stored.id : null;
+    placed.set(player.id, storedId);
+    if (stored && stored.stage !== 'pool') continue;
+    const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
+    if (player.divisionManual || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
+    const phase = stored ? stored.phase ?? 1 : player.phase ?? 1;
+    const list = profilesOf.get(phase) ?? [];
+    list.push({ id: player.id, name: '', age: Math.floor(player.age), sex });
+    profilesOf.set(phase, list);
+  }
+  for (const [phase, profiles] of profilesOf) {
+    const { assignments } = suggestSplit(profiles, rulesOf.get(phase) ?? []);
+    for (const [playerId, divisionId] of assignments) placed.set(playerId, divisionId);
+  }
+  return placed;
 }
 
 /**
- * The active players of each division as the age timeline shows them, so a block's and a card's number match the bars
- * under it and follow a dragged edge at once. A division still in the pool counts every active player whose age and
- * sex fit its range (one who fits two goes to the narrowest, tie: first by name, as the server's reassignment by age,
- * DIV-001 item 6 and DIV-002 item 5, uses the same `suggestSplit`). A started division keeps the players it holds, and
- * they are not counted again elsewhere. A player without an age or sex is counted in the division they are in.
+ * The active players of each division as the age timeline shows them (DIV-001 item 7), so a block's and a card's number
+ * match the bars under it and follow a dragged edge at once: the count of `placeByRange` per division.
  */
-export function countByRange(divisions: readonly AdminDivision[], players: readonly CountedPlayer[]): Map<string, number> {
+export function countByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): Map<string, number> {
   const counts = new Map(divisions.map((division) => [division.id, 0]));
-  const open = new Set(divisions.filter((division) => division.stage === 'pool').map((division) => division.id));
-  const collator = new Intl.Collator('sk');
-  const rules = divisions
-    .filter((division) => open.has(division.id))
-    .sort((a, b) => collator.compare(a.name, b.name))
-    .map((division) => ({ id: division.id, name: division.name, minAge: division.minAge, maxAge: division.maxAge, sex: division.sexRule }));
-  const profiles: Array<{ id: string; name: string; age: number; sex: 'male' | 'female' }> = [];
-  const add = (id: string | null) => {
-    if (id !== null && counts.has(id)) counts.set(id, counts.get(id)! + 1);
-  };
-  for (const player of players) {
-    if (player.status !== 'active') continue;
-    const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
-    const held = player.divisionId !== null && counts.has(player.divisionId) && !open.has(player.divisionId);
-    if (held || player.age === null || !Number.isFinite(player.age) || sex === null) add(player.divisionId);
-    else profiles.push({ id: player.id, name: '', age: Math.floor(player.age), sex });
+  for (const divisionId of placeByRange(divisions, players).values()) {
+    if (divisionId !== null && counts.has(divisionId)) counts.set(divisionId, counts.get(divisionId)! + 1);
   }
-  for (const [id, count] of suggestSplit(profiles, rules).counts) counts.set(id, (counts.get(id) ?? 0) + count);
   return counts;
+}
+
+/** The four counts of the stats block (DIV-012 item 2); assigned + playing + unassigned = registered. */
+export interface PhaseStats {
+  registered: number;
+  assigned: number;
+  playing: number;
+  unassigned: number;
+}
+
+/** DIV-012 item 2: the stats block's counts of the tournament's active players, by where `placeByRange` counts them. */
+export function phaseStats(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): PhaseStats {
+  const stageOf = new Map(divisions.map((division) => [division.id, division.stage]));
+  const stats: PhaseStats = { registered: 0, assigned: 0, playing: 0, unassigned: 0 };
+  for (const divisionId of placeByRange(divisions, players).values()) {
+    stats.registered += 1;
+    if (divisionId === null) stats.unassigned += 1;
+    else if (stageOf.get(divisionId) === 'pool') stats.assigned += 1;
+    else stats.playing += 1;
+  }
+  return stats;
+}
+
+/**
+ * DIV-012 item 3: what "Vytvoriť ďalšiu fázu" moves, as the server's `createNextPhase` does: every active player in no
+ * division or in a division in stage `pool`, and every division in stage `pool`. Nothing to move: the button is off.
+ */
+export function nextPhaseMoves(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): { players: number; divisions: number } {
+  const pool = new Set(divisions.filter((division) => division.stage === 'pool').map((division) => division.id));
+  const moving = players.filter((player) => player.status === 'active' && (player.divisionId === null || pool.has(player.divisionId))).length;
+  return { players: moving, divisions: pool.size };
+}
+
+/**
+ * DIV-012 item 4: the phases the screen stacks, phase 1 first: every phase of a division or an active player, and at least
+ * phase 1.
+ */
+export function phasesOf(divisions: readonly { phase?: number }[], players: readonly CountedPlayer[]): number[] {
+  const phases = new Set<number>([1]);
+  for (const division of divisions) phases.add(division.phase ?? 1);
+  for (const player of players) if (player.status === 'active') phases.add(player.phase ?? 1);
+  return [...phases].sort((a, b) => a - b);
+}
+
+/**
+ * DIV-012 item 4: the players a phase's timeline reads: those stored in one of the phase's divisions, and those in no
+ * division (or in a division the list does not know) whose own phase it is.
+ */
+export function playersOfPhase<T extends CountedPlayer>(phase: number, divisions: readonly { id: string; phase?: number }[], players: readonly T[]): T[] {
+  const phaseOfDivision = new Map(divisions.map((division) => [division.id, division.phase ?? 1]));
+  return players.filter((player) => {
+    const stored = player.divisionId !== null ? phaseOfDivision.get(player.divisionId) : undefined;
+    return (stored ?? player.phase ?? 1) === phase;
+  });
 }
 
 /** The density line and its filled area as SVG paths in a 1000 × 100 view box (the design's sparkline). */

@@ -115,6 +115,7 @@ function PlayerRow({
       <td>
         <DivisionCell divisionId={player.divisionId} lookup={lookup} />
       </td>
+      <td>{player.phase ?? 1}</td>
       <td className="admin-row-actions">
         <button type="button" className="admin-secondary-button" aria-label={t('row.editLabel', { name: player.name })} disabled={editDisabled} onClick={(event) => onEdit(player, event.currentTarget)}>
           <Pencil aria-hidden="true" />
@@ -203,6 +204,7 @@ export function PlayersTable({
             <th scope="col">{t('columns.status')}</th>
             <th scope="col">{t('columns.source')}</th>
             <th scope="col">{t('columns.division')}</th>
+            <th scope="col">{t('columns.phase')}</th>
             <th scope="col">
               <span className="sr-only">{t('columns.actions')}</span>
             </th>

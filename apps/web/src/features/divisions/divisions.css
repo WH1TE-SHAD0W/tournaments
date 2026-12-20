@@ -2,11 +2,6 @@
    Scoped under .admin-divisions so no other admin screen picks these up. Every control is at least 44 px high
    (the prototype's 32 to 38 px controls are raised to the touch target). */
 .admin-divisions { display: flex; flex-direction: column; gap: 12px; }
-.admin-divisions .admin-toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.admin-divisions .admin-create-division { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.admin-divisions .admin-create-fields { display: flex; flex: 1 1 520px; flex-wrap: wrap; gap: 8px; }
-.admin-divisions .admin-create-fields .admin-field { flex: 1 1 130px; }
-.admin-divisions .admin-create-fields .admin-field:first-child { flex: 2 1 220px; }
 .admin-divisions .admin-field { display: flex; flex-direction: column; gap: 6px; color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .04em; }
 .admin-divisions .admin-field input,
 .admin-divisions .admin-field select,
@@ -79,16 +74,32 @@
 .admin-divisions .admin-info-strip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--muted-foreground); background: var(--background); font-size: 12px; line-height: 1.45; }
 .admin-divisions .admin-info-strip svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
 
-.admin-divisions .admin-muted-count { color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
 .admin-divisions .admin-division-count-note { max-width: 96px; color: var(--muted-foreground); font-size: 11px; text-align: right; }
+
+/* DIV-012 item 2: the stats block, the prototype's stat grid and cards (app/admin/admin.css, admin-polish.css sizes). */
+.admin-divisions .admin-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.admin-divisions .admin-stat-card { min-height: 99px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 11px 12px; background: var(--surface); }
+.admin-divisions .admin-stat-card header { display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+.admin-divisions .admin-stat-card header svg { width: 14px; height: 14px; }
+.admin-divisions .admin-stat-card > strong { margin-top: 8px; font: 720 28px 'Geist Mono', monospace; letter-spacing: -.06em; }
+.admin-divisions .admin-stat-card small { margin-top: 2px; color: var(--muted-foreground); font-size: 10px; }
+.admin-divisions .admin-phase-stats-unassigned { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.admin-divisions .admin-next-phase { min-height: 44px; width: 100%; }
+.admin-divisions .admin-next-phase:disabled { cursor: not-allowed; opacity: .45; }
+.admin-divisions .admin-next-phase:disabled:hover { border-color: var(--border); color: var(--foreground); }
+/* DIV-012 item 4: the phases stacked, each with its timeline and cards (the prototype's panel heading type). */
+.admin-divisions .admin-division-phases { display: flex; flex-direction: column; gap: 18px; outline: none; }
+.admin-divisions .admin-division-phase { display: flex; flex-direction: column; gap: 12px; }
+.admin-divisions .admin-division-phase + .admin-division-phase { border-top: 1px solid var(--border); padding-top: 18px; }
+.admin-divisions .admin-division-phase-title { margin: 0; font-size: 16px; letter-spacing: -.03em; }
 
 @media (max-width: 1050px) {
   .admin-divisions .admin-division-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .admin-divisions .admin-create-fields .admin-field { flex: 1 1 calc(50% - 8px); }
-  .admin-divisions .admin-create-fields .admin-field:first-child { flex: 1 1 100%; }
-  .admin-divisions .admin-create-division .admin-primary-button { width: 100%; }
+  .admin-divisions .admin-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .admin-divisions .admin-stat-card { min-height: 84px; padding: 9px; }
+  .admin-divisions .admin-stat-card > strong { font-size: 21px; }
   .admin-divisions .admin-division-list { gap: 8px; }
   .admin-divisions .admin-division-card { padding: 10px; }
 }

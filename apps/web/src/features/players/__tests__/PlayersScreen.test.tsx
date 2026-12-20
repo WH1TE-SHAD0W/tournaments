@@ -20,6 +20,7 @@ type FakePlayer = {
   source: string;
   divisionId: string | null;
   divisionManual: boolean;
+  phase?: number;
   isDuplicate: boolean;
   createdAt: string;
   updatedAt: string;
@@ -30,7 +31,7 @@ type FakePlayer = {
 const PLAYERS: FakePlayer[] = [
   { id: 'p1', name: 'Mária Kováčová', age: 34, sex: 'F', phone: '+421 900 000 001', email: 'maria@example.test', personalTokenHash: 'hash-not-real', status: 'active', source: 'qr', divisionId: 'd1', divisionManual: false, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
   { id: 'p2', name: 'Peter Novák', age: null, sex: null, phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'pending', source: 'admin', divisionId: null, divisionManual: false, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
-  { id: 'p3', name: 'Ján Varga', age: 12, sex: 'M', phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'waitlist', source: 'qr', divisionId: 'd2', divisionManual: true, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
+  { id: 'p3', name: 'Ján Varga', age: 12, sex: 'M', phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'waitlist', source: 'qr', divisionId: 'd2', divisionManual: true, phase: 2, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
 ];
 const DIVISIONS = [
   { id: 'd1', name: 'Muži 18–35', stage: 'groups' },
@@ -186,12 +187,21 @@ describe('ADM-003 AC1: the admin players list', () => {
     expect(cells[6]).toHaveTextContent('Muži 18–35');
   });
 
+  it('ADM-003 AC1, DIV-012 item 1: the "Fáza" column next to the division shows each player\'s phase (1 when the answer has none)', async () => {
+    fakeServer();
+    renderScreen();
+    const heads = (await screen.findAllByRole('columnheader')).map((h) => h.textContent);
+    expect(heads.indexOf('FÁZA')).toBe(heads.indexOf('KATEGÓRIA') + 1);
+    expect(within(await rowOf('Mária Kováčová')).getAllByRole('cell')[7]).toHaveTextContent(/^1$/);
+    expect(within(await rowOf('Ján Varga')).getAllByRole('cell')[7]).toHaveTextContent(/^2$/);
+  });
+
   it('ADM-003 AC1: the column headings are the ones the spec names, and the last one is the actions column', async () => {
     fakeServer();
     renderScreen();
     await rowOf('Mária Kováčová');
     const headings = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headings).toEqual(['', 'HRÁČ', 'VEK', 'POHLAVIE', 'STAV', 'ZDROJ', 'KATEGÓRIA', 'Akcie']);
+    expect(headings).toEqual(['', 'HRÁČ', 'VEK', 'POHLAVIE', 'STAV', 'ZDROJ', 'KATEGÓRIA', 'FÁZA', 'Akcie']);
   });
 
   it('ADM-003 AC1: missing age and sex show an empty value, never 0 or null', async () => {
