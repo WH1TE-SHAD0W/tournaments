@@ -177,7 +177,7 @@ answers (ADR 0013).
 
 ### FAC-016 Secrets files are never committed, printed or copied
 - **Status:** implemented
-- **Delivered by:** the guard (`factory/guards/secrets-guard.mjs`) ships with the factory; CI check in `.github/workflows/ci.yml` (#138)
+- **Delivered by:** the guard (`factory/guards/secrets-guard.mjs`) ships with the factory; CI check in the `checks` job of `.github/workflows/pipeline.yml` (#138, #1301)
 - **Acceptance:**
   1. A guard blocks every agent, in every supported tool, from printing, copying, sending or staging a `.env` file
      (any `.env*` except `.env.example`), and from writing a value that looks like a real secret
@@ -190,7 +190,7 @@ answers (ADR 0013).
 
 ### FAC-008 The whole factory is described in one place
 - **Status:** implemented
-- **Delivered by:** `factory/scripts/check-factory-docs.mjs`, `.github/workflows/factory.yml`
+- **Delivered by:** `factory/scripts/check-factory-docs.mjs`, the `factory` job of `.github/workflows/pipeline.yml` (#1301)
 - **Acceptance:**
   1. Every agent, skill, guard and rule in `factory/` and `.agents/skills/` is described in this file, and a test fails when
      one is missing.
@@ -239,7 +239,7 @@ answers (ADR 0013).
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
 - **Status:** implemented
-- **Delivered by:** ticket gatherer: `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); PR-body check: `.github/workflows/pr-body.yml` (`factory/scripts/check-pr-body.mjs`, item 2 — #92); status labels: `.github/workflows/issue-status.yml` (`factory/scripts/issue-status-labels.mjs`, items 3, 5 — #75)
+- **Delivered by:** ticket gatherer: `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); PR-body check: the `pr-body` job of `.github/workflows/pipeline.yml` (`factory/scripts/check-pr-body.mjs`, item 2 — #92, #1301); status labels: `.github/workflows/issue-status.yml` (`factory/scripts/issue-status-labels.mjs`, items 3, 5 — #75)
 - **Acceptance:**
   1. Gathering a ticket is one script run. It returns the issue's body and comments, the
      requirement IDs it cites, and each requirement's full text from the specs, and it flags a cited
@@ -259,7 +259,7 @@ answers (ADR 0013).
 
 ### FAC-014 The factory files describe this repository
 - **Status:** implemented
-- **Delivered by:** factory/scripts/check-factory-drift.mjs, .github/workflows/factory.yml
+- **Delivered by:** factory/scripts/check-factory-drift.mjs, the `factory` job of .github/workflows/pipeline.yml (#1301)
 - **Acceptance:**
   1. No file in `factory/`, `.agents/skills/`, `CLAUDE.md` or `AGENTS.md` names another project as the one it works on
      (command-center, džingel), describes another stack (Cloudflare Workers as today's runtime, D1,

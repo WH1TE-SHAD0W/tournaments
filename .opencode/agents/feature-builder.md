@@ -136,7 +136,7 @@ for any of them. Your only capability is delegation, and that is deliberate.
 2. **Parallel batching:** When coordinating multiple issues, cap parallel PR batches at **4–6
    non-overlapping issues**. Never run more than one PR in parallel that edits
    `package.json` + `pnpm-lock.yaml` or shared hot files (`apps/server/src/app.ts`,
-   `docs/specs/factory.md`, `.github/workflows/factory.yml`).
+   `docs/specs/factory.md`, `.github/workflows/pipeline.yml`).
 3. **Context hygiene:** Never instruct subagents to re-read `AGENTS.md`; pass the
    `gather-ticket.mjs <N>` output instead of asking them to read entire spec files.
 

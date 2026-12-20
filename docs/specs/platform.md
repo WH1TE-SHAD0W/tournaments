@@ -121,7 +121,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push workflow `.github/workflows/image.yml` (item 1, #139); continuous delivery to staging: `.github/workflows/deploy-staging.yml`, `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml` (item 3, staging only, #1201); remaining items wait for their issues
+- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; remaining items wait for their issues
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
@@ -168,11 +168,11 @@ The conventions every module follows, and what it takes to run the app reliably 
   added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
   (self-hosted runner, workflow_run on main) added at the owner's request (#1201). 2026-12-20: item 7 added: one
   CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
-  Default settled by default, 2026-12-20.
+  Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301.
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
-- **Delivered by:** Playwright WebKit setup at phone and TV sizes: `e2e/` (#87); PR CI workflow: `.github/workflows/ci.yml` (#114, #136, #137); final `ci` gate also fails on the WebKit job (#822)
+- **Delivered by:** Playwright WebKit setup at phone and TV sizes: `e2e/` (#87); PR CI: `.github/workflows/pipeline.yml` called by `.github/workflows/pr.yml` (#114, #136, #137, #1301); final `ci` gate also fails on the WebKit job (#822)
 - **Acceptance:**
   1. Every pull request runs lint, type check, unit tests (rules and server, against a Postgres service
      container), the schema-matches-migrations check and the build; a failure blocks the merge.

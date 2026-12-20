@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "FAC-016",
-      "reason": "Proven by factory/guards/selftest.mjs (the .env cases, run in factory.yml) and the 'No tracked .env files check' step in ci.yml; neither is a titled test."
+      "reason": "Proven by factory/guards/selftest.mjs (the .env cases, run in the factory job of pipeline.yml) and the 'No tracked .env files check' step of the checks job in pipeline.yml; neither is a titled test."
     },
     {
       "id": "I18N-007",
