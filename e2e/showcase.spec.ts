@@ -146,5 +146,5 @@ test('DSH-013 AC6: the demo pictures are hidden from screen readers; the text be
     expect(await demo.locator('xpath=ancestor-or-self::*[@aria-hidden="true"]').count()).toBeGreaterThanOrEqual(1);
   }
   // Role queries skip aria-hidden content: the admin demo's list is not in the accessibility tree.
-  await expect(page.getByRole('region', { name: 'Čo Rally robí' }).getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Čo Choppa robí' }).getByRole('listitem')).toHaveCount(0);
 });

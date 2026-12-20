@@ -17,7 +17,7 @@ test('DSH-011 AC1: /navod needs no login and calls no endpoint beyond the app co
   });
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/navod');
-  await expect(page.getByRole('heading', { level: 1, name: 'Ako sa používa Rally' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ako sa používa Choppa' })).toBeVisible();
   await expect(page).toHaveURL(/\/navod$/);
   // No PIN or registration key on the page: neither word appears with a value, and nothing was fetched.
   await expect(page.locator('input')).toHaveCount(0);
@@ -48,7 +48,7 @@ test('DSH-011 AC3: the start page links to /navod', async ({ page }) => {
   await expect(link).toHaveAttribute('href', '/navod');
   await link.click();
   await expect(page).toHaveURL(/\/navod$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Ako sa používa Rally' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ako sa používa Choppa' })).toBeVisible();
 });
 
 test('DSH-011 AC4: the links at the top jump to each walkthrough on the same page', async ({ page }) => {
