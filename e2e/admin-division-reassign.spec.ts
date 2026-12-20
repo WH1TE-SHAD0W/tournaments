@@ -80,18 +80,20 @@ test.describe('DIV-001 item 6: players follow a released timeline edge', () => {
     await seed(page, web);
     await page.goto(`${web}${DIVISIONS}`);
     await expect(page.getByRole('region', { name: 'Časová os veku' })).toBeVisible();
-    // DIV-001 AC7: the cards count by age range, so the 40-year-old moved by hand counts in the older division.
-    await expect(count(page, 'Mladší muži')).toHaveText('2');
-    await expect(count(page, 'Starší muži')).toHaveText('2');
+    // DIV-001 AC7 (since #1317): the cards count what a start takes, so the 40-year-old moved by hand counts where he is
+    // stored, in the younger division.
+    await expect(count(page, 'Mladší muži')).toHaveText('3');
+    await expect(count(page, 'Starší muži')).toHaveText('1');
     await expect(count(page, 'Muži 18–35')).toHaveText('4');
 
     // The seam between 27 and 28: the younger division becomes 18–27, the older 28–65.
     await dragSeamTo(page, 28);
 
-    // DIV-001 AC6, AC7: the 30-year-old moves to the older division, which counts 30, 40 and 50 (3 of 8 active: 38 %).
-    await expect(count(page, 'Starší muži')).toHaveText('3');
-    await expect(page.getByRole('region', { name: 'Starší muži', exact: true })).toContainText('38 %');
-    await expect(count(page, 'Mladší muži')).toHaveText('1');
+    // DIV-001 AC6, AC7: the 30-year-old moves to the older division, which counts 30 and 50 (2 of 8 active: 25 %); the
+    // younger keeps the 25-year-old and the 40-year-old moved by hand.
+    await expect(count(page, 'Starší muži')).toHaveText('2');
+    await expect(page.getByRole('region', { name: 'Starší muži', exact: true })).toContainText('25 %');
+    await expect(count(page, 'Mladší muži')).toHaveText('2');
     // DIV-001 AC6, DIV-002 AC3: stored, the 30-year-old moved and the 40-year-old moved by hand stays with the 25-year-old.
     await expect.poll(async () => (await placement(page, web))['Tomáš Kováč']).toBe(OLD);
     const stored = await placement(page, web);

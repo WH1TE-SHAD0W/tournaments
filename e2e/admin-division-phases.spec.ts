@@ -37,7 +37,7 @@ async function seed(page: Page, web: string) {
   for (const [name, age, sex] of players) await send(api, web, '/api/admin/players', { name, age, sex, ...(age < 16 ? { parentConsent: true } : {}) });
 }
 
-const tile = (page: Page, label: string) => page.getByTestId('phase-stats').locator('.admin-stat-card', { hasText: label }).locator('strong');
+const tile = (page: Page, label: string) => page.getByTestId('phase-stats').locator('.admin-stat-card').filter({ has: page.locator('header > span').getByText(label, { exact: true }) }).locator('strong');
 
 test.describe('DIV-012 and DIV-001 item 11: phases, the stats block and the narrow-block split bar', () => {
   test.describe.configure({ mode: 'serial' });

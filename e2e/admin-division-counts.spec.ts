@@ -78,7 +78,7 @@ test.describe('DIV-001 items 7 to 10: the divisions screen counts by age range, 
     // The share uses the same count: Deti holds 3 of the 11 active players (27 %).
     await expect(card(page, 'Deti')).toContainText('27 %');
     // DIV-012 AC2 (#1317): the stats block counts by the same rule: seven fit a pool division, the started four play.
-    const tile = (label: string) => page.getByTestId('phase-stats').locator('.admin-stat-card', { hasText: label }).locator('strong');
+    const tile = (label: string) => page.getByTestId('phase-stats').locator('.admin-stat-card').filter({ has: page.locator('header > span').getByText(label, { exact: true }) }).locator('strong');
     await expect(tile('Registrovaní')).toHaveText('11');
     await expect(tile('Priradení')).toHaveText('7');
     await expect(tile('Hrajú')).toHaveText('4');
