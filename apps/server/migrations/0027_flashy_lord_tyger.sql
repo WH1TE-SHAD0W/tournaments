@@ -1,0 +1,1 @@
+ALTER TABLE "players" ADD COLUMN "club_player" boolean DEFAULT false NOT NULL;

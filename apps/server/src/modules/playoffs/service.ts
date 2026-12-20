@@ -90,7 +90,7 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
     .from(groups)
     .where(eq(groups.divisionId, divisionId));
   const members = await db
-    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status })
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status, clubPlayer: players.clubPlayer })
     .from(groupMemberships)
     .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
     .innerJoin(players, eq(groupMemberships.playerId, players.id))
@@ -619,7 +619,8 @@ async function placingsView(db: Db, division: { id: string; stage: string }): Pr
  * BRK-006 item 4 (#1321): the placings of a division without a bracket, from its one group's standings: the same
  * ranked table as the public Groups tab (RUL-007, RUL-008), places 1 to 4 for the eligible players (`groupPlacings`).
  * Null when the division goes on to a bracket. While a group match is undecided the outcome is
- * `group_stage_incomplete`. Withdrawn players take no place; club players (ADM-018) join them with #1323's build.
+ * `group_stage_incomplete`. Withdrawn players and club players (ADM-018, BRK-006 item 3) take no place; the next
+ * eligible player moves up.
  */
 async function groupPlacingsOf(db: Db, divisionId: string): Promise<PlacingsOutcome | null> {
   const { input, tournamentId } = await load(db, divisionId);
@@ -629,8 +630,8 @@ async function groupPlacingsOf(db: Db, divisionId: string): Promise<PlacingsOutc
   const { getPublicStandings } = await import('../public/service.js');
   const table = await getPublicStandings(db, { divisionId }, tournamentId);
   const rows = (table?.divisions.find((d) => d.id === divisionId)?.groups ?? []).flatMap((g) => g.standings);
-  const withdrawn = new Set(input.members.filter((m) => m.status === 'withdrawn').map((m) => m.playerId));
-  const placings = groupPlacings(rows.map((r) => ({ playerId: r.playerId, position: r.position, eligible: !withdrawn.has(r.playerId) })));
+  const ineligible = new Set(input.members.filter((m) => m.status === 'withdrawn' || m.clubPlayer === true).map((m) => m.playerId));
+  const placings = groupPlacings(rows.map((r) => ({ playerId: r.playerId, position: r.position, eligible: !ineligible.has(r.playerId) })));
   return { ok: true, placings: placings.map((p) => ({ place: p.place, playerId: p.playerId })) };
 }
 

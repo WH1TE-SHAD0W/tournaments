@@ -158,6 +158,17 @@ describe('BRK-006 item 4 (#1321): a division without a bracket completes from it
     });
   });
 
+  it('BRK-006 AC3, ADM-018: a club player in a small division takes no place and the next eligible player moves up', async () => {
+    await withApp(async (ctx) => {
+      const ids = await playedGroup(ctx, ['a1', 'a2', 'a3', 'a4']);
+      await ctx.db.update(players).set({ clubPlayer: true }).where(eq(players.id, ids[1]!));
+      const view = await ctx.get('d1/placings');
+      expect(view.body.placings.map((x: { place: number; playerId: string }) => [x.place, x.playerId])).toEqual([
+        [1, ids[0]], [2, ids[2]], [3, ids[3]],
+      ]);
+    });
+  });
+
   it('BRK-006 AC4 Default: the stage route alone never completes it without storing its places', async () => {
     await withApp(async (ctx) => {
       await playedGroup(ctx, ['a1', 'a2', 'a3']);

@@ -43,6 +43,8 @@ export interface PlayerMembership {
   /** Admin-only fields for the age timeline's histogram (#1111); never shown per player there, only counted. */
   age: number | null;
   sex: string | null;
+  /** ADM-018: a club player under 18 counts in an adult division, as if aged 18 (DIV-001 item 7). */
+  clubPlayer?: boolean;
 }
 
 /** The players of one division as this screen counts them. */

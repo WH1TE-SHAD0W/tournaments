@@ -218,3 +218,26 @@ describe('countByRange: a division counts the players its age range shows', () =
     expect(counts.get('kids')).toBe(2);
   });
 });
+
+describe('countByRange: a club kid counts in an adult division (ADM-018)', () => {
+  it('DIV-001 AC7: a club player under 18 counts in the narrowest adult range of their sex, never 0–18; a club adult by age', () => {
+    const divisions = [division('kids', 0, 17, 'any'), division('men', 18, 35, 'male'), division('men-mid', 36, 65, 'male'), division('women', 18, 120, 'female')];
+    const players = [
+      { id: 'a', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: true },
+      { id: 'b', age: 15, sex: 'F', divisionId: 'kids', status: 'active', clubPlayer: true },
+      { id: 'c', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: false },
+      { id: 'd', age: 40, sex: 'M', divisionId: null, status: 'active', clubPlayer: true },
+    ];
+    expect(Object.fromEntries(countByRange(divisions, players))).toEqual({ kids: 1, men: 1, 'men-mid': 1, women: 1 });
+  });
+
+  it('DIV-001 AC7: with the default 0–18 next to adult ranges from 19, a club kid counts in 19–35, never in 0–18', () => {
+    const divisions = [division('deti', 0, 18, 'any'), division('men', 19, 35, 'male'), division('women', 19, 120, 'female')];
+    const players = [
+      { id: 'a', age: 12, sex: 'M', divisionId: 'deti', status: 'active', clubPlayer: true },
+      { id: 'b', age: 17, sex: 'F', divisionId: null, status: 'active', clubPlayer: true },
+      { id: 'c', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: false },
+    ];
+    expect(Object.fromEntries(countByRange(divisions, players))).toEqual({ deti: 1, men: 1, women: 1 });
+  });
+});

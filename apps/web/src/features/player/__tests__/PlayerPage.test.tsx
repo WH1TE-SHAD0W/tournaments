@@ -52,7 +52,7 @@ const TOKEN = 'test-token-not-real-page-0001';
 const ME = 'p-jakub';
 
 function standing(position: number, playerId: string, name: string) {
-  return { position, tied: false, playerId, name, played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85 };
+  return { position, tied: false, playerId, name, played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85, ineligible: false };
 }
 
 function match(over: Partial<PlayerPageMatch> & { id: string }): PlayerPageMatch {

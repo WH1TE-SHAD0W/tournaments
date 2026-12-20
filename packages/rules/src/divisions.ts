@@ -17,6 +17,8 @@ export interface PlayerProfile {
   readonly name: string;
   readonly age: number;
   readonly sex: 'male' | 'female';
+  /** ADM-018: a club player; under 18 they are placed only in an adult division (`clubCandidates`). */
+  readonly clubPlayer?: boolean;
 }
 
 export interface DivisionSuggestionResult {
@@ -31,6 +33,23 @@ export interface DivisionSuggestionResult {
 function ageRangeWidth(div: DivisionRule): number {
   if (div.maxAge === undefined) return Number.POSITIVE_INFINITY;
   return div.maxAge - (div.minAge ?? 0);
+}
+
+/** The lowest adult age (ADM-018). */
+export const ADULT_AGE = 18;
+
+/**
+ * ADM-018 item 3, DIV-001 items 6 and 7, DIV-004 item 3: the divisions a club player under 18 may go to. Only adult
+ * divisions of their sex, that is divisions whose whole range is 18 or over, so never a division that covers an age
+ * under 18 (the default `Deti` 0–18 included). Of those, the ones that fit age 18; when none does (an adult range starts
+ * above 18, e.g. after `Deti` 0–18 comes 19–35), the ones with the lowest lower age. The caller picks the narrowest.
+ */
+function clubCandidates(player: PlayerProfile, divisions: readonly DivisionRule[]): DivisionRule[] {
+  const adult = divisions.filter((div) => (!div.sex || div.sex === 'any' || div.sex === player.sex) && (div.minAge ?? 0) >= ADULT_AGE);
+  const at18 = adult.filter((div) => fits({ ...player, age: ADULT_AGE }, div));
+  if (at18.length > 0) return at18;
+  const lowest = Math.min(...adult.map((div) => div.minAge ?? 0));
+  return adult.filter((div) => (div.minAge ?? 0) === lowest);
 }
 
 function fits(player: PlayerProfile, div: DivisionRule): boolean {
@@ -69,7 +88,8 @@ export function suggestSplit(
   for (const player of players) {
     // DIV-002 AC5: a player who fits several divisions (overlapping ranges, DIV-001 AC4) goes to the
     // narrowest age range; on a tie, the division listed first. Age bounds are inclusive.
-    const matching = divisions.filter((div) => fits(player, div));
+    const club = player.clubPlayer === true && player.age < ADULT_AGE;
+    const matching = club ? clubCandidates(player, divisions) : divisions.filter((div) => fits(player, div));
     let matched: DivisionRule | null = null;
     for (const div of matching) {
       if (!matched || ageRangeWidth(div) < ageRangeWidth(matched)) matched = div;

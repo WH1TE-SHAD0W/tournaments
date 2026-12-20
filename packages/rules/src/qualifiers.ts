@@ -28,11 +28,24 @@ export interface RankedGroup {
    * withdrawn players included; only the places go to the others. Must be players of `ranking`.
    */
   readonly withdrawn?: readonly string[];
+  /**
+   * Players of `ranking` who are not eligible to advance (club players, RUL-009 item 4, ADM-018): they keep
+   * their place in the ranking, count for the size of the group and for who is last-placed, and the results
+   * against them stand, exactly like `withdrawn`; they take no qualifying place and are left out of every tie
+   * for a place, so the next eligible player takes the spot. A group with fewer eligible players than its
+   * spots leaves the rest empty. Must be players of `ranking`.
+   */
+  readonly ineligible?: readonly string[];
 }
 
-/** The players of a group who can take a place, best first: the ranking without the withdrawn players. */
-export function eligibleRanking(group: Pick<RankedGroup, 'ranking' | 'withdrawn'>): readonly string[] {
-  const out = new Set(group.withdrawn ?? []);
+/** The players of `group` who can take no place: the withdrawn and the ineligible ones. */
+export function notEligible(group: Pick<RankedGroup, 'withdrawn' | 'ineligible'>): ReadonlySet<string> {
+  return new Set([...(group.withdrawn ?? []), ...(group.ineligible ?? [])]);
+}
+
+/** The players of a group who can take a place, best first: the ranking without the withdrawn and ineligible players. */
+export function eligibleRanking(group: Pick<RankedGroup, 'ranking' | 'withdrawn' | 'ineligible'>): readonly string[] {
+  const out = notEligible(group);
   return out.size === 0 ? group.ranking : group.ranking.filter((id) => !out.has(id));
 }
 
@@ -232,7 +245,8 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * `ties_to_settle` the qualifiers are not final: settle `groupTies` first, run again, then settle `lastSpotTie`. A tie that is not consecutive in the ranking, or names a player outside the group, is
  * `invalid_group`. A match with a player outside the group's ranking is `invalid_group`.
  * A player in `withdrawn` takes no place and the next one moves up, but counts for the size of his group and for
- * who is last-placed, and the results against him stand (see `RankedGroup.withdrawn`). The result does not depend on the order
+ * who is last-placed, and the results against him stand (see `RankedGroup.withdrawn`). A player in `ineligible` (a club
+ * player, RUL-009 item 4) is treated the same way. The result does not depend on the order
  * of `groups` or of their matches.
  */
 export function qualifiers(
@@ -252,7 +266,7 @@ export function qualifiers(
       return tie.length < 2 || at[0] < 0 || at.some((v, i) => i > 0 && v !== at[i - 1] + 1);
     }),
   );
-  const outside = badTie || groups.some((g) => (g.withdrawn ?? []).some((id) => !g.ranking.includes(id)) || g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
+  const outside = badTie || groups.some((g) => [...(g.withdrawn ?? []), ...(g.ineligible ?? [])].some((id) => !g.ranking.includes(id)) || g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
   if (ids.size !== groups.length || new Set(players).size !== players.length || outside) {
     return { ok: false, error: 'invalid_group' };
   }
@@ -304,9 +318,10 @@ export function qualifiers(
   const groupTies: GroupTie[] = [];
   for (const g of ordered) {
     const elig = eligible.get(g.groupId) as readonly string[];
-    const withdrawn = new Set(g.withdrawn ?? []);
+    const withdrawn = notEligible(g);
     for (const fullTie of g.unresolvedTies) {
-      // Withdrawn players take no place: a tie is what is left of it among the others (BRK-002 Default).
+      // Withdrawn and ineligible players take no place: a tie is what is left of it among the others
+      // (BRK-002 Default, RUL-009 item 4).
       const tie = fullTie.filter((id) => !withdrawn.has(id));
       if (tie.length < 2) continue;
       const at = tie.map((id) => elig.indexOf(id) + 1).sort((x, y) => x - y);
