@@ -49,9 +49,14 @@ export interface TimelineBlock {
 /**
  * One block per division, clipped to the visible axis. A division that starts above the axis is not drawn.
  * Blocks are ordered by lower age, then `all` before `M` before `F` (the design's order), so the tab order follows the axis.
+ * `orderBy` gives the ranges the order is read from (by default the drawn ones): while an edge is dragged the screen
+ * passes the saved ranges, so the blocks keep their order in the page and the dragged handle keeps its pointer
+ * capture (#1304). A division missing from `orderBy` is ordered by its own range.
  */
-export function placeBlocks(divisions: readonly AdminDivision[], maxAge: number): TimelineBlock[] {
+export function placeBlocks(divisions: readonly AdminDivision[], maxAge: number, orderBy: readonly AdminDivision[] = divisions): TimelineBlock[] {
   const laneOrder: Record<Lane, number> = { all: 0, M: 1, F: 2 };
+  const orderMin = new Map(orderBy.map((division) => [division.id, division.minAge]));
+  const minOf = (division: AdminDivision) => orderMin.get(division.id) ?? division.minAge;
   return divisions
     .filter((division) => division.minAge <= maxAge && division.maxAge >= 0)
     .map((division) => {
@@ -66,7 +71,7 @@ export function placeBlocks(divisions: readonly AdminDivision[], maxAge: number)
         locked: division.stage !== 'pool',
       };
     })
-    .sort((a, b) => a.division.minAge - b.division.minAge || laneOrder[a.lane] - laneOrder[b.lane]);
+    .sort((a, b) => minOf(a.division) - minOf(b.division) || laneOrder[a.lane] - laneOrder[b.lane]);
 }
 
 export interface AgeBin {

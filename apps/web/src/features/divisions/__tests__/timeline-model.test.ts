@@ -48,6 +48,23 @@ describe('age timeline model (#1111)', () => {
     expect(deti.reachesEnd).toBe(false);
   });
 
+  it('DIV-001 AC4: while an edge is dragged the blocks keep the order of the saved ranges, drawn at the previewed ones (#1304)', () => {
+    const saved = [division('chlapci', 0, 17, 'male'), division('dievcata', 0, 17, 'female'), division('dospeli', 18, 120, 'any')];
+    // The men's lower age dragged from 0 to 3 passes the women's 0: by its own ranges the order would flip.
+    const preview = [division('chlapci', 3, 17, 'male'), saved[1]!, saved[2]!];
+    expect(placeBlocks(preview, 100).map((block) => block.division.id)).toEqual(['dievcata', 'chlapci', 'dospeli']);
+    const blocks = placeBlocks(preview, 100, saved);
+    expect(blocks.map((block) => block.division.id)).toEqual(['chlapci', 'dievcata', 'dospeli']);
+    expect(blocks[0]!.leftPct).toBeCloseTo(agePercent(3, 100));
+    // A division the saved ranges do not hold is ordered by its own range.
+    expect(placeBlocks([division('nova', 50, 60, 'any'), ...saved], 100, saved).map((block) => block.division.id)).toEqual([
+      'chlapci',
+      'dievcata',
+      'dospeli',
+      'nova',
+    ]);
+  });
+
   it('DIV-001 AC4: a division that starts above the axis is not drawn', () => {
     expect(placeBlocks([division('a', 70, 90, 'any')], 60)).toEqual([]);
   });

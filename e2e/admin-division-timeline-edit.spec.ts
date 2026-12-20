@@ -300,3 +300,38 @@ test('DIV-001 AC4: in free mode the card\'s age input changes only its own divis
   expect(changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/deti', body: { maxAge: 19 } }]);
   await expect(page.getByTestId('age-timeline-overlap')).toHaveCount(2);
 });
+
+// #1304: dragging the left edge of the men's half of a sex split past the women's lower age re-sorted the blocks
+// mid-drag, the dragged block moved in the page and lost its pointer capture, and the release never ended the drag.
+test('DIV-001 AC4: a drag that passes the other half of a sex split ends on release and saves once', async ({ page }) => {
+  const data = state([
+    { id: 'deti-m', name: 'Chlapci', minAge: 0, maxAge: 17, sexRule: 'male', stage: 'pool' },
+    { id: 'deti-z', name: 'Dievčatá', minAge: 0, maxAge: 17, sexRule: 'female', stage: 'pool' },
+    { id: 'm18', name: 'Muži 18+', minAge: 18, maxAge: 120, sexRule: 'male', stage: 'pool' },
+    { id: 'zeny', name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female', stage: 'pool' },
+  ]);
+  await open(page, data);
+  const track = page.getByTestId('age-timeline-track');
+  await track.scrollIntoViewIfNeeded();
+  const box = (await track.boundingBox())!;
+  const handle = (await page.getByTestId('age-timeline-edge-deti-m-left').boundingBox())!;
+  const grabY = handle.y + handle.height / 2;
+  await page.mouse.move(handle.x + handle.width / 2, grabY);
+  await page.mouse.down();
+  // The boundary between ages 2 and 3 on the 0–100 axis: Chlapci would start at 3, after Dievčatá's lower age 0.
+  // The pointer drifts down below the track, as a hand does: a captured drag goes on wherever the pointer is, and no
+  // other edge handle is under it to pick the drag up by chance.
+  const offY = box.y + box.height + 20;
+  await page.mouse.move(box.x + (3 / 101) * box.width, offY, { steps: 5 });
+  await expect(page.getByTestId('age-timeline-readout')).toHaveText('Vek: 3');
+  await page.mouse.up();
+  // The drag has ended: no readout, the block is no longer active, and the one change is saved.
+  await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
+  await expect(page.getByTestId('age-timeline-block-deti-m')).not.toHaveClass(/age-timeline-block-active/);
+  await expect.poll(() => changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/deti-m', body: { minAge: 3 } }]);
+  await expect(page.getByTestId('age-timeline-edge-deti-m-left')).toHaveAttribute('aria-valuenow', '3');
+  // Later moves no longer reach the edge: nothing else is sent.
+  await page.mouse.move(box.x + (8 / 101) * box.width, offY, { steps: 3 });
+  await expect(page.getByTestId('age-timeline-edge-deti-m-left')).toHaveAttribute('aria-valuenow', '3');
+  expect(data.sent).toHaveLength(1);
+});
