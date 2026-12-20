@@ -225,7 +225,7 @@ export function DivisionsScreen() {
   // Edits made on the age timeline (#1112): the requests of one edit are sent in order. A refusal or a lost answer part
   // way through reloads the list, so the screen shows what the server kept.
   const timelineMutation = useMutation({
-    mutationFn: async (input: { steps: EditStep[]; done: string; returnFocus?: string }) => {
+    mutationFn: async (input: { steps: EditStep[]; done: string; returnFocus?: string; ranges?: RangeChange[] }) => {
       for (const [index, step] of input.steps.entries()) {
         try {
           await adminRequest(queryClient, () => sendStep(step));
@@ -255,9 +255,8 @@ export function DivisionsScreen() {
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
   // #1114: linked (default) or free boundaries, shared by the timeline and the cards' age inputs; view state only.
   const [boundaryMode, setBoundaryMode] = useState<BoundaryMode>('linked');
-  // The live ranges of a dragged edge, and the ranges of a range save on its way (see `shownDivisions`).
+  // The live ranges of a dragged edge (see `shownDivisions`); the ranges of a save on its way are its mutation's input.
   const [dragPreview, setDragPreview] = useState<RangeChange[] | null>(null);
-  const [savingRanges, setSavingRanges] = useState<RangeChange[] | null>(null);
   // #1115: an empty division waiting for the delete confirmation.
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const deleteMutation = useMutation({
@@ -307,8 +306,10 @@ export function DivisionsScreen() {
   const countKnown = (id: string) => membersLoaded && !settlingNow(id);
   // The ranges as the admin sees them: a dragged edge's preview, or the ranges being saved until the save answers, so
   // the numbers and the cards follow the edge live and do not jump back while the save runs.
-  const shownChanges = dragPreview ?? (timelineMutation.isPending ? savingRanges : null);
-  const shownDivisions = useMemo(() => (shownChanges ? applyRanges(divisions, shownChanges) : divisions), [divisions, shownChanges]);
+  // DIV-001 item 8: only the save that carries these ranges keeps them shown, so a later merge or split never shows them.
+  const savingRanges = timelineMutation.isPending ? timelineMutation.variables?.ranges ?? null : null;
+  const savingDivisions = useMemo(() => (savingRanges ? applyRanges(divisions, savingRanges) : divisions), [divisions, savingRanges]);
+  const shownDivisions = useMemo(() => (dragPreview ? applyRanges(divisions, dragPreview) : savingDivisions), [divisions, dragPreview, savingDivisions]);
   // The player count of each division follows its age range (the bars under the timeline), not the stored placement.
   const rangeCounts = useMemo(() => countByRange(shownDivisions, membershipQuery.data ?? []), [shownDivisions, membershipQuery.data]);
   const countOf = (id: string) => (countKnown(id) ? rangeCounts.get(id) ?? 0 : undefined);
@@ -329,10 +330,10 @@ export function DivisionsScreen() {
     mixed: t('timeline.names.mixed'),
   };
   const byId = (id: string) => divisions.find((division) => division.id === id);
-  const runEdit = (steps: EditStep[] | null, done: string) => {
+  const runEdit = (steps: EditStep[] | null, done: string, ranges?: RangeChange[]) => {
     if (!steps || steps.length === 0) return;
     setNotice(null);
-    timelineMutation.mutate({ steps, done });
+    timelineMutation.mutate({ steps, done, ranges });
   };
   /** A merge from the timeline is confirmed first: it moves every player and removes a division (no undo). */
   const askMerge = (steps: EditStep[] | null, target: AdminDivision, source: AdminDivision, triggerId?: string) => {
@@ -359,10 +360,7 @@ export function DivisionsScreen() {
           mode: boundaryMode,
           onMode: setBoundaryMode,
           onPreview: setDragPreview,
-          onRanges: (changes) => {
-            setSavingRanges(changes);
-            runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.ranges'));
-          },
+          onRanges: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.ranges'), changes),
           onGap: (gap) => {
             const step = planGapDivision(divisions, gap, words, newDivisionId());
             runEdit([step], t('timeline.edit.saved.created', { name: step.kind === 'create' ? step.input.name : '' }));
@@ -585,7 +583,7 @@ export function DivisionsScreen() {
 
       {divisionsLoaded && divisions.length > 0 && (
         <AgeTimeline
-          divisions={divisions}
+          divisions={savingDivisions}
           players={membersLoaded ? membershipQuery.data : undefined}
           countOf={countOf}
           activeTotal={activePlayers}

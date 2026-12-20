@@ -111,10 +111,15 @@ describe('DIV-003 AC1: divisions are listed in Slovak order', () => {
   });
 });
 
-describe('sortDivisionsByAge: the cards follow the age timeline', () => {
-  it('orders by lower age, then any before men before women, then by name', () => {
+describe('DIV-001 AC9: the cards follow the age timeline', () => {
+  it('DIV-001 AC9: orders by lower age, then any before men before women, then by name (Slovak collation)', () => {
     const d = (id: string, name: string, minAge: number, sexRule: AdminDivision['sexRule']): AdminDivision => ({ id, name, minAge, maxAge: minAge + 5, sexRule, stage: 'pool' });
     const sorted = sortDivisionsByAge([d('w', 'Ženy', 0, 'female'), d('k', 'Deti', 10, 'any'), d('m', 'Muži', 0, 'male'), d('s', 'Seniori', 0, 'any')]);
     expect(sorted.map((x) => x.id)).toEqual(['s', 'm', 'w', 'k']);
+  });
+
+  it('DIV-001 AC9: equal age and sex rule fall back to Slovak name order', () => {
+    const d = (id: string, name: string): AdminDivision => ({ id, name, minAge: 18, maxAge: 35, sexRule: 'male', stage: 'pool' });
+    expect(sortDivisionsByAge([d('h', 'Hráči'), d('c2', 'Chlapci'), d('c', 'Čerství')]).map((x) => x.id)).toEqual(['c', 'h', 'c2']);
   });
 });

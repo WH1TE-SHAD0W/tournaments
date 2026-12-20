@@ -6,7 +6,8 @@ import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep
 // the players whose age now fits the neighbour move there and the cards' counts and shares follow. Nothing of our own
 // server is faked (#733): the route sweep's stack runs the real server against a fresh, migrated Postgres database. Its
 // seeded division ("Muži 18–35", any sex 0–120, four players aged 25 to 28) is already locked, so it is the started
-// division whose players fit the new ones but stay. Names are synthetic (docs/05-slovak.md).
+// division whose players fit the new ones but stay. Names are synthetic (docs/05-slovak.md). Since #1296 the cards count
+// a pool division's players by its age range (DIV-001 item 7), so the stored placement is read from the players route.
 
 const expect = baseExpect.configure({ timeout: 15000 });
 const DIVISIONS = '/admin/t/current/divisions';
@@ -14,6 +15,14 @@ const YOUNG = 'e2e-reassign-young';
 const OLD = 'e2e-reassign-old';
 
 const count = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).locator('.admin-division-player-count strong');
+
+/** The stored division of each seeded player, by name (the admin players route). */
+async function placement(page: Page, web: string): Promise<Record<string, string | null>> {
+  const res = await page.context().request.get(`${web}/api/admin/players`, { headers: { origin: web } });
+  expect(res.status()).toBe(200);
+  const body = (await res.json()) as { players: Array<{ name: string; divisionId: string | null }> };
+  return Object.fromEntries(body.players.map((p) => [p.name, p.divisionId]));
+}
 
 async function send(api: APIRequestContext, web: string, path: string, data: unknown) {
   const res = await api.post(`${web}${path}`, { headers: { 'x-request-id': randomUUID(), origin: web }, data });
@@ -71,18 +80,23 @@ test.describe('DIV-001 item 6: players follow a released timeline edge', () => {
     await seed(page, web);
     await page.goto(`${web}${DIVISIONS}`);
     await expect(page.getByRole('region', { name: 'Časová os veku' })).toBeVisible();
-    await expect(count(page, 'Mladší muži')).toHaveText('3');
-    await expect(count(page, 'Starší muži')).toHaveText('1');
+    // DIV-001 AC7: the cards count by age range, so the 40-year-old moved by hand counts in the older division.
+    await expect(count(page, 'Mladší muži')).toHaveText('2');
+    await expect(count(page, 'Starší muži')).toHaveText('2');
     await expect(count(page, 'Muži 18–35')).toHaveText('4');
 
     // The seam between 27 and 28: the younger division becomes 18–27, the older 28–65.
     await dragSeamTo(page, 28);
 
-    // DIV-001 AC6: the 30-year-old moves to the older division (2 of 8 active players: 25 %).
-    await expect(count(page, 'Starší muži')).toHaveText('2');
-    await expect(page.getByRole('region', { name: 'Starší muži', exact: true })).toContainText('25 %');
-    // DIV-002 AC3: the 40-year-old moved by hand stays with the 25-year-old.
-    await expect(count(page, 'Mladší muži')).toHaveText('2');
+    // DIV-001 AC6, AC7: the 30-year-old moves to the older division, which counts 30, 40 and 50 (3 of 8 active: 38 %).
+    await expect(count(page, 'Starší muži')).toHaveText('3');
+    await expect(page.getByRole('region', { name: 'Starší muži', exact: true })).toContainText('38 %');
+    await expect(count(page, 'Mladší muži')).toHaveText('1');
+    // DIV-001 AC6, DIV-002 AC3: stored, the 30-year-old moved and the 40-year-old moved by hand stays with the 25-year-old.
+    await expect.poll(async () => (await placement(page, web))['Tomáš Kováč']).toBe(OLD);
+    const stored = await placement(page, web);
+    expect(stored['Jozef Baláž']).toBe(YOUNG);
+    expect(stored['Marek Horváth']).toBe(YOUNG);
     // DIV-003: the locked division keeps its four players, although the 28-year-old now fits the older division.
     await expect(count(page, 'Muži 18–35')).toHaveText('4');
   });

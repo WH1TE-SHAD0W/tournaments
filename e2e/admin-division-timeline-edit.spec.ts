@@ -274,7 +274,8 @@ test('DIV-001 AC4: in free mode a moved edge changes only its division; the over
   await edge.focus();
   await page.keyboard.press('ArrowRight');
   await expect(edge).toHaveAttribute('aria-valuenow', '36');
-  expect(changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/m18', body: { maxAge: 36 } }]);
+  // DIV-001 item 8: the edge shows its new age while the save is on its way, so wait for the request itself.
+  await expect.poll(() => changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/m18', body: { maxAge: 36 } }]);
 
   // Muži 36–65 still starts at 36: age 36 of men is in two divisions.
   await expect(page.getByTestId('age-timeline-overlap')).toHaveCount(1);
@@ -285,7 +286,7 @@ test('DIV-001 AC4: in free mode a moved edge changes only its division; the over
   await page.getByRole('slider', { name: 'Deti: do veku' }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('slider', { name: 'Deti: do veku' })).toHaveAttribute('aria-valuenow', '16');
-  expect(data.sent.slice(1).map((sent) => sent.path).sort()).toEqual(['/divisions/deti', '/divisions/m18', '/divisions/zeny']);
+  await expect.poll(() => data.sent.slice(1).map((sent) => sent.path).sort()).toEqual(['/divisions/deti', '/divisions/m18', '/divisions/zeny']);
 });
 
 test('DIV-001 AC4: in free mode the card\'s age input changes only its own division', async ({ page }) => {
