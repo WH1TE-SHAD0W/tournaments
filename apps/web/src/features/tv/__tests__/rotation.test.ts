@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TV_STAGE, TV_STANDINGS, TV_TABLES_PER_PAGE, TV_TIMING, tvCycleAt, tvFitScale, tvGroupHeight, tvSlideAt, tvStandingsPages, tvTablePages } from '../rotation';
+import { TV_STAGE, TV_STANDINGS, TV_TABLES_PER_PAGE, TV_TIMING, tvCycleAt, tvDivisionStandingsPages, tvFitScale, tvGroupHeight, tvSlideAt, tvStandingsPages, tvTablePages } from '../rotation';
 
 const s = 1_000;
 
@@ -117,10 +117,40 @@ describe('DSH-007 AC4 (#1310): the group standings split into pages of whole gro
     expect(tvGroupHeight(4)).toBe(TV_STANDINGS.cardBase + 4 * TV_STANDINGS.row);
   });
 
-  it('DSH-007 AC4: one standings page per rotation round, cycling through the pages', () => {
-    const opts = { standings: true, bracket: true };
-    const cycle = TV_TIMING.tablesMs + TV_TIMING.standingsMs + TV_TIMING.bracketMs;
-    const pageAt = (ms: number, pages: number) => tvCycleAt(ms, opts) % pages;
-    expect([0, 1, 2, 3].map((round) => pageAt(round * cycle + 125 * s, 3))).toEqual([0, 1, 2, 0]);
+  it('DSH-007 AC4 (#1318): every standings page shows in the same round, 20 s each, before the bracket', () => {
+    const opts = { standings: 3, bracket: true };
+    const cycle = TV_TIMING.tablesMs + 3 * TV_TIMING.standingsMs + TV_TIMING.bracketMs;
+    expect(tvSlideAt(119 * s, opts)).toEqual({ view: 'tables', page: 0 });
+    expect(tvSlideAt(120 * s, opts)).toEqual({ view: 'standings', page: 0 });
+    expect(tvSlideAt(139 * s, opts)).toEqual({ view: 'standings', page: 0 });
+    expect(tvSlideAt(140 * s, opts)).toEqual({ view: 'standings', page: 1 });
+    expect(tvSlideAt(160 * s, opts)).toEqual({ view: 'standings', page: 2 });
+    expect(tvSlideAt(179 * s, opts)).toEqual({ view: 'standings', page: 2 });
+    expect(tvSlideAt(180 * s, opts)).toEqual({ view: 'bracket', page: 0 });
+    expect(tvSlideAt(199 * s, opts).view).toBe('bracket');
+    expect(tvSlideAt(cycle, opts)).toEqual({ view: 'tables', page: 0 });
+    // The next round shows every page again, from the first.
+    expect([0, 1, 2].map((p) => tvSlideAt(cycle + 120 * s + p * 20 * s, opts).page)).toEqual([0, 1, 2]);
+  });
+
+  it('DSH-007 AC4 (#1318): the round lasts 2 min + 20 s per standings page + the bracket slot', () => {
+    expect(tvCycleAt(2 * 60 * s + 5 * 20 * s - 1, { standings: 5, bracket: false })).toBe(0);
+    expect(tvCycleAt(2 * 60 * s + 5 * 20 * s, { standings: 5, bracket: false })).toBe(1);
+    expect(tvCycleAt(2 * 60 * s + 2 * 20 * s + 20 * s, { standings: 2, bracket: true })).toBe(1);
+    // One page and `true` are the same rotation; no pages and `false` skip the standings.
+    expect(tvSlideAt(130 * s, { standings: 1, bracket: true })).toEqual(tvSlideAt(130 * s, { standings: true, bracket: true }));
+    expect(tvSlideAt(125 * s, { standings: 0, bracket: true }).view).toBe('bracket');
+  });
+
+  it('DSH-007 AC4 (#1318): a standings page holds one division’s groups only, divisions in the given order', () => {
+    const divisions = [
+      { id: 'd-deti', groups: groups([4, 4, 4, 4, 4, 4, 4, 4]) },
+      { id: 'd-prazdna', groups: [] },
+      { id: 'd-zeny', groups: groups([4]) },
+    ];
+    const pages = tvDivisionStandingsPages(divisions, (d) => d.groups, players, { width: 1720, height: 640 });
+    expect(pages.map((p) => p.division.id)).toEqual(['d-deti', 'd-deti', 'd-zeny']);
+    expect(ids(pages.map((p) => p.groups))).toEqual([['g1', 'g2', 'g3', 'g4', 'g5', 'g6'], ['g7', 'g8'], ['g1']]);
+    expect(tvDivisionStandingsPages([], (d: { groups: never[] }) => d.groups, players)).toEqual([]);
   });
 });

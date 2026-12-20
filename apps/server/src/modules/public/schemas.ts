@@ -93,6 +93,12 @@ export const publicStandingsSchema = z.strictObject({
     name: z.string(),
     stage: divisionStageSchema,
     /**
+     * DSH-007 item 4 (#1318): the division's place, from 0, in the order of the divisions screen (DIV-001 item 9: lower
+     * age, then any sex before men before women, then name), so the TV can page the standings in that order. A rank
+     * only: no age range or sex rule is returned.
+     */
+    order: z.number().int(),
+    /**
      * DSH-004 AC2, BRK-002 item 2: the division's qualifier rule and who goes through (`qualified`) or waits on a
      * tie for the last spot (`tied`), as player ids of its groups' standings. Public facts only: no seeds, draws or deciders.
      */
