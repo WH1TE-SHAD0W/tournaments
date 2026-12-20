@@ -13,6 +13,8 @@ import {
   type BracketQualifier,
   type OpenTie,
   type PlayerComparison,
+  groupPlacings,
+  skipsBracket,
 } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -40,12 +42,24 @@ import { resetAfterWinnerChange } from './reset.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { drawStraightBracket, straightDivision, straightPreview, swapStraightBracket, type StraightDrawResult, type StraightSwapInput, type StraightSwapResult } from './straight.js';
-import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, type PlacingsOutcome } from './placings.js';
+import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, writePlacings, type PlacingsOutcome } from './placings.js';
 // BRK-001 item 2: forcing the group stage complete (list, walkover, cancel); the logic lives in forceGroupStage.ts.
 export { forceCancel, forceWalkover, listUnplayedGroupMatches, type CancelResult, type UnplayedMatch, type UnplayedMatchesView } from './forceGroupStage.js';
 import type { CompleteDivisionInput, ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
 
 const DEFAULT_ACTOR = 'admin@tournaments.sk';
+
+/** BRK-001 item 4 (#1321): the bracket preview's blocker and the confirmation's refusal for a division without a bracket. */
+export const SMALL_DIVISION = 'small_division' as const;
+
+/**
+ * DIV-005 item 4, BRK-001 item 4 (#1321): the division's groups hold fewer than 6 players who are not withdrawn, so it
+ * has no bracket and completes from its group standings. Counted when asked, so a division that shrank after its start
+ * also skips the bracket. Pure, on the division's one read (`load`).
+ */
+function skipsBracketOf(input: Pick<ComputeInput, 'groups' | 'members'>): boolean {
+  return skipsBracket(input.groups.length, input.members.filter((m) => m.status !== 'withdrawn').length);
+}
 
 /**
  * The playoff has begun: the stage says so, or a playoff match exists. With `anyDecider` (the rule) a
@@ -344,7 +358,7 @@ export interface PreviewQualifier {
  * Why the bracket cannot be confirmed now: the qualifiers are not final (`not_settled`, see `status`), the bracket is
  * already confirmed (`confirmed`), or fewer than two players qualify (`too_few_qualifiers`).
  */
-export type BracketBlocker = 'not_settled' | 'confirmed' | 'not_drawn' | typeof GROUP_STAGE_INCOMPLETE | BracketPreviewRefusal;
+export type BracketBlocker = 'not_settled' | 'confirmed' | 'not_drawn' | typeof GROUP_STAGE_INCOMPLETE | typeof SMALL_DIVISION | BracketPreviewRefusal;
 
 /**
  * BRK-004 item 1: what the admin's preview shows. `brackets` holds the bracket in both modes and `players` the match
@@ -412,14 +426,19 @@ export async function getBracketPreview(db: Db, divisionId: string): Promise<Bra
   if (straight) return straightPreview(db, straight);
   const { input, bracketMode } = await load(db, divisionId);
   const view = computeQualifiers(input).view;
+  const closed = (blocker: BracketBlocker): BracketPreviewView => ({
+    divisionId: view.divisionId, status: view.status, canConfirm: false, blocker, defaultMode: bracketMode,
+    version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null, straight: null,
+  });
+  // BRK-001 item 4 (#1321): fewer than 6 players in the groups: no bracket at all; the division completes from its
+  // group standings (BRK-006 item 4).
+  // A completed small division still has no bracket (it never entered `playoffs`), so it keeps the same answer.
+  if (skipsBracketOf(input) && input.division.stage !== 'playoffs' && (input.division.stage !== 'completed' || (await loadDivisionBracket(db, divisionId)).length === 0)) {
+    return closed(SMALL_DIVISION);
+  }
   // BRK-001 item 1: the bracket opens only once every group match is finished. The answer stays a 200 so that the
   // admin screen keeps showing the qualifiers so far; it carries the code as its blocker and nothing to confirm.
-  if (!groupStageOf(input).bracketOpen) {
-    return {
-      divisionId: view.divisionId, status: view.status, canConfirm: false, blocker: GROUP_STAGE_INCOMPLETE, defaultMode: bracketMode,
-      version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null, straight: null,
-    };
-  }
+  if (!groupStageOf(input).bracketOpen) return closed(GROUP_STAGE_INCOMPLETE);
   return previewOf(view, input.division.stage, bracketMode);
 }
 
@@ -465,6 +484,8 @@ export async function confirmBracket(
     const { input: state, tournamentId, bracketMode } = await load(t, divisionId);
     const stageBefore = state.division.stage;
     if (await playoffBegun(t, { id: divisionId, stage: stageBefore }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+    // BRK-001 item 4 (#1321): a division whose groups hold fewer than 6 players never enters a bracket.
+    if (skipsBracketOf(state)) throw new AppError(409, ERROR_CODES.INVALID_STATE, SMALL_DIVISION);
     // DIV-005 item 4 (#893): a straight division confirms its drawn order; it has no group stage to finish.
     const straight = await straightDivision(t, divisionId);
     if (!straight) assertBracketOpen(state); // BRK-001 item 1: never while a group match is unfinished
@@ -585,8 +606,41 @@ async function placingsView(db: Db, division: { id: string; stage: string }): Pr
     const placings = stored.map((p) => ({ place: p.place!, playerId: p.playerId, name: p.name })).sort((a, b) => a.place - b.place);
     return { view: { ...base, status: 'completed', placings }, outcome: null };
   }
+  if (division.stage === 'group_stage') {
+    const small = await groupPlacingsOf(db, division.id);
+    if (!small) return { view: base, outcome: null };
+    return fixedOrWaiting(db, division, base, small);
+  }
   if (division.stage !== 'playoffs') return { view: base, outcome: null };
-  const outcome = placingsOf(await loadDivisionBracket(db, division.id));
+  return fixedOrWaiting(db, division, base, placingsOf(await loadDivisionBracket(db, division.id)));
+}
+
+/**
+ * BRK-006 item 4 (#1321): the placings of a division without a bracket, from its one group's standings: the same
+ * ranked table as the public Groups tab (RUL-007, RUL-008), places 1 to 4 for the eligible players (`groupPlacings`).
+ * Null when the division goes on to a bracket. While a group match is undecided the outcome is
+ * `group_stage_incomplete`. Withdrawn players and club players (ADM-018, BRK-006 item 3) take no place; the next
+ * eligible player moves up.
+ */
+async function groupPlacingsOf(db: Db, divisionId: string): Promise<PlacingsOutcome | null> {
+  const { input, tournamentId } = await load(db, divisionId);
+  if (!skipsBracketOf(input)) return null;
+  if (!groupStageOf(input).complete) return { ok: false, reason: GROUP_STAGE_INCOMPLETE };
+  // Loaded on use: the public module imports this one (the cut line), so a static import would close a cycle.
+  const { getPublicStandings } = await import('../public/service.js');
+  const table = await getPublicStandings(db, { divisionId }, tournamentId);
+  const rows = (table?.divisions.find((d) => d.id === divisionId)?.groups ?? []).flatMap((g) => g.standings);
+  const ineligible = new Set(input.members.filter((m) => m.status === 'withdrawn' || m.clubPlayer === true).map((m) => m.playerId));
+  const placings = groupPlacings(rows.map((r) => ({ playerId: r.playerId, position: r.position, eligible: !ineligible.has(r.playerId) })));
+  return { ok: true, placings: placings.map((p) => ({ place: p.place, playerId: p.playerId })) };
+}
+
+async function fixedOrWaiting(
+  db: Db,
+  division: { id: string; stage: string },
+  base: FinalPlacingsView,
+  outcome: PlacingsOutcome,
+): Promise<{ view: FinalPlacingsView; outcome: PlacingsOutcome }> {
   if (!outcome.ok) return { view: { ...base, status: 'waiting', reason: outcome.reason }, outcome };
   const names = await namesOf(db, outcome.placings.map((p) => p.playerId));
   return {
@@ -614,7 +668,9 @@ export async function getFinalPlacings(db: Db, divisionId: string): Promise<Fina
  * it as `division.update_stage`), audits `playoffs.complete` with ids only and sends the `stage` refresh in the same
  * transaction. From then on the places stay as stored (the bracket refresh only reads divisions in their playoffs).
  *
- * Refused (409) before the playoffs or once complete (`stage`), while the final or the third-place match is undecided
+ * A division without a bracket (BRK-006 item 4, #1321) completes the same way from `group_stage`, with the places of its
+ * group standings. Refused (409) before the playoffs (or the complete group stage of such a division) or once complete
+ * (`stage`), while the final or the third-place match is undecided
  * (`final_not_decided`, `third_place_not_decided`, ...), and when `version` is not the one `getFinalPlacings` gave
  * (`STALE_VERSION`: a result was corrected since the admin looked). The division lock comes first, as in
  * `confirmBracket`.
@@ -634,19 +690,22 @@ export async function completeDivision(
       .where(eq(divisions.id, divisionId))
       .limit(1);
     if (!division) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-    if (division.stage !== 'playoffs') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+    // BRK-006 item 4 (#1321): a division without a bracket completes from `group_stage`.
+    const fromGroups = division.stage === 'group_stage' && (await groupPlacingsOf(t, divisionId)) !== null;
+    if (division.stage !== 'playoffs' && !fromGroups) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
     const { view, outcome } = await placingsView(t, division);
     if (!outcome || !outcome.ok) throw new AppError(409, ERROR_CODES.INVALID_STATE, view.reason ?? 'placings');
     if (view.version !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
 
-    await storeDivisionPlacings(tx, divisionId, await loadDivisionBracket(t, divisionId), actor);
+    if (fromGroups) await writePlacings(tx, divisionId, outcome.placings, actor);
+    else await storeDivisionPlacings(tx, divisionId, await loadDivisionBracket(t, divisionId), actor);
     // DIV-004: the stage moves through the divisions service, which audits it (`division.update_stage`).
     await divisionsService.updateDivisionStage(t, divisionId, { stage: 'completed' }, actor);
     await auditService.record(t, {
       who: actor,
       tournamentId: division.tournamentId,
       what: 'playoffs.complete',
-      before: { divisionId, stage: 'playoffs' },
+      before: { divisionId, stage: division.stage },
       after: { divisionId, stage: 'completed', placings: outcome.placings },
     });
     await emitStageChanged(t, { tournamentId: division.tournamentId });
@@ -660,7 +719,27 @@ export async function completeDivision(
  * module never reads the bracket itself.
  */
 export async function placingsFixed(db: Db, divisionId: string): Promise<boolean> {
+  // BRK-006 item 4 (#1321): a division without a bracket is fixed once its group placings are decided and stored
+  // (`completeDivision` stores them first), so the stage route alone never completes it without its places.
+  const [division] = await db.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  if (division?.stage === 'group_stage') {
+    const outcome = await groupPlacingsOf(db, divisionId);
+    if (outcome) {
+      if (!outcome.ok) return false;
+      const stored = await db
+        .select({ playerId: players.id, place: players.finalPlacing })
+        .from(players)
+        .where(and(eq(players.divisionId, divisionId), isNotNull(players.finalPlacing)));
+      const wanted = new Map(outcome.placings.map((p) => [p.playerId, p.place]));
+      return stored.length === wanted.size && stored.every((p) => wanted.get(p.playerId) === p.place);
+    }
+  }
   return placingsOf(await loadDivisionBracket(db, divisionId)).ok;
+}
+
+/** BRK-001 item 4 (#1321): whether the division's groups hold fewer than 6 players, so it never enters a bracket. */
+export async function skipsBracketDivision(db: Db, divisionId: string): Promise<boolean> {
+  return skipsBracketOf((await load(db, divisionId)).input);
 }
 
 export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';

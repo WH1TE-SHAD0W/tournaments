@@ -214,6 +214,37 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
   // DIV-005 item 4 (#893): no group stage; the seed order is drawn here (BRK-004 items 4 to 6).
   if (preview.straight) return <StraightBracketPreview divisionId={divisionId} divisionName={divisionName} preview={preview} />;
   if (view.status === 'no_groups') return <EmptyState title={t('preview.noGroupsTitle')} detail={t('preview.noGroupsDetail')} />;
+  // BRK-001 item 4, BRK-006 item 4 (#1321): under 6 players there is no bracket. Unplayed group matches can be forced
+  // as for any division, and the group standings are the final placings, completed here.
+  if (preview.blocker === 'small_division') {
+    return (
+      <>
+        {notice && (
+          <div className={`bracket-notice bracket-notice-${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>
+            <strong>{notice.text}</strong>
+          </div>
+        )}
+        <div className="bracket-notice bracket-notice-warn" role="status" data-testid="small-division-notice">
+          <strong>{t('small.title')}</strong>
+          <span>{t('small.detail')}</span>
+        </div>
+        {view.unfinishedMatches > 0 && (
+          <UnplayedMatchesPanel
+            divisionId={divisionId}
+            onForced={(action) => {
+              setNotice({ tone: 'ok', text: action.kind === 'walkover' ? t('unplayed.walkoverDone') : t('unplayed.cancelDone') });
+              refresh();
+            }}
+            onFailed={(text) => {
+              setNotice({ tone: 'error', text });
+              refresh();
+            }}
+          />
+        )}
+        <FinalPlacingsPanel key={`${divisionId}-${view.unfinishedMatches}`} divisionId={divisionId} divisionName={divisionName} fromGroup />
+      </>
+    );
+  }
 
   const tieOpen = lastSpotTieOpen(view);
   const block = confirmBlock(view, preview);

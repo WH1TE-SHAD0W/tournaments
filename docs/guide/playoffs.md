@@ -52,21 +52,16 @@ the final placings. The public **Play-off** tab draws the same bracket for spect
   complete again.
 - **Náhľad pavúka sa nepodarilo načítať** or **Umiestnenia sa nepodarilo načítať**: press **Skúsiť znova**.
 
-## Straight to the bracket
-A division of 2 to 5 players whose **Malá kategória** choice is **Rovno do pavúka** plays no groups (DIV-005 item 4).
-1. Start it on the divisions screen (**Spustiť kategóriu**). The confirmation says no groups are made; registration stays open.
-2. Press **Otvoriť pavúk** on its card. With no group results the seed order is a random draw: press **Vylosovať
-   nasadenie**. The draw is written to the audit log; **Vylosovať znova** draws a fresh order until you confirm.
-3. Check **Poradie nasadenia** and the bracket. Seed 1 meets the lowest seed; pick **Voľné žreby** or **Predkolo** as for any
-   bracket. With 4 or 5 players there is a third-place match; with 2 or 3 there is none.
-4. **Výmena nasadenia**: pick two seeds and press **Vymeniť nasadenie** to swap their players (to give a player the
-   bye, swap them with the seed that has it). Each swap is audited.
-5. **Potvrdiť pavúk** creates the matches. Swaps still work after it, until a bracket match starts or is finished;
-   then the screen says **Pavúk je zamknutý** and the server refuses a swap (409 `MATCH_LOCKED`). If that match goes
-   back to not started and no other bracket match has started, swaps work again.
-6. A player who joins or leaves after the draw: draw again before confirming.
-7. A division that has grown to 6 or more players since the choice was saved starts into groups as usual; the start
-   clears the choice.
+## A division without a bracket (under 6 players)
+A division whose groups hold fewer than 6 players (withdrawn players do not count) plays one group and no bracket
+(DIV-005 item 4, BRK-001 item 4). Going straight to the bracket is no longer offered.
+1. Open it in **Pavúk**. Instead of the bracket the screen says **Kategória bez pavúka**; a bracket cannot be confirmed
+   for it, and the division never moves to the playoffs.
+2. Unplayed group matches can be forced as for any division (walkover or cancel).
+3. When every group match is done, **Konečné umiestnenia** shows places 1 to 4 from the group's standings (a fifth
+   player gets no place). Players the ranking cannot separate share a place.
+4. **Dokončiť kategóriu** stores the places and completes the division. They feed the results and the diplomas of the
+   top three as usual.
 
 ## Not built yet
 - The screen to force a group stage complete (#428).

@@ -27,7 +27,8 @@ const toRule = (m: Row): MatchRow => ({
 
 export type PlacingsOutcome =
   | { ok: true; placings: { place: FinalPlace; playerId: string }[] }
-  | { ok: false; reason: FinalPlacingsRefusal };
+  /** `group_stage_incomplete`: a division without a bracket (BRK-006 item 4) whose group matches are not all decided. */
+  | { ok: false; reason: FinalPlacingsRefusal | 'group_stage_incomplete' };
 
 /** BRK-006 item 1: the division's placings from its stored bracket rows (`finalPlacings`, packages/rules). */
 export function placingsOf(bracketRows: readonly Row[]): PlacingsOutcome {
@@ -57,9 +58,25 @@ export async function storeDivisionPlacings(
   bracketRows: readonly Row[],
   actor: string,
 ): Promise<PlacingsOutcome> {
-  const t = tx as Db;
   const outcome = placingsOf(bracketRows);
-  const wanted = new Map<string, number>(outcome.ok ? outcome.placings.map((p) => [p.playerId, p.place]) : []);
+  await writePlacings(tx, divisionId, outcome.ok ? outcome.placings : [], actor);
+  return outcome;
+}
+
+/**
+ * Makes the stored `players.final_placing` of one division exactly `placings` (BRK-006 items 1 and 4): the listed
+ * players get their place and any other player of the division that holds one loses it. Writes only what differs, so
+ * a repeat writes nothing; one audit entry `playoffs.final_placings` per call that changed something, ids only. Runs in
+ * the caller's transaction.
+ */
+export async function writePlacings(
+  tx: Db | DbTransaction,
+  divisionId: string,
+  placings: readonly { place: number; playerId: string }[],
+  actor: string,
+): Promise<void> {
+  const t = tx as Db;
+  const wanted = new Map<string, number>(placings.map((p) => [p.playerId, p.place]));
   const ids = [...wanted.keys()];
   const held = await t
     .select({ id: players.id, finalPlacing: players.finalPlacing })
@@ -78,7 +95,7 @@ export async function storeDivisionPlacings(
     before.push({ playerId, place });
     after.push({ playerId, place: target });
   }
-  if (after.length === 0) return outcome;
+  if (after.length === 0) return;
 
   // Clear first, then set: the places of two players can swap without passing through a duplicate.
   const clear = after.filter((c) => current.get(c.playerId) !== null).map((c) => c.playerId);
@@ -93,7 +110,6 @@ export async function storeDivisionPlacings(
     before: { divisionId, placings: before },
     after: { divisionId, placings: after },
   });
-  return outcome;
 }
 
 /** The fingerprint the completion must echo: the division, its stage and the placings. Ids only. */

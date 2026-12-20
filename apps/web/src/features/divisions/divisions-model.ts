@@ -1,5 +1,4 @@
 import { sortSlovak } from '@/lib/sort';
-import { RpcError } from '@/lib/rpc';
 
 /** A division as the admin divisions list answers it (only the fields this screen uses). */
 export interface AdminDivision {
@@ -212,14 +211,6 @@ export function ruleChange(typed: RuleValues, seen: RuleValues): RuleChange {
   if (typed.maxAge !== seen.maxAge) change.maxAge = typed.maxAge;
   if (typed.sexRule !== seen.sexRule) change.sexRule = typed.sexRule;
   return change;
-}
-
-/**
- * DIV-005 item 3: the server refuses a draw or a start of a division whose choice is `straight_to_bracket` (409
- * INVALID_STATE, field smallDivisionChoice) until a bracket can start without groups.
- */
-export function isSmallChoiceRefusal(error: unknown): boolean {
-  return error instanceof RpcError && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'smallDivisionChoice';
 }
 
 /** The id of a division's card: the age timeline's blocks take the admin there (#1111). */

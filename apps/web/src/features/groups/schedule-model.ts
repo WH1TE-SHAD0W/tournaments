@@ -1,4 +1,8 @@
+import { adminKey } from '../admin/admin-api';
 import type { StandingsReply } from './api';
+
+/** The query key of a division's standings and fixtures: the public standings read (DIV-008 AC1, DIV-013 item 4). */
+export const standingsKey = (divisionId: string) => adminKey('groups', divisionId, 'schedule');
 
 /** A locked group with its group-stage fixtures (DIV-008 AC1). Only locked groups have fixtures: before the lock there are none. */
 export type GroupSchedule = StandingsReply['divisions'][number]['groups'][number];
@@ -36,4 +40,16 @@ export function restingNames(members: ReadonlyArray<{ playerId: string; name: st
     fixturesOfRound(fixtures, round).flatMap((fixture) => [fixture.playerA?.id, fixture.playerB?.id]).filter((id): id is string => id !== undefined),
   );
   return members.filter((member) => !playing.has(member.playerId)).map((member) => member.name);
+}
+
+/** One row of a group's standings, as the public standings read answers it (RUL-007, RUL-008; public fields only). */
+export type StandingRow = GroupSchedule['standings'][number];
+
+/**
+ * The standings of each locked group of one division, by group id (DIV-013 item 4): the rows in the server's order and
+ * positions (players the ranking cannot separate share a position, RUL-008 item 5). Nothing is ranked here.
+ */
+export function standingsOf(reply: StandingsReply, divisionId: string): Map<string, StandingRow[]> {
+  const groups = reply.divisions.find((division) => division.id === divisionId)?.groups ?? [];
+  return new Map(groups.map((group) => [group.id, group.standings]));
 }

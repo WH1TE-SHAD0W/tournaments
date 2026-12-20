@@ -18,9 +18,13 @@ export type StageMove =
   | { kind: 'openBracket' }
   | null;
 
-/** DIV-005 item 4 (#893): the division goes straight to its bracket (its saved small-division choice). */
-export function goesStraight(division: Pick<AdminDivision, 'smallDivisionChoice'>): boolean {
-  return division.smallDivisionChoice === 'straight_to_bracket';
+/**
+ * DIV-005 item 4 (#893) is retired by #1321: no division goes straight to its bracket any more; a stored
+ * `straight_to_bracket` choice is ignored, as the server ignores it. Kept so the stage screens' straight paths stay off
+ * until their removal.
+ */
+export function goesStraight(_division: Pick<AdminDivision, 'smallDivisionChoice'>): boolean {
+  return false;
 }
 
 export function nextStageMove(stage: Stage, straight = false): StageMove {
