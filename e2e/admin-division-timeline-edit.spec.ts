@@ -315,6 +315,8 @@ test('DIV-001 AC4: a drag that passes the other half of a sex split ends on rele
   await track.scrollIntoViewIfNeeded();
   const box = (await track.boundingBox())!;
   const handle = (await page.getByTestId('age-timeline-edge-deti-m-left').boundingBox())!;
+  const block = page.getByTestId('age-timeline-block-deti-m');
+  const widthBefore = (await block.boundingBox())!.width;
   const grabY = handle.y + handle.height / 2;
   await page.mouse.move(handle.x + handle.width / 2, grabY);
   await page.mouse.down();
@@ -324,6 +326,10 @@ test('DIV-001 AC4: a drag that passes the other half of a sex split ends on rele
   const offY = box.y + box.height + 20;
   await page.mouse.move(box.x + (3 / 101) * box.width, offY, { steps: 5 });
   await expect(page.getByTestId('age-timeline-readout')).toHaveText('Vek: 3');
+  // Before the release the block already follows the pointer: only its place in the page stays put.
+  await expect(block.getByRole('button', { name: /^Chlapci, 3–17,/ })).toBeVisible();
+  expect((await block.boundingBox())!.width).toBeLessThan(widthBefore - 5);
+  expect(data.sent).toEqual([]);
   await page.mouse.up();
   // The drag has ended: no readout, the block is no longer active, and the one change is saved.
   await expect(page.getByTestId('age-timeline-readout')).toHaveCount(0);
