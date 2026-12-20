@@ -1,15 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { GroupsScreen } from '@/features/groups/GroupsScreen';
-import { divisionSearch } from '@/features/playoffs/division-search';
+import { groupsSearch } from '@/features/groups/division-toggles';
 
-// The admin groups board (DIV-007 AC1): one division at a time, moves and swaps through the server. `?division=`
-// opens that division first (the bracket section's "Otvoriť skupiny", #1118).
+// The admin groups page (DIV-013): the division toggles' state is the URL query `?divisions=<id>,<id>` (DIV-013
+// Default), so a reload or a shared link keeps it; `?division=<id>` from older links (#1118) opens that one division.
 export const Route = createFileRoute('/admin/t/$tournamentId/groups')({
-  validateSearch: divisionSearch,
+  validateSearch: groupsSearch,
   component: GroupsRoute,
 });
 
 function GroupsRoute() {
-  const { division } = Route.useSearch();
-  return <GroupsScreen key={division ?? ''} initialDivision={division} />;
+  const { divisions } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <GroupsScreen
+      selected={divisions ? divisions.split(',') : undefined}
+      onSelectedChange={(ids) => void navigate({ search: { divisions: ids.join(',') }, replace: true })}
+    />
+  );
 }

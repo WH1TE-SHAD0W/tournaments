@@ -187,6 +187,7 @@ export type WaitingKey =
   | 'placings.waiting.third_place_not_decided'
   | 'placings.waiting.no_final'
   | 'placings.waiting.winner_not_in_match'
+  | 'placings.waiting.group_stage_incomplete'
   | 'placings.waiting.other';
 
 export function waitingKey(reason: string | null): WaitingKey {
@@ -195,6 +196,7 @@ export function waitingKey(reason: string | null): WaitingKey {
     case 'third_place_not_decided':
     case 'no_final':
     case 'winner_not_in_match':
+    case 'group_stage_incomplete': // BRK-006 item 4 (#1321): a division without a bracket waits for its last group match
       return `placings.waiting.${reason}`;
     default:
       return 'placings.waiting.other';

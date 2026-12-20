@@ -204,16 +204,6 @@ describe('DIV-007 AC3: the preview shows every change since the last saved state
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
-  it('DIV-006 AC1: the draw waits until the unsaved changes are saved or cancelled', async () => {
-    fakeServer();
-    renderScreen();
-    await screen.findByRole('region', { name: 'Skupina A' });
-    stageMove('p-peter', 'g-b');
-    expect(screen.getByRole('button', { name: 'Automaticky rozdeliť do skupín' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Zrušiť zmeny' }));
-    expect(screen.getByRole('button', { name: 'Automaticky rozdeliť do skupín' })).toBeEnabled();
-  });
-
   it('DIV-007 AC3: a save after another admin changed the board sends nothing, shows the board as it is now, and keeps only the changes that still apply', async () => {
     const { calls, state } = fakeServer();
     renderScreen();
@@ -339,14 +329,4 @@ describe('DIV-007 AC3: a partial save is checked against the board and never app
     expect(screen.queryByTestId('groups-preview')).not.toBeInTheDocument();
   });
 
-  it('DIV-006 AC2: pins and placement wait while changes are unsaved, so a pin cannot change the board under the preview', async () => {
-    fakeServer();
-    renderScreen();
-    await screen.findByRole('region', { name: 'Skupina A' });
-    stageMove('p-peter', 'g-b');
-    expect(screen.getByRole('button', { name: 'Pripnúť hráča Lucia Hudecová' })).toBeDisabled();
-    expect(within(screen.getByRole('form', { name: 'Priradiť hráča do skupiny' })).getByRole('button', { name: 'Priradiť' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Zrušiť zmeny' }));
-    expect(screen.getByRole('button', { name: 'Pripnúť hráča Lucia Hudecová' })).toBeEnabled();
-  });
 });

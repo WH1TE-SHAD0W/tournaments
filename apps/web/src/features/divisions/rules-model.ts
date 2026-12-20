@@ -73,7 +73,9 @@ export function groupPlan(
   smallChoice: AdminDivision['smallDivisionChoice'],
 ): GroupPlan | null {
   if (checkSizing(mode, sizeText, countText) !== null) return null;
-  const oneGroup = smallChoice === 'one_group' && offersSmallChoice(playerCount);
+  // DIV-005 item 3 (#1321): under 6 players the start always makes one group, whatever the stored choice.
+  void smallChoice;
+  const oneGroup = offersSmallChoice(playerCount);
   const sizes = groupSizes(playerCount, oneGroup ? { groupCount: 1 } : mode === 'size' ? { targetSize: Number(sizeText.trim()) } : { groupCount: Number(countText.trim()) });
   const matches = sizes.reduce((sum, size) => sum + groupMatchCount(size), 0);
   return { sizes, matches };
