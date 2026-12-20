@@ -123,6 +123,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      409 `MATCH_LOCKED` and nothing changes. The lock is computed from the match statuses, not
      stored: it lifts by itself when such a match is back to not started (`scheduled` or `called`)
      and no other match of the bracket has started or finished.
+  7. A "Preskočení" row for each group lists its skipped club players (ADM-018, BRK-002 item 3) and
+     the eligible player who moved up in their place (ADM-019 item 4).
 - **Open:** the specs have no action yet that resets a started match to not started; it is a separate
   action to specify before the lifting of the lock in item 6 can be built or tested (owner's note on
   #893, 18 Dec 2026). The refusal in item 6 does not depend on it.
@@ -134,6 +136,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: owner's answer (#893): the drawn order is stored in a new nullable column `divisions.bracket_draw` (jsonb, seed and player ids in seed order, ids only), with its own migration; item 4 changed.
   2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused; a move into an empty (bye) slot is a swap with the seed whose slot it is. (settled by default, 2026-12-18)
   2026-12-18: items 4 to 6 implemented by #1150 (the reset action of item 6 stays **Open:**).
+  2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 7 added (ADM-019 item 4).
 
 ### BRK-005 Winners advance
 - **Status:** accepted
