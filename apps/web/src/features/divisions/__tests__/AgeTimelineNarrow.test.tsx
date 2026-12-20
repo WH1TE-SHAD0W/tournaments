@@ -106,3 +106,22 @@ describe('DIV-001 AC11 (#1317): a narrow block shows its split buttons in a floa
     expect(onSelect).toHaveBeenCalledWith('narrow');
   });
 });
+
+describe('DIV-001 AC11 (#1317): a bar opened by a tap closes on a tap elsewhere', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('sk');
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('DIV-001 AC11: a tap outside the block closes the bar it opened', () => {
+    renderTimeline();
+    const main = screen.getByTestId('age-timeline-block-tiny').querySelector<HTMLElement>('.age-timeline-block-main')!;
+    fireEvent.pointerDown(main, { pointerType: 'touch' });
+    fireEvent.click(main);
+    expect(screen.getByTestId('age-timeline-float-tiny')).toHaveAttribute('data-open', 'true');
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+    expect(screen.getByTestId('age-timeline-float-tiny')).not.toHaveAttribute('data-open');
+  });
+});

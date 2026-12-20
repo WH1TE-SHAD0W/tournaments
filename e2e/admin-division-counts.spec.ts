@@ -58,7 +58,7 @@ test.describe('DIV-001 items 7 to 10: the divisions screen counts by age range, 
     await stack?.stop();
   });
 
-  test('DIV-001 AC7, AC8, AC9, AC10, DIV-002 AC4: range counts, live drag preview, age-ordered cards, equal heights and feet at the bottom', async ({ page }) => {
+  test('DIV-001 AC7, AC8, AC9, AC10, DIV-012 AC2: range counts, live drag preview, age-ordered cards, equal heights and feet at the bottom', async ({ page }) => {
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     await seed(page, web);
@@ -72,13 +72,17 @@ test.describe('DIV-001 items 7 to 10: the divisions screen counts by age range, 
     await expect(count(page, 'Deti')).toHaveText('3');
     await expect(count(page, 'Ženy')).toHaveText('1');
     await expect(count(page, 'Muži 18–35')).toHaveText('4');
-    // DIV-002 AC4 with the same count: the too-small warning shows on 1 and 2, not on 3.
+    // DIV-001 AC7 with the same count: the too-small warning shows on 1 and 2, not on 3.
     await expect(card(page, 'Chlapci').locator('.admin-small-warning')).toBeVisible();
     await expect(card(page, 'Deti').locator('.admin-small-warning')).toHaveCount(0);
     // The share uses the same count: Deti holds 3 of the 11 active players (27 %).
     await expect(card(page, 'Deti')).toContainText('27 %');
-    // DIV-001 AC7: the summary keeps counting the actual placement (only the started division's four).
-    await expect(page.locator('.admin-muted-count')).toContainText('4 hráči');
+    // DIV-012 AC2 (#1317): the stats block counts by the same rule: seven fit a pool division, the started four play.
+    const tile = (label: string) => page.getByTestId('phase-stats').locator('.admin-stat-card', { hasText: label }).locator('strong');
+    await expect(tile('Registrovaní')).toHaveText('11');
+    await expect(tile('Priradení')).toHaveText('7');
+    await expect(tile('Hrajú')).toHaveText('4');
+    await expect(tile('Nepriradení')).toHaveText('0');
 
     // DIV-001 AC9: the cards follow the timeline: lower age, then any sex, men, women, then name.
     const list = page.locator('.admin-division-list > .admin-division-card');

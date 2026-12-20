@@ -73,19 +73,18 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
   });
 }
 
-test('DIV-003 AC1: the admin creates, renames, splits and merges a division, and the list follows', async ({ page }) => {
+test('DIV-003 AC1: the admin creates (on the timeline), renames, splits and merges a division, and the list follows', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
   await page.goto('/admin/t/t1/divisions');
   await expect(page.getByRole('heading', { level: 1, name: 'Vekové kategórie' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'Deti', exact: true })).toBeVisible();
 
-  // Create with an age range and a sex rule.
-  await page.getByPlaceholder('Vytvoriť vekovú kategóriu…').fill('Seniori');
-  await page.getByLabel('Najnižší vek').fill('66');
-  await page.getByLabel('Pohlavie').selectOption('male');
-  await page.getByRole('button', { name: 'Vytvoriť kategóriu' }).click();
-  await expect(page.getByRole('heading', { level: 3, name: 'Seniori', exact: true })).toBeVisible();
+  // DIV-003 AC1 (#1317): there is no create form; a division is created on the timeline, in a gap ("+ Nová kategória").
+  await expect(page.getByPlaceholder('Vytvoriť vekovú kategóriu…')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Vytvoriť kategóriu' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Kliknite pre vytvorenie novej kategórie: Medzera (nepriradení): vek 18–100, Muži', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 3, name: 'Muži 18–100', exact: true })).toBeVisible();
 
   // Rename Deti; the field is focused and Save sends the new name.
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
@@ -102,15 +101,15 @@ test('DIV-003 AC1: the admin creates, renames, splits and merges a division, and
   await juniors.getByRole('button', { name: 'Rozdeliť rovnomerne' }).click();
   await expect(page.getByRole('heading', { level: 3, name: 'Mladší žiaci 2', exact: true })).toBeVisible();
 
-  // Merge Seniori into Mladší žiaci 2 (it has no players, so the source just goes).
-  const seniori = page.getByRole('region', { name: 'Seniori', exact: true });
+  // Merge Muži 18–100 into Mladší žiaci 2 (it has no players, so the source just goes).
+  const seniori = page.getByRole('region', { name: 'Muži 18–100', exact: true });
   await seniori.getByRole('button', { name: 'Zlúčiť', exact: true }).click();
   await seniori.getByRole('combobox', { name: 'Zlúčiť do kategórie' }).selectOption({ label: 'Mladší žiaci 2' });
   await seniori.getByRole('button', { name: 'Zlúčiť hráčov' }).click();
   // The first step names the source, the target and the players; the confirm button arms after a short pause.
-  await expect(seniori.getByText('Zlúčiť Seniori do Mladší žiaci 2: presunie sa 0 hráčov.')).toBeVisible();
+  await expect(seniori.getByText('Zlúčiť Muži 18–100 do Mladší žiaci 2: presunie sa 0 hráčov.')).toBeVisible();
   await seniori.getByRole('button', { name: 'Potvrdiť zlúčenie' }).click();
-  await expect(page.getByRole('heading', { level: 3, name: 'Seniori', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 3, name: 'Muži 18–100', exact: true })).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Kategórie boli zlúčené.' })).toBeVisible();
 });
 

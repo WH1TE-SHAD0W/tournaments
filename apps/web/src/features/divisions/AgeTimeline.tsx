@@ -103,6 +103,15 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   useEffect(() => {
     onPreview?.(previewChanges);
   }, [onPreview, previewChanges]);
+  // A tap or click anywhere outside the open bar's block closes it (DIV-001 item 11).
+  useEffect(() => {
+    if (barFor === null) return;
+    const close = (event: Event) => {
+      if (!(event.target instanceof Element && event.target.closest('[data-bar-open="true"]'))) setBarFor(null);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [barFor]);
   // A drag cut short by unmounting the timeline leaves no preview behind.
   useEffect(() => () => onPreview?.(null), [onPreview]);
   const gapFix = useMemo(() => (edit ? closeGaps(saved) : []), [edit, saved]);
@@ -315,9 +324,6 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
               data-testid="age-timeline-track"
               onPointerMove={onPointerMove}
               onPointerLeave={() => setHover(null)}
-              onPointerDown={(event) => {
-                if (barFor !== null && !(event.target instanceof Element && event.target.closest('[data-bar-open="true"]'))) setBarFor(null);
-              }}
               onKeyDown={onKeyDown}
               onBlur={() => setHover(null)}
               tabIndex={0}

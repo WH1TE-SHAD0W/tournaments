@@ -33,6 +33,12 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
 
     if (req.method() === 'GET' && path === '/api/admin/divisions') return json(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
+    // DIV-004 item 3: the real count of a start (the server's start set; here the division's active players).
+    const sizes = /^\/api\/admin\/divisions\/([^/]+)\/group-sizes$/.exec(path);
+    if (req.method() === 'GET' && sizes) {
+      const playerCount = state.players.filter((p) => p.divisionId === sizes[1] && p.status === 'active').length;
+      return json(200, { playerCount, groupCount: 1, sizes: [playerCount] });
+    }
 
     const move = /^\/api\/admin\/divisions\/([^/]+)\/(start|lock)$/.exec(path);
     if (req.method() === 'POST' && move) {
@@ -41,7 +47,7 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
       if (move[2] === 'start') {
         if (found.stage !== 'pool') return json(409, { code: 'MATCH_LOCKED' });
         found.stage = 'started';
-        return json(200, { division: { ...found, bestOfOverrides: {} }, groups: [], memberships: [], lockedSummary: { groupsLocked: false, registrationClosed: true, startTimeRecorded: true } });
+        return json(200, { division: { ...found, bestOfOverrides: {} }, groups: [], memberships: [], lockedSummary: { groupsLocked: false, registrationClosed: false, startTimeRecorded: true } });
       }
       if (found.stage !== 'started') return json(409, { code: 'MATCH_LOCKED' });
       found.stage = 'group_stage';
@@ -76,7 +82,9 @@ test('DIV-004 AC1-2: a pool division shows its stage, lists what the start locks
 
   await deti.getByRole('button', { name: 'Spustiť kategóriu' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Registrácia do tejto kategórie sa uzavrie.', { exact: false })).toBeVisible();
+  // DIV-004 item 3 (#1317): a start does not close registration, and the confirmation does not say so.
+  await expect(dialog).not.toContainText('uzavrie');
+  await expect(dialog).not.toContainText('Registrácia do tejto kategórie');
   await expect(dialog.getByText('Kategória prejde do ďalšej fázy a späť sa nevráti.', { exact: false })).toBeVisible();
   // The focus starts on the safe default; Cancel closes without a move.
   await expect(dialog.getByRole('button', { name: 'Zrušiť' })).toBeFocused();
