@@ -3,7 +3,9 @@
 A phone-first web app that runs a one-day table tennis tournament: players register by QR code,
 referees score by tapping on their phones, admins run everything, and a live dashboard with a TV
 mode shows every table, the group standings and the playoff bracket. The whole UI is in Slovak.
-The app name and logo are still open (`context.md` §8 item 7).
+The app is named **Choppa**; its logo is a traced SVG (`apps/web/src/assets/brand/choppa-logo.svg`, next to the
+owner's source image), and `pnpm --filter @tournaments/web make:icons` regenerates the favicons and PWA icons from it
+(PLT-012 item 4, #1290).
 
 First event: **29 December 2026**, Slovakia, about 70 players. Code freeze 27 December.
 

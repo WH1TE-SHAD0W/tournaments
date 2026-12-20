@@ -13,6 +13,7 @@ import { adminKey, adminRequest } from '../admin-api';
 import { getSessionUser, isPlatformAdmin, signOut } from '../auth-api';
 import { SectionHelp } from './SectionHelp';
 import { PLATFORM_SECTIONS, TOURNAMENT_SECTIONS, type AdminSectionId, type TournamentSectionId } from './sections';
+import { BrandLogo } from '@/components/BrandLogo';
 
 /** The chosen tournament's id and section, read from the address (ADM-011 item 8). */
 function chosenFrom(pathname: string): { tournamentId: string; section?: TournamentSectionId } | null {
@@ -102,7 +103,7 @@ export function AdminConsole() {
     <main className="admin-app">
       <header className="admin-header">
         <Link to="/" className="brand" aria-label={t('signIn.homeLabel')}>
-          <span className="admin-brand-mark" aria-hidden="true" />
+          <BrandLogo className="admin-brand-mark" />
           <span>{t('signIn.brand')}</span>
         </Link>
         <div className="admin-top-context">

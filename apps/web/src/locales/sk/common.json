@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Rally — Slovenský pohár",
+    "title": "Choppa",
     "description": "Živé skóre, stoly, skupiny a play-off pavúk stolnotenisového turnaja."
   },
   "actions": {
@@ -28,7 +28,7 @@
   },
   "buffet": {
     "brandHome": "Živý turnaj",
-    "brandName": "RALLY",
+    "brandName": "CHOPPA",
     "brandPeriod": ".",
     "back": "Živý turnaj"
   }

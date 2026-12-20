@@ -9,6 +9,7 @@ import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { useSignedIn } from '../tournament-site/use-signed-in';
+import { BrandLogo } from '@/components/BrandLogo';
 
 const TABS = [
   { to: '/t/$tournamentId/tables', key: 'tables' },
@@ -39,7 +40,7 @@ export function PublicShell() {
       <header className="topbar">
         <div className="topbar-inner">
           <Link className="brand" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={t('brand.home')}>
-            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+            <BrandLogo className="brand-mark" />
             <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
           </Link>
           <nav className="main-nav" aria-label={t('nav.label')}>

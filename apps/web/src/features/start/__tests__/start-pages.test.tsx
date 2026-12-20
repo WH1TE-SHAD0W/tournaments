@@ -50,8 +50,8 @@ describe('DSH-008 the start page', () => {
   it('DSH-008 AC1: / is a static Slovak page that explains the app and reads no tournament data', async () => {
     renderAt('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Turnaje v stolnom tenise na jednom mieste' })).toBeTruthy();
-    expect(screen.getByText(/Rally vedie jednodňový turnaj/)).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Čo Rally robí' })).toBeTruthy();
+    expect(screen.getByText(/Choppa vedie jednodňový turnaj/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Čo Choppa robí' })).toBeTruthy();
     expect(listMock).not.toHaveBeenCalled();
     expect(tournamentMock).not.toHaveBeenCalled();
   });

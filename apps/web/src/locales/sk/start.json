@@ -2,12 +2,12 @@
   "home": {
     "eyebrow": "STOLNÝ TENIS · TURNAJE",
     "title": "Turnaje v stolnom tenise na jednom mieste",
-    "lead": "Rally vedie jednodňový turnaj od registrácie po finále: hráči sa prihlásia cez QR kód, rozhodcovia zapisujú skóre na mobile a výsledky, skupiny aj pavúk vidí každý naživo na mobile alebo na televízore v hale.",
+    "lead": "Choppa vedie jednodňový turnaj od registrácie po finále: hráči sa prihlásia cez QR kód, rozhodcovia zapisujú skóre na mobile a výsledky, skupiny aj pavúk vidí každý naživo na mobile alebo na televízore v hale.",
     "tournaments": "Zoznam turnajov",
     "organisers": "Pre organizátorov",
     "guide": "Návod na použitie",
     "showcase": {
-      "label": "Čo Rally robí",
+      "label": "Čo Choppa robí",
       "nav": "Prechádzanie sekcií",
       "previous": "Predchádzajúca sekcia",
       "next": "Ďalšia sekcia",
@@ -90,7 +90,7 @@
   },
   "guide": {
     "eyebrow": "NÁVOD",
-    "title": "Ako sa používa Rally",
+    "title": "Ako sa používa Choppa",
     "lead": "Krok za krokom pre organizátora, hráča aj rozhodcu: od prípravy turnaja po finále.",
     "back": "Späť na úvod",
     "jump": "Prejsť na návod",

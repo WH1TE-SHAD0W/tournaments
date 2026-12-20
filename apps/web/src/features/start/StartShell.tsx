@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../dashboard/theme';
+import { BrandLogo } from '@/components/BrandLogo';
 
 /**
  * The frame of the platform's own pages (`/`, `/turnaje`): the public site's top bar (brand and theme
@@ -19,7 +20,7 @@ export function StartShell({ children, fill = false }: { children: ReactNode; fi
       <header className="topbar">
         <div className="topbar-inner">
           <Link className="brand" to="/" aria-label={t('brand.home')}>
-            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+            <BrandLogo className="brand-mark" />
             <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
           </Link>
           <div className="top-actions">

@@ -15,6 +15,7 @@ import {
   useStoredPersonalLink,
 } from "@/lib/personal-link";
 import type { RegistrationStatus } from "@/lib/registration-handover";
+import { BrandLogo } from "@/components/BrandLogo";
 
 type PlayerInfo = {
   id?: string;
@@ -77,7 +78,7 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
     <main className="player-flow-shell confirmation-shell min-h-screen bg-background text-foreground p-6 flex flex-col justify-between">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-6">
         <Link className="brand flex items-center gap-2 font-bold text-lg min-h-11 -my-2" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={t("backLink")}>
-          <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
+          <BrandLogo className="brand-mark" />
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
         <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>

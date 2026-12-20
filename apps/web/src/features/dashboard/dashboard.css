@@ -10,11 +10,7 @@
 .topbar-inner { min-height: 59px; display: flex; align-items: center; gap: 12px; }
 .brand { min-height: 44px; display: inline-flex; flex-shrink: 0; align-items: center; gap: 10px; color: var(--foreground); text-decoration: none; font-size: 17px; font-weight: 850; letter-spacing: -.06em; }
 .brand-period { color: var(--primary); }
-.brand-mark { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; gap: 2px; transform: skew(-16deg); }
-.brand-mark span { display: block; width: 5px; border-radius: 3px; background: var(--primary); }
-.brand-mark span:nth-child(1) { height: 12px; opacity: .65; }
-.brand-mark span:nth-child(2) { height: 20px; }
-.brand-mark span:nth-child(3) { height: 15px; opacity: .8; }
+.brand-mark { display: block; width: 25px; height: 25px; flex-shrink: 0; } /* the Choppa logo (PLT-012 item 4) at the v0 mark's size */
 .main-nav { display: none; height: 100%; align-items: center; gap: 30px; }
 .main-nav a { min-height: 44px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; color: var(--muted-foreground); text-decoration: none; font-size: 13px; font-weight: 550; }
 .main-nav a.nav-active { border-color: var(--primary); color: var(--foreground); }

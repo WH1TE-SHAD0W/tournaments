@@ -63,9 +63,10 @@ async function iconProblems(src: string, declaredSize: string | undefined, dir =
   return problems;
 }
 
-describe('PLT-012 AC4: web manifest icons are generated from the paddle logo', () => {
+describe('PLT-012 AC4: web manifest icons are generated from the Choppa logo', () => {
   it('PLT-012 AC4: name, description and language match the owner-approved Slovak copy', () => {
-    expect(manifest.name).toBe('Rally — Slovenský pohár');
+    expect(manifest.name).toBe('Choppa');
+    expect(manifest.short_name).toBe('Choppa');
     expect(manifest.name).toBe(common.app.title);
     expect(manifest.description).toBe(common.app.description);
     expect(manifest.lang).toBe('sk');
@@ -96,18 +97,19 @@ describe('PLT-012 AC4: web manifest icons are generated from the paddle logo', (
     }
   });
 
-  it('PLT-012 AC4: the "any" icons keep a transparent background; the maskable one is opaque', async () => {
+  it('PLT-012 AC4: every manifest icon keeps the black tile of the source (opaque, black corners)', async () => {
     for (const icon of manifest.icons) {
-      const meta = await sharp(resolve(publicDir, icon.src.slice(1))).metadata();
-      if (icon.purpose === 'maskable') expect(meta.hasAlpha, icon.src).toBe(false);
-      else expect(meta.hasAlpha, icon.src).toBe(true);
+      const file = resolve(publicDir, icon.src.slice(1));
+      expect((await sharp(file).metadata()).hasAlpha, icon.src).toBe(false);
+      const { data } = await sharp(file).extract({ left: 0, top: 0, width: 4, height: 4 }).raw().toBuffer({ resolveWithObject: true });
+      expect(Math.max(...data), icon.src).toBeLessThan(8);
     }
   });
 });
 
-describe('PLT-012 AC4: the maskable icon keeps the paddle inside the central 80%', () => {
-  it('PLT-012 AC4: the paddle sits within the 10% margin on every side and the background is the theme colour', async () => {
-    const dark = /--background:\s*(#[0-9A-Fa-f]{6})/.exec(globals)![1]!.toLowerCase();
+describe('PLT-012 AC4: the maskable icon keeps the logo inside the central 80%', () => {
+  it('PLT-012 AC4: the logo sits within the 10% margin on every side of the black tile', async () => {
+    const dark = '#000000';
     const { data, info } = await sharp(resolve(publicDir, 'icon-maskable-512x512.png'))
       .removeAlpha()
       .raw()
@@ -145,26 +147,44 @@ describe('PLT-012 AC4: index.html icon links', () => {
     expect(indexHtml).toContain('content="#0B0B10"');
   });
 
-  it('PLT-012 AC4: a 32x32 favicon per colour scheme and a 180x180 apple-touch-icon, each resolving to a PNG', async () => {
+  it('PLT-012 AC4: favicon.ico (16/32/48), favicon.svg and a 180x180 apple-touch-icon are linked and exist', async () => {
     const links = indexIconLinks(indexHtml);
     const tab = links.filter((l) => l.rel === 'icon');
-    expect(tab.map((l) => l.href).sort()).toEqual(['/icon-dark-32x32.png', '/icon-light-32x32.png']);
+    expect(tab.map((l) => l.href).sort()).toEqual(['/favicon.ico', '/favicon.svg']);
     const apple = links.filter((l) => l.rel === 'apple-touch-icon');
     expect(apple.map((l) => l.href)).toEqual(['/apple-touch-icon.png']);
-    for (const link of links) {
-      expect(await iconProblems(link.href, link.rel === 'icon' ? '32x32' : '180x180')).toEqual([]);
+    expect(await iconProblems('/apple-touch-icon.png', '180x180')).toEqual([]);
+    for (const link of tab) expect(existsSync(resolve(publicDir, link.href.slice(1))), link.href).toBe(true);
+  });
+
+  it('PLT-012 AC4: favicon.ico holds 16, 32 and 48 px PNG images', () => {
+    const ico = readFileSync(resolve(publicDir, 'favicon.ico'));
+    expect(ico.readUInt16LE(2)).toBe(1);
+    const count = ico.readUInt16LE(4);
+    const sizes = Array.from({ length: count }, (_, i) => ico.readUInt8(6 + i * 16));
+    expect(sizes).toEqual([16, 32, 48]);
+    for (let i = 0; i < count; i++) {
+      const offset = ico.readUInt32LE(6 + i * 16 + 12);
+      expect(ico.subarray(offset + 1, offset + 4).toString('latin1')).toBe('PNG');
     }
   });
 
+  it('PLT-012 AC4: favicon.svg is the logo SVG on a black tile', () => {
+    const favicon = readFileSync(resolve(publicDir, 'favicon.svg'), 'utf8');
+    const logo = readFileSync(resolve(webRoot, 'src/assets/brand/choppa-logo.svg'), 'utf8');
+    expect(favicon).toContain('<rect width="1024" height="1024" fill="#000000"/>');
+    for (const path of logo.match(/<path\b[^>]*\/>/g) ?? []) expect(favicon).toContain(path);
+  });
+
   it('PLT-012 AC4: index.html no longer references the v0 icon files', () => {
-    expect(indexHtml).not.toMatch(/icon\.svg|apple-icon\.png/);
+    expect(indexHtml).not.toMatch(/["/]icon\.svg|apple-icon\.png/);
   });
 });
 
 describe('PLT-012 AC4: no reference to a removed icon file', () => {
   it('PLT-012 AC4: the manifest lists no v0 icon', () => {
     const text = JSON.stringify(manifest);
-    expect(text).not.toMatch(/icon\.svg|apple-icon\.png/);
+    expect(text).not.toMatch(/["/]icon\.svg|apple-icon\.png/);
   });
 });
 

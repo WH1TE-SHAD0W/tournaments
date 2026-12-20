@@ -29,6 +29,7 @@ import {
 import { PlayerQrCard } from './PlayerQrCard';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { useTournamentId } from '@/lib/tournament-path';
+import { BrandLogo } from '@/components/BrandLogo';
 
 /** The page asks again every 30 s (a match with no table yet is not on the live feed). */
 export const PLAYER_POLL_MS = 30_000;
@@ -170,7 +171,7 @@ export function PlayerPage({
 
       <header className="player-flow-header">
         <a className="brand" href="/" aria-label={t('page.brandHome')}>
-          <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+          <BrandLogo className="brand-mark" />
           <span>{t('page.brandName')}<span className="brand-period">{t('page.brandPeriod')}</span></span>
         </a>
         <div className="flex items-center gap-1">

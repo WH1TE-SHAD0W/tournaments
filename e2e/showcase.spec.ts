@@ -134,7 +134,7 @@ test('DSH-013 AC4: every button of the section nav is a tap target of at least 4
 test('DSH-013 AC2: the hero carries the app\'s name and logo', async ({ page }) => {
   await page.goto('/');
   const hero = sections(page).first();
-  await expect(hero.locator('.showcase-brand')).toHaveText('RALLY.');
+  await expect(hero.locator('.showcase-brand')).toHaveText('CHOPPA.');
   await expect(hero.locator('.showcase-brand .brand-mark')).toBeVisible();
 });
 
@@ -146,5 +146,5 @@ test('DSH-013 AC6: the demo pictures are hidden from screen readers; the text be
     expect(await demo.locator('xpath=ancestor-or-self::*[@aria-hidden="true"]').count()).toBeGreaterThanOrEqual(1);
   }
   // Role queries skip aria-hidden content: the admin demo's list is not in the accessibility tree.
-  await expect(page.getByRole('region', { name: 'Čo Rally robí' }).getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Čo Choppa robí' }).getByRole('listitem')).toHaveCount(0);
 });

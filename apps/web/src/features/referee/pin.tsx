@@ -10,6 +10,7 @@ import { SignInLinks } from "../tournament-site/SignInLinks"
 import { getDeviceId } from "../../lib/device"
 import { useTournament } from "../dashboard/useTournament"
 import { scopeApiUrlToPage, useTournamentId } from "@/lib/tournament-path"
+import { BrandLogo } from "@/components/BrandLogo"
 
 export function RefereePinScreen() {
   const { t } = useTranslation("referee")
@@ -70,15 +71,11 @@ export function RefereePinScreen() {
   return (
     <main className="referee-app">
       <header className="ref-header">
-        <Link className="brand" to="/" aria-label={commonT.t("app.title", "Domov turnaja Rally")}>
-          <span className="brand-mark">
-            <span />
-            <span />
-            <span />
-          </span>
+        <Link className="brand" to="/" aria-label={commonT.t("app.title")}>
+          <BrandLogo className="brand-mark" />
           <span>
-            {t("pin.brand_name", "RALLY")}
-            <span className="brand-period">{t("pin.period", ".")}</span>
+            {t("pin.brand_name")}
+            <span className="brand-period">{t("pin.period")}</span>
           </span>
         </Link>
         <div className="ref-header-event">
