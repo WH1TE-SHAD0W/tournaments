@@ -5,7 +5,7 @@ import type { Db } from '../../lib/db.js';
 import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
+import { getAdminPlayers, latestPhase, lockRegistrations, updatePlayersDivision } from '../registration/service.js';
 import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput, PlacePlayerInput, PinPlayerInput, PinGroupInput } from './validation.js';
 import { players } from '../registration/schema.js';
 import * as rules from '@tournaments/rules';
@@ -28,6 +28,14 @@ export interface PlacedMembership {
   preAssigned: boolean;
 }
 
+/** DIV-012 item 3 (#1317): the answer of "Vytvoriť ďalšiu fázu" (counts and ids only). */
+export interface NextPhaseResult {
+  phase: number;
+  movedPlayerCount: number;
+  movedDivisionCount: number;
+  createdDivisionId: string | null;
+}
+
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
   createDivision(db: Db, input: CreateDivisionInput, actorWho?: string): Promise<Division>;
@@ -44,6 +52,7 @@ export interface DivisionsService {
     lockedSummary: { groupsLocked: boolean; registrationClosed: boolean; startTimeRecorded: boolean };
   }>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
+  createNextPhase(db: Db, tournamentId?: string, actorWho?: string): Promise<NextPhaseResult>;
   removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
   listGroupsWithMembers(db: Db, divisionId: string): Promise<AdminGroupWithMembers[]>;
   getDivisionGroupSizes(db: Db, divisionId: string): Promise<{
@@ -94,9 +103,12 @@ function normalizeSexForRules(sex: string): 'male' | 'female' {
 async function computeDivisionSuggestion(
   db: Db,
   tournamentId: string,
-  options: { includeAssigned?: boolean } = {}
+  options: { includeAssigned?: boolean; phase?: number } = {}
 ) {
-  const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+  // DIV-012 item 4 (#1317): with a phase, only that phase's divisions and players take part.
+  const divisionRows = (await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId))).filter(
+    (d) => options.phase === undefined || d.phase === options.phase
+  );
   const divisionById = new Map(divisionRows.map((d) => [d.id, d]));
 
   // Only a draw closes a division to the split; players placed on purpose do not (DIV-006).
@@ -112,6 +124,7 @@ async function computeDivisionSuggestion(
 
   const eligiblePlayers = activePlayers.filter((p) => {
     if (p.divisionManual) return false;
+    if (options.phase !== undefined && p.phase !== options.phase) return false;
     if (options.includeAssigned) {
       return p.divisionId === null || openDivisionIds.has(p.divisionId);
     }
@@ -176,8 +189,8 @@ async function lockTournamentDivisions(tx: Db, tournamentId: string, extraIds: R
  * nor takes players. The caller holds every division lock of the tournament. One audit entry
  * with counts per division and no names; none when nobody moves.
  */
-async function reassignByAge(tx: Db, tournamentId: string, actorWho: string): Promise<number> {
-  const { openDivisionIds, allPlayers, result } = await computeDivisionSuggestion(tx, tournamentId, { includeAssigned: true });
+async function reassignByAge(tx: Db, tournamentId: string, actorWho: string, phase: number): Promise<number> {
+  const { openDivisionIds, allPlayers, result } = await computeDivisionSuggestion(tx, tournamentId, { includeAssigned: true, phase });
   const placedRows =
     openDivisionIds.size === 0
       ? []
@@ -215,11 +228,72 @@ async function reassignByAge(tx: Db, tournamentId: string, actorWho: string): Pr
     what: 'division.reassign_by_age',
     after: {
       tournamentId,
+      phase,
       movedCount: moved.length,
       divisions: [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([divisionId, c]) => ({ divisionId, ...c })),
     },
   });
   return moved.length;
+}
+
+/**
+ * DIV-001 item 7 and DIV-004 item 3 (#1317): the players a division in stage `pool` counts, and so takes when it starts.
+ * Within the division's phase: every active player in no division or in another division in stage `pool` whose age and
+ * sex fit it (narrowest range, tie by name: `suggestSplit`), plus the players it holds that count nowhere else (moved by
+ * hand, placed in a group, without an age or sex, or fitting no division in stage `pool` of the phase).
+ * `incoming` are the fitting players stored elsewhere; `outgoing` are its own players who now fit another pool division.
+ */
+async function startSet(tx: Db, div: Division): Promise<{ playerIds: string[]; incoming: string[]; outgoing: Array<{ id: string; to: string }> }> {
+  const phaseDivisions = (await tx.select().from(divisions).where(eq(divisions.tournamentId, div.tournamentId))).filter(
+    (d) => d.phase === div.phase && d.stage === 'pool'
+  );
+  const poolIds = new Set(phaseDivisions.map((d) => d.id));
+  const placedRows = await tx
+    .select({ playerId: groupMemberships.playerId })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(inArray(groups.divisionId, [...poolIds]));
+  const placed = new Set(placedRows.map((r) => r.playerId));
+  const collator = new Intl.Collator('sk');
+  const divisionRules: DivisionRule[] = [...phaseDivisions]
+    .sort((a, b) => collator.compare(a.name, b.name))
+    .map((d) => ({ id: d.id, name: d.name, minAge: d.minAge, maxAge: d.maxAge, sex: d.sexRule as 'male' | 'female' | 'any' }));
+  const active = (await getAdminPlayers(tx, { status: 'active' }, div.tournamentId)).filter(
+    (p) => p.divisionId === div.id || (p.phase === div.phase && (p.divisionId === null || poolIds.has(p.divisionId)))
+  );
+  const fixed = (p: (typeof active)[number]) =>
+    p.divisionManual || placed.has(p.id) || p.age === null || p.sex === null;
+  const profiles: PlayerProfile[] = active
+    .filter((p) => !fixed(p))
+    .map((p) => ({ id: p.id, name: p.name, age: p.age as number, sex: normalizeSexForRules(p.sex as string) }));
+  const { assignments } = rules.suggestSplit(profiles, divisionRules);
+  const playerIds: string[] = [];
+  const incoming: string[] = [];
+  const outgoing: Array<{ id: string; to: string }> = [];
+  for (const p of active) {
+    const target = fixed(p) ? undefined : assignments.get(p.id);
+    if (p.divisionId === div.id) {
+      if (target !== undefined && target !== div.id) outgoing.push({ id: p.id, to: target });
+      else playerIds.push(p.id);
+    } else if (target === div.id) {
+      playerIds.push(p.id);
+      incoming.push(p.id);
+    }
+  }
+  return { playerIds, incoming, outgoing };
+}
+
+/**
+ * DIV-004 item 3 (#1317): at the start, the division stores the players `startSet` counts for it. The caller holds every
+ * division lock of the tournament. Answers the counts for the start's audit entry (no names).
+ */
+async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number; releasedCount: number }> {
+  const { incoming, outgoing } = await startSet(tx, div);
+  await updatePlayersDivision(tx, incoming, div.id, { manual: false });
+  const byTarget = new Map<string, string[]>();
+  for (const { id, to } of outgoing) byTarget.set(to, [...(byTarget.get(to) ?? []), id]);
+  for (const [to, ids] of byTarget) await updatePlayersDivision(tx, ids, to, { manual: false });
+  return { takenCount: incoming.length, releasedCount: outgoing.length };
 }
 
 /**
@@ -234,6 +308,10 @@ async function reassignByAge(tx: Db, tournamentId: string, actorWho: string): Pr
  *      division lock after it);
  *   withdrawing a player (withdrawPlayer, registration/service.ts) takes the registration lock, then every division
  *   lock, then the queue lock, then the player row and his matches: the same order as the merge.
+ *   Since #1317 a start (startDivision, and updateDivisionStage only from stage `pool`) takes every division lock of
+ *   the tournament in sorted order, and "Vytvoriť ďalšiu fázu" (createNextPhase) takes the registration lock, then every
+ *   division lock. A stage move past `pool` keeps the one division lock, because confirmBracket and completeDivision
+ *   call it while they hold that lock.
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
  * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
  */
@@ -569,12 +647,10 @@ export function createDivisionsService(): DivisionsService {
           return existing;
         }
 
+        // DIV-001 item 1 (#1317, owner's decision 2026-12-20): phase 1 starts with one division covering 0–18, any sex;
+        // every other division is created on the timeline.
         const defaults = [
-          { id: `${tournamentId}-kids`, name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any' as const },
-          { id: `${tournamentId}-men-18-35`, name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male' as const },
-          { id: `${tournamentId}-men-36-65`, name: 'Muži 36–65', minAge: 36, maxAge: 65, sexRule: 'male' as const },
-          { id: `${tournamentId}-men-65plus`, name: 'Muži 65+', minAge: 66, maxAge: 120, sexRule: 'male' as const },
-          { id: `${tournamentId}-women`, name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female' as const },
+          { id: `${tournamentId}-kids`, name: 'Deti', minAge: 0, maxAge: 18, sexRule: 'any' as const },
         ];
 
         const createdDivisions: Division[] = [];
@@ -593,6 +669,7 @@ export function createDivisionsService(): DivisionsService {
             tieDecider: 'head_to_head' as const,
             bestOfOverrides: '{}',
             stage: 'pool' as const,
+            phase: 1,
           };
           await tx.insert(divisions).values(newDivision);
           const [created] = await tx.select().from(divisions).where(eq(divisions.id, def.id)).limit(1);
@@ -609,6 +686,61 @@ export function createDivisionsService(): DivisionsService {
       });
     },
 
+    async createNextPhase(db, tournamentIdInput, actorWho = 'admin@tournaments.sk') {
+      const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
+      return await db.transaction(async (tx) => {
+        const txDb = tx as unknown as Db;
+        // The registration lock first (lock rule 1), so no new player reads the old latest phase while this moves the pool;
+        // then every division lock: the phase takes every division in stage `pool` and its players (DIV-012 item 3).
+        await lockRegistrations(txDb);
+        await lockTournamentDivisions(txDb, tournamentId);
+        const phase = (await latestPhase(txDb, tournamentId)) + 1;
+        const divisionRows = await tx.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+        const poolIds = divisionRows.filter((d) => d.stage === 'pool').map((d) => d.id);
+        const pool = new Set(poolIds);
+        // b. every active player not in a started division; other players keep their phase (Default).
+        const moving = (await getAdminPlayers(txDb, { status: 'active' }, tournamentId)).filter(
+          (p) => p.divisionId === null || pool.has(p.divisionId)
+        );
+        if (moving.length === 0 && poolIds.length === 0) throw new AppError(409, ERROR_CODES.CONFLICT, 'phase');
+        if (moving.length > 0) {
+          await tx.update(players).set({ phase, updatedAt: new Date() }).where(inArray(players.id, moving.map((p) => p.id)));
+        }
+        // c. the divisions in stage `pool` move with their players; started ones stay in their phase.
+        if (poolIds.length > 0) await tx.update(divisions).set({ phase }).where(inArray(divisions.id, poolIds));
+        // d. no division moved: one division from 0 to the lower median age, any sex (0–18 without an age; Default).
+        let createdDivisionId: string | null = null;
+        if (poolIds.length === 0) {
+          const ages = moving.map((p) => p.age).filter((a): a is number => a !== null).sort((a, b) => a - b);
+          const maxAge = ages.length === 0 ? 18 : Math.min(120, ages[Math.floor((ages.length - 1) / 2)]);
+          createdDivisionId = `${tournamentId}-phase-${phase}-${randomUUID().slice(0, 8)}`;
+          await tx.insert(divisions).values({
+            id: createdDivisionId,
+            tournamentId,
+            name: `Fáza ${phase}`,
+            minAge: 0,
+            maxAge,
+            sexRule: 'any',
+            stage: 'pool',
+            phase,
+          });
+        }
+        await auditService.record(txDb, {
+          who: actorWho,
+          what: 'division.next_phase',
+          tournamentId,
+          after: {
+            tournamentId,
+            phase,
+            movedPlayerCount: moving.length,
+            movedDivisionCount: poolIds.length,
+            createdDivisionId,
+          },
+        });
+        return { phase, movedPlayerCount: moving.length, movedDivisionCount: poolIds.length, createdDivisionId };
+      });
+    },
+
     async createDivision(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
         const divisionId = input.id;
@@ -621,6 +753,10 @@ export function createDivisionsService(): DivisionsService {
         if (existing) {
           throw new AppError(409, ERROR_CODES.CONFLICT);
         }
+        // DIV-003 History (#1317): a division created on a phase's timeline belongs to that phase; without one, the latest.
+        const latest = await latestPhase(tx as unknown as Db, tournamentId);
+        const phase = input.phase ?? latest;
+        if (phase > latest) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'phase');
 
         const newDivision = {
           id: divisionId,
@@ -636,6 +772,7 @@ export function createDivisionsService(): DivisionsService {
           tieDecider: input.tieDecider ?? 'head_to_head',
           bestOfOverrides: input.bestOfOverrides ?? '{}',
           stage: input.stage ?? 'pool',
+          phase,
         };
 
         await tx.insert(divisions).values(newDivision);
@@ -647,7 +784,7 @@ export function createDivisionsService(): DivisionsService {
           what: 'division.create',
           after: created as unknown as Record<string, unknown>,
         });
-        if (reassigns) await reassignByAge(tx as unknown as Db, tournamentId, actorWho);
+        if (reassigns) await reassignByAge(tx as unknown as Db, tournamentId, actorWho, phase);
 
         return created;
       });
@@ -732,7 +869,7 @@ export function createDivisionsService(): DivisionsService {
             after: { smallDivisionChoice: afterState.smallDivisionChoice },
           });
         }
-        if (reassigns) await reassignByAge(tx as unknown as Db, afterState.tournamentId, actorWho);
+        if (reassigns) await reassignByAge(tx as unknown as Db, afterState.tournamentId, actorWho, afterState.phase);
 
         return afterState;
       });
@@ -766,6 +903,8 @@ export function createDivisionsService(): DivisionsService {
           if (srcDiv.stage !== 'pool') {
             throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
           }
+          // DIV-012 item 4 (#1317): divisions merge only within one phase.
+          if (srcDiv.phase !== targetDivision.phase) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'phase');
           sourceDivisions.push(srcDiv);
         }
 
@@ -792,7 +931,7 @@ export function createDivisionsService(): DivisionsService {
           before: { sourceDivisionIds: uniqueSourceIds, targetDivisionId: input.targetDivisionId },
           after: updatedTarget as unknown as Record<string, unknown>,
         });
-        await reassignByAge(tx as unknown as Db, targetDivision.tournamentId, actorWho);
+        await reassignByAge(tx as unknown as Db, targetDivision.tournamentId, actorWho, targetDivision.phase);
 
         return updatedTarget;
       });
@@ -842,6 +981,7 @@ export function createDivisionsService(): DivisionsService {
           tieDecider: input.newDivision.tieDecider ?? sourceDivision.tieDecider,
           bestOfOverrides: input.newDivision.bestOfOverrides ?? sourceDivision.bestOfOverrides,
           stage: 'pool' as const,
+          phase: sourceDivision.phase, // DIV-012 item 4: a split stays in its phase
         };
 
         await tx.insert(divisions).values(newDivisionData);
@@ -875,7 +1015,7 @@ export function createDivisionsService(): DivisionsService {
             removedGroupMemberships: removedMemberships,
           },
         });
-        await reassignByAge(tx as unknown as Db, sourceDivision.tournamentId, actorWho);
+        await reassignByAge(tx as unknown as Db, sourceDivision.tournamentId, actorWho, sourceDivision.phase);
 
         return createdNew;
       });
@@ -950,7 +1090,8 @@ export function createDivisionsService(): DivisionsService {
 
     async getDivisionSuggestion(db, tournamentIdInput, options = {}) {
       const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
-      const { result } = await computeDivisionSuggestion(db, tournamentId, options);
+      // DIV-002 is retired (#1317); until its card goes, the suggestion stays within the latest phase (DIV-012 item 4).
+      const { result } = await computeDivisionSuggestion(db, tournamentId, { ...options, phase: await latestPhase(db, tournamentId) });
 
       const assignments: Array<{ playerId: string; divisionId: string }> = [];
       for (const [playerId, divisionId] of result.assignments.entries()) {
@@ -986,6 +1127,7 @@ export function createDivisionsService(): DivisionsService {
           result: suggestionResult,
         } = await computeDivisionSuggestion(txDb, tournamentId, {
           includeAssigned: input.includeAssigned,
+          phase: await latestPhase(txDb, tournamentId), // DIV-012 item 4 (#1317): within the latest phase only
         });
 
         const playerById = new Map(allPlayers.map((p) => [p.id, p]));
@@ -1107,7 +1249,13 @@ export function createDivisionsService(): DivisionsService {
 
     async updateDivisionStage(db, id, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
-        await lockDivisionGroups(tx as unknown as Db, id);
+        // DIV-004 item 3 (#1317): a start takes players from the other pool divisions of its phase, so only a start (stage
+        // `pool` before the lock) holds every division lock of the tournament, sorted. Every other move keeps the one division
+        // lock: `confirmBracket` and `completeDivision` call this while they hold it, and must not ask for lower ids after it.
+        // A stage only moves forward, so a division read past `pool` here never starts in this call.
+        const [owner] = await tx.select({ tournamentId: divisions.tournamentId, stage: divisions.stage }).from(divisions).where(eq(divisions.id, id)).limit(1);
+        if (owner?.stage === 'pool') await lockTournamentDivisions(tx as unknown as Db, owner.tournamentId, [id]);
+        else await lockDivisionGroups(tx as unknown as Db, id);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -1159,6 +1307,7 @@ export function createDivisionsService(): DivisionsService {
         const isStarting = current.stage === 'pool' && input.stage !== 'pool';
         const now = isStarting ? new Date() : current.startTime;
 
+        const taken = isStarting ? await takeStartSet(tx as unknown as Db, current) : undefined;
         if (isStarting) {
           const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' }, current.tournamentId);
           const divisionPlayers = playersList.filter((p) => p.divisionId === id);
@@ -1189,13 +1338,13 @@ export function createDivisionsService(): DivisionsService {
           who: actorWho,
           what: 'division.update_stage',
           before: current as unknown as Record<string, unknown>,
-          after: afterState as unknown as Record<string, unknown>,
+          after: { ...(afterState as unknown as Record<string, unknown>), ...(taken ?? {}) },
         });
 
         // DIV-004 AC2: confirmation / listing what will be locked
         const lockedSummary = {
           groupsLocked: input.stage !== 'pool' && input.stage !== 'started',
-          registrationClosed: isStarting || input.stage !== 'pool',
+          registrationClosed: false, // DIV-004 item 3 (#1317): a stage move never closes registration
           startTimeRecorded: isStarting,
         };
 
@@ -1208,7 +1357,11 @@ export function createDivisionsService(): DivisionsService {
 
     async startDivision(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
-        await lockDivisionGroups(tx as unknown as Db, divisionId);
+        // DIV-004 item 3 (#1317): the start takes players from the other pool divisions of its phase, so it holds every
+        // division lock of the tournament (sorted, as the merge and split do) before it reads.
+        const [owner] = await tx.select({ tournamentId: divisions.tournamentId }).from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+        if (owner) await lockTournamentDivisions(tx as unknown as Db, owner.tournamentId, [divisionId]);
+        else await lockDivisionGroups(tx as unknown as Db, divisionId);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -1217,6 +1370,8 @@ export function createDivisionsService(): DivisionsService {
         if (current.stage !== 'pool') {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
+        // DIV-004 item 3 (#1317): the division first stores the players it counts (DIV-001 item 7); registration stays open.
+        const taken = await takeStartSet(tx as unknown as Db, current);
 
         // DIV-005 item 4 (#893): straight to the bracket: no groups and no group matches. The division starts and its
         // bracket preview opens (BRK-004 item 4); the draw is the admin's next step there.
@@ -1229,13 +1384,13 @@ export function createDivisionsService(): DivisionsService {
             who: actorWho,
             what: 'division.start',
             before: current as unknown as Record<string, unknown>,
-            after: { ...(afterState as unknown as Record<string, unknown>), groupCount: 0, playerCount, straightToBracket: true },
+            after: { ...(afterState as unknown as Record<string, unknown>), groupCount: 0, playerCount, straightToBracket: true, ...taken },
           });
           return {
             division: afterState,
             groups: [],
             memberships: [],
-            lockedSummary: { groupsLocked: false, registrationClosed: true, startTimeRecorded: true },
+            lockedSummary: { groupsLocked: false, registrationClosed: false, startTimeRecorded: true },
           };
         }
 
@@ -1272,6 +1427,7 @@ export function createDivisionsService(): DivisionsService {
             ...(afterState as unknown as Record<string, unknown>),
             groupCount: drawResult.groups.length,
             playerCount: drawResult.playerCount,
+            ...taken,
             // DIV-011 AC5: the seed order is not stored on the division; it is kept here only.
             ...(seedPlayerIds.length > 0 ? { seedPlayerIds: [...seedPlayerIds], seed: drawResult.seed } : {}),
           },
@@ -1284,7 +1440,7 @@ export function createDivisionsService(): DivisionsService {
           unevenWarning: drawResult.unevenWarning,
           lockedSummary: {
             groupsLocked: false,
-            registrationClosed: true,
+            registrationClosed: false, // DIV-004 item 3 (#1317): starting never closes registration
             startTimeRecorded: true,
           },
         };
@@ -1299,9 +1455,11 @@ export function createDivisionsService(): DivisionsService {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
       }
 
-      const playersList = await getAdminPlayers(db, { status: 'active' }, div.tournamentId);
-      const divisionPlayers = playersList.filter((p) => p.divisionId === divisionId);
-      const playerCount = divisionPlayers.length;
+      // DIV-004 item 3 (#1317): before the start, the confirmation shows the real count the start takes (DIV-001 item 7).
+      const playerCount =
+        div.stage === 'pool'
+          ? (await startSet(db, div)).playerIds.length
+          : (await getAdminPlayers(db, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === divisionId).length;
 
       const groupSizesResult = rules.groupSizes(playerCount, {
         targetSize: div.groupSize,
@@ -1413,6 +1571,7 @@ export function createDivisionsService(): DivisionsService {
           const updatedRows = await tx.update(players).set({
             divisionId: input.targetDivisionId,
             divisionManual: true,
+            phase: targetDiv.phase, // DIV-012 Default (#1317): a hand move takes the division's phase
             updatedAt: new Date(),
           }).where(eq(players.id, player.id)).returning({ id: players.id });
           if (updatedRows.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { addClassicDivisions } from '../../../lib/classic-divisions.test-util.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { divisions } from '../../divisions/schema.js';
@@ -15,7 +16,7 @@ describe('DIV-003 AC2 & ADM-003: an edit cannot move a player', () => {
   it('DIV-003 AC2: a different divisionId is refused (400, field divisionId) for a player in a locked group, in an open group and without a place; the same one is accepted', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await getOrCreateTournament(db);
+      await addClassicDivisions(db, (await getOrCreateTournament(db)).id);
       const [home, away] = await db.select().from(divisions).limit(2);
       const mk = async (name: string) => (await addPlayerByHand(db, { name, age: 30, sex: 'M' })).player.id;
       const locked = await mk('Peter Malý');

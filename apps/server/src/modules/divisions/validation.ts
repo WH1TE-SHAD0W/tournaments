@@ -40,6 +40,8 @@ export const createDivisionSchema = z.object({
   bracketMode: z.enum(['byes', 'play_in']).optional().default('byes'),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional().default('head_to_head'),
   bestOfOverrides: bestOfOverridesField.optional().default('{}'),
+  // DIV-012 (#1317): the phase whose timeline creates it; the latest phase when left out.
+  phase: z.number().int().min(1).max(1000).optional(),
 }).refine((data) => data.minAge <= data.maxAge, {
   message: 'minAge must be less than or equal to maxAge',
   path: ['minAge'],
@@ -202,3 +204,9 @@ export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
 export type LockGroupsInput = z.infer<typeof lockGroupsSchema>;
 export type AcceptSplitAssignmentInput = z.infer<typeof acceptSplitAssignmentSchema>;
 export type AcceptSplitInput = z.infer<typeof acceptSplitSchema>;
+
+/** DIV-012 item 3 (#1317): "Vytvoriť ďalšiu fázu" takes no input beyond the tournament (the old fixed mount's query). */
+export const nextPhaseSchema = z.object({
+  tournamentId: z.string().min(1).optional(),
+});
+export type NextPhaseInput = z.infer<typeof nextPhaseSchema>;

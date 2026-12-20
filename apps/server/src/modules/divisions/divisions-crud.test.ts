@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../lib/test-db.js';
+import { addClassicDivisions } from '../../lib/classic-divisions.test-util.js';
 import { tournaments } from '../tournament/schema.js';
 import { players } from '../registration/schema.js';
 import { getAdminPlayers } from '../registration/service.js';
@@ -318,9 +319,8 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
-      const service = createDivisionsService();
-      // Create default divisions
-      await service.createDefaultDivisions(db, tournamentId);
+      // The five classic divisions (DIV-001 item 1 starts a tournament with one since #1317)
+      await addClassicDivisions(db, tournamentId);
 
       // Create custom division with uuid id so players.divisionId references it properly
       await db.insert(divisions).values({
@@ -630,7 +630,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       };
       expect(startBody.division.stage).toBe('started');
       expect(startBody.division.startTime).not.toBeNull();
-      expect(startBody.lockedSummary.registrationClosed).toBe(true);
+      expect(startBody.lockedSummary.registrationClosed).toBe(false); // DIV-004 item 3 (#1317): registration stays open
       expect(startBody.lockedSummary.startTimeRecorded).toBe(true);
 
       // group_stage needs locked groups (DIV-008 AC1: only the lock moves the groups out of the draw)

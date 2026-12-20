@@ -201,7 +201,7 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   if (srcDivisionId !== tdiv.id) {
     const updatedRows = await tx
       .update(players)
-      .set({ divisionId: tdiv.id, divisionManual: true, updatedAt: new Date() })
+      .set({ divisionId: tdiv.id, divisionManual: true, phase: tdiv.phase, updatedAt: new Date() }) // DIV-012 Default (#1317)
       .where(eq(players.id, player.id))
       .returning({ id: players.id });
     if (updatedRows.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerId');
