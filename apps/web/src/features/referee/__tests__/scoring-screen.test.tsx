@@ -121,20 +121,33 @@ describe('SCO-005 AC1: the scoring screen shows two panels and taps add one poin
 });
 
 describe('SCO-005 AC2, AC4, SCO-004 AC4: the score, Undo, and every refusal says what happened', () => {
-  it('SCO-005 AC2, SCO-008 AC1: sets won and the set are shown, and Undo is on for a confirmed score', async () => {
+  it('SCO-005 AC2, SCO-008 AC1: sets won and the points are shown on each card, and Undo is on for a confirmed score', async () => {
     renderScreen(match());
-    await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
+    const panelA = await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":0,"points":3}' });
+    expect(panelA.querySelector('.ref-sets-won')?.textContent).toBe('0score.sets');
+    expect(panelA.querySelector('.ref-current-points')?.textContent).toBe('3');
     expect((screen.getByRole('button', { name: 'score.undo' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText('score.set_line{"set":1}')).toBeTruthy();
     expect(screen.queryByText('score.undo_later')).toBeNull();
   });
 
-  it('SCO-005 AC2: the set chips follow the format of the match: best of 3 shows three chips', async () => {
+  it('SCO-005 AC2, AC5 (#1314): the sets won stand on each card and there is no set strip (no "Set N", set chips or sets score)', async () => {
     renderScreen(match({ bestOf: 3, score: { currentSet: 2, pointsA: 1, pointsB: 0, setsA: 1, setsB: 0, lastTapSeq: 12 } }));
-    await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
-    const chips = Array.from(document.querySelectorAll('.ref-game-chip')).map((c) => c.textContent);
-    expect(chips).toEqual(['01', '02', '03']);
-    expect(document.querySelector('.ref-game-chip.game-done')?.textContent).toBe('01');
+    const panelA = await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":1}' });
+    const panelB = screen.getByRole('button', { name: 'score.panel_label{"name":"Mária Kováčová","sets":0,"points":0}' });
+    expect(panelA.querySelector('.ref-sets-won b')?.textContent).toBe('1');
+    expect(panelB.querySelector('.ref-sets-won b')?.textContent).toBe('0');
+    expect(document.querySelector('.ref-game-summary')).toBeNull();
+    expect(document.querySelectorAll('.ref-game-chip')).toHaveLength(0);
+    expect(screen.queryByText(/score\.set_line|score\.sets_sep/)).toBeNull();
+  });
+
+  it('SCO-005 AC5 (#1314): the points sit in the fit box; a two-digit score is marked to shrink to the card width', async () => {
+    renderScreen(match({ score: { currentSet: 1, pointsA: 9, pointsB: 11, setsA: 0, setsB: 0, lastTapSeq: 20 } }));
+    const panelA = await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
+    const panelB = screen.getByRole('button', { name: /panel_label.*Mária Kováčová/ });
+    expect(panelA.querySelector('.ref-points-fit > .ref-current-points')?.getAttribute('data-digits')).toBe('1');
+    expect(panelB.querySelector('.ref-points-fit > .ref-current-points')?.getAttribute('data-digits')).toBe('2');
+    expect(panelB.querySelector('.ref-current-points')?.textContent).toBe('11');
   });
 
   it('SCO-004 AC4: a stale version says the taps did not count; the taps wait until the list is fresh', async () => {
@@ -407,7 +420,7 @@ describe('SCO-008 AC1: Undo steps back through the same sequence and sender as t
       .mockResolvedValueOnce(tapOk(14, [11, 9], { version: 4 }));
     renderScreen(match({ score: { currentSet: 2, pointsA: 0, pointsB: 0, setsA: 1, setsB: 0, lastTapSeq: 12 } }));
     fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
-    expect(await screen.findByText('score.set_line{"set":1}')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":0,"points":10}' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls[1][0]).toBe('/api/referee/matches/m1/tap');

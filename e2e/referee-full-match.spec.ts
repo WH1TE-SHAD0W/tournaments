@@ -425,7 +425,7 @@ test.describe('a best-of-3 match on a phone', () => {
     await tapPanel(page, s, 'A', 11);
     await expect(setConfirm(page)).toBeEnabled();
     await setConfirm(page).click();
-    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    await expect(panelA(page)).toHaveAccessibleName(/sety 1, body 0$/);
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(panelA(page)).toHaveAccessibleName(/body 0/);
     await expect(panelB(page)).toHaveAccessibleName(/body 0/);
@@ -443,7 +443,7 @@ test.describe('a best-of-3 match on a phone', () => {
     expect(await leftOf(panelB(page))).toBeLessThan(await leftOf(panelA(page)));
     await tapPanel(page, s, 'A', 11);
     await setConfirm(page).click();
-    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    await expect(panelA(page)).toHaveAccessibleName(/sety 1, body 0$/);
     await expect.poll(async () => (await leftOf(panelA(page))) < (await leftOf(panelB(page)))).toBe(true);
     expectMutationsWellFormed(s);
   });
@@ -457,13 +457,13 @@ test.describe('a best-of-3 match on a phone', () => {
     // Set 1 to Jozef Horváth, set 2 to Mária Kováčová: set 3 is the deciding set of the best of 3.
     await tapPanel(page, s, 'A', 11);
     await setConfirm(page).click();
-    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    await expect(panelA(page)).toHaveAccessibleName(/sety 1, body 0$/);
     // No popup at 5 points outside the deciding set.
     await tapPanel(page, s, 'B', 5);
     await expect(ends).toHaveCount(0);
     await tapPanel(page, s, 'B', 6);
     await setConfirm(page).click();
-    await expect(page.getByText('Set 3', { exact: true })).toBeVisible();
+    await expect(panelB(page)).toHaveAccessibleName(/sety 1, body 0$/);
     await tapPanel(page, s, 'A', 4);
     await expect(ends).toHaveCount(0);
     await tapPanel(page, s, 'A', 1);
@@ -497,7 +497,7 @@ test.describe('a best-of-3 match on a phone', () => {
     // Set 1 to 11:0 and confirmed; set 2 to 11:0 and confirmed: two sets won, the match is decided.
     await tapPanel(page, s, 'A', 11);
     await setConfirm(page).click();
-    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    await expect(panelA(page)).toHaveAccessibleName(/sety 1, body 0$/);
     await tapPanel(page, s, 'A', 11);
     await setConfirm(page).click();
     // SCO-007 AC1: the result popup names the sets and the points of each set.

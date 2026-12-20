@@ -173,7 +173,7 @@ describe('SCO-006 AC2: Confirm sends the confirm-set through the same sender, an
     await finishTheSet();
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    expect(await screen.findByText('score.set_line{"set":2}')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' })).toBeTruthy();
     expect(fetchMock.mock.calls[1][0]).toBe('/api/referee/matches/m1/confirm-set');
     expect(bodyOf(fetchMock.mock.calls[1])).toMatchObject({ seq: 22, version: 3 });
     expect(requestId(fetchMock.mock.calls[1])).toMatch(/\S/);
@@ -204,7 +204,7 @@ describe('SCO-006 AC2: Confirm sends the confirm-set through the same sender, an
     await finishTheSet();
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    expect(await screen.findByText('score.set_line{"set":2}')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' })).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(requestId(fetchMock.mock.calls[2])).toBe(requestId(fetchMock.mock.calls[1]));
     expect(bodyOf(fetchMock.mock.calls[2])).toMatchObject({ seq: 22, version: 3 });
@@ -266,7 +266,7 @@ describe('SCO-006 AC3: Cancel keeps the set open; the question is not put back b
     await finishTheSet();
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    expect(await screen.findByText('score.set_line{"set":2}')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' })).toBeTruthy();
     fireEvent.click(undoButton());
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByText('score.confirm_text{"set":1}')).toBeTruthy();
@@ -308,7 +308,7 @@ describe('SCO-006 AC2: every refusal says what happened, with its own text, and 
     await finishTheSet();
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    expect(await screen.findByText('score.set_line{"set":2}')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' })).toBeTruthy();
     expect(screen.queryByText('score.confirm_conflict')).toBeNull();
     expect(screen.queryByText('score.confirm_unknown')).toBeNull();
   });
@@ -321,7 +321,7 @@ describe('SCO-006 AC2: every refusal says what happened, with its own text, and 
     await finishTheSet();
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    expect(await screen.findByText('score.set_line{"set":2}')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' })).toBeTruthy();
     expect(requestId(fetchMock.mock.calls[2])).toBe(requestId(fetchMock.mock.calls[1]));
   });
 
@@ -400,7 +400,7 @@ describe('SCO-005 AC4, SCO-006 AC1: the finish question and the leave question a
 });
 
 describe('SCO-006 AC2: a stored won set leaves no set marked as the current one', () => {
-  it('SCO-006 AC2: after the deciding set is stored no set chip is the current one', async () => {
+  it('SCO-006 AC2, SCO-005 AC2: after the deciding set is stored no set is marked current: no serve ball and no set strip', async () => {
     fetchMock
       .mockResolvedValueOnce(finishingTap())
       .mockResolvedValueOnce(confirmOk({ sets: [2, 0], matchWon: true, next: null }));
@@ -408,6 +408,8 @@ describe('SCO-006 AC2: a stored won set leaves no set marked as the current one'
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
     expect(await screen.findByText('score.match_won')).toBeTruthy();
-    expect(document.querySelectorAll('.game-current')).toHaveLength(0);
+    // No set is played on: no serve ball for either player, and no set strip marks a current set (#1314).
+    expect(screen.queryByTestId('serving')).toBeNull();
+    expect(document.querySelector('.ref-game-summary')).toBeNull();
   });
 });

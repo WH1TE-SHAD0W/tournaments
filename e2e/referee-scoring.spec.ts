@@ -269,6 +269,75 @@ test.describe('TV size', () => {
   });
 });
 
+// SCO-005 items 2 and 5 (#1314): the point number fills the card's free height on both layouts; a two-digit score
+// shrinks to the card's width; the set strip above the cards is gone. Runs in the phone (390×844) and wide (1920×1080) project.
+const otherPanel = (page: Page) => page.getByRole('button', { name: /^Mária Kováčová, sety/ });
+
+async function pointsBox(card: ReturnType<typeof panel>) {
+  const cardBox = (await card.boundingBox())!;
+  const points = card.locator('.ref-current-points');
+  const box = (await points.boundingBox())!;
+  const overflow = await points.evaluate((el) => {
+    const fit = el.parentElement!;
+    return { scroll: fit.scrollWidth - fit.clientWidth, ink: el.scrollWidth - el.clientWidth };
+  });
+  return { cardBox, box, overflow };
+}
+
+test('SCO-005 AC5 (#1314): a one-digit score fills at least 45% of the card height, centred, with no fixed cap', async ({ page }) => {
+  const server = await stubScoring(page);
+  server.points = [7, 4];
+  await page.goto('/t/e2e/referee/match/m1');
+  await expect(otherPanel(page)).toHaveAccessibleName(/body 4/);
+  for (const card of [panel(page), otherPanel(page)]) {
+    const { cardBox, box } = await pointsBox(card);
+    expect(box.height / cardBox.height).toBeGreaterThanOrEqual(0.45);
+    // Centred across the card's width (within a few pixels of the card's middle).
+    expect(Math.abs(box.x + box.width / 2 - (cardBox.x + cardBox.width / 2))).toBeLessThan(cardBox.width * 0.05);
+    // No fixed 104 px cap any more on the wide layout.
+    if ((page.viewportSize()?.width ?? 0) >= 900) expect(box.height).toBeGreaterThan(104);
+  }
+  // The sets figure and the captions stay clearly smaller than the points.
+  const size = (sel: string) => otherPanel(page).locator(sel).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const pointsSize = await size('.ref-current-points');
+  expect(await size('.ref-sets-won > b')).toBeLessThan(pointsSize / 2);
+  // Captions a step larger than before #1314: SETY was 9 px and BODY 7 px on the phone, both 11 px on the wide layout.
+  const wide = (page.viewportSize()?.width ?? 0) >= 900;
+  expect(await size('.ref-sets-won > i')).toBeGreaterThan(wide ? 11 : 9);
+  expect(await size('.ref-game-points > i')).toBeGreaterThan(wide ? 11 : 7);
+  await noOverflow(page);
+});
+
+test('SCO-005 AC5 (#1314): two-digit scores (10, 11) fit the card width without clipping', async ({ page }) => {
+  const server = await stubScoring(page);
+  server.points = [10, 11];
+  await page.goto('/t/e2e/referee/match/m1');
+  await expect(otherPanel(page)).toHaveAccessibleName(/body 11/);
+  for (const card of [panel(page), otherPanel(page)]) {
+    const { cardBox, box, overflow } = await pointsBox(card);
+    expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    expect(overflow.scroll).toBeLessThanOrEqual(0);
+    expect(overflow.ink).toBeLessThanOrEqual(0);
+    expect(box.height / cardBox.height).toBeGreaterThan(0.2);
+  }
+  await noOverflow(page);
+});
+
+test('SCO-005 AC2 (#1314): no set strip above the cards; the sets won stand on each card, and the serve ball and controls stay', async ({ page }) => {
+  await stubScoring(page);
+  await page.goto('/t/e2e/referee/match/m1');
+  await expect(panel(page)).toBeVisible();
+  await expect(page.locator('.ref-game-summary')).toHaveCount(0);
+  await expect(page.locator('.ref-game-chip')).toHaveCount(0);
+  await expect(page.getByText(/^Set \d+$/)).toHaveCount(0);
+  await expect(panel(page).locator('.ref-sets-won')).toHaveText('0SETY');
+  await expect(otherPanel(page).locator('.ref-sets-won')).toHaveText('0SETY');
+  await expect(panel(page)).toContainText('ŤUKNI NA KARTU A PRIDAJ BOD');
+  await expect(page.getByRole('group', { name: new RegExp(LONG_NAME) })).toBeVisible();
+  await expect(undoButton(page)).toBeVisible();
+});
+
 test('SCO-005 AC4: a finished set takes no more taps and says confirming the set is not here yet', async ({ page }) => {
   const server = await stubScoring(page);
   server.points = [11, 4];

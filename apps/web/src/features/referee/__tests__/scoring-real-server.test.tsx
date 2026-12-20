@@ -288,7 +288,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     // A new page reads the confirmed score from the list: one set won, the second set open.
     const second = mountScreen(matchId);
     fireEvent.click(await second.findByRole('button', { name: 'score.undo' }));
-    expect(await second.findByText('score.set_line{"set":1}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await second.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":0,"points":11}' }, { timeout: 15_000 })).toBeTruthy();
     expect(await versionOf(matchId)).toBe(versionBefore + 2);
     expect(await liveOf(matchId)).toMatchObject({ currentSet: 1, pointsA: 11, pointsB: 0, lastTapSeq: 13 });
 
@@ -338,7 +338,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const confirm = screen_.getByRole('button', { name: 'score.confirm_set' }) as HTMLButtonElement;
     await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
     fireEvent.click(confirm);
-    expect(await screen_.findByText('score.set_line{"set":2}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await screen_.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' }, { timeout: 15_000 })).toBeTruthy();
     expect(screen_.queryByRole('dialog')).toBeNull();
     expect(await liveOf(matchId)).toMatchObject({ currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 12 });
     const games = await database.db.select().from(gamesTable).where(eq(gamesTable.matchId, matchId));
@@ -360,7 +360,8 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       fireEvent.click(confirm);
       // The dialog closes when the server has stored the set; the match-won line can show before that, from the point.
       await rtl.waitFor(() => expect(screen_.queryByRole('dialog', { name: 'score.confirm_title' })).toBeNull(), { timeout: 15_000 });
-      await screen_.findByText(set === 0 ? 'score.set_line{"set":2}' : 'score.match_won', {}, { timeout: 15_000 });
+      if (set === 0) await screen_.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' }, { timeout: 15_000 });
+      else await screen_.findByText('score.match_won', {}, { timeout: 15_000 });
     }
     // SCO-007 AC1: the stored won match asks the result (the finish question), and no set question is open.
     expect(await screen_.findByRole('dialog', { name: 'score.finish_title' }, { timeout: 15_000 })).toBeTruthy();
@@ -377,7 +378,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
     await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
     fireEvent.click(confirm);
-    expect(await screen_.findByText('score.set_line{"set":2}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await screen_.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' }, { timeout: 15_000 })).toBeTruthy();
     fireEvent.click(await screen_.findByRole('button', { name: 'score.undo' }));
     expect(await screen_.findByRole('dialog', {}, { timeout: 15_000 })).toBeTruthy();
     expect(screen_.getByText('score.confirm_text{"set":1}')).toBeTruthy();
@@ -397,7 +398,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
     await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
     fireEvent.click(confirm);
-    expect(await screen_.findByText('score.set_line{"set":2}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await screen_.findByRole('button', { name: 'score.panel_label{"name":"Jozef Horváth","sets":1,"points":0}' }, { timeout: 15_000 })).toBeTruthy();
     const sent = tapCalls.filter((c) => c.matchId === matchId && c.action === 'confirm');
     expect(sent).toHaveLength(2);
     expect(sent[0].requestId).toBe(sent[1].requestId);
