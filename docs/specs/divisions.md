@@ -307,8 +307,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   URL query (`?divisions=<id>,<id>`), so a reload or a shared link keeps it. (settled by default,
   2026-12-20, #1321)
 - **Default:** (item 4) The standings come from the same server ranking as the public standings
-  computation (`GET /api/public/standings`, RUL-008), served to the admin page by an admin
-  route; no new public route. The live update follows the tables' channels (LIV-004, one channel per table) the
+  read the page already uses for the schedule (`GET /api/public/standings`, RUL-008, public
+  fields only); no new route. The live update follows the tables' channels (LIV-004, one channel per table) the
   way the public tabs do and reads the standings again when a match on them ends or changes; there
   is no per-division channel. Before `group_stage` the cards show the members as today. (settled
   by default, 2026-12-20, #1321)
