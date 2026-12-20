@@ -32,3 +32,5 @@ export async function getPublicTournament(db: Db, tournamentId?: string): Promis
 }
 
 export { getPublicPlayerPage } from './player-page.js';
+// BRK-006 item 4 (#1321): the playoffs module takes a small division's placings from the same ranked table.
+export { getPublicStandings } from './standings.js';

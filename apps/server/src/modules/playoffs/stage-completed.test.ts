@@ -104,8 +104,10 @@ describe('BRK-006 AC1, DIV-004 AC1: the stage route completes a division only wi
   it('DIV-004 AC1: moves to the other stages are unchanged by the placings check (group_stage to playoffs needs no bracket)', async () => {
     await withAdmin(async (db, call) => {
       await seedBase(db, { stage: 'group_stage' });
-      const p = await addPlayers(db, ['h1', 'h2', 'h3']);
+      // Two groups of three: 6 players go on to a bracket (fewer skip it, BRK-001 item 4).
+      const p = await addPlayers(db, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
       await symmetricGroup(db, 'ga', [p.h1!, p.h2!, p.h3!]);
+      await symmetricGroup(db, 'gb', [p.h4!, p.h5!, p.h6!]);
       const res = await call('PATCH', 'divisions/d1/stage', { stage: 'playoffs' });
       expect(res.status).toBe(200);
       expect(await stageOf(db)).toBe('playoffs');

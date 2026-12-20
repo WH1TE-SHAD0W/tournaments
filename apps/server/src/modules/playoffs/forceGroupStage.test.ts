@@ -8,7 +8,7 @@ import { auditEntries } from '../audit/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { matches } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
-import { addGroup, addPlayers, beat, seedBase, signIn, withApp, type Ctx, type Db } from './helpers.test-util.js';
+import { addGroup, addPlayers, beat, seedBase, signIn, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 type Pending = 'scheduled' | 'called' | 'in_play';
 
@@ -27,6 +27,9 @@ async function groupWithGaps(ctx: Ctx, pending: Pending[] = ['scheduled', 'calle
   await beat(ctx.db, 'ga', p.a1!, p.a2!);
   await beat(ctx.db, 'ga', p.a1!, p.a3!);
   await beat(ctx.db, 'ga', p.a1!, p.a4!);
+  // A second, finished group: with 6 or more players in the groups the division goes on to a bracket (#1321).
+  const q = await addPlayers(ctx.db, ['b1', 'b2', 'b3']);
+  await symmetricGroup(ctx.db, 'gb', [q.b1!, q.b2!, q.b3!]);
   const ids = [
     await unplayed(ctx.db, 'ga', p.a2!, p.a3!, pending[0]!, 3),
     await unplayed(ctx.db, 'ga', p.a2!, p.a4!, pending[1]!, 2),
@@ -244,7 +247,7 @@ describe('BRK-001 AC1: once no unplayed match is left, the forced group stage op
       const last = await ctx.send('POST', `d1/unplayed-matches/${ids[2]}/walkover`, { version: 1, winner: 'A' });
       expect(last.res.status).toBe(200);
       expect(last.body.groupStage).toEqual({
-        divisionId: 'd1', stage: 'group_stage', complete: true, totalMatches: 6, unfinishedMatches: 0, bracketOpen: true,
+        divisionId: 'd1', stage: 'group_stage', complete: true, totalMatches: 9, unfinishedMatches: 0, bracketOpen: true,
       });
       expect((await ctx.get('d1/unplayed-matches')).body.matches).toEqual([]);
 

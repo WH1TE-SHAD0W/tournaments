@@ -122,21 +122,18 @@ describe('DIV-005 item 3: small-division choice', () => {
     }
   });
 
-  it('DIV-005 AC3: straight_to_bracket refuses group generation cleanly and creates no groups', async () => {
-    const { db, cleanup, divId, app } = await setup(5);
+  it('DIV-005 AC3 (#1321): a stored straight_to_bracket is ignored; the draw makes one group with every player', async () => {
+    const { db, cleanup, divId } = await setup(5);
     try {
-      await patch(app, divId, 'req-small-straight', { smallDivisionChoice: 'straight_to_bracket' });
-      await expect(createDivisionsService().runDivisionDraw(db, divId, {}, 'admin@example.test')).rejects.toMatchObject({
-        status: 409,
-        code: 'INVALID_STATE',
-      });
+      await db.update(divisions).set({ smallDivisionChoice: 'straight_to_bracket' }).where(eq(divisions.id, divId));
+      await createDivisionsService().runDivisionDraw(db, divId, {}, 'admin@example.test');
       const divGroups = await db.select().from(groups).where(eq(groups.divisionId, divId));
-      expect(divGroups).toHaveLength(0);
+      expect(divGroups).toHaveLength(1);
+      expect(await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, divGroups[0].id))).toHaveLength(5);
     } finally {
       await cleanup();
     }
   });
-
   it('DIV-005 AC3 & PLT-001 AC2: a repeated request id replays the first answer and writes no second audit entry', async () => {
     const { db, cleanup, divId, app } = await setup(5);
     try {
@@ -167,29 +164,20 @@ describe('DIV-005 item 3: small-division choice', () => {
     }
   });
 
-  it('DIV-005 item 4: straight_to_bracket starts the division with no groups and no group matches (#893)', async () => {
-    const { db, cleanup, divId, app } = await setup(5);
+  it('DIV-005 AC3 (#1321): a division under 6 players always starts into one group, whatever its group count or stored choice', async () => {
+    const { db, cleanup, divId } = await setup(5);
     try {
-      await patch(app, divId, 'req-small-start', { smallDivisionChoice: 'straight_to_bracket' });
+      await db.update(divisions).set({ smallDivisionChoice: 'straight_to_bracket', groupCount: 2 }).where(eq(divisions.id, divId));
       const started = await createDivisionsService().startDivision(db, divId, {}, 'admin@example.test');
-      expect(started.groups).toEqual([]);
-      expect(started.memberships).toEqual([]);
+      expect(started.groups).toHaveLength(1);
+      expect(started.memberships).toHaveLength(5);
       const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
       expect(row.stage).toBe('started');
       expect(row.startTime).not.toBeNull();
-      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(0);
-      const audits = await db.select().from(auditEntries).where(eq(auditEntries.what, 'division.start'));
-      expect(audits).toHaveLength(1);
-      // DIV-004: a division straight to its bracket never enters the group stage.
-      await expect(createDivisionsService().updateDivisionStage(db, divId, { stage: 'group_stage' }, 'admin@example.test')).rejects.toMatchObject({
-        status: 409,
-        code: 'INVALID_STATE',
-      });
     } finally {
       await cleanup();
     }
   });
-
   it('DIV-005 item 4: a division that grew to 6 players with a saved straight_to_bracket choice starts into groups as before', async () => {
     const { db, cleanup, divId } = await setup(6);
     try {
@@ -206,7 +194,7 @@ describe('DIV-005 item 3: small-division choice', () => {
     }
   });
 
-  it('DIV-005 item 4: the stage route alone never moves a straight division to its playoffs without a bracket', async () => {
+  it('BRK-001 AC4 (#1321): the stage route never moves a small division with a stored straight_to_bracket to its playoffs', async () => {
     const { db, cleanup, divId, app } = await setup(4);
     try {
       await patch(app, divId, 'req-small-skip', { smallDivisionChoice: 'straight_to_bracket' });
@@ -223,36 +211,18 @@ describe('DIV-005 item 3: small-division choice', () => {
     }
   });
 
-  it('DIV-005 item 4 Default: a straight_to_bracket start with fewer than 2 active players is refused and nothing changes', async () => {
-    const { db, cleanup, divId, app } = await setup(1);
-    try {
-      await patch(app, divId, 'req-small-start-one', { smallDivisionChoice: 'straight_to_bracket' });
-      await expect(createDivisionsService().startDivision(db, divId, {}, 'admin@example.test')).rejects.toMatchObject({
-        status: 409,
-        code: 'INVALID_STATE',
-        field: 'smallDivisionChoice',
-      });
-      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
-      expect(row.stage).toBe('pool');
-    } finally {
-      await cleanup();
-    }
-  });
 
-  it('DIV-005 AC3: straight_to_bracket is refused when a player is placed before the draw', async () => {
-    const { db, cleanup, divId, app } = await setup(5);
+  it('DIV-005 AC3 (#1321): a stored straight_to_bracket no longer refuses placing a player before the draw', async () => {
+    const { db, cleanup, divId } = await setup(5);
     try {
-      await patch(app, divId, 'req-small-place-straight', { smallDivisionChoice: 'straight_to_bracket' });
+      await db.update(divisions).set({ smallDivisionChoice: 'straight_to_bracket' }).where(eq(divisions.id, divId));
       const [player] = await db.select().from(players).where(eq(players.divisionId, divId)).limit(1);
-      await expect(
-        createDivisionsService().placePlayerInGroup(db, divId, { playerId: player.id, groupNumber: 1 }, 'admin@example.test'),
-      ).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE', field: 'smallDivisionChoice' });
-      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(0);
+      await createDivisionsService().placePlayerInGroup(db, divId, { playerId: player.id, groupNumber: 1 }, 'admin@example.test');
+      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(1);
     } finally {
       await cleanup();
     }
   });
-
   it('DIV-005 AC3: the size preview shows one group for one_group', async () => {
     const { cleanup, divId, app } = await setup(5);
     try {
