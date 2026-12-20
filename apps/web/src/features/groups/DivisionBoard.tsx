@@ -118,7 +118,8 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
     notify: (next, forDivision) => {
       if (forDivision === null || forDivision === divisionId) setNotice(next && { tone: next.tone === 'status' ? 'ok' : 'error', text: next.text });
     },
-    fallbackFocusId: topId,
+    // The page's toolbar, as before #1321: it is always there, whatever divisions are on.
+    fallbackFocusId: 'groups-top',
   });
   const busy = stage.stageBusy || saving;
   // The select is disabled while the save is pending, so the focus can only move after busy is false again.
@@ -247,7 +248,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
   const headingId = `${topId}-title`;
   return (
     <section className="groups-division" aria-labelledby={headingId} data-testid="groups-division" data-division-id={divisionId}>
-      <header className="groups-division-head" id={topId} tabIndex={-1}>
+      <header className="groups-division-head" id={topId}>
         <h2 id={headingId}>{division.name}</h2>
         {lockOffered && (
           <button id={`groups-stage-lock-${divisionId}`} type="button" className="admin-primary-button" disabled={busy} onClick={() => stage.openStage(divisionId, `groups-stage-lock-${divisionId}`)}>

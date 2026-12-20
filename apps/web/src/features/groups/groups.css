@@ -400,7 +400,6 @@
 .groups-screen .groups-division { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
 .groups-screen .groups-division-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .groups-screen .groups-division-head h2 { margin: 0; font-size: 20px; }
-.groups-screen .groups-division-head:focus { outline: none; }
 .groups-screen .groups-standings { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .groups-screen .groups-standings th,
 .groups-screen .groups-standings td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: center; }
