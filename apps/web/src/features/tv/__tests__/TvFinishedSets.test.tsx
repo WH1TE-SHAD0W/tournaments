@@ -118,8 +118,8 @@ afterEach(() => {
   resetTvClock();
 });
 
-describe('DSH-007 AC1–AC3, AC5: one points column per set on the TV card (#1308)', () => {
-  it('DSH-007 AC1: DSH-007 AC2: the finished sets in set order, then the set in play last and highlighted', () => {
+describe('DSH-007 AC2 (#1308 AC1–AC3, AC5): one points column per set on the TV card', () => {
+  it('DSH-007 AC2 (#1308 AC1): the finished sets in set order, then the set in play last and highlighted', () => {
     render(<TvTableCard table={inPlay()} live={undefined} now={T0 + 20 * min} />);
     expect(columns()).toEqual([
       ['11', '9', '3'],
@@ -130,7 +130,7 @@ describe('DSH-007 AC1–AC3, AC5: one points column per set on the TV card (#130
     expect(setsOf(document)).toBe('1 : 1');
   });
 
-  it('DSH-007 AC3: in a finished set the winner’s points are in the accent; the set in play has no winner', () => {
+  it('DSH-007 AC2 (#1308 AC3): in a finished set the winner’s points are in the accent; the set in play has no winner', () => {
     render(<TvTableCard table={inPlay()} live={undefined} now={T0 + 20 * min} />);
     expect(won()).toEqual([['1'], ['2']]);
   });
@@ -148,7 +148,7 @@ describe('DSH-007 AC1–AC3, AC5: one points column per set on the TV card (#130
     expect(won()).toEqual([['1', '2', '3'], []]);
   });
 
-  it('DSH-007 AC5: the set-chip strip and its per-set durations are gone; the footer keeps the set and match times', () => {
+  it('DSH-007 AC2 (#1308 AC5): the set-chip strip and its per-set durations are gone; the footer keeps the set and match times', () => {
     render(<TvTableCard table={inPlay()} live={undefined} now={T0 + 20 * min} />);
     expect(document.querySelector('.tv-set-history')).toBeNull();
     expect(document.body.textContent).not.toContain('08:12');
@@ -204,7 +204,7 @@ describe('DSH-007 AC2, SCO-014 AC2: the running set and match time from the serv
     expect(matchTime()).toBe('30:00');
   });
 
-  it('DSH-007 AC4: a finished match stops both times and keeps only its set columns, none highlighted', () => {
+  it('DSH-007 AC2 (#1308 AC4): a finished match stops both times and keeps only its set columns, none highlighted', () => {
     render(<TvTableCard table={inPlay()} live={score({ sets: [3, 1], points: [11, 4], setIndex: 3 })} now={T0 + 30 * min} />);
     expect(screen.getByText('ZÁPAS UKONČENÝ')).toBeTruthy();
     expect(setTime()).toBeNull();

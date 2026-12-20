@@ -22,15 +22,21 @@
 /*
  * DSH-007 item 2 (#1308): the score as a tennis-style overlay, composed from the card's own parts: each player's row is
  * a grid of the name, the serve dot, the sets won (accent, as before) and one points column per set in the row's mono
- * figure; the set in play is the last column, in the full points size on the format pill's accent tint; a finished
+ * figure; the set in play is the last column, in the full points size on an accent tint like the format pill; a finished
  * set's winner is in the accent. The head's small captions are the former "SETY / BODY" captions over the same columns.
  */
-.tv-court-card { --tv-dot: clamp(12px, 1.1vw, 22px); --tv-col: clamp(28px, 2.4vw, 46px); --tv-col-live: clamp(42px, 3.6vw, 68px); }
-.tv-score-head, .tv-player-row.tv-score-row { display: grid; align-items: center; column-gap: clamp(4px, .5vw, 10px); }
+.tv-court-card { --tv-dot: clamp(10px, .95vw, 18px); --tv-col: clamp(24px, 1.9vw, 36px); --tv-col-live: clamp(36px, 2.9vw, 56px); }
+.tv-score-head, .tv-player-row.tv-score-row { display: grid; align-items: center; column-gap: clamp(3px, .35vw, 6px); }
 .tv-score-head { margin-bottom: 3px; color: var(--muted-foreground); font: 650 clamp(8px, .7vw, 12px) 'Geist Mono', monospace; letter-spacing: .08em; }
 .tv-score-head > span { text-align: center; }
 .tv-score-head > .tv-head-live { color: var(--primary); }
-.tv-score-row .tv-player-name { min-width: 0; overflow-wrap: anywhere; }
+.tv-score-row .tv-player-name { min-width: 0; overflow-wrap: break-word; }
+/* Many sets (5 or more columns): the name and the figures draw smaller and the columns narrow, so full names fit. */
+.tv-score-wide { --tv-col: clamp(22px, 1.6vw, 30px); --tv-col-live: clamp(32px, 2.4vw, 46px); }
+.tv-score-row.tv-score-wide .tv-player-name { font-size: clamp(16px, 1.3vw, 24px); }
+.tv-player-row.tv-score-wide .tv-row-sets { font-size: clamp(18px, 1.7vw, 28px); }
+.tv-player-row.tv-score-wide .tv-row-set { font-size: clamp(14px, 1.25vw, 22px); }
+.tv-player-row.tv-score-wide .tv-row-set.tv-row-set-live { font-size: clamp(22px, 2.2vw, 34px); }
 .tv-serve-cell { display: flex; justify-content: center; }
 .tv-serve-dot { width: clamp(8px, .6vw, 12px); height: clamp(8px, .6vw, 12px); border-radius: 50%; background: var(--primary); }
 .tv-player-row .tv-row-sets, .tv-player-row .tv-row-set { min-width: 0; text-align: center; }

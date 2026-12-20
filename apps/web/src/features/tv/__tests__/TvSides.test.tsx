@@ -65,4 +65,23 @@ describe('SCO-015 AC6: the TV card shows the players on the sides of the set in 
     render(<TvTableCard table={table({ startLeft: null, setIndex: 1 })} live={undefined} />);
     expect(rows()).toEqual([['Mária Kováčová', '7'], ['Lucia Szabová', '5']]);
   });
+
+  it('SCO-015 AC6: DSH-007 AC2 (#1308): set columns, the winner accent and the serve dot follow their player when the ends change', () => {
+    for (const startLeft of ['A', 'B'] as const) {
+      render(<TvTableCard table={table({ startLeft, server: 'B' })} live={undefined} />);
+      const byName = Object.fromEntries(
+        Array.from(document.querySelectorAll('.tv-player-row')).map((r) => [
+          r.querySelector('.tv-player-name')?.textContent,
+          {
+            cells: Array.from(r.querySelectorAll('.tv-row-set')).map((c) => c.textContent),
+            won: Array.from(r.querySelectorAll('.tv-row-set-won')).map((c) => c.getAttribute('data-set-index')),
+            serving: r.querySelector('.tv-serve-dot') !== null,
+          },
+        ]),
+      );
+      expect(byName['Mária Kováčová']).toEqual({ cells: ['11', '7'], won: ['1'], serving: false });
+      expect(byName['Lucia Szabová']).toEqual({ cells: ['8', '5'], won: [], serving: true });
+      cleanup();
+    }
+  });
 });

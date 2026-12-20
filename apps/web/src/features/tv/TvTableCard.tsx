@@ -103,6 +103,14 @@ function sinceStamp(stamp: string | null, to: number): number | null {
 
 type Marks = ReturnType<typeof marksOf>;
 
+/** From this many set columns (a best of 5 in its deciding set, a best of 7) the rows draw in a smaller type to fit the card. */
+const WIDE_FROM = 5;
+
+/** The row's classes: the scoreboard grid, in the smaller type once the sets are many. */
+function scoreClass(base: string, columns: TvSetColumn[]): string {
+  return columns.length >= WIDE_FROM ? `${base} tv-score-wide` : base;
+}
+
 /** The grid columns of the scoreboard: the name, the serve dot, `SETY`, then one per set, the set in play wider. */
 function scoreTemplate(columns: TvSetColumn[]): string {
   return ['minmax(0, 1fr)', 'var(--tv-dot)', 'var(--tv-col)', ...columns.map((c) => (c.inPlay ? 'var(--tv-col-live)' : 'var(--tv-col)'))].join(' ');
@@ -115,7 +123,7 @@ function scoreTemplate(columns: TvSetColumn[]): string {
 function TvScoreHead({ columns }: { columns: TvSetColumn[] }) {
   const { t } = useTranslation('tv');
   return (
-    <div className="tv-score-head" aria-hidden="true" style={{ gridTemplateColumns: scoreTemplate(columns) }}>
+    <div className={scoreClass('tv-score-head', columns)} aria-hidden="true" style={{ gridTemplateColumns: scoreTemplate(columns) }}>
       <span />
       <span />
       <span>{t('table.sets')}</span>
@@ -160,7 +168,7 @@ function TvScoreRow({
     ...(serving ? [t('table.row.serving')] : []),
   ];
   return (
-    <div className="tv-player-row tv-score-row" data-side={side} style={{ gridTemplateColumns: scoreTemplate(columns) }}>
+    <div className={scoreClass('tv-player-row tv-score-row', columns)} data-side={side} style={{ gridTemplateColumns: scoreTemplate(columns) }}>
       <span className="tv-player-name">
         {name ?? t('table.unknownPlayer')}
         <PlayerMarks marks={marks} showTimeout={showTimeout} />

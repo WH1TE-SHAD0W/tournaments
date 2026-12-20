@@ -155,7 +155,7 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
     expect(el.className).toContain('tv-active-session');
   });
 
-  it("DSH-007 AC1 (#1308): each row reads name, serve dot, SETY, the finished sets' points and the set in play last; no BODY column", () => {
+  it("DSH-007 AC2 (#1308 AC1): each row reads name, serve dot, SETY, the finished sets' points and the set in play last; no BODY column", () => {
     const games = [{ index: 1, pointsA: 11, pointsB: 0, startedAt: null, endedAt: '2026-12-29T10:08:00.000Z' }];
     const el = card(inPlay({ games }));
     const rowsEl = Array.from(el.querySelectorAll('.tv-player-row'));
@@ -174,19 +174,19 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
     ]);
   });
 
-  it('DSH-007 AC1 (#1308): the serve dot moves to the live score’s server', () => {
+  it('DSH-007 AC2 (#1308 AC1): the serve dot moves to the live score’s server', () => {
     const el = card(inPlay(), score({ server: 'B' }));
     const rowsEl = Array.from(el.querySelectorAll('.tv-player-row'));
     expect(rowsEl.map((r) => r.querySelector('.tv-serve-dot') !== null)).toEqual([false, true]);
   });
 
-  it('DSH-007 AC5 (#1308): there is no strip of set chips under the names', () => {
+  it('DSH-007 AC2 (#1308 AC5): there is no strip of set chips under the names', () => {
     const el = card(inPlay());
     expect(el.querySelector('.tv-set-history')).toBeNull();
     expect(el.querySelector('.tv-set-chip')).toBeNull();
   });
 
-  it('DSH-007 AC2 (#1308): before the first set ends there is one column, the set in play', () => {
+  it('DSH-007 AC2 (#1308 AC2): before the first set ends there is one column, the set in play', () => {
     const el = card(inPlay({ sets: [0, 0], points: [0, 0], setIndex: 0 }));
     expect(setsOf(el)).toBe('0 : 0');
     expect(Array.from(el.querySelectorAll('.tv-player-row')).map((r) => setCells(r))).toEqual([['0'], ['0']]);
@@ -216,7 +216,7 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
     expect(within(el).queryByText('SET PREBIEHA')).toBeNull();
     expect(el.className).not.toContain('tv-active-session');
     expect(el.getAttribute('data-state')).toBe('finished');
-    // DSH-007 AC4 (#1308): no serve dot and no highlighted set once the match is over.
+    // DSH-007 AC2 (#1308 AC4): no serve dot and no highlighted set once the match is over.
     expect(el.querySelector('.tv-serve-dot')).toBeNull();
     expect(el.querySelector('.tv-row-set-live')).toBeNull();
     expect(el.querySelector('.tv-head-live')).toBeNull();
