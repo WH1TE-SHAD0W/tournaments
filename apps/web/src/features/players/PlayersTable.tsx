@@ -105,7 +105,6 @@ function PlayerRow({
             {initialsOf(player.name)}
           </span>
           <strong>{player.name}</strong>
-          {player.clubPlayer && <span className="admin-division-chip">{t('club.chip')}</span>}
         </span>
       </td>
       <td>{player.age === null ? <EmptyValue /> : player.age}</td>

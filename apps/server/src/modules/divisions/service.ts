@@ -151,7 +151,8 @@ async function computeDivisionSuggestion(
     if (p.age === null || p.sex === null) {
       withoutProfile.push(p.id);
     } else {
-      playerProfiles.push({ id: p.id, name: p.name, age: p.age, sex: normalizeSexForRules(p.sex) });
+      // ADM-018, DIV-001 item 6: a club player under 18 is placed as if aged 18, never in the 0–18 division.
+      playerProfiles.push({ id: p.id, name: p.name, age: rules.divisionAge(p.age, p.clubPlayer) as number, sex: normalizeSexForRules(p.sex) });
     }
   }
 
@@ -265,7 +266,8 @@ async function startSet(tx: Db, div: Division): Promise<{ playerIds: string[]; i
     p.divisionManual || placed.has(p.id) || p.age === null || p.sex === null;
   const profiles: PlayerProfile[] = active
     .filter((p) => !fixed(p))
-    .map((p) => ({ id: p.id, name: p.name, age: p.age as number, sex: normalizeSexForRules(p.sex as string) }));
+    // ADM-018, DIV-004 item 3: a club player under 18 is taken by an adult division, as if aged 18.
+    .map((p) => ({ id: p.id, name: p.name, age: rules.divisionAge(p.age, p.clubPlayer) as number, sex: normalizeSexForRules(p.sex as string) }));
   const { assignments } = rules.suggestSplit(profiles, divisionRules);
   const playerIds: string[] = [];
   const incoming: string[] = [];

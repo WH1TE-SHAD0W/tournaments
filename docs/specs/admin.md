@@ -80,7 +80,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column waits for part 2; item 3 waits for its issues
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 part 1 (`getAdminPlayers`), its "Fáza" column waits for part 2; item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions)
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted with Slovak collation (I18N-005).
@@ -461,7 +461,7 @@ and manage every tournament.
 
 ### ADM-018 Club players are marked by the admin and never advance
 - **Status:** accepted
-- **Delivered by:** waits for #1323's build
+- **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings waits for #1321's build
 - **Acceptance:**
   1. In the players section (ADM-003) the admin marks or unmarks a player as **"Registrovaný hráč
      klubu"** (a club player) by hand. The mark is admin-only: it is not on the public registration
@@ -494,6 +494,7 @@ and manage every tournament.
   42): an admin-only mark, marked kids counted and started in the adult divisions, ranked in the group
   with "mimo postupu", skipped at qualification, no placing or diploma; the column `players.club_player`
   is the owner's approved schema change. The four Defaults settled by default, 2026-12-20, #1323.
+  2026-12-20: items 1 to 5 and three of the four Defaults delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted.
 
 ### ADM-019 Club players are shown and explained around the mark
 - **Status:** accepted

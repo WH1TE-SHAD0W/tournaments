@@ -1,4 +1,4 @@
-import { suggestSplit } from '@tournaments/rules';
+import { divisionAge, suggestSplit } from '@tournaments/rules';
 import type { AdminDivision } from './divisions-model';
 
 /**
@@ -135,6 +135,8 @@ export function buildHistogram(players: readonly TimelinePlayer[], maxAge: numbe
 export interface CountedPlayer extends TimelinePlayer {
   id: string;
   divisionId: string | null;
+  /** ADM-018: a club player under 18 counts as if aged 18, never in the 0–18 division (DIV-001 item 7). */
+  clubPlayer?: boolean;
 }
 
 /**
@@ -161,7 +163,7 @@ export function countByRange(divisions: readonly AdminDivision[], players: reado
     const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
     const held = player.divisionId !== null && counts.has(player.divisionId) && !open.has(player.divisionId);
     if (held || player.age === null || !Number.isFinite(player.age) || sex === null) add(player.divisionId);
-    else profiles.push({ id: player.id, name: '', age: Math.floor(player.age), sex });
+    else profiles.push({ id: player.id, name: '', age: divisionAge(Math.floor(player.age), player.clubPlayer === true) as number, sex });
   }
   for (const [id, count] of suggestSplit(profiles, rules).counts) counts.set(id, (counts.get(id) ?? 0) + count);
   return counts;

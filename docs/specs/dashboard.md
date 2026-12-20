@@ -67,7 +67,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-004 Groups tab
 - **Status:** accepted
-- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab)
+- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab); item 3 by #1323 (`ineligible` on the public standings row, "MIMO POSTUPU" in `GroupsTab.tsx`)
 - **Acceptance:**
   1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
   2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
@@ -81,6 +81,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: owner's answer (#895): the server marks the qualifiers; green for going through, orange for a tie for the last spot with a popup, the line below a tied block.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added. Status back to accepted until #1323's build.
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 6).
+  2026-12-20: item 3 delivered by #1323; item 4 waits for #1326's build, so the status stays accepted.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented

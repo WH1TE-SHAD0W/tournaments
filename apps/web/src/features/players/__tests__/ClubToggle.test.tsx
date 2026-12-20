@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 describe('ADM-018 AC1: the admin marks or unmarks a club player in the players list', () => {
-  it('ADM-018 AC1: the toggle shows the state and marks a player with a request id; the row then shows the chip', async () => {
+  it('ADM-018 AC1: the toggle shows the state and marks a player with a request id', async () => {
     const { puts } = fakeServer();
     renderScreen();
     const row = await rowOf('Ján Varga');
@@ -60,7 +60,6 @@ describe('ADM-018 AC1: the admin marks or unmarks a club player in the players l
     fireEvent.click(toggle);
     await waitFor(() => expect(within(row).getByRole('button', { name: 'Registrovaný hráč klubu: Ján Varga' })).toHaveAttribute('aria-pressed', 'true'));
     expect(puts).toEqual([{ path: '/api/admin/players/p1/club-player', body: { clubPlayer: true }, requestId: expect.any(String) }]);
-    expect(within(row).getByText('Registrovaný hráč klubu', { selector: '.admin-division-chip' })).toBeTruthy();
   });
 
   it('ADM-018 Default: after the bracket is confirmed the refusal is said in text and the state stays', async () => {

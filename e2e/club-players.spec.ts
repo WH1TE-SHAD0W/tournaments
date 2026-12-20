@@ -33,7 +33,7 @@ async function adminServer(page: Page, opts: { refuse?: boolean } = {}) {
   return { puts };
 }
 
-test('ADM-018 AC1: the admin marks a club player from the players list; the row shows the mark', async ({ page }) => {
+test('ADM-018 AC1: the admin marks a club player from the players list', async ({ page }) => {
   const { puts } = await adminServer(page);
   await page.goto('/admin/t/t1/players');
   const row = page.getByRole('row', { name: /Ján Varga/ });
@@ -43,7 +43,7 @@ test('ADM-018 AC1: the admin marks a club player from the players list; the row 
   expect(box!.height).toBeGreaterThanOrEqual(44);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(row.getByText('Registrovaný hráč klubu', { exact: true })).toBeVisible();
+  await expect(toggle).toHaveText('Hráč klubu ✓');
   expect(puts).toEqual([{ id: 'p1', body: { clubPlayer: true }, requestId: expect.any(String) }]);
 });
 
