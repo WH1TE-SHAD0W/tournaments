@@ -81,6 +81,20 @@ export interface TieCriterionView {
  */
 export type QualifiersStatus = 'no_groups' | 'provisional' | 'ties_to_settle' | 'seed_draw_pending' | 'settled' | 'confirmed';
 
+/** One skipped club player of the bracket preview's "Preskočení" row and the eligible player who took their spot. */
+export interface SkippedPair {
+  skipped: { playerId: string; name: string };
+  /** Null when the spot stays empty: nobody moved up (ADM-018, BRK-002 item 3). */
+  movedUp: { playerId: string; name: string } | null;
+}
+
+/** A group's skipped club players (ADM-019 item 4). Groups without one have no entry. */
+export interface SkippedGroupView {
+  groupId: string;
+  groupName: string;
+  pairs: SkippedPair[];
+}
+
 export interface QualifiersView {
   divisionId: string;
   rule: { mode: 'per_group' | 'total'; count: number };
@@ -114,6 +128,12 @@ export interface QualifiersView {
     heldBack: boolean;
   }>;
   lastSpotTie: { position: number; spots: number; players: PlayerRef[]; criterion: TieCriterionView | null; decider: LastSpotDecider | null } | null;
+  /**
+   * ADM-019 item 4 (BRK-004 item 7): per group, the club players a qualifying spot passed over and the eligible
+   * player who moved up into each of their spots. Admin only: it names the mark's effect, so no public route
+   * carries it (PRV-001 item 5).
+   */
+  skipped: SkippedGroupView[];
 }
 
 /**
@@ -233,6 +253,49 @@ function lastSpotOutcome(
 }
 
 /**
+ * ADM-019 item 4 and its Default (BRK-004 item 7): who the mark passed over, and who moved up. The qualifiers are
+ * picked once more from the same groups with no ineligible player (the club flags ignored) and the two results are
+ * compared: a club player among those naive qualifiers was skipped, and a real qualifier who is not among them moved
+ * up into a spot. Per group they are paired inside the group in ranking order; for a total for the division they are
+ * paired across it in the cross-group comparison order the naive and the real pick both list them in, and each pair
+ * belongs to the skipped player's group. A skipped player with nobody left to pair has `movedUp` null: the spot stays
+ * empty (ADM-018 Default). Pure, and `[]` when no club player plays or the naive pick is not a result the rules accept.
+ */
+function skippedByGroup(
+  ranked: readonly RankedGroup[],
+  rule: { mode: 'per_group' | 'total'; count: number },
+  realQualifiers: ReadonlyArray<{ playerId: string; groupId: string }>,
+  nameOf: (playerId: string) => string,
+  groupNameOf: (groupId: string) => string,
+): SkippedGroupView[] {
+  const clubPlayers = new Set(ranked.flatMap((g) => [...(g.ineligible ?? [])]));
+  if (clubPlayers.size === 0) return [];
+  const naive = selectQualifiers(ranked.map((g) => ({ ...g, ineligible: [] })), rule.mode === 'per_group' ? { perGroup: rule.count } : { total: rule.count });
+  if (!naive.ok) return [];
+  const naiveIds = new Set(naive.qualifiers.map((q) => q.playerId));
+  const skipped = naive.qualifiers.filter((q) => clubPlayers.has(q.playerId));
+  const movedUp = realQualifiers.filter((q) => !naiveIds.has(q.playerId));
+  if (skipped.length === 0) return [];
+
+  const pairsByGroup = new Map<string, SkippedPair[]>();
+  const add = (groupId: string, pair: SkippedPair) => pairsByGroup.set(groupId, [...(pairsByGroup.get(groupId) ?? []), pair]);
+  const named = (q: { playerId: string }) => ({ playerId: q.playerId, name: nameOf(q.playerId) });
+  if (rule.mode === 'per_group') {
+    for (const g of ranked) {
+      const order = (q: { playerId: string }) => g.ranking.indexOf(q.playerId);
+      const out = skipped.filter((q) => q.groupId === g.groupId).sort((a, b) => order(a) - order(b));
+      const up = movedUp.filter((q) => q.groupId === g.groupId).sort((a, b) => order(a) - order(b));
+      out.forEach((q, i) => add(g.groupId, { skipped: named(q), movedUp: up[i] ? named(up[i]!) : null }));
+    }
+  } else {
+    skipped.forEach((q, i) => add(q.groupId, { skipped: named(q), movedUp: movedUp[i] ? named(movedUp[i]!) : null }));
+  }
+  return ranked
+    .filter((g) => (pairsByGroup.get(g.groupId) ?? []).length > 0)
+    .map((g) => ({ groupId: g.groupId, groupName: groupNameOf(g.groupId), pairs: pairsByGroup.get(g.groupId)! }));
+}
+
+/**
  * BRK-002 AC1: the qualifiers, their seeds, the cut line and the ties still to be decided, from one read
  * of a division's group stage. Only the rules package decides (RUL-008, RUL-009, RUL-010); this builds its
  * input and reads its output. Pure: no queries, no clock, no randomness.
@@ -268,7 +331,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   const emptyView = (status: QualifiersStatus): QualifiersView => ({
     divisionId: division.id, rule, criterion: division.tieDecider, status, complete: status === 'confirmed', unfinishedMatches,
     qualifiersFinal: false, seedsFinal: false, qualifiers: [],
-    cutLine: { total: 0, groups: [] }, seedTies: [], groupTies: [], lastSpotTie: null,
+    cutLine: { total: 0, groups: [] }, seedTies: [], groupTies: [], lastSpotTie: null, skipped: [],
   });
   const ranked: RankedGroup[] = [];
   if (confirmed) {
@@ -427,6 +490,8 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
       qualifiers: qualifierViews,
       cutLine: { total: qualifierViews.length, groups: cutGroups },
       seedTies, groupTies, lastSpotTie,
+      // ADM-019 item 4: admin only; the public cut line (public/cut-line.ts) copies named fields and never this one.
+      skipped: skippedByGroup(ranked, rule, qualifierViews, (id) => memberInfo.get(id)?.name ?? '', (id) => groupName.get(id) ?? ''),
     },
   };
 }

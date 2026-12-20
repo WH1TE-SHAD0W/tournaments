@@ -10,12 +10,16 @@ import type { ZodType } from 'zod';
 export const FORBIDDEN_KEY_WORDS: readonly string[] = [
   'age', 'sex', 'gender', 'birth', 'birthday', 'phone', 'email', 'mail', 'contact', 'parent', 'consent',
   'token', 'hash', 'pin', 'key', 'secret', 'password', 'settings', 'device', 'lock', 'locked',
+  // ADM-019 items 1 and 5, PRV-001 item 5: the club-player mark is admin-only; public answers carry only the
+  // derived `ineligible` flag ("mimo postupu"), never `clubPlayer` or any other key naming the club.
+  'club',
 ];
 
 /** All-lowercase compounds that cannot be split into words (`stage` must still pass, so `age` is not a suffix rule). */
 export const FORBIDDEN_KEY_COMPOUNDS: readonly string[] = [
   'playerage', 'minage', 'maxage', 'playersex', 'birthdate', 'birthyear', 'sexrule', 'phonenumber', 'contactemail',
   'parentconsent', 'personaltoken', 'tokenhash', 'registrationkey', 'refereepin', 'pinversion', 'lockedby', 'lockdevice',
+  'clubplayer',
 ];
 
 export function keyWords(key: string): string[] {
