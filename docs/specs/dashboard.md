@@ -107,13 +107,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-19: item 3 delivered by #1238.
 
 ### DSH-007 TV mode
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the sets won beside the points on each row of item 2 by #1250 (`TvRowScore`, `TvScoreHead` in `TvTableCard.tsx`)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except one: the footer's
      "Späť na turnaj" link back to the public dashboard's Tables tab.
-  2. One card per table: label, status, the players, the referee name once started, sets won, points
-     in the current set, every finished set's score and duration, a running set timer and total match
+  2. One card per table: label, status, the players, the referee name once started, sets won, the
+     points of every set played (one column per set), a running set timer and total match
      time (from server timestamps, SCO-014), and the next few games of that table's own queue. While a
      timeout runs (`current.timeoutPlayer` is not null, SCO-009 item 8), the card's body switches to a
      timeout view showing the full name of the player who took the timeout, the countdown (on the
@@ -130,7 +130,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      and ids (`stage`: group or playoff, the group's id and name, the round as a code), never prose;
      the Slovak text is in `apps/web/src/locales/sk/`. The round is named from the bracket size: a
      round of 2 is the final, of 4 the semifinal, of 8 the quarterfinal, of 16 the "Osemfinále", and
-     the third-place match "O 3. miesto". No sex or age is added to the snapshot. Each player's row shows that player's sets won (in the accent colour) beside their points in the set in play; the set-history row keeps the finished sets (score and duration) and has no separate sets total. The timeout view uses the same rows. On each player's side: the cards given (SCO-016 item 7), and the timeout
+     the third-place match "O 3. miesto". No sex or age is added to the snapshot. The score is a tennis-style overlay: each player's row reads name, serve dot, `SETY` (sets won), then one column per set with that set's points; there is no separate `BODY` column. Columns appear as play goes on: one per finished set plus the set in play, which is the last column, drawn bigger and highlighted (a best of 5 that ends 3–0 shows three columns); `NAJLEPŠÍ Z N` stays in the header. In a finished set's column the winner's points are in the accent colour. A small accent-coloured dot beside the serving player's row follows the live state's serve (RUL serve rules). Once the match is over there is no serve dot and no highlighted column: only the final set columns stay, with `ZÁPAS UKONČENÝ`. There is no strip of set chips under the names and no per-set duration; the footer keeps the running set time and the match time. Each row's accessible label reads like "Sety 1, 1. set 11, 2. set 0, 3. set 7, podáva". The public Tables tab (DSH-002) is unchanged. The timeout view uses the same rows. On each player's side: the cards given (SCO-016 item 7), and the timeout
      icon once that player's timeout is used, when the tournament's TV timeout-icon setting is on
      (SCO-009 item 6, ADM-002 item 1). The players stand on the sides of SCO-015 item 6.
   3. With more than 6 tables, the cards are split evenly over two pages that alternate.
@@ -164,6 +164,10 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   their points on their row and drops the separate sets total from the set-history row; status back
   to accepted.
   2026-12-19: item 2's sets beside the points implemented (#1250).
+  2026-12-20: owner's design (#1308): item 2's score becomes a tennis-style overlay (name, serve dot,
+  `SETY`, one points column per played set with the set in play last and highlighted, set winners'
+  points in the accent, no `BODY` column); the set-chip strip and its per-set durations are removed;
+  after the match no serve dot and no highlighted column. Status back to accepted.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
