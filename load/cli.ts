@@ -26,10 +26,14 @@ const HELP = `Load test for 250 viewers and 10 referees (LIV-010) with the tap-t
       --hide-every <s>         a phone hides its tab about once in this many seconds; 0 = never (default ${RUN_DEFAULTS.hideEverySeconds})
       --grace-ms <ms>          wait for the last events after the referees stop (default ${RUN_DEFAULTS.graceMs})
       --label <text>           the run's name in the report (default ${RUN_DEFAULTS.label})
+      --tournament <id>        load this tournament (the id in /admin/t/<id>); default: the unscoped addresses
       --out <file.md>          also write the report there (and the same name with .json)
       --smoke                  a short run: 20 viewers, 2 referees, 60 s, 5 s ramp-up
 
   Exit code: 0 when every check passed, 1 when one failed, 2 for a usage error.`;
+
+/** The shape the live hub accepts for `/ws?tournament=` (LIV-004 item 4). */
+const TOURNAMENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 function numberArg(flag: string, raw: string | undefined, min: number, max: number): number {
   const n = Number(raw);
@@ -83,6 +87,15 @@ export function parseRunArgs(argv: string[]): ParsedRun {
       case '--label':
         options.label = (value() ?? '').trim() || RUN_DEFAULTS.label;
         break;
+      case '--tournament': {
+        const id = (value() ?? '').trim();
+        if (!TOURNAMENT_ID.test(id))
+          throw new Error(
+            'load: --tournament needs a tournament id (letters, digits, - or _), as in /admin/t/<id>',
+          );
+        options.tournamentId = id;
+        break;
+      }
       case '--out':
         out = value();
         if (!out) throw new Error('load: --out needs a file name');

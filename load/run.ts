@@ -42,6 +42,11 @@ export interface RunOptions {
   graceMs: number;
   /** A name for the run in the report (no host). */
   label: string;
+  /**
+   * The tournament to load (#1328). Set: every call uses its scoped addresses (`/api/public/t/<id>/…`,
+   * `/api/referee/t/<id>/…`, `/ws?tournament=<id>`, LIV-004 item 4). Unset: the unscoped addresses.
+   */
+  tournamentId?: string;
   log?: (line: string) => void;
   signal?: { stopped: boolean };
 }
@@ -142,9 +147,24 @@ function nextStep(s: Play): 'finish' | 'confirm-set' | 'tap' {
   return 'tap';
 }
 
+/** The API path prefixes and the WebSocket address for one tournament, or the unscoped ones (#1328). */
+export function loadAddresses(baseUrl: string, tournamentId?: string) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const scope = tournamentId ? `/t/${encodeURIComponent(tournamentId)}` : '';
+  const ws = `${base.replace(/^http/, 'ws')}/ws`;
+  return {
+    base,
+    publicPrefix: `/public${scope}`,
+    refereePrefix: `/referee${scope}`,
+    wsUrl: tournamentId ? `${ws}?tournament=${encodeURIComponent(tournamentId)}` : ws,
+  };
+}
+
 export async function runLoad(options: RunOptions): Promise<LoadReport> {
-  const base = options.baseUrl.replace(/\/+$/, '');
-  const wsUrl = `${base.replace(/^http/, 'ws')}/ws`;
+  const { base, publicPrefix, refereePrefix, wsUrl } = loadAddresses(
+    options.baseUrl,
+    options.tournamentId,
+  );
   const log = options.log ?? ((line: string) => console.log(line));
   const signal = options.signal ?? { stopped: false };
   const tracker = new DeliveryTracker();
@@ -213,7 +233,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
   }
 
   async function publicGet(path: string): Promise<unknown> {
-    const r = await call('GET', `/public${path}`);
+    const r = await call('GET', `${publicPrefix}${path}`);
     if (r.status !== 200) {
       counts.viewers.httpErrors++;
       return null;
@@ -222,7 +242,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
   }
 
   // ---------------------------------------------------------------- tables
-  const tablesBody = await call('GET', '/public/tables');
+  const tablesBody = await call('GET', `${publicPrefix}/tables`);
   if (tablesBody.status !== 200)
     throw new Error(`load: reading the public tables failed (HTTP ${tablesBody.status})`);
   const tableIds = ((tablesBody.body as { tables: { id: string; status: string }[] }).tables ?? [])
@@ -392,7 +412,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
   // ---------------------------------------------------------------- referees
   const signin = await call(
     'POST',
-    '/referee/signin',
+    `${refereePrefix}/signin`,
     { 'x-device-id': 'load-ref-1' },
     { pin: options.pin },
   );
@@ -428,7 +448,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
     const deviceId = `load-ref-${n}`;
     const headers = { cookie, 'x-device-id': deviceId };
     const post = (matchId: string, action: string, body: Record<string, unknown>) =>
-      call('POST', `/referee/matches/${encodeURIComponent(matchId)}/${action}`, headers, {
+      call('POST', `${refereePrefix}/matches/${encodeURIComponent(matchId)}/${action}`, headers, {
         ...body,
         deviceId,
       });
@@ -531,7 +551,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
     }
 
     while (running()) {
-      const listReply = await call('GET', '/referee/matches', headers);
+      const listReply = await call('GET', `${refereePrefix}/matches`, headers);
       if (listReply.status !== 200) {
         counts.actions.failed++;
         await sleep(2000);
