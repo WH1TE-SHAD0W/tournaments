@@ -42,7 +42,6 @@ async function sendLoseAndRepeat(db: Db, app: Hono, path: string, requestId: str
 }
 
 const audits = async (db: Db, what: string) => db.select().from(auditEntries).where(eq(auditEntries.what, what));
-const auditCount = (db: Db, what: string) => async () => (await audits(db, what)).length;
 const matchesOf = (db: Db, stage: 'playoff' | 'decider') => db.select().from(matches).where(and(eq(matches.divisionId, 'd1'), eq(matches.stage, stage)));
 
 /** Three alike groups of three, top 2 advance: the six qualifiers wait for a seed draw. */
@@ -102,19 +101,6 @@ describe('PLT-001 AC2 (#1193): the playoffs routes that create a draw or matches
       expect(preview.canConfirm).toBe(true);
       await sendLoseAndRepeat(db, app, '/api/playoffs/d1/bracket', 'req-1193-bracket', { mode: 'byes', version: preview.version }, 201, async () => (await matchesOf(db, 'playoff')).length);
       expect(await audits(db, 'playoffs.confirm_bracket')).toHaveLength(1);
-    });
-  });
-
-  it('PLT-001 AC2: a straight bracket draw whose answer is lost after the commit is replayed, not drawn again', async () => {
-    await withDb(async (db) => {
-      await seedBase(db);
-      await db.update(divisions).set({ stage: 'started', smallDivisionChoice: 'straight_to_bracket' }).where(eq(divisions.id, 'd1'));
-      await addPlayers(db, ['s1', 's2', 's3', 's4', 's5']);
-      const app = lostAnswerApp(db);
-      const body = await sendLoseAndRepeat(db, app, '/api/playoffs/d1/bracket-draw', 'req-1193-straight', undefined, 200, auditCount(db, 'playoffs.bracket_draw'));
-      const [stored] = await db.select().from(divisions).where(eq(divisions.id, 'd1'));
-      expect(stored!.bracketDraw).toMatchObject({ order: body.order });
-      expect(await audits(db, 'playoffs.bracket_draw')).toHaveLength(1);
     });
   });
 });

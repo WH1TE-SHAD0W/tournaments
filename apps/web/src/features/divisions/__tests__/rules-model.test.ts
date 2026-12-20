@@ -119,6 +119,11 @@ describe('DIV-005 AC1 and RUL-005: the preview plan follows the rules package', 
     expect(groupPlan(5, 'count', '4', '3', 'one_group')).toEqual({ sizes: [5], matches: 10 });
   });
 
+  it('DIV-005 AC3 (#1321): under 6 players the plan is always one group, with no choice or a stored straight_to_bracket', () => {
+    expect(groupPlan(5, 'count', '4', '2', null)).toEqual({ sizes: [5], matches: 10 });
+    expect(groupPlan(4, 'size', '2', '2', 'straight_to_bracket')).toEqual({ sizes: [4], matches: 6 });
+  });
+
   it('DIV-005 AC3: the one-group choice does not apply once the division has 6 or more players', () => {
     expect(groupPlan(8, 'size', '4', '2', 'one_group')).toEqual({ sizes: [4, 4], matches: 12 });
   });

@@ -83,7 +83,10 @@ describe('DIV-005 item 4 (#893): a division straight to its bracket', () => {
     expect(nextStageMove('started', true)).toEqual({ kind: 'openBracket' });
     expect(nextStageMove('started', false)).toEqual({ kind: 'lock' });
     expect(nextStageMove('pool', true)).toEqual({ kind: 'start' });
-    expect(goesStraight({ smallDivisionChoice: 'straight_to_bracket' })).toBe(true);
+  });
+
+  it('DIV-005 AC3 (#1321): no division goes straight to its bracket any more; a stored straight_to_bracket is ignored', () => {
+    expect(goesStraight({ smallDivisionChoice: 'straight_to_bracket' })).toBe(false);
     expect(goesStraight({ smallDivisionChoice: 'one_group' })).toBe(false);
     expect(goesStraight({})).toBe(false);
   });

@@ -383,9 +383,7 @@
 .groups-screen .admin-text-button { min-height: 44px; border: 0; padding: 0 10px; color: var(--muted-foreground); background: transparent; font-size: 13px; }
 
 /* DIV-006 AC2: the placement panel and the pin buttons (44px tap targets; the panel frame follows the schedule panel). */
-.groups-screen .groups-place-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
 .groups-screen .groups-place-head h2 { margin: 4px 0 0; font-size: 18px; }
-.groups-screen .groups-pin-button { min-height: 44px; }
 
 /* DIV-003 AC2: the locked-group move controls keep 44 px tap targets (phone first). */
 .groups-locked-move .groups-touch {
@@ -393,3 +391,20 @@
 }
 /* ADM-006 (#427): each fixture opens the admin's match editor (match-editor/MatchEditorDialog.tsx). */
 .groups-screen .groups-schedule .admin-berger-fixtures article .groups-edit-result { align-self: flex-start; }
+
+/* DIV-013 (#1321): the division toggles (the tables picker's buttons, components/pick-toggle.css), the divisions
+   stacked under their names, and each group's live standings. Composed from the board's own parts and theme colours. */
+.groups-screen .groups-division-picker { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.groups-screen .groups-picker-label { color: var(--muted-foreground); font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase; }
+.groups-screen .groups-division-picker .groups-hint { margin: 0; }
+.groups-screen .groups-division { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.groups-screen .groups-division-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.groups-screen .groups-division-head h2 { margin: 0; font-size: 20px; }
+.groups-screen .groups-standings { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.groups-screen .groups-standings th,
+.groups-screen .groups-standings td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: center; }
+.groups-screen .groups-standings thead th { color: var(--muted-foreground); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.groups-screen .groups-standings .groups-standings-name { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+.groups-screen .groups-standings thead th:nth-child(2) { text-align: left; }
+.groups-screen .groups-standings tbody tr:last-child th,
+.groups-screen .groups-standings tbody tr:last-child td { border-bottom: 0; }

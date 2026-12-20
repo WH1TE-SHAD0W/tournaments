@@ -6,6 +6,7 @@ import { RpcError, RpcNetworkError, isUnanswered, randomRequestId } from '@/lib/
 import { translateErrorCode } from '@/lib/i18n';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
+import { PickToggle } from '@/components/PickToggle';
 import { OffReason } from '../divisions/OffReason';
 import { boardKey, fetchBoard } from '../control-room/board-api';
 import { createTable, deleteTable, fetchTables, tablesKey } from './tables-api';
@@ -151,13 +152,10 @@ export function TablesPanel() {
     return (
       <li key={key} className="admin-table-pick-item">
         <OffReason tipId={tipId} reason={reason ? t(`setup.tables.off.${reason}`, { count: MIN_TABLES, max: MAX_TABLES }) : null}>
-          <button
-            type="button"
-            className={[table && !extra ? 'admin-primary-button' : 'admin-secondary-button', 'admin-table-pick', extra ? 'admin-table-pick-extra' : '']
-              .filter(Boolean)
-              .join(' ')}
+          <PickToggle
+            className={extra ? 'admin-table-pick-extra' : undefined}
             data-out={out || undefined}
-            aria-pressed={extra ? undefined : table !== null}
+            pressed={extra ? undefined : table !== null}
             aria-label={name}
             aria-disabled={off || undefined}
             aria-describedby={off ? tipId : undefined}
@@ -169,7 +167,7 @@ export function TablesPanel() {
             }}
           >
             {label}
-          </button>
+          </PickToggle>
         </OffReason>
       </li>
     );

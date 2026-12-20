@@ -118,8 +118,9 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
   it('BRK-001 AC1: a division with no group match is not complete and the preview stays closed', async () => {
     await withApp(async (ctx) => {
       await seedBase(ctx.db);
-      const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3']);
-      await addGroup(ctx.db, 'ga', [p.a1!, p.a2!, p.a3!], false);
+      // Six players, so the division goes on to a bracket (fewer skip it, BRK-001 item 4).
+      const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']);
+      await addGroup(ctx.db, 'ga', [p.a1!, p.a2!, p.a3!, p.a4!, p.a5!, p.a6!], false);
       expect((await ctx.get('d1/group-stage')).body).toEqual({
         divisionId: 'd1', stage: 'group_stage', complete: false, totalMatches: 0, unfinishedMatches: 0, bracketOpen: false,
       });

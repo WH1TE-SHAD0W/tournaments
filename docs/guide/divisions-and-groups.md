@@ -18,26 +18,23 @@ Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the
    review it and press **Potvrdiť zaradenie** ([admin-division-split.md](admin-division-split.md)). Single players
    can be moved on **Hráči** ([admin-players.md](admin-players.md)).
 3. **Merge small divisions.** A division with fewer than 3 players is marked; merge it into another.
-4. **Optional: place or pin players** on **Skupiny** before the draw, for example to keep two clubmates apart
-   ([admin-groups.md](admin-groups.md#place-and-pin-players-before-the-draw)).
-5. **Start the division** with **Spustiť kategóriu** on **Kategórie**. The groups are drawn and registration for
+4. **Start the division** with **Spustiť kategóriu** on **Kategórie**. The groups are drawn and registration for
    that division closes.
-6. **Adjust the groups** on **Skupiny**: draw again with **Automaticky rozdeliť do skupín**, move or swap players,
+5. **Adjust the groups** on **Skupiny**: turn the division on with its toggle, drag or move and swap players,
    then **Uložiť zmeny** ([admin-groups.md](admin-groups.md)).
-7. **Start the group matches** with **Začať zápasy v skupinách** (this also locks the groups). The round-robin matches are created and the first ones go into the
+6. **Start the group matches** with **Začať zápasy v skupinách** (this also locks the groups). The round-robin matches are created and the first ones go into the
    table queues at once ([tables-and-control-room.md](tables-and-control-room.md)).
-8. When the group matches are played, go on to [playoffs.md](playoffs.md).
+7. When the group matches are played, go on to [playoffs.md](playoffs.md).
 
-A division with fewer than 6 players offers **Malá kategória**: **Jedna skupina** (one group), or **Rovno do pavúka**
-(straight to the bracket: no groups; after **Spustiť kategóriu** the division's card offers **Otvoriť pavúk**, where the seed
-order is drawn, see [playoffs.md](playoffs.md#straight-to-the-bracket)).
+A division with fewer than 6 players always plays one group and no bracket: its group standings are its final
+placings ([playoffs.md](playoffs.md#a-division-without-a-bracket-under-6-players)).
 
 ## What the screens show
 - **Kategórie**: one card per division with its age range, sex rule, active players, the stage track with the
   current step, and one button for the next move. The suggested split card is at the top.
-- **Skupiny**: the division picker, the small-division choice, the placed and pinned players, one card per group,
-  the move and swap forms, the unsaved changes (**NEULOŽENÉ ZMENY**), and after the lock the schedule
-  (**Bergerov rozpis**) by round.
+- **Skupiny**: the division toggles, then for every division that is on its name, one card per group (with the live
+  standings once its group matches have started), the move and swap forms, the unsaved changes (**NEULOŽENÉ ZMENY**),
+  and after the lock the schedule (**Bergerov rozpis**) by round.
 
 ## When something goes wrong
 - **A player registered late, after the start.** Before the lock: add them and move them into a group on **Skupiny**.

@@ -402,7 +402,6 @@ async function generateDivisionGroupsAndDraw(
   if (playerIds.length === 0) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'divisionId');
   }
-  refuseStraightToBracket(div, playerIds.length);
 
   // Keep-and-fill never changes the number of groups: zero base sizes let fitGroupSizes spread the
   // unplaced players evenly over the existing groups, on top of the places that stay.
@@ -556,37 +555,31 @@ async function generateDivisionGroupsAndDraw(
 }
 
 /** DIV-005 item 3: a division with fewer than this many active players may choose its small-division layout. */
-export const SMALL_DIVISION_LIMIT = 6;
+export const SMALL_DIVISION_LIMIT = rules.SMALL_DIVISION_LIMIT;
+
+/** DIV-005 item 3 (#1321): no division goes straight to its bracket any more. */
+const STRAIGHT_TO_BRACKET_OFFERED = false;
 
 /**
- * The group count a draw uses (DIV-005 item 3). Under the limit, `one_group` means one group with every player;
- * otherwise the division's stored group count (or the target size) decides, as before.
+ * The group count a draw uses (DIV-005 item 3, #1321): under the limit the division always plays one group, whatever
+ * its target size, group count or stored small-division choice; otherwise the stored group count (or the target size)
+ * decides, as before.
  */
-function effectiveGroupCount(div: Pick<Division, 'groupCount' | 'smallDivisionChoice'>, playerCount: number): number | undefined {
-  if (div.smallDivisionChoice === 'one_group' && playerCount < SMALL_DIVISION_LIMIT) return 1;
+function effectiveGroupCount(div: Pick<Division, 'groupCount'>, playerCount: number): number | undefined {
+  if (playerCount < SMALL_DIVISION_LIMIT) return 1;
   return div.groupCount ?? undefined;
 }
 
 /**
- * `straight_to_bracket` has no group stage and the bracket seeding from group results is not built yet (BRK-004):
- * group generation refuses cleanly instead of guessing a seeding rule.
- */
-function refuseStraightToBracket(div: Pick<Division, 'smallDivisionChoice'>, playerCount: number): void {
-  if (div.smallDivisionChoice === 'straight_to_bracket' && playerCount < SMALL_DIVISION_LIMIT) {
-    throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
-  }
-}
-
-/**
- * DIV-005 item 4 (#893): the division goes straight to its bracket: its stored choice is `straight_to_bracket` and it
- * has no groups. Its bracket is drawn in the playoffs module (BRK-004 items 4 to 6); here it only starts and moves on
- * without groups.
+ * Going straight to the bracket is no longer offered (DIV-005 items 3 and 4 as changed by #1321): a stored
+ * `straight_to_bracket` is ignored (the column stays, unused) and the division starts into one group. The old straight
+ * start below is never reached; its removal is left to a follow-up so this change stays small.
  */
 export async function goesStraightToBracket(
   tx: Db,
   div: Pick<Division, 'id' | 'smallDivisionChoice' | 'stage' | 'tournamentId'>,
 ): Promise<boolean> {
-  if (div.smallDivisionChoice !== 'straight_to_bracket') return false;
+  if (!STRAIGHT_TO_BRACKET_OFFERED || div.smallDivisionChoice !== 'straight_to_bracket') return false;
   const [anyGroup] = await tx.select({ id: groups.id }).from(groups).where(eq(groups.divisionId, div.id)).limit(1);
   if (anyGroup) return false;
   // Before the start the choice counts only under the limit (DIV-005 item 3): a division that grew to 6 or more players
@@ -1301,6 +1294,11 @@ export function createDivisionsService(): DivisionsService {
         // BRK-006 item 1 (#936): `completed` only once the final placings are fixed. The playoffs module reads its own
         // bracket; `completeDivision` fixes the placings before it calls this, so its check passes.
         // Loaded on use: the playoffs service imports this module, so a static import would close a cycle at load time.
+        // BRK-001 item 4 (#1321): a division whose groups hold fewer than 6 players has no bracket and never enters it.
+        if (input.stage === 'playoffs' && current.stage !== 'playoffs') {
+          const { skipsBracketDivision } = await import('../playoffs/service.js');
+          if (await skipsBracketDivision(tx as unknown as Db, id)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+        }
         if (input.stage === 'completed' && current.stage !== 'completed') {
           const { placingsFixed } = await import('../playoffs/service.js');
           if (!(await placingsFixed(tx as unknown as Db, id))) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'placings');
@@ -1805,7 +1803,6 @@ export function createDivisionsService(): DivisionsService {
           // Until a draw has run, create every group the current player count needs that is still missing.
           if (!(await isDivisionDrawn(txDb, div))) {
             const activeCount = (await getAdminPlayers(txDb, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === div.id).length;
-            refuseStraightToBracket(div, activeCount);
             const sizes = rules.groupSizes(activeCount, { targetSize: div.groupSize, groupCount: effectiveGroupCount(div, activeCount) });
             for (let i = 0; i < sizes.length; i++) {
               const name = `Skupina ${String.fromCharCode(65 + i)}`;

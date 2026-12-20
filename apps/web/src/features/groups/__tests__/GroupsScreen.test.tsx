@@ -267,32 +267,6 @@ describe('DIV-007 AC1: the admin groups board', () => {
     expect(moveRequests(fake)).toHaveLength(1);
   });
 
-  it('DIV-007 AC1: switching division clears the notice and the picks and shows the other division', async () => {
-    fake.divisions = [
-      { id: 'div-a', name: 'Muži' },
-      { id: 'div-b', name: 'Ženy' },
-    ];
-    fake.groupsByDivision = {
-      'div-b': [{ id: 'g-9', name: 'Skupina 9', locked: false, pinned: false, members: [{ playerId: 'p-zuzana', name: 'Zuzana Balážová', position: 1, pinned: false, preAssigned: false }] }],
-    };
-    fakeServer(fake);
-    fake.mutate = (method, url) => (method === 'POST' && url === '/api/admin/divisions/move' ? reply(200, { success: true, unevenWarning: 'UNEVEN_GROUP_SIZES' }) : null);
-    renderScreen();
-    await screen.findByRole('region', { name: 'Skupina 1' });
-    const moveForm = screen.getByRole('form', { name: 'Presunúť hráča' });
-    fireEvent.change(within(moveForm).getByLabelText('Hráč na presun'), { target: { value: 'p-peter' } });
-    fireEvent.change(within(moveForm).getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
-    fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
-    expect(await screen.findByText('Skupiny majú rozdielny počet hráčov. Zmena je uložená.')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Kategória'), { target: { value: 'div-b' } });
-    expect(screen.queryByText('Skupiny majú rozdielny počet hráčov. Zmena je uložená.')).not.toBeInTheDocument();
-    expect(await screen.findByRole('region', { name: 'Skupina 9' })).toBeInTheDocument();
-    // The form is read again: the board re-mounts it while the other division loads.
-    expect(within(screen.getByRole('form', { name: 'Presunúť hráča' })).getByLabelText('Hráč na presun')).toHaveValue('');
-  });
-
   it('DIV-007 AC1: a 409 MATCH_LOCKED says the groups were locked meanwhile, not that a match is, and reads the groups again', async () => {
     fakeServer(fake);
     fake.mutate = (method, url) => (method === 'POST' && url === '/api/admin/divisions/swap' ? reply(409, { code: 'MATCH_LOCKED' }) : null);
@@ -608,16 +582,6 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     expect(await screen.findByRole('region', { name: '1. kolo' })).toBeInTheDocument();
     expect(screen.queryByText(/Rozpis tejto skupiny ešte nie je/)).not.toBeInTheDocument();
     await waitFor(() => expect(fake.calls.filter((c) => c.method === 'GET' && c.url.endsWith('/groups')).length).toBeGreaterThanOrEqual(2));
-  });
-
-  it('DIV-008 AC1: Obnoviť reads the groups and the division list again', async () => {
-    fakeServer(fake);
-    renderScreen();
-    await screen.findByRole('region', { name: 'Skupina 1' });
-    const divisionReads = () => fake.calls.filter((c) => c.method === 'GET' && c.url === '/api/admin/divisions').length;
-    const initial = divisionReads();
-    fireEvent.click(screen.getByRole('button', { name: 'Obnoviť' }));
-    await waitFor(() => expect(divisionReads()).toBeGreaterThan(initial));
   });
 
   it('DIV-008 AC1: closing the schedule with X gives the focus back to the Bergerov rozpis button', async () => {

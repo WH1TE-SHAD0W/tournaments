@@ -103,16 +103,6 @@
 .admin-setup .admin-tables-count { margin: 0; padding-top: 10px; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
 .admin-setup .admin-tables .admin-field-hint { margin: 2px 0 4px; }
 .admin-setup .admin-tables #tables-hint { padding-top: 10px; }
-.admin-setup .admin-table-picker { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.admin-setup .admin-table-pick-item { display: flex; }
-.admin-setup .admin-table-pick-item .admin-off-reason { display: flex; }
-.admin-setup .admin-table-pick { width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; text-align: center; font: 700 16px var(--font-mono); font-variant-numeric: tabular-nums; }
-.admin-setup .admin-table-pick-extra { width: auto; min-width: 48px; max-width: 100%; padding: 0 12px; font: 700 14px 'Geist', sans-serif; overflow: hidden; text-overflow: ellipsis; }
-.admin-setup .admin-table-pick[aria-disabled='true'] { cursor: not-allowed; opacity: .6; }
-.admin-setup .admin-secondary-button.admin-table-pick[aria-disabled='true']:hover { border-color: var(--border); color: var(--foreground); }
-.admin-setup .admin-table-pick[aria-busy='true'] { cursor: progress; }
-.admin-setup .admin-table-pick[data-out] { border: 2px dashed var(--foreground); }
-.admin-setup .admin-table-picker .admin-off-reason-tip { top: calc(100% + 4px); left: 0; right: auto; max-width: min(360px, 100%); text-align: left; }
 .admin-setup .admin-secondary-button:disabled { cursor: not-allowed; opacity: .5; }
 .admin-setup .admin-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--background), transparent 15%); }
 .admin-setup .admin-dialog { width: min(480px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 7px; padding: 16px; background: var(--surface); color: var(--foreground); }
