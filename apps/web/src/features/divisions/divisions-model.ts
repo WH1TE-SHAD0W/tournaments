@@ -97,6 +97,16 @@ export function sortDivisions(divisions: readonly AdminDivision[]): AdminDivisio
 }
 
 /**
+ * Divisions as the screen lists its cards: by lower age, then for any sex before men before women, then by name
+ * (I18N-005), so the cards follow the age timeline.
+ */
+export function sortDivisionsByAge(divisions: readonly AdminDivision[]): AdminDivision[] {
+  const sexOrder: Record<AdminDivision['sexRule'], number> = { any: 0, male: 1, female: 2 };
+  const collator = new Intl.Collator('sk');
+  return [...divisions].sort((a, b) => a.minAge - b.minAge || sexOrder[a.sexRule] - sexOrder[b.sexRule] || collator.compare(a.name, b.name));
+}
+
+/**
  * The players who move into the new division when a division is split evenly: the second half of the movable
  * players in the given order (by name). With an odd count the source keeps the extra player.
  */
