@@ -1,6 +1,6 @@
 ---
 # Registers an outbound-only runner as the deploy user. The runner must never run pull request
-# code: the workflow that uses it (deploy-staging.yml) triggers only from main.
+# code: the workflow that uses it (main.yml, the main entry of the pipeline) triggers only from main.
 
 - name: Refuse any host that is not the staging stack
   ansible.builtin.assert:
@@ -108,7 +108,8 @@
 
 # The trust boundary is the runner, not the workflow file: any workflow on any ref of a public
 # repository can ask for these labels. This root-owned hook runs before every job and fails the job
-# unless it is deploy-staging.yml from main of this repository, started by workflow_run or by hand.
+# unless it is main.yml (the main entry of the pipeline, PLT-008 item 7) from main of this repository,
+# started by a push to main or by hand; never a pull request event.
 # It lives on the VM, so no branch or pull request can change it.
 - name: Install the job guard that refuses every job but the staging deploy from main
   ansible.builtin.copy:
@@ -121,16 +122,16 @@
       # Installed by compose/ansible/roles/github_runner. Runs before every job on this runner.
       repo="{{ repo_url | regex_replace('^https://github.com/', '') | regex_replace('[.]git$', '') | lower }}"
       lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
-      want_workflow="$repo/.github/workflows/deploy-staging.yml@refs/heads/main"
+      want_workflow="$repo/.github/workflows/main.yml@refs/heads/main"
       if [ "$(lc "${GITHUB_REPOSITORY:-}")" != "$repo" ] \
         || [ "$(lc "${GITHUB_WORKFLOW_REF:-}")" != "$want_workflow" ] \
         || [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
-        echo "This runner only runs deploy-staging.yml from main. Job refused." >&2
+        echo "This runner only runs main.yml from main. Job refused." >&2
         exit 1
       fi
       case "${GITHUB_EVENT_NAME:-}" in
-        workflow_run | workflow_dispatch) exit 0 ;;
-        *) echo "This runner only runs on workflow_run or workflow_dispatch. Job refused." >&2; exit 1 ;;
+        push | workflow_dispatch) exit 0 ;;
+        *) echo "This runner only runs on push or workflow_dispatch. Job refused." >&2; exit 1 ;;
       esac
 
 - name: Make the runner run the job guard before every job
