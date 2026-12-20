@@ -125,7 +125,8 @@ test('DIV-001 AC4: the arrow keys move a focused edge by one year, and the focus
   await expect(edge).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(edge).toHaveAttribute('aria-valuenow', '33');
-  expect(changes(data)).toEqual([
+  // DIV-001 item 8: the edge shows its new age before the save is sent, so wait for the requests themselves.
+  await expect.poll(() => changes(data)).toEqual([
     { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 34 } },
     { method: 'PATCH', path: '/divisions/m36', body: { minAge: 35 } },
     { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 33 } },
