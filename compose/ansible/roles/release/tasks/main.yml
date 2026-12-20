@@ -2,12 +2,12 @@
 # Deploy and rollback share this path. Every refusal runs before anything on the VM changes.
 # The stack's own work is done by compose/deploy.sh, run as the deploy user.
 
-- name: Refuse any system that is not Ubuntu 22.04 or 24.04 LTS
+- name: Refuse any system that is not Ubuntu 22.04, 24.04 or 26.04 LTS
   ansible.builtin.assert:
     that:
       - ansible_facts['distribution'] == 'Ubuntu'
       - ansible_facts['distribution_version'] in supported_ubuntu_versions
-    fail_msg: "Supported systems are Ubuntu 22.04 and 24.04 LTS. Nothing was changed."
+    fail_msg: "Supported systems are Ubuntu 22.04, 24.04 and 26.04 LTS. Nothing was changed."
 
 - name: Refuse a host without a known stack
   ansible.builtin.assert:

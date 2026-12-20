@@ -7,13 +7,13 @@
     that: stack == 'staging'
     fail_msg: "The deploy runner is for the staging VM only. Nothing was changed."
 
-- name: Refuse any system that is not Ubuntu 22.04 or 24.04 LTS on x86_64 or arm64
+- name: Refuse any system that is not Ubuntu 22.04, 24.04 or 26.04 LTS on x86_64 or arm64
   ansible.builtin.assert:
     that:
       - ansible_facts['distribution'] == 'Ubuntu'
       - ansible_facts['distribution_version'] in supported_ubuntu_versions
       - ansible_facts['architecture'] in github_runner_sha256
-    fail_msg: "Supported: Ubuntu 22.04 and 24.04 LTS on x86_64 or arm64. Nothing was changed."
+    fail_msg: "Supported: Ubuntu 22.04, 24.04 and 26.04 LTS on x86_64 or arm64. Nothing was changed."
 
 - name: Refuse a repository URL that is not a GitHub https URL
   ansible.builtin.assert:

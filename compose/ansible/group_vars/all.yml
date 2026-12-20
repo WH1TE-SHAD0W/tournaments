@@ -4,6 +4,7 @@
 supported_ubuntu_versions:
   - "22.04"
   - "24.04"
+  - "26.04"
 deploy_user: deploy
 app_root: /srv/tournaments
 repo_dir: "{{ app_root }}/repo"
