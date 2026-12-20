@@ -75,6 +75,11 @@ export const adminPlayersQuerySchema = z.object({
   status: z.union([z.enum(playerStatusEnum.enumValues), z.literal('')]).optional(),
   divisionId: queryTextSchema.optional(),
   q: queryTextSchema.optional(),
+  /**
+   * ADM-019 item 1: the admin-only "Klub" filter. `true` keeps only the marked players (ADM-018),
+   * `false` only the unmarked ones; absent or empty means no filter. Admin routes only (PRV-001 item 5).
+   */
+  clubPlayer: z.union([z.enum(['true', 'false']), z.literal('')]).optional(),
 });
 
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;

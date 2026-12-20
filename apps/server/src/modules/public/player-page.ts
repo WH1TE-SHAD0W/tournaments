@@ -13,7 +13,8 @@ const NEXT_RANK: Record<string, number> = { in_play: 0, called: 1, scheduled: 2 
  * One player's page (REG-003 item 3, DSH-006, TAB-005), found by the hash of the personal-link token. Null when
  * no record has that token (unknown, malformed, deleted or merged away: all one answer, PRV-004 / REG-004).
  * Read in one repeatable-read transaction: the lookup, the membership, the division and its standings (the
- * same `getPublicStandings` code the dashboard uses), and the player's matches. Names and results only.
+ * same `getPublicStandings` code the dashboard uses), and the player's matches. Names and results only, plus the
+ * derived `ineligible` flag of ADM-019 item 5 (a club player plays outside qualification, ADM-018).
  */
 export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: string): Promise<PublicPlayerPage | null> {
   return db.transaction(
@@ -51,6 +52,9 @@ export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: 
 
       return {
         player: { id: player.id, name: player.name, withdrawn: player.status === 'withdrawn' },
+        // ADM-019 item 5 and its Default: the card's "Hráš mimo postupu" note comes from this flag, which sits with
+        // the player's group position; the mark itself and the word "klub" never leave the server (PRV-001 item 5).
+        ineligible: player.clubPlayer === true,
         division: division ? { id: division.id, name: division.name, stage: division.stage } : null,
         group: shownGroup
           ? {

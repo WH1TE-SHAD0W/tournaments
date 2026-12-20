@@ -15,6 +15,11 @@ export interface ImportPreviewRow {
   reason?: string;
   matchesPlayerId?: string;
   matchesRowNumber?: number;
+  /**
+   * REG-007 item 4, ADM-019 item 2: the optional fourth cell "Klub" (`áno`/`ano`, empty or missing is `nie`). Absent
+   * from an older answer, which reads as not marked; an unknown value makes the row invalid (`CLUB_INVALID`).
+   */
+  clubPlayer?: boolean;
 }
 
 /** What a save came to: counts, and the rows not imported with their reason codes (no names). */

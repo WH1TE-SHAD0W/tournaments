@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { cutLineAfter } from '@tournaments/rules';
 import { liveKeys, type LiveScore } from '@/lib/live';
 import { MatchRow } from './MatchRow';
 import { fetchStandings, type PublicStandings } from './public-api';
@@ -77,10 +78,10 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
   const qualified = new Set(q.qualified);
   const tied = new Set(q.tied);
   const markOf = (playerId: string): Mark => (!shown ? null : qualified.has(playerId) ? 'in' : tied.has(playerId) ? 'tie' : null);
-  // The line goes after the last marked row, so below a tied block, and only when someone below it stays out.
   const marks = group.standings.map((row) => markOf(row.playerId));
-  const lastMarked = marks.reduce((last, m, i) => (m ? i : last), -1);
-  const cutAfter = lastMarked >= 0 && lastMarked < group.standings.length - 1 ? lastMarked : -1;
+  // DSH-004 items 2 and 4 (ADM-019 item 6): the rules package says which row the line is drawn under, so it follows
+  // the last eligible qualifier and a skipped club player (ADM-018) sits above or below it by their rank.
+  const cutAfter = shown ? cutLineAfter(group.standings.map((row) => row.playerId), qualified, tied) : -1;
   const [tieOpen, setTieOpen] = useState(false);
   return (
     <article className="group-card" aria-labelledby={headingId} data-group-id={group.id}>

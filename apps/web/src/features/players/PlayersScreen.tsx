@@ -53,6 +53,8 @@ export function PlayersScreen() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [divisionId, setDivisionId] = useState('');
+  /** ADM-019 item 1: the "Klub" filter, empty for every player and `club` for the marked ones only. */
+  const [clubFilter, setClubFilter] = useState<'' | 'club'>('');
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const [form, setForm] = useState<OpenForm | null>(null);
   /** The import dialog and the button that opened it (REG-007 AC2, #373); the focus goes back to that button. */
@@ -82,8 +84,9 @@ export function PlayersScreen() {
   const filter: PlayersFilter = {
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
     ...(divisionId ? { divisionId } : {}),
+    ...(clubFilter === 'club' ? { clubPlayer: true } : {}),
   };
-  const isFiltered = Boolean(filter.q || filter.divisionId);
+  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined);
 
   const divisions = useQuery({
     queryKey: divisionOptionsKey(),
@@ -110,6 +113,8 @@ export function PlayersScreen() {
   // The review of the waiting players reads the whole list, not the search or the division filter.
   const waiting = waitingOldestFirst(everyone.data ?? []);
   const activeCount = (everyone.data ?? []).filter((player) => player.status === 'active').length;
+  // ADM-019 item 1: how many players carry the mark, counted over the whole tournament, not over the filtered rows.
+  const clubCount = (everyone.data ?? []).filter((player) => player.clubPlayer === true).length;
   // The withdraw dialog reads the player as the list says now: a player accepted meanwhile gets the normal text.
   const withdrawingNow = withdrawing ? (everyone.data?.find((player) => player.id === withdrawing.player.id) ?? withdrawing.player) : null;
   // The delete dialog sends the version the list has now: after a stale-version refusal the refreshed record is used.
@@ -373,6 +378,15 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
+          {/* ADM-019 item 1: the "Klub" filter, in the toolbar's select control next to the category filter. */}
+          <label className="admin-select-wrap">
+            <span className="sr-only">{t('club.filter.label')}</span>
+            <select value={clubFilter} onChange={(event) => setClubFilter(event.target.value === 'club' ? 'club' : '')}>
+              <option value="">{t('club.filter.all')}</option>
+              <option value="club">{t('club.filter.only')}</option>
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
           <button type="button" className="admin-secondary-button" onClick={(event) => setImporting({ opener: event.currentTarget })} disabled={form !== null || importing !== null || rowDialogOpen}>
             {t('import.open')}
           </button>
@@ -474,6 +488,8 @@ export function PlayersScreen() {
         {players.data !== undefined && !players.isError && (
           <div className="admin-table-footer">
             <span>{t('footer.shown', { count: rows.length })}</span>
+            {/* ADM-019 item 1: the count of the marked players, next to the shown count; admin-only. */}
+            {everyone.data !== undefined && <span className="admin-club-count">{t('club.count', { n: clubCount })}</span>}
           </div>
         )}
       </section>

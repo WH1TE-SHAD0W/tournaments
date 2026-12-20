@@ -8,7 +8,8 @@ no division yet, the page says so.
 
 **Your group.** The place in your group and the group table (DSH-006 AC1). Before the first match everybody
 is level, so the page says the place is not known yet. Tied players share a place, and the page says so
-("Delíš sa o 2. miesto"). The group is shown once the organisers have locked it. Your own row is marked TY.
+("Delíš sa o 2. miesto"). The group is shown once the organisers have locked it. Your own row is marked TY. A club player (ADM-018) sees the note **Hráš mimo postupu** next to their place: they
+play and are ranked, but do not go on to the playoffs (ADM-019 item 5). Only their own card shows it.
 A withdrawn player sees that the registration was cancelled.
 
 **Your matches.** Matches in play come first, then the called one, then the ones still to play, then the

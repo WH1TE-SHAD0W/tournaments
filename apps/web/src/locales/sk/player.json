@@ -35,6 +35,7 @@
     "heading": "Poradie v skupine",
     "position": "Tvoje poradie: {{position}}. miesto",
     "tied": "Delíš sa o {{position}}. miesto",
+    "ineligible": "Hráš mimo postupu",
     "unknown": "Poradie zatiaľ nie je známe.",
     "hidden": "Skupina ešte nie je zverejnená.",
     "none": "Skupinu zatiaľ nemáš.",

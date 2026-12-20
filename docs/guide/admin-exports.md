@@ -5,6 +5,10 @@ spreadsheet (CSV), the results as a PDF, and the diplomas of its top three. All 
 names and results only, never a player's age, sex, phone or e-mail. The whole tournament's matches are a
 fourth file, `zapasy.csv`.
 
+A club player (ADM-018) is in `zapasy.csv` with every match and its result, but has no place: they are not in the
+placings CSV, the results PDF or the diplomas. No file shows the club mark or the word "klub" (ADM-019 item 7,
+ADM-007 item 4).
+
 ## In the console
 Open **Export** in the admin console (`/admin/t/<id>/export`).
 - The note at the top says the files are made by the server from the database and hold names and results only.

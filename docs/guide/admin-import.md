@@ -3,7 +3,8 @@
 For adding many players at once from a list (REG-007 AC2, #373). Open **Importovať hráčov** on the players list.
 
 ## Paste or choose a list
-1. Paste the list into **Zoznam hráčov**, or press **Vybrať súbor** and choose a CSV or text file. Use one player per line, in this order: name, age, sex (for example `Mária Kováčová, 34, F`). A header line with `vek` or `age` is skipped.
+1. Paste the list into **Zoznam hráčov**, or press **Vybrať súbor** and choose a CSV or text file. Use one player per line, in this order: name, age, sex (for example `Mária Kováčová, 34, F`). A header line with `vek` or `age` as its second cell is skipped.
+   An optional fourth cell **Klub** marks a club player ([admin-players.md](admin-players.md#club-players)): `áno` (or `ano`) marks them, `nie` or an empty cell does not; case and diacritics do not matter (`Peter Horváth, 15, M, áno`). Any other value makes that row invalid (**Štvrtá bunka Klub musí byť áno alebo nie**), so a list that used a fourth column for something else must drop it first. Marked rows show a **Klub** badge in the preview (ADM-019 item 2, REG-007 item 4).
 2. Comma, semicolon and tab work; Excel files saved in Slovak (Windows-1250) work too. The file is read in your browser and is never stored.
 3. A list has at most 500 rows and 100 000 characters.
 4. Under 16, tick **Rodič alebo zákonný zástupca súhlasí**. The tick covers the whole import; without it, those rows are not imported.

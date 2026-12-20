@@ -79,8 +79,22 @@ export function StartPreview({
 
       {preview.keep && !plan.straightToBracket && <p className="start-preview-notice start-preview-keep">{t('screen.stage.preview.keep')}</p>}
 
-      {(plan.uneven || preview.redraw || preview.noRoom || plan.blocked) && (
+      {(plan.uneven || preview.redraw || preview.noRoom || plan.blocked || preview.club.groups.length > 0 || preview.club.division) && (
         <ul className="start-preview-warnings" role="status">
+          {/* ADM-019 item 3 (DIV-004 item 5): club players over a quarter of a group. A warning only: the admin may
+              start anyway and regroup by hand (DIV-007). */}
+          {preview.club.groups.map((group) => (
+            <li key={`club-${group}`}>
+              <AlertTriangle aria-hidden="true" />
+              {t('screen.stage.preview.clubGroup', { letter: groupLetter(group) })}
+            </li>
+          ))}
+          {preview.club.division && (
+            <li>
+              <AlertTriangle aria-hidden="true" />
+              {t('screen.stage.preview.clubDivision', { clubs: preview.club.division.clubCount, limit: preview.club.division.limit })}
+            </li>
+          )}
           {plan.uneven && (
             <li>
               <AlertTriangle aria-hidden="true" />

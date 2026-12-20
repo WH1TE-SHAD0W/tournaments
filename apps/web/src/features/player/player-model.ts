@@ -27,6 +27,17 @@ export function groupView(page: PlayerPageData): GroupView {
 }
 
 /**
+ * ADM-019 item 5 and its Default (DSH-006 item 4): whether the player card shows the note "Hráš mimo postupu". It
+ * comes from the `ineligible` flag the personal-link endpoint carries for the player's own row (`GET /api/player`),
+ * never from the club mark itself, which no public answer sends (PRV-001 item 5). An answer without the flag reads
+ * as not ineligible.
+ */
+export function isIneligible(page: PlayerPageData): boolean {
+  // `=== true`, so an answer from a server that does not send the flag yet reads as not ineligible.
+  return page.ineligible === true;
+}
+
+/**
  * The index of the player's own row in the group table, or -1. Two players with one name who are tied would both
  * match on name and place, so the rows of the player's opponents are skipped first: a round-robin group meets every
  * other member, so only the player's own row is left (DSH-006 AC1).

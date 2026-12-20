@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { clubShareWarnings, type ClubShareWarnings } from '@tournaments/rules';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { fetchGroups } from '../groups/api';
 import { sortSlovak } from '@/lib/sort';
@@ -35,6 +36,12 @@ export interface StartPreviewState {
   keep: boolean;
   /** Players who keep their place in this start (all placed ones when `keep`), with their group index. */
   keptGroupOf: ReadonlyMap<string, number>;
+  /**
+   * ADM-019 item 3 (DIV-004 item 5): the club-player share warnings of the planned groups: the group indexes whose
+   * already placed club players alone are over a quarter, and the division's count against the largest that fits.
+   * A warning only; it never blocks the start.
+   */
+  club: ClubShareWarnings;
 }
 
 /** Reads what the start preview shows (#1113): the division's players and its groups as they are now. */
@@ -71,6 +78,13 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
     );
     const plan = groupPlan(division ?? {}, active.length, kept.perGroup, keep ? groupList.length : 0);
     const seedGroupOf = plan.straightToBracket ? seeds.map(() => null) : seedGroups(seeds.length, plan.sizes, fixed.perGroup);
+    // ADM-019 item 3: the share check reads what the confirmation already knows, the planned sizes and the players
+    // this start keeps in a group; the rest of the division is drawn only when the start is confirmed.
+    const clubIds = new Set(active.filter((player) => player.clubPlayer).map((player) => player.id));
+    const placedClubPerGroup = plan.sizes.map(() => 0);
+    for (const [playerId, group] of keptGroupOf) {
+      if (clubIds.has(playerId) && group < placedClubPerGroup.length) placedClubPerGroup[group] += 1;
+    }
     return {
       loading: on && (players.isPending || groups.isPending),
       failed: players.isError || groups.isError,
@@ -88,6 +102,7 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
       redraw: redrawsGroups(seeds.length, groupList),
       keep,
       keptGroupOf,
+      club: clubShareWarnings({ sizes: plan.sizes, clubCount: clubIds.size, placedClubPerGroup }),
     };
   }, [division, divisionId, on, picked, players, groups, divisions.data]);
 }

@@ -13,6 +13,7 @@ import {
   divisionCompleted,
   awaitingTable,
   groupView,
+  isIneligible,
   isStale,
   orderMatches,
   ownRowIndex,
@@ -336,6 +337,9 @@ function GroupBody({
       {state.kind === 'placed' && <p className="text-xl font-bold">{t('group.position', { position: state.position })}</p>}
       {state.kind === 'tied' && <p className="text-xl font-bold">{t('group.tied', { position: state.position })}</p>}
       {state.kind === 'unknown' && <p className="text-base">{t('group.unknown')}</p>}
+      {/* ADM-019 item 5 (DSH-006 item 4): the club player's own card says they play outside the qualification; it
+          sits with the group position and is on this card only. */}
+      {isIneligible(data) && <p className="player-ineligible-note">{t('group.ineligible')}</p>}
       {ownRow && (
         <div className="personal-standing-summary">
           <div className="standing-rank">{place}<small>{t('group.rankLabel')}</small></div>

@@ -363,7 +363,7 @@
   "import": {
     "open": "Importovať hráčov",
     "title": "Importovať hráčov",
-    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
+    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Štvrtá bunka Klub je nepovinná (áno alebo nie; prázdna znamená nie). Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
     "text": {
       "label": "Zoznam hráčov",
       "placeholder": "Mária Kováčová, 34, F"
@@ -408,6 +408,7 @@
       "NAME_INVALID": "Meno je neplatné (1 až 80 znakov).",
       "AGE_INVALID": "Vek musí byť číslo od 4 do 100.",
       "SEX_INVALID": "Pohlavie musí byť M, F alebo iné (muž, žena, iné).",
+      "CLUB_INVALID": "Štvrtá bunka Klub musí byť áno alebo nie. Prázdna bunka znamená nie.",
       "PARENT_CONFIRMATION_REQUIRED": "Hráč má menej ako 16 rokov. Najprv potvrďte súhlas rodiča alebo zákonného zástupcu.",
       "REGISTRATION_FULL": "Kapacita turnaja je naplnená a čakacia listina je vypnutá.",
       "INVALID_ROW": "Riadok sa nedá importovať.",
@@ -460,6 +461,13 @@
     }
   },
   "club": {
+    "badge": "Klub",
+    "count": "Klub: {{n}}",
+    "filter": {
+      "label": "Filtrovať hráčov klubu",
+      "all": "Všetci hráči",
+      "only": "Len hráči klubu"
+    },
     "on": "Hráč klubu ✓",
     "off": "Hráč klubu",
     "toggleLabel": "Registrovaný hráč klubu: {{name}}",

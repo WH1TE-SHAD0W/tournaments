@@ -105,6 +105,8 @@ function PlayerRow({
             {initialsOf(player.name)}
           </span>
           <strong>{player.name}</strong>
+          {/* ADM-019 item 1: the admin-only badge next to a marked player's name (ADM-018); never on a public page. */}
+          {player.clubPlayer === true && <span className="admin-club-badge">{t('club.badge')}</span>}
         </span>
       </td>
       <td>{player.age === null ? <EmptyValue /> : player.age}</td>

@@ -38,6 +38,10 @@ confirmed, with the first-round pairings (**Zápas 1**, **Zápas 2**, …; a slo
 - **Postupujúci a hranica postupu** lists the players who go through, in seed order (**Nasadenie 1** first). Each is
   marked green with **Postupuje**.
 - A green line, **Hranica postupu**, follows the last of them, with how many go through.
+- **Preskočení** (ADM-019 item 4): for each group with a club player who would have gone through, a row lists that
+  player and the one who moved up in their place (`Peter Horváth → Tomáš Novák`). When the group has too few other
+  players, the row says **miesto zostáva prázdne** and the spot stays empty. With a total for the division the
+  player who moved up can come from another group.
 - Players tied for the last spot are below the line, marked orange with **Zhoda o posledné miesto**.
 - Under the list, each group says how many of its players go through, and how many still wait on a tie.
 - A seed shown as **Nasadenie 5–6 · rozhodne los** means players of different groups are level; see *The seed draw*.

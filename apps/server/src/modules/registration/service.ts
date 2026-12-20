@@ -527,6 +527,8 @@ export type ImportRowReason =
   | 'NAME_INVALID'
   | 'AGE_INVALID'
   | 'SEX_INVALID'
+  /** ADM-019 item 2: the optional fourth cell "Klub" holds something other than `áno`/`ano`/`nie` or nothing. */
+  | 'CLUB_INVALID'
   | 'PARENT_CONFIRMATION_REQUIRED'
   | 'SAME_NAME_AGE_AS_EXISTING_PLAYER'
   | 'SAME_NAME_AGE_AS_EARLIER_ROW';
@@ -539,6 +541,8 @@ export interface ImportPreviewRow {
   /** The age cell as typed, only when it cannot be read as a number from 4 to 100 (so the admin can see it). */
   ageText?: string;
   sex: string | null;
+  /** ADM-019 item 2: the mark the fourth cell "Klub" sets (ADM-018); an empty or missing cell is false. */
+  clubPlayer: boolean;
   status: ImportRowStatus;
   reason?: ImportRowReason;
   /** Possible duplicate of this existing player (id only, no contact details). */
@@ -584,6 +588,21 @@ const IMPORT_SEXES = new Map<string, 'M' | 'F' | 'other'>([
 /** Maps an imported sex cell to its stored code, or null when it is not an accepted value. */
 export function mapImportSex(value: string): 'M' | 'F' | 'other' | null {
   return IMPORT_SEXES.get(foldImportToken(value)) ?? null;
+}
+
+// ADM-019 item 2 and its Default: the optional fourth cell "Klub", compared ignoring case and diacritics
+// (`áno`, `ano`, `Áno`, `nie`). A header row is recognised by its second cell and never reaches this map,
+// so any other non-empty value makes the row invalid (`CLUB_INVALID`), as an unknown sex cell does.
+const IMPORT_CLUB_VALUES = new Map<string, boolean>([
+  ['', false], ['ano', true], ['nie', false],
+]);
+
+/**
+ * ADM-019 item 2: maps an imported "Klub" cell to the mark, or null when the cell holds something else
+ * (the row is then invalid with `CLUB_INVALID`). An empty or missing cell is `false`.
+ */
+export function mapImportClub(value: string): boolean | null {
+  return IMPORT_CLUB_VALUES.get(foldImportToken(value)) ?? null;
 }
 
 /** Splits a line on one delimiter. A quote is special only at the start of a cell ("" inside is a quote). */
@@ -643,6 +662,8 @@ interface ParsedImportRow {
   age: number | null;
   ageText?: string;
   sex: string | null;
+  /** ADM-019 item 2: the fourth cell "Klub"; false when the cell is empty or missing. */
+  clubPlayer: boolean;
   invalidReason?: ImportRowReason;
 }
 
@@ -658,7 +679,8 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
 
     if (!headerChecked) {
       headerChecked = true;
-      // Optional header row: the second cell is "age" or "vek".
+      // Optional header row: the second cell is "age" or "vek" (ADM-019 Default: still its second cell only,
+      // whatever its fourth cell reads).
       if (cells.length >= 2 && HEADER_AGE_CELLS.has(foldImportToken(cells[1]))) {
         continue;
       }
@@ -672,14 +694,18 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
     const name = cells[0] ?? '';
     const ageText = cells[1] ?? '';
     const sexText = cells[2] ?? '';
+    // ADM-019 item 2: the optional fourth cell "Klub"; missing is the same as empty, so a three-cell file reads as before.
+    const clubText = cells[3] ?? '';
     const age = /^\d{1,3}$/.test(ageText) ? Number(ageText) : null;
     const sex = mapImportSex(sexText);
+    const club = mapImportClub(clubText);
 
     let invalidReason: ImportRowReason | undefined;
     if (cells.length < 3) invalidReason = 'MISSING_FIELDS';
     else if (name.length < 1 || name.length > 80 || name.includes('\u0000') || hasLoneSurrogate(name)) invalidReason = 'NAME_INVALID';
     else if (age === null || age < 4 || age > 100) invalidReason = 'AGE_INVALID';
     else if (sex === null) invalidReason = 'SEX_INVALID';
+    else if (club === null) invalidReason = 'CLUB_INVALID';
     else if (age < 16 && !options.parentConfirmed) invalidReason = 'PARENT_CONFIRMATION_REQUIRED';
 
     rows.push({
@@ -688,6 +714,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
       age,
       ...(age === null || age < 4 || age > 100 ? { ageText: ageText.slice(0, 20) } : {}),
       sex: sex ?? (sexText || null),
+      clubPlayer: club === true,
       invalidReason,
     });
   }
@@ -695,8 +722,9 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
 }
 
 /**
- * REG-007 AC2: classifies every row as valid, invalid (with a reason code) or a possible
- * duplicate, saving nothing. Duplicates use the one REG-004 rule (normalizedNameSql + same age and sex,
+ * REG-007 AC2 (ADM-019 item 2): classifies every row as valid, invalid (with a reason code) or a possible
+ * duplicate, saving nothing. Each row carries the mark of its optional fourth cell "Klub" (`clubPlayer`).
+ * Duplicates use the one REG-004 rule (normalizedNameSql + same age and sex,
  * any status) against existing players and against earlier rows of the same file, in one query.
  */
 export async function previewBulkImport(db: Db, content: string, options: ImportOptions = {}): Promise<ImportPreviewRow[]> {
@@ -730,7 +758,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
   }
 
   return parsed.map((r): ImportPreviewRow => {
-    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex };
+    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.clubPlayer };
     if (r.invalidReason) {
       return { ...base, status: 'invalid', reason: r.invalidReason };
     }
@@ -828,6 +856,8 @@ export async function executeBulkImport(
           source: 'admin',
           personalTokenHash: hashPersonalToken(randomBytes(16).toString('hex')),
           isDuplicate: row.status === 'possible_duplicate',
+          // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
+          clubPlayer: row.clubPlayer,
         });
         if (status === 'active') activeCount++;
         if (status === 'waitlist') waitlistedCount++;
@@ -923,6 +953,8 @@ export interface GetPlayersQuery {
   status?: string;
   divisionId?: string;
   q?: string;
+  /** ADM-019 item 1: only the marked club players (true) or only the unmarked ones (false); absent means every player. */
+  clubPlayer?: boolean;
 }
 
 /**
@@ -990,6 +1022,11 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     conditions.push(searchName(players.name, query.q));
   }
 
+  // ADM-019 item 1: the admin-only "Klub" filter on `players.club_player` (ADM-018 item 2).
+  if (query.clubPlayer !== undefined) {
+    conditions.push(eq(players.clubPlayer, query.clubPlayer));
+  }
+
   const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`;
 
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
@@ -1035,7 +1072,9 @@ export async function findPlayerByPersonalToken(db: Db, token: string, tournamen
   // REG-003 item 5: under a tournament's `/t/<id>/` only that tournament's players are found.
   const byToken = eq(players.personalTokenHash, hashPersonalToken(token));
   const [row] = await db
-    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId })
+    // `clubPlayer` is read for the player's own page only (DSH-006, ADM-019 item 5): it leaves the server as the
+    // derived `ineligible` flag, never as the mark itself (PRV-001 item 5).
+    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId, clubPlayer: players.clubPlayer })
     .from(players)
     .where(tournamentId === undefined ? byToken : and(byToken, eq(players.tournamentId, tournamentId)))
     .limit(1);

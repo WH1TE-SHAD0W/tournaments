@@ -11,7 +11,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-001 Public screens and endpoints show names and results only
 - **Status:** accepted
-- **Delivered by:** #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`)
+- **Delivered by:** #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check)
 - **Acceptance:**
   1. Public pages, TV mode and public read endpoints show full player names and results.
   2. They never return or show age, sex, phone, email, status other than withdrawn, or any token or
@@ -29,6 +29,7 @@ everything else is kept to the minimum and removed when no longer needed.
   shows public fields only).
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 5 added.
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 names the personal-link endpoint's ineligible flag for the player's own card (ADM-019 item 5).
+  2026-12-20: item 5's personal-link flag delivered by #1326.
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented

@@ -286,3 +286,6 @@
 .table-timeout-who { flex-basis: 100%; font-weight: 650; }
 /* While the view shows, the score below it grows so it stays readable (not shrunk away): the sets and the points. */
 .table-current-timeout .table-match-player strong { font-size: 18px; }
+
+/* ADM-019 item 5: the same note in the Hráč tab's position fact (the player page defines the shared look). */
+.player-tab-facts dd .player-ineligible-note { display: block; color: var(--muted-foreground); font-weight: 500; font-size: 11px; font-style: normal; }

@@ -12,6 +12,8 @@ export interface StartPlayer {
   /** DIV-012 item 1: the player's phase; with `divisionManual`, what the start set reads (DIV-001 item 7). */
   phase: number;
   divisionManual: boolean;
+  /** ADM-018: the admin's club-player mark, which the start confirmation's share warning counts (ADM-019 item 3). */
+  clubPlayer: boolean;
 }
 
 /** Cache key under the admin players list, so a sign-out and a players refresh drop it too. */
@@ -21,7 +23,7 @@ export const startPlayersKey = adminKey('players', 'start-preview');
 export async function fetchStartPlayers(): Promise<StartPlayer[]> {
   const res = await api.api.admin.players.$get({ query: {} });
   const body = (await res.json()) as unknown as {
-    players: Array<{ id: string; name: string; age?: number | null; sex?: string | null; status: string; divisionId: string | null; phase?: number; divisionManual?: boolean }>;
+    players: Array<{ id: string; name: string; age?: number | null; sex?: string | null; status: string; divisionId: string | null; phase?: number; divisionManual?: boolean; clubPlayer?: boolean }>;
   };
   return body.players.map((player) => ({
     id: player.id,
@@ -32,5 +34,6 @@ export async function fetchStartPlayers(): Promise<StartPlayer[]> {
     divisionId: player.divisionId,
     phase: player.phase ?? 1,
     divisionManual: player.divisionManual ?? false,
+    clubPlayer: player.clubPlayer === true,
   }));
 }

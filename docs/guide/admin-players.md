@@ -42,6 +42,11 @@ registration form.
   or diploma.
 - The change is audited without the name. It can be made until the division's bracket is confirmed; after that the
   button says **Po potvrdení pavúka sa to už zmeniť nedá.**
+- The list marks a club player with a small **Klub** badge next to the name. The **Klub** filter in the toolbar
+  (**Všetci hráči** / **Len hráči klubu**) shows only the marked players, and the footer counts them (**Klub: N**)
+  (ADM-019 item 1). All of it is admin only.
+- An import can set the mark from an optional fourth cell **Klub** (`áno` or `nie`), see
+  [admin-import.md](admin-import.md).
 
 ## Closing and failures
 - **Zrušiť**, **Zavrieť formulár** or Escape close the form; unsaved changes ask first.
