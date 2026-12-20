@@ -11,19 +11,19 @@ import type { AdminDivision } from '../divisions-model';
 const division = (id: string, name: string, minAge: number, maxAge: number): AdminDivision => ({ id, name, minAge, maxAge, sexRule: 'any', stage: 'pool' });
 const divisions = [division('wide', 'Mladší', 0, 12), division('tiny', 'Kadeti', 13, 16), division('narrow', 'Juniori', 17, 22), division('rest', 'Dospelí', 23, 120)];
 
-function editing(): TimelineEditing & { onSplitSex: ReturnType<typeof vi.fn>; onSplitAge: ReturnType<typeof vi.fn> } {
+function editing() {
   return {
     busy: false,
     mode: 'linked',
     onMode: vi.fn(),
     onRanges: vi.fn(),
     onGap: vi.fn(),
-    onSplitAge: vi.fn(),
-    onSplitSex: vi.fn(),
+    onSplitAge: vi.fn<(divisionId: string, axisMax: number) => void>(),
+    onSplitSex: vi.fn<(divisionId: string) => void>(),
     onMergeAge: vi.fn(),
     onMergeSex: vi.fn(),
     onCloseGaps: vi.fn(),
-  };
+  } satisfies TimelineEditing;
 }
 
 function renderTimeline(edit = editing(), onSelect = vi.fn()) {
