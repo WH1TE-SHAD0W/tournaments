@@ -1,7 +1,8 @@
 /**
  * What the TV shows at a moment (DSH-007 item 4), as a pure function of the time since the screen opened. The
- * tables come first for 2 minutes (with two pages they alternate every 15 s, DSH-007 item 3); then the group
- * standings for 20 s when there are any; then the bracket for 20 s when playoffs exist; then the tables again.
+ * tables come first for 2 minutes (with two pages they alternate every 15 s, DSH-007 item 3); then every page of the
+ * group standings, one after another, for 20 s each (#1318); then the bracket for 20 s when playoffs exist; then the
+ * tables again.
  */
 export const TV_TIMING = {
   tablesMs: 120_000,
@@ -14,21 +15,24 @@ export type TvView = 'tables' | 'standings' | 'bracket';
 
 export interface TvSlide {
   view: TvView;
-  /** The page of tables shown, 0-based; 0 outside the tables. */
+  /** The page on screen, 0-based: of the tables, or of the standings (#1318); 0 on the bracket. */
   page: number;
 }
 
 export interface TvRotationOptions {
-  /** Whether any group standings exist to show. */
-  standings: boolean;
+  /** How many standings pages there are to show (#1318); 0 or `false` with no group standings, `true` for one page. */
+  standings: number | boolean;
   /** Whether a bracket exists to show (playoffs started and the TV has a bracket view). */
   bracket: boolean;
   /** How many pages of tables there are (1 or 2). */
   pages?: number;
 }
 
+const standingsCount = ({ standings }: TvRotationOptions) =>
+  typeof standings === 'boolean' ? (standings ? 1 : 0) : Math.max(0, Math.floor(standings));
+
 function cycleMs(options: TvRotationOptions): number {
-  return TV_TIMING.tablesMs + (options.standings ? TV_TIMING.standingsMs : 0) + (options.bracket ? TV_TIMING.bracketMs : 0);
+  return TV_TIMING.tablesMs + standingsCount(options) * TV_TIMING.standingsMs + (options.bracket ? TV_TIMING.bracketMs : 0);
 }
 
 export function tvSlideAt(elapsedMs: number, options: TvRotationOptions): TvSlide {
@@ -37,7 +41,8 @@ export function tvSlideAt(elapsedMs: number, options: TvRotationOptions): TvSlid
   const at = t % cycleMs(options);
   if (at < TV_TIMING.tablesMs) return { view: 'tables', page: Math.floor(at / TV_TIMING.tablePageMs) % pages };
   const rest = at - TV_TIMING.tablesMs;
-  if (options.standings && rest < TV_TIMING.standingsMs) return { view: 'standings', page: 0 };
+  const standings = standingsCount(options);
+  if (rest < standings * TV_TIMING.standingsMs) return { view: 'standings', page: Math.floor(rest / TV_TIMING.standingsMs) };
   return { view: 'bracket', page: 0 };
 }
 
@@ -108,4 +113,24 @@ export function tvStandingsPages<T>(groups: T[], playersOf: (group: T) => number
   }
   pages.push(page);
   return pages;
+}
+
+/** One standings page (#1318): whole groups of one division only, headed with that division's name. */
+export interface TvStandingsPage<D, G> {
+  division: D;
+  groups: G[];
+}
+
+/**
+ * DSH-007 item 4 (#1318): the standings pages of every division, in the given division order (the divisions screen's,
+ * DIV-001 item 9). Each division's groups are paged on their own (`tvStandingsPages`), so a page never mixes divisions;
+ * a division with no groups has no page. With no room (below the TV layout, the page scrolls) there are no pages.
+ */
+export function tvDivisionStandingsPages<D, G>(
+  divisions: D[],
+  groupsOf: (division: D) => G[],
+  playersOf: (group: G) => number,
+  area: { width: number; height: number } = TV_STAGE,
+): Array<TvStandingsPage<D, G>> {
+  return divisions.flatMap((division) => tvStandingsPages(groupsOf(division), playersOf, area).map((groups) => ({ division, groups })));
 }

@@ -13,7 +13,7 @@ import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
 import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
 import { tvBracketZoom } from './bracket-zoom';
-import { TV_STAGE, tvCycleAt, tvSlideAt, tvStandingsPages, tvTablePages, type TvView } from './rotation';
+import { TV_STAGE, tvCycleAt, tvDivisionStandingsPages, tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { useFullscreen } from './fullscreen';
 import { TvFit } from './TvFit';
 import { fetchTables, type PublicTable } from './tv-api';
@@ -48,10 +48,11 @@ function useClock(now: () => number): { elapsed: number; at: number } {
  * TV mode (DSH-007), ported from the prototype's `LiveTvMode` for a plain browser at 1920×1080: large type, high
  * contrast and two controls in the footer, the "Späť na turnaj" exit link (#1000) and a fullscreen toggle where the
  * browser supports it (item 1, #1310); no sound. Every view sits in `TvFit`, scaled down when it would not fit the
- * screen; the group standings are split into pages of whole groups, one page per round (item 4, #1310). One card per
- * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
- * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). More than 6 tables are split evenly over
- * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. When a division
+ * screen; the group standings are split per division into pages of whole groups, in the divisions screen's order,
+ * each page headed with its division's name, and every page shows in the same round, 20 s each (item 4, #1310, #1318).
+ * One card per table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the
+ * shared socket (`lib/live`). More than 6 tables are split evenly over two pages that alternate every 15 s on the
+ * injected clock (item 3, #359); every view with more than one page has a "STRANA x / y" pill (#1318). When a division
  * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn. While the live
  * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
  * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
@@ -86,9 +87,9 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     void refetchBracket({ cancelRefetch: false });
   });
 
-  const groups = (standings.data?.divisions ?? []).flatMap((division) =>
-    division.groups.map((group) => ({ division, group })),
-  );
+  // DSH-007 item 4 (#1318): the divisions in the divisions screen's order (DIV-001 item 9), as the server ranks them.
+  const divisions = [...(standings.data?.divisions ?? [])].sort((a, b) => a.order - b.order);
+  const groups = divisions.flatMap((division) => division.groups.map((group) => ({ division, group })));
   // A division has playoffs once its bracket has matches (the same test as the Playoffs tab, DSH-005).
   const brackets = (bracket.data?.divisions ?? []).filter((d) => d.rounds.some((r) => r.matches.length > 0));
   const pages = tvTablePages(tables.data?.tables ?? []);
@@ -96,21 +97,32 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const elapsed = clock.elapsed;
   // The cards' countdowns tick in server time: the injected clock plus the offset from the tables read (tv-clock.ts).
   const serverNow = clock.at + tvClockOffset();
-  const rotation = { standings: groups.length > 0, bracket: brackets.length > 0, pages: pages.length };
+  // DSH-007 item 4 (#1310, #1318): each division's groups split into pages of whole groups that fit the room, one
+  // division per page; every page shows in the same round, one after another. Below the TV layout the page scrolls,
+  // so all the groups are one page, grouped per division (`null` from TvFit).
+  const [area, setArea] = useState<{ width: number; height: number } | null>(TV_STAGE);
+  const onArea = useCallback((next: { width: number; height: number } | null) => {
+    setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
+  }, []);
+  const standingsPages = area
+    ? tvDivisionStandingsPages(divisions, (d) => d.groups, (g) => g.standings.length, area)
+    : [];
+  const standingsCount = area ? standingsPages.length : groups.length > 0 ? 1 : 0;
+  const rotation = { standings: standingsCount, bracket: brackets.length > 0, pages: pages.length };
   const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
   const page = Math.min(slide.page, pages.length - 1);
   const cycle = tvCycleAt(elapsed, rotation);
   const shownBracket = brackets.length > 0 ? brackets[cycle % brackets.length] : undefined;
-  // DSH-007 item 4 (#1310): the standings split into pages of whole groups that fit the room; each round of the
-  // rotation shows the next page, as the brackets go through the divisions.
-  // Below the TV layout the page scrolls, so all the groups are one page (`null` from TvFit).
-  const [area, setArea] = useState<{ width: number; height: number } | null>(TV_STAGE);
-  const onArea = useCallback((next: { width: number; height: number } | null) => {
-    setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
-  }, []);
-  const standingsPages = area ? tvStandingsPages(groups, (g) => g.group.standings.length, area) : groups.length > 0 ? [groups] : [];
-  const shownGroups = standingsPages.length > 0 ? standingsPages[cycle % standingsPages.length]! : [];
+  const standingsPage = view === 'standings' ? Math.min(slide.page, Math.max(0, standingsCount - 1)) : 0;
+  const shownStandings = area ? standingsPages[standingsPage] : undefined;
+  // The page pill (#1318): the tables' pages, or the standings pages counted across the divisions.
+  const pill =
+    view === 'tables' && pages.length > 1
+      ? { page: page + 1, pages: pages.length }
+      : view === 'standings' && standingsCount > 1
+        ? { page: standingsPage + 1, pages: standingsCount }
+        : null;
   const fullscreen = useFullscreen();
 
   // DSH-007 item 6, LIV-006 item 3: while the socket is wanted but down, the last data stays and a badge says so.
@@ -147,18 +159,33 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             {eventDateLabel(tournament.date)} {t('separator')} {upper(tournament.venue)}
           </span>
         )}
-        <h1>{t(`title.${view}`)}</h1>
+        <h1>{view === 'standings' && shownStandings ? t('title.standingsDivision', { division: shownStandings.division.name }) : t(`title.${view}`)}</h1>
         <p>{t('subtitle')}</p>
-        {view === 'tables' && pages.length > 1 && (
-          <span className="tv-game-pill tv-page-pill" data-page={page + 1}>
-            {t('tables.page', { page: page + 1, pages: pages.length })}
+        {pill ? (
+          <span className="tv-game-pill tv-page-pill" data-page={pill.page}>
+            {t('page', pill)}
           </span>
+        ) : (
+          // The pill's room is kept on every view (tv.css), so the room for the cards, and with it the number of
+          // standings pages and the length of a round, never changes when the pill comes or goes (#1318).
+          <span className="tv-game-pill tv-page-pill-slot" aria-hidden="true">{'\u00a0'}</span>
         )}
       </section>
 
       <TvFit onArea={onArea}>
         {view === 'standings' ? (
-          <TvStandings groups={shownGroups} />
+          shownStandings ? (
+            <TvStandings division={shownStandings.division} groups={shownStandings.groups} />
+          ) : (
+            <div className="tv-standings-divisions">
+              {divisions.filter((d) => d.groups.length > 0).map((division) => (
+                <section key={division.id} className="tv-standings-division" data-division-id={division.id}>
+                  <h2 className="tv-standings-division-title">{t('title.standingsDivision', { division: division.name })}</h2>
+                  <TvStandings division={division} groups={division.groups} />
+                </section>
+              ))}
+            </div>
+          )
         ) : view === 'bracket' && shownBracket ? (
           <TvBracket division={shownBracket} live={live} />
         ) : (
@@ -227,12 +254,15 @@ function TvBracket({ division, live }: { division: PublicBracketDivision; live: 
 type Division = PublicStandings['divisions'][number];
 type Group = Division['groups'][number];
 
-/** The group standings at TV scale, composed from the prototype's TV card and the Groups tab's standings columns. */
-function TvStandings({ groups }: { groups: Array<{ division: Division; group: Group }> }) {
+/**
+ * The group standings of one division at TV scale (#1318: a page never mixes divisions), composed from the prototype's
+ * TV card and the Groups tab's standings columns.
+ */
+function TvStandings({ division, groups }: { division: Division; groups: Group[] }) {
   const { t } = useTranslation('tv');
   return (
-    <section className="tv-standings" aria-label={t('title.standings')}>
-      {groups.map(({ division, group }) => (
+    <section className="tv-standings" aria-label={t('title.standingsDivision', { division: division.name })} data-division-id={division.id}>
+      {groups.map((group) => (
         <article className="tv-court-card tv-group-card" key={group.id} data-group-id={group.id}>
           <div className="tv-court-top">
             <span>{division.name.toLocaleUpperCase('sk')} {t('separator')} {group.name.toLocaleUpperCase('sk')}</span>

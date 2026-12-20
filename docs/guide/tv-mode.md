@@ -64,10 +64,14 @@ item 3). At full HD width the cards sit three to a row.
 under the score (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
 name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
 
-**Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows the locked groups'
-tables (place, wins, sets, points) for 20 seconds. When the groups do not fit one screen they are split into pages of
-whole groups, as many as fit; each round of the rotation shows the next page, so over a few rounds every group comes
-up (DSH-007 item 4, #1310); then, once a division has playoffs, **Pavúk play-off** shows
+**Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then the locked groups' tables (place, wins, sets, points)
+show, one division at a time: each page holds the groups of one division only, headed with its name (**Deti — skupiny**,
+**Ženy — skupiny**), and the divisions come in the order of the divisions screen (youngest first). Each page stays
+20 seconds. When a division's groups do not fit one screen they are split into several pages of whole groups, as many
+as fit. Every page is shown in the same round, one after another, so the standings part of a round lasts 20 seconds
+times the number of pages; with more than one page a **STRANA 3 / 5** pill under the title counts the pages across the
+divisions (DSH-007 items 3 and 4, #1310, #1318). On a screen smaller than the TV layout the standings are one page to
+scroll, grouped per division under the same headings. Then, once a division has playoffs, **Pavúk play-off** shows
 its bracket for 20 seconds: the same tournament sheet as the **Play-off** tab (rounds as columns, a box per player,
 elbow lines, the match in play marked **NAŽIVO**, the final placings and the third-place match under the final),
 scaled to fit the screen without cutting anything off. With brackets in

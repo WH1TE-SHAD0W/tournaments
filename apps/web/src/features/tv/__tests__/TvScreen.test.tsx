@@ -73,6 +73,7 @@ function standings(groups = 1) {
         id: 'd1',
         name: 'Ženy',
         stage: 'group_stage',
+        order: 0,
         groups: Array.from({ length: groups }, (_, i) => ({
           id: `g${i}`,
           name: `Skupina ${String.fromCharCode(65 + i)}`,
@@ -255,7 +256,7 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
     await tick(119_000);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Práve pri stole');
     await tick(1_000);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ženy — skupiny');
     const table = screen.getByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     expect(within(table).getByText('Zuzana Balážová')).toBeTruthy();
     expect(screen.queryByText('Lucia Szabová')).toBeNull();
@@ -264,7 +265,7 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
     expect(screen.getByText('Lucia Szabová')).toBeTruthy();
   });
 
-  it('DSH-007 AC4 (#1310): more groups than fit split into pages of whole groups, one page per rotation round', async () => {
+  it('DSH-007 AC3, AC4 (#1318): more groups than fit split into pages of whole groups, all shown in the same round with a STRANA pill', async () => {
     // 12 groups of 2: a 162 px card, three to a row, three rows to the 640 px room, so 9 and then 3.
     standingsGet.mockResolvedValue(standings(12));
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
@@ -272,23 +273,88 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
     renderTab(<TvScreen now={() => clock} />);
     await screen.findByText('Mária Kováčová');
     await waitFor(() => expect(standingsGet).toHaveBeenCalled());
-    const shownAt = async (ms: number) => {
+    const at = async (ms: number) => {
       clock = ms;
       await act(async () => {
         vi.advanceTimersByTime(TV_TICK_MS);
       });
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
-      return Array.from(document.querySelectorAll('.tv-group-card')).map((card) => card.getAttribute('data-group-id'));
     };
-    const cycle = 140_000;
-    expect(await shownAt(125_000)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']);
-    expect(await shownAt(cycle + 125_000)).toEqual(['g9', 'g10', 'g11']);
-    expect(await shownAt(2 * cycle + 125_000)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']);
+    const shown = () => Array.from(document.querySelectorAll('.tv-group-card')).map((card) => card.getAttribute('data-group-id'));
+    const pill = () => document.querySelector('.tv-page-pill')?.textContent ?? null;
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+    await at(125_000);
+    expect(title()).toBe('Ženy — skupiny');
+    expect(shown()).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']);
+    expect(pill()).toBe('STRANA 1 / 2');
+    await at(145_000);
+    expect(title()).toBe('Ženy — skupiny');
+    expect(shown()).toEqual(['g9', 'g10', 'g11']);
+    expect(pill()).toBe('STRANA 2 / 2');
     // Each group is whole: both of its rows are on the card.
-    expect(document.querySelectorAll('.tv-group-card .tv-standings-row')).toHaveLength(18);
+    expect(document.querySelectorAll('.tv-group-card .tv-standings-row')).toHaveLength(6);
+    // 2 min + 2 pages × 20 s: the round ends at 160 s, the next starts on the tables and shows both pages again.
+    await at(160_000);
+    expect(title()).toBe('Práve pri stole');
+    expect(pill()).toBeNull();
+    await at(160_000 + 125_000);
+    expect(shown()).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']);
+    expect(pill()).toBe('STRANA 1 / 2');
   });
 
-  it('DSH-007 AC4 (#1310): below the TV layout the page scrolls, so every group is on the one standings page', async () => {
+  it('DSH-007 AC3, AC4 (#1318): one page shows no STRANA pill, but its room stays reserved', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    clock = 125_000;
+    await act(async () => {
+      vi.advanceTimersByTime(TV_TICK_MS);
+    });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ženy — skupiny');
+    expect(document.querySelector('.tv-page-pill')).toBeNull();
+    // The hidden slot keeps the pill's room, so the cards' room is the same on every view.
+    expect(document.querySelector('.tv-page-pill-slot')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('DSH-007 AC4 (#1318): a page holds one division’s groups, headed with its name, in the divisions screen’s order', async () => {
+    const group = (id: string, name: string, player: string) => ({
+      id,
+      name,
+      standings: [{ position: 1, tied: false, playerId: `p-${id}`, name: player, played: 0, won: 0, lost: 0, points: 0, setsFor: 0, setsAgainst: 0, pointsFor: 0, pointsAgainst: 0 }],
+      fixtures: [],
+    });
+    // The answer lists the divisions by name; `order` is the divisions screen's (kids first).
+    standingsGet.mockResolvedValue(okJson({
+      divisions: [
+        { id: 'd-muzi', name: 'Muži 18–35', stage: 'group_stage', order: 1, groups: [group('m1', 'Skupina A', 'Ján Varga'), group('m2', 'Skupina B', 'Martin Tóth')] },
+        { id: 'd-deti', name: 'Deti', stage: 'group_stage', order: 0, groups: [group('k1', 'Skupina A', 'Tomáš Hruška')] },
+        { id: 'd-zeny', name: 'Ženy', stage: 'group_stage', order: 2, groups: [] },
+      ],
+    }));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    const at = async (ms: number) => {
+      clock = ms;
+      await act(async () => {
+        vi.advanceTimersByTime(TV_TICK_MS);
+      });
+      return {
+        title: screen.getByRole('heading', { level: 1 }).textContent,
+        groups: Array.from(document.querySelectorAll('.tv-group-card')).map((card) => card.getAttribute('data-group-id')),
+        pill: document.querySelector('.tv-page-pill')?.textContent ?? null,
+      };
+    };
+    expect(await at(125_000)).toEqual({ title: 'Deti — skupiny', groups: ['k1'], pill: 'STRANA 1 / 2' });
+    expect(await at(145_000)).toEqual({ title: 'Muži 18–35 — skupiny', groups: ['m1', 'm2'], pill: 'STRANA 2 / 2' });
+    // A division with no groups has no page: the round ends after the two pages.
+    expect((await at(160_000)).title).toBe('Práve pri stole');
+  });
+
+  it('DSH-007 AC4 (#1310, #1318): below the TV layout the page scrolls, every group on the one standings page, grouped per division', async () => {
     standingsGet.mockResolvedValue(standings(12));
     // A narrow screen: the room is measured, but the TV layout's media query does not match.
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -305,6 +371,9 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
       });
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
       expect(document.querySelectorAll('.tv-group-card')).toHaveLength(12);
+      // DSH-007 AC4 (#1318): grouped per division, under the division's name, with no page pill.
+      expect(screen.getByRole('heading', { level: 2, name: 'Ženy — skupiny' })).toBeTruthy();
+      expect(document.querySelector('.tv-page-pill')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -424,9 +493,9 @@ describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)
     await tick(119_000);
     expect(title()).toBe('Práve pri stole');
     await tick(1_000);
-    expect(title()).toBe('Tabuľky skupín');
+    expect(title()).toBe('Ženy — skupiny');
     await tick(19_000);
-    expect(title()).toBe('Tabuľky skupín');
+    expect(title()).toBe('Ženy — skupiny');
     await tick(1_000);
     expect(title()).toBe('Pavúk play-off');
     expect(container.querySelector('.tv-courts')).toBeNull();
@@ -459,7 +528,7 @@ describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)
     expect(title()).toBe('Práve pri stole');
     expect(container.querySelector('.tv-bracket')).toBeNull();
     await tick(120_000);
-    expect(title()).toBe('Tabuľky skupín');
+    expect(title()).toBe('Ženy — skupiny');
   });
 
   it('DSH-007 AC4: only divisions with playoffs are shown, one per round in turn', async () => {
@@ -577,7 +646,7 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     bracketGet.mockResolvedValue(failed);
     act(() => live.setConnection(down));
     await tick(120_000);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ženy — skupiny');
     expect(screen.getByRole('table', { name: 'Tabuľka: Ženy, Skupina A' })).toBeTruthy();
     expect(screen.getByText('BEZ SPOJENIA')).toBeTruthy();
     await tick(20_000);
