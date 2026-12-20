@@ -45,8 +45,8 @@ function page(over: Partial<PlayerPageData> = {}): PlayerPageData {
       position: 2,
       tied: false,
       standings: [
-        { position: 1, tied: false, playerId: 'p-peter', name: 'Peter Novák', played: 3, won: 3, lost: 0, points: 6, setsFor: 9, setsAgainst: 1, pointsFor: 99, pointsAgainst: 60 },
-        { position: 2, tied: false, playerId: ME, name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85 },
+        { position: 1, tied: false, playerId: 'p-peter', name: 'Peter Novák', played: 3, won: 3, lost: 0, points: 6, setsFor: 9, setsAgainst: 1, pointsFor: 99, pointsAgainst: 60, ineligible: false },
+        { position: 2, tied: false, playerId: ME, name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85, ineligible: false },
       ],
     },
     matches: [],
@@ -97,9 +97,9 @@ describe('DSH-006 AC1: the player page model', () => {
     p.group = {
       id: 'g-a', name: 'Skupina A', position: 2, tied: true,
       standings: [
-        { position: 1, tied: false, playerId: 'p-peter', name: 'Peter Novák', played: 3, won: 3, lost: 0, points: 6, setsFor: 9, setsAgainst: 1, pointsFor: 99, pointsAgainst: 60 },
-        { position: 2, tied: true, playerId: 'p-other', name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85 },
-        { position: 2, tied: true, playerId: ME, name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85 },
+        { position: 1, tied: false, playerId: 'p-peter', name: 'Peter Novák', played: 3, won: 3, lost: 0, points: 6, setsFor: 9, setsAgainst: 1, pointsFor: 99, pointsAgainst: 60, ineligible: false },
+        { position: 2, tied: true, playerId: 'p-other', name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85, ineligible: false },
+        { position: 2, tied: true, playerId: ME, name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85, ineligible: false },
       ],
     };
     // The namesake comes first in the table and is the player's opponent (p-other is in a match): the own row is the second.

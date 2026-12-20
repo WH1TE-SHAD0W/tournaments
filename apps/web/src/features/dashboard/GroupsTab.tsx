@@ -119,6 +119,8 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
               <b>{row.position}</b>
               {row.name}
               {marks[index] === 'in' && <em>{t('groups.advancing')}</em>}
+              {/* DSH-004 item 3 (ADM-018): ranked here, never a qualifier; the club flag itself is never shown. */}
+              {row.ineligible && <em className="standings-ineligible">{t('groups.ineligible')}</em>}
               {marks[index] === 'tie' && (
                 <button type="button" className="standings-tie-mark" aria-haspopup="dialog" onClick={() => setTieOpen(true)}>
                   {t('groups.tieMark')}

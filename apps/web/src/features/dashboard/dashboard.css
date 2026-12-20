@@ -218,6 +218,8 @@
 .standings-tie-mark::before { content: ''; position: absolute; inset: -8px 0; }
 .standings-tie-mark { position: relative; }
 .standings-cut { border-bottom: 2px solid var(--success); }
+/* DSH-004 item 3: "mimo postupu", a neutral mark in the same shape as POSTUPUJE. */
+.standings-player em.standings-ineligible { color: var(--muted-foreground); background: color-mix(in srgb, var(--muted-foreground) 14%, transparent); }
 .standings-cut-tie { border-bottom: 2px dashed var(--primary); }
 .standings-tie-note { position: absolute; z-index: 2; left: 10px; right: 10px; top: 46px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px; border: 1px solid var(--primary); border-radius: 8px; background: var(--card, var(--background)); box-shadow: 0 10px 30px color-mix(in srgb, var(--foreground) 18%, transparent); }
 .standings-tie-note strong { color: var(--primary); font-size: 13px; }
