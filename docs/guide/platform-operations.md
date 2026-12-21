@@ -90,6 +90,19 @@ runs it every 15 minutes (`compose/backup.crontab`).
   age, sex, phone and email after the event-data removal (PRV-003): dumps age out only while cron runs, so when cron is
   turned off after the event, the dumps left on both hosts must be deleted by hand.
 
+## Cluster watchdog (PLT-016)
+On each production cluster node, `tournaments-watchdog` (systemd, on the VM, not in a container) takes the node out of
+the Cloudflare tunnel while its app is unhealthy and puts it back once it is healthy.
+- Every second it reads the Docker health of `tournaments_cluster_app`. Not healthy (unhealthy, starting, or no app
+  container) and `tournaments_cluster_cloudflared` running: it stops cloudflared (2 s stop deadline), so the tunnel is
+  off within about 3 s. Healthy and cloudflared stopped: it starts it again.
+- It touches only those two containers, never Postgres, Patroni or etcd, and never runs `docker compose`.
+- `journalctl -u tournaments-watchdog` shows one line per change, such as `app unhealthy: tunnel off` or
+  `app healthy: tunnel on`; a stop or start that keeps failing is shown once (`... tunnel stop failed`).
+- Ansible (#1355) installs the script as `/usr/local/bin/tournaments-watchdog` and the unit from
+  `compose/cluster/watchdog/`. To keep a node out of the tunnel by hand, stop the watchdog first
+  (`systemctl stop tournaments-watchdog`), or it starts cloudflared again once the app is healthy.
+
 ## Not built yet
 - The backup target (#91) and the restore test at the rehearsal (#252). The restore steps are in
   [development.md](../development.md#restore-a-dump-into-an-empty-database-plt-007-item-2); until #252 has tried them,
