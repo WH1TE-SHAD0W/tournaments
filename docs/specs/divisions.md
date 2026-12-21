@@ -130,9 +130,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      forward only by an explicit admin action.
   2. Each move shows a confirmation screen listing what will be locked.
   3. Starting a division (generating its groups) records its start time and, in the same
-     transaction, stores in it every player DIV-001 item 7 counts for it (the active players of its
-     phase in no division or in another division in stage `pool` whose age and sex fit it, plus those
-     it already holds). The start confirmation shows that real count before the admin confirms.
+     transaction, stores in it every player DIV-001 item 7 counts for it: the active players of its
+     phase whose age and sex fit it best (the narrowest range, DIV-001 item 6), in no division, in
+     another division in stage `pool` or already in it, unless they were moved by hand or placed in a
+     group elsewhere; and the players it holds who have no age or sex, were moved there by hand, are
+     placed in one of its groups, or fit no division in stage `pool` of the phase. A player it holds
+     who was not moved by hand, is in none of its groups and fits another division in stage `pool`
+     best is released to that division in the same transaction. The start confirmation shows that
+     real count before the admin confirms.
      Starting a division does not close registration: the window stays as the admin set it
      (REG-001), and the confirmation does not say that it closes registration. A club player under
      18 (ADM-018) is taken by the adult division their age would fit if it were 18, never by the 0–18
@@ -148,6 +153,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 3).
   2026-12-20: item 5 delivered by #1326.
   2026-12-20: item 3 implemented via #1317 (server) and #1333 (confirmation); status stays accepted until the bracket moves.
+  2026-12-21: item 3 reworded to match DIV-001 item 7: a held player who was not moved by hand and fits another division in stage `pool` is released, not kept; the server already does this (settled by default, 2026-12-21, #1339).
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
