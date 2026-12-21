@@ -35,6 +35,7 @@ The placeholders of [server-setup.md](server-setup.md#placeholders) apply. This 
 | `<full-sha>` | A full 40-character lowercase commit SHA on `main` whose images are in GHCR. |
 | `<production-host>` | The production public host name (`APP_ORIGIN` without `https://`). |
 | `<bucket>` | The private EU bucket's name. |
+| `<stamp>` | A dump's UTC time in file names: `yyyymmddTHHMMSSZ`, for example `20261229T101500Z`. |
 | `<offline-key>` | The file with the age **private** key, kept offline (a USB stick, a password manager), never on a VM. |
 | `<vm-address>` | A VM's address for SSH, in the inventory only. |
 
@@ -126,7 +127,8 @@ All cluster traffic (replication, etcd, the Patroni API) runs over Tailscale. et
   allow-all rule (`"src": ["*"], "dst": ["*:*"]`) if the policy still has it, or narrow it so it excludes the tag.
 - [ ] An auth key (admin console, **Settings**, **Keys**, **Generate auth key**): **reusable** (one key for three
       nodes), **pre-approved**, **tagged** `tag:tournaments-prod`, not ephemeral, expiring in a few days. It starts
-      with `tskey-auth-`. `init-prod-env.sh` asks for it; it is never written anywhere else.
+      with `tskey-auth-`. `init-prod-env.sh` asks for it; Ansible also copies it, with the rest of `prod.env`, into each VM's
+      `/srv/tournaments/.env`. Revoking it (below) makes those copies useless.
 - [ ] **After the first successful run** (section 4), revoke that key (**Keys**, **Revoke**). Each node keeps its
       tailnet identity in its `tailscale_state` volume and needs the key only on its first start. A rebuilt node needs
       a new key (section 6.2).
@@ -231,10 +233,11 @@ Running the same command again on a healthy cluster changes nothing. Production 
 | What you see | What to do |
 |---|---|
 | `... Nothing was changed.` from a check (three hosts, names, `xoa_host`, `prod.env` mode, a missing value or placeholder, the rclone config, under 10 GB free, the clock not synchronised) | It stopped before touching any VM. Fix what it names and run it again. |
-| `<node> has not joined the tailnet yet, so prod.env needs TS_AUTHKEY` | The key is missing or revoked: make a new one (2.2), put it in `prod.env` in an editor, run again. |
+| `<node> has not joined the tailnet yet, so prod.env needs TS_AUTHKEY` | The key is missing from `prod.env`: make one (2.2), put it in `prod.env` in an editor, run again. |
+| The run waits at `Wait for Tailscale to be healthy` on a new or rebuilt node and then fails | The key in `prod.env` is revoked or expired (the check only reads its `tskey-auth-` start): make a new one (2.2), put it in `prod.env`, run again. |
 | `<node> cannot reach <node> over Tailscale. Check the ACL ...` | The ACL (2.2), or a node is not in the tailnet (admin console, **Machines**). Nothing else was started. |
 | `WARNING: ... only through a Tailscale relay` | It works, but slower. Usually a firewall in front of the VMs blocks UDP; tell whoever runs the DkIT network. |
-| `The images cannot be pulled` | The SHA has no image yet (wait for its pipeline), or `tournaments-patroni` is private (2.6). |
+| `The images for ... could not be pulled on <node>` | The SHA has no image yet (wait for its pipeline), or `tournaments-patroni` is private (2.6). |
 | `cluster NOT ready: ...` and `The cluster is short of 3/3` | Read the line: which node is not serving, or `etcd n/3 healthy`. Run `cluster-status.yml` (section 5) and look at that node (section 8). |
 | `<node> holds no etcd data while the others do. ... Run cluster-rejoin.yml` | That node is left out on purpose: section 6. |
 | `A node holds Postgres data but no node holds etcd data` | Ansible never creates a new etcd cluster over existing data. Restore from the bucket (section 7.3). |
@@ -265,7 +268,7 @@ pctl list                                                  # Lag in MB of each s
 sudo journalctl -u tournaments-backup.service -n 20 --no-pager | grep 'backup:'
 ```
 
-Only the node that backs up logs lines; the newest is `... backup: ok: production-<UTC time>.dump (<n> bytes), <n>
+Only the node that backs up logs lines; the newest is `... backup: ok: production-<stamp>.dump (<n> bytes), <n>
 kept, uploaded encrypted as production/<UTC date>/<UTC time>.dump.age`, less than 6 minutes old (UTC). The other
 nodes end each run silently with exit code 3. `NOT UPLOADED: ...` (exit code 2) means the dump is on that VM only
 (section 7.1); the reason follows in the line.
@@ -291,7 +294,7 @@ ap -i <inventory> cluster-deploy.yml -e image_tag=previous --ask-become-pass
 ```
 
 `previous` needs every node on the same image, with the same image before it recorded; otherwise it stops and lists
-what each node runs: give that older full SHA instead. `-e skip_backup=true` is accepted only with `previous`.
+what each node runs: give that older full SHA instead. `-e skip_backup=true` is accepted only with `previous`, or when the running commit has no backup script yet.
 
 ### 5.4 Planned leader move (switchover)
 Before maintenance on the leader's VM. On any node:
@@ -375,7 +378,7 @@ down from step 7.4.2 until step 7.4.5 ends.
 The newest dumps are, in this order of convenience:
 
 - **On the node that backs up**, unencrypted, `sudo ls -lt /srv/tournaments/backups/periodic/ | head -n 6` (files
-  `production-<UTC time>.dump`, mode 600; the newest 288 are kept). Which node: the one whose backup journal shows
+  `production-<stamp>.dump`, mode 600; the newest 288 are kept). Which node: the one whose backup journal shows
   `ok` lines (5.1). Use one of these when the VM is fine and the data is wrong.
 - **In the bucket**, encrypted, from your own machine with the token next to `prod.env`:
 
@@ -385,19 +388,21 @@ The newest dumps are, in this order of convenience:
   rclone --config "$C" lsf r2:<bucket>/production/<UTC date>/ | tail -n 6
   ```
 
-  You see the dates, then the newest objects of that day, `<UTC time>.dump.age` (`HHMMSSZ`). Times are UTC
+  You see the dates (`<UTC date>`, `yyyy-mm-dd`), then the newest objects of that day, `<UTC time>.dump.age`
+  (`<UTC time>` is `HHMMSSZ`). Times are UTC
   (Slovakia is UTC+1 in December). Take the newest one from **before** the problem.
 
 ### 7.2 Decrypt it, on your machine
 ```bash
-umask 077
+C=~/.config/tournaments/backup_rclone.conf
+umask 077 && mkdir -p ~/restore
 rclone --config "$C" copyto r2:<bucket>/production/<UTC date>/<UTC time>.dump.age ~/restore/<UTC time>.dump.age
-age -d -i <offline-key> -o ~/restore/production-<yyyymmdd>T<UTC time>.dump ~/restore/<UTC time>.dump.age
-pg_restore --list ~/restore/production-<yyyymmdd>T<UTC time>.dump > /dev/null && echo readable
+age -d -i <offline-key> -o ~/restore/production-<stamp>.dump ~/restore/<UTC time>.dump.age
+pg_restore --list ~/restore/production-<stamp>.dump > /dev/null && echo readable
 ```
 
-`<yyyymmdd>` is `<UTC date>` without dashes, so the name is `production-20261229T101500Z.dump`, the form the restore
-scripts expect. You see `readable`. `no identity matched any of the recipients` means a different key; `pg_restore`
+`<stamp>` is `<UTC date>` without dashes, `T`, then `<UTC time>`, so the name is `production-20261229T101500Z.dump`,
+the form the restore scripts and the VMs' `backups/periodic/` use. You see `readable`. `no identity matched any of the recipients` means a different key; `pg_restore`
 failing means a damaged file: take an older one. Delete `~/restore` when you are done: it holds personal data.
 
 ### 7.3 Into a new, empty cluster
@@ -412,18 +417,20 @@ ap -i <inventory> cluster.yml -e env_file=<prod.env> -e import_dump=<decrypted d
 `cluster-import.yml`) restores with `--role=tournaments`, and every dump of the cluster holds `COMMENT ON EXTENSION
 unaccent`, which only the extension's owner (`postgres`) may run. With `--exit-on-error` it then fails with `The
 import failed (pg_restore exit code 1). It ran in one transaction, so the database is still empty.` (reproduced with
-a local Postgres 16). Until that is fixed, start the cluster without `import_dump` and restore with 7.4 steps 3 to 5
-(the database is empty, so there is nothing to set aside: skip the `ALTER DATABASE` command).
+a local Postgres 16). Until that is fixed, start the cluster without `import_dump`, then follow 7.4 steps 1 to 5 in
+full: step 3 sets aside the freshly migrated, empty database like any other.
 
 ### 7.4 Into the running cluster
 1. Copy the dump to the leader's VM (`pctl list` names the leader), mode 600:
 
    ```bash
-   scp ~/restore/production-<time>.dump <ssh-user>@<vm-address>:/tmp/restore.dump
+   scp ~/restore/production-<stamp>.dump <ssh-user>@<vm-address>:/tmp/restore.dump
    ssh -t <ssh-user>@<vm-address> 'sudo install -m 600 -o deploy -g deploy /tmp/restore.dump /srv/tournaments/restore.dump && rm -f /tmp/restore.dump'
    ```
 
-   On a node that holds the dump in `backups/periodic/` already, copy it there with `cp` instead (as the deploy user).
+   A dump from a VM's `backups/periodic/` is on the node that backs up, which is a standby whenever one streams, not
+   the leader: copy it to your machine first (`scp <ssh-user>@<vm-address>:...` after a `sudo install` of it to
+   `/tmp` with your user as owner, mode 600), then as above.
 2. **Take the site down**, on **each** of the three nodes:
 
    ```bash
@@ -436,7 +443,7 @@ a local Postgres 16). Until that is fixed, start the cluster without `import_dum
    empty one, as `post-bootstrap.sh` does:
 
    ```bash
-   docker exec -u postgres tournaments_cluster_patroni psql -d postgres -c "ALTER DATABASE tournaments RENAME TO tournaments_before_<yyyymmdd>t<hhmmss>z" -c "CREATE DATABASE tournaments OWNER tournaments"
+   docker exec -u postgres tournaments_cluster_patroni psql -d postgres -c "ALTER DATABASE tournaments RENAME TO tournaments_before_<stamp in lower case>" -c "CREATE DATABASE tournaments OWNER tournaments"
    docker exec -u postgres tournaments_cluster_patroni psql -d tournaments -c "CREATE EXTENSION IF NOT EXISTS unaccent"
    ```
 
@@ -470,8 +477,8 @@ a local Postgres 16). Until that is fixed, start the cluster without `import_dum
 of age, sex, phone and email (PRV-003, PRV-004). The restore brought them back.
 
 To go back to the database before (the restored one is wrong): steps 2, then on the leader
-`... psql -d postgres -c "ALTER DATABASE tournaments RENAME TO tournaments_undone_<time>" -c "ALTER DATABASE
-tournaments_before_<time> RENAME TO tournaments"`, then step 5. The kept databases hold personal data: remove them
+`... psql -d postgres -c "ALTER DATABASE tournaments RENAME TO tournaments_undone_<stamp in lower case>" -c "ALTER DATABASE
+tournaments_before_<stamp in lower case> RENAME TO tournaments"`, then step 5. The kept databases hold personal data: remove them
 once you are sure (`dropdb`), after the event at the latest.
 
 ## 8. A node that is not serving
@@ -487,13 +494,14 @@ sudo docker logs --tail 50 tournaments_cluster_patroni
 |---|---|
 | `app` unhealthy, tunnel off | The watchdog did its job. The app's log: `sudo docker logs --tail 50 tournaments_cluster_app`. Usually the database: does `pctl list` show a leader? |
 | A container `Exited` | `ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass` starts what is not running, in order. |
-| `tailscale` restarted, the others still up | Every service shares its network namespace and lost it. The same `cluster.yml` run brings them back; if it does not, `cluster-rejoin.yml -e node=<node>` (6.2). |
-| Patroni log: `demoting self because DCS is not accessible` on every node | etcd has lost its quorum: two nodes are gone (section 9). |
+| `tailscale` restarted, the others still up | Every service shares its network namespace and is left in the old one. The playbooks do not see this (the services still count as running): `sudo systemctl stop tournaments-watchdog.service`, `dcc restart etcd patroni haproxy app cloudflared`, `sudo systemctl start tournaments-watchdog.service`, then `cluster-status.yml`. *Not tried yet.* |
+| Patroni log: `demoting self because DCS is not accessible` on the remaining node | etcd has lost its quorum: two nodes are gone (section 9). |
 
 ## 9. Two nodes lost (no quorum)
 *Not tried yet.* With only one node left, etcd has no quorum. Patroni cannot hold the leader lock, so the last node
-**demotes its Postgres to read-only**: the public pages may still read, but every tap answers `503 DB_UNAVAILABLE`.
-Nothing comes back by itself until a second node is back.
+**demotes its Postgres to read-only**. HAProxy then has no leader to send connections to, so every app turns
+unhealthy, every watchdog takes its node out of the tunnel, and `<production-host>` answers with a Cloudflare error
+until a second node is back or this section is done.
 
 1. **A second node can come back within minutes** (a VM restart, a host back): bring it back (6.2). With two of three
    etcd members, the cluster elects a leader again by itself.
@@ -528,7 +536,7 @@ section 9. It is the one-VM stack staging also runs: [server-setup.md](server-se
   in `prod.env`) to the `.env` in an editor, copy `backup_rclone.conf` next to it (mode 600, the deploy user's), install
   `age` and `rclone`, and turn on the 5-minute cron line
   ([backup-and-monitoring.md](backup-and-monitoring.md#3-turn-the-5-minute-dumps-on)).
-- **Restore.** Name the dump `production-<UTC time>.dump`, mode 600, put it in `/srv/tournaments/backups/periodic/`,
+- **Restore.** Name the dump `production-<stamp>.dump`, mode 600, put it in `/srv/tournaments/backups/periodic/`,
   and run `compose/restore.sh production <file>`
   ([development.md](../development.md#3-bring-the-dump-back-for-real)). It restores as the stack's Postgres superuser,
   so the cluster's dumps restore there as they are.

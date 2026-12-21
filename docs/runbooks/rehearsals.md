@@ -530,8 +530,9 @@ Then **step 4** at once.
 **Pass:**
 - [ ] `cluster ready: ... 3/3 serving`, with the **new** leader kept: the old leader streams as a standby
       (`pctl list`) and never led on its own (PLT-015 item 6).
-- [ ] If it does not come back by itself, `cluster-rejoin.yml -e node=<node> -e env_file=<prod.env>` (cluster.md,
-      6.2) brings it back: a pass with a note. Needing `-e reinit=true` is a fail to file.
+- [ ] If it does not come back by itself,
+      `ap -i <inventory> cluster-rejoin.yml -e node=<node> -e env_file=<prod.env> --ask-become-pass` (cluster.md, 6.2)
+      brings it back: a pass with a note. Needing `-e reinit=true` is a fail to file.
 
 ### 7.4 Step 2: kill the sync standby
 1. `pctl list`: note the **Sync Standby**. In XOA, force shutdown that VM. Note the time.
@@ -548,7 +549,8 @@ Start the VM again and wait for `3/3 serving`.
 2. `sudo journalctl -u tournaments-watchdog -n 5 --no-pager` on that node.
 
 **Pass:**
-- [ ] The watchdog line `app stopped: tunnel off` comes within **6 seconds** of the stop (PLT-016 item 1).
+- [ ] A watchdog line `app ...: tunnel off` (`stopped`, or `unhealthy` while the app shuts down) comes within
+      **6 seconds** of the stop (PLT-016 item 1).
 - [ ] Terminal B shows no `502` after those 6 seconds.
 
 Then `sudo docker start tournaments_cluster_app`: the watchdog prints `app healthy: tunnel on`, and the summary is
@@ -565,7 +567,8 @@ back to `3/3 serving`.
 
 Then `sudo docker exec tournaments_cluster_tailscale tailscale up`. If it refuses because the other settings are not
 named, it prints the full `tailscale up ...` command to use: run exactly that. Wait for `3/3 serving`
-(`cluster-status.yml`); if the node stays out, run `cluster.yml -e env_file=<prod.env>` (cluster.md, section 8).
+(`cluster-status.yml`); if the node stays out, run
+`ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass` (cluster.md, section 8).
 
 ### 7.7 Step 6: restore the newest bucket dump into an empty database
 Stop the load run (Ctrl+C in terminal A) and wait 6 minutes, so the newest dump holds the drill's taps.
