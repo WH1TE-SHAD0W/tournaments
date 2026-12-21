@@ -111,7 +111,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
-     outside DkIT. The VMs hold only the public key.
+     outside DkIT (a Cloudflare R2 bucket with EU jurisdiction). The VMs hold only the public key.
   2. Restoring the newest dump into an empty database is tested at the rehearsal; the steps are in
      `docs/runbooks/backup-and-monitoring.md`.
 - **Default:** exactly one node uploads each run: the first streaming standby in the inventory's order, or the leader
@@ -131,9 +131,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
   2. Staging and production are separate Compose stacks on separate VMs. **Production is the three-VM cluster of
-     PLT-015**, and staging is the same shape on three separate VMs with its own tunnel. Each stack has the app,
-     Postgres with a named volume, a one-off `migrate` container that runs before the app, and one `cloudflared`
-     per VM.
+     PLT-015**, with one `cloudflared` per VM. Staging stays one VM with its own tunnel: the app, Postgres with a
+     named volume, a one-off `migrate` container that runs before the app, and two `cloudflared` replicas; it also
+     tests the single-node fallback.
   3. Deploying staging is changing the image tag in Compose or Arcane; deploying production is `cluster-deploy.yml`,
      one node at a time; rollback is the previous tag.
   4. Secrets live in a `.env` on each VM outside the repository; the repository has only
@@ -176,8 +176,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
   (self-hosted runner, workflow_run on main) added at the owner's request (#1201). 2026-12-20: item 7 added: one
   CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
-  Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2: production is the three-VM cluster of PLT-015 and staging the same shape on three
-  other VMs with its own tunnel (one `cloudflared` per VM instead of two replicas); item 3: production deploys with
+  Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2: production is the three-VM cluster of PLT-015 (one `cloudflared` per VM) and staging
+  stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time.
 
 ### PLT-009 CI on every pull request
@@ -296,13 +296,16 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Status:** proposed
 - **Delivered by:** waits for its build issue
 - **Acceptance:**
-  1. Production runs on three VMs, each on a different physical host, all from the same Compose file
-     (`compose/cluster/cluster.yml`). Each VM runs Postgres under Patroni, an etcd member, HAProxy, the app and
-     `cloudflared` with the production tunnel token.
+  1. Production runs on three VMs, all from the same Compose file (`compose/cluster/cluster.yml`). Each VM runs
+     Postgres under Patroni, an etcd member, HAProxy, the app and `cloudflared` with the production tunnel token.
+     Each VM on a different physical host is a deployment precondition the owner confirms: until it is confirmed,
+     one host failure may take out two nodes, so the failover drill and the go/no-go check how the VMs are placed,
+     and the single-node fallback stays.
   2. Exactly one node is the Postgres leader at any time. The app reaches it only through HAProxy on its own VM, which
      sends connections to the node whose Patroni `GET /primary` answers 200.
   3. When the leader's VM, Postgres or Patroni stops, another node becomes leader with no person acting, and writes
-     work again within **20 seconds** (measured in the staging drill under load).
+     work again within **20 seconds** (measured in the failover drill under load, run on the production cluster
+     before any real data goes in).
   4. While at least one synchronous standby is streaming, a tap whose answer the phone received is never lost by a
      failover: Patroni runs in synchronous mode, so the leader confirms a commit only after a standby has it on disk.
   5. All cluster traffic (replication, etcd, Patroni's API) runs over Tailscale only. No port is published on a VM and
@@ -317,10 +320,14 @@ The conventions every module follows, and what it takes to run the app reliably 
   off (with no standby left, writes continue asynchronously rather than stop); `maximum_lag_on_failover` 1 MB;
   `use_pg_rewind` on, data checksums on at creation. etcd heartbeat 250 ms, election timeout 2500 ms. HAProxy checks
   every 1 s, a node is down after 2 failures, and existing connections to a node that goes down are closed.
+  Production starts empty: no data is imported for the first run.
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). Item 4 is worded "while at least one synchronous standby is
   streaming", because with `synchronous_mode_strict` off a commit made with no standby left is on one disk only (the
   Default says what happens then); settled by default, 2026-12-21. Item 7 cites LIV-005 (the screens' handling of
-  seen events and gaps) rather than LIV-003 (per-match tap order), settled by default, 2026-12-21.
+  seen events and gaps) rather than LIV-003 (per-match tap order), settled by default, 2026-12-21. 2026-12-21: owner's
+  answers on #1349: placing each VM on its own physical host is not yet confirmed, so item 1 states it as a
+  precondition the owner confirms; production starts empty; staging stays one VM, so item 3's drill runs on the
+  production cluster before real data.
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** proposed

@@ -109,7 +109,9 @@ everything else is kept to the minimum and removed when no longer needed.
      this event's personal data, including minors', on its cluster is recorded (date and who
      confirmed, no copies of personal data) in `docs/development.md`.
   2. Personal data is held on the three DkIT VMs of the production cluster (PLT-015; one more copy than before) and,
-     encrypted, in the private EU bucket (PLT-007). The bucket's dumps are deleted by its lifecycle rule. After the
+     encrypted, in the private EU bucket (PLT-007): a Cloudflare R2 bucket with EU jurisdiction, written with a
+     separate write-only token; the owner confirms it is covered for holding this encrypted data (2026-12-21,
+     #1349). The bucket's dumps are deleted by its lifecycle rule. After the
      post-event removal of age, sex, phone and email (PRV-003), dumps taken before it are deleted from the bucket and
      the VMs (PRV-004).
 - **History:** 2026-12-14: added while importing, from the spec's open question §18, so the blocker is
