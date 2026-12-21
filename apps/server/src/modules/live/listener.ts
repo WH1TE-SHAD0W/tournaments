@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { DB_CONNECT_TIMEOUT_MS } from '../../lib/db.js';
 import { getTableChannel } from '../../lib/events.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import type { LiveEvent } from './types.js';
@@ -27,10 +28,10 @@ export interface LiveListenerOptions {
   connectionString: string;
   /** First retry delay in ms (default 250). */
   baseDelayMs?: number;
-  /** Backoff cap in ms (default 10000). */
+  /** Backoff cap in ms (default 2000, PLT-017 item 3). */
   maxDelayMs?: number;
   now?: () => Date;
-  /** Connect timeout in ms (default 5000). */
+  /** Connect timeout in ms (default 2000, PLT-017 item 1). */
   connectionTimeoutMs?: number;
   /** TCP keep-alive initial delay in ms (default 10000), so a silent Postgres is detected. */
   keepAliveInitialDelayMs?: number;
@@ -57,6 +58,9 @@ export interface LiveListener {
   stop(): Promise<void>;
 }
 
+/** PLT-017 item 3: the reconnect delay never exceeds 2 s, so live updates resume within 2 s of a new leader. */
+export const LISTENER_MAX_DELAY_MS = 2000;
+
 function quoteIdentifier(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
@@ -68,10 +72,10 @@ function quoteIdentifier(identifier: string): string {
  */
 export function createLiveListener(options: LiveListenerOptions): LiveListener {
   const baseDelay = options.baseDelayMs ?? 250;
-  const maxDelay = options.maxDelayMs ?? 10_000;
+  const maxDelay = options.maxDelayMs ?? LISTENER_MAX_DELAY_MS;
   const now = options.now ?? (() => new Date());
   const logger = options.logger ?? createLogger();
-  const connectionTimeoutMs = options.connectionTimeoutMs ?? 5000;
+  const connectionTimeoutMs = options.connectionTimeoutMs ?? DB_CONNECT_TIMEOUT_MS;
   const keepAliveDelay = options.keepAliveInitialDelayMs ?? 10_000;
   const queryTimeoutMs = options.queryTimeoutMs ?? 5000;
   const reconnectHandlers = new Set<() => void>();

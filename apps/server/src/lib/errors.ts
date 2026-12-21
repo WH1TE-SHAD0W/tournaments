@@ -48,6 +48,11 @@ export const ERROR_CODES = {
   DIPLOMA_SLOT_NOT_FOUND: 'DIPLOMA_SLOT_NOT_FOUND',
   /** ADM-015 item 4: Gemini timed out, failed or is not configured (503). */
   DIPLOMA_ANALYSIS_UNAVAILABLE: 'DIPLOMA_ANALYSIS_UNAVAILABLE',
+  /**
+   * PLT-017 item 2: the database cannot be reached or refuses writes because it is read-only (it moved). The spelling
+   * is the spec's. The web client resends a 503 with the same request id.
+   */
+  DB_UNAVAILABLE: 'db_unavailable',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
@@ -78,6 +83,52 @@ export class AppError extends Error {
       this.field = field;
     }
   }
+}
+
+/** SQLSTATEs outside class 08 that mean the database went away or is a standby (PLT-017 item 2). */
+const DB_UNAVAILABLE_SQLSTATES = new Set(['57P01', '57P03', '25006']);
+
+/** Node socket errors of a database that cannot be reached at all. */
+const DB_UNREACHABLE_NODE_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EPIPE',
+]);
+
+/**
+ * node-postgres raises these without any code: a connect that timed out, a connection that ended under a query,
+ * and a client already broken by such an error.
+ */
+const PG_UNREACHABLE_MESSAGES = [
+  'timeout exceeded when trying to connect',
+  'Connection terminated',
+  'Client has encountered a connection error and is not queryable',
+];
+
+/**
+ * PLT-017 item 2: true when an error (or one it wraps as `cause`, as Drizzle does) means the database cannot be
+ * reached or refused a write because it is read-only: SQLSTATE class 08, 57P01, 57P03 or 25006, a socket error, or
+ * node-postgres's own connect timeout or ended connection. Anything else (a constraint, a lock or statement timeout)
+ * stays what it was.
+ */
+export function isDbUnavailableError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current !== null && typeof current === 'object'; depth += 1) {
+    const { code, message, cause } = current as { code?: unknown; message?: unknown; cause?: unknown };
+    if (typeof code === 'string') {
+      if (/^08[0-9A-Z]{3}$/.test(code) || DB_UNAVAILABLE_SQLSTATES.has(code) || DB_UNREACHABLE_NODE_CODES.has(code)) {
+        return true;
+      }
+    }
+    if (typeof message === 'string' && PG_UNREACHABLE_MESSAGES.some((m) => message.startsWith(m))) return true;
+    current = cause;
+  }
+  return false;
 }
 
 function buildErrorBody(code: ErrorCode, field?: string): ErrorResponse {
@@ -137,6 +188,12 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
 
     if (err instanceof ZodError) {
       return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, extractZodField(err));
+    }
+
+    // PLT-017 item 2: an expected moment of a failover, not a bug, so it is not reported; the phone resends.
+    if (isDbUnavailableError(err)) {
+      c.header('Retry-After', '1');
+      return errorResponse(c, 503, ERROR_CODES.DB_UNAVAILABLE);
     }
 
     try {
