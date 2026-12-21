@@ -61,7 +61,8 @@ export function createRegistrationRoutes(db: Db) {
         return c.json(await getEventDataStatus(db, routeTournamentId(c)));
       } catch (err) {
         if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // the app's error handler answers the rest: 503 when the database moved (PLT-017 item 2), else a reported 500
+        throw err;
       }
     })
     // PRV-003 items 1 and 2: the removal itself, with a request id and `{ confirm: true }`; answers counts only.
@@ -75,7 +76,8 @@ export function createRegistrationRoutes(db: Db) {
         return c.json(result);
       } catch (err) {
         if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // the app's error handler answers the rest: 503 when the database moved (PLT-017 item 2), else a reported 500
+        throw err;
       }
     })
     // REG-004 AC2: registered before '/:id' routes so 'duplicates' is never read as an id.

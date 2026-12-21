@@ -25,7 +25,8 @@ export function createAccountRoutes(db: Db) {
         return c.json(result, 200);
       } catch (err) {
         if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // the app's error handler answers the rest: 503 when the database moved (PLT-017 item 2), else a reported 500
+        throw err;
       }
     };
 
