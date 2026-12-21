@@ -348,8 +348,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   Default's app health check delivered by #1354.
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
-- **Status:** proposed
-- **Delivered by:** waits for its build issue
+- **Status:** implemented
+- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
@@ -358,4 +358,4 @@ The conventions every module follows, and what it takes to run the app reliably 
      the same request id.
   3. The live listener's reconnect delay is capped at 2 s, so live updates resume within 2 s of a new leader taking
      connections.
-- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349).
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353.
