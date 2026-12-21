@@ -269,7 +269,7 @@ jobs:
       needs.factory.result == 'success' &&
       (needs.pr-body.result == 'success' || needs.pr-body.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -341,6 +341,10 @@ jobs:
           docker run -d --name etcd1 --network patroni-ci quay.io/coreos/etcd:v3.5.21 \
             etcd --name etcd1 --data-dir /tmp/etcd \
             --listen-client-urls http://0.0.0.0:2379 --advertise-client-urls http://etcd1:2379
+          for _ in $(seq 1 30); do
+            docker exec etcd1 etcdctl endpoint health >/dev/null 2>&1 && break
+            sleep 1
+          done
           umask 077
           conf="$RUNNER_TEMP/patroni.yml"
           cat > "$conf" <<YAML
@@ -389,7 +393,7 @@ jobs:
           echo "data_checksums: $checksums"
           [ "$checksums" = on ] || exit 1
 
-      - name: Print app and migrate logs on failure
+      - name: Print app, Patroni and etcd logs on failure
         if: failure()
         run: |
           docker logs app || true
@@ -399,7 +403,9 @@ jobs:
 
       - name: Remove app and Patroni containers
         if: always()
-        run: docker rm -f app pg1 etcd1 || true
+        run: |
+          docker rm -f app pg1 etcd1 || true
+          docker network rm patroni-ci || true
 
   # The gate: green only when every job above passed. `always()` is needed, or a failed job
   # would leave this one skipped, not failed. pr-body runs on pull requests only, so `skipped`
