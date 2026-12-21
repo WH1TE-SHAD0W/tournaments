@@ -97,8 +97,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   4. Retired: no division goes straight to the bracket. A division with fewer than 6 players always
      plays one group and skips the bracket (DIV-005 items 3 and 4), so every bracket is seeded from
      group results (RUL-010, RUL-011).
-  5. A bracket seeded from group results cannot be changed by hand (item 2 stays retired): a manual
-     move or swap of its players is refused (409 `INVALID_STATE`) and nothing changes.
+  5. Retired: a bracket is seeded from group results only and has no manual change (item 2 stays
+     retired); there is no route to move or swap its players.
   6. Retired: with no drawn bracket (item 4) there is no manual change to lock.
   7. A "Preskočení" row for each group lists its skipped club players (ADM-018, BRK-002 item 3) and
      the eligible player who moved up in their place (ADM-019 item 4).
@@ -112,7 +112,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: items 4 to 6 implemented by #1150 (the reset action of item 6 stays **Open:**).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 7 added (ADM-019 item 4).
   2026-12-20: item 7 delivered by #1326.
-  2026-12-21: items 4 and 6 retired and item 5 narrowed to the refusal for a bracket seeded from group results, per the owner's answer on #1321, 2026-12-20 (a division under 6 players plays one group and skips the bracket; going straight to the bracket is no longer offered). The **Open:** line on resetting a started match is dropped with item 6. The nullable column `divisions.bracket_draw` stays in the database, unused (no migration).
+  2026-12-21: items 4 and 6 retired, per the owner's answer on #1321, 2026-12-20 (a division under 6 players plays one group and skips the bracket; going straight to the bracket is no longer offered). The **Open:** line on resetting a started match is dropped with item 6.
+  2026-12-21: item 5 retired: with no drawn bracket there is no manual change, so no refusing route is kept; a bracket seeded from group results stays unchangeable because nothing can change it (settled by default, 2026-12-21). The nullable column `divisions.bracket_draw` stays in the database, unused (no migration).
 
 ### BRK-005 Winners advance
 - **Status:** accepted
