@@ -104,21 +104,25 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
-- **Delivered by:** item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
+- **Delivered by:** under the wording before 2026-12-21 (every 15 minutes, copied to another host): item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
   `apps/server/src/lib/backup-script.test.ts`); item 2 in part: the restore command `compose/restore.sh` by #748 (test
   `apps/server/src/lib/restore-script.test.ts`) and the steps in `docs/development.md` by #228; the rehearsal test (#252)
-  waits for its issue
+  waits for its issue. The 2026-12-21 wording (5 minutes, encrypted, EU bucket) waits for its build issues
 - **Acceptance:**
-  1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
-  2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
-     `docs/development.md`.
-- **Default:** item 1: one run of `compose/backup.sh` is one dump; cron runs it every 15 minutes. The newest 96 dumps
-  of a stack (24 hours) are kept, and the backup host holds exactly the same set (copied with rsync over SSH); deletions
-  reach the backup host only while the VM holds the full 96, so a lost folder on the VM never empties it. The run never starts the database, skips while a deploy runs, and exits 2 when the dump was made but not
-  copied.
+  1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
+     is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
+     outside DkIT. The VMs hold only the public key.
+  2. Restoring the newest dump into an empty database is tested at the rehearsal; the steps are in
+     `docs/runbooks/backup-and-monitoring.md`.
+- **Default:** exactly one node uploads each run: the first streaming standby in the inventory's order, or the leader
+  if there is none. Object names are `production/<UTC date>/<UTC time>.dump.age`. The VM keeps the newest 288 dumps
+  (24 hours). The bucket's write token can only write to that bucket. Deleting the dumps is a lifecycle rule on the
+  bucket (7 days), set by the owner.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
   line settled by default (#205). 2026-12-19: the restore command delivered by
-  #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging).
+  #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
+  outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
+  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
@@ -126,9 +130,12 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
-  2. Staging and production are separate Compose stacks on separate VMs: app, Postgres with a named
-     volume, a one-off `migrate` container that runs before the app, and two `cloudflared` replicas.
-  3. Deploying is changing the image tag in Compose or Arcane; rollback is the previous tag.
+  2. Staging and production are separate Compose stacks on separate VMs. **Production is the three-VM cluster of
+     PLT-015**, and staging is the same shape on three separate VMs with its own tunnel. Each stack has the app,
+     Postgres with a named volume, a one-off `migrate` container that runs before the app, and one `cloudflared`
+     per VM.
+  3. Deploying staging is changing the image tag in Compose or Arcane; deploying production is `cluster-deploy.yml`,
+     one node at a time; rollback is the previous tag.
   4. Secrets live in a `.env` on each VM outside the repository; the repository has only
      `.env.example`.
   5. No inbound ports are open at DkIT.
@@ -169,7 +176,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
   (self-hosted runner, workflow_run on main) added at the owner's request (#1201). 2026-12-20: item 7 added: one
   CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
-  Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301.
+  Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2: production is the three-VM cluster of PLT-015 and staging the same shape on three
+  other VMs with its own tunnel (one `cloudflared` per VM instead of two replicas); item 3: production deploys with
+  `cluster-deploy.yml`, one node at a time.
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -282,3 +291,58 @@ The conventions every module follows, and what it takes to run the app reliably 
   new public routes for the owner's confirmation (AGENTS §1). 2026-12-19: items 1 to 4 delivered by #1093, apart from
   the buffet page itself (#1090); item 2's Default settled by default, 2026-12-19, its `/admin` part and the in-app move
   pending the owner (#1093).
+
+### PLT-015 Production runs as a three-node cluster that fails over by itself
+- **Status:** proposed
+- **Delivered by:** waits for its build issue
+- **Acceptance:**
+  1. Production runs on three VMs, each on a different physical host, all from the same Compose file
+     (`compose/cluster/cluster.yml`). Each VM runs Postgres under Patroni, an etcd member, HAProxy, the app and
+     `cloudflared` with the production tunnel token.
+  2. Exactly one node is the Postgres leader at any time. The app reaches it only through HAProxy on its own VM, which
+     sends connections to the node whose Patroni `GET /primary` answers 200.
+  3. When the leader's VM, Postgres or Patroni stops, another node becomes leader with no person acting, and writes
+     work again within **20 seconds** (measured in the staging drill under load).
+  4. While at least one synchronous standby is streaming, a tap whose answer the phone received is never lost by a
+     failover: Patroni runs in synchronous mode, so the leader confirms a commit only after a standby has it on disk.
+  5. All cluster traffic (replication, etcd, Patroni's API) runs over Tailscale only. No port is published on a VM and
+     nothing listens on the DkIT subnet (PLT-008 item 5 still holds).
+  6. A returning former leader never serves as leader again on its own: it rewinds and rejoins as a standby.
+  7. When a node becomes leader, every table's event sequence number (`tables.event_seq`, LIV-001) is raised by 1000
+     before the node takes writes, so open screens see a gap and reload (LIV-005 item 2) instead of ignoring events as
+     already seen (LIV-005 item 1).
+  8. The whole cluster is created from empty VMs by one Ansible run (`compose/ansible/cluster.yml`) from an inventory
+     and one `prod.env`, both outside the repository. A second run changes nothing.
+- **Default:** Patroni `ttl` 10, `loop_wait` 2, `retry_timeout` 4; `synchronous_mode` on, `synchronous_mode_strict`
+  off (with no standby left, writes continue asynchronously rather than stop); `maximum_lag_on_failover` 1 MB;
+  `use_pg_rewind` on, data checksums on at creation. etcd heartbeat 250 ms, election timeout 2500 ms. HAProxy checks
+  every 1 s, a node is down after 2 failures, and existing connections to a node that goes down are closed.
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). Item 4 is worded "while at least one synchronous standby is
+  streaming", because with `synchronous_mode_strict` off a commit made with no standby left is on one disk only (the
+  Default says what happens then); settled by default, 2026-12-21. Item 7 cites LIV-005 (the screens' handling of
+  seen events and gaps) rather than LIV-003 (per-match tap order), settled by default, 2026-12-21.
+
+### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
+- **Status:** proposed
+- **Delivered by:** waits for its build issue
+- **Acceptance:**
+  1. A watchdog on each VM stops that VM's `cloudflared` within **6 seconds** of the app's health check turning
+     unhealthy, and starts it again once the app is healthy. Cloudflare then sends requests only to healthy nodes.
+  2. The watchdog runs on the VM (systemd), not in a container, and needs no Docker socket in any container.
+  3. The watchdog never touches Postgres, Patroni or etcd. It writes one line to the journal per change of state, with
+     no personal data.
+- **Default:** the app's Docker health check runs every 2 s with 2 retries; the watchdog reads it every second.
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349).
+
+### PLT-017 The server fails fast and recovers quickly when the database moves
+- **Status:** proposed
+- **Delivered by:** waits for its build issue
+- **Acceptance:**
+  1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
+     failover.
+  2. When the database cannot be reached, or rejects a write because it is read-only (SQLSTATE class 08, `57P01`,
+     `57P03`, `25006`), a mutation answers **503 `db_unavailable`**. The web client already resends after a 503 with
+     the same request id.
+  3. The live listener's reconnect delay is capped at 2 s, so live updates resume within 2 s of a new leader taking
+     connections.
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349).
