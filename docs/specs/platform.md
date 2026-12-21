@@ -110,7 +110,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   waits for its issue. Under the 2026-12-21 wording: item 1 and the Default by #1352
   (`compose/cluster/backup/backup-cluster.sh` with `tournaments-backup.service` and `.timer` on the cluster;
   `compose/backup.sh` and `compose/backup.crontab` on the single node; test `apps/server/src/lib/backup-script.test.ts`);
-  the bucket's lifecycle rule and write-only token are set by the owner
+  the bucket's lifecycle rule and its token scoped to that bucket are set by the owner
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
@@ -119,17 +119,17 @@ The conventions every module follows, and what it takes to run the app reliably 
      `docs/runbooks/backup-and-monitoring.md`.
 - **Default:** exactly one node uploads each run: the first streaming standby in the inventory's order, or the leader
   if there is none. Object names are `production/<UTC date>/<UTC time>.dump.age`. The VM keeps the newest 288 dumps
-  (24 hours). The bucket's write token can only write to that bucket. Deleting the dumps is a lifecycle rule on the
+  (24 hours). The bucket's token is an Object Read & Write token scoped to that one bucket (R2 offers no write-only token); the script only uploads. Deleting the dumps is a lifecycle rule on the
   bucket (7 days), set by the owner.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
   line settled by default (#205). 2026-12-19: the restore command delivered by
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
-  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node).
+  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node).
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; remaining items wait for their issues
+- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139; the production Patroni image `compose/cluster/patroni/Dockerfile`, same tag, #1351) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; item 2's production cluster stack `compose/cluster/cluster.yml` (one `cloudflared` per VM, #1354); remaining items wait for their issues
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
@@ -181,7 +181,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
   Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2: production is the three-VM cluster of PLT-015 (one `cloudflared` per VM) and staging
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
-  `cluster-deploy.yml`, one node at a time.
+  `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
+  item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
+  cluster (#1351).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -297,7 +299,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-015 Production runs as a three-node cluster that fails over by itself
 - **Status:** proposed
-- **Delivered by:** waits for its build issue
+- **Delivered by:** `compose/cluster/cluster.yml`, `compose/cluster/patroni/` (template, entrypoint, post-bootstrap, `on-role-change.sh`), `compose/cluster/haproxy/haproxy.cfg`, `compose/cluster/init-prod-env.sh` (the Compose half of item 1, items 2, 4, 5 and 6 as configuration, and item 7's bump from Patroni's `on_role_change` callback, which runs just after promotion rather than strictly before the first write — #1354); the Postgres + Patroni image `compose/cluster/patroni/Dockerfile`, built in `image smoke` and pushed by `.github/workflows/main.yml` (part of item 1, #1351); Ansible (item 8, #1355) and the failover drill (item 3) wait for their issues
 - **Acceptance:**
   1. Production runs on three VMs, all from the same Compose file (`compose/cluster/cluster.yml`). Each VM runs
      Postgres under Patroni, an etcd member, HAProxy, the app and `cloudflared` with the production tunnel token.
@@ -308,7 +310,9 @@ The conventions every module follows, and what it takes to run the app reliably 
      sends connections to the node whose Patroni `GET /primary` answers 200.
   3. When the leader's VM, Postgres or Patroni stops, another node becomes leader with no person acting, and writes
      work again within **20 seconds** (measured in the failover drill under load, run on the production cluster
-     before any real data goes in).
+     before any real data goes in). The 20 seconds are the target for every case, but they are reliably met only when
+     Postgres alone stops: when the leader's VM or Patroni stops, the leader's lock (Patroni `ttl`, at least 20 s) has
+     to expire first, so takeover can take longer.
   4. While at least one synchronous standby is streaming, a tap whose answer the phone received is never lost by a
      failover: Patroni runs in synchronous mode, so the leader confirms a commit only after a standby has it on disk.
   5. All cluster traffic (replication, etcd, Patroni's API) runs over Tailscale only. No port is published on a VM and
@@ -319,7 +323,7 @@ The conventions every module follows, and what it takes to run the app reliably 
      already seen (LIV-005 item 1).
   8. The whole cluster is created from empty VMs by one Ansible run (`compose/ansible/cluster.yml`) from an inventory
      and one `prod.env`, both outside the repository. A second run changes nothing.
-- **Default:** Patroni `ttl` 10, `loop_wait` 2, `retry_timeout` 4; `synchronous_mode` on, `synchronous_mode_strict`
+- **Default:** Patroni `ttl` 20 (Patroni's minimum), `loop_wait` 2, `retry_timeout` 4; `synchronous_mode` on, `synchronous_mode_strict`
   off (with no standby left, writes continue asynchronously rather than stop); `maximum_lag_on_failover` 1 MB;
   `use_pg_rewind` on, data checksums on at creation. etcd heartbeat 250 ms, election timeout 2500 ms. HAProxy checks
   every 1 s, a node is down after 2 failures, and existing connections to a node that goes down are closed.
@@ -330,11 +334,14 @@ The conventions every module follows, and what it takes to run the app reliably 
   seen events and gaps) rather than LIV-003 (per-match tap order), settled by default, 2026-12-21. 2026-12-21: owner's
   answers on #1349: placing each VM on its own physical host is not yet confirmed, so item 1 states it as a
   precondition the owner confirms; production starts empty; staging stays one VM, so item 3's drill runs on the
-  production cluster before real data.
+  production cluster before real data. 2026-12-21: Patroni rejects a `ttl` below 20, so the Default is `ttl` 20; the owner keeps
+  item 3's 20-second target and accepts that it is reliably met only when Postgres alone stops (#1349). 2026-12-21: the
+  Compose stack, Patroni and HAProxy configuration and `prod.env` delivered by #1354 (configuration only; the 20-second
+  failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351.
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** proposed
-- **Delivered by:** waits for its build issue
+- **Delivered by:** the Default's app health check (every 2 s, 2 retries) and the fixed container names the watchdog reads, in `compose/cluster/cluster.yml` (#1354); the watchdog itself waits for #1356
 - **Acceptance:**
   1. A watchdog on each VM stops that VM's `cloudflared` within **6 seconds** of the app's health check turning
      unhealthy, and starts it again once the app is healthy. Cloudflare then sends requests only to healthy nodes.
@@ -342,11 +349,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   3. The watchdog never touches Postgres, Patroni or etcd. It writes one line to the journal per change of state, with
      no personal data.
 - **Default:** the app's Docker health check runs every 2 s with 2 retries; the watchdog reads it every second.
-- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349).
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: the
+  Default's app health check delivered by #1354.
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
-- **Status:** proposed
-- **Delivered by:** waits for its build issue
+- **Status:** implemented
+- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
@@ -355,4 +363,4 @@ The conventions every module follows, and what it takes to run the app reliably 
      the same request id.
   3. The live listener's reconnect delay is capped at 2 s, so live updates resume within 2 s of a new leader taking
      connections.
-- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349).
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353.
