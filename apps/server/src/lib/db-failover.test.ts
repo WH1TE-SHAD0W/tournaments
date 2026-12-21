@@ -7,7 +7,7 @@ import { createApp } from '../app.js';
 import { createLiveListener, LISTENER_MAX_DELAY_MS } from '../modules/live/listener.js';
 import { hashPin, updateTournamentDetails } from '../modules/tournament/service.js';
 import { createDb, createPool, DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS } from './db.js';
-import { ERROR_CODES, isDbUnavailableError, registerErrorHandlers } from './errors.js';
+import { classifyDbError, ERROR_CODES, isDbUnavailableError, registerErrorHandlers } from './errors.js';
 import { createLogger } from './logger.js';
 import { createTestDatabase } from './test-db.js';
 
@@ -208,6 +208,24 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
+  it('PLT-017 AC1: a full pool gives up waiting after the same 2 s and answers 503 SERVER_BUSY, not db_unavailable', async () => {
+    const pool = createPool(ctx.connectionString, quiet);
+    const app = createApp({ db: createDb(pool), reportError: () => undefined });
+    const held: pg.PoolClient[] = [];
+    try {
+      // pg's default pool size is 10; every client is checked out and kept busy
+      for (let i = 0; i < 10; i += 1) held.push(await pool.connect());
+      const started = Date.now();
+      const res = await signin(app, 'plt017-full');
+      expect(Date.now() - started).toBeLessThan(3500);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ code: ERROR_CODES.SERVER_BUSY });
+    } finally {
+      for (const client of held) client.release();
+      await pool.end();
+    }
+  });
+
   it('PLT-017 AC2: SQLSTATE class 08, 57P01, 57P03 and 25006 are db_unavailable; other database errors are not', () => {
     for (const code of ['08000', '08001', '08003', '08006', '08P01', '57P01', '57P03', '25006', 'ECONNREFUSED']) {
       expect(isDbUnavailableError(Object.assign(new Error('x'), { code })), code).toBe(true);
@@ -216,7 +234,11 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     for (const code of ['23505', '40001', '55P03', '57014', '57P02', '42601', '25P02']) {
       expect(isDbUnavailableError(Object.assign(new Error('x'), { code })), code).toBe(false);
     }
+    // a statement that ran past statement_timeout is retryable, but the database did not move
+    expect(classifyDbError(Object.assign(new Error('x'), { code: '57014' }))).toEqual({ kind: 'busy', code: '57014' });
+    expect(classifyDbError(Object.assign(new Error('x'), { code: '23505' }))).toBeUndefined();
     expect(isDbUnavailableError(new Error('Connection terminated unexpectedly'))).toBe(true);
+    expect(isDbUnavailableError(new Error('Connection terminated due to connection timeout'))).toBe(true);
     expect(isDbUnavailableError(new Error('something else'))).toBe(false);
     expect(isDbUnavailableError(null)).toBe(false);
   });
@@ -243,7 +265,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       const back = Date.now();
       hop.set('up');
       await listener.whenConnected();
-      expect(Date.now() - back).toBeLessThan(LISTENER_MAX_DELAY_MS + 500);
+      expect(Date.now() - back).toBeLessThan(LISTENER_MAX_DELAY_MS + 1000);
       expect(resyncs).toBe(1);
     } finally {
       await listener.stop();

@@ -1,5 +1,6 @@
 import type { Context, Env, Hono, Schema } from 'hono';
 import { ZodError } from 'zod';
+import { createLogger, type Logger } from './logger.js';
 
 /**
  * Catalogue of machine-readable error codes returned by the API (PLT-001, I18N-001).
@@ -101,34 +102,48 @@ const DB_UNREACHABLE_NODE_CODES = new Set([
 ]);
 
 /**
- * node-postgres raises these without any code: a connect that timed out, a connection that ended under a query,
- * and a client already broken by such an error.
+ * node-postgres raises these without any code: a connect that timed out ("Connection terminated due to connection
+ * timeout"), a connection that ended under a query, and a client already broken or closed.
  */
 const PG_UNREACHABLE_MESSAGES = [
-  'timeout exceeded when trying to connect',
   'Connection terminated',
   'Client has encountered a connection error and is not queryable',
+  'Client was closed and is not queryable',
 ];
 
+/** pg-pool's answer when every client stayed busy for the connect timeout: the pool is full, not the database gone. */
+const PG_POOL_FULL_MESSAGE = 'timeout exceeded when trying to connect';
+
 /**
- * PLT-017 item 2: true when an error (or one it wraps as `cause`, as Drizzle does) means the database cannot be
- * reached or refused a write because it is read-only: SQLSTATE class 08, 57P01, 57P03 or 25006, a socket error, or
- * node-postgres's own connect timeout or ended connection. Anything else (a constraint, a lock or statement timeout)
- * stays what it was.
+ * What a database error means for the answer (PLT-017 item 2), looking through `cause` as Drizzle wraps errors:
+ * - `unavailable`: the database cannot be reached or refused a write because it is read-only: SQLSTATE class 08,
+ *   57P01, 57P03 or 25006, a socket error, or node-postgres's own connect timeout or ended connection;
+ * - `busy`: the statement ran past `statement_timeout` (57014) or no pool client came free in time; nothing was
+ *   written, so it is retryable;
+ * - `undefined`: anything else, which stays what it was.
  */
-export function isDbUnavailableError(err: unknown): boolean {
+export function classifyDbError(err: unknown): { kind: 'unavailable' | 'busy'; code: string } | undefined {
   let current: unknown = err;
   for (let depth = 0; depth < 5 && current !== null && typeof current === 'object'; depth += 1) {
     const { code, message, cause } = current as { code?: unknown; message?: unknown; cause?: unknown };
     if (typeof code === 'string') {
       if (/^08[0-9A-Z]{3}$/.test(code) || DB_UNAVAILABLE_SQLSTATES.has(code) || DB_UNREACHABLE_NODE_CODES.has(code)) {
-        return true;
+        return { kind: 'unavailable', code };
       }
+      if (code === '57014') return { kind: 'busy', code };
     }
-    if (typeof message === 'string' && PG_UNREACHABLE_MESSAGES.some((m) => message.startsWith(m))) return true;
+    if (typeof message === 'string') {
+      if (PG_UNREACHABLE_MESSAGES.some((m) => message.startsWith(m))) return { kind: 'unavailable', code: 'connection_lost' };
+      if (message.startsWith(PG_POOL_FULL_MESSAGE)) return { kind: 'busy', code: 'pool_full' };
+    }
     current = cause;
   }
-  return false;
+  return undefined;
+}
+
+/** PLT-017 item 2: true when the error means the database cannot be reached or is read-only. */
+export function isDbUnavailableError(err: unknown): boolean {
+  return classifyDbError(err)?.kind === 'unavailable';
 }
 
 function buildErrorBody(code: ErrorCode, field?: string): ErrorResponse {
@@ -168,6 +183,8 @@ export type ErrorReporter = (err: unknown, c: Context) => void;
 export interface ErrorHandlerOptions {
   /** Called once per unexpected error, before the 500 answer. A reporter that throws changes nothing. */
   report?: ErrorReporter;
+  /** Gets one warning per database error answered 503 (its code only, never its message). */
+  logger?: Logger;
 }
 
 /**
@@ -180,6 +197,7 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
   app: Hono<E, S, BasePath>,
   options: ErrorHandlerOptions = {},
 ): Hono<E, S, BasePath> {
+  let logger = options.logger;
   app.onError((err, c) => {
     if (err instanceof AppError) {
       if (err.code === ERROR_CODES.REQUEST_IN_PROGRESS) c.header('Retry-After', '1');
@@ -190,10 +208,14 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
       return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, extractZodField(err));
     }
 
-    // PLT-017 item 2: an expected moment of a failover, not a bug, so it is not reported; the phone resends.
-    if (isDbUnavailableError(err)) {
+    // PLT-017 item 2: an expected moment of a failover (or a full pool), not a bug, so it is logged by its code and not
+    // reported; nothing was written and the phone resends with the same request id.
+    const dbError = classifyDbError(err);
+    if (dbError) {
+      logger ??= createLogger();
+      logger.warn('database not available for a request', { kind: dbError.kind, code: dbError.code, method: c.req.method });
       c.header('Retry-After', '1');
-      return errorResponse(c, 503, ERROR_CODES.DB_UNAVAILABLE);
+      return errorResponse(c, 503, dbError.kind === 'unavailable' ? ERROR_CODES.DB_UNAVAILABLE : ERROR_CODES.SERVER_BUSY);
     }
 
     try {
