@@ -1,5 +1,6 @@
 # Main entry of the one CI/CD pipeline (PLT-008 item 7, #1301), as one run:
 #   checks and tests (pipeline.yml) -> push the image to GHCR -> deploy STAGING (self-hosted runner).
+# The production Patroni image (PLT-015) is pushed next to it; the staging deploy does not wait for it.
 #
 # Safety: this repository is public, so the staging runner must never run pull request code. The
 # image push and the deploy job exist only in this file, which starts only on a push to main or a
@@ -78,6 +79,55 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # PLT-015 (#1351): the production cluster's Postgres + Patroni image, from
+  # compose/cluster/patroni/Dockerfile, as ghcr.io/<owner>/tournaments-patroni with the app image's
+  # tag (the full commit SHA). Same guards as push-image. The staging deploy does not wait for it:
+  # staging runs plain Postgres, so a failed Patroni push never holds back a staging deploy.
+  push-patroni-image:
+    name: push patroni image
+    needs: pipeline
+    if: >-
+      github.repository == 'WH1TE-SHAD0W/tournaments' &&
+      github.ref == 'refs/heads/main' &&
+      needs.pipeline.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-patroni
+          tags: |
+            type=sha,prefix=,format=long
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Patroni image
+        uses: docker/build-push-action@v5
+        with:
+          context: compose/cluster/patroni
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

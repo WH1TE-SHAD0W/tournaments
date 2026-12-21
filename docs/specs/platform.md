@@ -126,7 +126,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; remaining items wait for their issues
+- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139; the production Patroni image `compose/cluster/patroni/Dockerfile`, same tag, #1351) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; remaining items wait for their issues
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
@@ -178,7 +178,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
   Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2: production is the three-VM cluster of PLT-015 (one `cloudflared` per VM) and staging
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
-  `cluster-deploy.yml`, one node at a time.
+  `cluster-deploy.yml`, one node at a time. 2026-12-21: item 1: the main entry also pushes the Patroni image
+  (`tournaments-patroni`, same full-SHA tag) for the PLT-015 cluster (#1351).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -294,7 +295,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-015 Production runs as a three-node cluster that fails over by itself
 - **Status:** proposed
-- **Delivered by:** waits for its build issue
+- **Delivered by:** the Postgres + Patroni image `compose/cluster/patroni/Dockerfile`, built in `image smoke` and pushed by `.github/workflows/main.yml` (part of item 1, #1351); the rest waits for its build issues
 - **Acceptance:**
   1. Production runs on three VMs, all from the same Compose file (`compose/cluster/cluster.yml`). Each VM runs
      Postgres under Patroni, an etcd member, HAProxy, the app and `cloudflared` with the production tunnel token.
@@ -327,7 +328,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   seen events and gaps) rather than LIV-003 (per-match tap order), settled by default, 2026-12-21. 2026-12-21: owner's
   answers on #1349: placing each VM on its own physical host is not yet confirmed, so item 1 states it as a
   precondition the owner confirms; production starts empty; staging stays one VM, so item 3's drill runs on the
-  production cluster before real data.
+  production cluster before real data. 2026-12-21: the Patroni image (part of item 1) delivered by #1351.
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** proposed

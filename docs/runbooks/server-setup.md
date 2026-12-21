@@ -334,6 +334,13 @@ docker pull ghcr.io/wh1te-shad0w/tournaments:<full-commit-sha>
 You should see "Downloaded newer image" or "Image is up to date". `denied` or `unauthorized` means a
 private package without login. `manifest unknown` means the tag does not exist.
 
+The production cluster (PLT-015) also needs the Postgres + Patroni image,
+`ghcr.io/wh1te-shad0w/tournaments-patroni:<full-commit-sha>`, built from `compose/cluster/patroni/Dockerfile`
+(Postgres 16.16, Patroni 4.1.6, psycopg 3.3.10). The same `main` run pushes it with the same tag, so one SHA
+names both images. It is a separate GHCR package: after its first push, check in the package settings that it
+is public like the app image (or log in on each cluster VM as above). It reads its configuration from
+`/etc/patroni/patroni.yml`, which the cluster stack renders when the container starts.
+
 ### 2.3 Clone the repository
 
 ```
