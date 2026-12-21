@@ -103,7 +103,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
-- **Delivered by:** the owner's confirmation of 2026-12-18, recorded in `docs/development.md` (Approvals and accounts); no test can name it, so the status stays `accepted`. Item 2 (deleting dumps taken before the PRV-003 removal) waits for its build issue
+- **Delivered by:** the owner's confirmation of 2026-12-18, recorded in `docs/development.md` (Approvals and accounts); no test can name it, so the status stays `accepted`. Item 2: the encrypted upload to the bucket (only the encrypted file leaves the VM, written with the token scoped to that bucket) by #1352 (`compose/cluster/backup/backup-cluster.sh`, test `apps/server/src/lib/backup-script.test.ts`); deleting dumps taken before the PRV-003 removal waits for its build issue
 - **Acceptance:**
   1. Before real registrations open, DkIT's written confirmation that its IT policy allows hosting
      this event's personal data, including minors', on its cluster is recorded (date and who
@@ -118,4 +118,4 @@ everything else is kept to the minimum and removed when no longer needed.
   tracked. 2026-12-18: owner's answer to `context.md` §8 item 9: DkIT's IT policy allows hosting this data
   on its cluster; recorded in `docs/development.md`. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2 added
   (three VMs, the encrypted EU bucket, deleting dumps taken before the PRV-003 removal). 2026-12-21: owner's answer (#1349): item 2's token is scoped to the one
-  bucket, not write-only (R2 offers none).
+  bucket, not write-only (R2 offers none). 2026-12-21: item 2's encrypted upload delivered by #1352.

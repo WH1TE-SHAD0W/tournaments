@@ -1,0 +1,24 @@
+# One backup run on a production cluster node (PLT-007, PRV-006 item 2): compose/cluster/backup/backup-cluster.sh.
+# Installed on every node with tournaments-backup.timer; only the chosen node dumps and uploads, the others end with
+# exit code 3, which counts as success here (no alert). Exit code 2 (dumped but not uploaded) or 1 fails the unit,
+# so `systemctl --failed` and the journal show it. The journal lines hold no secret and no player data.
+# The paths and the user match compose/backup.crontab and compose/ansible/group_vars/all.yml (deploy_user).
+[Unit]
+Description=tournaments: encrypted database backup to the bucket (PLT-007)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+UMask=0077
+ExecStart=/bin/sh /srv/tournaments/repo/compose/cluster/backup/backup-cluster.sh cluster --env-file /srv/tournaments/.env
+SuccessExitStatus=3
+# A run that hangs (a stuck upload) never blocks the next ones for long.
+TimeoutStartSec=240
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=yes
+PrivateTmp=yes
