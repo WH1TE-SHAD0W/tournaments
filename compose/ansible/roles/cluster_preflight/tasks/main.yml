@@ -111,8 +111,8 @@
     cluster_preflight_stack: "{{ cluster_preflight_env.STACK | default('') }}"
     cluster_preflight_formats: >-
       {{ ([] if (cluster_preflight_env.TS_TAILNET_SUFFIX | default('')) is match('^[a-z0-9.-]+\.ts\.net$') else ['TS_TAILNET_SUFFIX'])
-         + ([] if (cluster_preflight_env.BACKUP_S3_BUCKET | default('')) is match('^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$') else ['BACKUP_S3_BUCKET'])
-         + ([] if (cluster_preflight_env.BACKUP_S3_ENDPOINT | default('')) is match('^https://[^/ ]+$') else ['BACKUP_S3_ENDPOINT'])
+         + ([] if (cluster_preflight_env.BACKUP_BUCKET | default(''))
+                  is match('^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}:[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$') else ['BACKUP_BUCKET'])
          + ([] if (cluster_preflight_env.BACKUP_AGE_RECIPIENT | default('')) is match('^age1[02-9ac-hj-np-z]{58}$') else ['BACKUP_AGE_RECIPIENT'])
          + ([] if app_image is not defined or (cluster_preflight_env.APP_IMAGE | default('')) == app_image else ['APP_IMAGE']) }}
   no_log: true
@@ -147,9 +147,50 @@
   ansible.builtin.assert:
     that: cluster_preflight_formats | length == 0
     fail_msg: >-
-      prod.env has a value in the wrong form: {{ cluster_preflight_formats | join(', ') }} (a <name>.ts.net tailnet, a
-      bucket name of lower-case letters, digits and dashes, an https:// endpoint with no path, an age1... public key,
-      APP_IMAGE equal to the inventory's app_image). Nothing was changed.
+      prod.env has a value in the wrong form: {{ cluster_preflight_formats | join(', ') }} (a <name>.ts.net tailnet,
+      BACKUP_BUCKET as <rclone remote>:<bucket>, an age1... public key, APP_IMAGE equal to the inventory's app_image).
+      Nothing was changed.
+  run_once: true
+
+# The backup token lives in its own file, never in prod.env (#1352's BACKUP_RCLONE_CONFIG).
+- name: Read the mode and kind of the backup's rclone config (its contents are not read here)
+  ansible.builtin.stat:
+    path: "{{ cluster_rclone_source }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: cluster_preflight_rclone_stat
+
+- name: Refuse a missing rclone config, or one that is not a file with mode 600 outside the repository
+  ansible.builtin.assert:
+    that:
+      - cluster_preflight_rclone_stat.stat.exists
+      - cluster_preflight_rclone_stat.stat.isreg
+      - cluster_preflight_rclone_stat.stat.mode == '0600'
+      - not (cluster_preflight_rclone_stat.stat.path | realpath).startswith((role_path ~ '/../../../..') | realpath ~ '/')
+    fail_msg: >-
+      {{ cluster_rclone_source }} (the backup's rclone config, written by init-prod-env.sh next to prod.env, or
+      -e rclone_config=<path>) must exist outside the repository, be a regular file and have mode 600. Nothing was changed.
+  run_once: true
+
+- name: Check that the rclone config has the remote BACKUP_BUCKET names (no value is shown)
+  ansible.builtin.set_fact:
+    cluster_preflight_rclone_ok: >-
+      {{ ('[' ~ (cluster_preflight_env.BACKUP_BUCKET | default(':')).split(':') | first ~ ']')
+         in lookup('ansible.builtin.file', cluster_rclone_source).splitlines() | map('trim') | list
+         and not lookup('ansible.builtin.file', cluster_rclone_source) is search(cluster_placeholder_pattern, multiline=true) }}
+  no_log: true
+  run_once: true
+
+- name: Refuse an rclone config without that remote, or with a placeholder
+  ansible.builtin.assert:
+    that: cluster_preflight_rclone_ok | bool
+    fail_msg: >-
+      The rclone config has no [{{ (cluster_preflight_env.BACKUP_BUCKET | default(':')).split(':') | first }}] remote
+      (the part of BACKUP_BUCKET before the colon), or still has a placeholder. Nothing was changed.
   run_once: true
 
 # ---------------------------------------------------------------- each VM (read only)

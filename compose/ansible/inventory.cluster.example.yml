@@ -7,7 +7,8 @@
 # in this order uploads each dump. The node names must be pg1, pg2 and pg3 (compose/cluster/cluster.yml).
 # xoa_host is the physical host each VM runs on in XOA; the three must differ (PLT-015 item 1). Ansible cannot
 # see XOA: you confirm it here.
-# The secrets and the backup bucket's settings (BACKUP_S3_*, BACKUP_AGE_RECIPIENT) are in prod.env, never here.
+# The secrets and the backup settings (BACKUP_BUCKET, BACKUP_AGE_RECIPIENT) are in prod.env, and the bucket's token in
+# backup_rclone.conf next to it (BACKUP_RCLONE_CONFIG on the nodes), never here. Ansible writes BACKUP_NODE_ORDER.
 all:
   children:
     tournaments_cluster:

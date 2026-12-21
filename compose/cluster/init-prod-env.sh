@@ -39,6 +39,12 @@ if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
   die "$TARGET already exists. Nothing was changed. Move it away yourself if you really want a new one. Note: a new file does not work with an existing cluster, because the database passwords are fixed when the cluster is first created."
 fi
 
+# The backup bucket's token goes in its own file next to prod.env (BACKUP_RCLONE_CONFIG on the nodes, PLT-007).
+RCLONE_FILE="$TARGET_DIR/backup_rclone.conf"
+if [ -e "$RCLONE_FILE" ] || [ -L "$RCLONE_FILE" ]; then
+  die "$RCLONE_FILE already exists. Nothing was changed. Move it away yourself if you really want a new one."
+fi
+
 if command -v git >/dev/null 2>&1 && git -C "$TARGET_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   die "$TARGET_DIR is inside a git work tree. prod.env must stay outside the repository."
 fi
@@ -259,10 +265,10 @@ ask ADMIN_2_EMAIL 'Admin 2 email:' 0 1 is_email
 ask_password ADMIN_2_PASSWORD 'Admin 2 password'
 ask ADMIN_2_NAME 'Admin 2 name:' 0 0 any 'Admin Two'
 # Backups are required on the cluster (PLT-007): Ansible's preflight refuses a prod.env without them.
-ask BACKUP_S3_ENDPOINT 'Backup bucket endpoint (PLT-007), https://<account>.eu.r2.cloudflarestorage.com:' 0 1 is_https_url
-ask BACKUP_S3_BUCKET 'Backup bucket name (private, EU):' 0 1 is_bucket
-ask BACKUP_S3_ACCESS_KEY_ID 'Backup token key id (Object Read & Write, scoped to that one bucket):' 1 1 any
-ask BACKUP_S3_SECRET_ACCESS_KEY 'Backup token secret:' 1 1 any
+ask BACKUP_ENDPOINT 'Backup bucket endpoint (PLT-007), https://<account>.eu.r2.cloudflarestorage.com:' 0 1 is_https_url
+ask BACKUP_BUCKET_NAME 'Backup bucket name (private, EU):' 0 1 is_bucket
+ask BACKUP_KEY_ID 'Backup token key id (Object Read & Write, scoped to that one bucket):' 1 1 any
+ask BACKUP_KEY_SECRET 'Backup token secret:' 1 1 any
 ask BACKUP_AGE_RECIPIENT 'age public key the backups are encrypted to (age1...):' 0 1 is_age
 
 # ---------------------------------------------------------------- secrets
@@ -327,11 +333,22 @@ CONTENT=$(
   line ADMIN_2_EMAIL "$ADMIN_2_EMAIL"
   line ADMIN_2_PASSWORD "$ADMIN_2_PASSWORD"
   line ADMIN_2_NAME "$ADMIN_2_NAME"
-  line BACKUP_S3_ENDPOINT "$BACKUP_S3_ENDPOINT"
-  line BACKUP_S3_BUCKET "$BACKUP_S3_BUCKET"
-  line BACKUP_S3_ACCESS_KEY_ID "$BACKUP_S3_ACCESS_KEY_ID"
-  line BACKUP_S3_SECRET_ACCESS_KEY "$BACKUP_S3_SECRET_ACCESS_KEY"
   line BACKUP_AGE_RECIPIENT "$BACKUP_AGE_RECIPIENT"
+  # <rclone remote>:<bucket>; the remote is in backup_rclone.conf next to this file.
+  line BACKUP_BUCKET "r2:$BACKUP_BUCKET_NAME"
+)
+
+# rclone's config for the bucket (#1352): only the remote `r2`, with the token scoped to the one bucket.
+RCLONE_CONTENT=$(
+  printf '# Created by compose/cluster/init-prod-env.sh: the backup bucket token. Keep it with prod.env, mode 600.\n'
+  printf '[r2]\n'
+  printf 'type = s3\n'
+  printf 'provider = Cloudflare\n'
+  printf 'access_key_id = %s\n' "$BACKUP_KEY_ID"
+  printf 'secret_access_key = %s\n' "$BACKUP_KEY_SECRET"
+  printf 'endpoint = %s\n' "$BACKUP_ENDPOINT"
+  printf 'acl = private\n'
+  printf 'no_check_bucket = true\n'
 )
 
 umask 077
@@ -341,10 +358,15 @@ if ! (set -C && : >"$TARGET") 2>/dev/null; then
 fi
 chmod 600 "$TARGET"
 printf '%s\n' "$CONTENT" >"$TARGET"
+if ! (set -C && : >"$RCLONE_FILE") 2>/dev/null; then
+  die "$RCLONE_FILE appeared while the questions were answered. prod.env was written; backup_rclone.conf was not."
+fi
+chmod 600 "$RCLONE_FILE"
+printf '%s\n' "$RCLONE_CONTENT" >"$RCLONE_FILE"
 
-printf '\nWritten: %s (mode 600), for the production cluster\n' "$TARGET" >&2
+printf '\nWritten: %s and %s (mode 600), for the production cluster\n' "$TARGET" "$RCLONE_FILE" >&2
 printf 'Generated: the Postgres superuser, replication, rewind and app passwords, the Patroni API password, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET, PIN_ENCRYPTION_KEY (values are not shown).\n' >&2
-printf 'Keep a copy of this file in a password manager. Nothing else holds the secrets.\n' >&2
+printf 'Keep a copy of both files in a password manager. Nothing else holds the secrets.\n' >&2
 if [ -z "$TURNSTILE_SECRET_KEY" ] || [ -z "$TURNSTILE_SITE_KEY" ]; then
   printf 'Warning: Turnstile is not complete. Without both keys every registration is refused.\n' >&2
 fi

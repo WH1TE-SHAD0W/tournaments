@@ -1,6 +1,6 @@
 ---
 # Prepares one node for the stack without starting anything (PLT-015 item 8): the clone at the deployed commit,
-# the node's .env, the backup's rclone config, age and rclone, the backup and watchdog units, the images.
+# the node's .env, the backup's rclone config (copied), age and rclone, the backup and watchdog units, the images.
 # Runs after cluster_preflight, which set cluster_preflight_env, cluster_preflight_new and cluster_preflight_has_etcd.
 
 - name: Note this node's number
@@ -58,9 +58,9 @@
   no_log: true
   diff: false
 
-- name: Write the backup bucket's rclone config (mode 600; the content is never shown)
-  ansible.builtin.template:
-    src: backup_rclone.conf.j2
+- name: Copy the backup bucket's rclone config (mode 600; the content is never shown)
+  ansible.builtin.copy:
+    src: "{{ cluster_rclone_source }}"
     dest: "{{ cluster_rclone_config }}"
     owner: "{{ deploy_user }}"
     group: "{{ deploy_user }}"
