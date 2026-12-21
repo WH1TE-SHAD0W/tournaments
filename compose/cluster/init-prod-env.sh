@@ -11,7 +11,8 @@
 # - Writes ENV_FILE with mode 600. Default: prod.env next to the repository clone (outside it).
 #   It refuses a path inside a git work tree.
 # - Writes STACK=production: the cluster is production only (staging stays one VM, PLT-008 item 2).
-# - IMAGE_TAG is not stored: the deploy sets it. NODE_NAME is per node (node.env.example).
+# - IMAGE_TAG is not stored: the deploy sets it. NODE_NAME and the other per-node lines are added to each
+#   node's .env by Ansible (node.env.example).
 #
 # The helpers (input, checks) are the same as compose/init-env.sh.
 
@@ -212,6 +213,14 @@ is_https_url() {
   warn 'The address must start with https://'
   return 1
 }
+is_bucket() {
+  case $1 in
+    *[!a-z0-9-]* | -* | *-) warn 'A bucket name has only lower-case letters, digits and dashes, not at the start or end.'; return 1 ;;
+  esac
+  [ "${#1}" -ge 3 ] && [ "${#1}" -le 63 ] && return 0
+  warn 'A bucket name has 3 to 63 characters.'
+  return 1
+}
 is_age() {
   case $1 in
     *[!a-z0-9]*) warn 'An age public key has only lower-case letters and digits.'; return 1 ;;
@@ -249,17 +258,12 @@ ask ADMIN_1_NAME 'Admin 1 name:' 0 0 any 'Admin One'
 ask ADMIN_2_EMAIL 'Admin 2 email:' 0 1 is_email
 ask_password ADMIN_2_PASSWORD 'Admin 2 password'
 ask ADMIN_2_NAME 'Admin 2 name:' 0 0 any 'Admin Two'
-ask BACKUP_S3_ENDPOINT 'Backup bucket endpoint (PLT-007), https://<account>.eu.r2.cloudflarestorage.com:' 0 0 is_https_url
-BACKUP_S3_BUCKET=''
-BACKUP_S3_ACCESS_KEY_ID=''
-BACKUP_S3_SECRET_ACCESS_KEY=''
-BACKUP_AGE_RECIPIENT=''
-if [ -n "$BACKUP_S3_ENDPOINT" ]; then
-  ask BACKUP_S3_BUCKET 'Backup bucket name (private):' 0 1 any
-  ask BACKUP_S3_ACCESS_KEY_ID 'Backup key id (write-only for that bucket):' 1 1 any
-  ask BACKUP_S3_SECRET_ACCESS_KEY 'Backup secret key:' 1 1 any
-  ask BACKUP_AGE_RECIPIENT 'age public key the backups are encrypted to (age1...):' 0 1 is_age
-fi
+# Backups are required on the cluster (PLT-007): Ansible's preflight refuses a prod.env without them.
+ask BACKUP_S3_ENDPOINT 'Backup bucket endpoint (PLT-007), https://<account>.eu.r2.cloudflarestorage.com:' 0 1 is_https_url
+ask BACKUP_S3_BUCKET 'Backup bucket name (private, EU):' 0 1 is_bucket
+ask BACKUP_S3_ACCESS_KEY_ID 'Backup token key id (Object Read & Write, scoped to that one bucket):' 1 1 any
+ask BACKUP_S3_SECRET_ACCESS_KEY 'Backup token secret:' 1 1 any
+ask BACKUP_AGE_RECIPIENT 'age public key the backups are encrypted to (age1...):' 0 1 is_age
 
 # ---------------------------------------------------------------- secrets
 
@@ -295,7 +299,6 @@ CONTENT=$(
   line PORT 3000
   line APP_IMAGE ghcr.io/wh1te-shad0w/tournaments
   line PATRONI_IMAGE ghcr.io/wh1te-shad0w/tournaments-patroni
-  line PATRONI_IMAGE_TAG ''
   line APP_ORIGIN "$APP_ORIGIN"
   line POSTGRES_SUPERUSER_PASSWORD "$POSTGRES_SUPERUSER_PASSWORD"
   line POSTGRES_REPLICATION_PASSWORD "$POSTGRES_REPLICATION_PASSWORD"
@@ -344,7 +347,4 @@ printf 'Generated: the Postgres superuser, replication, rewind and app passwords
 printf 'Keep a copy of this file in a password manager. Nothing else holds the secrets.\n' >&2
 if [ -z "$TURNSTILE_SECRET_KEY" ] || [ -z "$TURNSTILE_SITE_KEY" ]; then
   printf 'Warning: Turnstile is not complete. Without both keys every registration is refused.\n' >&2
-fi
-if [ -z "$BACKUP_S3_ENDPOINT" ]; then
-  printf 'Warning: no backup bucket. PLT-007 backups need one before real data goes in; add the BACKUP_* lines then.\n' >&2
 fi

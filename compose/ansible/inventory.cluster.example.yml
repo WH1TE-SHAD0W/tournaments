@@ -1,0 +1,25 @@
+---
+# Example inventory for the production cluster (PLT-015, cluster.yml): placeholders only. Copy it OUTSIDE the
+# repository (for example to ~/.config/tournaments/inventory.cluster.yml), replace every <placeholder>, and pass
+# it with -i. The real file is never committed.
+#
+# The order of the hosts is the backups' order (BACKUP_NODE_ORDER, PLT-007 Default): the first streaming standby
+# in this order uploads each dump. The node names must be pg1, pg2 and pg3 (compose/cluster/cluster.yml).
+# xoa_host is the physical host each VM runs on in XOA; the three must differ (PLT-015 item 1). Ansible cannot
+# see XOA: you confirm it here.
+# The secrets and the backup bucket's settings (BACKUP_S3_*, BACKUP_AGE_RECIPIENT) are in prod.env, never here.
+all:
+  children:
+    tournaments_cluster:
+      vars:
+        stack: production
+        ansible_user: <ssh-user>
+        ansible_ssh_private_key_file: <path-to-private-key-outside-the-repository>
+        repo_url: https://github.com/<github-owner>/tournaments.git
+        # Must equal APP_IMAGE in prod.env (lowercase, no tag).
+        app_image: ghcr.io/<github-owner>/tournaments
+      hosts:
+        pg1: { ansible_host: <vm-address>, node_name: pg1, xoa_host: <xoa-host-a> }
+        pg2: { ansible_host: <vm-address>, node_name: pg2, xoa_host: <xoa-host-b> }
+        # nofailover: true keeps a node from ever becoming leader (default false).
+        pg3: { ansible_host: <vm-address>, node_name: pg3, xoa_host: <xoa-host-c> }

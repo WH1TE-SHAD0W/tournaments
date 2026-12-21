@@ -1,0 +1,338 @@
+---
+# Update the app on the production cluster, one node at a time, replicas first and the leader last (PLT-008
+# item 3). First a dump goes to the bucket; then on each node the watchdog and cloudflared stop, migrate and app
+# are pulled and recreated, and once the app is healthy the tunnel and the watchdog start again. Postgres, Patroni
+# and etcd are never restarted, and a node is taken out only while the two others serve.
+# Usage: ansible-playbook -i <inventory> cluster-deploy.yml -e image_tag=<full sha> --ask-become-pass
+# Rollback: the same with -e image_tag=previous (or the older full sha). -e skip_backup=true only with previous,
+# or when the running commit has no backup script yet.
+
+- name: Check the cluster and dump to the bucket before anything changes
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Refuse anything but a full 40-character commit SHA or previous  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that: image_tag | default('') is match('^([0-9a-f]{40}|previous)$')
+        fail_msg: >-
+          Give -e image_tag=<full 40-character lowercase sha>, or previous to go back. Short SHAs, branch names and
+          latest are refused. Nothing was changed.
+      run_once: true
+
+    - name: Refuse a host whose stack is not production
+      ansible.builtin.assert:
+        that: stack | default('') == 'production' and node_name | default('') in cluster_node_names
+        fail_msg: "Each host needs stack production and a node_name of {{ cluster_node_names | join(', ') }}. Nothing was changed."
+
+    - name: Check the node's .env exists, and its owner and mode (its contents are not read)
+      ansible.builtin.stat:
+        path: "{{ cluster_env_path }}"
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      register: cluster_deploy_env
+
+    - name: Refuse a node that cluster.yml has not set up
+      ansible.builtin.assert:
+        that:
+          - cluster_deploy_env.stat.exists
+          - cluster_deploy_env.stat.mode == '0600'
+          - cluster_deploy_env.stat.pw_name == deploy_user
+        fail_msg: >-
+          {{ cluster_env_path }} on {{ node_name }} is missing, or not mode 600 and owned by {{ deploy_user }}.
+          Run cluster.yml first. Nothing was changed.
+
+    - name: Read what this node runs now
+      ansible.builtin.include_role:
+        name: cluster_node
+        tasks_from: current.yml
+
+    - name: Note the tags every node runs  # noqa: run-once[task]
+      ansible.builtin.set_fact:
+        cluster_deploy_tags: >-
+          {{ ansible_play_hosts | map('extract', hostvars, 'cluster_node_current') | map(attribute='IMAGE_TAG', default='')
+             | unique | list }}
+        cluster_deploy_previous: >-
+          {{ ansible_play_hosts | map('extract', hostvars, 'cluster_node_current')
+             | map(attribute='PREVIOUS_IMAGE_TAG', default='') | unique | list }}
+      run_once: true
+
+    - name: Refuse previous while the nodes run different images, or when none is recorded  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that:
+          - cluster_deploy_tags | length == 1
+          - cluster_deploy_previous | length == 1
+          - cluster_deploy_previous[0] is match('^[0-9a-f]{40}$')
+        fail_msg: >-
+          previous needs every node on the same image with the same one before it recorded. Now:
+          {{ ansible_play_hosts | map('extract', hostvars) | map(attribute='node_name') | zip(ansible_play_hosts
+             | map('extract', hostvars, 'cluster_node_current') | map(attribute='IMAGE_TAG', default='none'))
+             | map('join', ' runs ') | join('; ') }}. Give the full sha to go to instead. Nothing was changed.
+      run_once: true
+      when: image_tag == 'previous'
+
+    - name: Choose the image tag to deploy
+      ansible.builtin.set_fact:
+        cluster_node_image_tag: "{{ cluster_deploy_previous[0] if image_tag == 'previous' else image_tag }}"
+
+    - name: Read Patroni's member list  # noqa: run-once[task]
+      ansible.builtin.command:
+        argv: "{{ cluster_patronictl }}"
+      register: cluster_deploy_members
+      changed_when: false
+      run_once: true
+
+    - name: Refuse unless there is a leader and every node is a member  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that:
+          - cluster_deploy_members.stdout | from_json | selectattr('Role', 'equalto', 'Leader') | list | length == 1
+          - (cluster_deploy_members.stdout | from_json | map(attribute='Member') | sort) == (cluster_node_names | sort)
+        fail_msg: "The cluster is not whole (see cluster-status.yml): no app was updated. Nothing was changed."
+      run_once: true
+
+    # Replicas first, in inventory order; the leader last.
+    - name: Put the nodes in deploy order  # noqa: run-once[task]
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: cluster_deploy_order
+      loop: >-
+        {{ (ansible_play_hosts | map('extract', hostvars) | rejectattr('node_name', 'in', cluster_leader)
+            | map(attribute='inventory_hostname') | list)
+           + (ansible_play_hosts | map('extract', hostvars) | selectattr('node_name', 'in', cluster_leader)
+              | map(attribute='inventory_hostname') | list) }}
+      vars:
+        cluster_leader: >-
+          {{ cluster_deploy_members.stdout | from_json | selectattr('Role', 'equalto', 'Leader') | map(attribute='Member') | list }}
+      changed_when: false
+      run_once: true
+
+    - name: Fetch the commits from origin
+      ansible.builtin.command:
+        argv: [git, -C, "{{ repo_dir }}", fetch, --prune, origin]
+      become: true
+      become_user: "{{ deploy_user }}"
+      changed_when: false
+
+    - name: Refuse a commit that origin does not have
+      ansible.builtin.command:
+        argv: [git, -C, "{{ repo_dir }}", rev-parse, --verify, --quiet, "{{ cluster_node_image_tag }}^{commit}"]
+      become: true
+      become_user: "{{ deploy_user }}"
+      changed_when: false
+
+    # Before any node is touched, so a missing image stops nothing.
+    - name: Pull the app image on every node
+      ansible.builtin.command:
+        argv: [docker, pull, --quiet, "{{ cluster_node_current.APP_IMAGE }}:{{ cluster_node_image_tag }}"]
+      become: true
+      become_user: "{{ deploy_user }}"
+      register: cluster_deploy_pull
+      changed_when: false
+      when: cluster_node_current.IMAGE_TAG | default('') != cluster_node_image_tag
+
+    - name: Look for the backup script in the running commit
+      ansible.builtin.stat:
+        path: "{{ cluster_dir }}/backup/backup-cluster.sh"
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      register: cluster_deploy_backup_script
+
+    - name: Refuse skip_backup unless going back, or the running commit has no backup yet  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that: >-
+          not (skip_backup | default(false) | bool) or image_tag == 'previous'
+          or not cluster_deploy_backup_script.stat.exists
+        fail_msg: "skip_backup is only for image_tag=previous. Nothing was changed."
+      run_once: true
+
+    - name: Stop when there is no backup script and no skip_backup  # noqa: run-once[task]
+      ansible.builtin.fail:
+        msg: >-
+          The running commit has no compose/cluster/backup/backup-cluster.sh (#1352), so no dump can go to the bucket.
+          Nothing was changed. To deploy anyway (an empty cluster), add -e skip_backup=true.
+      run_once: true
+      when:
+        - not cluster_deploy_backup_script.stat.exists
+        - not (skip_backup | default(false) | bool)
+
+    # Every node runs it; only the node that backs up dumps and uploads (exit 0), the others end with 3.
+    - name: Dump the database to the bucket
+      ansible.builtin.command:
+        argv:
+          - /bin/sh
+          - "{{ cluster_dir }}/backup/backup-cluster.sh"
+          - cluster
+          - --env-file
+          - "{{ cluster_env_path }}"
+          - --project
+          - "{{ cluster_project }}"
+      become: true
+      become_user: "{{ deploy_user }}"
+      register: cluster_deploy_backup
+      until: cluster_deploy_backup.rc in [0, 3]
+      retries: 3
+      delay: 20
+      failed_when: false
+      changed_when: cluster_deploy_backup.rc == 0
+      when: not (skip_backup | default(false) | bool)
+
+    - name: Stop unless one node uploaded the dump  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts | map('extract', hostvars, 'cluster_deploy_backup') | selectattr('rc', 'defined')
+            | selectattr('rc', 'equalto', 0) | list | length >= 1
+          - ansible_play_hosts | map('extract', hostvars, 'cluster_deploy_backup') | selectattr('rc', 'defined')
+            | rejectattr('rc', 'in', [0, 3]) | list | length == 0
+        fail_msg: >-
+          No dump reached the bucket (exit codes
+          {{ ansible_play_hosts | map('extract', hostvars, 'cluster_deploy_backup') | map(attribute='rc', default='-') | join(', ') }};
+          see journalctl -t backup or the script's message). No app was updated.
+      run_once: true
+      when: not (skip_backup | default(false) | bool)
+
+- name: Update one node at a time
+  hosts: cluster_deploy_order
+  gather_facts: false
+  become: true
+  serial: 1
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  tasks:
+    - name: Read this node's app health and tunnel
+      ansible.builtin.command:
+        argv: "{{ cluster_inspect_health + ['tournaments_cluster_app'] }}"
+      register: cluster_deploy_self
+      failed_when: false
+      changed_when: false
+
+    - name: Note whether this node already runs the image
+      ansible.builtin.set_fact:
+        cluster_deploy_done: >-
+          {{ cluster_node_current.IMAGE_TAG | default('') == cluster_node_image_tag
+             and cluster_deploy_self.stdout | default('') | trim == 'healthy' }}
+
+    - name: Read the app health of the other nodes
+      ansible.builtin.command:
+        argv: "{{ cluster_inspect_health + ['tournaments_cluster_app'] }}"
+      delegate_to: "{{ item }}"
+      loop: "{{ groups['tournaments_cluster'] | difference([inventory_hostname]) }}"
+      register: cluster_deploy_others
+      failed_when: false
+      changed_when: false
+      when: not cluster_deploy_done
+
+    - name: Stop unless the two other nodes serve while this one is out
+      ansible.builtin.assert:
+        that: >-
+          cluster_deploy_others.results | selectattr('stdout', 'defined')
+          | map(attribute='stdout') | map('trim') | select('equalto', 'healthy') | list | length == 2
+        fail_msg: >-
+          Taking {{ node_name }} out now would leave fewer than two healthy nodes in the tunnel. Stopped before touching
+          it. Check cluster-status.yml.
+      when: not cluster_deploy_done
+
+    - name: Update this node
+      when: not cluster_deploy_done
+      block:
+        - name: Move the clone to the commit
+          ansible.builtin.include_role:
+            name: cluster_node
+            tasks_from: checkout.yml
+
+        - name: Install the units of the commit (not started here)
+          ansible.builtin.include_role:
+            name: cluster_node
+            tasks_from: units.yml
+
+        - name: Stop the watchdog
+          ansible.builtin.systemd_service:
+            name: tournaments-watchdog.service
+            state: stopped
+          when: "'tournaments-watchdog.service' in cluster_node_installed_units"
+
+        - name: Take the node out of the tunnel
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['stop', 'cloudflared'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Record the image the node ran before
+          ansible.builtin.lineinfile:
+            path: "{{ cluster_env_path }}"
+            regexp: '^PREVIOUS_IMAGE_TAG='
+            line: "PREVIOUS_IMAGE_TAG='{{ cluster_node_current.IMAGE_TAG }}'"
+          diff: false
+          when: cluster_node_current.IMAGE_TAG | default('') not in ['', cluster_node_image_tag]
+
+        - name: Set the new image tag
+          ansible.builtin.lineinfile:
+            path: "{{ cluster_env_path }}"
+            regexp: '^IMAGE_TAG='
+            line: "IMAGE_TAG='{{ cluster_node_image_tag }}'"
+          diff: false
+
+        - name: Run the migrations with the new image
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['run', '--rm', '--no-deps', 'migrate'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Recreate the app with the new image
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['up', '-d', '--no-deps', 'app'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Wait for the app to be healthy
+          ansible.builtin.command:
+            argv: "{{ cluster_inspect_health + ['tournaments_cluster_app'] }}"
+          register: cluster_deploy_health
+          until: cluster_deploy_health.stdout | default('') | trim == 'healthy'
+          retries: 60
+          delay: 2
+          changed_when: false
+
+        - name: Put the node back in the tunnel
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['up', '-d', '--no-deps', 'cloudflared'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Start the watchdog
+          ansible.builtin.systemd_service:
+            name: tournaments-watchdog.service
+            state: started
+            enabled: true
+          when: "'tournaments-watchdog.service' in cluster_node_installed_units"
+
+      rescue:
+        # The watchdog keeps the tunnel off while the app is unhealthy, and turns it on if the app recovers.
+        - name: Start the watchdog again after a failure
+          ansible.builtin.systemd_service:
+            name: tournaments-watchdog.service
+            state: started
+          failed_when: false
+          when: "'tournaments-watchdog.service' in cluster_node_installed_units | default([])"
+
+        - name: Stop the update
+          ansible.builtin.fail:
+            msg: >-
+              The update of {{ node_name }} to {{ cluster_node_image_tag }} failed; the other nodes were not touched and still
+              serve. To go back on this node: cluster-deploy.yml -e image_tag={{ cluster_node_current.IMAGE_TAG | default('<sha>') }}.
+
+- name: Summary
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Print the summary line
+      ansible.builtin.include_role:
+        name: cluster_start
+        tasks_from: summary.yml

@@ -1,0 +1,59 @@
+---
+# Create the production cluster from three empty VMs, or bring an existing one back to its full state (PLT-015
+# item 8). A second run on a healthy cluster changes nothing; nothing is ever bootstrapped again over existing data.
+# Usage (from compose/ansible, the inventory and prod.env outside the repository):
+#   ansible-playbook -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass
+# Optional: -e image_tag=<full sha> on the first run (default: the head of main); -e import_dump=<file> imports a
+# decrypted dump into a new cluster (PLT-015 Default: production starts empty, so normally not given).
+# Updating the app is cluster-deploy.yml; a node left out here is cluster-rejoin.yml.
+
+- name: Check everything before any VM changes
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  roles:
+    - cluster_preflight
+
+- name: Prepare the VMs (Docker, deploy user, clock, updates, clone)
+  hosts: tournaments_cluster
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  roles:
+    - vm_setup
+
+- name: Prepare each node (clone at the commit, .env, units, images)
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  roles:
+    - cluster_node
+
+- name: Leave out the nodes that must rejoin
+  hosts: tournaments_cluster
+  gather_facts: false
+  tasks:
+    - name: Group the serving nodes
+      ansible.builtin.group_by:
+        key: "{{ 'cluster_serving' if node_name not in cluster_preflight_rejoin else 'cluster_needs_rejoin' }}"
+      changed_when: false
+
+- name: Start the stack in order
+  hosts: cluster_serving
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  roles:
+    - cluster_start
+
+- name: Summary
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Print the summary line
+      ansible.builtin.include_role:
+        name: cluster_start
+        tasks_from: summary.yml

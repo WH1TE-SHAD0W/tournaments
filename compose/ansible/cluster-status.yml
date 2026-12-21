@@ -1,0 +1,15 @@
+---
+# Show the cluster's state without changing anything: each node's app, tunnel, watchdog and backup timer, then
+# the summary line (leader, sync and async standbys, how many nodes serve). Ends non-zero when short of 3/3.
+# Usage: ansible-playbook -i <inventory> cluster-status.yml --ask-become-pass
+
+- name: Show the cluster's state
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  ignore_unreachable: true
+  tasks:
+    - name: Read every node and print the summary line
+      ansible.builtin.include_role:
+        name: cluster_start
+        tasks_from: summary.yml

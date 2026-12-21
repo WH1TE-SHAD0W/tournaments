@@ -1,0 +1,264 @@
+---
+# Every check here only reads. The play runs with any_errors_fatal, so one refusal on one node stops
+# every node before vm_setup or anything else changes a VM (PLT-015 item 8, #1355 AC1).
+# prod.env is read on the controller; its values are never printed: each refusal names keys only.
+
+# ---------------------------------------------------------------- the inventory
+
+- name: Refuse unless the tournaments_cluster group has exactly 3 hosts
+  ansible.builtin.assert:
+    that: groups['tournaments_cluster'] | default([]) | length == 3
+    fail_msg: >-
+      The tournaments_cluster group must have exactly 3 hosts; it has
+      {{ groups['tournaments_cluster'] | default([]) | length }}. Nothing was changed.
+  run_once: true
+
+- name: Refuse unless the nodes are named pg1, pg2 and pg3, once each
+  ansible.builtin.assert:
+    that: >-
+      groups['tournaments_cluster'] | map('extract', hostvars, 'node_name') | map('default', '') | sort
+      == cluster_node_names | sort
+    fail_msg: >-
+      Each host needs node_name, and the three must be {{ cluster_node_names | join(', ') }} (compose/cluster/cluster.yml
+      fixes the names). Nothing was changed.
+  run_once: true
+
+- name: Refuse unless every node declares a different xoa_host
+  ansible.builtin.assert:
+    that:
+      - groups['tournaments_cluster'] | map('extract', hostvars, 'xoa_host') | map('default', '') | reject('equalto', '') | list | length == 3
+      - groups['tournaments_cluster'] | map('extract', hostvars, 'xoa_host') | map('default', '') | select('search', '[<>]') | list | length == 0
+      - groups['tournaments_cluster'] | map('extract', hostvars, 'xoa_host') | unique | list | length == 3
+    fail_msg: >-
+      Each node needs xoa_host, the physical host it runs on in XOA, and no two may be the same (PLT-015 item 1: you
+      confirm this; Ansible cannot see XOA). Nothing was changed.
+  run_once: true
+
+- name: Refuse a host whose stack is not production
+  ansible.builtin.assert:
+    that: stack | default('') == 'production'
+    fail_msg: "stack must be production for the cluster (staging stays one VM, PLT-008 item 2). Nothing was changed."
+
+- name: Refuse a nofailover that is not true or false
+  ansible.builtin.assert:
+    that: nofailover | default(false) | string | lower in ['true', 'false']
+    fail_msg: "nofailover must be true or false. Nothing was changed."
+
+# ---------------------------------------------------------------- prod.env, on the controller
+
+- name: Refuse when env_file is not given
+  ansible.builtin.assert:
+    that: env_file | default('') | length > 0
+    fail_msg: "Give the prod.env made by compose/cluster/init-prod-env.sh: -e env_file=<path>. Nothing was changed."
+  run_once: true
+
+# Stat only: Ansible never opens the file here.
+- name: Read the mode and kind of prod.env (its contents are not read here)
+  ansible.builtin.stat:
+    path: "{{ env_file }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: cluster_preflight_env_stat
+
+- name: Refuse a missing prod.env, or one that is not a file with mode 600
+  ansible.builtin.assert:
+    that:
+      - cluster_preflight_env_stat.stat.exists
+      - cluster_preflight_env_stat.stat.isreg
+      - cluster_preflight_env_stat.stat.mode == '0600'
+    fail_msg: >-
+      {{ env_file }} must exist, be a regular file and have mode 600
+      ({{ 'it is missing' if not cluster_preflight_env_stat.stat.exists else 'it has mode ' ~ cluster_preflight_env_stat.stat.mode }}).
+      Nothing was changed.
+  run_once: true
+
+- name: Refuse a prod.env inside the repository
+  ansible.builtin.assert:
+    that: not (cluster_preflight_env_stat.stat.path | realpath).startswith((role_path ~ '/../../../..') | realpath ~ '/')
+    fail_msg: "prod.env must live outside the repository. Nothing was changed."
+  run_once: true
+
+# The values stay in memory on the controller, under no_log. Lines are NAME=value or NAME='value'.
+- name: Read prod.env (no value is shown)
+  ansible.builtin.set_fact:
+    cluster_preflight_env_text: "{{ lookup('ansible.builtin.file', env_file) }}"
+    cluster_preflight_env: >-
+      {{ dict(lookup('ansible.builtin.file', env_file).splitlines()
+              | select('match', '^[A-Z][A-Z0-9_]*=')
+              | map('regex_replace', "^([A-Z][A-Z0-9_]*)='?(.*?)'?$", '\1=\2')
+              | map('split', '=', 1)) }}
+  no_log: true
+
+- name: Work out which prod.env keys are wrong (names only)
+  ansible.builtin.set_fact:
+    cluster_preflight_missing: >-
+      {{ cluster_prod_env_required | reject('in', cluster_preflight_env | dict2items | rejectattr('value', 'equalto', '')
+         | map(attribute='key') | list) | list }}
+    cluster_preflight_placeholders: >-
+      {{ cluster_preflight_env | dict2items | selectattr('value', 'search', cluster_placeholder_pattern)
+         | map(attribute='key') | list }}
+    cluster_preflight_node_keys: >-
+      {{ cluster_node_keys | select('in', cluster_preflight_env) | list
+         + (['PATRONI_IMAGE_TAG'] if (cluster_preflight_env.PATRONI_IMAGE_TAG | default('')) != '' else []) }}
+    cluster_preflight_stack: "{{ cluster_preflight_env.STACK | default('') }}"
+    cluster_preflight_formats: >-
+      {{ ([] if (cluster_preflight_env.TS_TAILNET_SUFFIX | default('')) is match('^[a-z0-9.-]+\.ts\.net$') else ['TS_TAILNET_SUFFIX'])
+         + ([] if (cluster_preflight_env.BACKUP_S3_BUCKET | default('')) is match('^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$') else ['BACKUP_S3_BUCKET'])
+         + ([] if (cluster_preflight_env.BACKUP_S3_ENDPOINT | default('')) is match('^https://[^/ ]+$') else ['BACKUP_S3_ENDPOINT'])
+         + ([] if (cluster_preflight_env.BACKUP_AGE_RECIPIENT | default('')) is match('^age1[a-z0-9]+$') else ['BACKUP_AGE_RECIPIENT'])
+         + ([] if app_image is not defined or (cluster_preflight_env.APP_IMAGE | default('')) == app_image else ['APP_IMAGE']) }}
+  no_log: true
+
+- name: Refuse a prod.env with a missing value
+  ansible.builtin.assert:
+    that: cluster_preflight_missing | length == 0
+    fail_msg: "prod.env has no value for: {{ cluster_preflight_missing | join(', ') }}. Nothing was changed."
+  run_once: true
+
+- name: Refuse a prod.env that still has a placeholder
+  ansible.builtin.assert:
+    that: cluster_preflight_placeholders | length == 0
+    fail_msg: "prod.env still has a placeholder in: {{ cluster_preflight_placeholders | join(', ') }}. Nothing was changed."
+  run_once: true
+
+- name: Refuse a prod.env whose STACK is not production
+  ansible.builtin.assert:
+    that: cluster_preflight_stack == 'production'
+    fail_msg: "prod.env must say STACK=production; this file was made for another stack. Nothing was changed."
+  run_once: true
+
+- name: Refuse a prod.env that sets what differs per node
+  ansible.builtin.assert:
+    that: cluster_preflight_node_keys | length == 0
+    fail_msg: >-
+      prod.env must not set {{ cluster_preflight_node_keys | join(', ') }}: Ansible writes them per node.
+      Remove those lines. Nothing was changed.
+  run_once: true
+
+- name: Refuse a prod.env value in the wrong form
+  ansible.builtin.assert:
+    that: cluster_preflight_formats | length == 0
+    fail_msg: >-
+      prod.env has a value in the wrong form: {{ cluster_preflight_formats | join(', ') }} (a <name>.ts.net tailnet, a
+      bucket name of lower-case letters, digits and dashes, an https:// endpoint with no path, an age1... public key,
+      APP_IMAGE equal to the inventory's app_image). Nothing was changed.
+  run_once: true
+
+# ---------------------------------------------------------------- each VM (read only)
+
+- name: Read the free space where Docker keeps its data
+  ansible.builtin.command:
+    argv: [df, -P, -B1, /var/lib]
+  register: cluster_preflight_df
+  changed_when: false
+
+- name: Refuse a VM with under 10 GB free
+  ansible.builtin.assert:
+    that: (cluster_preflight_df.stdout_lines[-1].split()[3] | int) >= (cluster_min_free_bytes | int)
+    fail_msg: >-
+      {{ node_name }} has {{ ((cluster_preflight_df.stdout_lines[-1].split()[3] | int) / 1073741824) | round(1) }} GB
+      free under /var/lib; the cluster needs at least 10 GB. Nothing was changed.
+
+- name: Read whether the clock is synchronised
+  ansible.builtin.command:
+    argv: [timedatectl, show, --property=NTPSynchronized, --value]
+  register: cluster_preflight_ntp
+  changed_when: false
+
+- name: Refuse a VM whose clock is not synchronised
+  ansible.builtin.assert:
+    that: cluster_preflight_ntp.stdout | trim == 'yes'
+    fail_msg: >-
+      The clock of {{ node_name }} is not synchronised (timedatectl NTPSynchronized={{ cluster_preflight_ntp.stdout | trim }}).
+      Turn on time sync (timedatectl set-ntp true) and wait for it. Nothing was changed.
+
+# On a VM without Docker yet this finds nothing, which is right: it holds no cluster data.
+- name: Look for this node's cluster volumes
+  ansible.builtin.command:
+    argv: [docker, volume, ls, -q, --filter, "name=^{{ cluster_project }}_"]
+  register: cluster_preflight_volumes
+  failed_when: false
+  changed_when: false
+
+- name: Note what this node already holds
+  ansible.builtin.set_fact:
+    cluster_preflight_has_tailscale: "{{ (cluster_project ~ '_tailscale_state') in cluster_preflight_volumes.stdout_lines | default([]) }}"
+    cluster_preflight_has_etcd: "{{ (cluster_project ~ '_etcd_data') in cluster_preflight_volumes.stdout_lines | default([]) }}"
+    cluster_preflight_has_patroni: "{{ (cluster_project ~ '_patroni_data') in cluster_preflight_volumes.stdout_lines | default([]) }}"
+
+- name: Work out whether the cluster is new, and which nodes must rejoin
+  ansible.builtin.set_fact:
+    cluster_preflight_new: >-
+      {{ groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_preflight_has_etcd') | select | list | length == 0
+         and groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_preflight_has_patroni') | select | list | length == 0 }}
+    # A node without etcd data in a cluster that has some is never bootstrapped here (cluster-rejoin.yml).
+    cluster_preflight_rejoin: >-
+      {{ [] if (groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_preflight_has_etcd') | select | list | length == 0)
+         else (groups['tournaments_cluster'] | map('extract', hostvars) | rejectattr('cluster_preflight_has_etcd')
+               | map(attribute='node_name') | list) }}
+
+- name: Refuse Patroni data without any etcd data (re-bootstrapping etcd over it is never done)
+  ansible.builtin.assert:
+    that: >-
+      not (groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_preflight_has_etcd') | select | list | length == 0
+           and groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_preflight_has_patroni') | select | list | length > 0)
+    fail_msg: >-
+      A node holds Postgres data but no node holds etcd data. Ansible never creates a new etcd cluster over existing
+      Patroni data. Follow the cluster runbook (restore from the bucket). Nothing was changed.
+  run_once: true
+
+- name: Refuse the first run without a Tailscale auth key
+  ansible.builtin.assert:
+    that: cluster_preflight_has_tailscale or (cluster_preflight_env.TS_AUTHKEY | default('')) is match('^tskey-auth-')
+    fail_msg: >-
+      {{ node_name }} has not joined the tailnet yet, so prod.env needs TS_AUTHKEY (a tagged, pre-approved key that
+      starts with tskey-auth-). Nothing was changed.
+
+- name: Report nodes that must rejoin with cluster-rejoin.yml (they are left alone here)
+  ansible.builtin.debug:
+    msg: >-
+      {{ cluster_preflight_rejoin | join(', ') }} holds no etcd data while the others do. This run leaves it out and ends
+      short of 3/3. Run cluster-rejoin.yml -e node=<name> for it.
+  run_once: true
+  when: cluster_preflight_rejoin | length > 0
+
+# ---------------------------------------------------------------- the image that runs (read only)
+
+- name: Refuse an image_tag that is not a full 40-character commit SHA
+  ansible.builtin.assert:
+    that: image_tag | default('') == '' or image_tag is match('^[0-9a-f]{40}$')
+    fail_msg: "image_tag must be a full 40-character lowercase commit SHA. Nothing was changed."
+  run_once: true
+
+- name: Read what this node runs now
+  ansible.builtin.include_role:
+    name: cluster_node
+    tasks_from: current.yml
+
+- name: Refuse when the nodes run different app images (a deploy did not finish)
+  ansible.builtin.assert:
+    that: >-
+      groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_node_current')
+      | map(attribute='IMAGE_TAG', default='') | reject('equalto', '') | unique | list | length <= 1
+    fail_msg: >-
+      The nodes run different app images. Finish the update with cluster-deploy.yml -e image_tag=<sha> first.
+      Nothing was changed.
+  run_once: true
+
+- name: Note the app image the cluster already runs
+  ansible.builtin.set_fact:
+    cluster_preflight_running_tag: >-
+      {{ groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_node_current')
+         | map(attribute='IMAGE_TAG', default='') | reject('equalto', '') | first | default('') }}
+
+- name: Refuse an image_tag that differs from what runs (updating is cluster-deploy.yml)
+  ansible.builtin.assert:
+    that: cluster_preflight_running_tag == '' or image_tag | default('') in ['', cluster_preflight_running_tag]
+    fail_msg: >-
+      The cluster runs {{ cluster_preflight_running_tag }}. cluster.yml never changes the running image: use
+      cluster-deploy.yml -e image_tag={{ image_tag | default('') }}. Nothing was changed.
+  run_once: true

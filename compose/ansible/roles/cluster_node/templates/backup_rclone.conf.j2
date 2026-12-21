@@ -1,0 +1,10 @@
+# Written by Ansible (cluster_node) from prod.env's BACKUP_S3_* settings. Mode 600. The token is scoped to the one
+# bucket (PLT-007 Default); compose/cluster/backup/backup-cluster.sh only uploads with it.
+[{{ cluster_rclone_remote }}]
+type = s3
+provider = Cloudflare
+access_key_id = {{ cluster_preflight_env.BACKUP_S3_ACCESS_KEY_ID }}
+secret_access_key = {{ cluster_preflight_env.BACKUP_S3_SECRET_ACCESS_KEY }}
+endpoint = {{ cluster_preflight_env.BACKUP_S3_ENDPOINT }}
+acl = private
+no_check_bucket = true

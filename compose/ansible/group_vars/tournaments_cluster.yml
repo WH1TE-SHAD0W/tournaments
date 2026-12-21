@@ -1,0 +1,88 @@
+---
+# Settings the three production cluster nodes share (PLT-015, #1355). Values that belong to one node
+# (its address, node_name, xoa_host) go in the inventory, which lives outside the repository.
+# Placeholders and names only: no secret, host or bucket is ever written here.
+
+# compose/cluster/cluster.yml fixes the member names (etcd's initial cluster, HAProxy's servers).
+cluster_node_names: [pg1, pg2, pg3]
+# The Compose project of cluster.yml (its `name:`); the volumes are <project>_<volume>.
+cluster_project: tournaments-cluster
+# The Compose files are used from the clone, checked out at the deployed commit, so the systemd units
+# (#1352, #1356) and the stack always come from the same commit.
+cluster_dir: "{{ repo_dir }}/compose/cluster"
+# The node's one .env: prod.env plus the lines that differ per node (written by cluster_node).
+cluster_env_path: "{{ app_root }}/.env"
+# rclone's config for the backup bucket, made from prod.env's BACKUP_S3_* settings (mode 600).
+cluster_rclone_config: "{{ app_root }}/backup_rclone.conf"
+cluster_rclone_remote: tournaments-backup
+cluster_min_free_bytes: "{{ 10 * 1024 * 1024 * 1024 }}"
+# `docker compose` for this node's stack. Every name the .env sets is removed from the environment
+# first, as compose/deploy.sh and the backup script do.
+cluster_compose:
+  - env
+  - -u
+  - COMPOSE_PROJECT_NAME
+  - -u
+  - COMPOSE_FILE
+  - -u
+  - COMPOSE_PROFILES
+  - -u
+  - COMPOSE_ENV_FILES
+  - docker
+  - compose
+  - -p
+  - "{{ cluster_project }}"
+  - --env-file
+  - "{{ cluster_env_path }}"
+  - -f
+  - "{{ cluster_dir }}/cluster.yml"
+# The VM-side units from other issues, installed from the clone when the deployed commit has them.
+cluster_units:
+  - { src: backup/tournaments-backup.service, name: tournaments-backup.service, issue: "#1352" }
+  - { src: backup/tournaments-backup.timer, name: tournaments-backup.timer, issue: "#1352" }
+  - { src: watchdog/tournaments-watchdog.service, name: tournaments-watchdog.service, issue: "#1356" }
+# prod.env: every one of these must have a real value (cluster_preflight).
+cluster_prod_env_required:
+  - STACK
+  - APP_IMAGE
+  - PATRONI_IMAGE
+  - APP_ORIGIN
+  - POSTGRES_SUPERUSER_PASSWORD
+  - POSTGRES_REPLICATION_PASSWORD
+  - POSTGRES_REWIND_PASSWORD
+  - POSTGRES_APP_PASSWORD
+  - PATRONI_RESTAPI_PASSWORD
+  - BETTER_AUTH_SECRET
+  - REFEREE_COOKIE_SECRET
+  - PIN_ENCRYPTION_KEY
+  - CLOUDFLARE_TUNNEL_TOKEN
+  - TS_TAGS
+  - TS_TAILNET_SUFFIX
+  - ADMIN_1_EMAIL
+  - ADMIN_1_PASSWORD
+  - ADMIN_2_EMAIL
+  - ADMIN_2_PASSWORD
+  - BACKUP_S3_ENDPOINT
+  - BACKUP_S3_BUCKET
+  - BACKUP_S3_ACCESS_KEY_ID
+  - BACKUP_S3_SECRET_ACCESS_KEY
+  - BACKUP_AGE_RECIPIENT
+# Written per node by cluster_node; prod.env must not set them (a second line would disagree).
+cluster_node_keys:
+  - NODE_NAME
+  - NODE_INDEX
+  - NOFAILOVER
+  - ETCD_INITIAL_CLUSTER_STATE
+  - IMAGE_TAG
+  - PREVIOUS_IMAGE_TAG
+  - BACKUP_NODE_ORDER
+  - BACKUP_BUCKET
+  - BACKUP_RCLONE_CONFIG
+# A value that still looks like the example file's placeholder.
+cluster_placeholder_pattern: '(placeholder|<|>|\.example$|@example\.test$)'
+# Read-only Docker views of one container (the names are fixed in cluster.yml: tournaments_cluster_<service>).
+cluster_inspect_running: [docker, inspect, -f, "{% raw %}{{.State.Running}}{% endraw %}"]
+cluster_inspect_health: [docker, inspect, -f, "{% raw %}{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}{% endraw %}"]
+cluster_patronictl: [docker, exec, tournaments_cluster_patroni, patronictl, -c, /etc/patroni/patroni.yml, list, -f, json]
+cluster_etcd_health: [docker, exec, tournaments_cluster_etcd, etcdctl, --endpoints=http://127.0.0.1:2379, endpoint, health, --cluster, -w, json]
+cluster_etcd_members: [docker, exec, tournaments_cluster_etcd, etcdctl, --endpoints=http://127.0.0.1:2379, member, list, -w, json]

@@ -1,0 +1,23 @@
+---
+# Import one decrypted pg_dump custom-format file into a new cluster's empty database (no tables yet). PLT-015
+# Default: production starts empty, so this is for a restore drill or a rebuilt cluster, never for the first event
+# run. Normally reached through cluster.yml -e import_dump=<file> on the first run, before the migrations; on its
+# own it refuses a database that already has tables. Restoring over live data is compose/restore.sh's job.
+# Usage: ansible-playbook -i <inventory> cluster-import.yml -e import_dump=<file, mode 600> --ask-become-pass
+
+- name: Import a dump into the cluster's leader
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Refuse when import_dump is not given  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that: import_dump | default('') | length > 0
+        fail_msg: "Give the decrypted dump: -e import_dump=<file>. Nothing was imported."
+      run_once: true
+
+    - name: Import it
+      ansible.builtin.include_role:
+        name: cluster_start
+        tasks_from: import.yml

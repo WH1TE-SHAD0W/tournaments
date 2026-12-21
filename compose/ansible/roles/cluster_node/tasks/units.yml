@@ -1,0 +1,70 @@
+---
+# Installs the VM-side units from the clone (backup #1352, watchdog #1356) when this commit has them. Never starts
+# them: cluster_start does, once the stack serves. A unit this commit does not have yet is reported, not invented.
+
+- name: Look for the units in the clone
+  ansible.builtin.stat:
+    path: "{{ cluster_dir }}/{{ item.src }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ cluster_units }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: cluster_node_units_found
+
+- name: Install the units this commit has
+  ansible.builtin.copy:
+    src: "{{ cluster_dir }}/{{ item.item.src }}"
+    dest: "/etc/systemd/system/{{ item.item.name }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ cluster_node_units_found.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: cluster_node_units_copied
+
+- name: Create the backup unit's drop-in folder
+  ansible.builtin.file:
+    path: /etc/systemd/system/tournaments-backup.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: "'tournaments-backup.service' in cluster_node_installed_units"
+  vars:
+    cluster_node_installed_units: "{{ cluster_node_units_found.results | selectattr('stat.exists') | map(attribute='item.name') | list }}"
+
+# The unit runs the script with its single-node defaults; this pins the cluster's project and paths.
+- name: Point the backup unit at this stack's Compose project
+  ansible.builtin.template:
+    src: backup-project.conf.j2
+    dest: /etc/systemd/system/tournaments-backup.service.d/10-cluster.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: cluster_node_units_dropin
+  when: "'tournaments-backup.service' in cluster_node_installed_units"
+  vars:
+    cluster_node_installed_units: "{{ cluster_node_units_found.results | selectattr('stat.exists') | map(attribute='item.name') | list }}"
+
+- name: Reload systemd when a unit changed
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: cluster_node_units_copied is changed or cluster_node_units_dropin is changed
+
+- name: Note which units are installed
+  ansible.builtin.set_fact:
+    cluster_node_installed_units: "{{ cluster_node_units_found.results | selectattr('stat.exists') | map(attribute='item.name') | list }}"
+    cluster_node_missing_units: "{{ cluster_node_units_found.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+
+- name: Warn about units this commit does not have yet
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ item.name }} ({{ item.issue }}) is not in this commit, so it is not installed on {{ node_name }}.
+      Deploy a commit that has it, then run cluster.yml again.
+  loop: "{{ cluster_node_missing_units }}"
+  loop_control:
+    label: "{{ item.name }}"

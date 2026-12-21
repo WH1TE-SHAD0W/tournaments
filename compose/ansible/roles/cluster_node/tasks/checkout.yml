@@ -1,0 +1,68 @@
+---
+# Moves the clone to cluster_node_image_tag, detached, so the Compose files and units match the image.
+# Local changes are never discarded.
+
+- name: Check that the clone has no local changes
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", status, --porcelain]
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_node_checkout_status
+  changed_when: false
+
+- name: Stop when the clone has local changes
+  ansible.builtin.fail:
+    msg: >-
+      The clone at {{ repo_dir }} on {{ node_name }} has local changes. Nothing was discarded. Look at them with
+      git -C {{ repo_dir }} status and fix them by hand.
+  when: cluster_node_checkout_status.stdout != ''
+
+- name: Read the commit the clone has checked out
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", rev-parse, HEAD]
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_node_checkout_head
+  changed_when: false
+
+- name: Fetch the commits from origin
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", fetch, --prune, origin]
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: false
+  when: cluster_node_checkout_head.stdout != cluster_node_image_tag
+
+- name: Check that the commit exists
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", rev-parse, --verify, --quiet, "{{ cluster_node_image_tag }}^{commit}"]
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_node_checkout_exists
+  failed_when: false
+  changed_when: false
+  when: cluster_node_checkout_head.stdout != cluster_node_image_tag
+
+- name: Stop when the commit does not exist
+  ansible.builtin.fail:
+    msg: "The commit {{ cluster_node_image_tag }} was not found on origin. Nothing was changed on {{ node_name }}."
+  when:
+    - cluster_node_checkout_exists is not skipped
+    - cluster_node_checkout_exists.rc != 0
+
+- name: Check out the commit, detached
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", checkout, --quiet, --detach, "{{ cluster_node_image_tag }}"]
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when: cluster_node_checkout_head.stdout != cluster_node_image_tag
+
+- name: Stop when the clone has no cluster stack at this commit
+  ansible.builtin.stat:
+    path: "{{ cluster_dir }}/cluster.yml"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: cluster_node_checkout_stack
+  failed_when: not cluster_node_checkout_stack.stat.exists
