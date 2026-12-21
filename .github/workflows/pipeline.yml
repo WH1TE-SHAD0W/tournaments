@@ -166,6 +166,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The backup script tests encrypt with the real age (PLT-007, PRV-006, #1352).
+      - name: Install age for the backup script tests
+        if: startsWith(matrix.name, 'server')
+        # A third-party list on the runner image can fail (403) while the Ubuntu archive works, so a failed
+        # update does not stop the step; the install itself must still succeed.
+        run: |
+          sudo apt-get update -qq || echo "apt-get update reported an error; installing age from the lists it fetched"
+          sudo apt-get install -y -qq age
+          age --version
+
       - name: Unit tests
         run: ${{ matrix.command }}
         env:
