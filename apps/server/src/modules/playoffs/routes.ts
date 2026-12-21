@@ -4,9 +4,9 @@ import type { Db } from '../../lib/db.js';
 import { validateRequest, validBody } from '../../lib/validator.js';
 import { requireInTournament } from '../../lib/tournament-scope.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
-import { bracketSwapSchema, completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
+import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
 import { MatchBusyError } from '../scoring/service.js';
-import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, drawStraightBracketOrder, swapStraightBracketSeeds, forceCancel, forceWalkover, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, listUnplayedGroupMatches, setQualifiersRule } from './service.js';
+import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, forceCancel, forceWalkover, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, listUnplayedGroupMatches, setQualifiersRule } from './service.js';
 
 /** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
 function actorOf(c: Context): string {
@@ -46,7 +46,7 @@ export function createPlayoffsRoutes(db: Db) {
   );
 
   // RUL-010 Default (seed order): record the draw for level players of different groups, once per tie. PLT-001 item 2
-  // (#1193): seed-draw, tie-decider, bracket and bracket-draw create a draw or matches, so each stores its reply in its own transaction.
+  // (#1193): seed-draw, tie-decider and bracket create a draw or matches, so each stores its reply in its own transaction.
   app.post('/:divisionId/seed-draw', idempotency, validateRequest({ param: divisionParamSchema }), async (c) => {
     const divisionId = c.req.param('divisionId') || '';
     const out = await answerInTransaction(c, db, 200, (tx) => drawSeedTies(tx, divisionId, actorOf(c)), (r) => r);
@@ -142,29 +142,6 @@ export function createPlayoffsRoutes(db: Db) {
       const out = await answerInTransaction(c, db, 201, (tx) => confirmBracket(tx, divisionId, input, actorOf(c)), (r) => r);
       c.header('Cache-Control', 'no-store');
       return c.json(out.body, out.status);
-    },
-  );
-
-  // BRK-004 item 4 (#893), PLT-001: the random seed order of a division that goes straight to its bracket; re-runs until
-  // the bracket is confirmed.
-  app.post('/:divisionId/bracket-draw', idempotency, validateRequest({ param: divisionParamSchema }), async (c) => {
-    const divisionId = c.req.param('divisionId') || '';
-    const out = await answerInTransaction(c, db, 200, (tx) => drawStraightBracketOrder(tx, divisionId, actorOf(c)), (r) => r);
-    c.header('Cache-Control', 'no-store');
-    return c.json(out.body, out.status);
-  });
-
-  // BRK-004 items 5 and 6 (#893), PLT-001: swap the players of two seed positions of that drawn bracket, until a
-  // bracket match is started or finished (409 MATCH_LOCKED).
-  app.post(
-    '/:divisionId/bracket-swap',
-    idempotency,
-    validateRequest({ param: divisionParamSchema, body: bracketSwapSchema }),
-    async (c) => {
-      const input = validBody(c, bracketSwapSchema);
-      const result = await swapStraightBracketSeeds(db, c.req.param('divisionId') || '', input, actorOf(c));
-      c.header('Cache-Control', 'no-store');
-      return c.json(result);
     },
   );
 

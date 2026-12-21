@@ -66,6 +66,13 @@ describe('PLT-001 AC1: the playoffs routes read only validated input', () => {
   }, 60_000);
   afterAll(async () => { await cleanup(); });
 
+  it('BRK-004 AC4, AC5, AC6 (retired, #1338): the straight bracket routes are gone: bracket-draw and bracket-swap answer 404 and change nothing', async () => {
+    const before = await snapshot(db);
+    expect((await send(app, 'POST', `${P}/d1/bracket-draw`, '{}')).status).toBe(404);
+    expect((await send(app, 'POST', `${P}/d1/bracket-swap`, JSON.stringify({ seedA: 1, seedB: 2, version: 'a'.repeat(32) }))).status).toBe(404);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   // [requirement ID, method, path, a body that fails its schema]
   const routes: Array<[string, string, string, string]> = [
     ['BRK-002', 'PUT', `${P}/d1/qualifiers-rule`, JSON.stringify({ mode: 'x' })],
@@ -73,7 +80,6 @@ describe('PLT-001 AC1: the playoffs routes read only validated input', () => {
     ['BRK-001', 'POST', `${P}/d1/unplayed-matches/m1/walkover`, JSON.stringify({})],
     ['BRK-001', 'POST', `${P}/d1/unplayed-matches/m1/cancel`, JSON.stringify({ x: 1 })],
     ['BRK-004', 'POST', `${P}/d1/bracket`, JSON.stringify({ mode: 'byes' })],
-    ['BRK-004', 'POST', `${P}/d1/bracket-swap`, JSON.stringify({ seedA: 1, seedB: 1 })],
     ['BRK-006', 'POST', `${P}/d1/complete`, JSON.stringify({ x: 1 })],
   ];
 

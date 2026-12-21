@@ -80,6 +80,13 @@ describe('PLT-001 AC1: the divisions routes read only validated input', () => {
   }, 60_000);
   afterAll(async () => { await cleanup(); });
 
+  it('DIV-002 (retired, #1338): the split suggestion routes are gone: GET suggestion and POST suggestion/accept answer 404 and change nothing', async () => {
+    const before = await snapshot(db);
+    expect((await app.request(`${D}/suggestion`)).status).toBe(404);
+    expect((await send(app, 'POST', `${D}/suggestion/accept`, '{}')).status).toBe(404);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   // [requirement IDs, method, path, a body that fails its schema]
   const routes: Array<[string, string, string, string]> = [
     ['DIV-003', 'POST', D, JSON.stringify({ id: '' })],
@@ -87,7 +94,6 @@ describe('PLT-001 AC1: the divisions routes read only validated input', () => {
     ['DIV-003', 'POST', `${D}/merge`, JSON.stringify({ sourceDivisionIds: [] })],
     ['DIV-003', 'POST', `${D}/move-players`, JSON.stringify({ targetDivisionId: 'd1' })],
     ['DIV-003', 'POST', `${D}/split`, JSON.stringify({ sourceDivisionId: 'd1', newDivision: { id: 'x', name: 'X', minAge: 50, maxAge: 10 }, playerIds: [] })],
-    ['DIV-002', 'POST', `${D}/suggestion/accept`, JSON.stringify({ assignments: [{ playerId: 'no' }] })],
     ['DIV-006', 'POST', `${D}/d1/draw`, JSON.stringify({ seed: 'x' })],
     ['DIV-006', 'POST', `${D}/d1/place-player`, JSON.stringify({ playerId: 'no' })],
     ['DIV-006', 'POST', `${D}/d1/pin-player`, JSON.stringify({ pinned: 1 })],
@@ -114,12 +120,6 @@ describe('PLT-001 AC1: the divisions routes read only validated input', () => {
     await expectValidationError(await app.request(`${D}?tournamentId=a%00b`));
     expect(((await (await app.request(`${D}?tournamentId=`)).json()) as unknown[]).length).toBe(1);
     expect(((await (await app.request(`${D}?tournamentId=other`)).json()) as unknown[]).length).toBe(0);
-  });
-
-  it('PLT-001 AC1, DIV-002: the suggestion query answers 400 to a NUL; includeAssigned and an empty tournamentId still answer 200', async () => {
-    await expectValidationError(await app.request(`${D}/suggestion?tournamentId=a%00b`));
-    expect((await app.request(`${D}/suggestion?includeAssigned=yes`)).status).toBe(200);
-    expect((await app.request(`${D}/suggestion?includeAssigned=true&tournamentId=`)).status).toBe(200);
   });
 });
 

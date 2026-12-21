@@ -11,8 +11,14 @@ import { withdrawPlayer } from '../../registration/service.js';
 import { auditEntries } from '../../audit/schema.js';
 import { divisions } from '../schema.js';
 import { groups, groupMemberships } from '../group-schema.js';
-import { createDivisionsService } from '../service.js';
+import { createDivisionsService, isDivisionDrawn } from '../service.js';
 import { createDivisionsRoutes } from '../routes.js';
+
+/** DIV-006 AC2: whether a draw closed the division (the rule `reassignByAge` and a start keep to). */
+async function drawn(db: Db, divisionId: string): Promise<boolean> {
+  const [div] = await db.select({ id: divisions.id, stage: divisions.stage }).from(divisions).where(eq(divisions.id, divisionId));
+  return isDivisionDrawn(db, div!);
+}
 
 const NAMES = [
   'Ján Novák', 'Peter Horváth', 'Martin Kováč', 'Jozef Varga', 'Michal Tóth', 'Tomáš Nagy',
@@ -341,22 +347,19 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
     }
   });
 
-  it('DIV-006 AC2: placing a player does not close the division to the split; a draw does; unpinning before the draw unplaces', async () => {
+  it('DIV-006 AC2: placing a player does not close the division to the reassignment by age; a draw does; unpinning before the draw unplaces', async () => {
     const { db, cleanup, ids, service } = await setup(10);
     try {
-      await db.update(players).set({ divisionId: null });
-      const open = async () => (await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts.find((c) => c.divisionId === 'div-a')?.count ?? 0;
-      expect(await open()).toBe(10);
-      await db.update(players).set({ divisionId: 'div-a' });
+      expect(await drawn(db, 'div-a')).toBe(false);
       await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
-      expect(await open()).toBe(10);
+      expect(await drawn(db, 'div-a')).toBe(false);
 
       await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
       expect((await membershipsOf(db, 'div-a')).byPlayer.size).toBe(0);
 
       await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
       await service.runDivisionDraw(db, 'div-a', { seed: 2 });
-      expect(await open()).toBe(0);
+      expect(await drawn(db, 'div-a')).toBe(true);
       // After the draw, unpinning only releases the flags.
       await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
       expect((await membershipsOf(db, 'div-a')).byPlayer.size).toBe(10);

@@ -41,7 +41,6 @@ import { previewResultChange as previewKnockOn, type KnockOnPreview, type Result
 import { resetAfterWinnerChange } from './reset.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
-import { drawStraightBracket, straightDivision, straightPreview, swapStraightBracket, type StraightDrawResult, type StraightSwapInput, type StraightSwapResult } from './straight.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, writePlacings, type PlacingsOutcome } from './placings.js';
 // BRK-001 item 2: forcing the group stage complete (list, walkover, cancel); the logic lives in forceGroupStage.ts.
 export { forceCancel, forceWalkover, listUnplayedGroupMatches, type CancelResult, type UnplayedMatch, type UnplayedMatchesView } from './forceGroupStage.js';
@@ -358,7 +357,7 @@ export interface PreviewQualifier {
  * Why the bracket cannot be confirmed now: the qualifiers are not final (`not_settled`, see `status`), the bracket is
  * already confirmed (`confirmed`), or fewer than two players qualify (`too_few_qualifiers`).
  */
-export type BracketBlocker = 'not_settled' | 'confirmed' | 'not_drawn' | typeof GROUP_STAGE_INCOMPLETE | typeof SMALL_DIVISION | BracketPreviewRefusal;
+export type BracketBlocker = 'not_settled' | 'confirmed' | typeof GROUP_STAGE_INCOMPLETE | typeof SMALL_DIVISION | BracketPreviewRefusal;
 
 /**
  * BRK-004 item 1: what the admin's preview shows. `brackets` holds the bracket in both modes and `players` the match
@@ -378,12 +377,6 @@ export interface BracketPreviewView {
   countsSameInBothModes: boolean | null;
   players: PlayerComparison[];
   brackets: Record<BracketMode, Bracket> | null;
-  /**
-   * DIV-005 item 4, BRK-004 items 4 to 6 (#893): set for a division that goes straight to its bracket, null otherwise:
-   * whether its seed order is drawn (`not_drawn` is the blocker until it is), whether the bracket is confirmed, and
-   * whether a manual swap is locked because a bracket match is started or finished.
-   */
-  straight: { drawn: boolean; locked: boolean; confirmed: boolean } | null;
 }
 
 /** The fingerprint the confirmation must echo: the stage and every qualifier's seed, id and group. Ids only. */
@@ -395,7 +388,7 @@ function previewVersion(divisionId: string, stage: string, qualifiers: readonly 
 function previewOf(view: QualifiersView, stage: string, bracketMode: BracketMode): BracketPreviewView {
   const empty: BracketPreviewView = {
     divisionId: view.divisionId, status: view.status, canConfirm: false, blocker: null, defaultMode: bracketMode,
-    version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null, straight: null,
+    version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null,
   };
   if (view.status === 'confirmed') return { ...empty, blocker: 'confirmed' };
   if (!bracketCanBeConfirmed(view)) return { ...empty, blocker: 'not_settled' };
@@ -421,14 +414,11 @@ function previewOf(view: QualifiersView, stage: string, bracketMode: BracketMode
  * Read only: nothing is chosen or saved. The brackets come from `packages/rules` (`previewBracket`).
  */
 export async function getBracketPreview(db: Db, divisionId: string): Promise<BracketPreviewView> {
-  // DIV-005 item 4 (#893): no group stage; the seed order is the admin's random draw (BRK-004 item 4).
-  const straight = await straightDivision(db, divisionId);
-  if (straight) return straightPreview(db, straight);
   const { input, bracketMode } = await load(db, divisionId);
   const view = computeQualifiers(input).view;
   const closed = (blocker: BracketBlocker): BracketPreviewView => ({
     divisionId: view.divisionId, status: view.status, canConfirm: false, blocker, defaultMode: bracketMode,
-    version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null, straight: null,
+    version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null,
   });
   // BRK-001 item 4 (#1321): fewer than 6 players in the groups: no bracket at all; the division completes from its
   // group standings (BRK-006 item 4).
@@ -486,10 +476,8 @@ export async function confirmBracket(
     if (await playoffBegun(t, { id: divisionId, stage: stageBefore }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
     // BRK-001 item 4 (#1321): a division whose groups hold fewer than 6 players never enters a bracket.
     if (skipsBracketOf(state)) throw new AppError(409, ERROR_CODES.INVALID_STATE, SMALL_DIVISION);
-    // DIV-005 item 4 (#893): a straight division confirms its drawn order; it has no group stage to finish.
-    const straight = await straightDivision(t, divisionId);
-    if (!straight) assertBracketOpen(state); // BRK-001 item 1: never while a group match is unfinished
-    const preview = straight ? await straightPreview(t, straight) : previewOf(computeQualifiers(state).view, stageBefore, bracketMode);
+    assertBracketOpen(state); // BRK-001 item 1: never while a group match is unfinished
+    const preview = previewOf(computeQualifiers(state).view, stageBefore, bracketMode);
     if (!preview.canConfirm || !preview.brackets) throw new AppError(409, ERROR_CODES.INVALID_STATE, preview.blocker ?? 'not_settled');
     if (preview.version !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
 
@@ -533,40 +521,6 @@ export async function confirmBracket(
       divisionId, mode: input.mode, stage: 'playoffs', matchIds, readyMatchIds,
       dealtMatchIds: dealt.assigned.map((a) => a.matchId).filter((id) => created.has(id)),
     };
-  });
-}
-
-/**
- * BRK-004 item 4 (#893): draws the seed order of a division that goes straight to its bracket (see `straight.ts`).
- * Under the division lock. A division that does not go straight to its bracket: 409 `INVALID_STATE`.
- */
-export async function drawStraightBracketOrder(db: Db, divisionId: string, actor: string = DEFAULT_ACTOR): Promise<StraightDrawResult> {
-  return db.transaction(async (tx) => {
-    const t = tx as unknown as Db;
-    await lockDivisions(t, [divisionId]);
-    const division = await straightDivision(t, divisionId);
-    if (!division) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
-    return drawStraightBracket(t, division, actor);
-  });
-}
-
-/**
- * BRK-004 items 5 and 6 (#893): swaps the players of two seed positions of a straight division's bracket (see
- * `straight.ts`). Under the division lock, then (in straight.ts) the table queue lock and the bracket rows, the lock order of a referee start.
- * A bracket seeded from group results is refused: 409 `INVALID_STATE` (BRK-004 item 2 stays retired).
- */
-export async function swapStraightBracketSeeds(
-  db: Db,
-  divisionId: string,
-  input: StraightSwapInput,
-  actor: string = DEFAULT_ACTOR,
-): Promise<StraightSwapResult> {
-  return db.transaction(async (tx) => {
-    const t = tx as unknown as Db;
-    await lockDivisions(t, [divisionId]);
-    const division = await straightDivision(t, divisionId);
-    if (!division) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
-    return swapStraightBracket(t, division, input, actor);
   });
 }
 

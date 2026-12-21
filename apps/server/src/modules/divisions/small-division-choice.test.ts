@@ -63,19 +63,33 @@ describe('DIV-005 item 3: small-division choice', () => {
   it('DIV-005 AC3: stores the choice on a division under 6 players, lists it, and audits it', async () => {
     const { db, cleanup, divId, app } = await setup(5);
     try {
-      const res = await patch(app, divId, 'req-small-1', { smallDivisionChoice: 'straight_to_bracket' });
+      const res = await patch(app, divId, 'req-small-1', { smallDivisionChoice: 'one_group' });
       expect(res.status).toBe(200);
       const body = (await res.json()) as { smallDivisionChoice: string | null };
-      expect(body.smallDivisionChoice).toBe('straight_to_bracket');
+      expect(body.smallDivisionChoice).toBe('one_group');
 
       const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
-      expect(row.smallDivisionChoice).toBe('straight_to_bracket');
+      expect(row.smallDivisionChoice).toBe('one_group');
 
       const list = (await (await app.request('/api/divisions')).json()) as Array<{ id: string; smallDivisionChoice: string | null }>;
-      expect(list.find((d) => d.id === divId)?.smallDivisionChoice).toBe('straight_to_bracket');
+      expect(list.find((d) => d.id === divId)?.smallDivisionChoice).toBe('one_group');
 
       const audits = await db.select().from(auditEntries);
       expect(audits.filter((a) => a.what === 'division.small_choice')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 AC3 (#1321): straight_to_bracket is no longer offered: the PATCH answers 400 and stores nothing', async () => {
+    const { db, cleanup, divId, app } = await setup(5);
+    try {
+      const res = await patch(app, divId, 'req-small-straight', { smallDivisionChoice: 'straight_to_bracket' });
+      expect(res.status).toBe(400);
+      expect((await res.json()) as { code: string; field?: string }).toMatchObject({ code: 'VALIDATION_ERROR', field: 'smallDivisionChoice' });
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
+      expect(row.smallDivisionChoice).toBeNull();
+      expect((await db.select().from(auditEntries)).filter((a) => a.what === 'division.small_choice')).toHaveLength(0);
     } finally {
       await cleanup();
     }
@@ -178,7 +192,7 @@ describe('DIV-005 item 3: small-division choice', () => {
       await cleanup();
     }
   });
-  it('DIV-005 item 4: a division that grew to 6 players with a saved straight_to_bracket choice starts into groups as before', async () => {
+  it('DIV-005 AC3 (#1321): a division of 6 players with a stored legacy straight_to_bracket starts into groups and the start clears it', async () => {
     const { db, cleanup, divId } = await setup(6);
     try {
       // The choice was saved under 6 players; the PATCH refuses it from 6 on, so it is set here directly.
@@ -195,9 +209,10 @@ describe('DIV-005 item 3: small-division choice', () => {
   });
 
   it('BRK-001 AC4 (#1321): the stage route never moves a small division with a stored straight_to_bracket to its playoffs', async () => {
-    const { db, cleanup, divId, app } = await setup(4);
+    const { db, cleanup, divId } = await setup(4);
     try {
-      await patch(app, divId, 'req-small-skip', { smallDivisionChoice: 'straight_to_bracket' });
+      // A legacy stored choice (the PATCH no longer accepts it, #1321) is set directly.
+      await db.update(divisions).set({ smallDivisionChoice: 'straight_to_bracket' }).where(eq(divisions.id, divId));
       await createDivisionsService().startDivision(db, divId, {}, 'admin@example.test');
       await expect(createDivisionsService().updateDivisionStage(db, divId, { stage: 'playoffs' }, 'admin@example.test')).rejects.toMatchObject({
         status: 409,

@@ -77,7 +77,7 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
       }),
     );
     const plan = groupPlan(division ?? {}, active.length, kept.perGroup, keep ? groupList.length : 0);
-    const seedGroupOf = plan.straightToBracket ? seeds.map(() => null) : seedGroups(seeds.length, plan.sizes, fixed.perGroup);
+    const seedGroupOf = seedGroups(seeds.length, plan.sizes, fixed.perGroup);
     // ADM-019 item 3: the share check reads what the confirmation already knows, the planned sizes and the players
     // this start keeps in a group; the rest of the division is drawn only when the start is confirmed.
     const clubIds = new Set(active.filter((player) => player.clubPlayer).map((player) => player.id));

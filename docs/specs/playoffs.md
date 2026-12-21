@@ -114,6 +114,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-20: item 7 delivered by #1326.
   2026-12-21: items 4 and 6 retired, per the owner's answer on #1321, 2026-12-20 (a division under 6 players plays one group and skips the bracket; going straight to the bracket is no longer offered). The **Open:** line on resetting a started match is dropped with item 6.
   2026-12-21: item 5 retired: with no drawn bracket there is no manual change, so no refusing route is kept; a bracket seeded from group results stays unchangeable because nothing can change it (settled by default, 2026-12-21). The nullable column `divisions.bracket_draw` stays in the database, unused (no migration).
+  2026-12-21: the retirement of items 4 to 6 delivered by #1338: the straight bracket's draw and swap routes, `straight.ts`, `bracketDraw` in the rules package and the web preview are removed; `divisions.bracket_draw` stays, unused.
 
 ### BRK-005 Winners advance
 - **Status:** accepted

@@ -236,7 +236,32 @@ interface ViteModule {
 
 export interface SweepStack {
   fixture: SweepFixture;
+  /** The stack's own, throwaway Postgres (test only): for state no route can make any more (see `sweepSql`). */
+  databaseUrl: string;
   stop: () => Promise<void>;
+}
+
+/**
+ * Test only: one parameterised SQL statement against the stack's own database, run with the server's `pg` (the e2e
+ * workspace has no database client). For legacy state that no route can produce any more; everything else goes
+ * through the real routes. Synthetic data only.
+ */
+export async function sweepSql(stack: SweepStack, text: string, params: unknown[] = []): Promise<void> {
+  const script = [
+    "import pg from 'pg';",
+    'const client = new pg.Client({ connectionString: process.env.E2E_SQL_DB });',
+    'await client.connect();',
+    'try { await client.query(process.env.E2E_SQL_TEXT, JSON.parse(process.env.E2E_SQL_PARAMS)); } finally { await client.end(); }',
+  ].join(' ');
+  await new Promise<void>((done, fail) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: resolve(ROOT, 'apps/server'),
+      env: { ...process.env, E2E_SQL_DB: stack.databaseUrl, E2E_SQL_TEXT: text, E2E_SQL_PARAMS: JSON.stringify(params) },
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+    child.once('error', fail);
+    child.once('exit', (code) => (code === 0 ? done() : fail(new Error(`sweepSql stopped (exit ${code})`))));
+  });
 }
 
 async function freePort(): Promise<number> {
@@ -511,6 +536,7 @@ export async function startSweepStack(): Promise<SweepStack> {
     const matchId = await playInto(web);
     return {
       fixture: { web, playerToken: PLAYER_TOKEN, matchId },
+      databaseUrl: database.url,
       stop,
     };
   } catch (err) {

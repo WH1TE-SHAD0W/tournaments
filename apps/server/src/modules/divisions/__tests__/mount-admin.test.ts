@@ -42,8 +42,6 @@ describe('DIV-006 AC2: divisions router is mounted under the admin API', () => {
         { method: 'POST', path: '/api/admin/divisions/merge', body: {} },
         { method: 'POST', path: '/api/admin/divisions/move-players', body: {} },
         { method: 'POST', path: '/api/admin/divisions/split', body: {} },
-        { method: 'GET', path: '/api/admin/divisions/suggestion' },
-        { method: 'POST', path: '/api/admin/divisions/suggestion/accept', body: {} },
         { method: 'GET', path: '/api/admin/divisions/div-a/group-sizes' },
         { method: 'POST', path: '/api/admin/divisions/div-a/draw', body: {} },
         { method: 'POST', path: '/api/admin/divisions/div-a/lock', body: {} },

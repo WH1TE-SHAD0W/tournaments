@@ -64,20 +64,6 @@ export const confirmBracketSchema = z
 export type ConfirmBracketInput = z.infer<typeof confirmBracketSchema>;
 
 /**
- * `POST /api/admin/playoffs/:divisionId/bracket-swap` (BRK-004 item 5, #893, PLT-001): the two seed positions (1-based)
- * whose players change places in a straight division's drawn bracket, and the preview's `version`, the optimistic lock.
- */
-export const bracketSwapSchema = z
-  .object({
-    seedA: z.number().int().min(1).max(64),
-    seedB: z.number().int().min(1).max(64),
-    version: z.string().regex(/^[0-9a-f]{32}$/),
-  })
-  .strict()
-  .refine((v) => v.seedA !== v.seedB, { path: ['seedB'] });
-export type BracketSwapInput = z.infer<typeof bracketSwapSchema>;
-
-/**
  * `POST /api/admin/playoffs/:divisionId/complete` (BRK-006 item 1, DIV-004, PLT-001): the placings' `version` from
  * `GET .../placings`, the optimistic lock: a completion made on placings that have changed since is refused.
  */

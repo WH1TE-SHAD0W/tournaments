@@ -93,7 +93,7 @@ export async function lockEveryDivision(tx: DbTransaction, tournamentId?: string
  * rolled back and a retry works.
  *
  * Why every division and not only the two players' own: (a) two players in the pool have no
- * division lock at all, yet movePlayersDivision and acceptDivisionSplit update player rows in their
+ * division lock at all, yet movePlayersDivision and a start update player rows in their
  * own order while holding division locks; the merge locks rows in id order, so the two could wait
  * on each other. Holding all division locks makes the merge and every such writer exclusive, so
  * no row-order cycle can form. (b) lockDivisionGroupsAndGenerateFixtures inserts matches under its
@@ -246,18 +246,12 @@ export async function mergePlayers(
         .set({ tieDraw: null })
         .where(and(eq(divisions.tournamentId, tournamentId), sql`${divisions.tieDraw}::text like ${`%${removeId}%`}`));
 
-      // A straight division's seed draw holds player ids too (divisions.bracket_draw, BRK-004 item 4, #893): the removed
-      // id becomes the kept one; when the kept one is drawn already the draw is dropped (the admin draws again).
-      const drawn = await t
-        .select({ id: divisions.id, bracketDraw: divisions.bracketDraw })
-        .from(divisions)
+      // A legacy seed draw in the unused column divisions.bracket_draw (BRK-004 item 4, retired by #1321) may hold ids:
+      // one that names the removed record is dropped, as the tie draw above, so no stale id is left behind.
+      await t
+        .update(divisions)
+        .set({ bracketDraw: null })
         .where(and(eq(divisions.tournamentId, tournamentId), sql`${divisions.bracketDraw}::text like ${`%${removeId}%`}`));
-      for (const d of drawn) {
-        const draw = d.bracketDraw as { seed?: unknown; order?: unknown } | null;
-        const order = Array.isArray(draw?.order) ? (draw!.order as unknown[]) : null;
-        const next = order && !order.includes(keepId) ? { ...draw, order: order.map((id) => (id === removeId ? keepId : id)) } : null;
-        await t.update(divisions).set({ bracketDraw: next }).where(eq(divisions.id, d.id));
-      }
 
       // BUF-003 item 5: every serving of the removed record moves to the kept one.
       await moveRefreshment(t as unknown as Db, tournamentId, removeId, keepId);

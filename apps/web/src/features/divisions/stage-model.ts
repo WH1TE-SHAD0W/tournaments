@@ -14,25 +14,14 @@ export const STAGES: readonly Stage[] = ['pool', 'started', 'group_stage', 'play
 export type StageMove =
   | { kind: 'start' | 'lock' }
   | { kind: 'bracket'; next: 'playoffs' | 'completed' }
-  /** DIV-005 item 4 (#893): a started division straight to its bracket goes on in the bracket preview (draw, confirm). */
-  | { kind: 'openBracket' }
   | null;
 
-/**
- * DIV-005 item 4 (#893) is retired by #1321: no division goes straight to its bracket any more; a stored
- * `straight_to_bracket` choice is ignored, as the server ignores it. Kept so the stage screens' straight paths stay off
- * until their removal.
- */
-export function goesStraight(_division: Pick<AdminDivision, 'smallDivisionChoice'>): boolean {
-  return false;
-}
-
-export function nextStageMove(stage: Stage, straight = false): StageMove {
+export function nextStageMove(stage: Stage): StageMove {
   switch (stage) {
     case 'pool':
       return { kind: 'start' };
     case 'started':
-      return straight ? { kind: 'openBracket' } : { kind: 'lock' };
+      return { kind: 'lock' };
     case 'group_stage':
       return { kind: 'bracket', next: 'playoffs' };
     case 'playoffs':
@@ -58,7 +47,6 @@ export type SentMove = 'start' | 'lock';
  */
 export type ConfirmLine =
   | 'start.draws'
-  | 'start.straight'
   | 'start.time'
   | 'start.stillEditable'
   | 'start.noRename'
@@ -69,9 +57,7 @@ export type ConfirmLine =
   | 'lock.everyPlayer'
   | 'noBack';
 
-export function confirmLines(move: SentMove, straight = false): ConfirmLine[] {
-  // DIV-005 item 4 (#893): straight to the bracket, the start creates no groups; the draw follows in the bracket preview.
-  if (move === 'start' && straight) return ['start.straight', 'start.time', 'start.noRename', 'start.format', 'noBack'];
+export function confirmLines(move: SentMove): ConfirmLine[] {
   return move === 'start'
     ? ['start.draws', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
     : // #1234: the step starts the group matches; the confirmation leads with what starts, then that the groups freeze.
@@ -90,7 +76,6 @@ export type MoveFailure =
   | 'empty' // start: the division has no players (400, field divisionId)
   | 'placedNoRoom' // start: a hand-placed player does not fit the new group count (409 CONFLICT, field groupId): permanent
   | 'seeds' // start: the picked seeds were refused (DIV-011 item 4: a pinned, unknown or repeated player; 400, field seeds)
-  | 'smallChoice' // start: the small-division choice is straight to the bracket, which cannot start yet (DIV-005 item 3)
   | 'playerGroup' // lock: an active player has no group, or a withdrawn one is still in a group (409, field playerId)
   | 'smallGroup' // lock: a group holds 0 or 1 players (409 INVALID_STATE, field groupSize; DIV-008 Default, #821)
   | 'session' // 401: the admin session ended
@@ -117,7 +102,6 @@ export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
   if (error.status === 401) return { failure: 'session', refresh: false, keepDialog: false };
   if (error.code === 'MATCH_LOCKED') return { failure: 'moved', refresh: true, keepDialog: false };
   if (error.status === 404) return { failure: 'gone', refresh: true, keepDialog: false };
-  if (error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'smallDivisionChoice') return { failure: 'smallChoice', refresh: false, keepDialog: false };
   if (move === 'lock' && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'groupSize') return { failure: 'smallGroup', refresh: true, keepDialog: false };
   if (error.status === 409 && error.code === 'INVALID_STATE') return { failure: 'playerGroup', refresh: true, keepDialog: false };
   if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
@@ -153,10 +137,4 @@ export function lockSizeSummary(groups: readonly GroupSize[]): {
     players: groups.reduce((sum, group) => sum + group.players, 0),
     withoutMatches: groups.flatMap((group) => (group.players >= 2 ? [] : [{ name: group.name, kind: group.players === 0 ? ('empty' as const) : ('one' as const) }])),
   };
-}
-
-/** The tournament's bracket preview (`/admin/t/<id>/bracket`), from this admin screen's path (`/admin/t/<id>/<screen>`). */
-export function bracketHref(pathname: string = typeof window === 'undefined' ? '' : window.location.pathname): string {
-  const match = /^(\/admin\/t\/[^/]+)\//.exec(pathname);
-  return match ? `${match[1]}/bracket` : 'bracket';
 }

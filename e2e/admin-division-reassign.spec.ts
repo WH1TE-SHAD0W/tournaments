@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect as baseExpect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep';
+import { signInAdminPage, startSweepStack, sweepSql, type SweepStack } from './route-sweep';
 
 // DIV-001 item 6 (#1273) at phone size (390x844, WebKit): when the admin lets go of a dragged edge on the age timeline,
 // the players whose age now fits the neighbour move there and the cards' counts and shares follow. Nothing of our own
@@ -30,8 +30,13 @@ async function send(api: APIRequestContext, web: string, path: string, data: unk
   return res.json() as Promise<Record<string, unknown>>;
 }
 
-/** Two pool divisions for men, 18–35 and 36–65; four players placed by the accepted split, one moved by hand. */
-async function seed(page: Page, web: string) {
+/**
+ * Two pool divisions for men, 18–35 and 36–65; four players stored in them by age (not by hand), one then moved by hand.
+ * Since #1338 no route stores a player in a pool division automatically (the split suggestion, DIV-002, is retired and
+ * a start takes its players into a started division), so that legacy placement is one SQL update on the stack's own
+ * database; the hand move and everything after go through the real routes.
+ */
+async function seed(page: Page, web: string, stack: SweepStack) {
   const api = page.context().request;
   await send(api, web, '/api/admin/divisions', { id: YOUNG, name: 'Mladší muži', minAge: 18, maxAge: 35, sexRule: 'male' });
   await send(api, web, '/api/admin/divisions', { id: OLD, name: 'Starší muži', minAge: 36, maxAge: 65, sexRule: 'male' });
@@ -40,8 +45,12 @@ async function seed(page: Page, web: string) {
     const created = await send(api, web, '/api/admin/players', { name, age, sex: 'M' });
     ids[name] = String((created.player as { id?: string } | undefined)?.id ?? created.id);
   }
-  await send(api, web, '/api/admin/divisions/suggestion/accept', {});
-  // The 40-year-old is moved into the younger division by hand (DIV-002 item 3).
+  await sweepSql(
+    stack,
+    "UPDATE players SET division_id = CASE WHEN age <= 35 THEN $1 ELSE $2 END, division_manual = false WHERE id = ANY($3::uuid[])",
+    [YOUNG, OLD, Object.values(ids)],
+  );
+  // The 40-year-old is moved into the younger division by hand (a manual move is kept, DIV-001 item 6).
   await send(api, web, '/api/admin/divisions/move-players', { playerIds: [ids['Jozef Baláž']], targetDivisionId: YOUNG });
 }
 
@@ -73,11 +82,11 @@ test.describe('DIV-001 item 6: players follow a released timeline edge', () => {
     await stack?.stop();
   });
 
-  test('DIV-001 AC6, DIV-002 AC3, DIV-003: after the edge is released the counts and shares follow the ages; a hand-moved player and a started division stay', async ({ page }, testInfo) => {
+  test('DIV-001 AC6, DIV-003: after the edge is released the counts and shares follow the ages; a hand-moved player and a started division stay', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-webkit', 'A phone flow (#1273).');
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
-    await seed(page, web);
+    await seed(page, web, stack);
     await page.goto(`${web}${DIVISIONS}`);
     await expect(page.getByRole('region', { name: 'Časová os veku' })).toBeVisible();
     // DIV-001 AC7 (since #1317): the cards count what a start takes, so the 40-year-old moved by hand counts where he is
@@ -94,7 +103,7 @@ test.describe('DIV-001 item 6: players follow a released timeline edge', () => {
     await expect(count(page, 'Starší muži')).toHaveText('2');
     await expect(page.getByRole('region', { name: 'Starší muži', exact: true })).toContainText('25 %');
     await expect(count(page, 'Mladší muži')).toHaveText('2');
-    // DIV-001 AC6, DIV-002 AC3: stored, the 30-year-old moved and the 40-year-old moved by hand stays with the 25-year-old.
+    // DIV-001 AC6: stored, the 30-year-old moved and the 40-year-old moved by hand stays with the 25-year-old.
     await expect.poll(async () => (await placement(page, web))['Tomáš Kováč']).toBe(OLD);
     const stored = await placement(page, web);
     expect(stored['Jozef Baláž']).toBe(YOUNG);

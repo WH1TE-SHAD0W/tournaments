@@ -93,7 +93,7 @@ export interface SkippedGroup {
   pairs: SkippedPair[];
 }
 
-export type BracketBlocker = 'group_stage_incomplete' | 'small_division' | 'not_settled' | 'confirmed' | 'not_drawn' | 'too_few_qualifiers' | 'invalid_qualifiers';
+export type BracketBlocker = 'group_stage_incomplete' | 'small_division' | 'not_settled' | 'confirmed' | 'too_few_qualifiers' | 'invalid_qualifiers';
 
 export interface BracketPreviewView {
   divisionId: string;
@@ -106,12 +106,6 @@ export interface BracketPreviewView {
   countsSameInBothModes: boolean | null;
   players: PlayerComparison[];
   brackets: Record<BracketMode, Bracket> | null;
-  /**
-   * DIV-005 item 4, BRK-004 items 4 to 6 (#893): a division straight to its bracket (null otherwise): whether its seed
-   * order is drawn, whether the bracket is confirmed, and whether swaps are locked by a started or finished match.
-   * Optional: an older server leaves it out.
-   */
-  straight?: { drawn: boolean; locked: boolean; confirmed: boolean } | null;
 }
 
 /**
@@ -184,7 +178,7 @@ interface Endpoint {
 }
 type PlayoffsRoutes = Record<
   ':divisionId',
-  Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'bracket-draw' | 'bracket-swap' | 'tie-decider' | 'seed-draw' | 'qualifiers-rule' | 'placings' | 'complete', Endpoint>
+  Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'tie-decider' | 'seed-draw' | 'qualifiers-rule' | 'placings' | 'complete', Endpoint>
 >;
 const routes = () => (api.api.admin as unknown as { playoffs: PlayoffsRoutes }).playoffs[':divisionId'];
 
@@ -233,20 +227,6 @@ export function fetchBracketPreview(queryClient: QueryClient, divisionId: string
 export function confirmBracket(queryClient: QueryClient, divisionId: string, input: { mode: BracketMode; version: string }) {
   return adminRequest(queryClient, async () =>
     read<{ matchIds: string[] }>(await routes().bracket.$post({ param: { divisionId } }, jsonInit(input)), hasKey('matchIds')),
-  );
-}
-
-/** BRK-004 item 4 (#893): the random seed order of a division straight to its bracket; re-runs until the confirmation. */
-export function drawStraightBracket(queryClient: QueryClient, divisionId: string) {
-  return adminRequest(queryClient, async () =>
-    read<{ order: string[] }>(await routes()['bracket-draw'].$post({ param: { divisionId } }, jsonInit({})), hasKey('order')),
-  );
-}
-
-/** BRK-004 items 5 and 6 (#893): swap the players of two seed positions, with the preview's version (the optimistic lock). */
-export function swapStraightBracket(queryClient: QueryClient, divisionId: string, input: { seedA: number; seedB: number; version: string }) {
-  return adminRequest(queryClient, async () =>
-    read<{ order: string[] }>(await routes()['bracket-swap'].$post({ param: { divisionId } }, jsonInit(input)), hasKey('order')),
   );
 }
 

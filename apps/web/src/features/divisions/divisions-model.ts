@@ -26,7 +26,10 @@ export interface AdminDivision {
 /** The server's default target group size (DIV-005 AC1). */
 export const DEFAULT_GROUP_SIZE = 4;
 
-/** The two layouts a division under 6 players may take (DIV-005 item 3). */
+/**
+ * The layout a division under 6 players takes (DIV-005 item 3, #1321): one group. The column may still hold the retired
+ * `straight_to_bracket` (no migration), so the read type keeps it; the web ignores it, as the server's start does.
+ */
 export type SmallDivisionChoice = 'one_group' | 'straight_to_bracket';
 
 /** DIV-005 item 3: a division with fewer active players than this offers the small-division choice. */

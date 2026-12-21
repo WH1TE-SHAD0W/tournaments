@@ -111,18 +111,6 @@ describe('Divisions and groups per tournament (ADM-011 items 3 and 4, #1027)', (
     await db.delete(divisions).where(eq(divisions.id, id));
   });
 
-  it('ADM-011 AC3: the split suggestion and its acceptance use the chosen tournament\'s players only', async () => {
-    const suggestion = await asA(`/suggestion?includeAssigned=true&tournamentId=${t.b}`);
-    expect(suggestion.status).toBe(200);
-    const text = await suggestion.text();
-    for (const id of ps.b) expect(text).not.toContain(id);
-    // Accepting another tournament's player is refused and changes nothing.
-    const before = await snapshotB();
-    const res = await asA('/suggestion/accept', post({ assignments: [{ playerId: ps.b[2], divisionId: div.a }] }));
-    expect(res.status).toBe(404);
-    expect(await snapshotB()).toEqual(before);
-  });
-
   it('ADM-011 AC4: another tournament\'s division id in the path is 404 NOT_FOUND, the same as an unknown id, and nothing changes', async () => {
     const before = await snapshotB();
     const unknown = await asA(`/div-${randomUUID()}/groups`);

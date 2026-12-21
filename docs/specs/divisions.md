@@ -108,6 +108,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: retired on the owner's decision on #1317, 2026-12-20: the suggestion card ("Návrh
   rozdelenia") and its review flow are removed. A division takes its fitting players when it starts
   (DIV-004 item 3) and the too-small flag lives in DIV-001 item 7.
+  2026-12-21: its routes `GET /divisions/suggestion` and `POST /divisions/suggestion/accept` removed by #1338.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted

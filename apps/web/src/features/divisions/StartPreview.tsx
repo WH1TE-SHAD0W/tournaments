@@ -59,25 +59,25 @@ export function StartPreview({
     <div className="start-preview" data-testid="start-preview">
       <dl className="start-preview-stats">
         <div>
-          <dd>{plan.straightToBracket ? t('screen.stage.preview.none') : plan.sizes.length}</dd>
+          <dd>{plan.sizes.length}</dd>
           <dt>{t('screen.stage.preview.groups')}</dt>
         </div>
         <div>
-          <dd>{plan.straightToBracket ? t('screen.stage.preview.none') : plan.matches}</dd>
+          <dd>{plan.matches}</dd>
           <dt>{t('screen.stage.preview.matches')}</dt>
         </div>
         <div>
-          <dd className="start-preview-accent">{plan.qualifiers ?? t('screen.stage.preview.none')}</dd>
+          <dd className="start-preview-accent">{plan.qualifiers}</dd>
           <dt>{t('screen.stage.preview.qualifiers')}</dt>
         </div>
       </dl>
 
       <p className="start-preview-notice">
         <Lock aria-hidden="true" />
-        <span>{plan.straightToBracket ? t('screen.stage.preview.straight') : t('screen.stage.preview.lock', { count: playerCount ?? players.length })}</span>
+        <span>{t('screen.stage.preview.lock', { count: playerCount ?? players.length })}</span>
       </p>
 
-      {preview.keep && !plan.straightToBracket && <p className="start-preview-notice start-preview-keep">{t('screen.stage.preview.keep')}</p>}
+      {preview.keep && <p className="start-preview-notice start-preview-keep">{t('screen.stage.preview.keep')}</p>}
 
       {(plan.uneven || preview.redraw || preview.noRoom || plan.blocked || preview.club.groups.length > 0 || preview.club.division) && (
         <ul className="start-preview-warnings" role="status">
@@ -189,7 +189,7 @@ export function StartPreview({
                       type="button"
                       className="start-preview-pick"
                       aria-label={t('screen.stage.preview.seedLabel', { name: player.name })}
-                      disabled={busy || plan.straightToBracket}
+                      disabled={busy}
                       onClick={() => onPick(toggleSeed(picked, player.id))}
                     >
                       <span className="start-preview-rank" aria-hidden="true">

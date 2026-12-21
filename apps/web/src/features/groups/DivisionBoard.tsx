@@ -8,7 +8,7 @@ import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import type { AdminDivision } from '../divisions/divisions-model';
 import { StageDialog } from '../divisions/StageDialog';
-import { goesStraight, nextStageMove } from '../divisions/stage-model';
+import { nextStageMove } from '../divisions/stage-model';
 import { useStageMove } from '../divisions/use-stage-move';
 import { MatchEditorDialog } from '../match-editor/MatchEditorDialog';
 import { fetchGroups, fetchSchedule, movePlayer, swapPlayers } from './api';
@@ -571,7 +571,6 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
           busy={stage.stageBusy}
           onCancel={stage.closeStageDialog}
           onConfirm={stage.confirmStage}
-          straight={goesStraight(stage.stageDivision)}
         />
       )}
     </section>

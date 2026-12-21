@@ -12,13 +12,13 @@
 
 ## Divisions
 - Defaults: kids (everyone under 18, any sex), men 18-35, men 36-65, men 65+, and women (18 and over, not split by age). Age is taken as typed, with no cut-off date and no birth date. Every boundary and sex rule is editable (DIV-001).
-- All registrants sit in one shared pool. The app suggests a split from the age and sex rules and the numbers in each; nothing is assigned until the admin accepts it, and a later suggestion never overwrites a manual move (DIV-002).
+- All registrants sit in one shared pool. A division takes the players whose age and sex fit it when it starts (DIV-004 item 3); a manual move is kept. The suggested split (DIV-002) is retired (#1317) and its routes removed (#1338).
 - The admin can create, rename, split and merge divisions, and move players one by one or in bulk, while that division's groups are not locked (DIV-003 AC1). After the lock, a player who has not played can still be moved (DIV-003 AC2). A division with fewer than 3 players is flagged for merging (DIV-002 AC4).
 - Divisions start and finish independently, each moving forward by an explicit admin action. Starting a division (generating its groups) closes registration for it. The pool stays open for the others (DIV-004).
 - The system never adds a late registrant to a started division; only the admin places them by hand (REG-006 AC3).
 
 ## Groups
-- The admin sets a target group size (default 4) or a group count. Groups are balanced, sizes differing by at most one (14 players, target 4: 4, 4, 3, 3). No group under 3 unless the whole division is smaller; a division under 6 players can be a single group or go straight to a bracket. Sizes recalculate when players join, leave or move (RUL-005, DIV-005).
+- The admin sets a target group size (default 4) or a group count. Groups are balanced, sizes differing by at most one (14 players, target 4: 4, 4, 3, 3). No group under 3 unless the whole division is smaller; a division under 6 players always plays one group and has no bracket (DIV-005 item 3; going straight to a bracket was retired in #1338). Sizes recalculate when players join, leave or move (RUL-005, DIV-005).
 - Shuffle: a random draw, re-runnable until the groups lock (RUL-006 AC1, DIV-006 AC1). There are no seeds: no seeded draw and no seed-spreading order (RUL-006 AC2, DIV-006 AC3; owner's answer #48).
 - Pre-assigned players: the admin can place players on purpose (for example the two best together) or pin a player or a whole group before the draw. The draw fills only the remaining places, and pre-assigned and pinned players stay where they were placed on every re-draw (RUL-006 AC3, AC4; DIV-006 AC2).
 - Manual swap by tap or drag, and move to another group. Uneven sizes warn but are allowed. The preview shows every change and manual changes are audited (DIV-007).
