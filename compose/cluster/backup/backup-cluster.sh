@@ -13,9 +13,12 @@
 #   1. checks Docker, age, rclone and the .env (mode 600, owned by you, the right stack); takes the backup lock, so
 #      two runs never overlap. While compose/deploy.sh holds its lock the run is skipped: the deploy takes its own
 #      backup.
+#      A missing age or rclone, or missing bucket settings, do not stop the local dump (step 5 ends with exit 2).
 #   2. cluster only: reads `patronictl list -f json` inside this node's `patroni` container and goes on only if this
 #      node is the one that backs up: the first streaming standby in BACKUP_NODE_ORDER, or the leader if no standby
-#      streams (PLT-007 Default). Any other node stops here, silently, with exit code 3.
+#      streams (PLT-007 Default). Roles and states are Patroni 3's ("streaming" standbys, a "running" Leader).
+#      Each node decides from its own view at nearly the same moment: during a failover a run may upload twice or
+#      not at all; the next run, 5 minutes later, is decided afresh. Every node needs the same BACKUP_NODE_ORDER. Any other node stops here, silently, with exit code 3.
 #   3. dumps the database (pg_dump, custom format) to backups/periodic/<stack>-<UTC time>.dump next to the .env,
 #      mode 600, and checks it with pg_restore --list. It never starts the database.
 #   4. keeps the newest BACKUP_KEEP dumps of this stack here (default 288: 24 hours) and deletes older ones.
@@ -88,8 +91,6 @@ DUMP_DIR="$ENV_DIR/backups/periodic"
 # ------------------------------------------------------------ 1. checks and lock
 
 command -v docker >/dev/null 2>&1 || die 'docker is not installed'
-command -v age >/dev/null 2>&1 || die 'age is not installed'
-command -v rclone >/dev/null 2>&1 || die 'rclone is not installed'
 if [ "$MODE" = cluster ]; then
   command -v python3 >/dev/null 2>&1 || die 'python3 is not installed'
 fi
@@ -135,11 +136,15 @@ printf '%s\n' "$DB_NAME" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]{0,62}$' || die 'POST
 # The upload settings are checked here but a missing or wrong one does not stop the local dump: the run still
 # keeps a dump on this VM and ends with exit code 2, so a VM whose bucket is not set up yet keeps its backups.
 UPLOAD_PROBLEM=''
+command -v rclone >/dev/null 2>&1 || UPLOAD_PROBLEM='rclone is not installed'
+command -v age >/dev/null 2>&1 || UPLOAD_PROBLEM='age is not installed'
 RECIPIENT=$(env_value BACKUP_AGE_RECIPIENT)
 BUCKET=$(env_value BACKUP_BUCKET)
 RCLONE_CONFIG_FILE=$(env_value BACKUP_RCLONE_CONFIG)
 [ -n "$RCLONE_CONFIG_FILE" ] || RCLONE_CONFIG_FILE="$ENV_DIR/backup_rclone.conf"
-if [ -z "$RECIPIENT" ]; then
+if [ -n "$UPLOAD_PROBLEM" ]; then
+  :
+elif [ -z "$RECIPIENT" ]; then
   UPLOAD_PROBLEM='BACKUP_AGE_RECIPIENT is not set in the .env'
 elif ! printf '%s\n' "$RECIPIENT" | grep -Eq '^age1[02-9ac-hj-np-z]{58}$'; then
   UPLOAD_PROBLEM='BACKUP_AGE_RECIPIENT must be one age public key (age1...)'
@@ -305,12 +310,17 @@ day=$(printf '%s' "$stamp" | sed 's/^\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)T
 clock=${stamp#*T}
 OBJECT="$STACK/$day/$clock.dump.age"
 
-# Write-only token: no bucket check, no HEAD after the upload, no listing of the destination.
-# rclone's own environment settings are dropped, so only the config file named above is used.
+# Write-only token: no bucket check, no HEAD before or after the upload, no listing of the destination.
+# Every RCLONE_* setting of the caller's environment is dropped, so only the config file named above is used.
+RCLONE_UNSET=''
+for name in $(env | sed -n 's/^\(RCLONE_[A-Za-z0-9_]*\)=.*/\1/p'); do
+  RCLONE_UNSET="$RCLONE_UNSET -u $name"
+done
 code=0
-env -u RCLONE_CONFIG -u RCLONE_CONFIG_PASS rclone copyto \
+# shellcheck disable=SC2086
+env $RCLONE_UNSET rclone copyto \
   --config "$RCLONE_CONFIG_FILE" \
-  --s3-no-check-bucket --s3-no-head --no-check-dest \
+  --s3-no-check-bucket --s3-no-head --s3-no-head-object --no-check-dest \
   --retries 3 --low-level-retries 5 --contimeout 20s --timeout 60s \
   --log-level ERROR \
   "$AGE_TMP" "$BUCKET/$OBJECT" >/dev/null 2>&1 || code=$?

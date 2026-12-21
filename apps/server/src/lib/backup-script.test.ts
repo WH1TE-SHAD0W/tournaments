@@ -281,7 +281,12 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
       expect(calls).toHaveLength(1);
       expect(calls[0]).toMatch(/^copyto /);
       expect(calls[0]).toContain(`--config ${join(lab.root, 'backup_rclone.conf')}`);
-      for (const needed of ['--s3-no-check-bucket', '--s3-no-head', '--no-check-dest'])
+      for (const needed of [
+        '--s3-no-check-bucket',
+        '--s3-no-head',
+        '--s3-no-head-object',
+        '--no-check-dest',
+      ])
         expect(calls[0]).toContain(needed);
       expect(calls[0]).toMatch(/\.upload-staging-\d{8}T\d{6}Z\.age r2:example-backups\/staging\//);
     });
@@ -323,6 +328,18 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
       expect(readdirSync(lab.local).filter((n) => n.startsWith('.'))).toEqual([]);
       expect(objects(lab.bucket)).toEqual([]);
     });
+
+    it.skipIf(spawnSync('sh', ['-c', 'command -v rclone']).status === 0)(
+      'PLT-007 AC1: a VM without rclone still keeps its dump here and ends with exit code 2',
+      () => {
+        rmSync(join(lab.root, 'bin', 'rclone'));
+        const result = single(lab);
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain('but rclone is not installed');
+        expect(dumps(lab.local, 'staging')).toHaveLength(1);
+        expect(objects(lab.bucket)).toEqual([]);
+      },
+    );
 
     it('PLT-007 AC1: with the bucket not set up yet the dump is still kept here, nothing is uploaded, exit code 2', () => {
       for (const [env, message] of <[Record<string, string>, string][]>[
