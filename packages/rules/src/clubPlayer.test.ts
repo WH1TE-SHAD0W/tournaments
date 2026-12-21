@@ -83,3 +83,38 @@ describe('the start confirmation warns over a quarter of club players (ADM-019 A
     expect(warn([], 4, [])).toEqual({ groups: [], division: null });
   });
 });
+
+describe('clubShareWarnings on the drawn groups of the groups board (ADM-019 item 3, after the draw, #1342)', () => {
+  /** The board passes the real groups: each group's size and its count of club players. */
+  const drawn = (groups: Array<[size: number, club: number]>) =>
+    clubShareWarnings({
+      sizes: groups.map(([size]) => size),
+      clubCount: groups.reduce((sum, [, club]) => sum + club, 0),
+      placedClubPerGroup: groups.map(([, club]) => club),
+    });
+
+  it('ADM-019 AC3: a drawn group of 4 is over from 2 club players, exactly a quarter (1 of 4) is not', () => {
+    expect(drawn([[4, 2], [4, 1], [4, 0]]).groups).toEqual([0]);
+    expect(drawn([[4, 1], [4, 1], [4, 1]]).groups).toEqual([]);
+  });
+
+  it('ADM-019 AC3: a drawn group of 8 is over from 3, at 2 (exactly a quarter) it is not; a group of 5 is over from 2', () => {
+    expect(drawn([[8, 2], [5, 1]]).groups).toEqual([]);
+    expect(drawn([[8, 3], [5, 2]]).groups).toEqual([0, 1]);
+  });
+
+  it('ADM-019 AC3: a swap that moves one club player out brings the group under the threshold', () => {
+    expect(drawn([[4, 2], [4, 0]]).groups).toEqual([0]);
+    expect(drawn([[4, 1], [4, 1]]).groups).toEqual([]);
+  });
+
+  it('ADM-019 AC3: on drawn groups the division limit comes only with a named group over the threshold', () => {
+    const r = drawn([[4, 2], [4, 1]]);
+    expect(r.division).toEqual({ clubCount: 3, limit: 2 });
+    expect(r.groups.length).toBeGreaterThan(0);
+  });
+
+  it('ADM-019 AC3: an empty group counts no club players and is never over', () => {
+    expect(drawn([[0, 0], [4, 1]]).groups).toEqual([]);
+  });
+});
