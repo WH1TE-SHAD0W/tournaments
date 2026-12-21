@@ -116,13 +116,13 @@ The conventions every module follows, and what it takes to run the app reliably 
      `docs/runbooks/backup-and-monitoring.md`.
 - **Default:** exactly one node uploads each run: the first streaming standby in the inventory's order, or the leader
   if there is none. Object names are `production/<UTC date>/<UTC time>.dump.age`. The VM keeps the newest 288 dumps
-  (24 hours). The bucket's write token can only write to that bucket. Deleting the dumps is a lifecycle rule on the
+  (24 hours). The bucket's token is an Object Read & Write token scoped to that one bucket (R2 offers no write-only token); the script only uploads. Deleting the dumps is a lifecycle rule on the
   bucket (7 days), set by the owner.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
   line settled by default (#205). 2026-12-19: the restore command delivered by
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
-  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced.
+  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
