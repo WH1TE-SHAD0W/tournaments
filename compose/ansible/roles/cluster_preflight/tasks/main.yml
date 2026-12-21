@@ -39,10 +39,14 @@
     that: stack | default('') == 'production'
     fail_msg: "stack must be production for the cluster (staging stays one VM, PLT-008 item 2). Nothing was changed."
 
-- name: Refuse a nofailover that is not true or false
+- name: Refuse a nofailover that is not true or false, or on the node that creates the cluster
   ansible.builtin.assert:
-    that: nofailover | default(false) | string | lower in ['true', 'false']
-    fail_msg: "nofailover must be true or false. Nothing was changed."
+    that:
+      - nofailover | default(false) | string | lower in ['true', 'false']
+      - node_name | default('') != cluster_node_names[0] or not (nofailover | default(false) | bool)
+    fail_msg: >-
+      nofailover must be true or false, and never true on {{ cluster_node_names[0] }}: that node creates the
+      database, and a nofailover node never does. Nothing was changed.
 
 # ---------------------------------------------------------------- prod.env, on the controller
 
@@ -109,7 +113,7 @@
       {{ ([] if (cluster_preflight_env.TS_TAILNET_SUFFIX | default('')) is match('^[a-z0-9.-]+\.ts\.net$') else ['TS_TAILNET_SUFFIX'])
          + ([] if (cluster_preflight_env.BACKUP_S3_BUCKET | default('')) is match('^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$') else ['BACKUP_S3_BUCKET'])
          + ([] if (cluster_preflight_env.BACKUP_S3_ENDPOINT | default('')) is match('^https://[^/ ]+$') else ['BACKUP_S3_ENDPOINT'])
-         + ([] if (cluster_preflight_env.BACKUP_AGE_RECIPIENT | default('')) is match('^age1[a-z0-9]+$') else ['BACKUP_AGE_RECIPIENT'])
+         + ([] if (cluster_preflight_env.BACKUP_AGE_RECIPIENT | default('')) is match('^age1[02-9ac-hj-np-z]{58}$') else ['BACKUP_AGE_RECIPIENT'])
          + ([] if app_image is not defined or (cluster_preflight_env.APP_IMAGE | default('')) == app_image else ['APP_IMAGE']) }}
   no_log: true
 
@@ -183,6 +187,23 @@
   register: cluster_preflight_volumes
   failed_when: false
   changed_when: false
+
+- name: Look for Docker on this node
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: cluster_preflight_docker
+
+# Without this, a node whose Docker is down would look as if it held no data.
+- name: Refuse a node where Docker is installed but does not answer
+  ansible.builtin.assert:
+    that: not cluster_preflight_docker.stat.exists or cluster_preflight_volumes.rc == 0
+    fail_msg: >-
+      Docker is installed on {{ node_name }} but does not answer (docker volume ls exit code
+      {{ cluster_preflight_volumes.rc }}), so its cluster data cannot be checked. Start Docker
+      (systemctl start docker) and run again. Nothing was changed.
 
 - name: Note what this node already holds
   ansible.builtin.set_fact:

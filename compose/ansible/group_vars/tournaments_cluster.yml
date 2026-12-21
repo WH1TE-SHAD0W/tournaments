@@ -16,8 +16,8 @@ cluster_env_path: "{{ app_root }}/.env"
 cluster_rclone_config: "{{ app_root }}/backup_rclone.conf"
 cluster_rclone_remote: tournaments-backup
 cluster_min_free_bytes: "{{ 10 * 1024 * 1024 * 1024 }}"
-# `docker compose` for this node's stack. Every name the .env sets is removed from the environment
-# first, as compose/deploy.sh and the backup script do.
+# `docker compose` for this node's stack. The COMPOSE_* names are removed from the environment first, so only
+# this project, file and .env count.
 cluster_compose:
   - env
   - -u
@@ -40,6 +40,7 @@ cluster_compose:
 cluster_units:
   - { src: backup/tournaments-backup.service, name: tournaments-backup.service, issue: "#1352" }
   - { src: backup/tournaments-backup.timer, name: tournaments-backup.timer, issue: "#1352" }
+  - { src: watchdog/watchdog.sh, name: tournaments-watchdog, dest: /usr/local/bin/tournaments-watchdog, mode: "0755", issue: "#1356" }
   - { src: watchdog/tournaments-watchdog.service, name: tournaments-watchdog.service, issue: "#1356" }
 # prod.env: every one of these must have a real value (cluster_preflight).
 cluster_prod_env_required:
@@ -79,7 +80,7 @@ cluster_node_keys:
   - BACKUP_BUCKET
   - BACKUP_RCLONE_CONFIG
 # A value that still looks like the example file's placeholder.
-cluster_placeholder_pattern: '(placeholder|<|>|\.example$|@example\.test$)'
+cluster_placeholder_pattern: '(placeholder|^<.*>$|\.example$|@example\.test$)'
 # Read-only Docker views of one container (the names are fixed in cluster.yml: tournaments_cluster_<service>).
 cluster_inspect_running: [docker, inspect, -f, "{% raw %}{{.State.Running}}{% endraw %}"]
 cluster_inspect_health: [docker, inspect, -f, "{% raw %}{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}{% endraw %}"]

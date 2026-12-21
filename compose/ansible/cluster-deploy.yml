@@ -224,11 +224,25 @@
       changed_when: false
       when: not cluster_deploy_done
 
+    - name: Read whether the other nodes' tunnels run
+      ansible.builtin.command:
+        argv: "{{ cluster_inspect_running + ['tournaments_cluster_cloudflared'] }}"
+      delegate_to: "{{ item }}"
+      loop: "{{ groups['tournaments_cluster'] | difference([inventory_hostname]) }}"
+      register: cluster_deploy_tunnels
+      failed_when: false
+      changed_when: false
+      when: not cluster_deploy_done
+
     - name: Stop unless the two other nodes serve while this one is out
       ansible.builtin.assert:
-        that: >-
-          cluster_deploy_others.results | selectattr('stdout', 'defined')
-          | map(attribute='stdout') | map('trim') | select('equalto', 'healthy') | list | length == 2
+        that:
+          - >-
+            cluster_deploy_others.results | selectattr('stdout', 'defined')
+            | map(attribute='stdout') | map('trim') | select('equalto', 'healthy') | list | length == 2
+          - >-
+            cluster_deploy_tunnels.results | selectattr('stdout', 'defined')
+            | map(attribute='stdout') | map('trim') | select('equalto', 'true') | list | length == 2
         fail_msg: >-
           Taking {{ node_name }} out now would leave fewer than two healthy nodes in the tunnel. Stopped before touching
           it. Check cluster-status.yml.
@@ -277,7 +291,7 @@
 
         - name: Run the migrations with the new image
           ansible.builtin.command:
-            argv: "{{ cluster_compose + ['run', '--rm', '--no-deps', 'migrate'] }}"
+            argv: "{{ cluster_compose + ['run', '--rm', '-T', '--no-deps', 'migrate'] }}"
           become: true
           become_user: "{{ deploy_user }}"
           changed_when: true
@@ -304,6 +318,20 @@
           become: true
           become_user: "{{ deploy_user }}"
           changed_when: true
+
+        - name: Wait for cloudflared to run
+          ansible.builtin.command:
+            argv: "{{ cluster_inspect_running + ['tournaments_cluster_cloudflared'] }}"
+          register: cluster_deploy_tunnel
+          until: cluster_deploy_tunnel.stdout | default('') | trim == 'true'
+          retries: 15
+          delay: 2
+          changed_when: false
+
+        # cloudflared needs a few seconds to register its connections before the next node goes out.
+        - name: Give the tunnel time to reconnect
+          ansible.builtin.pause:
+            seconds: 10
 
         - name: Start the watchdog
           ansible.builtin.systemd_service:

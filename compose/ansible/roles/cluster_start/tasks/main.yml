@@ -79,8 +79,11 @@
   ansible.builtin.command:
     argv: "{{ cluster_etcd_health }}"
   register: cluster_start_etcd
+  # etcdctl exits 1 while any member is unhealthy (a node left for cluster-rejoin.yml) but still prints the list:
+  # every serving node must be healthy.
   until: >-
-    cluster_start_etcd.rc == 0
+    cluster_start_etcd.rc in [0, 1]
+    and cluster_start_etcd.stdout | default('') is match('^\s*[[]')
     and (cluster_start_etcd.stdout | from_json | selectattr('health') | list | length) >= (cluster_start_serving | length)
   retries: 60
   delay: 2
@@ -138,7 +141,8 @@
     and (cluster_start_patroni.stdout | from_json | selectattr('Role', 'equalto', 'Leader')
          | selectattr('State', 'equalto', 'running') | list | length) == 1
     and (cluster_start_patroni.stdout | from_json | rejectattr('Role', 'equalto', 'Leader')
-         | selectattr('State', 'equalto', 'streaming') | list | length) == (cluster_start_serving | length) - 1
+         | selectattr('State', 'equalto', 'streaming') | selectattr('Member', 'in', cluster_start_serving)
+         | list | length) >= (cluster_start_serving | length) - 1
     and ((cluster_start_serving | length) < 2
          or (cluster_start_patroni.stdout | from_json | selectattr('Role', 'equalto', 'Sync Standby') | list | length) >= 1)
   retries: 150
@@ -169,7 +173,7 @@
 # its commit's migrations have already run, so the step is skipped.
 - name: Run the migrations once, on the first serving node
   ansible.builtin.command:
-    argv: "{{ cluster_compose + ['run', '--rm', '--no-deps', 'migrate'] }}"
+    argv: "{{ cluster_compose + ['run', '--rm', '-T', '--no-deps', 'migrate'] }}"
   become: true
   become_user: "{{ deploy_user }}"
   register: cluster_start_migrate

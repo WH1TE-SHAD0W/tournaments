@@ -126,11 +126,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
-<<<<<<< HEAD
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; item 2's production cluster stack `compose/cluster/cluster.yml` (one `cloudflared` per VM, #1354); item 3's production deploy `compose/ansible/cluster-deploy.yml`, one node at a time with `image_tag=previous` as the rollback (#1355); remaining items wait for their issues
-=======
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139; the production Patroni image `compose/cluster/patroni/Dockerfile`, same tag, #1351) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; item 2's production cluster stack `compose/cluster/cluster.yml` (one `cloudflared` per VM, #1354); remaining items wait for their issues
->>>>>>> origin/main
+- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push (item 1, #139; the production Patroni image `compose/cluster/patroni/Dockerfile`, same tag, #1351) and continuous delivery to staging (item 3, staging only, #1201) now in the one pipeline: `.github/workflows/pipeline.yml`, `.github/workflows/pr.yml`, `.github/workflows/main.yml` (item 7, #1301), with `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml`; item 2's production cluster stack `compose/cluster/cluster.yml` (one `cloudflared` per VM, #1354); item 3's production deploy `compose/ansible/cluster-deploy.yml`, one node at a time with `image_tag=previous` as the rollback (#1355); remaining items wait for their issues
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
@@ -182,13 +178,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   CI/CD pipeline from checks to the staging deploy (owner's request, 2026-12-20, #1301; supersedes #1299); its
   Default settled by default, 2026-12-20. 2026-12-20: item 7 delivered by #1301. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2: production is the three-VM cluster of PLT-015 (one `cloudflared` per VM) and staging
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
-<<<<<<< HEAD
-  `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs).
-=======
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351).
->>>>>>> origin/main
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -304,11 +296,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-015 Production runs as a three-node cluster that fails over by itself
 - **Status:** proposed
-<<<<<<< HEAD
-- **Delivered by:** `compose/cluster/cluster.yml`, `compose/cluster/patroni/` (template, entrypoint, post-bootstrap, `on-role-change.sh`), `compose/cluster/haproxy/haproxy.cfg`, `compose/cluster/init-prod-env.sh` (the Compose half of item 1, items 2, 4, 5 and 6 as configuration, and item 7's bump from Patroni's `on_role_change` callback, which runs just after promotion rather than strictly before the first write — #1354); item 8 by `compose/ansible/cluster.yml` with the roles `cluster_preflight`, `cluster_node`, `cluster_start` and `cluster-status.yml`, `cluster-rejoin.yml`, `cluster-import.yml`, `inventory.cluster.example.yml` (#1355; checked with `--syntax-check` and `ansible-lint`, not yet run on VMs); the image (#1351) and the failover drill (item 3) wait for their issues
-=======
-- **Delivered by:** `compose/cluster/cluster.yml`, `compose/cluster/patroni/` (template, entrypoint, post-bootstrap, `on-role-change.sh`), `compose/cluster/haproxy/haproxy.cfg`, `compose/cluster/init-prod-env.sh` (the Compose half of item 1, items 2, 4, 5 and 6 as configuration, and item 7's bump from Patroni's `on_role_change` callback, which runs just after promotion rather than strictly before the first write — #1354); the Postgres + Patroni image `compose/cluster/patroni/Dockerfile`, built in `image smoke` and pushed by `.github/workflows/main.yml` (part of item 1, #1351); Ansible (item 8, #1355) and the failover drill (item 3) wait for their issues
->>>>>>> origin/main
+- **Delivered by:** `compose/cluster/cluster.yml`, `compose/cluster/patroni/` (template, entrypoint, post-bootstrap, `on-role-change.sh`), `compose/cluster/haproxy/haproxy.cfg`, `compose/cluster/init-prod-env.sh` (the Compose half of item 1, items 2, 4, 5 and 6 as configuration, and item 7's bump from Patroni's `on_role_change` callback, which runs just after promotion rather than strictly before the first write — #1354); the Postgres + Patroni image `compose/cluster/patroni/Dockerfile`, built in `image smoke` and pushed by `.github/workflows/main.yml` (part of item 1, #1351); item 8 by `compose/ansible/cluster.yml` with the roles `cluster_preflight`, `cluster_node`, `cluster_start` and `cluster-status.yml`, `cluster-rejoin.yml`, `cluster-import.yml`, `inventory.cluster.example.yml` (#1355; checked with `--syntax-check` and `ansible-lint`, not yet run on VMs); the failover drill (item 3) waits for its issue
 - **Acceptance:**
   1. Production runs on three VMs, all from the same Compose file (`compose/cluster/cluster.yml`). Each VM runs
      Postgres under Patroni, an etcd member, HAProxy, the app and `cloudflared` with the production tunnel token.
@@ -346,11 +334,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   production cluster before real data. 2026-12-21: Patroni rejects a `ttl` below 20, so the Default is `ttl` 20; the owner keeps
   item 3's 20-second target and accepts that it is reliably met only when Postgres alone stops (#1349). 2026-12-21: the
   Compose stack, Patroni and HAProxy configuration and `prod.env` delivered by #1354 (configuration only; the 20-second
-<<<<<<< HEAD
-  failover is shown by the drill). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs).
-=======
-  failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351.
->>>>>>> origin/main
+  failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351. 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs).
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** implemented

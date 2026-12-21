@@ -53,7 +53,8 @@
          | from_json }}
     cluster_start_summary_etcd_healthy: >-
       {{ (ansible_play_hosts | map('extract', hostvars, 'cluster_start_summary_etcd')
-          | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | map(attribute='stdout') | first | default('[]'))
+          | selectattr('rc', 'defined') | selectattr('rc', 'in', [0, 1]) | map(attribute='stdout')
+          | select('match', '^\s*[[]') | first | default('[]'))
          | from_json | selectattr('health') | list | length }}
     cluster_start_summary_count: >-
       {{ ansible_play_hosts | map('extract', hostvars, 'cluster_start_summary_serving') | select | list | length }}
