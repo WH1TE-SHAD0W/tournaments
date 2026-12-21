@@ -1,7 +1,8 @@
-# Event-day backups (PLT-007 item 1): one dump every 15 minutes, copied to the backup host.
+# Event-day backups on a single-node stack (PLT-007): one dump every 5 minutes, encrypted and uploaded to the bucket.
+# The three-node cluster uses compose/cluster/backup/tournaments-backup.timer instead, never this line.
 # Install it for the deploy user on the production VM (on staging, put staging in place of production).
 # This replaces an earlier backup line instead of adding a second one:
 #   (crontab -l 2>/dev/null | grep -v 'compose/backup.sh'; grep -v '^#' /srv/tournaments/repo/compose/backup.crontab) | crontab -
 # Turn it off with: crontab -l | grep -v 'compose/backup.sh' | crontab -
 # The log is next to the .env (that folder always exists); it holds no secrets or player data.
-*/15 * * * * /bin/sh /srv/tournaments/repo/compose/backup.sh production --env-file /srv/tournaments/.env >>/srv/tournaments/backup.log 2>&1
+*/5 * * * * /bin/sh /srv/tournaments/repo/compose/backup.sh production --env-file /srv/tournaments/.env >>/srv/tournaments/backup.log 2>&1

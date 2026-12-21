@@ -107,7 +107,10 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Delivered by:** under the wording before 2026-12-21 (every 15 minutes, copied to another host): item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
   `apps/server/src/lib/backup-script.test.ts`); item 2 in part: the restore command `compose/restore.sh` by #748 (test
   `apps/server/src/lib/restore-script.test.ts`) and the steps in `docs/development.md` by #228; the rehearsal test (#252)
-  waits for its issue. The 2026-12-21 wording (5 minutes, encrypted, EU bucket) waits for its build issues
+  waits for its issue. Under the 2026-12-21 wording: item 1 and the Default by #1352
+  (`compose/cluster/backup/backup-cluster.sh` with `tournaments-backup.service` and `.timer` on the cluster;
+  `compose/backup.sh` and `compose/backup.crontab` on the single node; test `apps/server/src/lib/backup-script.test.ts`);
+  the bucket's lifecycle rule and write-only token are set by the owner
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
@@ -122,7 +125,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   line settled by default (#205). 2026-12-19: the restore command delivered by
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
-  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced.
+  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node).
 
 ### PLT-008 Build and deploy
 - **Status:** accepted

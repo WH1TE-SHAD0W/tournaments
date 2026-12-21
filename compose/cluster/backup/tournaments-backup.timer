@@ -1,0 +1,12 @@
+# Starts tournaments-backup.service every 5 minutes on each production cluster node (PLT-007).
+[Unit]
+Description=tournaments: encrypted database backup every 5 minutes (PLT-007)
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=5s
+Persistent=false
+Unit=tournaments-backup.service
+
+[Install]
+WantedBy=timers.target
