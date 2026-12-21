@@ -118,7 +118,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
-  it('PLT-017 AC2: an unreachable database answers a mutation 503 db_unavailable within the connect timeout, never 500 or prose', async () => {
+  it('PLT-017 AC2: an unreachable database answers a mutation 503 DB_UNAVAILABLE within the connect timeout, never 500 or prose', async () => {
     const hop = await startHop(new URL(ctx.connectionString));
     const pool = createPool(hop.url, quiet);
     const reported: unknown[] = [];
@@ -137,7 +137,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       const hung = await signin(app, 'plt017-silent');
       expect(Date.now() - started).toBeLessThan(3500);
       expect(hung.status).toBe(503);
-      expect(await hung.json()).toEqual({ code: 'db_unavailable' });
+      expect(await hung.json()).toEqual({ code: 'DB_UNAVAILABLE' });
 
       hop.set('up');
       expect((await signin(app, 'plt017-back')).status).toBe(200);
@@ -148,7 +148,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
-  it('PLT-017 AC2: a database that turned read-only (25006) answers a mutation 503 db_unavailable', async () => {
+  it('PLT-017 AC2: a database that turned read-only (25006) answers a mutation 503 DB_UNAVAILABLE', async () => {
     const pool = createPool(ctx.connectionString, quiet);
     const app = createApp({ db: createDb(pool), reportError: () => undefined });
     const admin = new pg.Client({ connectionString: ctx.connectionString });
@@ -163,7 +163,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       try {
         const res = await signin(readOnlyApp, 'plt017-ro');
         expect(res.status).toBe(503);
-        expect(await res.json()).toEqual({ code: 'db_unavailable' });
+        expect(await res.json()).toEqual({ code: 'DB_UNAVAILABLE' });
       } finally {
         await readOnlyPool.end();
       }
@@ -174,7 +174,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
-  it('PLT-017 AC2: a backend terminated by the administrator (57P01) answers 503 db_unavailable through the Drizzle error', async () => {
+  it('PLT-017 AC2: a backend terminated by the administrator (57P01) answers 503 DB_UNAVAILABLE through the Drizzle error', async () => {
     const pool = createPool(ctx.connectionString, quiet);
     const db = createDb(pool);
     const app = registerErrorHandlers(
@@ -201,14 +201,14 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       expect(terminated).toBe(1);
       const res = await pending;
       expect(res.status).toBe(503);
-      expect(await res.json()).toEqual({ code: 'db_unavailable' });
+      expect(await res.json()).toEqual({ code: 'DB_UNAVAILABLE' });
     } finally {
       await admin.end();
       await pool.end();
     }
   });
 
-  it('PLT-017 AC1: a full pool gives up waiting after the same 2 s and answers 503 SERVER_BUSY, not db_unavailable', async () => {
+  it('PLT-017 AC1: a full pool gives up waiting after the same 2 s and answers 503 SERVER_BUSY, not DB_UNAVAILABLE', async () => {
     const pool = createPool(ctx.connectionString, quiet);
     const app = createApp({ db: createDb(pool), reportError: () => undefined });
     const held: pg.PoolClient[] = [];
@@ -226,12 +226,12 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
-  it('PLT-017 AC2: SQLSTATE class 08, 57P01, 57P03 and 25006 are db_unavailable; other database errors are not', () => {
-    for (const code of ['08000', '08001', '08003', '08006', '08P01', '57P01', '57P03', '25006', 'ECONNREFUSED']) {
+  it('PLT-017 AC2: SQLSTATE class 08, 57P01, 57P02, 57P03, 53300 and 25006 are DB_UNAVAILABLE; other database errors are not', () => {
+    for (const code of ['08000', '08001', '08003', '08006', '08P01', '57P01', '57P02', '57P03', '53300', '25006', 'ECONNREFUSED']) {
       expect(isDbUnavailableError(Object.assign(new Error('x'), { code })), code).toBe(true);
       expect(isDbUnavailableError(new Error('wrapped', { cause: Object.assign(new Error('x'), { code }) })), code).toBe(true);
     }
-    for (const code of ['23505', '40001', '55P03', '57014', '57P02', '42601', '25P02']) {
+    for (const code of ['23505', '40001', '55P03', '57014', '42601', '25P02']) {
       expect(isDbUnavailableError(Object.assign(new Error('x'), { code })), code).toBe(false);
     }
     // a statement that ran past statement_timeout is retryable, but the database did not move
@@ -241,6 +241,22 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     expect(isDbUnavailableError(new Error('Connection terminated due to connection timeout'))).toBe(true);
     expect(isDbUnavailableError(new Error('something else'))).toBe(false);
     expect(isDbUnavailableError(null)).toBe(false);
+  });
+
+  it('PLT-017 AC2: a mutation that hits 57P02 or 53300 answers 503 DB_UNAVAILABLE with Retry-After 1, never 500', async () => {
+    for (const code of ['57P02', '53300']) {
+      const failing = registerErrorHandlers(
+        new Hono().post('/write', () => {
+          throw new Error('Failed query', { cause: Object.assign(new Error('db'), { code }) });
+        }),
+        { report: () => undefined },
+      );
+      const res = await failing.request('/write', { method: 'POST' });
+      expect(res.status, code).toBe(503);
+      expect(res.headers.get('retry-after'), code).toBe('1');
+      expect(await res.json(), code).toEqual({ code: 'DB_UNAVAILABLE' });
+    }
+    expect(ERROR_CODES.DB_UNAVAILABLE).toBe('DB_UNAVAILABLE');
   });
 
   it('PLT-017 AC3: the live listener reconnects within 2 s of the database taking connections again, and screens resync (LIV-003)', async () => {
