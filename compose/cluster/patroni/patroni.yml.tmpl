@@ -1,0 +1,81 @@
+# compose/cluster/patroni/patroni.yml.tmpl — rendered by entrypoint.sh to /etc/patroni/patroni.yml
+# at every container start (PLT-015). Each placeholder (dollar, braces, NAME) comes from the environment; a missing or unsafe
+# value stops the container before Patroni starts. Placeholders only: no value lives in this file.
+scope: tournaments-production
+name: ${NODE_NAME}
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: ${NODE_NAME}.${TS_TAILNET_SUFFIX}:8008
+  # GET health checks (HAProxy, the watchdog) need no password; changing the cluster does.
+  authentication:
+    username: patroni
+    password: ${PATRONI_RESTAPI_PASSWORD}
+  allowlist:
+    - 127.0.0.1/32
+    - 100.64.0.0/10
+  allowlist_include_members: true
+
+etcd3:
+  hosts:
+    - pg1.${TS_TAILNET_SUFFIX}:2379
+    - pg2.${TS_TAILNET_SUFFIX}:2379
+    - pg3.${TS_TAILNET_SUFFIX}:2379
+
+bootstrap:
+  dcs:
+    # PLT-015 Default (ttl 20: Patroni 4 refuses less; spec PR #1359).
+    ttl: 20
+    loop_wait: 2
+    retry_timeout: 4
+    maximum_lag_on_failover: 1048576
+    synchronous_mode: true
+    synchronous_mode_strict: false
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+        wal_level: replica
+        hot_standby: 'on'
+        hot_standby_feedback: 'on'
+        max_wal_senders: 10
+        max_replication_slots: 10
+        max_slot_wal_keep_size: 2GB
+        wal_log_hints: 'on'
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+    - locale: C.UTF-8
+  # Creates the app role, the database and the unaccent extension (as compose/init.sql does today).
+  post_bootstrap: /bin/sh /usr/local/bin/post-bootstrap.sh
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: ${NODE_NAME}.${TS_TAILNET_SUFFIX}:5432
+  data_dir: /var/lib/postgresql/data/pgdata
+  pgpass: /tmp/pgpass
+  parameters:
+    unix_socket_directories: /var/run/postgresql
+  pg_hba:
+    - local all all peer
+    - host all all 127.0.0.1/32 scram-sha-256
+    - host replication replicator 100.64.0.0/10 scram-sha-256
+    - host all all 100.64.0.0/10 scram-sha-256
+  authentication:
+    superuser:
+      username: postgres
+      password: ${POSTGRES_SUPERUSER_PASSWORD}
+    replication:
+      username: replicator
+      password: ${POSTGRES_REPLICATION_PASSWORD}
+    rewind:
+      username: rewind
+      password: ${POSTGRES_REWIND_PASSWORD}
+  callbacks:
+    # PLT-015 item 7: raise tables.event_seq by 1000 when this node becomes leader.
+    on_role_change: /bin/sh /usr/local/bin/on-role-change.sh
+
+tags:
+  nofailover: ${NOFAILOVER}
+  noloadbalance: false
+  nosync: false
