@@ -1,0 +1,29 @@
+# compose/cluster/watchdog/tournaments-watchdog.service — PLT-016.
+# Runs watchdog.sh on the VM itself, not in a container: it stops this node's cloudflared while the
+# app is unhealthy and starts it again once the app is healthy. Ansible (#1355) installs the script
+# as /usr/local/bin/tournaments-watchdog and this file as
+# /etc/systemd/system/tournaments-watchdog.service, and enables it after cloudflared first starts.
+# A deploy stops it before stopping cloudflared and starts it again afterwards.
+#
+#   journalctl -u tournaments-watchdog     one line per change of state
+
+[Unit]
+Description=Tournaments watchdog: keep this node in the tunnel only while its app is healthy (PLT-016)
+Wants=docker.service
+After=docker.service
+# Never give up restarting it.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# Reads container state and stops or starts cloudflared through the Docker socket on the VM.
+User=root
+ExecStart=/usr/local/bin/tournaments-watchdog
+Restart=always
+RestartSec=1
+SyslogIdentifier=tournaments-watchdog
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

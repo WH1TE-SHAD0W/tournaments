@@ -335,8 +335,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   failover is shown by the drill).
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
-- **Status:** proposed
-- **Delivered by:** the Default's app health check (every 2 s, 2 retries) and the fixed container names the watchdog reads, in `compose/cluster/cluster.yml` (#1354); the watchdog itself waits for #1356
+- **Status:** implemented
+- **Delivered by:** the Default's app health check (every 2 s, 2 retries) and the fixed container names the watchdog reads, in `compose/cluster/cluster.yml` (#1354); the watchdog `compose/cluster/watchdog/watchdog.sh` and its unit `tournaments-watchdog.service` (#1356)
 - **Acceptance:**
   1. A watchdog on each VM stops that VM's `cloudflared` within **6 seconds** of the app's health check turning
      unhealthy, and starts it again once the app is healthy. Cloudflare then sends requests only to healthy nodes.
@@ -345,7 +345,7 @@ The conventions every module follows, and what it takes to run the app reliably 
      no personal data.
 - **Default:** the app's Docker health check runs every 2 s with 2 retries; the watchdog reads it every second.
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: the
-  Default's app health check delivered by #1354.
+  Default's app health check delivered by #1354. 2026-12-21: the watchdog delivered by #1356.
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
 - **Status:** proposed
