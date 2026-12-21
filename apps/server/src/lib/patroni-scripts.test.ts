@@ -54,6 +54,8 @@ const FAKE_SLEEP = `#!/bin/sh
 echo "sleep $*" >> "$FAKE_DIR/sleep.log"
 `;
 // The entrypoint's root branch would create folders under /etc and /var: the fake id says "not root".
+// Its non-root branch still writes the fixed /etc/patroni/patroni.yml on success, so only the
+// refusals (which stop before that write) are tested here; its success path is not.
 const FAKE_ID = `#!/bin/sh
 echo 1000
 `;

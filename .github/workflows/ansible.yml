@@ -54,8 +54,9 @@ jobs:
             ansible-playbook -i inventory.cluster.example.yml "$playbook" --syntax-check
           done
 
-  # The cluster stack must parse with the example env files (placeholders only): every required
-  # variable set, every mounted file referenced. Nothing is pulled or started.
+  # The cluster stack must parse with the example env files (placeholders only), with every required
+  # variable set, and every file it bind-mounts must exist in the repository (`config` alone does not
+  # check that). Nothing is pulled or started.
   cluster-compose:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -70,3 +71,21 @@ jobs:
             --env-file compose/cluster/prod.env.example \
             --env-file compose/cluster/node.env.example \
             config -q
+
+      - name: Every bind-mounted file of cluster.yml exists in the repository
+        run: |
+          set -eu
+          sources=$(docker compose -f compose/cluster/cluster.yml \
+            --env-file compose/cluster/prod.env.example \
+            --env-file compose/cluster/node.env.example \
+            config --format json | jq -r '.services[] | .volumes[]? | select(.type == "bind") | .source' | sort -u)
+          [ -n "$sources" ] || { echo 'no bind mounts found: the check would be empty'; exit 1; }
+          missing=0
+          for source in $sources; do
+            case $source in
+              "$GITHUB_WORKSPACE"/*) ;;
+              *) echo "a bind mount outside the repository: $source"; missing=1; continue ;;
+            esac
+            if [ -e "$source" ]; then echo "ok ${source#"$GITHUB_WORKSPACE"/}"; else echo "missing ${source#"$GITHUB_WORKSPACE"/}"; missing=1; fi
+          done
+          exit "$missing"
