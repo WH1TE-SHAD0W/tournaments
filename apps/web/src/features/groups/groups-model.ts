@@ -1,3 +1,5 @@
+import { clubShareWarnings } from '@tournaments/rules';
+
 /** One member of a group, as the admin groups read answers it (`GET /api/admin/divisions/:id/groups`). */
 export interface BoardMember {
   playerId: string;
@@ -5,6 +7,8 @@ export interface BoardMember {
   position: number;
   pinned: boolean;
   preAssigned: boolean;
+  /** The club-player mark (ADM-018); the admin groups read always carries it, for the share warning (ADM-019 item 3). */
+  clubPlayer?: boolean;
 }
 
 /** One group of a division with its members, by position. */
@@ -124,4 +128,31 @@ export function hasUnevenSizes(groups: readonly BoardGroup[]): boolean {
   const sizes = groups.filter((g) => g.members.length > 0).map((g) => g.members.length);
   if (sizes.length === 0) return false;
   return Math.max(...sizes) - Math.min(...sizes) > 1 || Math.min(...sizes) < 3;
+}
+
+/** A group over the club-player threshold on the board (ADM-019 item 3): its name and its count of club players. */
+export interface ClubGroupWarning {
+  groupId: string;
+  name: string;
+  clubCount: number;
+}
+
+/**
+ * ADM-019 item 3 after the draw and its board Default: the groups of the board (the preview, with unsaved changes
+ * applied) whose club players are strictly more than a quarter of the group, by `clubShareWarnings` on the real groups.
+ * Once the division's groups are locked nothing is checked. Only the per-group warnings are kept: on drawn groups the
+ * division-wide limit always comes with a named group over the threshold.
+ */
+export function boardClubWarnings(groups: readonly BoardGroup[]): ClubGroupWarning[] {
+  if (groups.length === 0 || groups.every((g) => g.locked)) return [];
+  const counts = groups.map((g) => g.members.filter((m) => m.clubPlayer).length);
+  const { groups: over } = clubShareWarnings({
+    sizes: groups.map((g) => g.members.length),
+    clubCount: counts.reduce((sum, n) => sum + n, 0),
+    placedClubPerGroup: counts,
+  });
+  return over.flatMap((index) => {
+    const g = groups[index];
+    return g && !g.locked ? [{ groupId: g.id, name: g.name, clubCount: counts[index] ?? 0 }] : [];
+  });
 }

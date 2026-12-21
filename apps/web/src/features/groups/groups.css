@@ -408,3 +408,10 @@
 .groups-screen .groups-standings thead th:nth-child(2) { text-align: left; }
 .groups-screen .groups-standings tbody tr:last-child th,
 .groups-screen .groups-standings tbody tr:last-child td { border-bottom: 0; }
+
+/* ADM-019 item 3: one line per group over the club-player threshold, in the board's warning box. */
+.groups-club-warning ul {
+  margin: 2px 0;
+  padding-left: 18px;
+  list-style: disc;
+}
