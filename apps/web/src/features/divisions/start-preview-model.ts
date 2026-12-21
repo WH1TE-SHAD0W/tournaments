@@ -34,7 +34,8 @@ export interface GroupPlan {
 export function groupPlan(division: PlanDivision, playerCount: number, fixedPerGroup: readonly number[] = [], keepGroups = 0): GroupPlan {
   const small = playerCount < SMALL_DIVISION_LIMIT;
   if (playerCount <= 0) return { sizes: [], matches: 0, qualifiers: 0, uneven: false, blocked: false };
-  const groupCount = small && division.smallDivisionChoice === 'one_group' ? 1 : (division.groupCount ?? undefined);
+  // DIV-005 item 3 (#1321): under the limit the server always makes one group, whatever the stored choice or group count.
+  const groupCount = small ? 1 : (division.groupCount ?? undefined);
   const base = keepGroups > 0 ? Array.from({ length: keepGroups }, () => 0) : groupSizes(playerCount, { targetSize: division.groupSize ?? 4, groupCount });
   // A kept player in a group past the new count makes the server refuse the start.
   const lost = fixedPerGroup.slice(base.length).some((kept) => kept > 0);

@@ -85,6 +85,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. Sizes are recalculated from the current player count each time they are asked for.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-15: implemented via #112; items 2-3 refined via #134.
   2026-12-21: item 3's "no groups (straight to a bracket)" option retired per the owner's answer on #1321, 2026-12-20, in favour of DIV-005 item 3 (one group, skips the bracket).
+  2026-12-21: item 3 as changed implemented via #1338 (`getSmallDivisionOptions` offers `one_group` only).
 
 ### RUL-006 The group draw fills the places that are not pinned
 - **Status:** implemented

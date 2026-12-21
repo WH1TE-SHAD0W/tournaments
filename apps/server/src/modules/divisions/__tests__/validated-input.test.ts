@@ -80,6 +80,13 @@ describe('PLT-001 AC1: the divisions routes read only validated input', () => {
   }, 60_000);
   afterAll(async () => { await cleanup(); });
 
+  it('DIV-002 (retired, #1338): the split suggestion routes are gone: GET suggestion and POST suggestion/accept answer 404 and change nothing', async () => {
+    const before = await snapshot(db);
+    expect((await app.request(`${D}/suggestion`)).status).toBe(404);
+    expect((await send(app, 'POST', `${D}/suggestion/accept`, '{}')).status).toBe(404);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   // [requirement IDs, method, path, a body that fails its schema]
   const routes: Array<[string, string, string, string]> = [
     ['DIV-003', 'POST', D, JSON.stringify({ id: '' })],

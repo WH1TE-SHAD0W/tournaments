@@ -20,6 +20,13 @@ describe('start preview model (#1113)', () => {
     expect(groupPlan(base, 0)).toMatchObject({ sizes: [], matches: 0 });
   });
 
+  it('DIV-005 AC3: under 6 players the plan is one group whatever the group count or stored choice, as the server starts it', () => {
+    expect(groupPlan({ ...base, groupCount: 2 }, 5).sizes).toEqual([5]);
+    expect(groupPlan({ ...base, groupCount: 2, smallDivisionChoice: 'straight_to_bracket' }, 4).sizes).toEqual([4]);
+    // From 6 players the group count decides again.
+    expect(groupPlan({ ...base, groupCount: 2 }, 6).sizes).toEqual([3, 3]);
+  });
+
   it('DIV-006 AC1: the plan flags groups that differ by more than one or hold under 3 players', () => {
     // 8 players in 2 groups, 5 pinned in group A: A keeps 5, B gets 3 (they differ by 2).
     expect(groupPlan(base, 8, [5, 0])).toMatchObject({ sizes: [5, 3], uneven: true });
