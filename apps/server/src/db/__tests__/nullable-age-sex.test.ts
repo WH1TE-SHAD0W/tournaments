@@ -1,9 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../../modules/tournament/schema.js';
 import { players } from '../../modules/registration/schema.js';
 import { divisionsService } from '../../modules/divisions/service.js';
+import { divisions } from '../../modules/divisions/schema.js';
 import { addPlayerSchema } from '../../modules/registration/validation.js';
 import { findPossibleDuplicates, getAdminPlayers, listDuplicatePairs, previewBulkImport } from '../../modules/registration/service.js';
 
@@ -56,22 +57,26 @@ describe('PRV-003 AC1 (schema part): players.age and players.sex are nullable (m
     }
   });
 
-  it('PRV-003 AC1: a player without an age or sex is never placed in a division by a guess, and is listed as unplaced', async () => {
+  it('PRV-003 AC1: a player without an age or sex is never placed in a division by a guess: a start leaves them in the pool', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedTournament(db);
       await divisionsService.createDefaultDivisions(db, 'current');
-      const [kid, noAge, noSex] = await db.insert(players).values([
+      // One division that every age and sex fits, so only a guess could place the two players without a profile.
+      await db.update(divisions).set({ minAge: 0, maxAge: 120 }).where(eq(divisions.id, 'current-kids'));
+      const [kid, other, noAge, noSex] = await db.insert(players).values([
         { tournamentId: 'current', name: 'Eva Hudáková', age: 10, sex: 'F', ...base },
+        { tournamentId: 'current', name: 'Ján Novák', age: 12, sex: 'M', ...base },
         { tournamentId: 'current', name: 'Peter Novák', age: null, sex: 'M', ...base },
         { tournamentId: 'current', name: 'Zuzana Kráľová', age: 30, sex: null, ...base },
       ]).returning();
-      const suggestion = await divisionsService.getDivisionSuggestion(db, 'current');
-      const assigned = suggestion.assignments.map((a) => a.playerId);
-      expect(assigned).toContain(kid!.id);
-      expect(assigned).not.toContain(noAge!.id);
-      expect(assigned).not.toContain(noSex!.id);
-      expect(suggestion.unplaced).toEqual(expect.arrayContaining([noAge!.id, noSex!.id]));
+      await divisionsService.startDivision(db, 'current-kids', { seed: 1 });
+      const rows = await db.select({ id: players.id, divisionId: players.divisionId }).from(players);
+      const divisionOf = (id: string) => rows.find((r) => r.id === id)?.divisionId;
+      expect(divisionOf(kid!.id)).toBe('current-kids');
+      expect(divisionOf(other!.id)).toBe('current-kids');
+      expect(divisionOf(noAge!.id)).toBeNull();
+      expect(divisionOf(noSex!.id)).toBeNull();
     } finally {
       await cleanup();
     }

@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, nextPhaseSchema, divisionIdParamSchema, listDivisionsQuerySchema, divisionSuggestionQuerySchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, nextPhaseSchema, divisionIdParamSchema, listDivisionsQuerySchema } from './validation.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import type { Division } from './schema.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
@@ -200,36 +200,6 @@ export function createDivisionsRoutes(db: Db) {
       // PLT-001 item 2 (#758): the new division, the moved players and the stored reply commit together.
       const out = await answerInTransaction(c, db, 201, (tx) => service.splitDivision(tx, input, actorOf(c)), createdDivisionJson);
       return c.json(out.body, out.status);
-    }
-  )
-
-  // Admin get division suggestions (DIV-002)
-    .get(
-    '/suggestion',
-    validateRequest({ query: divisionSuggestionQuerySchema }),
-    async (c) => {
-      const query = validQuery(c, divisionSuggestionQuerySchema);
-      const tournamentId = tournamentOf(c, query.tournamentId || undefined);
-      const includeAssigned = query.includeAssigned === 'true';
-      const suggestion = await service.getDivisionSuggestion(db, tournamentId, { includeAssigned });
-      return c.json(suggestion);
-    }
-  )
-
-  // Admin accept or edit the suggested division split (DIV-002 AC2-3, PLT-001)
-    .post(
-    '/suggestion/accept',
-    idempotency,
-    validateRequest({ body: acceptSplitSchema }),
-    own((_c, b) => {
-      const items = Array.isArray(b.assignments) ? (b.assignments as Array<Record<string, unknown>>) : [];
-      return { playerIds: items.map((a) => str(a?.playerId)), divisionIds: items.map((a) => str(a?.divisionId)) };
-    }, acceptSplitSchema),
-    async (c) => {
-      const body = validBody(c, acceptSplitSchema);
-      const input = { ...body, tournamentId: tournamentOf(c, body.tournamentId) };
-      const result = await service.acceptDivisionSplit(db, input, actorOf(c));
-      return c.json(result);
     }
   )
 

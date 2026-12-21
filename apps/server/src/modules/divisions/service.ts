@@ -6,7 +6,7 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, latestPhase, lockRegistrations, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput, PlacePlayerInput, PinPlayerInput, PinGroupInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, PlacePlayerInput, PinPlayerInput, PinGroupInput } from './validation.js';
 import { players } from '../registration/schema.js';
 import * as rules from '@tournaments/rules';
 import { listDivisionGroupsWithMembers, type AdminGroupWithMembers } from './groups-read.js';
@@ -75,19 +75,6 @@ export interface DivisionsService {
   placePlayerInGroup(db: Db, divisionId: string, input: PlacePlayerInput, actorWho?: string): Promise<PlacedMembership>;
   setPlayerPin(db: Db, divisionId: string, input: PinPlayerInput, actorWho?: string): Promise<PlacedMembership>;
   setGroupPin(db: Db, divisionId: string, input: PinGroupInput, actorWho?: string): Promise<{ id: string; name: string; pinned: boolean }>;
-  getDivisionSuggestion(db: Db, tournamentId?: string, options?: { includeAssigned?: boolean }): Promise<{
-    assignments: Array<{ playerId: string; divisionId: string }>;
-    counts: Array<{ divisionId: string; count: number }>;
-    unplaced: string[];
-    flagged: string[];
-    fitsTwo: string[];
-  }>;
-  acceptDivisionSplit(db: Db, input: AcceptSplitInput, actorWho?: string): Promise<{
-    assignedCount: number;
-    manualCount: number;
-    skippedManual: string[];
-    assignments: Array<{ playerId: string; divisionId: string | null; manual: boolean }>;
-  }>;
 }
 
 function normalizeSexForRules(sex: string): 'male' | 'female' {
@@ -109,7 +96,6 @@ async function computeDivisionSuggestion(
   const divisionRows = (await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId))).filter(
     (d) => options.phase === undefined || d.phase === options.phase
   );
-  const divisionById = new Map(divisionRows.map((d) => [d.id, d]));
 
   // Only a draw closes a division to the split; players placed on purpose do not (DIV-006).
   const divisionsWithGroups = await drawnDivisionIds(db, divisionRows);
@@ -160,7 +146,6 @@ async function computeDivisionSuggestion(
   const result = { ...suggested, unplaced: [...suggested.unplaced, ...withoutProfile] };
 
   return {
-    divisionById,
     openDivisionIds,
     allPlayers,
     result,
@@ -304,7 +289,7 @@ async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number
  *      (merging two players); everything else takes it alone, and no function takes it after a
  *      division or queue lock;
  *   2. division group locks `division-groups:<id>`, several at once in sorted id order (the merge of
- *      two players takes every division of the tournament, like acceptDivisionSplit);
+ *      two players takes every division of the tournament, like a start);
  *   3. then `deal-table-queues:<tournamentId>` (taken by refillTableQueues and the merge, only after
  *      a division lock; the tables and tournament services take that queue lock alone, never a
  *      division lock after it);
@@ -332,12 +317,12 @@ async function lockDivisionGroups(tx: Db, divisionId: string): Promise<void> {
  * A division is "drawn" (DIV-006) when its stage is past pool, OR any membership has
  * preAssigned = false. That flag is the stored mark of a draw: only the draw (and the keep-and-fill
  * of a start) inserts a membership with preAssigned = false, and only placing a player sets it to
- * true. Pinning, unpinning a drawn player, swapping, moving, merging, splitting and accepting a split
+ * true. Pinning, unpinning a drawn player, swapping, moving, merging and splitting
  * never change it, so a drawn player who is pinned later still counts as drawn, and players placed
- * by hand alone never close the division to the suggested split. One helper for the suggestion,
+ * by hand alone never close the division to the reassignment by age. One helper for the reassignment,
  * placing and unpinning.
  */
-async function isDivisionDrawn(tx: Db, div: { id: string; stage: string }): Promise<boolean> {
+export async function isDivisionDrawn(tx: Db, div: { id: string; stage: string }): Promise<boolean> {
   if (div.stage !== 'pool') return true;
   const [row] = await tx
     .select({ id: groupMemberships.id })
@@ -1080,165 +1065,6 @@ export function createDivisionsService(): DivisionsService {
         }
 
         return { unlocked: false };
-      });
-    },
-
-    async getDivisionSuggestion(db, tournamentIdInput, options = {}) {
-      const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
-      // DIV-002 is retired (#1317); until its card goes, the suggestion stays within the latest phase (DIV-012 item 4).
-      const { result } = await computeDivisionSuggestion(db, tournamentId, { ...options, phase: await latestPhase(db, tournamentId) });
-
-      const assignments: Array<{ playerId: string; divisionId: string }> = [];
-      for (const [playerId, divisionId] of result.assignments.entries()) {
-        assignments.push({ playerId, divisionId });
-      }
-
-      const counts: Array<{ divisionId: string; count: number }> = [];
-      for (const [divisionId, count] of result.counts.entries()) {
-        counts.push({ divisionId, count });
-      }
-
-      return {
-        assignments,
-        counts,
-        unplaced: [...result.unplaced],
-        flagged: [...result.flagged],
-        // DIV-002 AC5: players who fit more than one division, flagged so the admin can change them.
-        fitsTwo: [...result.fitsTwo],
-      };
-    },
-
-    async acceptDivisionSplit(db, input, actorWho = 'admin@tournaments.sk') {
-      const tournamentId = input.tournamentId || (await currentTournamentId(db));
-
-      return await db.transaction(async (tx) => {
-        const txDb = tx as unknown as Db;
-        const tournamentDivisions = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, tournamentId));
-        await lockDivisions(txDb, tournamentDivisions.map((d) => d.id));
-        const {
-          divisionById,
-          openDivisionIds,
-          allPlayers,
-          result: suggestionResult,
-        } = await computeDivisionSuggestion(txDb, tournamentId, {
-          includeAssigned: input.includeAssigned,
-          phase: await latestPhase(txDb, tournamentId), // DIV-012 item 4 (#1317): within the latest phase only
-        });
-
-        const playerById = new Map(allPlayers.map((p) => [p.id, p]));
-
-        // Validate explicit assignments if provided
-        if (input.assignments !== undefined) {
-          const seenPlayerIds = new Set<string>();
-          for (const item of input.assignments) {
-            if (seenPlayerIds.has(item.playerId)) {
-              throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'assignments');
-            }
-            seenPlayerIds.add(item.playerId);
-
-            const player = playerById.get(item.playerId);
-            if (!player) {
-              throw new AppError(404, ERROR_CODES.NOT_FOUND, 'assignments');
-            }
-            if (player.status !== 'active') {
-              throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'assignments');
-            }
-            if (item.divisionId !== null && !divisionById.has(item.divisionId)) {
-              throw new AppError(404, ERROR_CODES.NOT_FOUND, 'assignments');
-            }
-          }
-        }
-
-        const targetItems =
-          input.assignments !== undefined
-            ? input.assignments
-            : Array.from(suggestionResult.assignments.entries()).map(([playerId, divisionId]) => ({
-                playerId,
-                divisionId: divisionId as string | null,
-                manual: false,
-              }));
-
-        const applied: Array<{ playerId: string; divisionId: string | null; manual: boolean }> = [];
-        const skippedManual: string[] = [];
-        const autoIdsByDiv = new Map<string | null, string[]>();
-        const manualIdsByDiv = new Map<string, string[]>();
-
-        for (const item of targetItems) {
-          const player = playerById.get(item.playerId)!;
-
-          // DIV-002 AC2, REG-006 AC3: a target that is not open (started, grouped or drawn) is refused whatever `manual`
-          // says. Nothing is written before the loop ends, so a refusal stores nothing (the transaction is rolled back).
-          if (item.divisionId !== null && !openDivisionIds.has(item.divisionId)) {
-            throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'assignments');
-          }
-
-          // DIV-002 AC3: A manual move is never overwritten by a later suggestion
-          if (player.divisionManual) {
-            skippedManual.push(item.playerId);
-            continue;
-          }
-
-          // Never overwrite players already placed in a started or grouped division
-          if (player.divisionId !== null && !openDivisionIds.has(player.divisionId)) {
-            continue;
-          }
-
-          const suggestedDivId = suggestionResult.assignments.get(item.playerId);
-          // An explicit `manual` is honoured (a second admin accepting the same rows sends false and stays automatic);
-          // the comparison with the suggestion is only the fallback for an item without the flag.
-          let isManual: boolean;
-          if (item.divisionId === null) {
-            isManual = false;
-          } else if (item.manual === true || item.manual === false) {
-            isManual = item.manual;
-          } else {
-            isManual = suggestedDivId !== item.divisionId;
-          }
-
-          if (isManual && item.divisionId !== null) {
-            const list = manualIdsByDiv.get(item.divisionId) ?? [];
-            list.push(item.playerId);
-            manualIdsByDiv.set(item.divisionId, list);
-          } else {
-            const list = autoIdsByDiv.get(item.divisionId) ?? [];
-            list.push(item.playerId);
-            autoIdsByDiv.set(item.divisionId, list);
-          }
-
-          applied.push({
-            playerId: item.playerId,
-            divisionId: item.divisionId,
-            manual: isManual,
-          });
-        }
-
-        for (const [divId, pIds] of autoIdsByDiv.entries()) {
-          await updatePlayersDivision(txDb, pIds, divId, { manual: false });
-        }
-        for (const [divId, pIds] of manualIdsByDiv.entries()) {
-          await updatePlayersDivision(txDb, pIds, divId, { manual: true });
-        }
-
-        const manualCount = applied.filter((a) => a.manual).length;
-
-        await auditService.record(txDb, {
-          who: actorWho,
-          what: 'division.accept_split',
-          after: {
-            tournamentId,
-            assignedCount: applied.length,
-            manualCount,
-            skippedManualCount: skippedManual.length,
-            assignments: applied,
-          },
-        });
-
-        return {
-          assignedCount: applied.length,
-          manualCount,
-          skippedManual,
-          assignments: applied,
-        };
       });
     },
 

@@ -12,8 +12,14 @@ import { auditEntries } from '../../audit/schema.js';
 import { matches } from '../../scoring/schema.js';
 import { divisions } from '../schema.js';
 import { groups, groupMemberships } from '../group-schema.js';
-import { createDivisionsService } from '../service.js';
+import { createDivisionsService, isDivisionDrawn } from '../service.js';
 import { createDivisionsRoutes } from '../routes.js';
+
+/** DIV-006 AC2: whether a draw closed the division (the rule `reassignByAge` and a start keep to). */
+async function drawn(db: Db, divisionId: string): Promise<boolean> {
+  const [div] = await db.select({ id: divisions.id, stage: divisions.stage }).from(divisions).where(eq(divisions.id, divisionId));
+  return isDivisionDrawn(db, div!);
+}
 
 const NAMES = ['Ján Novák', 'Peter Horváth', 'Martin Kováč', 'Jozef Varga', 'Michal Tóth', 'Tomáš Nagy', 'Lukáš Baláž', 'Marek Szabó', 'Andrej Molnár', 'Filip Lukáč', 'Adam Kollár', 'Samuel Hudák'];
 
@@ -54,7 +60,7 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
     try {
       await service.runDivisionDraw(db, 'div-a', { seed: 1 });
       for (const id of ids) await service.setPlayerPin(db, 'div-a', { playerId: id, pinned: true });
-      const closed = async () => ((await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts.find((c) => c.divisionId === 'div-a')?.count ?? 0) === 0;
+      const closed = () => drawn(db, 'div-a');
       expect(await closed()).toBe(true);
       const res = await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
       expect(res).toMatchObject({ pinned: false, preAssigned: false });
@@ -255,8 +261,7 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
     try {
       await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
       await service.placePlayerInGroup(db, 'div-a', { playerId: ids[1], groupNumber: 1 });
-      const open = async () => (await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts.find((c) => c.divisionId === 'div-a')?.count ?? 0;
-      expect(await open()).toBe(2);
+      expect(await drawn(db, 'div-a')).toBe(false);
       const res = await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
       expect(res.groupId).toBeNull();
       expect((await layout(db, 'div-a')).ms).toHaveLength(1);
@@ -271,8 +276,7 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
       await service.runDivisionDraw(db, 'div-a', { seed: 1 });
       for (const id of ids) await service.setPlayerPin(db, 'div-a', { playerId: id, pinned: true });
       await addPlayer(db, 10, 'div-a');
-      const counts = (await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts;
-      expect(counts.find((c) => c.divisionId === 'div-a')?.count ?? 0).toBe(0);
+      expect(await drawn(db, 'div-a')).toBe(true);
       expect((await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false })).groupId).not.toBeNull();
       expect((await layout(db, 'div-a')).ms).toHaveLength(10);
     } finally {

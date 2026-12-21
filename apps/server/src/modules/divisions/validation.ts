@@ -170,26 +170,8 @@ export const listDivisionsQuerySchema = z.object({
   tournamentId: queryText.optional(),
 });
 
-/** `GET /divisions/suggestion`: `tournamentId` as in the list; `includeAssigned` counts only as the text `true`. */
-export const divisionSuggestionQuerySchema = z.object({
-  tournamentId: queryText.optional(),
-  includeAssigned: z.string().optional(),
-});
-
 /** The division id in the path of a division read (DIV-007 groups board). */
 export const divisionIdParamSchema = z.object({ id: z.string().min(1) });
-
-export const acceptSplitAssignmentSchema = z.object({
-  playerId: z.string().uuid(),
-  divisionId: z.string().min(1).nullable(),
-  manual: z.boolean().optional(),
-});
-
-export const acceptSplitSchema = z.object({
-  tournamentId: z.string().min(1).optional(),
-  assignments: z.array(acceptSplitAssignmentSchema).optional(),
-  includeAssigned: z.boolean().optional().default(false),
-});
 
 type DivisionStageValue = 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
 // The stage is not part of the HTTP schemas (it moves only through the stage and lock endpoints);
@@ -202,8 +184,6 @@ export type MovePlayersInput = z.infer<typeof movePlayersSchema>;
 export type SwapPlayersInput = z.infer<typeof swapPlayersSchema>;
 export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
 export type LockGroupsInput = z.infer<typeof lockGroupsSchema>;
-export type AcceptSplitAssignmentInput = z.infer<typeof acceptSplitAssignmentSchema>;
-export type AcceptSplitInput = z.infer<typeof acceptSplitSchema>;
 
 /** DIV-012 item 3 (#1317): "Vytvoriť ďalšiu fázu" takes no input beyond the tournament (the old fixed mount's query). */
 export const nextPhaseSchema = z.object({

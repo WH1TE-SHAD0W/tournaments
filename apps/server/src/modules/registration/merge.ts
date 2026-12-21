@@ -93,7 +93,7 @@ export async function lockEveryDivision(tx: DbTransaction, tournamentId?: string
  * rolled back and a retry works.
  *
  * Why every division and not only the two players' own: (a) two players in the pool have no
- * division lock at all, yet movePlayersDivision and acceptDivisionSplit update player rows in their
+ * division lock at all, yet movePlayersDivision and a start update player rows in their
  * own order while holding division locks; the merge locks rows in id order, so the two could wait
  * on each other. Holding all division locks makes the merge and every such writer exclusive, so
  * no row-order cycle can form. (b) lockDivisionGroupsAndGenerateFixtures inserts matches under its

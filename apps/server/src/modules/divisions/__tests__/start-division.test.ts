@@ -303,20 +303,29 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
       };
       expect(lateWomanBody.player.divisionId).toBeNull();
 
-      // REG-006 AC3: Suggestion never places late registrants into started division (men) or grouped division (kids),
-      // while still suggesting placement for unstarted open division (women)
-      const suggestionRes = await adminApp.request('/api/divisions/suggestion');
-      expect(suggestionRes.status).toBe(200);
-      const suggestion = (await suggestionRes.json()) as {
-        assignments: Array<{ playerId: string; divisionId: string }>;
-        unplaced: string[];
-      };
-
-      expect(suggestion.assignments).toEqual([
-        { playerId: lateWomanBody.player.id, divisionId: womenDivId },
-      ]);
-      expect(suggestion.unplaced).toContain(lateManBody.player.id);
-      expect(suggestion.unplaced).toContain(lateKidBody.player.id);
+      // REG-006 AC3: starting the open women's division (DIV-004 item 3) takes the late woman, and never places the late
+      // registrants who fit only the started division (men) or the grouped one (kids).
+      for (let i = 1; i <= 2; i++) {
+        await db.insert(players).values({ tournamentId: 'current',
+          id: randomUUID(),
+          name: `Eva Hudáková ${i}`,
+          age: 30,
+          sex: 'F',
+          status: 'active',
+          source: 'admin',
+          divisionId: null,
+          personalTokenHash: `tok-w-${i}`,
+        });
+      }
+      const startWomenRes = await adminApp.request(`/api/divisions/${womenDivId}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-start-women' },
+        body: JSON.stringify({ seed: 33 }),
+      });
+      expect(startWomenRes.status).toBe(200);
+      const divisionOf = async (id: string) => (await db.select().from(players).where(eq(players.id, id)))[0]!.divisionId;
+      expect(await divisionOf(lateWomanBody.player.id)).toBe(womenDivId);
+      expect(await divisionOf(lateKidBody.player.id)).toBeNull();
 
       // Verify lateMan is still in the pool in DB
       const [lateManDb] = await db
