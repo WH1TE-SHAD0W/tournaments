@@ -305,7 +305,9 @@ The conventions every module follows, and what it takes to run the app reliably 
      sends connections to the node whose Patroni `GET /primary` answers 200.
   3. When the leader's VM, Postgres or Patroni stops, another node becomes leader with no person acting, and writes
      work again within **20 seconds** (measured in the failover drill under load, run on the production cluster
-     before any real data goes in).
+     before any real data goes in). The 20 seconds are the target for every case, but they are reliably met only when
+     Postgres alone stops: when the leader's VM or Patroni stops, the leader's lock (Patroni `ttl`, at least 20 s) has
+     to expire first, so takeover can take longer.
   4. While at least one synchronous standby is streaming, a tap whose answer the phone received is never lost by a
      failover: Patroni runs in synchronous mode, so the leader confirms a commit only after a standby has it on disk.
   5. All cluster traffic (replication, etcd, Patroni's API) runs over Tailscale only. No port is published on a VM and
@@ -316,7 +318,7 @@ The conventions every module follows, and what it takes to run the app reliably 
      already seen (LIV-005 item 1).
   8. The whole cluster is created from empty VMs by one Ansible run (`compose/ansible/cluster.yml`) from an inventory
      and one `prod.env`, both outside the repository. A second run changes nothing.
-- **Default:** Patroni `ttl` 10, `loop_wait` 2, `retry_timeout` 4; `synchronous_mode` on, `synchronous_mode_strict`
+- **Default:** Patroni `ttl` 20 (Patroni's minimum), `loop_wait` 2, `retry_timeout` 4; `synchronous_mode` on, `synchronous_mode_strict`
   off (with no standby left, writes continue asynchronously rather than stop); `maximum_lag_on_failover` 1 MB;
   `use_pg_rewind` on, data checksums on at creation. etcd heartbeat 250 ms, election timeout 2500 ms. HAProxy checks
   every 1 s, a node is down after 2 failures, and existing connections to a node that goes down are closed.
@@ -327,8 +329,10 @@ The conventions every module follows, and what it takes to run the app reliably 
   seen events and gaps) rather than LIV-003 (per-match tap order), settled by default, 2026-12-21. 2026-12-21: owner's
   answers on #1349: placing each VM on its own physical host is not yet confirmed, so item 1 states it as a
   precondition the owner confirms; production starts empty; staging stays one VM, so item 3's drill runs on the
-  production cluster before real data. 2026-12-21: the Compose stack, Patroni and HAProxy configuration and `prod.env` delivered by #1354
-  (configuration only; the 20-second failover is shown by the drill).
+  production cluster before real data. 2026-12-21: Patroni rejects a `ttl` below 20, so the Default is `ttl` 20; the owner keeps
+  item 3's 20-second target and accepts that it is reliably met only when Postgres alone stops (#1349). 2026-12-21: the
+  Compose stack, Patroni and HAProxy configuration and `prod.env` delivered by #1354 (configuration only; the 20-second
+  failover is shown by the drill).
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** proposed
