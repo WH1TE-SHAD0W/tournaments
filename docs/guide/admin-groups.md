@@ -55,6 +55,15 @@ while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
 - If a save fails, the changes that were not saved stay in the preview, and the choices you made in the move and swap
   forms stay on the screen. Press **Uložiť zmeny** again to send them.
 
+## Club players warning (Hráči klubu sú viac ako štvrtina skupiny)
+- After the draw and until the groups are locked, the board warns when a group's club players (marked on the players
+  list, ADM-018) are more than a quarter of the group: a group of 4 or 5 from 2 club players, a group of 8 from 3. This
+  is the same check as in the start confirmation, now on the real groups (ADM-019 item 3).
+- The warning sits above the group cards, one line per group, for example **Skupina A: 2 hráči klubu**.
+- It follows the preview: a move or swap that brings the group under the threshold clears its line before you save.
+- It is a warning only. **Začať zápasy v skupinách** still works, and once the groups are locked the warning is gone.
+- It is shown to the admin only, never on the public pages or the TV.
+
 ## Locked groups
 A locked group is shown with **ZAMKNUTÁ** and its players cannot be swapped or moved on this board. A player who has
 not played yet can be moved out of a locked group: in the **Presun hráča zo zamknutej skupiny** panel pick the player,

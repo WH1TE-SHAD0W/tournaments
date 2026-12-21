@@ -71,8 +71,8 @@ describe('DIV-007 AC1: the groups board reads every group with its members', () 
         locked: false,
         pinned: false,
         members: [
-          { playerId: ids[0], name: 'Peter Novák', position: 1, pinned: true, preAssigned: true },
-          { playerId: ids[1], name: 'Jozef Horváth', position: 2, pinned: false, preAssigned: false },
+          { playerId: ids[0], name: 'Peter Novák', position: 1, pinned: true, preAssigned: true, clubPlayer: false },
+          { playerId: ids[1], name: 'Jozef Horváth', position: 2, pinned: false, preAssigned: false, clubPlayer: false },
         ],
       });
       expect(result[1]).toEqual({
@@ -80,9 +80,29 @@ describe('DIV-007 AC1: the groups board reads every group with its members', () 
         name: 'Skupina 2',
         locked: true,
         pinned: true,
-        members: [{ playerId: ids[2], name: 'Mária Kováčová', position: 1, pinned: true, preAssigned: true }],
+        members: [{ playerId: ids[2], name: 'Mária Kováčová', position: 1, pinned: true, preAssigned: true, clubPlayer: false }],
       });
       expect(result[2].members).toEqual([]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('ADM-019 AC3: the admin groups read carries each member\'s club-player mark for the board\'s warning', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { ids } = await seed(db);
+      await db.update(players).set({ clubPlayer: true }).where(eq(players.id, ids[1]));
+      const app = createApp({ db });
+      const cookie = await signIn(db, 'admin-groups-club@example.test');
+      const res = await app.request('/api/admin/divisions/div-a/groups', { headers: { Cookie: cookie } });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Array<{ id: string; members: Array<Record<string, unknown>> }>;
+      const first = body.find((g) => g.id === 'g-1');
+      expect(first?.members.map((m) => [m.playerId, m.clubPlayer])).toEqual([
+        [ids[0], false],
+        [ids[1], true],
+      ]);
     } finally {
       await cleanup();
     }
@@ -127,7 +147,8 @@ describe('DIV-007 AC1: the groups board reads every group with its members', () 
       const body = (await res.json()) as Array<Record<string, unknown>>;
       expect(Object.keys(body[0]).sort()).toEqual(['id', 'locked', 'members', 'name', 'pinned']);
       const member = (body[0].members as Array<Record<string, unknown>>)[0];
-      expect(Object.keys(member).sort()).toEqual(['name', 'pinned', 'playerId', 'position', 'preAssigned']);
+      // ADM-019 item 3 (#1342): the admin board read also carries the club-player mark; still no personal fields.
+      expect(Object.keys(member).sort()).toEqual(['clubPlayer', 'name', 'pinned', 'playerId', 'position', 'preAssigned']);
       expect(JSON.stringify(body)).not.toMatch(/male|personalTokenHash|phone|email|age/);
     } finally {
       await cleanup();

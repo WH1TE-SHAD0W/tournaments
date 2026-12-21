@@ -15,6 +15,7 @@ import { fetchGroups, fetchSchedule, movePlayer, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
 import {
   applyStaged,
+  boardClubWarnings,
   boardSignature,
   canMove,
   canSwap,
@@ -222,6 +223,8 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
   const moveReady = canMove(preview, movePick.playerId, movePick.targetGroupId);
   const swapReady = canSwap(preview, swapPick.first, swapPick.second);
   const allLocked = groups.length > 0 && unlockedGroups.length === 0;
+  // ADM-019 item 3: after the draw and until the lock, groups of the preview with too many club players (admin only).
+  const clubWarnings = boardClubWarnings(preview);
   const canMovePlayerTo = (playerId: string, groupId: string) => canMove(preview, playerId, groupId);
   const canSwapPlayers = (playerId: string, otherPlayerId: string) => canSwap(preview, playerId, otherPlayerId);
 
@@ -409,6 +412,18 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
               {t('schedule.open')}
             </button>
           </div>
+
+          {clubWarnings.length > 0 && (
+            <div className="groups-notice groups-notice-warn groups-club-warning" role="status" data-testid="groups-club-warning">
+              <strong>{t('clubWarning.title')}</strong>
+              <ul>
+                {clubWarnings.map((w) => (
+                  <li key={w.groupId}>{t('clubWarning.group', { name: w.name, count: w.clubCount })}</li>
+                ))}
+              </ul>
+              <span>{t('clubWarning.detail')}</span>
+            </div>
+          )}
 
           <div className="admin-groups-grid">
             {preview.map((group) => (

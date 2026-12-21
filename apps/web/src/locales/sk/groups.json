@@ -76,6 +76,14 @@
     "count": "{{count}} zápasov, každý s každým.",
     "resting": "Odpočíva: {{names}}"
   },
+  "clubWarning": {
+    "title": "Hráči klubu sú viac ako štvrtina skupiny",
+    "group_one": "{{name}}: {{count}} hráč klubu",
+    "group_few": "{{name}}: {{count}} hráči klubu",
+    "group_many": "{{name}}: {{count}} hráča klubu",
+    "group_other": "{{name}}: {{count}} hráčov klubu",
+    "detail": "Je to len upozornenie. Skupiny môžete upraviť presunom alebo výmenou, alebo ich zamknúť aj tak."
+  },
   "preview": {
     "eyebrow": "NEULOŽENÉ ZMENY",
     "title": "Náhľad zmien",
