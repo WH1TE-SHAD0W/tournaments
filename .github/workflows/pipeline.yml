@@ -2,7 +2,7 @@
 # Called by pr.yml (pull requests) and main.yml (a push to main or a manual run). Stages run in
 # order, the jobs inside a stage at the same time:
 #   1. checks, factory, pr-body (pull requests only)
-#   2. tests, playwright-webkit, image smoke (after stage 1)
+#   2. tests, playwright-webkit, image smoke (app and Patroni images; after stage 1)
 #   3. ci, the gate (after everything)
 # Nothing here pushes an image, deploys or runs on a self-hosted runner: those jobs live only in
 # main.yml, so pull request code can never reach them. GitHub reports these jobs with the calling
@@ -257,7 +257,7 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-  # Builds the image from the Dockerfile and starts it the way compose/compose.yml does:
+  # Builds the app image from the Dockerfile and starts it the way compose/compose.yml does:
   # migrate, then app, then GET /health must answer 200 and every migration must be applied.
   # Nothing is pushed. Secrets are generated here, two different ones, and never printed.
   image-smoke:
@@ -269,7 +269,7 @@ jobs:
       needs.factory.result == 'success' &&
       (needs.pr-body.result == 'success' || needs.pr-body.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -327,15 +327,85 @@ jobs:
           echo "migrations applied: $applied, journal entries: $expected"
           [ "$applied" = "$expected" ] || exit 1
 
-      - name: Print app and migrate logs on failure
+      # PLT-015 (#1351): the production Patroni image. Built here on every run (nothing is pushed;
+      # main.yml pushes it), then started the way the cluster starts it: Patroni reads a mounted
+      # /etc/patroni/patroni.yml, with one etcd member, and must become leader. Passwords are
+      # generated per run and never printed. ttl is 20 because Patroni refuses less (its minimum).
+      - name: Build Patroni image (no push)
+        run: docker build -t tournaments-patroni:ci compose/cluster/patroni
+
+      - name: Start Patroni from a mounted patroni.yml, wait for leader
+        run: |
+          set -eu
+          docker network create patroni-ci
+          docker run -d --name etcd1 --network patroni-ci quay.io/coreos/etcd:v3.5.21 \
+            etcd --name etcd1 --data-dir /tmp/etcd \
+            --listen-client-urls http://0.0.0.0:2379 --advertise-client-urls http://etcd1:2379
+          for _ in $(seq 1 30); do
+            docker exec etcd1 etcdctl endpoint health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          umask 077
+          conf="$RUNNER_TEMP/patroni.yml"
+          cat > "$conf" <<YAML
+          scope: tournaments-ci
+          name: pg1
+          restapi: { listen: 0.0.0.0:8008, connect_address: pg1:8008 }
+          etcd3: { hosts: [etcd1:2379] }
+          bootstrap:
+            dcs:
+              ttl: 20
+              loop_wait: 2
+              retry_timeout: 4
+              synchronous_mode: true
+              synchronous_mode_strict: false
+              postgresql:
+                use_pg_rewind: true
+                parameters: { wal_level: replica, hot_standby: "on", wal_log_hints: "on" }
+            initdb: [ { encoding: UTF8 }, data-checksums, { locale: C.UTF-8 } ]
+          postgresql:
+            listen: 0.0.0.0:5432
+            connect_address: pg1:5432
+            data_dir: /var/lib/postgresql/data/pgdata
+            pg_hba:
+              - local all all peer
+              - host replication replicator 0.0.0.0/0 scram-sha-256
+              - host all all 0.0.0.0/0 scram-sha-256
+            authentication:
+              superuser: { username: postgres, password: "$(openssl rand -hex 24)" }
+              replication: { username: replicator, password: "$(openssl rand -hex 24)" }
+              rewind: { username: rewind, password: "$(openssl rand -hex 24)" }
+          YAML
+          chmod 644 "$conf"
+          docker run --rm --network patroni-ci -v "$conf:/etc/patroni/patroni.yml:ro" tournaments-patroni:ci \
+            patroni --validate-config /etc/patroni/patroni.yml
+          docker run -d --name pg1 --network patroni-ci -p 127.0.0.1:8008:8008 \
+            -v "$conf:/etc/patroni/patroni.yml:ro" tournaments-patroni:ci
+          code=000
+          for _ in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8008/primary || true)
+            [ "$code" = 200 ] && break
+            sleep 2
+          done
+          echo "GET /primary -> $code"
+          [ "$code" = 200 ] || exit 1
+          checksums=$(docker exec pg1 psql -tAc 'SHOW data_checksums')
+          echo "data_checksums: $checksums"
+          [ "$checksums" = on ] || exit 1
+
+      - name: Print app, Patroni and etcd logs on failure
         if: failure()
         run: |
           docker logs app || true
+          docker logs pg1 || true
+          docker logs etcd1 || true
           docker ps -a || true
 
-      - name: Remove app container
+      - name: Remove app and Patroni containers
         if: always()
-        run: docker rm -f app || true
+        run: |
+          docker rm -f app pg1 etcd1 || true
+          docker network rm patroni-ci || true
 
   # The gate: green only when every job above passed. `always()` is needed, or a failed job
   # would leave this one skipped, not failed. pr-body runs on pull requests only, so `skipped`
