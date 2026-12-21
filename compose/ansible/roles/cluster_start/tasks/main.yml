@@ -20,52 +20,7 @@
     cluster_start_running: "{{ cluster_start_ps.stdout_lines }}"
     cluster_start_serving: "{{ ansible_play_hosts | map('extract', hostvars, 'node_name') | list }}"
 
-# ---------------------------------------------------------------- 1. Tailscale
-
-- name: Start Tailscale
-  ansible.builtin.command:
-    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'tailscale'] }}"
-  become: true
-  become_user: "{{ deploy_user }}"
-  changed_when: true
-  when: "'tailscale' not in cluster_start_running"
-
-- name: Wait for Tailscale to be healthy
-  ansible.builtin.command:
-    argv: "{{ cluster_inspect_health + ['tournaments_cluster_tailscale'] }}"
-  register: cluster_start_ts
-  until: cluster_start_ts.stdout | default('') | trim == 'healthy'
-  retries: 60
-  delay: 2
-  changed_when: false
-
-# The output names tailnet addresses: it is kept, not shown.
-- name: Ping every other serving node over Tailscale
-  ansible.builtin.command:
-    argv: [docker, exec, tournaments_cluster_tailscale, tailscale, ping, -c, "10", --timeout, 2s, "{{ item }}"]
-  loop: "{{ cluster_start_serving | difference([node_name]) }}"
-  register: cluster_start_ping
-  failed_when: false
-  changed_when: false
-  no_log: true
-
-- name: Stop when a node cannot reach another over Tailscale
-  ansible.builtin.fail:
-    msg: >-
-      {{ node_name }} cannot reach {{ cluster_start_ping.results | rejectattr('stdout', 'search', 'pong')
-      | map(attribute='item') | join(', ') }} over Tailscale. Check the ACL (tag:tournaments-prod, ports 5432, 2379,
-      2380, 8008) and that every node is in the tailnet. Nothing else was started.
-  when: cluster_start_ping.results | rejectattr('stdout', 'search', 'pong') | list | length > 0
-
-# tailscale ping exits non-zero when the answers come only through a relay (DERP).
-- name: Warn about pairs that reach each other only through a relay
-  ansible.builtin.debug:
-    msg: >-
-      WARNING: {{ node_name }} reaches {{ cluster_start_ping.results | rejectattr('rc', 'equalto', 0)
-      | map(attribute='item') | join(', ') }} only through a Tailscale relay, not directly. It works, but it is slower.
-  when: cluster_start_ping.results | rejectattr('rc', 'equalto', 0) | list | length > 0
-
-# ---------------------------------------------------------------- 2. etcd
+# ---------------------------------------------------------------- 1. etcd
 
 - name: Start etcd
   ansible.builtin.command:

@@ -8,7 +8,7 @@ supersede it with a new record.
 | [0001](0001-track-work-in-github-issues-owner-merges.md) | Work is tracked in GitHub Issues; one issue, one branch, one PR; only the owner merges | Accepted |
 | [0002](0002-living-module-specs-are-the-record-of-behaviour.md) | Living module specs with numbered requirements are the record of behaviour | Accepted |
 | [0003](0003-the-factory-learns-from-every-pr.md) | The factory learns from every pull request | Accepted |
-| [0004](0004-self-host-on-dkit-behind-cloudflare-tunnel.md) | Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later | Accepted |
+| [0004](0004-self-host-on-dkit-behind-cloudflare-tunnel.md) | Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later | Accepted, partly superseded by 0017 |
 | [0005](0005-pnpm-typescript-monorepo-react-hono-rules.md) | One pnpm TypeScript monorepo: React SPA, Hono on Node, pure rules package | Accepted |
 | [0006](0006-postgres-is-the-source-of-truth-for-live-play.md) | Postgres is the single source of truth for live play; NOTIFY in the write's transaction | Accepted |
 | [0007](0007-admins-use-better-auth-referees-share-a-pin.md) | Admins sign in with Better Auth; referees share one PIN and have no records | Accepted, partly superseded by 0016 |
@@ -21,3 +21,4 @@ supersede it with a new record.
 | [0014](0014-roadmap-refresh-writes-status-to-main.md) | The roadmap refresh workflow writes only its generated status markers directly to `main` | Accepted |
 | [0015](0015-missing-screens-are-built-from-the-prototype.md) | Screens the v0 design lacks are built from the prototype's existing parts | Accepted |
 | [0016](0016-organisers-sign-up-and-platform-admins-approve-them.md) | Organisers sign up and platform admins approve them; each tournament has its own referee PIN | Accepted |
+| [0017](0017-production-runs-as-a-three-node-patroni-cluster.md) | Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback | Accepted |

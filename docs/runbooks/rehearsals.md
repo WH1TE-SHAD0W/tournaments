@@ -1,8 +1,9 @@
 # Runbook: the load test and the rehearsals
 
 For the owner. Serves #407 (load test on staging), #433 (dress rehearsal on staging), #275 (venue
-rehearsal on 28 December) and #681. Requirements: LIV-010 (`docs/specs/live.md`), PLT-010 item 1 and
-PLT-011 items 2 and 3 (`docs/specs/platform.md`). Nothing is marked delivered by this page.
+rehearsal on 28 December), #681 and #1358 (the failover drill on the production cluster, section 7). Requirements:
+LIV-010 (`docs/specs/live.md`), PLT-010 item 1, PLT-011 items 2 and 3, and PLT-015 item 3 with PLT-016 item 1
+(`docs/specs/platform.md`). Nothing is marked delivered by this page.
 
 Read first: [deploy-and-rollback.md](deploy-and-rollback.md) (staging must be deployed and healthy) and
 [server-setup.md](server-setup.md) (placeholders, the `dc` helper). The load test's own instructions,
@@ -21,6 +22,7 @@ them is marked *not tried yet*.
 
 ```
 Before 24 Dec   1. Keep the scripts away from production (read once)
+22–24 Dec       7. Failover drill on the production cluster, before any real data -> go or no-go
 24–25 Dec       2.3 then 2.1: an empty staging database and the load seed
                 3. Load test on staging (#407)            -> commit the result
                 6. Clear staging
@@ -39,6 +41,8 @@ The placeholders of [server-setup.md](server-setup.md#placeholders) apply. This 
 | Placeholder | Meaning |
 |---|---|
 | `<staging-pin>` | The referee PIN of staging, 6 to 8 digits. **Never the production PIN.** |
+| `<drill-pin>` | The referee PIN set on production for the failover drill only (section 7), 6 to 8 digits. Replaced by the real PIN in 7.8. |
+| `<production-host>` | Production's public host. Typed here only in section 7, never in any other run. |
 | `<date>` | The day of the run, `yyyy-mm-dd`. |
 | `<postgres-container-ip>` | The staging Postgres container's address inside the VM (step 2.1). |
 | `<postgres-password>` | `POSTGRES_PASSWORD` of the staging `.env`, from your password manager. |
@@ -452,8 +456,174 @@ After the load test, after the dress rehearsal, and after the venue rehearsal. *
 - [ ] `/health` answers `200`.
 - [ ] Nothing of the rehearsal is left on your machine but the committed result.
 
-Production is never cleared this way. Deleting a real player's data is only PRV-003 and PRV-004
+Production is never cleared this way; the one exception is the failover drill's own data, before anything
+real goes in (7.8). Deleting a real player's data is only PRV-003 and PRV-004
 ([admin-delete-player.md](../guide/admin-delete-player.md)).
+
+---
+
+## 7. Failover drill on the production cluster (PLT-015 item 3, #1358)
+
+*Not tried yet.* It runs **on the production cluster, before any real data goes in** (owner's decision of 21 December
+on #1349: staging stays one VM, production starts empty). It decides whether the cluster is production on 29 December
+(7.8). The cluster itself, its commands and its helpers (`ap`, `dcc`, `pctl`): [cluster.md](cluster.md).
+
+**This is the one time a load test runs against production**, and only while it holds no real data. The habits of 1.3
+apply to every other run. Here, and only here:
+
+- the address is `https://<production-host>`, typed each time, with `ALLOW_SEED=1` on the command line;
+- the referee PIN is a drill PIN, `<drill-pin>`, set on production's **Nastavenie** for the drill and replaced in 7.8;
+- the tournament is made in the console (way B, [2.2](#22-way-b-set-it-up-in-the-admin-console)) at
+  `https://<production-host>/admin/sign-in`: the load seed needs the database, and the cluster's database has no way
+  in from your machine (PLT-015 item 5);
+- the data is the 64 synthetic players of 2.2, and 7.8 sets it aside before anything real goes in.
+
+### 7.1 Before you start
+- [ ] `cluster-status.yml` says `cluster ready: leader ..., sync ..., async ..., 3/3 serving`, with no `WARNING`.
+- [ ] Nobody has registered or been added for real: the registration window is closed and **Hráči** is empty.
+- [ ] Write down, outside the repository, which physical host each VM runs on (cluster.md, 2.1) and whether the
+      placement is confirmed (PLT-015 item 1).
+- [ ] Way B (2.2) done on production with `<drill-pin>`: **Živá réžia** shows matches **NASLEDUJE** on the tables.
+- [ ] Three terminals on your machine, outside the venue network, with the shell checked (1.3) and `REFEREE_PIN` set
+      to `<drill-pin>` ([Your machine](#your-machine)).
+
+  Terminal A, the load, for the whole drill (one hour of taps; stop it with Ctrl+C before step 6):
+
+  ```bash
+  ALLOW_SEED=1 LOAD_BASE_URL=https://<production-host> pnpm load run --duration 3600 --label drill-<date>
+  ```
+
+  Terminal B, the health clock, one line per second, kept in a file outside the repository:
+
+  ```bash
+  while :; do printf '%s %s\n' "$(date -u +%T)" "$(curl -s -o /dev/null -m 2 -w '%{http_code}' https://<production-host>/health)"; sleep 1; done | tee ~/drill-health-<date>.log
+  ```
+
+  `/health` answers `200` only while the app reaches the leader through HAProxy, so its first `200` after a failure is
+  the time writes work again. Terminal C: Ansible (`compose/ansible`) and SSH to the VMs.
+- [ ] One person with a phone signs in as referee with `<drill-pin>` and scores one match by hand during step 1,
+      counting every point the screen showed as accepted.
+
+**Each step starts from a whole cluster** (`3/3 serving`): run them in the order 1, 4, 2, 3, 5, 6 (step 4 is the return
+of step 1's leader). Write down for each step the UTC time it started (`date -u +%T`) and what you saw.
+
+### 7.2 Step 1: kill the leader's VM
+1. `pctl list` on any node: note the **Leader**.
+2. In XOA, **force shutdown** that VM (not a clean shutdown). Note the time.
+3. Watch terminal B and, on a surviving node, `pctl list` every few seconds.
+
+**Pass:**
+- [ ] Writes work again within **20 seconds** of the kill: terminal B is back to `200` (PLT-015 item 3). When the VM
+      stops, the leader's lock (`ttl` 20 s) must expire first, so a few seconds more is the limit the owner accepted:
+      write down the time.
+- [ ] `pctl list` shows the former sync standby as **Leader**.
+- [ ] The phone's match: every point its screen showed as accepted is in the final score of that match (console and
+      the public table), and none is counted twice (PLT-015 item 4, PLT-017 item 2).
+- [ ] Open screens (a phone on the public table, the TV page) reloaded and show the right score (PLT-015 item 7).
+
+Then **step 4** at once.
+
+### 7.3 Step 4: the old leader comes back
+1. In XOA, start the VM again.
+2. Wait two minutes, then `cluster-status.yml`.
+
+**Pass:**
+- [ ] `cluster ready: ... 3/3 serving`, with the **new** leader kept: the old leader streams as a standby
+      (`pctl list`) and never led on its own (PLT-015 item 6).
+- [ ] If it does not come back by itself,
+      `ap -i <inventory> cluster-rejoin.yml -e node=<node> -e env_file=<prod.env> --ask-become-pass` (cluster.md, 6.2)
+      brings it back: a pass with a note. Needing `-e reinit=true` is a fail to file.
+
+### 7.4 Step 2: kill the sync standby
+1. `pctl list`: note the **Sync Standby**. In XOA, force shutdown that VM. Note the time.
+
+**Pass:**
+- [ ] Terminal B shows at most a short pause (a few lines not `200`), then `200`.
+- [ ] `pctl list` shows the third node as **Sync Standby** within a few seconds.
+- [ ] The load run keeps going (it does not stop with `load failed`).
+
+Start the VM again and wait for `3/3 serving`.
+
+### 7.5 Step 3: stop one app
+1. On a node that is not the leader: `sudo docker stop tournaments_cluster_app`. Note the time.
+2. `sudo journalctl -u tournaments-watchdog -n 5 --no-pager` on that node.
+
+**Pass:**
+- [ ] A watchdog line `app ...: tunnel off` (`stopped`, or `unhealthy` while the app shuts down) comes within
+      **6 seconds** of the stop (PLT-016 item 1).
+- [ ] Terminal B shows no `502` after those 6 seconds.
+
+Then `sudo docker start tournaments_cluster_app`: the watchdog prints `app healthy: tunnel on`, and the summary is
+back to `3/3 serving`.
+
+### 7.6 Step 5: cut one node's Tailscale
+1. On a node that is not the leader: `sudo docker exec tournaments_cluster_tailscale tailscale down`. Note the time.
+2. Wait one minute; watch terminal B and `pctl list` on another node.
+
+**Pass:**
+- [ ] Nothing changes for users: terminal B stays `200` (one or two other lines while the cut node's watchdog takes it
+      out of the tunnel are a note, not a fail).
+- [ ] The leader stays the leader; the cut node shows as not streaming, or drops out of `pctl list`.
+
+Then `sudo docker exec tournaments_cluster_tailscale tailscale up`. If it refuses because the other settings are not
+named, it prints the full `tailscale up ...` command to use: run exactly that. Wait for `3/3 serving`
+(`cluster-status.yml`); if the node stays out, run
+`ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass` (cluster.md, section 8).
+
+### 7.7 Step 6: restore the newest bucket dump into an empty database
+Stop the load run (Ctrl+C in terminal A) and wait 6 minutes, so the newest dump holds the drill's taps.
+
+1. Pick and decrypt the newest dump on your machine: [cluster.md, 7.1 and 7.2](cluster.md#71-pick-the-dump).
+2. Copy it to the leader's VM as in [cluster.md 7.4, step 1](cluster.md#74-into-the-running-cluster).
+3. On the leader, in a shell as the deploy user (`sudo -iu deploy`), restore it into a separate, empty database next
+   to the live one; the site keeps running:
+
+   ```bash
+   cd /srv/tournaments
+   docker exec -u postgres tournaments_cluster_patroni psql -d postgres -c "CREATE DATABASE tournaments_check_<yyyymmdd> OWNER tournaments"
+   docker exec -u postgres tournaments_cluster_patroni psql -d tournaments_check_<yyyymmdd> -c "CREATE EXTENSION IF NOT EXISTS unaccent"
+   docker exec -i -u postgres tournaments_cluster_patroni pg_restore --list < restore.dump | grep -v ' COMMENT - EXTENSION ' > restore.list
+   docker exec -i -u postgres tournaments_cluster_patroni sh -c 'cat > /tmp/restore.list' < restore.list
+   time docker exec -i -u postgres tournaments_cluster_patroni pg_restore --exit-on-error --single-transaction --no-owner --role=tournaments -L /tmp/restore.list -d tournaments_check_<yyyymmdd> < restore.dump > /dev/null 2>&1; echo "exit code $?"
+   docker exec -u postgres tournaments_cluster_patroni psql -d tournaments_check_<yyyymmdd> -Atc "select count(*) from players; select count(*) from matches; select count(*) from drizzle.__drizzle_migrations"
+   docker exec tournaments_cluster_patroni rm -f /tmp/restore.list
+   rm -f restore.dump restore.list
+   ```
+
+   The `grep` leaves out the extension's comment, which the app's role may not restore (cluster.md, 7.3, known
+   problem). The check database holds the drill's synthetic data only; it stays, like the database 7.8 sets aside.
+
+**Pass:**
+- [ ] `exit code 0`, and the counts are `64` players, the number of matches the console shows, and the migrations of
+      the deployed SHA (PLT-007 item 2).
+- [ ] Write down the `real` time and the dump's age (its UTC time against the time you stopped the load).
+
+### 7.8 Go or no-go, then make production empty
+**Go** when steps 1 to 6 all passed (with the notes each step allows). The cluster is production for 29 December; the
+freeze SHA goes on it with `cluster-deploy.yml` (cluster.md, 5.2). If the VM placement is still not confirmed (7.1),
+keep the single-node fallback VM prepared through the event (cluster.md, section 10).
+
+**No-go** when any step failed. Production runs the single node, `compose/production.yml`
+([cluster.md, section 10](cluster.md#10-the-single-node-fallback-composeproductionyml)), with the 5-minute encrypted
+bucket backup ([backup-and-monitoring.md](backup-and-monitoring.md)). File each failure as an issue with the step, the
+times and the message lines (no host, no PIN, no tailnet address).
+
+**Either way, before anything real goes in, set the drill's data aside** (synthetic data only; nothing is deleted):
+
+1. On each node: `sudo systemctl stop tournaments-watchdog.service tournaments-backup.timer` and
+   `dcc stop cloudflared app`.
+2. On the leader, as the deploy user: [cluster.md 7.4, step 3](cluster.md#74-into-the-running-cluster), with the name
+   `tournaments_drill_<yyyymmdd>` in place of `tournaments_before_<time>`.
+3. From your machine: `ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass`. The migrations create
+   the tables in the empty database, the admin accounts are created again from `prod.env`, and it ends with
+   `cluster ready: ... 3/3 serving`.
+4. Sign in at `https://<production-host>/admin/sign-in`: an empty setup. Set the real referee PIN on **Nastavenie**,
+   never `<drill-pin>` again.
+5. On your machine: `unset REFEREE_PIN ALLOW_SEED LOAD_BASE_URL`; delete `~/restore`, the player list of 2.2 and
+   `~/drill-health-<date>.log` once the drill's notes are written.
+
+The drill's dumps in the bucket and on the nodes hold synthetic data only; the lifecycle rule and the rotation remove
+them.
 
 ---
 

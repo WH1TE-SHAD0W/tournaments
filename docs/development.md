@@ -39,27 +39,37 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 
 `pnpm format:check` runs Prettier (`.prettierrc`); CI does not run it, and most files do not pass it yet. A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
 
-## Environments (ADR 0004, PLT-008)
-| | Staging | Production |
-|---|---|---|
-| Where | its own VM on the DkIT XCP-ng cluster | its own VM on the DkIT XCP-ng cluster |
-| Stack (`compose/`) | `staging.yml`: app, Postgres (with named volume `staging_pgdata`), one-off `migrate` container running before app, and two `cloudflared` replicas (`cloudflared-1`, `cloudflared-2`) | `production.yml`: app, Postgres (with named volume `prod_pgdata`), one-off `migrate` container, and two `cloudflared` replicas |
-| Image | `ghcr.io/wh1te-shad0w/tournaments:<tag>` (built by GitHub Actions GHCR workflow on push) | same image tag, promoted after staging verification |
-| Secrets | `.env` on the VM outside the repository (containing `DATABASE_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REFEREE_COOKIE_SECRET`, `PIN_ENCRYPTION_KEY`, `CLOUDFLARE_TUNNEL_TOKEN`, etc.), readable only by the deploy user | same |
+## Environments (ADR 0004, ADR 0017, PLT-008, PLT-015)
+| | Staging | Production (the cluster) | Production fallback |
+|---|---|---|---|
+| Where | its own VM on the DkIT XCP-ng cluster | three VMs (`pg1`, `pg2`, `pg3`), each meant to be on a different physical host | one VM, only after a no-go of the failover drill or when two cluster nodes are lost |
+| Stack (`compose/`) | `staging.yml`: app, Postgres (with named volume `staging_pgdata`), one-off `migrate` container running before app, and two `cloudflared` replicas (`cloudflared-1`, `cloudflared-2`) | `cluster/cluster.yml` on every VM: Tailscale, an etcd member, Postgres under Patroni, HAProxy, a one-off `migrate`, the app and one `cloudflared` with the production tunnel token | `production.yml`: app, Postgres (with named volume `prod_pgdata`), one-off `migrate` container, and two `cloudflared` replicas |
+| Image | `ghcr.io/wh1te-shad0w/tournaments:<tag>` (built and pushed by the main pipeline) | the same app image tag, plus `ghcr.io/wh1te-shad0w/tournaments-patroni:<tag>` | the same app image tag |
+| Deploy | the main pipeline, or `compose/deploy.sh staging <sha>` | `compose/ansible/cluster-deploy.yml`, one node at a time ([cluster.md](runbooks/cluster.md)) | `compose/deploy.sh production <sha>` |
+| Secrets | `.env` on the VM outside the repository (containing `DATABASE_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REFEREE_COOKIE_SECRET`, `PIN_ENCRYPTION_KEY`, `CLOUDFLARE_TUNNEL_TOKEN`, etc.), readable only by the deploy user | one `prod.env` from `compose/cluster/init-prod-env.sh`, outside the repository; Ansible writes it with the per-node lines into each VM's `.env` (mode 600) | as staging, from `compose/init-env.sh production` |
+| Backups | every 5 minutes by cron, encrypted, to the private EU bucket | every 5 minutes by `tournaments-backup.timer`, from one standby, encrypted, to the bucket | as staging |
 
 ### Deployment and Rollback
 The steps (VMs and `.env` in [server-setup.md](runbooks/server-setup.md); deploy, admin accounts, health checks, promotion, rollback and the freeze in [deploy-and-rollback.md](runbooks/deploy-and-rollback.md)) live only in the runbooks. Scripts: `compose/deploy.sh`, `compose/init-env.sh`.
 No migrations after 27 December (freeze). Agents never deploy.
 
 ## Event day
-- `pg_dump` every 15 minutes to another cluster host (PLT-007): `compose/backup.sh <stack>`, run by cron from
-  `compose/backup.crontab`; dumps in `backups/periodic/` next to the `.env`, mirrored to `BACKUP_REMOTE`, newest
-  `BACKUP_KEEP` (96) kept ([platform-operations.md](guide/platform-operations.md)). Restore steps:
-  [below](#restore-a-dump-into-an-empty-database-plt-007-item-2), to be tried at the 28 December rehearsal (#252).
+- `pg_dump` every 5 minutes, encrypted on the VM with age and uploaded to the private EU bucket (PLT-007): on the
+  cluster by `tournaments-backup.timer` from one standby, on a single node by `compose/backup.sh <stack>` from
+  `compose/backup.crontab`; dumps also in `backups/periodic/` next to the `.env`, newest `BACKUP_KEEP` (288) kept
+  ([platform-operations.md](guide/platform-operations.md#backups-every-5-minutes-plt-007-item-1),
+  [backup-and-monitoring.md](runbooks/backup-and-monitoring.md)). Restore steps for a single node:
+  [below](#restore-a-dump-into-an-empty-database-plt-007-item-2); for the cluster: [cluster.md](runbooks/cluster.md),
+  section 7. To be tried in the failover drill and at the 28 December rehearsal (#252).
+- The production cluster's event-day rules (no deploys, no switchovers, `cluster-status.yml` every hour):
+  [cluster.md](runbooks/cluster.md), section 11.
 - Uptime monitor on the public address and `/health` alerting a phone (PLT-005).
 - Printed group sheets at the venue in case the network fails.
 
 ## Restore a dump into an empty database (PLT-007 item 2)
+These steps are for a **single-node** stack (staging, or the production fallback `compose/production.yml`). The
+production cluster restores with [cluster.md](runbooks/cluster.md), section 7.
+
 **Not tried yet** on staging: the owner tries these steps at the 28 December rehearsal and notes the time (#252). Until
 then, do not restore on event day. Step 3 needs a deployed version that holds `compose/restore.sh` (#748): check with
 `ls /srv/tournaments/repo/compose/restore.sh`. Run every command on the stack's VM as the deploy user, in bash (its login
@@ -80,7 +90,7 @@ the VM itself can send settings that Postgres 16 refuses (`unrecognized configur
 The dumps are custom-format files named `<stack>-<UTC time>.dump`, mode 600, in two folders:
 
 ```sh
-ls -lt /srv/tournaments/backups/periodic/ | head -n 6    # the 15-minute job (compose/backup.sh)
+ls -lt /srv/tournaments/backups/periodic/ | head -n 6    # the 5-minute job (compose/backup.sh)
 ls -lt /srv/tournaments/backups/ | head -n 6             # the ones deploy.sh takes before each deploy
 ```
 
@@ -93,23 +103,17 @@ F=/srv/tournaments/backups/periodic/<stack>-<UTC time>.dump
 
 `F` lives only in this shell: set it again if you open a new one.
 
-If the VM has lost its dumps, copy one back from the backup host. Use the key and pinned host key that
-`compose/backup.sh` uses: `backup_ed25519` and `backup_known_hosts` next to the `.env`, or the paths in
-`BACKUP_SSH_KEY` and `BACKUP_KNOWN_HOSTS` if the `.env` sets them. `<backup-user>@<backup-host>:<backup-folder>` is the
-`BACKUP_REMOTE` value.
+If the VM has lost its dumps, take one from the bucket: download and decrypt it on your machine with the offline age
+key ([backup-and-monitoring.md](runbooks/backup-and-monitoring.md#6-test-a-restore-252-plt-007-item-2), 6.1), then
+copy it to the VM, owned by the deploy user, mode 600:
 
 ```sh
-S="ssh -i /srv/tournaments/backup_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/srv/tournaments/backup_known_hosts"
-$S <backup-user>@<backup-host> ls -lt <backup-folder> | head -n 6
-mkdir -p -m 700 /srv/tournaments/backups/periodic
-rsync -t -e "$S" '<backup-user>@<backup-host>:<backup-folder>/<stack>-<UTC time>.dump' /srv/tournaments/backups/periodic/
-chmod 600 /srv/tournaments/backups/periodic/<stack>-<UTC time>.dump
+scp ~/restore/<stack>-<UTC time>.dump <ssh-user>@<vm-address>:/tmp/<stack>-<UTC time>.dump
+ssh -t <ssh-user>@<vm-address> 'sudo install -m 600 -o <deploy-user> -g <deploy-user> /tmp/<stack>-<UTC time>.dump /srv/tournaments/backups/periodic/ && rm -f /tmp/<stack>-<UTC time>.dump'
 ```
 
-The `ls` shows the dumps there, newest first; after the `rsync` the file is in `periodic/`. If the backup account may
-only run rsync, the `ls` is refused: then ask whoever set up the backup host (#91) for the file name. If it fails:
-`Permission denied (publickey)` means the key or user is wrong; `Host key verification failed` means
-`backup_known_hosts` does not hold the backup host's key. Do not turn host-key checking off.
+Then set `F` to that file. Until 21 December 2026 the dumps were also copied to a backup host with rsync; that copy is
+gone, and the bucket holds only encrypted files.
 
 ### 2. Check the dump without touching the site (the rehearsal test)
 This restores the dump into a new, empty database next to the live one, counts what came back and removes it again.
@@ -157,7 +161,7 @@ Every message of the script starts with `restore:`.
 | What you see | What it means and what to do |
 |---|---|
 | `... Nothing was changed.`, or a check of the `.env`, the file (`not found`, `not a backup of <stack>`, `must have mode 600`, `must belong to the user`, `is empty`) or the tag (`no healthy tag is recorded`) | It stopped before changing anything. Fix what it names and run it again. A wrong file name: set `F` again (step 1). |
-| `a deploy or restore of <stack> is running` | Wait until it ends. The 15-minute backup skips its runs meanwhile. |
+| `a deploy or restore of <stack> is running` | Wait until it ends. The 5-minute backup skips its runs meanwhile. |
 | `the restore failed (pg_restore exit code N). The site still runs on ..., unchanged.` or `the backup restored no tables. ...` | The dump does not restore. Take an older one (step 2 first). |
 | `the app did not stop ... Nothing was swapped; start it with: ...` | Run the `deploy.sh` command it printed to start the app again on the old database. Then the leftover `_restore_` database: see the last row. |
 | `The swap failed (psql exit code N) ... nothing was swapped.` | The old database still runs; the script started the app again or printed how. Remove the leftover database with the command it printed. |
@@ -172,9 +176,9 @@ command the script printed. It holds personal data.
 
 ### 4. A new VM
 If the VM itself is gone: set up a new one ([server-setup.md](runbooks/server-setup.md)) and deploy the last healthy
-tag ([deploy-and-rollback.md](runbooks/deploy-and-rollback.md)). Put the backup key and the pinned host key back next
-to the `.env` ([platform-operations.md](guide/platform-operations.md#backups-every-15-minutes-plt-007-item-1)). Then
-copy a dump back from the backup host (step 1) and do steps 2 and 3. The fresh database already holds the migration
+tag ([deploy-and-rollback.md](runbooks/deploy-and-rollback.md)). Set the backup up again: age, rclone,
+`backup_rclone.conf` and the two `.env` lines ([backup-and-monitoring.md](runbooks/backup-and-monitoring.md), step 2).
+Then take a dump from the bucket (step 1) and do steps 2 and 3. The fresh database already holds the migration
 tables, so the script asks for the stack's name as usual.
 
 ## Approvals and accounts (owner's record, no personal data)

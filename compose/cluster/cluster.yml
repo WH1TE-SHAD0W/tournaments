@@ -8,97 +8,43 @@
 # prod.env is the same on every node (init-prod-env.sh, prod.env.example); node.env holds only what
 # differs per node (node.env.example). IMAGE_TAG is set by the deploy, never stored.
 #
-# Every service shares the `tailscale` container's network namespace: they reach each other on
-# 127.0.0.1 and the peers as pg1/pg2/pg3.<tailnet> over Tailscale only. No `ports:` anywhere
-# (PLT-008 item 5); Postgres and the Patroni API accept only loopback and tailnet addresses.
+# Every service uses host networking and talks directly to the other nodes' LAN IPv4 addresses
+# (NODE_IP, PG1_IP, PG2_IP, PG3_IP written per node by Ansible). Host nftables
+# (tournaments-cluster-firewall.service) permits TCP 5432, 2379, 2380 and 8008 only from loopback
+# and the three cluster /32 addresses, and keeps 3000 (app) and 5000 (HAProxy) loopback-only.
+# Tailscale was dropped for the initial deployment (PLT-015 item 5, ADR 0017 amendment).
 #
-# The production tunnel's public hostname must point at http://localhost:3000 (cloudflared shares the
-# app's network namespace; there is no `app` name here, unlike staging's `app:3000`).
-# The Tailscale ACL must allow 5432, 2379, 2380 and 8008 only between tag:tournaments-prod nodes:
-# etcd and the Patroni API have no TLS, and the ACL is their guard. Inbound connections on the
-# Docker bridge (eth0) are dropped by the tailscale service itself, so only loopback and tailnet reach them.
+# The production tunnel's public hostname must point at http://localhost:3000 (cloudflared shares
+# the host loopback with the app).
 #
 # An app deploy is `up -d --no-deps migrate app` on one node at a time (#1355): pin PATRONI_IMAGE_TAG
 # to the running Patroni image, or a plain `up -d` with a new IMAGE_TAG also recreates Patroni.
 #
 # Hooks for the separate issues: the watchdog (#1356) reads `tournaments_cluster_app`'s health and
 # stops or starts `tournaments_cluster_cloudflared` from the VM; the backup (#1352) runs on the VM
-# against a standby's `tournaments_cluster_patroni`; Ansible (#1355) writes node.env, sets
-# ETCD_INITIAL_CLUSTER_STATE=existing when rebuilding a member, and brings the services up in order.
+# against a standby's `tournaments_cluster_patroni`; Ansible (#1355) writes the node .env, configures
+# the host nftables allowlist, sets ETCD_INITIAL_CLUSTER_STATE=existing when rebuilding a member, and
+# brings the services up in order.
 
 name: tournaments-cluster
 
 x-app-image: &app-image ${APP_IMAGE:-ghcr.io/wh1te-shad0w/tournaments}:${IMAGE_TAG:?IMAGE_TAG must be set by the deploy}
 
 services:
-  tailscale:
-    image: tailscale/tailscale:v1.78.3
-    restart: unless-stopped
-    container_name: tournaments_cluster_tailscale
-    hostname: ${NODE_NAME:?NODE_NAME must be set in node.env}
-    # Kernel mode: a real tailscale0 interface in this namespace, shared by every other service.
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    # Before Tailscale starts, drop every new inbound connection on the Docker bridge except
-    # WireGuard's UDP port, so etcd, Patroni, Postgres and the app answer only on loopback and the
-    # tailnet (PLT-015 item 5). A failing rule is logged, not fatal: the node still comes up.
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        for t in iptables ip6tables; do
-          { $$t -C INPUT -i eth0 -j DROP 2>/dev/null ||
-            { $$t -A INPUT -i eth0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT &&
-              $$t -A INPUT -i eth0 -p udp --dport 41641 -j ACCEPT &&
-              $$t -A INPUT -i eth0 -j DROP; }; } ||
-            echo "tailscale-firewall: $$t rules not applied" >&2
-        done
-        exec /usr/local/bin/containerboot
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    environment:
-      TS_AUTHKEY: ${TS_AUTHKEY:-}
-      TS_HOSTNAME: ${NODE_NAME:?NODE_NAME must be set in node.env}
-      TS_EXTRA_ARGS: --advertise-tags=${TS_TAGS:-tag:tournaments-prod}
-      TS_TAILSCALED_EXTRA_ARGS: --port=41641
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_USERSPACE: 'false'
-      TS_ACCEPT_DNS: 'true'
-      TS_AUTH_ONCE: 'true'
-      TS_ENABLE_HEALTH_CHECK: 'true'
-      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
-    volumes:
-      # The node keeps its tailnet identity, so the auth key is needed on the first run only.
-      - tailscale_state:/var/lib/tailscale
-    networks:
-      - egress
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9002/healthz']
-      interval: 2s
-      timeout: 2s
-      retries: 3
-      start_period: 30s
-
   etcd:
     image: quay.io/coreos/etcd:v3.5.17
     restart: unless-stopped
     container_name: tournaments_cluster_etcd
-    network_mode: service:tailscale
-    depends_on:
-      tailscale:
-        condition: service_healthy
-        # A restarted tailscale container has a new network namespace: restart what shares it.
-        restart: true
+    network_mode: host
     command:
       - etcd
       - --name=${NODE_NAME:?NODE_NAME must be set in node.env}
       - --data-dir=/etcd-data
-      - --listen-client-urls=http://0.0.0.0:2379
-      - --advertise-client-urls=http://${NODE_NAME}.${TS_TAILNET_SUFFIX:?TS_TAILNET_SUFFIX must be set in prod.env}:2379
-      - --listen-peer-urls=http://0.0.0.0:2380
-      - --initial-advertise-peer-urls=http://${NODE_NAME}.${TS_TAILNET_SUFFIX}:2380
-      - --initial-cluster=pg1=http://pg1.${TS_TAILNET_SUFFIX}:2380,pg2=http://pg2.${TS_TAILNET_SUFFIX}:2380,pg3=http://pg3.${TS_TAILNET_SUFFIX}:2380
+      - --listen-client-urls=http://127.0.0.1:2379,http://${NODE_IP:?NODE_IP must be set in node.env}:2379
+      - --advertise-client-urls=http://${NODE_IP}:2379
+      - --listen-peer-urls=http://${NODE_IP}:2380
+      - --initial-advertise-peer-urls=http://${NODE_IP}:2380
+      - --initial-cluster=pg1=http://${PG1_IP:?PG1_IP must be set in node.env}:2380,pg2=http://${PG2_IP:?PG2_IP must be set in node.env}:2380,pg3=http://${PG3_IP:?PG3_IP must be set in node.env}:2380
       - --initial-cluster-token=tournaments-${STACK:-production}
       # Read only while the data volume is empty; a rebuilt member joins with `existing` (#1355).
       - --initial-cluster-state=${ETCD_INITIAL_CLUSTER_STATE:-new}
@@ -113,19 +59,18 @@ services:
     image: ${PATRONI_IMAGE:-ghcr.io/wh1te-shad0w/tournaments-patroni}:${PATRONI_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG must be set by the deploy}}
     restart: unless-stopped
     container_name: tournaments_cluster_patroni
-    network_mode: service:tailscale
+    network_mode: host
     depends_on:
-      tailscale:
-        condition: service_healthy
-        # A restarted tailscale container has a new network namespace: restart what shares it.
-        restart: true
       etcd:
         condition: service_started
     entrypoint: ['/bin/sh', '/usr/local/bin/cluster-entrypoint.sh']
     environment:
       NODE_NAME: ${NODE_NAME:?NODE_NAME must be set in node.env}
+      NODE_IP: ${NODE_IP:?NODE_IP must be set in node.env}
+      PG1_IP: ${PG1_IP:?PG1_IP must be set in node.env}
+      PG2_IP: ${PG2_IP:?PG2_IP must be set in node.env}
+      PG3_IP: ${PG3_IP:?PG3_IP must be set in node.env}
       NOFAILOVER: ${NOFAILOVER:-false}
-      TS_TAILNET_SUFFIX: ${TS_TAILNET_SUFFIX:?TS_TAILNET_SUFFIX must be set in prod.env}
       POSTGRES_SUPERUSER_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD must be set in prod.env}
       POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?POSTGRES_REPLICATION_PASSWORD must be set in prod.env}
       POSTGRES_REWIND_PASSWORD: ${POSTGRES_REWIND_PASSWORD:?POSTGRES_REWIND_PASSWORD must be set in prod.env}
@@ -157,14 +102,11 @@ services:
     image: haproxy:3.0.7-alpine
     restart: unless-stopped
     container_name: tournaments_cluster_haproxy
-    network_mode: service:tailscale
-    depends_on:
-      tailscale:
-        condition: service_healthy
-        # A restarted tailscale container has a new network namespace: restart what shares it.
-        restart: true
+    network_mode: host
     environment:
-      TS_TAILNET_SUFFIX: ${TS_TAILNET_SUFFIX:?TS_TAILNET_SUFFIX must be set in prod.env}
+      PG1_IP: ${PG1_IP:?PG1_IP must be set in node.env}
+      PG2_IP: ${PG2_IP:?PG2_IP must be set in node.env}
+      PG3_IP: ${PG3_IP:?PG3_IP must be set in node.env}
     volumes:
       - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
 
@@ -172,15 +114,12 @@ services:
     image: *app-image
     restart: 'no'
     container_name: tournaments_cluster_migrate
-    network_mode: service:tailscale
+    network_mode: host
     depends_on:
       haproxy:
         condition: service_started
       patroni:
         condition: service_healthy
-      tailscale:
-        condition: service_healthy
-        restart: true
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       DATABASE_URL: postgresql://tournaments:${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD must be set in prod.env}@127.0.0.1:5000/tournaments
@@ -194,15 +133,12 @@ services:
     image: *app-image
     restart: unless-stopped
     container_name: tournaments_cluster_app
-    network_mode: service:tailscale
+    network_mode: host
     depends_on:
       haproxy:
         condition: service_started
       migrate:
         condition: service_completed_successfully
-      tailscale:
-        condition: service_healthy
-        restart: true
     # The same settings as compose/production.yml, apart from DATABASE_URL (HAProxy on this node).
     environment:
       NODE_ENV: ${NODE_ENV:-production}
@@ -252,23 +188,15 @@ services:
     image: cloudflare/cloudflared:2024.12.2
     restart: unless-stopped
     container_name: tournaments_cluster_cloudflared
-    network_mode: service:tailscale
+    network_mode: host
     # Started once the app is healthy; afterwards the watchdog (#1356) stops and starts it (PLT-016).
     depends_on:
       app:
         condition: service_healthy
-      tailscale:
-        condition: service_healthy
-        restart: true
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN must be set in prod.env}
     command: tunnel run
 
-networks:
-  # Outbound only (Tailscale coordination, Cloudflare, GHCR); nothing is published on it.
-  egress:
-
 volumes:
-  tailscale_state:
   etcd_data:
   patroni_data:

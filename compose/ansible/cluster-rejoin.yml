@@ -86,7 +86,7 @@
           {{ (cluster_rejoin_etcd.stdout | from_json).members | default([])
              | selectattr('peerURLs', 'contains', cluster_rejoin_peer_url) | list }}
       vars:
-        cluster_rejoin_peer_url: "http://{{ node_name }}.{{ cluster_preflight_env.TS_TAILNET_SUFFIX }}:2380"
+        cluster_rejoin_peer_url: "http://{{ cluster_preflight_node_ip }}:2380"
 
     - name: Note whether there is anything to do for etcd
       ansible.builtin.set_fact:
@@ -167,25 +167,9 @@
               - member
               - add
               - "{{ node_name }}"
-              - "--peer-urls=http://{{ node_name }}.{{ cluster_preflight_env.TS_TAILNET_SUFFIX }}:2380"
+              - "--peer-urls=http://{{ cluster_preflight_node_ip }}:2380"
           delegate_to: "{{ cluster_rejoin_peer }}"
           changed_when: true
-
-        - name: Start Tailscale
-          ansible.builtin.command:
-            argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'tailscale'] }}"
-          become: true
-          become_user: "{{ deploy_user }}"
-          changed_when: true
-
-        - name: Wait for Tailscale to be healthy
-          ansible.builtin.command:
-            argv: "{{ cluster_inspect_health + ['tournaments_cluster_tailscale'] }}"
-          register: cluster_rejoin_ts
-          until: cluster_rejoin_ts.stdout | default('') | trim == 'healthy'
-          retries: 60
-          delay: 2
-          changed_when: false
 
         - name: Start etcd as the new member
           ansible.builtin.command:

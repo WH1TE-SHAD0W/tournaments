@@ -196,21 +196,6 @@ ask_password() {
   done
 }
 
-is_tailnet() {
-  case $1 in
-    *[!a-z0-9.-]*) warn 'Only lower-case letters, digits, dots and hyphens.'; return 1 ;;
-    ?*.ts.net) return 0 ;;
-  esac
-  warn 'Write the tailnet name as <name>.ts.net (Tailscale admin console, DNS).'
-  return 1
-}
-is_ts_key() {
-  case $1 in
-    tskey-auth-?*) return 0 ;;
-  esac
-  warn 'A Tailscale auth key starts with tskey-auth-.'
-  return 1
-}
 is_https_url() {
   case $1 in
     https://*' '* | https://*/*) warn 'Write only https://<host>, with no / and no spaces.'; return 1 ;;
@@ -241,8 +226,6 @@ printf 'Secrets you type are not shown and are never printed.\n' >&2
 STACK=production
 ask APP_ORIGIN 'Public address of production, like https://<host> (no / at the end):' 0 1 is_origin
 ask CLOUDFLARE_TUNNEL_TOKEN 'Cloudflare Tunnel token for production:' 1 1 any
-ask TS_AUTHKEY 'Tailscale auth key (tagged tag:tournaments-prod, pre-approved; revoke it after the first run):' 1 1 is_ts_key
-ask TS_TAILNET_SUFFIX 'Tailnet DNS name, like <name>.ts.net:' 0 1 is_tailnet
 ask TURNSTILE_SITE_KEY 'Turnstile site key (public):' 0 0 any
 ask TURNSTILE_SECRET_KEY 'Turnstile secret key:' 1 0 any
 ask SENTRY_DSN 'Sentry address (DSN) of the one project for the server and the browser, https:' 0 0 is_https_dsn
@@ -315,9 +298,6 @@ CONTENT=$(
   line REFEREE_COOKIE_SECRET "$REFEREE_COOKIE_SECRET"
   line PIN_ENCRYPTION_KEY "$PIN_ENCRYPTION_KEY"
   line CLOUDFLARE_TUNNEL_TOKEN "$CLOUDFLARE_TUNNEL_TOKEN"
-  line TS_AUTHKEY "$TS_AUTHKEY"
-  line TS_TAGS tag:tournaments-prod
-  line TS_TAILNET_SUFFIX "$TS_TAILNET_SUFFIX"
   line TURNSTILE_SITE_KEY "$TURNSTILE_SITE_KEY"
   line TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
   line SENTRY_DSN "$SENTRY_DSN"

@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 // These tests run compose/cluster/init-prod-env.sh with its answers on standard input, in temporary
 // folders outside any git work tree, as deploy-scripts.test.ts does for compose/init-env.sh. Every
-// answer is made up; no real host, key, bucket or tailnet appears here.
+// answer is made up; no real host, key or bucket appears here.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SCRIPT = resolve(REPO_ROOT, 'compose/cluster/init-prod-env.sh');
 const CLUSTER = resolve(REPO_ROOT, 'compose/cluster/cluster.yml');
@@ -38,8 +38,6 @@ function tempDir(): string {
 const ANSWERS: [string, string][] = [
   ['APP_ORIGIN', 'https://prod.example.test'],
   ['CLOUDFLARE_TUNNEL_TOKEN', 'made-up-tunnel-token-0123'],
-  ['TS_AUTHKEY', 'tskey-auth-made-up-0123'],
-  ['TS_TAILNET_SUFFIX', 'made-up-tailnet.ts.net'],
   ['TURNSTILE_SITE_KEY', 'made-up-site-key'],
   ['TURNSTILE_SECRET_KEY', 'made-up-turnstile-secret'],
   ['SENTRY_DSN', 'https://abc123@o0.ingest.example.test/42'],
@@ -129,7 +127,6 @@ describe(
       const values = parseEnvFile(target);
       expect(values.STACK).toBe('production');
       expect(values.NODE_ENV).toBe('production');
-      expect(values.TS_TAGS).toBe('tag:tournaments-prod');
       expect(values.APP_ORIGIN).toBe('https://prod.example.test');
       expect(values.SMTP_PASS).toBe('p#a$s$w=made-up');
       expect(values.SMTP_PORT).toBe('587'); // the default when Enter is pressed
@@ -236,13 +233,6 @@ describe(
         'https://prod.example.test/',
         'Remove the / and everything after the host name.',
       ],
-      ['TS_AUTHKEY', 'made-up-key', 'A Tailscale auth key starts with tskey-auth-.'],
-      [
-        'TS_TAILNET_SUFFIX',
-        'made-up-tailnet.example.test',
-        'Write the tailnet name as <name>.ts.net',
-      ],
-      ['TS_TAILNET_SUFFIX', 'Made-Up.ts.net', 'Only lower-case letters, digits, dots and hyphens.'],
       [
         'SENTRY_DSN',
         'https://example.test',

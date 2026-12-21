@@ -15,10 +15,11 @@ Every runbook follows the same rules:
 
 | Runbook | Use it when | Owner issues it serves |
 |---|---|---|
-| [server-setup.md](server-setup.md) | You set up the DNS, the two VMs, the Cloudflare Tunnels, the mailbox, Turnstile, Sentry, the edge rate limits and the `.env` files, in this order. | #54, #71, #82, #83, #84, #72, #94, #204 |
+| [server-setup.md](server-setup.md) | You set up the DNS, the staging VM (and the single-node production fallback VM), the Cloudflare Tunnels, the mailbox, Turnstile, Sentry, the edge rate limits and the `.env` files, in this order. The production cluster: [cluster.md](cluster.md). | #54, #71, #82, #83, #84, #72, #94, #204 |
 | [deploy-and-rollback.md](deploy-and-rollback.md) | You deploy a tag to staging, create the two admin accounts, check that a deploy is healthy, promote the same tag to production, roll back, or prepare for the 27 December freeze. | #227, #250, #251, #679 |
-| [rehearsals.md](rehearsals.md) | You run the load test on staging and keep its result, run the dress rehearsal with the seed and auto-play, rehearse at the venue on 28 December with a real iPhone, clear the rehearsal data from staging, or check that seed and auto-play cannot touch production. | #407, #433, #275, #681 |
-| [backup-and-monitoring.md](backup-and-monitoring.md) | You prepare the backup host, connect each VM to it, turn the 15-minute dumps on and check them, test a restore at the rehearsal, set up the uptime monitor and its phone alert, or clean the backups up after the event. | #91, #205, #252, #282, #680 |
+| [rehearsals.md](rehearsals.md) | You run the load test on staging and keep its result, run the dress rehearsal with the seed and auto-play, rehearse at the venue on 28 December with a real iPhone, clear the rehearsal data from staging, check that seed and auto-play cannot touch production, or run the failover drill on the production cluster before any real data and decide go or no-go. | #407, #433, #275, #681, #1358 |
+| [backup-and-monitoring.md](backup-and-monitoring.md) | You connect a single-node VM to the encrypted backup bucket, turn the 5-minute dumps on and check them (on the cluster too), decrypt a dump and test a restore, set up the uptime monitor and its phone alert, or clean the backups and the bucket up after the event. | #1352, #252, #282, #680 |
+| [cluster.md](cluster.md) | You set up the production cluster (the VMs, Tailscale, the tunnel, the bucket, the age key, GHCR), create it with one Ansible run, check it, deploy or roll back, move the leader, bring a node back, restore from the bucket, lose two nodes, fall back to the single node, or run it on event day. | #1358, #1351, #1352, #1354, #1355, #1356 |
 
 More runbooks are added here as they are written.
 

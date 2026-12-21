@@ -11,8 +11,8 @@
 # The app's health check runs every 2 s with 2 retries (compose/cluster/cluster.yml), so the tunnel
 # is off within about 3 s of the app turning unhealthy: at most one 1 s poll plus a 2 s stop.
 #
-# It touches only the two containers named below: never Postgres, Patroni, etcd, HAProxy or
-# Tailscale, and it never runs `docker compose` (PLT-016 item 3). It prints one line per change of
+# It touches only the two containers named below: never Postgres, Patroni, etcd or HAProxy,
+# and it never runs `docker compose` (PLT-016 item 3). It prints one line per change of
 # state to stdout, which systemd writes to the journal; a failing stop or start is printed once until
 # it changes or succeeds. The lines hold only Docker's health word, no names or other data.
 #
