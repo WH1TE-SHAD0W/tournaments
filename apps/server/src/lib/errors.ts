@@ -1,6 +1,6 @@
 import type { Context, Env, Hono, Schema } from 'hono';
 import { ZodError } from 'zod';
-import { createLogger, type Logger } from './logger.js';
+import type { Logger } from './logger.js';
 
 /**
  * Catalogue of machine-readable error codes returned by the API (PLT-001, I18N-001).
@@ -183,7 +183,10 @@ export type ErrorReporter = (err: unknown, c: Context) => void;
 export interface ErrorHandlerOptions {
   /** Called once per unexpected error, before the 500 answer. A reporter that throws changes nothing. */
   report?: ErrorReporter;
-  /** Gets one warning per database error answered 503 (its code only, never its message). */
+  /**
+   * Gets one warning per database error answered 503 (its code only, never its message). A value, not an import:
+   * the SPA imports this file and it must stay free of server runtime modules (PLT-001 AC5).
+   */
   logger?: Logger;
 }
 
@@ -197,7 +200,7 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
   app: Hono<E, S, BasePath>,
   options: ErrorHandlerOptions = {},
 ): Hono<E, S, BasePath> {
-  let logger = options.logger;
+  const { logger } = options;
   app.onError((err, c) => {
     if (err instanceof AppError) {
       if (err.code === ERROR_CODES.REQUEST_IN_PROGRESS) c.header('Retry-After', '1');
@@ -212,8 +215,7 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
     // reported; nothing was written and the phone resends with the same request id.
     const dbError = classifyDbError(err);
     if (dbError) {
-      logger ??= createLogger();
-      logger.warn('database not available for a request', { kind: dbError.kind, code: dbError.code, method: c.req.method });
+      logger?.warn('database not available for a request', { kind: dbError.kind, code: dbError.code, method: c.req.method });
       c.header('Retry-After', '1');
       return errorResponse(c, 503, dbError.kind === 'unavailable' ? ERROR_CODES.DB_UNAVAILABLE : ERROR_CODES.SERVER_BUSY);
     }

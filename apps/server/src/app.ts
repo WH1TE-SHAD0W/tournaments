@@ -170,7 +170,9 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   }
 
-  registerErrorHandlers(app, { report: options.reportError ?? createLogReporter(options.logger ?? createLogger()) });
+  const errorLogger = options.logger ?? createLogger();
+  // PLT-017 item 2: a 503 because the database moved is logged by its code here, not reported.
+  registerErrorHandlers(app, { report: options.reportError ?? createLogReporter(errorLogger), logger: errorLogger });
 
   return app;
 }
