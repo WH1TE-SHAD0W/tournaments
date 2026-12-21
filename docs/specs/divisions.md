@@ -130,9 +130,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      forward only by an explicit admin action.
   2. Each move shows a confirmation screen listing what will be locked.
   3. Starting a division (generating its groups) records its start time and, in the same
-     transaction, stores in it every player DIV-001 item 7 counts for it (the active players of its
-     phase in no division or in another division in stage `pool` whose age and sex fit it, plus those
-     it already holds). The start confirmation shows that real count before the admin confirms.
+     transaction, stores in it every player DIV-001 item 7 counts for it: the active players of its
+     phase whose age and sex fit it best (the narrowest range, DIV-001 item 6), in no division, in
+     another division in stage `pool` or already in it, unless they were moved by hand or placed in a
+     group elsewhere; and the players it holds who have no age or sex, were moved there by hand, are
+     placed in one of its groups, or fit no division in stage `pool` of the phase. A player it holds
+     who was not moved by hand, is in none of its groups and fits another division in stage `pool`
+     best is released to that division in the same transaction. The start confirmation shows that
+     real count before the admin confirms.
      Starting a division does not close registration: the window stays as the admin set it
      (REG-001), and the confirmation does not say that it closes registration. A club player under
      18 (ADM-018) is taken by the adult division their age would fit if it were 18, never by the 0–18
@@ -148,10 +153,11 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 3).
   2026-12-20: item 5 delivered by #1326.
   2026-12-20: item 3 implemented via #1317 (server) and #1333 (confirmation); status stays accepted until the bracket moves.
+  2026-12-21: item 3 reworded to match DIV-001 item 7: a held player who was not moved by hand and fits another division in stage `pool` is released, not kept; the server already does this (settled by default, 2026-12-21, #1339).
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`).
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150, retired by #1321 (its code removed by #1338). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`).
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
@@ -178,6 +184,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
   2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
   2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321. 2026-12-20: item 4's one-group condition settled by default (#1321, from the build's review).
+  2026-12-21: Delivered by no longer names the straight-bracket code as delivered (retired per the owner's answer on #1321, 2026-12-20).
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
