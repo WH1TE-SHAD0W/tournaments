@@ -319,7 +319,7 @@ The conventions every module follows, and what it takes to run the app reliably 
      nothing listens on the DkIT subnet (PLT-008 item 5 still holds).
   6. A returning former leader never serves as leader again on its own: it rewinds and rejoins as a standby.
   7. When a node becomes leader, every table's event sequence number (`tables.event_seq`, LIV-001) is raised by 1000
-     before the node takes writes, so open screens see a gap and reload (LIV-005 item 2) instead of ignoring events as
+     right after it becomes leader (Patroni's role-change callback), so open screens see a gap and reload (LIV-005 item 2) instead of ignoring events as
      already seen (LIV-005 item 1).
   8. The whole cluster is created from empty VMs by one Ansible run (`compose/ansible/cluster.yml`) from an inventory
      and one `prod.env`, both outside the repository. A second run changes nothing.
@@ -337,7 +337,10 @@ The conventions every module follows, and what it takes to run the app reliably 
   production cluster before real data. 2026-12-21: Patroni rejects a `ttl` below 20, so the Default is `ttl` 20; the owner keeps
   item 3's 20-second target and accepts that it is reliably met only when Postgres alone stops (#1349). 2026-12-21: the
   Compose stack, Patroni and HAProxy configuration and `prod.env` delivered by #1354 (configuration only; the 20-second
-  failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351.
+  failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351. 2026-12-21: item 7 says
+  "right after it becomes leader" instead of "before the node takes writes": Patroni runs its role-change callback just
+  after promotion, so a write can come first; a screen that misses the gap resyncs on the next one; settled by default,
+  2026-12-21 (#1349).
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** implemented
@@ -353,14 +356,16 @@ The conventions every module follows, and what it takes to run the app reliably 
   Default's app health check delivered by #1354. 2026-12-21: the watchdog delivered by #1356.
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
-- **Status:** implemented
-- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
+- **Status:** accepted
+- **Delivered by:** item 2's 2026-12-21 wording (`57P02`, `53300`, the code spelled `DB_UNAVAILABLE`) waits for its build issue; under the earlier wording: #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
   2. When the database cannot be reached, or rejects a write because it is read-only (SQLSTATE class 08, `57P01`,
-     `57P03`, `25006`), a mutation answers **503 `db_unavailable`**. The web client already resends after a 503 with
+     `57P02`, `57P03`, `53300`, `25006`), a mutation answers **503 `DB_UNAVAILABLE`**. The web client already resends after a 503 with
      the same request id.
   3. The live listener's reconnect delay is capped at 2 s, so live updates resume within 2 s of a new leader taking
      connections.
-- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353.
+- **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353. 2026-12-21: item 2 also counts `57P02` (crash
+  shutdown) and `53300` (too many connections), and the code is spelled `DB_UNAVAILABLE` like the rest of the error
+  catalogue; settled by default, 2026-12-21 (#1349).
