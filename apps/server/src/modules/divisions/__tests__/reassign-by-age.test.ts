@@ -293,8 +293,9 @@ describe('REG-006 AC3 & DIV-006 AC2: who the reassignment by age may move, seen 
       const lateInPool = await addPlayer('Michal Tóth', 37, null);
       const lateStored = await addPlayer('Tomáš Nagy', 37, MEN_MID);
 
-      // 18–35 widens to 18–40 (22 years, narrower than 36–65): both late 37-year-olds now fit the drawn division
-      // best, yet the system places neither of them there (only the admin does, by hand).
+      // 18–35 widens to 18–40 (22 years, narrower than 36–65): both late 37-year-olds now fit the drawn division best.
+      // The stored one is the probe: only the drawn rule keeps him out of it. The pool one is left alone by design (a pool
+      // player's division is fixed at a start or by hand, REG-006 AC1), and must stay so. Only the admin places them.
       expect((await send('PATCH', `/api/divisions/${MEN_YOUNG}`, { maxAge: 40 })).status).toBe(200);
 
       expect(await divisionOf(lateInPool)).toBeNull();
@@ -313,7 +314,7 @@ describe('REG-006 AC3 & DIV-006 AC2: who the reassignment by age may move, seen 
       const { send, addPlayer, divisionOf, reassignAudits } = await setUp(db);
       const service = createDivisionsService();
       const placedA = await addPlayer('Lukáš Baláž', 20, MEN_YOUNG);
-      const placedB = await addPlayer('Marek Szabó', 22, MEN_YOUNG);
+      const placedB = await addPlayer('Marek Szabó', 33, MEN_YOUNG);
       const unplaced = await addPlayer('Andrej Molnár', 33, MEN_YOUNG);
       const neighbour = await addPlayer('Filip Lukáč', 38, MEN_MID);
       await service.placePlayerInGroup(db, MEN_YOUNG, { playerId: placedA, groupNumber: 1 });
@@ -326,13 +327,15 @@ describe('REG-006 AC3 & DIV-006 AC2: who the reassignment by age may move, seen 
       expect((await send('PATCH', `/api/divisions/${MEN_YOUNG}`, { maxAge: 31 })).status).toBe(200);
       expect((await send('PATCH', `/api/divisions/${MEN_MID}`, { minAge: 32 })).status).toBe(200);
       expect(await divisionOf(unplaced)).toBe(MEN_MID);
+      expect(await divisionOf(placedB)).toBe(MEN_YOUNG);
 
       // Takes: 18–31 widens to 18–40 (narrower than 32–65), so the 33- and 38-year-olds come back.
       expect((await send('PATCH', `/api/divisions/${MEN_YOUNG}`, { maxAge: 40 })).status).toBe(200);
       expect(await divisionOf(unplaced)).toBe(MEN_YOUNG);
       expect(await divisionOf(neighbour)).toBe(MEN_YOUNG);
 
-      // The hand-placed players keep their division and their places throughout.
+      // The hand-placed players keep their division and their places throughout, the 33-year-old too (DIV-006: a place
+      // stays; after the 31 | 32 seam he fits 32–65 best).
       expect(await divisionOf(placedA)).toBe(MEN_YOUNG);
       expect(await divisionOf(placedB)).toBe(MEN_YOUNG);
       expect((await db.select().from(groupMemberships)).map((m) => m.playerId).sort()).toEqual([placedA, placedB].sort());
