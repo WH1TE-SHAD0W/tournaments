@@ -1,6 +1,6 @@
 # 0004. Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later
 
-- **Status:** Accepted
+- **Status:** Superseded in part by [0017](0017-production-runs-as-a-three-node-patroni-cluster.md) (production runs as a three-node Patroni cluster with one `cloudflared` per VM; staging stays one VM; this record's one-VM production stack is the fallback)
 - **Date:** 2026-12-14
 - **Source:** Product Spec v0.3 §17.1, §17.8; `context/handover-2026-12-14/decisions.md`
 
