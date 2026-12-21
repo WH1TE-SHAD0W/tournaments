@@ -110,11 +110,12 @@ everything else is kept to the minimum and removed when no longer needed.
      confirmed, no copies of personal data) in `docs/development.md`.
   2. Personal data is held on the three DkIT VMs of the production cluster (PLT-015; one more copy than before) and,
      encrypted, in the private EU bucket (PLT-007): a Cloudflare R2 bucket with EU jurisdiction, written with a
-     separate write-only token; the owner confirms it is covered for holding this encrypted data (2026-12-21,
+     separate token scoped to that one bucket; the owner confirms it is covered for holding this encrypted data (2026-12-21,
      #1349). The bucket's dumps are deleted by its lifecycle rule. After the
      post-event removal of age, sex, phone and email (PRV-003), dumps taken before it are deleted from the bucket and
      the VMs (PRV-004).
 - **History:** 2026-12-14: added while importing, from the spec's open question §18, so the blocker is
   tracked. 2026-12-18: owner's answer to `context.md` §8 item 9: DkIT's IT policy allows hosting this data
   on its cluster; recorded in `docs/development.md`. 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): item 2 added
-  (three VMs, the encrypted EU bucket, deleting dumps taken before the PRV-003 removal).
+  (three VMs, the encrypted EU bucket, deleting dumps taken before the PRV-003 removal). 2026-12-21: owner's answer (#1349): item 2's token is scoped to the one
+  bucket, not write-only (R2 offers none).
