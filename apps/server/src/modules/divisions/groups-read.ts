@@ -12,6 +12,8 @@ export interface AdminGroupMember {
   position: number;
   pinned: boolean;
   preAssigned: boolean;
+  /** The club-player mark (ADM-018), for the board's share warning (ADM-019 item 3). Admin read only, never public. */
+  clubPlayer: boolean;
 }
 
 export interface AdminGroupWithMembers {
@@ -42,6 +44,7 @@ export async function listDivisionGroupsWithMembers(db: Db, divisionId: string):
       memberPinned: groupMemberships.pinned,
       preAssigned: groupMemberships.preAssigned,
       playerName: players.name,
+      clubPlayer: players.clubPlayer,
     })
     .from(groups)
     .leftJoin(groupMemberships, eq(groupMemberships.groupId, groups.id))
@@ -63,6 +66,7 @@ export async function listDivisionGroupsWithMembers(db: Db, divisionId: string):
         position: row.position,
         pinned: row.memberPinned ?? false,
         preAssigned: row.preAssigned ?? false,
+        clubPlayer: row.clubPlayer ?? false,
       });
     }
   }
