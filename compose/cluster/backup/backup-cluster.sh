@@ -31,7 +31,7 @@
 # Settings in the .env (only names here; the values live on the VM):
 #   BACKUP_AGE_RECIPIENT  the owner's age public key, age1... (required for the upload)
 #   BACKUP_BUCKET         <rclone remote>:<bucket> (required for the upload)
-#   BACKUP_RCLONE_CONFIG  rclone config file holding the write-only token (default backup_rclone.conf next to
+#   BACKUP_RCLONE_CONFIG  rclone config file holding the token scoped to that bucket (default backup_rclone.conf next to
 #                         the .env; mode 600, yours)
 #   BACKUP_KEEP           how many dumps of this stack to keep here, 1 to 2000 (default 288)
 #   NODE_NAME             cluster only: this node's Patroni member name (required)
@@ -310,7 +310,7 @@ day=$(printf '%s' "$stamp" | sed 's/^\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)T
 clock=${stamp#*T}
 OBJECT="$STACK/$day/$clock.dump.age"
 
-# Write-only token: no bucket check, no HEAD before or after the upload, no listing of the destination.
+# The token is scoped to that bucket; the upload uses only writes: no bucket check, no HEAD before or after the upload, no listing of the destination.
 # Every RCLONE_* setting of the caller's environment is dropped, so only the config file named above is used.
 RCLONE_UNSET=''
 for name in $(env | sed -n 's/^\(RCLONE_[A-Za-z0-9_]*\)=.*/\1/p'); do
