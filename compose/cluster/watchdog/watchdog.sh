@@ -5,7 +5,7 @@
 # Runs on the VM under systemd (tournaments-watchdog.service, Restart=always), never in a container,
 # so no container needs the Docker socket (PLT-016 item 2). Every second it reads the Docker health of
 # this node's app and whether this node's cloudflared runs:
-#   - app not healthy (unhealthy, starting, no health check, or no app container) and the tunnel
+#   - app not healthy (unhealthy, starting, stopped, no health check, or no app container) and the tunnel
 #     runs: stop cloudflared, so Cloudflare sends requests only to the other nodes;
 #   - app healthy and the tunnel is stopped: start cloudflared again.
 # The app's health check runs every 2 s with 2 retries (compose/cluster/cluster.yml), so the tunnel
@@ -33,7 +33,8 @@ STOP_TIMEOUT=2
 case "$INTERVAL" in '' | *[!0-9.]* | *.*.* | .* | *.) echo "watchdog: WATCHDOG_INTERVAL must be a number of seconds" >&2; exit 2 ;; esac
 case "$LOOPS" in '' | *[!0-9]*) echo "watchdog: WATCHDOG_LOOPS must be a whole number" >&2; exit 2 ;; esac
 
-# A hung Docker daemon must not hang the loop: give every call a deadline when `timeout` exists.
+# A hung Docker daemon must not hang the loop: give every call a deadline (`timeout`, coreutils on the
+# VMs; without it the calls run with no deadline).
 d() {
   limit=$1
   shift
@@ -45,8 +46,9 @@ d() {
 }
 
 health() {
-  h=$(d 3 inspect --type container -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$APP" 2>/dev/null) || h=missing
-  case "$h" in healthy | unhealthy | starting | none) ;; *) h=missing ;; esac
+  # A stopped app may keep its last health word, so a container that is not running is `stopped`.
+  h=$(d 3 inspect --type container -f '{{if not .State.Running}}stopped{{else if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$APP" 2>/dev/null) || h=missing
+  case "$h" in healthy | unhealthy | starting | none | stopped) ;; *) h=missing ;; esac
   echo "$h"
 }
 
@@ -66,7 +68,9 @@ n=0
 while :; do
   h=$(health)
   if [ "$h" = healthy ]; then
-    if ! tunnel_running; then
+    if tunnel_running; then
+      failed=''
+    else
       if d 10 start "$TUNNEL" >/dev/null 2>&1; then
         echo "app healthy: tunnel on"
         failed=''
@@ -74,8 +78,10 @@ while :; do
         fail "app healthy: tunnel start failed"
       fi
     fi
-  elif tunnel_running; then
-    if d $((STOP_TIMEOUT + 8)) stop --time "$STOP_TIMEOUT" "$TUNNEL" >/dev/null 2>&1; then
+  elif ! tunnel_running; then
+    failed=''
+  else
+    if d $((STOP_TIMEOUT + 8)) stop -t "$STOP_TIMEOUT" "$TUNNEL" >/dev/null 2>&1; then
       echo "app $h: tunnel off"
       failed=''
     else

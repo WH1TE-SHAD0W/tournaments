@@ -1,5 +1,13 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +73,11 @@ function makeLab(health: string | null, tunnel: 'true' | 'false' | null): Lab {
 function setHealth(lab: Lab, health: string | null) {
   const file = join(lab.fakeDir, 'health');
   if (health === null) rmSync(file, { force: true });
-  else writeFileSync(file, `${health}\n`);
+  else {
+    // written whole and renamed, so the fake never reads a half-written file
+    writeFileSync(`${file}.next`, `${health}\n`);
+    renameSync(`${file}.next`, file);
+  }
 }
 
 function flag(lab: Lab, name: string) {
@@ -127,12 +139,13 @@ describe.skipIf(process.platform === 'win32')(
       expect(lines(result.stdout)).toEqual(['app unhealthy: tunnel off']);
       expect(result.stderr).toBe('');
       // cloudflared's own 30 s grace period would break the 6 s: the stop is capped at 2 s
-      expect(calls(lab).filter((c) => c.startsWith('stop'))).toEqual([`stop --time 2 ${TUNNEL}`]);
+      expect(calls(lab).filter((c) => c.startsWith('stop'))).toEqual([`stop -t 2 ${TUNNEL}`]);
     });
 
     it.each([
       ['starting', 'starting'],
       ['none', 'none'],
+      ['stopped', 'stopped'],
       ['missing', null],
     ])('PLT-016 AC1: an app that is %s (not healthy) also takes the tunnel off', (word, health) => {
       const lab = makeLab(health, 'true');
@@ -175,19 +188,24 @@ describe.skipIf(process.platform === 'win32')(
         await waitFor(() => lines(out).length === 2, 2_000);
         expect(lines(out)).toEqual(['app unhealthy: tunnel off', 'app healthy: tunnel on']);
       } finally {
+        const exited = new Promise((r) => child.once('exit', r));
         child.kill('SIGTERM');
+        await exited;
       }
     });
 
-    it('PLT-016 AC1: a hung Docker call does not hang the loop: the app counts as missing and the tunnel goes off', () => {
-      const lab = makeLab('healthy', 'true');
-      flag(lab, 'inspect-hangs');
-      const started = Date.now();
-      const result = watchdog(lab);
-      expect(Date.now() - started).toBeLessThan(6_000);
-      expect(tunnel(lab)).toBe('false');
-      expect(lines(result.stdout)).toEqual(['app missing: tunnel off']);
-    });
+    it.skipIf(spawnSync('sh', ['-c', 'command -v timeout']).status !== 0)(
+      'PLT-016 AC1: a hung Docker call does not hang the loop: the app counts as missing and the tunnel goes off',
+      () => {
+        const lab = makeLab('healthy', 'true');
+        flag(lab, 'inspect-hangs');
+        const started = Date.now();
+        const result = watchdog(lab);
+        expect(Date.now() - started).toBeLessThan(6_000);
+        expect(tunnel(lab)).toBe('false');
+        expect(lines(result.stdout)).toEqual(['app missing: tunnel off']);
+      },
+    );
 
     it('PLT-016 AC3: a stop that keeps failing is printed once, not every second, and the success after it is printed', () => {
       const lab = makeLab('unhealthy', 'true');
@@ -205,6 +223,34 @@ describe.skipIf(process.platform === 'win32')(
       expect(lines(watchdog(start, 4).stdout)).toEqual(['app healthy: tunnel start failed']);
     });
 
+    it('PLT-016 AC3: a failure after the app recovered in between is printed again (a new change of state)', () => {
+      const lab = makeLab('unhealthy', 'true');
+      flag(lab, 'stop-fails');
+      expect(lines(watchdog(lab, 2).stdout)).toEqual(['app unhealthy: tunnel stop failed']);
+      // the script keeps no state between runs, so recover and fail again within one run
+      const child = spawnSync(
+        'sh',
+        [
+          '-c',
+          `sh "$1" & pid=$!; sleep 0.3; printf 'healthy\\n' > "$FAKE_DIR/health"; sleep 0.3; printf 'unhealthy\\n' > "$FAKE_DIR/health"; sleep 0.3; kill $pid; wait $pid`,
+          'x',
+          WATCHDOG,
+        ],
+        { encoding: 'utf8', env: env(lab, {}) },
+      );
+      expect(lines(child.stdout)).toEqual([
+        'app unhealthy: tunnel stop failed',
+        'app unhealthy: tunnel stop failed',
+      ]);
+    });
+
+    it('PLT-016 AC1: an app container that is not running counts as stopped, whatever health word Docker kept', () => {
+      const script = readFileSync(WATCHDOG, 'utf8');
+      expect(script).toContain(
+        "'{{if not .State.Running}}stopped{{else if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}'",
+      );
+    });
+
     it('PLT-016 AC3: touches only the app and cloudflared containers, never Postgres, Patroni, etcd or compose, and prints no data', () => {
       const lab = makeLab('unhealthy', 'true');
       const first = watchdog(lab, 3);
@@ -220,7 +266,7 @@ describe.skipIf(process.platform === 'win32')(
       }
       for (const line of lines(first.stdout + second.stdout)) {
         expect(line).toMatch(
-          /^app (healthy|unhealthy|starting|none|missing): tunnel (on|off|stop failed|start failed)$/,
+          /^app (healthy|unhealthy|starting|none|stopped|missing): tunnel (on|off|stop failed|start failed)$/,
         );
       }
       // the script has no other container name or Docker verb in it
