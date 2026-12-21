@@ -157,7 +157,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`).
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150, retired by #1321 (its code removed by #1338). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`).
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
@@ -184,6 +184,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
   2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
   2026-12-20: owner's decision on #1321, 2026-12-20: items 3 and 4 replaced: a division under 6 players always plays one group and skips the bracket; its group standings are its final placings. The "Malá kategória" card and going straight to the bracket are removed (item 4 of 2026-12-18 superseded). The unused `small_division_choice` column and the counts settled by default, 2026-12-20, #1321. 2026-12-20: item 4's one-group condition settled by default (#1321, from the build's review).
+  2026-12-21: Delivered by no longer names the straight-bracket code as delivered (retired per the owner's answer on #1321, 2026-12-20).
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
