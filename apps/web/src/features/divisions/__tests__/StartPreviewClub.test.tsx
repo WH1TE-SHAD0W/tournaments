@@ -99,7 +99,7 @@ describe('ADM-019 AC3: the start confirmation warns about the club players\' sha
     fakeServer(['p-0', 'p-4']);
     renderScreen();
     const dialog = await openStart();
-    await waitFor(() => expect(within(dialog).getByText(/Spustenie uzavrie prihlasovanie/)).toBeInTheDocument());
+    await waitFor(() => expect(within(dialog).getByText(/Spustenie rozdelí/)).toBeInTheDocument());
     expect(within(dialog).queryByText(/hráči klubu/)).toBeNull();
     expect(within(dialog).queryByText(/Hráčov klubu je/)).toBeNull();
   });

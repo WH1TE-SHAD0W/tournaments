@@ -12,7 +12,20 @@ import type { StartPreviewState } from './use-start-preview';
  * players, and the seed picker (an ordered list of picked players; everyone else is drawn at random). The design's
  * drag-to-reorder becomes up and down buttons (keyboard and touch); a row is picked with its own button.
  */
-export function StartPreview({ preview, picked, onPick, busy }: { preview: StartPreviewState; picked: readonly string[]; onPick: (next: string[]) => void; busy: boolean }) {
+export function StartPreview({
+  preview,
+  picked,
+  onPick,
+  busy,
+  playerCount,
+}: {
+  preview: StartPreviewState;
+  picked: readonly string[];
+  onPick: (next: string[]) => void;
+  busy: boolean;
+  /** DIV-004 item 3: the server's count of the players the start takes; until it answers, the preview's own count. */
+  playerCount?: number;
+}) {
   const { t } = useTranslation('divisions');
   const { plan, players, fixedIds, seeds } = preview;
   const byId = new Map(players.map((player) => [player.id, player]));
@@ -61,7 +74,7 @@ export function StartPreview({ preview, picked, onPick, busy }: { preview: Start
 
       <p className="start-preview-notice">
         <Lock aria-hidden="true" />
-        <span>{plan.straightToBracket ? t('screen.stage.preview.straight') : t('screen.stage.preview.lock', { count: players.length })}</span>
+        <span>{plan.straightToBracket ? t('screen.stage.preview.straight') : t('screen.stage.preview.lock', { count: playerCount ?? players.length })}</span>
       </p>
 
       {preview.keep && !plan.straightToBracket && <p className="start-preview-notice start-preview-keep">{t('screen.stage.preview.keep')}</p>}

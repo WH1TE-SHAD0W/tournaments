@@ -26,8 +26,8 @@ describe('DIV-004 AC1: the five stages and the next move', () => {
 });
 
 describe('DIV-004 AC2: the confirmation lists what the server does', () => {
-  it('DIV-004 AC2: the start lists the draw, the registration close, the start time, the open groups and that a stage never goes back', () => {
-    expect(confirmLines('start')).toEqual(['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']);
+  it('DIV-004 AC2, AC3: the start lists the draw, the start time, the open groups and that a stage never goes back, and never that registration closes', () => {
+    expect(confirmLines('start')).toEqual(['start.draws', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']);
   });
 
   it('DIV-004 AC2, DIV-008: starting the group matches leads with the matches and the table queues, then the groups freezing, the every-player rule and that a stage never goes back', () => {
@@ -91,8 +91,8 @@ describe('DIV-005 item 4 (#893): a division straight to its bracket', () => {
     expect(goesStraight({})).toBe(false);
   });
 
-  it('DIV-005 item 4: its start confirmation says no groups are made (and keeps the registration, time, rename and format lines)', () => {
-    expect(confirmLines('start', true)).toEqual(['start.straight', 'start.registration', 'start.time', 'start.noRename', 'start.format', 'noBack']);
+  it('DIV-005 item 4: its start confirmation says no groups are made (and keeps the time, rename and format lines; DIV-004 AC3: no registration line)', () => {
+    expect(confirmLines('start', true)).toEqual(['start.straight', 'start.time', 'start.noRename', 'start.format', 'noBack']);
     expect(confirmLines('start', false)).toContain('start.draws');
   });
 

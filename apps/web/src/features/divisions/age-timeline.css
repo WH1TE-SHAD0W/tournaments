@@ -152,3 +152,15 @@
   .age-timeline-seam,
   .age-timeline-edge-line { transition: none; }
 }
+
+/* DIV-001 item 11: the floating bar of a narrow block, above it and outside it. It shows on hover, on keyboard focus
+   (focus-within, so Tab from the block reaches its buttons) and after a tap (data-open: a touch screen has no hover).
+   Its bottom padding bridges the space to the block, so the pointer can move from the block onto the bar. */
+.age-timeline-float { position: absolute; bottom: 100%; left: 50%; z-index: 70; display: none; padding-bottom: 4px; transform: translateX(-50%); }
+.age-timeline-float-start { left: 0; transform: none; }
+.age-timeline-float-end { right: 0; left: auto; transform: none; }
+.age-timeline-block:hover .age-timeline-float,
+.age-timeline-block:focus-within .age-timeline-float,
+.age-timeline-float[data-open='true'] { display: block; }
+.age-timeline-block[data-bar-dismissed='true'] .age-timeline-float { display: none; }
+.age-timeline-float-bar { min-height: 32px; }

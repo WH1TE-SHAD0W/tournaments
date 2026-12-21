@@ -1,7 +1,7 @@
 # Divisions and groups
 
-**What it is for.** Splitting the pool of players into divisions (kids under 18, men 18–35, 36–65, 65+, women of
-any age), drawing each division into round-robin groups, and locking the groups so their matches are created.
+**What it is for.** Splitting the pool of players into divisions (a new tournament starts with one, Deti 0–18; add men,
+women or narrower kids' divisions on the timeline), drawing each division into round-robin groups, and locking the groups so their matches are created.
 Each division moves on its own: one can be in its playoff while another is still drawing groups.
 
 Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the divisions and their stages, and **Skupiny**
@@ -12,32 +12,38 @@ Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the
 **Play-off** → **Dokončená**. A stage never goes back ([admin-division-stages.md](admin-division-stages.md)).
 
 ## Step by step, for each division
-1. **Check the divisions** on **Kategórie**: age range, sex rule, name. Create, rename, split or merge while the
-   division is in its first stage ([admin-divisions.md](admin-divisions.md)).
-2. **Put the players in divisions.** The card **NÁVRH PRIPRAVENÝ** suggests a division for every player in the pool:
-   review it and press **Potvrdiť zaradenie** ([admin-division-split.md](admin-division-split.md)). Single players
-   can be moved on **Hráči** ([admin-players.md](admin-players.md)).
+1. **Check the divisions** on **Kategórie**: age range, sex rule, name. Create (on the timeline), rename, split or
+   merge while the division is in its first stage ([admin-divisions.md](admin-divisions.md)).
+2. **Check who each division counts.** A card counts the active players of its phase whose age and sex fit it; they are
+   placed in it when it starts. Single players can be moved by hand on **Hráči** ([admin-players.md](admin-players.md)).
+   The stats block at the top says how many are **Priradení**, **Hrajú** and **Nepriradení**.
 3. **Merge small divisions.** A division with fewer than 3 players is marked; merge it into another.
-4. **Start the division** with **Spustiť kategóriu** on **Kategórie**. The groups are drawn and registration for
-   that division closes.
+4. **Start the division** with **Spustiť kategóriu** on **Kategórie**. It takes the players it counts and the groups
+   are drawn; registration stays open, so the youngest divisions can start while others still register.
 5. **Adjust the groups** on **Skupiny**: turn the division on with its toggle, drag or move and swap players,
    then **Uložiť zmeny** ([admin-groups.md](admin-groups.md)).
 6. **Start the group matches** with **Začať zápasy v skupinách** (this also locks the groups). The round-robin matches are created and the first ones go into the
    table queues at once ([tables-and-control-room.md](tables-and-control-room.md)).
 7. When the group matches are played, go on to [playoffs.md](playoffs.md).
 
+**Phases.** Once the first divisions run, **Vytvoriť ďalšiu fázu** moves everyone not in a started division, and the
+divisions that have not started, into a new phase with its own timeline
+([admin-divisions.md](admin-divisions.md#stats-block-and-phases-1317)).
+
 A division with fewer than 6 players always plays one group and no bracket: its group standings are its final
 placings ([playoffs.md](playoffs.md#a-division-without-a-bracket-under-6-players)).
 
 ## What the screens show
 - **Kategórie**: one card per division with its age range, sex rule, active players, the stage track with the
-  current step, and one button for the next move. The suggested split card is at the top.
+  current step, and one button for the next move. The stats block is at the top, then the phases one below the other.
 - **Skupiny**: the division toggles, then for every division that is on its name, one card per group (with the live
   standings once its group matches have started), the move and swap forms, the unsaved changes (**NEULOŽENÉ ZMENY**),
   and after the lock the schedule (**Bergerov rozpis**) by round.
 
 ## When something goes wrong
-- **A player registered late, after the start.** Before the lock: add them and move them into a group on **Skupiny**.
+- **A player registered late, after the start.** The app never puts them into a started division: they count in a
+  division of the latest phase they fit, or as **Nepriradení** until the next phase. To add them to a started division
+  before the lock, move them into it and into a group on **Skupiny**.
   After the lock: only a player who has not played can be moved, through **Presun hráča zo zamknutej skupiny**.
 - **A player leaves.** Withdraw them on **Hráči** ([admin-withdraw-player.md](admin-withdraw-player.md)). After the lock
   their unplayed matches become walkovers to the opponents.

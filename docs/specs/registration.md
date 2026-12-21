@@ -114,8 +114,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-17: **Default:** accepting a pending or waitlisted player (#327): refused when the cap is full (`REGISTRATION_FULL`; the admin raises the cap first), when the player is withdrawn (`INVALID_STATE`); an already active player is returned unchanged. 2026-12-17: **Default:** the review of the waiting players (#347) lists pending and waitlisted players, oldest registration first; a refusal there uses the withdraw dialog, worded for a player who was never in the pool.
 
 ### REG-006 Everyone goes into one shared pool
-- **Status:** accepted
-- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 part 1 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`)
+- **Status:** implemented
+- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1333 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`)
 - **Acceptance:**
   1. A new player has no division (the pool) and is in the latest phase (DIV-012). Their division
      follows the phase's age ranges (DIV-001 item 7) and is fixed when that division starts (DIV-004
@@ -127,7 +127,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4. 2026-12-20: owner's decision on
   #1317, 2026-12-20: items 1 and 2 changed: the suggestion is gone (DIV-002 retired), a player's
   division follows the phase's age ranges and is fixed at the division's start, and starting a
-  division leaves registration open. Status back to accepted.
+  division leaves registration open. Status back to accepted. 2026-12-20: items 1 and 2 implemented via #1317 and #1333;
+  status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** implemented

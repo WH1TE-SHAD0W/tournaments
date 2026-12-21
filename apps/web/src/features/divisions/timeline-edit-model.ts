@@ -225,7 +225,7 @@ export function uniqueName(wanted: string, taken: readonly string[]): string {
 /** A request that saves part of a timeline edit; the screen sends them in order. */
 export type EditStep =
   | { kind: 'patch'; id: string; change: RuleChange & { name?: string } }
-  | { kind: 'create'; id: string; input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] } }
+  | { kind: 'create'; id: string; input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule']; phase?: number } }
   | {
       kind: 'split';
       id: string;

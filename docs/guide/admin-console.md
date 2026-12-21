@@ -39,7 +39,7 @@ A chosen tournament opens on **Nastavenie**. The menu (a sidebar on a laptop, a 
 | Section | Address | What you do there | Guide |
 |---|---|---|---|
 | **Nastavenie** | `/admin/t/<id>/setup` | Details, tables, referee PIN, registration, points, match format, start and complete the tournament | [event-setup.md](event-setup.md) |
-| **Kategórie** | `/admin/t/<id>/divisions` | Divisions, the suggested split, the stage moves | [divisions-and-groups.md](divisions-and-groups.md) |
+| **Kategórie** | `/admin/t/<id>/divisions` | The stats block, the phases, divisions and their stage moves | [divisions-and-groups.md](divisions-and-groups.md) |
 | **Hráči** | `/admin/t/<id>/players` | Players: add, import, review, merge, withdraw, delete | [registration.md](registration.md) |
 | **Skupiny** | `/admin/t/<id>/groups` | Draw, adjust and lock the groups | [divisions-and-groups.md](divisions-and-groups.md) |
 | **Pavúk** | `/admin/t/<id>/bracket` | Qualifiers, tie deciders, the bracket, final places | [playoffs.md](playoffs.md) |

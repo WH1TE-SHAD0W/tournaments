@@ -62,6 +62,10 @@ const TOOLTIP_WIDTH = 224;
 const TOOLTIP_GAP = 20;
 /** Pixels a handle must move before it counts as a drag (a tap saves nothing). */
 const DRAG_THRESHOLD = 4;
+/** DIV-001 item 11 (Default): the narrowest block, in percent of the track, that still shows its split buttons inside it. */
+export const SPLITS_INSIDE_PCT = 8;
+/** DIV-001 item 11 (Default): the narrowest block that still shows its name and count inside it. */
+export const NAME_INSIDE_PCT = 5.2;
 
 /** Vertical place of a lane in the track (design: 10 px padding, a 12 px gap between the two rows). */
 function laneStyle(lane: Lane, dual: boolean): CSSProperties {
@@ -87,6 +91,13 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   // `startX` and `moved`: a tap on a handle (no move past a few pixels) saves nothing.
   const [drag, setDrag] = useState<{ id: string; side: EdgeSide; changes: RangeChange[]; age: number; startX: number; moved: boolean } | null>(null);
   const [edgeNote, setEdgeNote] = useState<string | null>(null);
+  // DIV-001 item 11: the narrow block whose floating bar a tap opened (a touch screen has no hover, and WebKit does not
+  // focus a tapped button); hover and keyboard focus open it with CSS alone.
+  const [barFor, setBarFor] = useState<string | null>(null);
+  // DIV-001 item 11: a bar the admin closed with Escape stays hidden (also on hover and focus) until the pointer and the
+  // focus have left its block, so content shown on hover or focus can be dismissed (WCAG 1.4.13).
+  const [barDismissed, setBarDismissed] = useState<string | null>(null);
+  const lastPointer = useRef<string | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const divisions = useMemo(() => (drag ? applyRanges(saved, drag.changes) : saved), [saved, drag]);
   const canEdit = edit !== undefined && !edit.busy;
@@ -95,6 +106,15 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   useEffect(() => {
     onPreview?.(previewChanges);
   }, [onPreview, previewChanges]);
+  // A tap or click anywhere outside the open bar's block closes it (DIV-001 item 11).
+  useEffect(() => {
+    if (barFor === null) return;
+    const close = (event: Event) => {
+      if (!(event.target instanceof Element && event.target.closest('[data-bar-open="true"]'))) setBarFor(null);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [barFor]);
   // A drag cut short by unmounting the timeline leaves no preview behind.
   useEffect(() => () => onPreview?.(null), [onPreview]);
   const gapFix = useMemo(() => (edit ? closeGaps(saved) : []), [edit, saved]);
@@ -154,6 +174,9 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
     const moved = drag.moved || Math.abs(event.clientX - drag.startX) >= DRAG_THRESHOLD;
     if (!moved) {
       setDrag(null);
+      // DIV-001 item 11: on a touch screen a narrow block is covered by its two 44 px edge handles, so a tap on a
+      // handle that does not move opens the block's floating bar, as a tap on the block does.
+      if (event.pointerType !== 'mouse' && blocks.some((block) => block.division.id === drag.id && block.widthPct < SPLITS_INSIDE_PCT)) setBarFor(drag.id);
       return;
     }
     const move = edgeMove(edit?.mode ?? 'linked', saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
@@ -401,7 +424,10 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                 // DIV-002 item 4: a division in the pool with fewer than 3 active players is flagged.
                 const small = count !== undefined && !block.locked && isTooSmall(count);
                 const compact = block.widthPct < 10;
-                const tiny = block.widthPct < 5.2;
+                // DIV-001 item 11 (Default): under 5.2 % the name and count leave the block, under 8 % the split buttons do;
+                // both go to a small floating bar above the block, shown on hover, keyboard focus or a tap.
+                const tiny = block.widthPct < NAME_INSIDE_PCT;
+                const narrow = block.widthPct < SPLITS_INSIDE_PCT;
                 const range = rangeText(division.minAge, division.maxAge);
                 const label = [
                   division.name,
@@ -424,12 +450,29 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                 const partner = actions && dual && division.sexRule === 'male' && block.widthPct >= 8 ? sexPartner(saved, source) : null;
                 const canSplitAge = actions && division.minAge < division.maxAge && division.minAge < maxAge;
                 const canSplitSex = actions && division.sexRule === 'any';
+                const floatSplits = narrow && (canSplitAge || canSplitSex);
+                const floatBar = floatSplits || tiny;
+                const barOpen = floatBar && barFor === division.id;
+                const barAlign = block.leftPct < 8 ? 'age-timeline-float-start' : block.leftPct + block.widthPct > 92 ? 'age-timeline-float-end' : '';
                 return (
                   <div
                     key={division.id}
                     data-testid={`age-timeline-block-${division.id}`}
                     data-locked={block.locked ? 'true' : undefined}
                     data-small={small ? 'true' : undefined}
+                    data-bar-open={barOpen ? 'true' : undefined}
+                    data-bar-dismissed={floatBar && barDismissed === division.id ? 'true' : undefined}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Escape' || !floatBar) return;
+                      setBarFor(null);
+                      setBarDismissed(division.id);
+                    }}
+                    onBlur={(event) => {
+                      if (barDismissed === division.id && !event.currentTarget.contains(event.relatedTarget as Node | null)) setBarDismissed(null);
+                    }}
+                    onMouseLeave={(event) => {
+                      if (barDismissed === division.id && !event.currentTarget.contains(document.activeElement)) setBarDismissed(null);
+                    }}
                     className={`age-timeline-block group absolute rounded-md border ${block.locked ? 'age-timeline-block-locked' : ''} ${dragging ? 'age-timeline-block-active' : ''}`}
                     style={{
                       left: `calc(${block.leftPct}% + 1px)`,
@@ -438,7 +481,24 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                       ['--block-colour' as string]: colour,
                     }}
                   >
-                    <button type="button" aria-label={label} onClick={() => onSelect(division.id)} className="age-timeline-block-main absolute inset-0 rounded-md" />
+                    <button
+                      type="button"
+                      aria-label={label}
+                      onPointerDown={(event) => {
+                        lastPointer.current = event.pointerType;
+                      }}
+                      onClick={() => {
+                        // A first tap on a narrow block opens its bar; the next tap (or a mouse click) opens the card.
+                        const tapped = lastPointer.current === 'touch' || lastPointer.current === 'pen';
+                        lastPointer.current = null;
+                        if (floatBar && tapped && !barOpen) {
+                          setBarFor(division.id);
+                          return;
+                        }
+                        onSelect(division.id);
+                      }}
+                      className="age-timeline-block-main absolute inset-0 rounded-md"
+                    />
                     <div className="pointer-events-none relative flex h-full w-full flex-col justify-between overflow-hidden px-3 py-2">
                       <div className="flex items-start justify-between gap-2" aria-hidden="true">
                         <div className="min-w-0">
@@ -461,7 +521,7 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                       </div>
                       {!tiny && (
                         <div className="space-y-1.5">
-                          {block.widthPct >= 8 && (canSplitAge || canSplitSex) && (
+                          {!narrow && (canSplitAge || canSplitSex) && (
                             <div className="age-timeline-actions pointer-events-auto flex items-center justify-center gap-1.5">
                               {canSplitSex && (
                                 <button
@@ -499,6 +559,47 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                         </div>
                       )}
                     </div>
+
+                    {floatBar && (
+                      <div className={`age-timeline-float ${barAlign}`} data-testid={`age-timeline-float-${division.id}`} data-open={barOpen ? 'true' : undefined}>
+                        <div className="age-timeline-float-bar flex items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-card px-1.5 py-1 shadow-lg">
+                          {tiny && (
+                            <span className="flex items-center gap-1.5 px-1" aria-hidden="true">
+                              {block.locked && <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                              {small && <CircleAlert className="age-timeline-warning-text h-3 w-3 shrink-0" />}
+                              <span className="text-xs font-bold leading-tight text-foreground">{division.name}</span>
+                              <span className="font-mono text-xs font-bold tabular-nums text-foreground">{count ?? '–'}</span>
+                            </span>
+                          )}
+                          {floatSplits && canSplitSex && (
+                            <button
+                              type="button"
+                              title={t('timeline.edit.splitSexTitle')}
+                              aria-label={t('timeline.edit.splitSexLabel', { name: division.name })}
+                              aria-disabled={canEdit ? undefined : true}
+                              onClick={() => canEdit && edit?.onSplitSex(division.id)}
+                              className="age-timeline-chip inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold"
+                            >
+                              <Rows2 className="age-timeline-accent h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span aria-hidden="true">{t('timeline.edit.splitSex')}</span>
+                            </button>
+                          )}
+                          {floatSplits && canSplitAge && (
+                            <button
+                              type="button"
+                              title={t('timeline.edit.splitAgeTitle')}
+                              aria-label={t('timeline.edit.splitAgeLabel', { name: division.name })}
+                              aria-disabled={canEdit ? undefined : true}
+                              onClick={() => canEdit && edit?.onSplitAge(division.id, maxAge)}
+                              className="age-timeline-chip inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold"
+                            >
+                              <Columns2 className="age-timeline-accent h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span aria-hidden="true">{t('timeline.edit.splitAge')}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {partner && (
                       <button

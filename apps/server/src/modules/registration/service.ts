@@ -1033,6 +1033,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   const result = await db.execute(sql`
     SELECT id, name, age, sex, phone, email, status, source, division_id as "divisionId", 
            division_manual as "divisionManual", phase,
+           EXISTS (SELECT 1 FROM ${groupMemberships} gm WHERE gm.player_id = ${players}.id) AS "inGroup",
            personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer",
            created_at as "createdAt", updated_at as "updatedAt"
     FROM ${players}
@@ -1052,6 +1053,8 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     divisionId: row.divisionId ? String(row.divisionId) : null,
     divisionManual: Boolean(row.divisionManual),
     phase: Number(row.phase ?? 1),
+    // DIV-001 item 7 (#1333): placed in a group, so a pool division's count keeps the player where stored, as `startSet`.
+    inGroup: Boolean(row.inGroup),
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
     clubPlayer: Boolean(row.clubPlayer),

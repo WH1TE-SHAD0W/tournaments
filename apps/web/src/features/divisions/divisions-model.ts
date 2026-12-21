@@ -19,6 +19,8 @@ export interface AdminDivision {
   /** The qualifier rule, for the start preview (#1113): how many reach the bracket, per group or in total. */
   qualifiersCount?: number;
   qualifiersMode?: 'per_group' | 'total';
+  /** DIV-012 item 1: the phase ("Fáza") the division belongs to; 1 when the server leaves it out. */
+  phase?: number;
 }
 
 /** The server's default target group size (DIV-005 AC1). */
@@ -43,8 +45,19 @@ export interface PlayerMembership {
   /** Admin-only fields for the age timeline's histogram (#1111); never shown per player there, only counted. */
   age: number | null;
   sex: string | null;
+  /** DIV-012 item 1: the player's phase; 1 when the server leaves it out. */
+  phase?: number;
+  /** DIV-001 item 7: moved by hand, so the player counts in the division they are in. */
+  divisionManual?: boolean;
+  /** DIV-001 item 7: placed in a group (by hand or a draw), so the player counts in the division they are in. */
+  inGroup?: boolean;
   /** ADM-018: a club player under 18 counts in an adult division, as if aged 18 (DIV-001 item 7). */
   clubPlayer?: boolean;
+}
+
+/** DIV-012 item 1: the phase of a division or a player (an older answer without the field is phase 1). */
+export function phaseOf(item: { phase?: number }): number {
+  return item.phase ?? 1;
 }
 
 /** The players of one division as this screen counts them. */

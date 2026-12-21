@@ -1,11 +1,27 @@
 # Admin: divisions (age and sex categories)
 
-For the divisions screen (DIV-001, DIV-002, DIV-003): every division with its age range, sex rule and active players.
+For the divisions screen (DIV-001, DIV-003, DIV-012): every division with its age range, sex rule and active players.
+
+## Stats block and phases (#1317)
+At the top, four tiles count the tournament's active players: **Registrovaní** (all of them), **Priradení** (counted in a
+division that has not started), **Hrajú** (in a started division) and **Nepriradení** (counted in no division, for
+example an adult when only a kids' division is open). The last three add up to the first.
+
+The event runs in phases (**Fáza 1**, **Fáza 2**, …), shown one below the other, each with its own timeline and cards.
+A new tournament has phase 1 with one division, **Deti** 0–18. A new player joins the latest phase. A timeline, its
+counts and its edits use only its own phase's divisions and players; a division created on a phase's timeline belongs
+to that phase.
+
+**Vytvoriť ďalšiu fázu** (under **Nepriradení**) opens a confirmation that says how many players and divisions move.
+On **Vytvoriť fázu** every active player who is not in a started division, and every division that has not started
+(with its players), moves to the new phase. Started divisions and their players stay where they are. When no division
+moves, the new phase gets one division from 0 to the middle age of its players (**Fáza N**). The button is off when
+nothing would move. The audit log keeps one entry with the counts.
 
 ## Age timeline
 Above the division cards, the **Časová os veku** shows every division as a block on an age axis (#1111):
 - Each block shows the division's name, its age range, its sex (**M**, **Ž** or **Všetci**), its active players and
-  their share of all active players with a known age, with a bar. Divisions for one sex sit on their own row:
+  their share of the phase's active players, with a bar. Divisions for one sex sit on their own row:
   **Muži** above, **Ženy** below; a division for any sex spans both rows. Each division keeps one colour from a
   fixed list, by its place in the list.
 - Behind the blocks, bars show how many active players have each age, with a smoothed line over them. Only counts
@@ -16,14 +32,18 @@ Above the division cards, the **Časová os veku** shows every division as a blo
 - **Max. vek** (60, 80, 90, 100 or 120) only changes how much of the axis is shown; a range that goes on past it reads
   "18–100+". Nothing is saved.
 - Press a block (or focus it and press Enter) to go to its card. On a phone the axis scrolls sideways.
+- A narrow block (under 8 % of the axis) has no room for its split buttons, and under 5.2 % none for its name and
+  count. Point at it, or move the keyboard focus to it, and a small bar above the block shows them; Tab reaches its
+  buttons. On a phone the first tap on the block opens the bar, the next opens the card, and a tap elsewhere closes it.
 
 **What the numbers count (#1296).** A block and its card show, for a division that has not started, the active players
-whose age and sex fit its range, wherever they are placed, so the number matches the bars under the block. A player who
-fits two divisions counts once, in the narrower range (tie: first by name). A started division shows the players it
-holds, and they are not counted anywhere else. A player without an age or sex counts in the division they are in. The
-**V kategórii je málo hráčov.** warning and the share use the same number. The line above the cards ("N hráčov V M
-kategóriách") still counts where the players are actually placed: a player in no division yet is placed only when you
-accept **Návrh rozdelenia**; saving a timeline edit does not place them. While you drag an edge, the blocks, the cards'
+of its phase whose age and sex fit its range, in no division or in another division that has not started, so the number
+matches the bars under the block. A player who fits two divisions counts once, in the narrower range (tie: first by
+name). A started division shows the players it holds, and they are not counted anywhere else. A player without an age
+or sex, a player you moved by hand, and a placed player who fits no division of the phase count in the division they are
+in. This is exactly who the division takes when it starts (#1317). The **V kategórii je málo hráčov.** warning and the
+share use the same number. Saving a timeline edit does not place players who are in no division yet; the start does.
+While you drag an edge, the blocks, the cards'
 counts, captions and age fields follow it at once and keep the new ranges while the save runs.
 
 ### Editing on the timeline
@@ -33,7 +53,8 @@ with a neighbour does not move either (#1112):
   is saved when you let go. Neighbours that touch the same edge (the same sex, or a division for any sex) move with it,
   so divisions stay edge to edge. With the keyboard, focus an edge (**… od veku** / **… do veku**) and press ← or → to
   move it by one year; each press is saved.
-- **Click a gap** to create a division over exactly those ages, for that sex ("Muži 36–39"; "Kategória 18–20" with one row).
+- **Click a gap** ("+ Nová kategória") to create a division over exactly those ages, for that sex ("Muži 36–39";
+  "Kategória 18–20" with one row). This is the only way to create a division; there is no create form (#1317).
 - **Opraviť medzery** (shown while an age is uncovered) gives every gap to the division just below it; a gap at the
   bottom goes to the division just above it.
 - **Rozdeliť vek** cuts the range in half: the older half becomes a new division with the same sex and takes the
@@ -42,7 +63,8 @@ with a neighbour does not move either (#1112):
 - The round button on the seam between two neighbours of the same sex, and **Zlúčiť M+Ž** between a men's and a
   women's division, merge them after a confirmation: every player of one moves into the other, which then covers both
   ranges, and the emptied division is removed. No undo.
-The buttons show when you point at a block or focus it; on a touch screen they are always shown.
+The buttons show when you point at a block or focus it; on a touch screen they are always shown (a narrow block's are in
+its bar, see above).
 
 **Players follow the ages (#1273).** Every saved edit (a released drag, a typed edge, a gap division, a seam merge, a
 quick split or **Opraviť medzery**, and an age or sex change in the rules pop-up) moves the players whose age and sex
@@ -55,13 +77,9 @@ falls in a gap stays where they are. The audit log shows one entry, **Preradenie
 **Prepojené hranice** (the default) keeps divisions edge to edge as described above. **Voľný rozsah** (#1114) moves only
 the edge you drag or type, also from the card's **Od veku** / **Do veku**, so two divisions of the same sex may cover the
 same ages. The shared ages are hatched red and labelled **Prekrytie**, and a line under the controls lists them
-("Kategórie sa prekrývajú: vek 36 (Muži)"). A player in an overlap fits two divisions: the split suggestion puts them
-in the one with the narrowest age range and marks their row **Hodí sa do dvoch kategórií**, so you can change it. The
+("Kategórie sa prekrývajú: vek 36 (Muži)"). A player in an overlap fits two divisions and counts in the one with the
+narrowest age range (tie: first by name). The
 mode is only a view setting; nothing about it is saved. Switching back to **Prepojené hranice** does not undo an overlap: edges link only where one division ends and the next begins, so close the overlap by moving an edge.
-
-## Create
-1. Enter a name that no other division has (case does not matter), the lowest and highest age (0 to 120) and the sex rule.
-2. Press **Vytvoriť kategóriu**. The new division starts empty; players are not moved into it here.
 
 ## Age range, sex rule, groups and sets
 - **Upraviť pravidlá** opens the division's rules pop-up. It changes the lowest age, the highest age and the sex rule;
@@ -76,11 +94,9 @@ mode is only a view setting; nothing about it is saved. Switching back to **Prep
   [admin-match-formats.md](admin-match-formats.md).
 - **Uložiť pravidlá** saves only what you changed; **Zrušiť** closes without saving.
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
-  new rule; the new rule applies when players are suggested for a division.
+  new rule; the cards count by the new rule, and the start takes the players it fits.
 - Two divisions of the same sex may overlap in age (DIV-001 AC4); the save is accepted. A player whose age fits
-  both is suggested to the division with the narrower age range (on a tie, the one first by name) and is flagged as
-  fitting two divisions, so you can change it before you accept (DIV-002 AC5). The flag is in the suggestion the
-  server returns (`fitsTwo`); its mark on the review screen comes with the age timeline.
+  both counts in the division with the narrower age range (on a tie, the one first by name).
 
 ## Rename, split and merge
 - **Premenovať** changes the name only. The name must stay unique.

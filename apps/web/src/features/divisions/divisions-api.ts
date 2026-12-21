@@ -17,6 +17,7 @@ interface DivisionsRoutes {
     lock: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
   };
   split: { $post: (args: Json) => Promise<Response> };
+  'next-phase': { $post: (args: Json) => Promise<Response> };
   merge: { $post: (args: Json) => Promise<Response> };
 }
 const divisionsRoutes = (api.api.admin as unknown as { divisions: DivisionsRoutes }).divisions;
@@ -37,7 +38,7 @@ export async function fetchDivisions(): Promise<AdminDivision[]> {
 export async function fetchMembership(): Promise<PlayerMembership[]> {
   const res = await api.api.admin.players.$get({ query: {} });
   const body = (await res.json()) as unknown as {
-    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; clubPlayer?: boolean }>;
+    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number; divisionManual?: boolean; inGroup?: boolean; clubPlayer?: boolean }>;
   };
   return body.players.map((player) => ({
     id: player.id,
@@ -45,15 +46,18 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
     status: player.status,
     age: player.age ?? null,
     sex: player.sex ?? null,
+    phase: player.phase ?? 1,
+    divisionManual: player.divisionManual ?? false,
+    inGroup: player.inGroup === true,
     clubPlayer: player.clubPlayer === true,
   }));
 }
 
 /**
- * DIV-003 AC1: creates a division. The id comes from the caller and is kept across retries of the same input
+ * DIV-003 AC1: creates a division (only from a phase's timeline, which sends its `phase`, DIV-012 item 4). The id comes from the caller and is kept across retries of the same input
  * (see `attemptId` in DivisionsScreen.tsx), so a lost answer cannot make a second division.
  */
-export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) {
+export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule']; phase?: number }) {
   const res = await divisionsRoutes.$post({ json: { id, ...input } });
   return res.json();
 }
@@ -144,7 +148,7 @@ export interface LockReply {
 }
 
 /**
- * DIV-004 AC3: starts a division from `pool` (generates its groups, closes its registration, records the start time).
+ * DIV-004 AC3: starts a division from `pool` (takes the players it counts, generates its groups and records the start time; registration stays open, #1317).
  * DIV-011 (#1113): the picked seeds go with it, best first; none picked sends an empty body as before. An identical
  * unanswered request is sent again with the same request id (rpc.ts).
  */
@@ -160,4 +164,21 @@ export async function startDivisionStage(id: string, seedPlayerIds: readonly str
 export async function lockDivisionStage(id: string): Promise<LockReply> {
   const res = await divisionsRoutes[':id'].lock.$post({ param: { id }, json: {} });
   return (await res.json()) as unknown as LockReply;
+}
+
+/** What `POST /divisions/next-phase` answers (DIV-012 item 3): the new phase and the counts it moved. */
+export interface NextPhaseReply {
+  phase: number;
+  movedPlayerCount: number;
+  movedDivisionCount: number;
+  createdDivisionId: string | null;
+}
+
+/**
+ * DIV-012 item 3: "Vytvoriť ďalšiu fázu". The body is empty; the request id comes from the typed client (rpc.ts), and an
+ * unanswered request is sent again with the same id, so a retry cannot create two phases.
+ */
+export async function createNextPhase(): Promise<NextPhaseReply> {
+  const res = await divisionsRoutes['next-phase'].$post({ json: {} });
+  return (await res.json()) as unknown as NextPhaseReply;
 }

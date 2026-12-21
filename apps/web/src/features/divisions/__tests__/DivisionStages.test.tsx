@@ -31,6 +31,8 @@ interface StageState {
   holdGroups?: Promise<unknown>;
   /** Every group-size read fails with a 500 (a failed read). */
   failGroups?: boolean;
+  /** DIV-004 item 3: the count `group-sizes` answers for a start (the server's start set). */
+  startCount?: number;
 }
 
 const division = (id: string, name: string, stage: string): FakeDivision => ({ id, name, minAge: 18, maxAge: 35, sexRule: 'any', stage });
@@ -49,6 +51,9 @@ function fakeServer(state: StageState) {
       return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
     }
     if (method === 'GET' && url.pathname === '/api/admin/players') return reply(200, { players: [] });
+
+    const sizesRead = /^\/api\/admin\/divisions\/([^/]+)\/group-sizes$/.exec(url.pathname);
+    if (method === 'GET' && sizesRead) return reply(200, { playerCount: state.startCount ?? 4, groupCount: 1, sizes: [state.startCount ?? 4] });
 
     const groupsRead = /^\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url.pathname);
     if (method === 'GET' && groupsRead) {
@@ -76,7 +81,7 @@ function fakeServer(state: StageState) {
         if (state.startRefusal) return reply(state.startRefusal.status, { code: state.startRefusal.code, field: state.startRefusal.field });
         if (found.stage !== 'pool') return reply(409, { code: 'MATCH_LOCKED' });
         found.stage = 'started';
-        return reply(200, { division: { ...found, bestOfOverrides: {} }, groups: [], memberships: [], unevenWarning: state.unevenWarning, lockedSummary: { groupsLocked: false, registrationClosed: true, startTimeRecorded: true } });
+        return reply(200, { division: { ...found, bestOfOverrides: {} }, groups: [], memberships: [], unevenWarning: state.unevenWarning, lockedSummary: { groupsLocked: false, registrationClosed: false, startTimeRecorded: true } });
       }
       if (state.lockRefusal) return reply(state.lockRefusal.status, { code: state.lockRefusal.code, field: state.lockRefusal.field });
       if (found.stage !== 'started') return reply(409, { code: 'MATCH_LOCKED' });
@@ -106,6 +111,13 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+/** The start confirmation, once the real count is read: the dialog keeps Confirm off until then (DIV-004 item 3). */
+async function startConfirm(): Promise<HTMLElement> {
+  const button = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+}
 
 /** The lock confirmation, once the group sizes are read: the dialog keeps Confirm off until then (DIV-008 AC1). */
 async function lockConfirm(): Promise<HTMLElement> {
@@ -154,7 +166,7 @@ describe('DIV-004 AC1: the stage of each division and its one next move', () => 
 });
 
 describe('DIV-004 AC2: each move opens a confirmation that lists what it locks, and sends nothing before it is confirmed', () => {
-  it('DIV-004 AC2: the start dialog lists the draw, the closed registration, the start time and that the stage never goes back', async () => {
+  it('DIV-004 AC2, AC3: the start dialog lists the draw, the start time and that the stage never goes back, and never that registration closes', async () => {
     const state: StageState = { divisions: [division('d-deti', 'Deti', 'pool')], calls: [], listReads: 0 };
     fakeServer(state);
     renderScreen();
@@ -162,13 +174,30 @@ describe('DIV-004 AC2: each move opens a confirmation that lists what it locks, 
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Skupiny sa vygenerujú/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Registrácia do tejto kategórie sa uzavrie/)).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent(/uzavrie|uzavretá|prihlasovanie/);
     expect(within(dialog).getByText('Zapíše sa čas začatia kategórie.')).toBeInTheDocument();
     expect(within(dialog).getByText(/Kategória prejde do ďalšej fázy a späť sa nevráti/)).toBeInTheDocument();
     expect(within(dialog).getByText('Formát zápasov (počet setov) tejto kategórie sa už nedá zmeniť.')).toBeInTheDocument();
     expect(state.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
     // The focus starts on the safe default, Cancel.
     expect(within(dialog).getByRole('button', { name: 'Zrušiť' })).toHaveFocus();
+  });
+
+  it('DIV-004 AC3: the start dialog shows the real count the start takes (the server\'s group-sizes count) before Confirm is enabled', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'pool')], calls: [], listReads: 0, startCount: 18, holdGroups: hold };
+    fakeServer(state);
+    renderScreen();
+    fireEvent.click(within(await region('Deti')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(state.calls.some((c) => c.path.endsWith('/group-sizes'))).toBe(true));
+    release();
+    expect(await within(dialog).findByText('Spustenie rozdelí 18 hráčov do skupín.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Spustiť kategóriu' })).toBeEnabled();
+    expect(dialog).not.toHaveTextContent(/uzavrie prihlasovanie/);
   });
 
   it('DIV-004 AC2: Escape closes the dialog without a move', async () => {
@@ -191,7 +220,7 @@ describe('DIV-004 AC1-2: a confirmed move reaches the server and the card shows 
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    fireEvent.click(await startConfirm());
     expect(await screen.findByText(/Kategória Deti začala\. Skupiny sú vygenerované/)).toHaveTextContent('Skupiny sú nevyvážené alebo má niektorá menej ako 3 hráčov.');
     expect(screen.queryByRole('dialog')).toBeNull();
     const again = await region('Deti');
@@ -250,6 +279,7 @@ describe('DIV-004 AC2: every refusal has its own text and the list shows the sta
       const readsBefore = state.listReads;
       fireEvent.click(within(deti).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Začať zápasy v skupinách' }));
       if (item.move === 'lock') await lockConfirm();
+      else await startConfirm();
       fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Začať zápasy' }));
       expect(await screen.findByText(item.text)).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -266,7 +296,7 @@ describe('DIV-004 AC2: every refusal has its own text and the list shows the sta
     const deti = await region('Deti');
     state.divisions[0].stage = 'started'; // another admin started it meanwhile
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    fireEvent.click(await startConfirm());
     await screen.findByText('Kategóriu medzitým posunul iný správca. Zoznam sa obnovil a ukazuje aktuálnu fázu.');
     const again = await region('Deti');
     expect(within(again).getByText('Začatá')).toHaveAttribute('aria-current', 'step');
@@ -280,7 +310,7 @@ describe('DIV-004 AC2: a lost answer is sent again with the same request id, and
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    fireEvent.click(await startConfirm());
     expect(await screen.findByText(/Odpoveď servera nedorazila/)).toBeInTheDocument();
     // The focus goes to Cancel once the request is over; the dialog stays open.
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Zrušiť' })).toHaveFocus();
@@ -330,7 +360,7 @@ describe('DIV-004 AC4: one division moving does not block the others', () => {
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    fireEvent.click(await startConfirm());
     const zeny = await region('Ženy');
     expect(within(zeny).getByRole('button', { name: 'Spustiť kategóriu' })).toBeEnabled();
     release();
@@ -345,7 +375,7 @@ describe('DIV-004 AC2: a move whose answer is lost is reported where the divisio
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    fireEvent.click(await startConfirm());
     expect(await screen.findByText('Kategória Deti je už vo fáze Začatá.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText(/neodoslal/)).toBeNull();
@@ -358,7 +388,8 @@ describe('DIV-004 AC2: a move whose answer is lost is reported where the divisio
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    const dialog = await screen.findByRole('dialog');
+    await startConfirm();
+    const dialog = screen.getByRole('dialog');
     dialog.focus();
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
     expect(within(dialog).getByRole('button', { name: 'Spustiť kategóriu' })).toHaveFocus();
@@ -381,7 +412,7 @@ describe('DIV-004 AC4: a late answer does not close another division\'s dialog',
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Spustiť kategóriu' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    fireEvent.click(await startConfirm());
     const zeny = await region('Ženy');
     fireEvent.click(within(zeny).getByRole('button', { name: 'Spustiť kategóriu' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Spustiť kategóriu Ženy?');

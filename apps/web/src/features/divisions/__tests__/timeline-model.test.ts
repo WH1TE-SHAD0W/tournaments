@@ -7,6 +7,11 @@ import {
   buildHistogram,
   countByRange,
   coverage,
+  nextPhaseMoves,
+  phasesOf,
+  phaseStats,
+  placeByRange,
+  playersOfPhase,
   coveringDivisions,
   densityPaths,
   divisionColour,
@@ -216,6 +221,82 @@ describe('countByRange: a division counts the players its age range shows', () =
   it('DIV-001 AC7: a player without an age or sex is counted in the division they are stored in', () => {
     const counts = countByRange([division('kids', 0, 17, 'any')], [player('a', null, 'M', 'kids'), player('b', 10, null, 'kids'), player('c', null, null, null)]);
     expect(counts.get('kids')).toBe(2);
+  });
+});
+
+describe('DIV-001 AC7 and DIV-012 (#1317): the count is the start set, per phase', () => {
+  type P = { id: string; age: number | null; sex: string | null; divisionId: string | null; status: string; phase?: number; divisionManual?: boolean; inGroup?: boolean };
+  const player = (id: string, age: number | null, sex: string | null, divisionId: string | null = null, extra: Partial<P> = {}): P => ({ id, age, sex, divisionId, status: 'active', ...extra });
+  const inPhase = (d: AdminDivision, phase: number) => ({ ...d, phase });
+
+  it('DIV-001 AC7: a player the admin moved by hand counts in the division they are in, not the one they fit', () => {
+    const divisions = [division('kids', 0, 17, 'any'), division('adults', 18, 120, 'any')];
+    const counts = countByRange(divisions, [player('a', 10, 'M', 'adults', { divisionManual: true }), player('b', 10, 'F', 'adults')]);
+    expect(Object.fromEntries(counts)).toEqual({ kids: 1, adults: 1 });
+  });
+
+  it('DIV-001 AC7: a stored player who fits no pool division of the phase counts where stored; an unstored one counts nowhere', () => {
+    const divisions = [division('kids', 0, 12, 'any'), division('teens', 13, 17, 'any')];
+    const placed = placeByRange(divisions, [player('a', 40, 'M', 'teens'), player('b', 40, 'F', null)]);
+    expect(placed.get('a')).toBe('teens');
+    expect(placed.get('b')).toBeNull();
+  });
+
+  it('DIV-001 AC7, DIV-012 item 4: a player counts only in a pool division of their own phase', () => {
+    const divisions = [inPhase(division('kids-1', 0, 17, 'any', 'started'), 1), inPhase(division('kids-2', 0, 17, 'any'), 2)];
+    const players = [player('late', 10, 'M', null, { phase: 2 }), player('old', 10, 'F', null, { phase: 1 }), player('held', 10, 'M', 'kids-1', { phase: 1 })];
+    const placed = placeByRange(divisions, players);
+    // A phase-1 player in no division has no pool division of phase 1 to fit: Nepriradení.
+    expect(Object.fromEntries(placed)).toEqual({ late: 'kids-2', old: null, held: 'kids-1' });
+    expect(Object.fromEntries(countByRange(divisions, players))).toEqual({ 'kids-1': 1, 'kids-2': 1 });
+  });
+
+  it('DIV-001 AC7: a stored player of a pool division takes that division\'s phase, so another phase\'s ranges never take them', () => {
+    const divisions = [inPhase(division('a-1', 0, 17, 'any'), 1), inPhase(division('a-2', 0, 9, 'any'), 2)];
+    expect(placeByRange(divisions, [player('p', 5, 'M', 'a-1', { phase: 1 })]).get('p')).toBe('a-1');
+  });
+
+  it('DIV-012 AC2: the four counts: Priradení in a pool division by the rule, Hrajú in a started one, Nepriradení nowhere; they sum to Registrovaní', () => {
+    const divisions = [division('kids', 0, 17, 'any'), division('men', 18, 120, 'male', 'group_stage')];
+    const players = [
+      player('a', 10, 'M', null),
+      player('b', 12, 'F', 'kids'),
+      player('c', 30, 'M', 'men'),
+      player('d', 40, 'F', null),
+      player('e', null, null, null),
+      player('w', 10, 'M', null, { status: 'withdrawn' }),
+    ];
+    const stats = phaseStats(divisions, players);
+    expect(stats).toEqual({ registered: 5, assigned: 2, playing: 1, unassigned: 2 });
+    expect(stats.assigned + stats.playing + stats.unassigned).toBe(stats.registered);
+  });
+
+  it('DIV-012 AC3: the next phase moves every active player in no division or a pool division, and every pool division', () => {
+    const divisions = [division('kids', 0, 17, 'any'), division('men', 18, 120, 'male', 'started')];
+    const players = [player('a', 10, 'M', null), player('b', 12, 'F', 'kids'), player('c', 30, 'M', 'men'), player('w', 10, 'M', null, { status: 'withdrawn' })];
+    expect(nextPhaseMoves(divisions, players)).toEqual({ players: 2, divisions: 1 });
+    expect(nextPhaseMoves([division('men', 18, 120, 'male', 'started')], [player('c', 30, 'M', 'men')])).toEqual({ players: 0, divisions: 0 });
+  });
+
+  it('DIV-001 AC7: a player placed in a group of a pool division counts there, like the start set on the server', () => {
+    const divisions = [division('young', 0, 12, 'any'), division('teen', 13, 17, 'any')];
+    const players = [player('a', 9, 'M', 'teen', { inGroup: true }), player('b', 9, 'M', 'teen')];
+    const counts = countByRange(divisions, players);
+    expect(counts.get('teen')).toBe(1);
+    expect(counts.get('young')).toBe(1);
+  });
+
+  it('DIV-012 AC3: the phase a new phase names counts players of any status, as the server does', () => {
+    expect(phasesOf([division('k', 0, 17, 'any')], [player('w', 10, 'M', null, { status: 'withdrawn', phase: 2 })])).toEqual([1, 2]);
+  });
+
+  it('DIV-012 AC4: the phases are stacked from 1, and a phase reads its own divisions\' players and its own unstored players', () => {
+    const divisions = [inPhase(division('k1', 0, 17, 'any', 'started'), 1), inPhase(division('k2', 0, 17, 'any'), 2)];
+    const players = [player('a', 10, 'M', 'k1', { phase: 1 }), player('b', 10, 'M', null, { phase: 2 }), player('c', 10, 'M', 'k2', { phase: 2 })];
+    expect(phasesOf(divisions, players)).toEqual([1, 2]);
+    expect(phasesOf([], [])).toEqual([1]);
+    expect(playersOfPhase(1, divisions, players).map((p) => p.id)).toEqual(['a']);
+    expect(playersOfPhase(2, divisions, players).map((p) => p.id)).toEqual(['b', 'c']);
   });
 });
 

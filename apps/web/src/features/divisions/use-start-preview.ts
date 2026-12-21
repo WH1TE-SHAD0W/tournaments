@@ -5,6 +5,8 @@ import { adminKey, adminRequest } from '../admin/admin-api';
 import { fetchGroups } from '../groups/api';
 import { sortSlovak } from '@/lib/sort';
 import type { AdminDivision } from './divisions-model';
+import { divisionsKey, fetchDivisions } from './divisions-api';
+import { placeByRange } from './timeline-model';
 import { fetchStartPlayers, startPlayersKey, type StartPlayer } from './start-preview-api';
 import { fixedPlaces, groupPlan, keepsEveryPlace, redrawsGroups, seedGroups, type GroupPlan, type PreviewGroup } from './start-preview-model';
 
@@ -12,7 +14,10 @@ export interface StartPreviewState {
   loading: boolean;
   failed: boolean;
   retry: () => void;
-  /** The division's active players in Slovak name order. */
+  /**
+   * The players the start takes, in Slovak name order: by DIV-001 item 7 (`placeByRange`, the server's start set), so a
+   * fitting player stored in no division or in another pool division of the phase is listed too (DIV-004 item 3).
+   */
   players: StartPlayer[];
   /** Players who keep their place (pinned, pre-assigned, pinned group): not seedable (DIV-011 item 4). */
   fixedIds: ReadonlySet<string>;
@@ -46,9 +51,14 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
   const divisionId = division?.id ?? '';
   const players = useQuery({ queryKey: startPlayersKey, queryFn: () => adminRequest(queryClient, fetchStartPlayers), enabled: on, refetchOnMount: 'always', retry: false });
   const groups = useQuery({ queryKey: adminKey('groups', divisionId), queryFn: () => fetchGroups(queryClient, divisionId), enabled: on, refetchOnMount: 'always', retry: false });
+  // The divisions of the tournament, for the start set's rule: the screen's cached list (opening the dialog does not read
+  // it again, so the dialog never closes on its own reload); until they are known the stored players are listed.
+  const divisions = useQuery({ queryKey: divisionsKey, queryFn: () => adminRequest(queryClient, fetchDivisions), enabled: on, retry: false, staleTime: Infinity, refetchOnMount: false });
   return useMemo(() => {
+    const everyone = players.data ?? [];
+    const placed = divisions.data ? placeByRange(divisions.data, everyone) : null;
     const active = sortSlovak(
-      (players.data ?? []).filter((player) => player.divisionId === divisionId && player.status === 'active'),
+      everyone.filter((player) => player.status === 'active' && (placed ? placed.get(player.id) === divisionId : player.divisionId === divisionId)),
       (player) => player.name,
     );
     const activeIds = new Set(active.map((player) => player.id));
@@ -94,6 +104,6 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
       keptGroupOf,
       club: clubShareWarnings({ sizes: plan.sizes, clubCount: clubIds.size, placedClubPerGroup }),
     };
-  }, [division, divisionId, on, picked, players, groups]);
+  }, [division, divisionId, on, picked, players, groups, divisions.data]);
 }
 

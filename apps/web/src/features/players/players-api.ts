@@ -21,6 +21,8 @@ export interface AdminPlayer {
   status: PlayerStatus;
   source: PlayerSource;
   divisionId: string | null;
+  /** DIV-012 item 1, ADM-003 item 1: the player's phase ("Fáza"); 1 when the answer leaves it out. */
+  phase?: number;
   phone: string | null;
   email: string | null;
   /** When the player registered (`players.created_at`, ISO text): the waitlist and review order (REG-005 AC2). */
@@ -88,6 +90,7 @@ interface PlayerAnswer {
   divisionId: string | null;
   phone: string | null;
   email: string | null;
+  phase?: number;
   /** The server's Date, sent as text; typed loosely here because the typed client reads it as JSON. */
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -103,6 +106,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     status: player.status as PlayerStatus,
     source: player.source as PlayerSource,
     divisionId: player.divisionId,
+    phase: typeof player.phase === 'number' ? player.phase : 1,
     phone: player.phone,
     email: player.email,
     createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,

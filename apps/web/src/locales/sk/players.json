@@ -17,6 +17,7 @@
     "status": "STAV",
     "source": "ZDROJ",
     "division": "KATEGÓRIA",
+    "phase": "FÁZA",
     "actions": "Akcie"
   },
   "row": {

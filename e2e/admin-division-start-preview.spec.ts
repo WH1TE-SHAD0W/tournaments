@@ -34,6 +34,8 @@ async function fakeAdmin(page: Page, data: State) {
     const path = new URL(req.url()).pathname.replace(/^\/api\/admin\/t\/[^/]+/, '');
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
     if (req.method() === 'GET' && path === '/divisions') return json(200, [{ ...data.division, bestOfOverrides: {} }]);
+    // DIV-004 item 3: the real count of the start (the server's start set).
+    if (req.method() === 'GET' && path === '/divisions/d-deti/group-sizes') return json(200, { playerCount: data.players.length, groupCount: 2, sizes: [4, 4] });
     if (req.method() === 'GET' && path === '/divisions/d-deti/groups') return json(200, data.groups.map((g) => ({ ...g, locked: false })));
     if (req.method() === 'POST' && path === '/divisions/d-deti/start') {
       data.starts.push(req.postDataJSON());
@@ -61,7 +63,9 @@ test('DIV-004 AC2: the start confirmation shows the groups, matches and qualifie
   await expect(stats.locator('div').nth(0)).toContainText('Skupiny');
   await expect(stats.locator('div').nth(1)).toContainText('12');
   await expect(stats.locator('div').nth(2)).toContainText('4');
-  await expect(dialog).toContainText('Spustenie uzavrie prihlasovanie a rozdelí 8 hráčov do skupín.');
+  // DIV-004 item 3 (#1317): the real count, and no word about closing registration.
+  await expect(dialog).toContainText('Spustenie rozdelí 8 hráčov do skupín.');
+  await expect(dialog).not.toContainText('uzavrie prihlasovanie');
   await expect(dialog.getByText('Zatiaľ nie sú vybraní žiadni nasadení hráči', { exact: false })).toBeVisible();
 });
 

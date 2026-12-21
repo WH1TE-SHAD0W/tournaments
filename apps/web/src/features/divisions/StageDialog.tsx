@@ -63,12 +63,13 @@ export function StageDialog({
     select: (groups) => groups.map((group) => ({ name: group.name, players: group.members.length })),
   });
   const summary = sizes.isSuccess && sizes.isFetchedAfterMount ? lockSizeSummary(sizes.data) : null;
+  // DIV-004 item 3: the real count the start takes (the server's start set, `group-sizes`), shown before confirming.
   // DIV-005 items 3 and 4: a saved straight choice counts only under 6 active players (from 6 on the start draws
-  // groups as before), so a start with that choice reads the player count first.
+  // groups as before), so a start with that choice waits for this count first.
   const smallReading = useQuery({
     queryKey: adminKey('divisions', divisionId, 'small-choice'),
     queryFn: () => fetchGroupSizes(queryClient, divisionId) as Promise<{ playerCount: number }>,
-    enabled: move === 'start' && straight,
+    enabled: move === 'start',
     refetchOnMount: 'always',
     retry: false,
   });
@@ -76,13 +77,13 @@ export function StageDialog({
   // A start does not wait for its preview (nothing can be picked before it loads, so it sends no seeds); only seeds
   // without a free place block it, since the server would refuse them.
   const startReady = division === undefined || preview.failed || (!preview.noRoom && !preview.plan.blocked);
-  const confirmReady = move === 'start' ? (!straight || smallReading.isSuccess || smallReading.isError) && startReady : summary !== null;
+  // A start waits for its real count (or its failed read, which shows the preview's own count).
+  const confirmReady = move === 'start' ? (smallReading.isSuccess || smallReading.isError) && startReady : summary !== null;
   const loadingSizes = move === 'lock' && summary === null && !sizes.isError;
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
     'start.draws': t('screen.stage.dialog.start.draws'),
     'start.straight': t('screen.stage.dialog.start.straight'),
-    'start.registration': t('screen.stage.dialog.start.registration'),
     'start.time': t('screen.stage.dialog.start.time'),
     'start.stillEditable': t('screen.stage.dialog.start.stillEditable'),
     'start.noRename': t('screen.stage.dialog.start.noRename'),
@@ -156,7 +157,7 @@ export function StageDialog({
             <X aria-hidden="true" />
           </button>
         </header>
-        {move === 'start' && division !== undefined && <StartPreview preview={preview} picked={picked} onPick={setPicked} busy={busy} />}
+        {move === 'start' && division !== undefined && <StartPreview preview={preview} picked={picked} onPick={setPicked} busy={busy} playerCount={smallReading.isSuccess && smallReading.isFetchedAfterMount ? smallReading.data.playerCount : undefined} />}
         <ul id="stage-text" className="admin-dialog-text">
           {summary && (
             <>
