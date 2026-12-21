@@ -1,0 +1,4 @@
+# Written by Ansible (cluster_node): the backup runs against this stack's Compose project.
+[Service]
+ExecStart=
+ExecStart=/bin/sh {{ cluster_dir }}/backup/backup-cluster.sh cluster --env-file {{ cluster_env_path }} --project {{ cluster_project }}

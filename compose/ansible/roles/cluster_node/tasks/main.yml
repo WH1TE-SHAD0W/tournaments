@@ -1,0 +1,115 @@
+---
+# Prepares one node for the stack without starting anything (PLT-015 item 8): the clone at the deployed commit,
+# the node's .env, the backup's rclone config (copied), age and rclone, the backup and watchdog units, the images.
+# Runs after cluster_preflight, which set cluster_preflight_env, cluster_preflight_new and cluster_preflight_has_etcd.
+
+- name: Note this node's number
+  ansible.builtin.set_fact:
+    cluster_node_index: "{{ node_name | regex_replace('^pg', '') }}"
+
+- name: Read the newest commit on main (first run without image_tag only)
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", ls-remote, origin, refs/heads/main]
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_node_main
+  changed_when: false
+  run_once: true
+  when: cluster_preflight_running_tag == '' and image_tag | default('') == ''
+
+- name: Choose the commit and image tag (what runs, else image_tag, else the head of main)
+  ansible.builtin.set_fact:
+    cluster_node_image_tag: >-
+      {{ cluster_preflight_running_tag if cluster_preflight_running_tag != ''
+         else (image_tag if image_tag | default('') != ''
+               else hostvars[ansible_play_hosts[0]].cluster_node_main.stdout.split() | first | default('')) }}
+
+- name: Refuse anything but a full 40-character commit SHA
+  ansible.builtin.assert:
+    that: cluster_node_image_tag is match('^[0-9a-f]{40}$')
+    fail_msg: "The image tag must be a full 40-character lowercase commit SHA. Nothing was changed."
+
+- name: Note the Patroni image tag and the etcd start state
+  ansible.builtin.set_fact:
+    # Patroni stays on the image it was created with; a new node starts from the app's commit.
+    cluster_node_patroni_tag: "{{ cluster_node_current.PATRONI_IMAGE_TAG | default('', true) or cluster_node_image_tag }}"
+    # Read by etcd only while its data is empty: new while the cluster is created, else existing.
+    cluster_node_etcd_state: >-
+      {{ 'new' if (cluster_preflight_new or (cluster_preflight_has_etcd and cluster_node_current.ETCD_INITIAL_CLUSTER_STATE | default('') == 'new'))
+         else 'existing' }}
+
+- name: Check out the commit in the clone
+  ansible.builtin.include_tasks: checkout.yml
+
+- name: Install age and rclone for the backups (PLT-007)
+  ansible.builtin.apt:
+    name: [age, rclone]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Write the node's .env (mode 600; the content is never shown)
+  ansible.builtin.template:
+    src: node.env.j2
+    dest: "{{ cluster_env_path }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Copy the backup bucket's rclone config (mode 600; the content is never shown)
+  ansible.builtin.copy:
+    src: "{{ cluster_rclone_source }}"
+    dest: "{{ cluster_rclone_config }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Install the backup and watchdog units (not started here)
+  ansible.builtin.include_tasks: units.yml
+
+- name: Check that the stack's Compose file is valid with this .env (nothing is printed)
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['config', '--quiet'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: false
+
+- name: Look for the app and Patroni images on this node
+  ansible.builtin.command:
+    argv:
+      - docker
+      - image
+      - inspect
+      - --format
+      - ok
+      - "{{ cluster_preflight_env.APP_IMAGE }}:{{ cluster_node_image_tag }}"
+      - "{{ cluster_preflight_env.PATRONI_IMAGE }}:{{ cluster_node_patroni_tag }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_node_images
+  failed_when: false
+  changed_when: false
+
+- name: Pull the stack's images
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['pull', '--quiet'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_node_pull
+  failed_when: false
+  changed_when: true
+  when: cluster_node_images.rc != 0
+
+- name: Stop when the images cannot be pulled
+  ansible.builtin.fail:
+    msg: >-
+      The images for {{ cluster_node_image_tag }} could not be pulled on {{ node_name }} (exit code {{ cluster_node_pull.rc }}).
+      Check that CI pushed both images for this commit and that both GHCR packages are visible to this VM.
+      Nothing was started.
+  when:
+    - cluster_node_pull is not skipped
+    - cluster_node_pull.rc != 0

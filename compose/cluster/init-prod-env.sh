@@ -11,7 +11,8 @@
 # - Writes ENV_FILE with mode 600. Default: prod.env next to the repository clone (outside it).
 #   It refuses a path inside a git work tree.
 # - Writes STACK=production: the cluster is production only (staging stays one VM, PLT-008 item 2).
-# - IMAGE_TAG is not stored: the deploy sets it. NODE_NAME is per node (node.env.example).
+# - IMAGE_TAG is not stored: the deploy sets it. NODE_NAME and the other per-node lines are added to each
+#   node's .env by Ansible (node.env.example).
 #
 # The helpers (input, checks) are the same as compose/init-env.sh.
 
@@ -36,6 +37,12 @@ TARGET="$TARGET_DIR/$(basename -- "$TARGET")"
 
 if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
   die "$TARGET already exists. Nothing was changed. Move it away yourself if you really want a new one. Note: a new file does not work with an existing cluster, because the database passwords are fixed when the cluster is first created."
+fi
+
+# The backup bucket's token goes in its own file next to prod.env (BACKUP_RCLONE_CONFIG on the nodes, PLT-007).
+RCLONE_FILE="$TARGET_DIR/backup_rclone.conf"
+if [ -e "$RCLONE_FILE" ] || [ -L "$RCLONE_FILE" ]; then
+  die "$RCLONE_FILE already exists. Nothing was changed. Move it away yourself if you really want a new one."
 fi
 
 if command -v git >/dev/null 2>&1 && git -C "$TARGET_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -212,6 +219,14 @@ is_https_url() {
   warn 'The address must start with https://'
   return 1
 }
+is_bucket() {
+  case $1 in
+    *[!a-z0-9-]* | -* | *-) warn 'A bucket name has only lower-case letters, digits and dashes, not at the start or end.'; return 1 ;;
+  esac
+  [ "${#1}" -ge 3 ] && [ "${#1}" -le 63 ] && return 0
+  warn 'A bucket name has 3 to 63 characters.'
+  return 1
+}
 is_age() {
   case $1 in
     *[!a-z0-9]*) warn 'An age public key has only lower-case letters and digits.'; return 1 ;;
@@ -249,17 +264,12 @@ ask ADMIN_1_NAME 'Admin 1 name:' 0 0 any 'Admin One'
 ask ADMIN_2_EMAIL 'Admin 2 email:' 0 1 is_email
 ask_password ADMIN_2_PASSWORD 'Admin 2 password'
 ask ADMIN_2_NAME 'Admin 2 name:' 0 0 any 'Admin Two'
-ask BACKUP_S3_ENDPOINT 'Backup bucket endpoint (PLT-007), https://<account>.eu.r2.cloudflarestorage.com:' 0 0 is_https_url
-BACKUP_S3_BUCKET=''
-BACKUP_S3_ACCESS_KEY_ID=''
-BACKUP_S3_SECRET_ACCESS_KEY=''
-BACKUP_AGE_RECIPIENT=''
-if [ -n "$BACKUP_S3_ENDPOINT" ]; then
-  ask BACKUP_S3_BUCKET 'Backup bucket name (private):' 0 1 any
-  ask BACKUP_S3_ACCESS_KEY_ID 'Backup key id (write-only for that bucket):' 1 1 any
-  ask BACKUP_S3_SECRET_ACCESS_KEY 'Backup secret key:' 1 1 any
-  ask BACKUP_AGE_RECIPIENT 'age public key the backups are encrypted to (age1...):' 0 1 is_age
-fi
+# Backups are required on the cluster (PLT-007): Ansible's preflight refuses a prod.env without them.
+ask BACKUP_ENDPOINT 'Backup bucket endpoint (PLT-007), https://<account>.eu.r2.cloudflarestorage.com:' 0 1 is_https_url
+ask BACKUP_BUCKET_NAME 'Backup bucket name (private, EU):' 0 1 is_bucket
+ask BACKUP_KEY_ID 'Backup token key id (Object Read & Write, scoped to that one bucket):' 1 1 any
+ask BACKUP_KEY_SECRET 'Backup token secret:' 1 1 any
+ask BACKUP_AGE_RECIPIENT 'age public key the backups are encrypted to (age1...):' 0 1 is_age
 
 # ---------------------------------------------------------------- secrets
 
@@ -295,7 +305,6 @@ CONTENT=$(
   line PORT 3000
   line APP_IMAGE ghcr.io/wh1te-shad0w/tournaments
   line PATRONI_IMAGE ghcr.io/wh1te-shad0w/tournaments-patroni
-  line PATRONI_IMAGE_TAG ''
   line APP_ORIGIN "$APP_ORIGIN"
   line POSTGRES_SUPERUSER_PASSWORD "$POSTGRES_SUPERUSER_PASSWORD"
   line POSTGRES_REPLICATION_PASSWORD "$POSTGRES_REPLICATION_PASSWORD"
@@ -324,11 +333,22 @@ CONTENT=$(
   line ADMIN_2_EMAIL "$ADMIN_2_EMAIL"
   line ADMIN_2_PASSWORD "$ADMIN_2_PASSWORD"
   line ADMIN_2_NAME "$ADMIN_2_NAME"
-  line BACKUP_S3_ENDPOINT "$BACKUP_S3_ENDPOINT"
-  line BACKUP_S3_BUCKET "$BACKUP_S3_BUCKET"
-  line BACKUP_S3_ACCESS_KEY_ID "$BACKUP_S3_ACCESS_KEY_ID"
-  line BACKUP_S3_SECRET_ACCESS_KEY "$BACKUP_S3_SECRET_ACCESS_KEY"
   line BACKUP_AGE_RECIPIENT "$BACKUP_AGE_RECIPIENT"
+  # <rclone remote>:<bucket>; the remote is in backup_rclone.conf next to this file.
+  line BACKUP_BUCKET "r2:$BACKUP_BUCKET_NAME"
+)
+
+# rclone's config for the bucket (#1352): only the remote `r2`, with the token scoped to the one bucket.
+RCLONE_CONTENT=$(
+  printf '# Created by compose/cluster/init-prod-env.sh: the backup bucket token. Keep it with prod.env, mode 600.\n'
+  printf '[r2]\n'
+  printf 'type = s3\n'
+  printf 'provider = Cloudflare\n'
+  printf 'access_key_id = %s\n' "$BACKUP_KEY_ID"
+  printf 'secret_access_key = %s\n' "$BACKUP_KEY_SECRET"
+  printf 'endpoint = %s\n' "$BACKUP_ENDPOINT"
+  printf 'acl = private\n'
+  printf 'no_check_bucket = true\n'
 )
 
 umask 077
@@ -338,13 +358,15 @@ if ! (set -C && : >"$TARGET") 2>/dev/null; then
 fi
 chmod 600 "$TARGET"
 printf '%s\n' "$CONTENT" >"$TARGET"
+if ! (set -C && : >"$RCLONE_FILE") 2>/dev/null; then
+  die "$RCLONE_FILE appeared while the questions were answered. prod.env was written; backup_rclone.conf was not."
+fi
+chmod 600 "$RCLONE_FILE"
+printf '%s\n' "$RCLONE_CONTENT" >"$RCLONE_FILE"
 
-printf '\nWritten: %s (mode 600), for the production cluster\n' "$TARGET" >&2
+printf '\nWritten: %s and %s (mode 600), for the production cluster\n' "$TARGET" "$RCLONE_FILE" >&2
 printf 'Generated: the Postgres superuser, replication, rewind and app passwords, the Patroni API password, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET, PIN_ENCRYPTION_KEY (values are not shown).\n' >&2
-printf 'Keep a copy of this file in a password manager. Nothing else holds the secrets.\n' >&2
+printf 'Keep a copy of both files in a password manager. Nothing else holds the secrets.\n' >&2
 if [ -z "$TURNSTILE_SECRET_KEY" ] || [ -z "$TURNSTILE_SITE_KEY" ]; then
   printf 'Warning: Turnstile is not complete. Without both keys every registration is refused.\n' >&2
-fi
-if [ -z "$BACKUP_S3_ENDPOINT" ]; then
-  printf 'Warning: no backup bucket. PLT-007 backups need one before real data goes in; add the BACKUP_* lines then.\n' >&2
 fi

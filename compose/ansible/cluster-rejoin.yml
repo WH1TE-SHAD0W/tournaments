@@ -1,0 +1,263 @@
+---
+# Bring one node back into the cluster: a rebuilt VM, or a node whose etcd member was lost or left out by
+# cluster.yml. Its etcd member is removed and added again from a healthy peer, its old etcd data is moved aside
+# (never deleted), and its Patroni joins as a standby (Patroni rewinds or clones it; never as leader on its own,
+# PLT-015 item 6). -e reinit=true also makes Patroni clone this node's database from the leader again.
+# Usage: ansible-playbook -i <inventory> cluster-rejoin.yml -e node=<pg1|pg2|pg3> -e env_file=<prod.env> --ask-become-pass
+
+- name: Check everything before any VM changes
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Refuse a node that is not pg1, pg2 or pg3  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that: node | default('') in cluster_node_names
+        fail_msg: "Give the node to rejoin: -e node=<{{ cluster_node_names | join('|') }}>. Nothing was changed."
+      run_once: true
+  roles:
+    - cluster_preflight
+  tasks:
+    - name: Group the node to rejoin and its peers
+      ansible.builtin.group_by:
+        key: "{{ 'cluster_rejoin_target' if node_name == node else 'cluster_rejoin_peers' }}"
+      changed_when: false
+
+    - name: Read Patroni's member list from a peer
+      ansible.builtin.command:
+        argv: "{{ cluster_patronictl }}"
+      register: cluster_rejoin_members
+      failed_when: false
+      changed_when: false
+      when: node_name != node
+
+    - name: Note the peers' view  # noqa: run-once[task]
+      ansible.builtin.set_fact:
+        cluster_rejoin_view: >-
+          {{ (ansible_play_hosts | map('extract', hostvars, 'cluster_rejoin_members') | selectattr('rc', 'defined')
+              | selectattr('rc', 'equalto', 0) | map(attribute='stdout') | first | default('[]')) | from_json }}
+      run_once: true
+
+    - name: Refuse unless a peer leads, and never the node to rejoin  # noqa: run-once[task]
+      ansible.builtin.assert:
+        that:
+          - cluster_rejoin_view | selectattr('Role', 'equalto', 'Leader') | list | length == 1
+          - cluster_rejoin_view | selectattr('Role', 'equalto', 'Leader') | map(attribute='Member') | first != node
+        fail_msg: >-
+          {{ node }} can rejoin only while one of the other nodes is the Patroni leader. Switch the leader first
+          (patronictl switchover) or check cluster-status.yml. Nothing was changed.
+      run_once: true
+
+- name: Prepare the VM to rejoin
+  hosts: cluster_rejoin_target
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  roles:
+    - vm_setup
+    - cluster_node
+
+- name: Replace the node's etcd member
+  hosts: cluster_rejoin_target
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars:
+    cluster_rejoin_peer: "{{ groups['cluster_rejoin_peers'] | first }}"
+  tasks:
+    - name: Read the etcd members from a peer
+      ansible.builtin.command:
+        argv: "{{ cluster_etcd_members }}"
+      delegate_to: "{{ cluster_rejoin_peer }}"
+      register: cluster_rejoin_etcd
+      changed_when: false
+
+    - name: Read whether this node's etcd answers
+      ansible.builtin.command:
+        argv: [docker, exec, tournaments_cluster_etcd, etcdctl, --endpoints=http://127.0.0.1:2379, endpoint, health]
+      register: cluster_rejoin_local
+      failed_when: false
+      changed_when: false
+
+    - name: Find this node's member among the peers' members
+      ansible.builtin.set_fact:
+        cluster_rejoin_member: >-
+          {{ (cluster_rejoin_etcd.stdout | from_json).members | default([])
+             | selectattr('peerURLs', 'contains', cluster_rejoin_peer_url) | list }}
+      vars:
+        cluster_rejoin_peer_url: "http://{{ node_name }}.{{ cluster_preflight_env.TS_TAILNET_SUFFIX }}:2380"
+
+    - name: Note whether there is anything to do for etcd
+      ansible.builtin.set_fact:
+        cluster_rejoin_etcd_ok: >-
+          {{ cluster_rejoin_local.rc == 0 and cluster_rejoin_member | length == 1
+             and (cluster_rejoin_member[0].name | default('')) == node_name and not (force | default(false) | bool) }}
+
+    - name: Report that the etcd member is healthy (nothing is replaced)
+      ansible.builtin.debug:
+        msg: "{{ node_name }}'s etcd member is healthy; it is kept. Add -e force=true to replace it anyway."
+      when: cluster_rejoin_etcd_ok
+
+    - name: Replace the etcd member
+      when: not cluster_rejoin_etcd_ok
+      block:
+        - name: Stop this node's etcd
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['stop', 'etcd'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Remove the old member from the cluster
+          ansible.builtin.command:
+            argv:
+              - docker
+              - exec
+              - tournaments_cluster_etcd
+              - etcdctl
+              - --endpoints=http://127.0.0.1:2379
+              - member
+              - remove
+              - "{{ '%x' | format(item.ID) }}"
+          delegate_to: "{{ cluster_rejoin_peer }}"
+          loop: "{{ cluster_rejoin_member }}"
+          loop_control:
+            label: "{{ node_name }}"
+          changed_when: true
+
+        - name: Look for the old etcd data
+          ansible.builtin.command:
+            argv: [docker, volume, ls, -q, --filter, "name=^{{ cluster_project }}_etcd_data$"]
+          register: cluster_rejoin_volume
+          changed_when: false
+
+        # Moved aside inside the volume, never deleted; etcd starts with an empty member folder.
+        - name: Move the old etcd data aside
+          ansible.builtin.command:
+            argv:
+              - docker
+              - run
+              - --rm
+              - --entrypoint
+              - /bin/sh
+              - -v
+              - "{{ cluster_project }}_etcd_data:/etcd-data"
+              - "{{ cluster_node_current.APP_IMAGE | default(cluster_preflight_env.APP_IMAGE) }}:{{ cluster_node_image_tag }}"
+              - -c
+              - 'if [ -d /etcd-data/member ]; then mv /etcd-data/member "/etcd-data/member.before-rejoin-$(date -u +%Y%m%dT%H%M%SZ)"; fi'
+          changed_when: true
+          when: cluster_rejoin_volume.stdout | trim | length > 0
+
+        - name: Make etcd join the existing cluster
+          ansible.builtin.lineinfile:
+            path: "{{ cluster_env_path }}"
+            regexp: '^ETCD_INITIAL_CLUSTER_STATE='
+            line: "ETCD_INITIAL_CLUSTER_STATE='existing'"
+          diff: false
+
+        - name: Add the member again
+          ansible.builtin.command:
+            argv:
+              - docker
+              - exec
+              - tournaments_cluster_etcd
+              - etcdctl
+              - --endpoints=http://127.0.0.1:2379
+              - member
+              - add
+              - "{{ node_name }}"
+              - "--peer-urls=http://{{ node_name }}.{{ cluster_preflight_env.TS_TAILNET_SUFFIX }}:2380"
+          delegate_to: "{{ cluster_rejoin_peer }}"
+          changed_when: true
+
+        - name: Start Tailscale
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'tailscale'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Wait for Tailscale to be healthy
+          ansible.builtin.command:
+            argv: "{{ cluster_inspect_health + ['tournaments_cluster_tailscale'] }}"
+          register: cluster_rejoin_ts
+          until: cluster_rejoin_ts.stdout | default('') | trim == 'healthy'
+          retries: 60
+          delay: 2
+          changed_when: false
+
+        - name: Start etcd as the new member
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--force-recreate', 'etcd'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+- name: Bring the rest of the node up
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Clone this node's database from the leader again (reinit=true)
+      when:
+        - reinit | default(false) | bool
+        - node_name == node
+      block:
+        - name: Start Patroni on this node
+          ansible.builtin.command:
+            argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'patroni'] }}"
+          become: true
+          become_user: "{{ deploy_user }}"
+          changed_when: true
+
+        - name: Wait for Patroni's API to answer
+          ansible.builtin.command:
+            argv:
+              - docker
+              - exec
+              - tournaments_cluster_patroni
+              - python3
+              - -c
+              - |
+                import urllib.request, urllib.error
+                try:
+                    urllib.request.urlopen('http://127.0.0.1:8008/patroni', timeout=2)
+                except urllib.error.HTTPError:
+                    pass
+          register: cluster_rejoin_api
+          until: cluster_rejoin_api.rc == 0
+          retries: 60
+          delay: 2
+          changed_when: false
+
+        - name: Ask Patroni to clone this node from the leader
+          ansible.builtin.command:
+            argv:
+              - docker
+              - exec
+              - tournaments_cluster_patroni
+              - patronictl
+              - -c
+              - /etc/patroni/patroni.yml
+              - reinit
+              - --force
+              - --wait
+              - tournaments-production
+              - "{{ node }}"
+          changed_when: true
+
+    - name: Start what is not running, in order, and wait
+      ansible.builtin.include_role:
+        name: cluster_start
+
+- name: Summary
+  hosts: tournaments_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Print the summary line
+      ansible.builtin.include_role:
+        name: cluster_start
+        tasks_from: summary.yml

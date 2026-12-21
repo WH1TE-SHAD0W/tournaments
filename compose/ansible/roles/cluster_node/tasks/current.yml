@@ -1,0 +1,21 @@
+---
+# Reads only the lines of the node's .env that hold no secret (image names and tags, etcd's start state) into
+# cluster_node_current. A node without a .env gives an empty dict.
+
+- name: Read the lines Ansible owns in this node's .env, if it has one (no secret is read)
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -E
+      - '^(APP_IMAGE|IMAGE_TAG|PREVIOUS_IMAGE_TAG|PATRONI_IMAGE_TAG|ETCD_INITIAL_CLUSTER_STATE)='
+      - "{{ cluster_env_path }}"
+  register: cluster_node_current_lines
+  failed_when: cluster_node_current_lines.rc > 2
+  changed_when: false
+
+- name: Note what this node runs now
+  ansible.builtin.set_fact:
+    cluster_node_current: >-
+      {{ dict(cluster_node_current_lines.stdout_lines
+              | map('regex_replace', "^([A-Z_]+)='?(.*?)'?$", '\1=\2')
+              | map('split', '=', 1)) }}

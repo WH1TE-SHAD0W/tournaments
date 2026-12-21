@@ -1,0 +1,220 @@
+---
+# Brings the stack up in order on the serving nodes (PLT-015 item 8), waiting for each step on all of them.
+# Only what is not running is started (`up --no-recreate`): a second run on a healthy cluster changes nothing,
+# and nothing is ever bootstrapped again over existing data. Updating images is cluster-deploy.yml's job.
+
+- name: List the cluster containers that run on this node
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.project={{ cluster_project }}"
+      - --format
+      - '{% raw %}{{.Label "com.docker.compose.service"}}{% endraw %}'
+  register: cluster_start_ps
+  changed_when: false
+
+- name: Note what runs, and the serving nodes
+  ansible.builtin.set_fact:
+    cluster_start_running: "{{ cluster_start_ps.stdout_lines }}"
+    cluster_start_serving: "{{ ansible_play_hosts | map('extract', hostvars, 'node_name') | list }}"
+
+# ---------------------------------------------------------------- 1. Tailscale
+
+- name: Start Tailscale
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'tailscale'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when: "'tailscale' not in cluster_start_running"
+
+- name: Wait for Tailscale to be healthy
+  ansible.builtin.command:
+    argv: "{{ cluster_inspect_health + ['tournaments_cluster_tailscale'] }}"
+  register: cluster_start_ts
+  until: cluster_start_ts.stdout | default('') | trim == 'healthy'
+  retries: 60
+  delay: 2
+  changed_when: false
+
+# The output names tailnet addresses: it is kept, not shown.
+- name: Ping every other serving node over Tailscale
+  ansible.builtin.command:
+    argv: [docker, exec, tournaments_cluster_tailscale, tailscale, ping, -c, "10", --timeout, 2s, "{{ item }}"]
+  loop: "{{ cluster_start_serving | difference([node_name]) }}"
+  register: cluster_start_ping
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Stop when a node cannot reach another over Tailscale
+  ansible.builtin.fail:
+    msg: >-
+      {{ node_name }} cannot reach {{ cluster_start_ping.results | rejectattr('stdout', 'search', 'pong')
+      | map(attribute='item') | join(', ') }} over Tailscale. Check the ACL (tag:tournaments-prod, ports 5432, 2379,
+      2380, 8008) and that every node is in the tailnet. Nothing else was started.
+  when: cluster_start_ping.results | rejectattr('stdout', 'search', 'pong') | list | length > 0
+
+# tailscale ping exits non-zero when the answers come only through a relay (DERP).
+- name: Warn about pairs that reach each other only through a relay
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ node_name }} reaches {{ cluster_start_ping.results | rejectattr('rc', 'equalto', 0)
+      | map(attribute='item') | join(', ') }} only through a Tailscale relay, not directly. It works, but it is slower.
+  when: cluster_start_ping.results | rejectattr('rc', 'equalto', 0) | list | length > 0
+
+# ---------------------------------------------------------------- 2. etcd
+
+- name: Start etcd
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'etcd'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when: "'etcd' not in cluster_start_running"
+
+- name: Wait for every etcd member to be healthy
+  ansible.builtin.command:
+    argv: "{{ cluster_etcd_health }}"
+  register: cluster_start_etcd
+  # etcdctl exits 1 while any member is unhealthy (a node left for cluster-rejoin.yml) but still prints the list:
+  # every serving node must be healthy.
+  until: >-
+    cluster_start_etcd.rc in [0, 1]
+    and cluster_start_etcd.stdout | default('') is match('^\s*[[]')
+    and (cluster_start_etcd.stdout | from_json | selectattr('health') | list | length) >= (cluster_start_serving | length)
+  retries: 60
+  delay: 2
+  changed_when: false
+  run_once: true
+
+# ---------------------------------------------------------------- 3. Patroni
+
+# A new cluster: the first node creates the database alone, then the others clone it.
+- name: Start Patroni on the first node (it creates the database)
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'patroni'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when:
+    - cluster_preflight_new
+    - node_name == cluster_node_names[0]
+    - "'patroni' not in cluster_start_running"
+
+- name: Wait for the first node to lead (GET /primary answers 200)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - tournaments_cluster_patroni
+      - python3
+      - -c
+      - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/primary', timeout=2)"
+  register: cluster_start_primary
+  until: cluster_start_primary.rc == 0
+  retries: 90
+  delay: 2
+  changed_when: false
+  when:
+    - cluster_preflight_new
+    - node_name == cluster_node_names[0]
+
+- name: Start Patroni on the other nodes (or on every node of an existing cluster)
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'patroni'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when:
+    - not (cluster_preflight_new and node_name == cluster_node_names[0])
+    - "'patroni' not in cluster_start_running"
+
+- name: Wait for one leader and every other node streaming, one of them synchronously
+  ansible.builtin.command:
+    argv: "{{ cluster_patronictl }}"
+  register: cluster_start_patroni
+  until: >-
+    cluster_start_patroni.rc == 0
+    and (cluster_start_patroni.stdout | from_json | selectattr('Role', 'equalto', 'Leader')
+         | selectattr('State', 'equalto', 'running') | list | length) == 1
+    and (cluster_start_patroni.stdout | from_json | rejectattr('Role', 'equalto', 'Leader')
+         | selectattr('State', 'equalto', 'streaming') | selectattr('Member', 'in', cluster_start_serving)
+         | list | length) >= (cluster_start_serving | length) - 1
+    and ((cluster_start_serving | length) < 2
+         or (cluster_start_patroni.stdout | from_json | selectattr('Role', 'equalto', 'Sync Standby') | list | length) >= 1)
+  retries: 150
+  delay: 2
+  changed_when: false
+  run_once: true
+
+# ---------------------------------------------------------------- 4. import (never by default)
+
+# PLT-015 Default: production starts empty. A dump is imported only when import_dump is given on a new cluster.
+- name: Import a dump into the new cluster's leader
+  ansible.builtin.include_tasks: import.yml
+  when:
+    - import_dump | default('') | length > 0
+    - cluster_preflight_new
+
+# ---------------------------------------------------------------- 5. HAProxy and the migrations
+
+- name: Start HAProxy
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'haproxy'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when: "'haproxy' not in cluster_start_running"
+
+# The migrations take an advisory lock and apply only what is missing; while the app runs on every serving node,
+# its commit's migrations have already run, so the step is skipped.
+- name: Run the migrations once, on the first serving node
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['run', '--rm', '-T', '--no-deps', 'migrate'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: cluster_start_migrate
+  changed_when: true
+  run_once: true
+  when: >-
+    ansible_play_hosts | map('extract', hostvars, 'cluster_start_running')
+    | reject('contains', 'app') | list | length > 0
+
+# ---------------------------------------------------------------- 6. the app
+
+- name: Start the app
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'app'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when: "'app' not in cluster_start_running"
+
+- name: Wait for the app to be healthy
+  ansible.builtin.command:
+    argv: "{{ cluster_inspect_health + ['tournaments_cluster_app'] }}"
+  register: cluster_start_app
+  until: cluster_start_app.stdout | default('') | trim == 'healthy'
+  retries: 60
+  delay: 2
+  changed_when: false
+
+# ---------------------------------------------------------------- 7. the tunnel, the watchdog, the backups
+
+- name: Start cloudflared
+  ansible.builtin.command:
+    argv: "{{ cluster_compose + ['up', '-d', '--no-deps', '--no-recreate', 'cloudflared'] }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true
+  when: "'cloudflared' not in cluster_start_running"
+
+- name: Start the watchdog and the backup timer, now and at every boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: "{{ ['tournaments-watchdog.service', 'tournaments-backup.timer'] | select('in', cluster_node_installed_units | default([])) | list }}"

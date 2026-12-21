@@ -1,0 +1,115 @@
+---
+# The one summary line (PLT-015 item 8, #1355 AC4), from every node of the cluster. Read only.
+# Ends the play non-zero when anything is short of 3/3.
+
+- name: Read the app's health
+  ansible.builtin.command:
+    argv: "{{ cluster_inspect_health + ['tournaments_cluster_app'] }}"
+  register: cluster_start_summary_app
+  failed_when: false
+  changed_when: false
+
+- name: Read whether cloudflared runs
+  ansible.builtin.command:
+    argv: "{{ cluster_inspect_running + ['tournaments_cluster_cloudflared'] }}"
+  register: cluster_start_summary_tunnel
+  failed_when: false
+  changed_when: false
+
+- name: Read the watchdog and the backup timer
+  ansible.builtin.command:
+    argv: [systemctl, is-active, tournaments-watchdog.service, tournaments-backup.timer]
+  register: cluster_start_summary_units
+  failed_when: false
+  changed_when: false
+
+- name: Read Patroni's member list
+  ansible.builtin.command:
+    argv: "{{ cluster_patronictl }}"
+  register: cluster_start_summary_patroni
+  failed_when: false
+  changed_when: false
+
+- name: Read etcd's health
+  ansible.builtin.command:
+    argv: "{{ cluster_etcd_health }}"
+  register: cluster_start_summary_etcd
+  failed_when: false
+  changed_when: false
+
+- name: Note this node's state
+  ansible.builtin.set_fact:
+    cluster_start_summary_serving: >-
+      {{ cluster_start_summary_app.stdout | default('') | trim == 'healthy'
+         and cluster_start_summary_tunnel.stdout | default('') | trim == 'true' }}
+    cluster_start_summary_watchdog: "{{ (cluster_start_summary_units.stdout_lines | default([]) + ['', ''])[0] }}"
+    cluster_start_summary_timer: "{{ (cluster_start_summary_units.stdout_lines | default([]) + ['', ''])[1] }}"
+
+- name: Work out the cluster's state from the nodes that answered
+  ansible.builtin.set_fact:
+    cluster_start_summary_members: >-
+      {{ (ansible_play_hosts | map('extract', hostvars, 'cluster_start_summary_patroni')
+          | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | map(attribute='stdout') | first | default('[]'))
+         | from_json }}
+    cluster_start_summary_etcd_healthy: >-
+      {{ (ansible_play_hosts | map('extract', hostvars, 'cluster_start_summary_etcd')
+          | selectattr('rc', 'defined') | selectattr('rc', 'in', [0, 1]) | map(attribute='stdout')
+          | select('match', '^\s*[[]') | first | default('[]'))
+         | from_json | selectattr('health') | list | length }}
+    cluster_start_summary_count: >-
+      {{ ansible_play_hosts | map('extract', hostvars, 'cluster_start_summary_serving') | select | list | length }}
+  run_once: true
+
+- name: Build the summary line
+  ansible.builtin.set_fact:
+    cluster_start_summary_leader: >-
+      {{ cluster_start_summary_members | selectattr('Role', 'equalto', 'Leader') | selectattr('State', 'equalto', 'running')
+         | map(attribute='Member') | join(' ') or '-' }}
+    cluster_start_summary_sync: >-
+      {{ cluster_start_summary_members | selectattr('Role', 'equalto', 'Sync Standby') | selectattr('State', 'equalto', 'streaming')
+         | map(attribute='Member') | join(' ') or '-' }}
+    cluster_start_summary_async: >-
+      {{ cluster_start_summary_members | selectattr('Role', 'equalto', 'Replica') | selectattr('State', 'equalto', 'streaming')
+         | map(attribute='Member') | join(' ') or '-' }}
+    cluster_start_summary_ok: >-
+      {{ cluster_start_summary_count | int == 3 and cluster_start_summary_etcd_healthy | int == 3
+         and cluster_start_summary_members | selectattr('Role', 'equalto', 'Leader') | selectattr('State', 'equalto', 'running') | list | length == 1
+         and cluster_start_summary_members | rejectattr('Role', 'equalto', 'Leader') | selectattr('State', 'equalto', 'streaming') | list | length == 2
+         and cluster_start_summary_members | selectattr('Role', 'equalto', 'Sync Standby') | list | length >= 1 }}
+  run_once: true
+
+- name: Show each node
+  ansible.builtin.debug:
+    msg: >-
+      {{ node_name }}: app {{ cluster_start_summary_app.stdout | default('missing', true) | trim }},
+      tunnel {{ 'on' if cluster_start_summary_tunnel.stdout | default('') | trim == 'true' else 'off' }},
+      watchdog {{ cluster_start_summary_watchdog or 'missing' }}, backup timer {{ cluster_start_summary_timer or 'missing' }}
+
+- name: Warn when a watchdog or backup timer is not active
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: the watchdog (PLT-016) or the backup timer (PLT-007) is not active on
+      {{ ansible_play_hosts | map('extract', hostvars) | selectattr('cluster_start_summary_watchdog', 'ne', 'active')
+         | map(attribute='node_name') | list | union(ansible_play_hosts | map('extract', hostvars)
+         | selectattr('cluster_start_summary_timer', 'ne', 'active') | map(attribute='node_name') | list) | sort | join(', ') }}.
+  run_once: true
+  when: >-
+    ansible_play_hosts | map('extract', hostvars) | selectattr('cluster_start_summary_watchdog', 'ne', 'active') | list | length > 0
+    or ansible_play_hosts | map('extract', hostvars) | selectattr('cluster_start_summary_timer', 'ne', 'active') | list | length > 0
+
+- name: Print the summary line
+  ansible.builtin.debug:
+    msg: >-
+      cluster {{ 'ready' if cluster_start_summary_ok else 'NOT ready' }}: leader {{ cluster_start_summary_leader }},
+      sync {{ cluster_start_summary_sync }}, async {{ cluster_start_summary_async }},
+      {{ cluster_start_summary_count }}/3 serving{{ cluster_start_summary_etcd_note }}
+  vars:
+    cluster_start_summary_etcd_note: >-
+      {{ '' if cluster_start_summary_etcd_healthy | int == 3 else ', etcd ' ~ cluster_start_summary_etcd_healthy ~ '/3 healthy' }}
+  run_once: true
+
+- name: Fail when anything is short of 3/3
+  ansible.builtin.fail:
+    msg: "The cluster is short of 3/3 (see the line above). Check it with cluster-status.yml."
+  run_once: true
+  when: not cluster_start_summary_ok

@@ -1,0 +1,123 @@
+---
+# Restores one decrypted custom-format dump (`pg_restore` reads it) into the leader's database, only while that
+# database has no tables (a new cluster, before the migrations). PLT-015 Default: production starts empty, so
+# this runs only when import_dump is given. The dump holds personal data: it is mode 600 everywhere and removed
+# from the VM afterwards; nothing of its content is shown.
+
+- name: Read the mode and kind of the dump on this machine
+  ansible.builtin.stat:
+    path: "{{ import_dump }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: cluster_start_import_stat
+
+- name: Refuse a missing dump, or one that is not a file with mode 600
+  ansible.builtin.assert:
+    that:
+      - cluster_start_import_stat.stat.exists
+      - cluster_start_import_stat.stat.isreg
+      - cluster_start_import_stat.stat.mode == '0600'
+    fail_msg: "{{ import_dump }} must exist, be a regular file and have mode 600. Nothing was imported."
+  run_once: true
+
+- name: Read Patroni's member list
+  ansible.builtin.command:
+    argv: "{{ cluster_patronictl }}"
+  register: cluster_start_import_members
+  changed_when: false
+  run_once: true
+
+- name: Find the leader's host
+  ansible.builtin.set_fact:
+    cluster_start_import_leader: >-
+      {{ ansible_play_hosts | map('extract', hostvars) | selectattr('node_name', 'in',
+         cluster_start_import_members.stdout | from_json | selectattr('Role', 'equalto', 'Leader') | map(attribute='Member') | list)
+         | map(attribute='inventory_hostname') | first | default('') }}
+  run_once: true
+
+- name: Refuse when no leader is found
+  ansible.builtin.assert:
+    that: cluster_start_import_leader | length > 0
+    fail_msg: "No Patroni leader was found. Nothing was imported."
+  run_once: true
+
+- name: Count the tables in the leader's database
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -u
+      - postgres
+      - tournaments_cluster_patroni
+      - psql
+      - -d
+      - tournaments
+      - -tAc
+      - "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')"
+  delegate_to: "{{ cluster_start_import_leader }}"
+  register: cluster_start_import_tables
+  changed_when: false
+  run_once: true
+
+- name: Refuse a database that already has tables
+  ansible.builtin.assert:
+    that: cluster_start_import_tables.stdout | trim == '0'
+    fail_msg: >-
+      The cluster's database already has {{ cluster_start_import_tables.stdout | trim }} tables, so nothing was imported.
+      An import goes only into a new, empty cluster (cluster.yml -e import_dump=<file> on the first run).
+  run_once: true
+
+- name: Copy the dump to the leader's VM (mode 600)
+  ansible.builtin.copy:
+    src: "{{ import_dump }}"
+    dest: "{{ app_root }}/import.dump"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  delegate_to: "{{ cluster_start_import_leader }}"
+  run_once: true
+
+- name: Restore the dump in one transaction, stopping at the first error
+  ansible.builtin.shell:
+    cmd: >-
+      set -e;
+      docker cp {{ app_root }}/import.dump tournaments_cluster_patroni:/tmp/import.dump;
+      rc=0;
+      docker exec -u postgres tournaments_cluster_patroni pg_restore --list /tmp/import.dump >/dev/null 2>&1 || rc=10;
+      if [ "$rc" = 0 ]; then
+      docker exec -u postgres tournaments_cluster_patroni pg_restore --exit-on-error --single-transaction
+      --no-owner --role=tournaments -d tournaments /tmp/import.dump >/dev/null 2>&1 || rc=$?;
+      fi;
+      docker exec tournaments_cluster_patroni rm -f /tmp/import.dump;
+      exit "$rc"
+  delegate_to: "{{ cluster_start_import_leader }}"
+  register: cluster_start_import_restore
+  failed_when: false
+  changed_when: cluster_start_import_restore.rc == 0
+  run_once: true
+  no_log: true
+
+- name: Remove the dump from the VM
+  ansible.builtin.file:
+    path: "{{ app_root }}/import.dump"
+    state: absent
+  delegate_to: "{{ cluster_start_import_leader }}"
+  run_once: true
+
+- name: Stop when the restore failed
+  ansible.builtin.fail:
+    msg: >-
+      The import failed ({{ 'the file is not a pg_dump custom-format dump' if cluster_start_import_restore.rc == 10
+      else 'pg_restore exit code ' ~ cluster_start_import_restore.rc }}). It ran in one transaction, so the database is
+      still empty.
+  run_once: true
+  when: cluster_start_import_restore.rc != 0
+
+- name: Report the import
+  ansible.builtin.debug:
+    msg: "Imported the dump into the leader ({{ hostvars[cluster_start_import_leader].node_name }})."
+  run_once: true
