@@ -382,3 +382,60 @@ test('DIV-001 AC4: a lost pointer capture ends the drag, saving a moved edge onc
   await expect(edge).toHaveAttribute('aria-valuenow', '21');
   expect(data.sent).toHaveLength(3);
 });
+
+// #1339: narrow blocks with age seams on both lanes: Kadeti (13–16, any sex) has Deti's seam on its left edge, and
+// Ženy 17–19 its own seam to Ženy 20+ on its right edge.
+function narrowBlocks() {
+  return state([
+    { id: 'deti', name: 'Deti', minAge: 0, maxAge: 12, sexRule: 'any', stage: 'pool' },
+    { id: 'kadeti', name: 'Kadeti', minAge: 13, maxAge: 16, sexRule: 'any', stage: 'pool' },
+    { id: 'm17', name: 'Muži 17+', minAge: 17, maxAge: 120, sexRule: 'male', stage: 'pool' },
+    { id: 'z17', name: 'Ženy 17–19', minAge: 17, maxAge: 19, sexRule: 'female', stage: 'pool' },
+    { id: 'z20', name: 'Ženy 20+', minAge: 20, maxAge: 120, sexRule: 'female', stage: 'pool' },
+  ]);
+}
+
+async function tapCentre(page: Page, testId: string) {
+  const block = page.getByTestId(testId);
+  await block.scrollIntoViewIfNeeded();
+  const box = (await block.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test('DIV-001 AC11: on a phone a tap in the middle of a narrow block opens it, not the age seam over it', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-webkit', 'the phone (touch) layout of the seam');
+  const data = narrowBlocks();
+  await open(page, data);
+  for (const id of ['kadeti', 'z17']) {
+    await tapCentre(page, `age-timeline-block-${id}`);
+    await expect(page.getByTestId(`age-timeline-block-${id}`)).toHaveAttribute('data-bar-open', 'true');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  expect(data.sent).toEqual([]);
+});
+
+test('DIV-003 AC1: on a phone the age seam sits outside the narrow block and still merges after a confirmation', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-webkit', 'the phone (touch) layout of the seam');
+  const data = narrowBlocks();
+  await open(page, data);
+  const seams = [
+    { name: 'Zlúčiť so susednou vekovou kategóriou: Deti + Kadeti', block: 'kadeti', above: true },
+    { name: 'Zlúčiť so susednou vekovou kategóriou: Ženy 17–19 + Ženy 20+', block: 'z17', above: false },
+  ];
+  for (const seam of seams) {
+    const button = page.getByRole('button', { name: seam.name });
+    await button.scrollIntoViewIfNeeded();
+    const b = (await button.boundingBox())!;
+    const block = (await page.getByTestId(`age-timeline-block-${seam.block}`).boundingBox())!;
+    if (seam.above) expect(b.y + b.height).toBeLessThanOrEqual(block.y);
+    else expect(b.y).toBeGreaterThanOrEqual(block.y + block.height);
+    await button.tap();
+    await expect(page.getByRole('dialog', { name: 'Zlúčiť kategórie?' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Zrušiť' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  expect(data.sent).toEqual([]);
+  await page.getByRole('button', { name: 'Zlúčiť so susednou vekovou kategóriou: Deti + Kadeti' }).tap();
+  await page.getByRole('dialog', { name: 'Zlúčiť kategórie?' }).getByRole('button', { name: 'Zlúčiť' }).click();
+  await expect.poll(() => changes(data)[0]).toEqual({ method: 'POST', path: '/divisions/merge', body: { sourceDivisionIds: ['kadeti'], targetDivisionId: 'deti' } });
+});

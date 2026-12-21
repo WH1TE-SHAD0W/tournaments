@@ -62,7 +62,8 @@ with a neighbour does not move either (#1112):
 - **Rozdeliť M/Ž** (a division for any sex) turns it into "… · Muži" and a new "… · Ženy" that takes its women.
 - The round button on the seam between two neighbours of the same sex, and **Zlúčiť M+Ž** between a men's and a
   women's division, merge them after a confirmation: every player of one moves into the other, which then covers both
-  ranges, and the emptied division is removed. No undo.
+  ranges, and the emptied division is removed. No undo. On a touch screen the round seam button sits just above the
+  blocks (below them on the Ženy lane), so a tap anywhere inside a narrow block opens that block, not the merge.
 The buttons show when you point at a block or focus it; on a touch screen they are always shown (a narrow block's are in
 its bar, see above).
 

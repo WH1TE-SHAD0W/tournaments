@@ -624,7 +624,10 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                         aria-label={t('timeline.edit.mergeAgeLabel', { a: division.name, b: neighbour.name })}
                         aria-disabled={canEdit ? undefined : true}
                         onClick={() => canEdit && edit?.onMergeAge(division.id, neighbour.id)}
-                        className="age-timeline-seam age-timeline-seam-age absolute top-1/2 z-50 inline-flex -translate-y-1/2 items-center justify-center rounded-full border"
+                        className={`age-timeline-seam age-timeline-seam-age absolute top-1/2 z-50 inline-flex -translate-y-1/2 items-center justify-center rounded-full border ${
+                          // #1339: on a touch screen the button leaves the block (above it, or below on the Ženy lane), so it never covers a narrow block.
+                          block.lane === 'F' ? 'age-timeline-seam-age-below' : 'age-timeline-seam-age-above'
+                        }`}
                       >
                         <GitMerge className="h-3 w-3" aria-hidden="true" />
                       </button>
@@ -648,7 +651,8 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                           onPointerCancel={() => setDrag(null)}
                           onLostPointerCapture={lostCapture}
                           onKeyDown={(event) => edgeKey(event, division.id, side)}
-                          className={`age-timeline-edge absolute bottom-0 top-0 z-30 flex cursor-ew-resize touch-none items-center justify-center ${
+                          // #1339: on a touch screen a narrow block's own handles sit above its neighbours' (z 31), so a tap inside it reaches it.
+                          className={`age-timeline-edge absolute bottom-0 top-0 z-30 ${narrow ? 'age-timeline-edge-narrow' : ''} flex cursor-ew-resize touch-none items-center justify-center ${
                             side === 'left' ? 'age-timeline-edge-left' : 'age-timeline-edge-right'
                           }`}
                         >

@@ -45,7 +45,7 @@
 .age-timeline-block-main { background: transparent; border: 0; padding: 0; }
 .age-timeline-block-main:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 /* Blocks set no z-index, so they make no stacking context: the seam buttons (z 50 and 40) sit above every block's edge
-   handles (z 30), and a gap button (z 35) above the neighbours' handles. */
+   handles (z 30; on a touch screen 31 for a narrow block's own, #1339), and a gap button (z 35) above the neighbours' handles. */
 .age-timeline-block:focus-within,
 .age-timeline-block-active {
   border-color: color-mix(in srgb, var(--block-colour), transparent 8%);
@@ -85,6 +85,17 @@
 .age-timeline-seam-below { bottom: -18px; }
 .age-timeline-seam-above { top: -18px; }
 .age-timeline-seam-age { right: -13px; width: 24px; }
+/* #1339: on a touch screen the age seam sits on the seam edge but outside the block, above it (below it on the Ženy lane,
+   where the M/Ž seam and the other row are above), and its 44 px hit area grows away from the block, so a tap anywhere
+   inside a narrow block reaches the block. This file is not in a cascade layer, so it wins over the centring utilities.
+   The scroll box gets 4 px more at the foot, so the lower seam's hit area is not clipped. */
+@media (pointer: coarse) {
+  .age-timeline-scroll { padding-bottom: 8px; }
+  .age-timeline-seam.age-timeline-seam-age-above { top: -26px; bottom: auto; translate: none; }
+  .age-timeline-seam.age-timeline-seam-age-below { top: auto; bottom: -26px; translate: none; }
+  .age-timeline-seam-age-above::after { inset: -20px -10px 0; }
+  .age-timeline-seam-age-below::after { inset: 0 -10px -20px; }
+}
 
 /* Edge handles: a 2 px line in a hit area centred on the edge: 16 px with a mouse (as narrow as the design's 13 px, so
    the block stays clickable), 44 px on a touch screen. */
@@ -95,6 +106,8 @@
   .age-timeline-edge { width: 44px; }
   .age-timeline-edge-left { left: -22px; }
   .age-timeline-edge-right { right: -22px; }
+  /* #1339: a narrow block's own handles lie over its neighbours' handles at the shared seam, so a tap inside it reaches it. */
+  .age-timeline-edge-narrow { z-index: 31; }
 }
 [aria-disabled='true'].age-timeline-edge,
 [aria-disabled='true'].age-timeline-chip,
