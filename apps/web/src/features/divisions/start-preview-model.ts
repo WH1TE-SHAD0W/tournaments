@@ -11,16 +11,14 @@ import { SMALL_DIVISION_LIMIT, type AdminDivision } from './divisions-model';
 export type PlanDivision = Pick<AdminDivision, 'groupSize' | 'groupCount' | 'qualifiersCount' | 'qualifiersMode' | 'smallDivisionChoice'>;
 
 export interface GroupPlan {
-  /** Players in each group, group A first; empty when the division goes straight to the bracket or has no player. */
+  /** Players in each group, group A first; empty when the division has no player. */
   sizes: readonly number[];
   /** Round-robin matches over all groups: n·(n−1)/2 per group. */
   matches: number;
-  /** Players who reach the bracket; null when it cannot be said (no group stage). */
-  qualifiers: number | null;
+  /** Players who reach the bracket. */
+  qualifiers: number;
   /** The server's uneven-groups warning (DIV-006): sizes differ by more than one, or a group under 3 players. */
   uneven: boolean;
-  /** DIV-005 item 3: a small division set to skip the group stage. */
-  straightToBracket: boolean;
   /**
    * The server would refuse the start (409 CONFLICT, field groupId): a kept player sits in a group the new count removes,
    * or the kept places do not fit the group sizes.
@@ -35,10 +33,7 @@ export interface GroupPlan {
  */
 export function groupPlan(division: PlanDivision, playerCount: number, fixedPerGroup: readonly number[] = [], keepGroups = 0): GroupPlan {
   const small = playerCount < SMALL_DIVISION_LIMIT;
-  if (small && division.smallDivisionChoice === 'straight_to_bracket') {
-    return { sizes: [], matches: 0, qualifiers: null, uneven: false, straightToBracket: true, blocked: false };
-  }
-  if (playerCount <= 0) return { sizes: [], matches: 0, qualifiers: 0, uneven: false, straightToBracket: false, blocked: false };
+  if (playerCount <= 0) return { sizes: [], matches: 0, qualifiers: 0, uneven: false, blocked: false };
   const groupCount = small && division.smallDivisionChoice === 'one_group' ? 1 : (division.groupCount ?? undefined);
   const base = keepGroups > 0 ? Array.from({ length: keepGroups }, () => 0) : groupSizes(playerCount, { targetSize: division.groupSize ?? 4, groupCount });
   // A kept player in a group past the new count makes the server refuse the start.
@@ -50,7 +45,7 @@ export function groupPlan(division: PlanDivision, playerCount: number, fixedPerG
   const count = division.qualifiersCount ?? 2;
   const qualifiers = division.qualifiersMode === 'total' ? Math.min(count, playerCount) : sizes.reduce((sum, n) => sum + Math.min(count, n), 0);
   const uneven = sizes.length > 0 && (Math.max(...sizes) - Math.min(...sizes) > 1 || (playerCount >= 3 && Math.min(...sizes) < 3));
-  return { sizes, matches, qualifiers, uneven, straightToBracket: false, blocked };
+  return { sizes, matches, qualifiers, uneven, blocked };
 }
 
 /** "A", "B", … (the server names groups "Skupina A", "Skupina B", …). */

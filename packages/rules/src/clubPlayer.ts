@@ -33,8 +33,8 @@ function overQuarter(clubPlayers: number, size: number): boolean {
 /**
  * ADM-019 item 3 and its Default (DIV-004 item 5): the warnings the start confirmation shows before a division's
  * groups are drawn. Pure: it reads only the planned sizes and the placements the confirmation already knows, and it
- * never decides anything — the admin may start anyway and regroup by hand (DIV-007). With no planned group (a
- * division straight to its bracket, or none to start) there is nothing to warn about.
+ * never decides anything — the admin may start anyway and regroup by hand (DIV-007). With no planned group (none
+ * to start) there is nothing to warn about.
  */
 export function clubShareWarnings(input: ClubShareInput): ClubShareWarnings {
   if (input.sizes.length === 0) return { groups: [], division: null };

@@ -79,7 +79,7 @@ describe('the start confirmation warns over a quarter of club players (ADM-019 A
     const none = warn([4, 4], 3);
     expect(none.groups).toEqual([]);
     expect(none.division).toEqual({ clubCount: 3, limit: 2 });
-    // A division straight to its bracket has no planned group (DIV-005 item 3).
+    // No planned group (nothing to start): nothing to warn about.
     expect(warn([], 4, [])).toEqual({ groups: [], division: null });
   });
 });

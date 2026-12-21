@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { divisionsKey, lockDivisionStage, playersKey, startDivisionStage, type LockReply, type StartReply } from './divisions-api';
-import { goesStraight, moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
+import { moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
 import type { AdminDivision } from './divisions-model';
 
 /** A line a stage move shows on its page: the success text or a refusal (DIV-004 AC2, DIV-008 AC1). */
@@ -42,7 +42,12 @@ export function useStageMove({
   const { t } = useTranslation('divisions');
   const queryClient = useQueryClient();
   const [stageDialog, setStageDialog] = useState<StageDialogState | null>(null);
-  const stageReturnTo = useRef<string | null>(null);
+  /**
+   * Where the focus returns once the move is over. `moved`: the server took the move, so the focus waits until the
+   * divisions list shows the new stage. Until then the opener (the lock button) is still on screen and would take the
+   * focus only to vanish one render later, leaving it on the body (#1338, the flaky DIV-008 focus check).
+   */
+  const stageReturnTo = useRef<{ triggerId: string; divisionId: string; seenStage: string; moved: boolean } | null>(null);
 
   /** Closes the stage dialog only when it is for this division: a late answer must not close another division's dialog. */
   const closeStageDialogFor = (divisionId: string) => setStageDialog((current) => (current?.divisionId === divisionId ? null : current));
@@ -57,16 +62,20 @@ export function useStageMove({
         input.move === 'start' ? startDivisionStage(input.divisionId, input.seeds) : lockDivisionStage(input.divisionId),
       ),
     onSuccess: async (reply, input) => {
+      if (stageReturnTo.current?.divisionId === input.divisionId) stageReturnTo.current.moved = true;
       closeStageDialogFor(input.divisionId);
       const uneven = 'unevenWarning' in reply ? reply.unevenWarning : undefined;
       const matches: number = 'matchesCount' in reply ? reply.matchesCount : 0;
-      const straight = divisions.some((d) => d.id === input.divisionId && goesStraight(d));
       const done =
         input.move === 'start'
-          ? t(straight ? 'screen.stage.startedStraight' : 'screen.stage.started', { name: input.name })
+          ? t('screen.stage.started', { name: input.name })
           : t('screen.stage.locked', { count: matches, name: input.name });
       notify({ tone: 'status', text: uneven ? `${done} ${t('screen.stage.unevenWarning')}` : done }, input.divisionId);
       await queryClient.invalidateQueries({ queryKey: divisionsKey });
+      // A failed read of the list never shows the new stage: the focus then returns now instead of on some later refresh.
+      if (queryClient.getQueryState(divisionsKey)?.status === 'error' && stageReturnTo.current?.divisionId === input.divisionId) {
+        stageReturnTo.current.moved = false;
+      }
       // The groups (and the schedule under them) and the players are read again: a start places players, a lock creates matches.
       void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
       void queryClient.invalidateQueries({ queryKey: playersKey });
@@ -90,19 +99,22 @@ export function useStageMove({
   });
 
   // Focus goes back to the stage button once the dialog has closed and the move is over (or to the fallback if it is gone).
+  // The divisions are a dependency: after a move the effect runs again once the list shows the new stage.
   useEffect(() => {
-    if (stageDialog !== null || stageMutation.isPending || stageReturnTo.current === null) return;
-    const element = document.getElementById(stageReturnTo.current) as HTMLButtonElement | null;
+    const target = stageReturnTo.current;
+    if (stageDialog !== null || stageMutation.isPending || target === null) return;
+    if (target.moved && divisions.find((division) => division.id === target.divisionId)?.stage === target.seenStage) return;
+    const element = document.getElementById(target.triggerId) as HTMLButtonElement | null;
     (element && !element.disabled ? element : document.getElementById(fallbackFocusId))?.focus();
     stageReturnTo.current = null;
-  }, [stageDialog, stageMutation.isPending, fallbackFocusId]);
+  }, [stageDialog, stageMutation.isPending, fallbackFocusId, divisions]);
 
   function openStage(divisionId: string, triggerId: string) {
     const division = divisions.find((item) => item.id === divisionId);
-    const move = division ? nextStageMove(division.stage, goesStraight(division)) : null;
+    const move = division ? nextStageMove(division.stage) : null;
     if (!division || !move || (move.kind !== 'start' && move.kind !== 'lock')) return;
     notify(null, divisionId);
-    stageReturnTo.current = triggerId;
+    stageReturnTo.current = { triggerId, divisionId, seenStage: division.stage, moved: false };
     setStageDialog({ divisionId, move: move.kind, seenStage: division.stage, sent: false, failure: null });
   }
 

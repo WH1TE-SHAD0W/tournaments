@@ -542,9 +542,6 @@ async function generateDivisionGroupsAndDraw(
 /** DIV-005 item 3: a division with fewer than this many active players may choose its small-division layout. */
 export const SMALL_DIVISION_LIMIT = rules.SMALL_DIVISION_LIMIT;
 
-/** DIV-005 item 3 (#1321): no division goes straight to its bracket any more. */
-const STRAIGHT_TO_BRACKET_OFFERED = false;
-
 /**
  * The group count a draw uses (DIV-005 item 3, #1321): under the limit the division always plays one group, whatever
  * its target size, group count or stored small-division choice; otherwise the stored group count (or the target size)
@@ -553,37 +550,6 @@ const STRAIGHT_TO_BRACKET_OFFERED = false;
 function effectiveGroupCount(div: Pick<Division, 'groupCount'>, playerCount: number): number | undefined {
   if (playerCount < SMALL_DIVISION_LIMIT) return 1;
   return div.groupCount ?? undefined;
-}
-
-/**
- * Going straight to the bracket is no longer offered (DIV-005 items 3 and 4 as changed by #1321): a stored
- * `straight_to_bracket` is ignored (the column stays, unused) and the division starts into one group. The old straight
- * start below is never reached; its removal is left to a follow-up so this change stays small.
- */
-export async function goesStraightToBracket(
-  tx: Db,
-  div: Pick<Division, 'id' | 'smallDivisionChoice' | 'stage' | 'tournamentId'>,
-): Promise<boolean> {
-  if (!STRAIGHT_TO_BRACKET_OFFERED || div.smallDivisionChoice !== 'straight_to_bracket') return false;
-  const [anyGroup] = await tx.select({ id: groups.id }).from(groups).where(eq(groups.divisionId, div.id)).limit(1);
-  if (anyGroup) return false;
-  // Before the start the choice counts only under the limit (DIV-005 item 3): a division that grew to 6 or more players
-  // is drawn into groups as before, so a saved choice it can no longer change never blocks its start.
-  if (div.stage === 'pool') {
-    const active = (await getAdminPlayers(tx, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === div.id).length;
-    return active < SMALL_DIVISION_LIMIT;
-  }
-  return true;
-}
-
-/**
- * DIV-005 item 4 Default: a straight-to-bracket start needs at least 2 active players; otherwise 409 and nothing
- * changes. (From 6 on the choice no longer counts and the division is drawn into groups, see `goesStraightToBracket`.)
- */
-async function assertStraightStartSize(tx: Db, div: Division): Promise<number> {
-  const active = (await getAdminPlayers(tx, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === div.id).length;
-  if (active < 2 || active >= SMALL_DIVISION_LIMIT) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
-  return active;
 }
 
 /** Loads a division for a group/pin change and refuses when its groups are locked (DIV-006 AC2). */
@@ -1096,21 +1062,7 @@ export function createDivisionsService(): DivisionsService {
         }
 
         // The groups lock only through the lock endpoint (DIV-008); group_stage and later need locked groups.
-        // DIV-005 item 4 (#893): a division straight to its bracket has no groups; it moves on to its playoffs (BRK-001
-        // item 3, through `confirmBracket`) without a group stage.
-        const straight = await goesStraightToBracket(tx as unknown as Db, current);
-        if (straight && input.stage === 'group_stage') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
-        // Its playoffs begin only with its bracket: confirming creates the matches and then moves the stage (BRK-001
-        // item 3); the stage route alone never skips the bracket.
-        if (straight && input.stage === 'playoffs' && current.stage !== 'playoffs') {
-          const [bracketMatch] = await tx
-            .select({ id: matches.id })
-            .from(matches)
-            .where(and(eq(matches.divisionId, id), eq(matches.stage, 'playoff')))
-            .limit(1);
-          if (!bracketMatch) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
-        }
-        if (!straight && targetIndex >= validStages.indexOf('group_stage') && targetIndex > currentIndex) {
+        if (targetIndex >= validStages.indexOf('group_stage') && targetIndex > currentIndex) {
           const stageGroups = await tx.select().from(groups).where(eq(groups.divisionId, id));
           if (stageGroups.length === 0 || stageGroups.some((g) => !g.locked)) {
             throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
@@ -1137,13 +1089,11 @@ export function createDivisionsService(): DivisionsService {
         if (isStarting) {
           const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' }, current.tournamentId);
           const divisionPlayers = playersList.filter((p) => p.divisionId === id);
-          if (!straight && current.smallDivisionChoice === 'straight_to_bracket') {
-            // DIV-005 item 3: the choice no longer applies (6 or more players): cleared, the groups are drawn as before.
+          if (current.smallDivisionChoice === 'straight_to_bracket') {
+            // DIV-005 item 3 (#1321): a stored legacy choice is ignored and cleared at the start; the groups are drawn as before.
             await tx.update(divisions).set({ smallDivisionChoice: null }).where(eq(divisions.id, id));
           }
-          if (straight) {
-            await assertStraightStartSize(tx as unknown as Db, current);
-          } else if (divisionPlayers.length > 0) {
+          if (divisionPlayers.length > 0) {
             // Keep every existing place; only players without one are drawn in.
             await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {}, ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw');
           }
@@ -1199,27 +1149,6 @@ export function createDivisionsService(): DivisionsService {
         // DIV-004 item 3 (#1317): the division first stores the players it counts (DIV-001 item 7); registration stays open.
         const taken = await takeStartSet(tx as unknown as Db, current);
 
-        // DIV-005 item 4 (#893): straight to the bracket: no groups and no group matches. The division starts and its
-        // bracket preview opens (BRK-004 item 4); the draw is the admin's next step there.
-        if (await goesStraightToBracket(tx as unknown as Db, current)) {
-          const playerCount = await assertStraightStartSize(tx as unknown as Db, current);
-          const startTime = current.startTime ?? new Date();
-          await tx.update(divisions).set({ stage: 'started', startTime }).where(eq(divisions.id, divisionId));
-          const [afterState] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
-          await auditService.record(tx as unknown as Db, {
-            who: actorWho,
-            what: 'division.start',
-            before: current as unknown as Record<string, unknown>,
-            after: { ...(afterState as unknown as Record<string, unknown>), groupCount: 0, playerCount, straightToBracket: true, ...taken },
-          });
-          return {
-            division: afterState,
-            groups: [],
-            memberships: [],
-            lockedSummary: { groupsLocked: false, registrationClosed: false, startTimeRecorded: true },
-          };
-        }
-
         // A drawn division keeps every group and place and only gets its unplaced players spread in;
         // an undrawn one (only placed or pinned players) gets the normal draw, which keeps those.
         // With seeds picked (DIV-011) the start runs the seeded draw: pinned, pre-assigned and
@@ -1236,7 +1165,7 @@ export function createDivisionsService(): DivisionsService {
         );
 
         const startTime = current.startTime ?? new Date();
-        // DIV-005 item 3: a saved straight choice that no longer applies (6 or more players) is cleared at the start, so
+        // DIV-005 item 3 (#1321): a stored legacy `straight_to_bracket` is ignored and cleared at the start, so
         // the division's screens follow its groups. The start's audit entry holds the choice before and after.
         await tx
           .update(divisions)

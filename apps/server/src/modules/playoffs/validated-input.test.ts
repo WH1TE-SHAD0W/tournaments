@@ -73,7 +73,6 @@ describe('PLT-001 AC1: the playoffs routes read only validated input', () => {
     ['BRK-001', 'POST', `${P}/d1/unplayed-matches/m1/walkover`, JSON.stringify({})],
     ['BRK-001', 'POST', `${P}/d1/unplayed-matches/m1/cancel`, JSON.stringify({ x: 1 })],
     ['BRK-004', 'POST', `${P}/d1/bracket`, JSON.stringify({ mode: 'byes' })],
-    ['BRK-004', 'POST', `${P}/d1/bracket-swap`, JSON.stringify({ seedA: 1, seedB: 1 })],
     ['BRK-006', 'POST', `${P}/d1/complete`, JSON.stringify({ x: 1 })],
   ];
 

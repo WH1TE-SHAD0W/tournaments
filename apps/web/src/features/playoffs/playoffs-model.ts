@@ -40,17 +40,7 @@ export type ConfirmBlock =
   | 'confirmed'
   | 'tooFew'
   | 'invalid'
-  | 'notDrawn'
   | 'loading';
-
-/** Why Confirm is off for a division straight to its bracket (BRK-004 item 4, #893), or null when it may be confirmed. */
-export function straightConfirmBlock(preview: BracketPreviewView): ConfirmBlock | null {
-  if (preview.straight?.confirmed) return 'confirmed';
-  if (preview.blocker === 'not_drawn') return 'notDrawn';
-  if (preview.blocker === 'too_few_qualifiers') return 'tooFew';
-  if (preview.blocker === 'invalid_qualifiers') return 'invalid';
-  return preview.canConfirm ? null : 'loading';
-}
 
 export function confirmBlock(view: QualifiersView | undefined, preview: BracketPreviewView | undefined): ConfirmBlock | null {
   if (!view || !preview) return 'loading';

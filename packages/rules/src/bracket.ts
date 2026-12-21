@@ -15,8 +15,7 @@ import { placeGroupMates } from './bracketPlacement.js';
 import type { Qualifier } from './qualifiers.js';
 
 /**
- * What `buildBracket` needs of a qualifier. `groupId` is null for a division that goes straight
- * to a bracket (DIV-005 item 3): such a player is nobody's group-mate.
+ * What `buildBracket` needs of a qualifier. A null `groupId` makes the player nobody's group-mate.
  */
 export type BracketQualifier = Pick<Qualifier, 'seed' | 'playerId'> & { readonly groupId: string | null };
 

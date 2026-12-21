@@ -15,9 +15,8 @@ describe('start preview model (#1113)', () => {
     expect(groupPlan({ ...base, groupCount: 2 }, 10).sizes).toEqual([5, 5]);
   });
 
-  it('DIV-004 AC2: a small division follows its choice; an empty one makes nothing', () => {
+  it('DIV-004 AC2: a small division that chose one group is one group; an empty one makes nothing', () => {
     expect(groupPlan({ ...base, smallDivisionChoice: 'one_group' }, 5).sizes).toEqual([5]);
-    expect(groupPlan({ ...base, smallDivisionChoice: 'straight_to_bracket' }, 5)).toMatchObject({ straightToBracket: true, sizes: [], qualifiers: null });
     expect(groupPlan(base, 0)).toMatchObject({ sizes: [], matches: 0 });
   });
 

@@ -86,7 +86,7 @@ module copies.
 | `auth` | Better Auth (admin e-mail and password), its four tables, the admin seed and CLI, the `/api/auth` gate (ADM-001) | `/api/auth` |
 | `tournament` | the one tournament: name, date, venue, settings, registration window and key, referee PIN, start and complete (ADM-002, ADM-004 for the PIN) | `/api/admin/tournament`; per tournament `/api/admin/t/<id>/tournament` (#1029) |
 | `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players`; per tournament `/api/public/t/<id>/register`, `/api/admin/t/<id>/players` (ADM-011) |
-| `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
+| `divisions` | divisions, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
 | `buffet` | the buffet PIN session (sign-in with the PIN and a typed name, one PIN role per browser) and the `refreshments` table (BUF-*) | `/api/buffet/t/<id>` (BUF-002) |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
@@ -202,7 +202,6 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /players/:id/delete` | delete a player's data (PRV-004) |
 | `GET /players/event-data`, `POST /players/event-data/remove` | after the event: whether removing every player's age, sex, phone and e-mail is offered, and the removal itself (PRV-003) |
 | `GET /divisions`, `POST /divisions`, `PATCH /divisions/:id`, `DELETE /divisions/:id` | divisions and their rules (DIV-001, DIV-005) |
-| `GET /divisions/suggestion`, `POST /divisions/suggestion/accept` | suggested split (DIV-002) |
 | `POST /divisions/merge`, `POST /divisions/move-players`, `POST /divisions/split` | reshape divisions (DIV-003) |
 | `GET /divisions/:id/groups`, `GET /divisions/:id/group-sizes` | groups board and sizes (DIV-005, DIV-007) |
 | `POST /divisions/:id/draw`, `…/place-player`, `…/pin-player`, `…/pin-group` | draw and pins (DIV-006) |

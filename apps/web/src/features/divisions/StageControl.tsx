@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { bracketHref, goesStraight, nextStageMove, STAGES } from './stage-model';
+import { nextStageMove, STAGES } from './stage-model';
 import type { AdminDivision } from './divisions-model';
 
 /**
@@ -9,7 +9,7 @@ import type { AdminDivision } from './divisions-model';
  */
 export function StageControl({ division, busy, triggerId, onOpen }: { division: AdminDivision; busy: boolean; triggerId: string; onOpen: () => void }) {
   const { t } = useTranslation('divisions');
-  const move = nextStageMove(division.stage, goesStraight(division));
+  const move = nextStageMove(division.stage);
   const noteId = `${triggerId}-note`;
   return (
     <div className="admin-stage">
@@ -30,17 +30,6 @@ export function StageControl({ division, busy, triggerId, onOpen }: { division: 
           </button>
           <p id={noteId} className="admin-field-hint">
             {t('screen.stage.bracketFirst')}
-          </p>
-        </>
-      )}
-      {/* DIV-005 item 4 (#893): the bracket preview of this admin's tournament, next to this screen's own path. */}
-      {move?.kind === 'openBracket' && (
-        <>
-          <a id={triggerId} className="admin-primary-button admin-stage-move" href={bracketHref()} aria-describedby={noteId}>
-            {t('screen.stage.openBracket')}
-          </a>
-          <p id={noteId} className="admin-field-hint">
-            {t('screen.stage.straightNext')}
           </p>
         </>
       )}

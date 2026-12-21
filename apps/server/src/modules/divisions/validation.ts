@@ -59,7 +59,8 @@ export const updateDivisionSchema = z.object({
   bracketMode: z.enum(['byes', 'play_in']).optional(),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
   bestOfOverrides: bestOfOverridesField.optional(),
-  smallDivisionChoice: z.enum(['one_group', 'straight_to_bracket']).nullable().optional(),
+  // DIV-005 item 3 (#1321): going straight to the bracket is no longer offered; only `one_group` (or null) is accepted.
+  smallDivisionChoice: z.enum(['one_group']).nullable().optional(),
 });
 
 export const updateDivisionStageSchema = z.object({
