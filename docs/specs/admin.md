@@ -522,8 +522,7 @@ and manage every tournament.
      **After the draw**, the same check also shows on the admin groups board (DIV-007) until the groups
      are locked (DIV-008), applied to the real drawn groups with the same threshold (strictly more than
      a quarter of the group's players). Each warning names the group and its count of club players. It
-     updates live after a swap or move, is a warning only, never blocks the lock, and disappears once the
-     groups are locked. It is admin only: none of it is on a public page, the TV or a public endpoint
+     updates live after a swap or move, is a warning only and never blocks the lock. It is admin only: none of it is on a public page, the TV or a public endpoint
      (PRV-001 item 5).
   4. **Bracket preview.** The bracket preview (BRK-004) has a **"Preskočení"** row for each group
      that lists the group's skipped club players (BRK-002 item 3) and the eligible player who moved
@@ -548,10 +547,10 @@ and manage every tournament.
   size, so no draw can keep every group under the threshold, giving the count of club players and
   that limit. The warning is shown with the start confirmation's other warnings and never blocks the
   start; after the draw the admin regroups by hand (DIV-007) (settled by default, 2026-12-20, #1326).
-- **Default:** (item 3, after the draw) the groups board checks each unlocked group as the admin sees
-  it, with the unsaved moves and swaps of the preview (DIV-007 item 3) applied, so a staged change
-  that brings a group under the threshold clears its warning before it is saved; a locked group is not
-  checked. Only the per-group warnings are shown (the start confirmation's division-wide limit is not:
+- **Default:** (item 3, after the draw) while the division's groups are not locked, the groups board
+  checks each group as the admin sees it, with the unsaved moves and swaps of the preview (DIV-007
+  item 3) applied, so a staged change that brings a group under the threshold clears its warning
+  before it is saved; once the groups are locked nothing is checked. Only the per-group warnings are shown (the start confirmation's division-wide limit is not:
   once the groups exist, a division over that limit always has a group over the threshold, which is
   named). The warnings sit in one warning box above the group cards, one line per group, in the
   board's warning style; the group cards themselves do not change. The board reads each member's mark
