@@ -1,0 +1,14 @@
+# Managed by Ansible (compose/ansible, cluster_node). Do not edit by hand.
+# Allows cluster ports (Postgres, etcd, Patroni API) only from loopback and the three cluster /32 IPv4 addresses,
+# and keeps the app and HAProxy ports loopback-only (PLT-015 item 5, ADR 0017 amendment).
+table inet tournaments_cluster
+delete table inet tournaments_cluster
+table inet tournaments_cluster {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iif "lo" accept
+    tcp dport { 5432, 2379, 2380, 8008 } ip saddr { {{ cluster_node_ip_map.pg1 }}, {{ cluster_node_ip_map.pg2 }}, {{ cluster_node_ip_map.pg3 }} } accept
+    tcp dport { 5432, 2379, 2380, 8008 } drop
+    tcp dport { {{ cluster_preflight_env.PORT | default('3000', true) }}, 5000 } drop
+  }
+}

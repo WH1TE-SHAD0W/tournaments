@@ -6,21 +6,23 @@ name: ${NODE_NAME}
 
 restapi:
   listen: 0.0.0.0:8008
-  connect_address: ${NODE_NAME}.${TS_TAILNET_SUFFIX}:8008
+  connect_address: ${NODE_IP}:8008
   # GET health checks (HAProxy, the watchdog) need no password; changing the cluster does.
   authentication:
     username: patroni
     password: ${PATRONI_RESTAPI_PASSWORD}
   allowlist:
     - 127.0.0.1/32
-    - 100.64.0.0/10
+    - ${PG1_IP}/32
+    - ${PG2_IP}/32
+    - ${PG3_IP}/32
   allowlist_include_members: true
 
 etcd3:
   hosts:
-    - pg1.${TS_TAILNET_SUFFIX}:2379
-    - pg2.${TS_TAILNET_SUFFIX}:2379
-    - pg3.${TS_TAILNET_SUFFIX}:2379
+    - ${PG1_IP}:2379
+    - ${PG2_IP}:2379
+    - ${PG3_IP}:2379
 
 bootstrap:
   dcs:
@@ -51,7 +53,7 @@ bootstrap:
 
 postgresql:
   listen: 0.0.0.0:5432
-  connect_address: ${NODE_NAME}.${TS_TAILNET_SUFFIX}:5432
+  connect_address: ${NODE_IP}:5432
   data_dir: /var/lib/postgresql/data/pgdata
   pgpass: /tmp/pgpass
   parameters:
@@ -59,8 +61,12 @@ postgresql:
   pg_hba:
     - local all all peer
     - host all all 127.0.0.1/32 scram-sha-256
-    - host replication replicator 100.64.0.0/10 scram-sha-256
-    - host all all 100.64.0.0/10 scram-sha-256
+    - host replication replicator ${PG1_IP}/32 scram-sha-256
+    - host replication replicator ${PG2_IP}/32 scram-sha-256
+    - host replication replicator ${PG3_IP}/32 scram-sha-256
+    - host all all ${PG1_IP}/32 scram-sha-256
+    - host all all ${PG2_IP}/32 scram-sha-256
+    - host all all ${PG3_IP}/32 scram-sha-256
   authentication:
     superuser:
       username: postgres

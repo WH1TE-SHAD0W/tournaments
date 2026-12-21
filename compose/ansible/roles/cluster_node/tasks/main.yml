@@ -3,9 +3,13 @@
 # the node's .env, the backup's rclone config (copied), age and rclone, the backup and watchdog units, the images.
 # Runs after cluster_preflight, which set cluster_preflight_env, cluster_preflight_new and cluster_preflight_has_etcd.
 
-- name: Note this node's number
+- name: Note this node's number and the cluster IPv4 addresses
   ansible.builtin.set_fact:
     cluster_node_index: "{{ node_name | regex_replace('^pg', '') }}"
+    cluster_node_ip: "{{ node_ip | default(ansible_host) }}"
+    cluster_node_ip_map: >-
+      {{ dict(groups['tournaments_cluster'] | map('extract', hostvars, 'node_name')
+              | zip(groups['tournaments_cluster'] | map('extract', hostvars, 'cluster_preflight_node_ip'))) }}
 
 - name: Read the newest commit on main (first run without image_tag only)
   ansible.builtin.command:
@@ -41,12 +45,37 @@
 - name: Check out the commit in the clone
   ansible.builtin.include_tasks: checkout.yml
 
-- name: Install age and rclone for the backups (PLT-007)
+- name: Install age, rclone and nftables for the backups and host firewall (PLT-007, PLT-015)
   ansible.builtin.apt:
-    name: [age, rclone]
+    name: [age, rclone, nftables]
     state: present
     update_cache: true
     cache_valid_time: 3600
+
+- name: Write the host nftables allowlist for the cluster (PLT-015 item 5)
+  ansible.builtin.template:
+    src: tournaments-cluster.nft.j2
+    dest: /etc/tournaments-cluster.nft
+    owner: root
+    group: root
+    mode: "0644"
+  register: cluster_node_nft_rules
+
+- name: Install the host firewall systemd unit
+  ansible.builtin.template:
+    src: tournaments-cluster-firewall.service.j2
+    dest: /etc/systemd/system/tournaments-cluster-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: cluster_node_nft_unit
+
+- name: Enable and apply the host nftables allowlist before services start
+  ansible.builtin.systemd_service:
+    name: tournaments-cluster-firewall.service
+    daemon_reload: "{{ cluster_node_nft_unit is changed }}"
+    state: "{{ 'restarted' if (cluster_node_nft_rules is changed) else 'started' }}"
+    enabled: true
 
 - name: Write the node's .env (mode 600; the content is never shown)
   ansible.builtin.template:

@@ -16,10 +16,13 @@ all:
         stack: production
         ansible_user: <ssh-user>
         ansible_ssh_private_key_file: <path-to-private-key-outside-the-repository>
+        # Ubuntu 26.04 ships sudo-rs; uncomment if --ask-become-pass times out waiting for the prompt:
+        # ansible_become_exe: sudo.ws
         repo_url: https://github.com/<github-owner>/tournaments.git
         # Must equal APP_IMAGE in prod.env (lowercase, no tag).
         app_image: ghcr.io/<github-owner>/tournaments
       hosts:
+        # ansible_host must be each VM's LAN IPv4 address (also used directly for etcd, Patroni and Postgres).
         pg1: { ansible_host: <vm-address>, node_name: pg1, xoa_host: <xoa-host-a> }
         pg2: { ansible_host: <vm-address>, node_name: pg2, xoa_host: <xoa-host-b> }
         # nofailover: true keeps a node from ever becoming leader (default false).
