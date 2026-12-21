@@ -10,6 +10,7 @@ import { auditEntries } from '../../audit/schema.js';
 import { divisions } from '../schema.js';
 import { groups, groupMemberships } from '../group-schema.js';
 import { createDivisionsRoutes } from '../routes.js';
+import { createDivisionsService } from '../service.js';
 import type { Db } from '../../../lib/db.js';
 
 const T = 'current';
@@ -268,6 +269,74 @@ describe('DIV-001 item 6: a saved timeline edit reassigns players by age', () =>
       expect((await send('PATCH', `/api/divisions/${MEN_MID}`, { minAge: 40, maxAge: 30 })).status).toBe(400);
       expect(await divisionOf(p70)).toBe(MEN_OLD);
       expect(await reassignAudits()).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('REG-006 AC3 & DIV-006 AC2: who the reassignment by age may move, seen through a range edit', () => {
+  it('REG-006 AC3: a range edit never places a late registrant into a division whose groups were drawn', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { send, addPlayer, divisionOf, reassignAudits } = await setUp(db);
+      const service = createDivisionsService();
+      const early: string[] = [];
+      for (const [i, name] of ['Ján Novák', 'Peter Horváth', 'Martin Kováč', 'Jozef Varga'].entries()) {
+        early.push(await addPlayer(name, 20 + i, MEN_YOUNG));
+      }
+      await service.runDivisionDraw(db, MEN_YOUNG, { seed: 7 });
+      const membersBefore = (await db.select().from(groupMemberships)).map((m) => `${m.groupId}:${m.playerId}`).sort();
+      expect(membersBefore).toHaveLength(4);
+
+      // Late registrants after the draw: one still in the pool, one stored in the open 36–65.
+      const lateInPool = await addPlayer('Michal Tóth', 37, null);
+      const lateStored = await addPlayer('Tomáš Nagy', 37, MEN_MID);
+
+      // 18–35 widens to 18–40 (22 years, narrower than 36–65): both late 37-year-olds now fit the drawn division
+      // best, yet the system places neither of them there (only the admin does, by hand).
+      expect((await send('PATCH', `/api/divisions/${MEN_YOUNG}`, { maxAge: 40 })).status).toBe(200);
+
+      expect(await divisionOf(lateInPool)).toBeNull();
+      expect(await divisionOf(lateStored)).toBe(MEN_MID);
+      for (const id of early) expect(await divisionOf(id)).toBe(MEN_YOUNG);
+      expect((await db.select().from(groupMemberships)).map((m) => `${m.groupId}:${m.playerId}`).sort()).toEqual(membersBefore);
+      expect(await reassignAudits()).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: a division holding only players placed by hand still gives and takes players on a range edit', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { send, addPlayer, divisionOf, reassignAudits } = await setUp(db);
+      const service = createDivisionsService();
+      const placedA = await addPlayer('Lukáš Baláž', 20, MEN_YOUNG);
+      const placedB = await addPlayer('Marek Szabó', 22, MEN_YOUNG);
+      const unplaced = await addPlayer('Andrej Molnár', 33, MEN_YOUNG);
+      const neighbour = await addPlayer('Filip Lukáč', 38, MEN_MID);
+      await service.placePlayerInGroup(db, MEN_YOUNG, { playerId: placedA, groupNumber: 1 });
+      await service.placePlayerInGroup(db, MEN_YOUNG, { playerId: placedB, groupNumber: 1 });
+      const ms = await db.select().from(groupMemberships);
+      expect(ms).toHaveLength(2);
+      expect(ms.every((m) => m.preAssigned)).toBe(true);
+
+      // Gives: the seam moves to 31 | 32, so the unplaced 33-year-old leaves for 36–65.
+      expect((await send('PATCH', `/api/divisions/${MEN_YOUNG}`, { maxAge: 31 })).status).toBe(200);
+      expect((await send('PATCH', `/api/divisions/${MEN_MID}`, { minAge: 32 })).status).toBe(200);
+      expect(await divisionOf(unplaced)).toBe(MEN_MID);
+
+      // Takes: 18–31 widens to 18–40 (narrower than 32–65), so the 33- and 38-year-olds come back.
+      expect((await send('PATCH', `/api/divisions/${MEN_YOUNG}`, { maxAge: 40 })).status).toBe(200);
+      expect(await divisionOf(unplaced)).toBe(MEN_YOUNG);
+      expect(await divisionOf(neighbour)).toBe(MEN_YOUNG);
+
+      // The hand-placed players keep their division and their places throughout.
+      expect(await divisionOf(placedA)).toBe(MEN_YOUNG);
+      expect(await divisionOf(placedB)).toBe(MEN_YOUNG);
+      expect((await db.select().from(groupMemberships)).map((m) => m.playerId).sort()).toEqual([placedA, placedB].sort());
+      expect(await reassignAudits()).toHaveLength(2);
     } finally {
       await cleanup();
     }
