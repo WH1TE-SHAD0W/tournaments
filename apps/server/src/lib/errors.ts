@@ -53,7 +53,7 @@ export const ERROR_CODES = {
    * PLT-017 item 2: the database cannot be reached or refuses writes because it is read-only (it moved). The spelling
    * is the spec's. The web client resends a 503 with the same request id.
    */
-  DB_UNAVAILABLE: 'db_unavailable',
+  DB_UNAVAILABLE: 'DB_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
@@ -87,7 +87,7 @@ export class AppError extends Error {
 }
 
 /** SQLSTATEs outside class 08 that mean the database went away or is a standby (PLT-017 item 2). */
-const DB_UNAVAILABLE_SQLSTATES = new Set(['57P01', '57P03', '25006']);
+const DB_UNAVAILABLE_SQLSTATES = new Set(['57P01', '57P02', '57P03', '53300', '25006']);
 
 /** Node socket errors of a database that cannot be reached at all. */
 const DB_UNREACHABLE_NODE_CODES = new Set([
@@ -117,7 +117,7 @@ const PG_POOL_FULL_MESSAGE = 'timeout exceeded when trying to connect';
 /**
  * What a database error means for the answer (PLT-017 item 2), looking through `cause` as Drizzle wraps errors:
  * - `unavailable`: the database cannot be reached or refused a write because it is read-only: SQLSTATE class 08,
- *   57P01, 57P03 or 25006, a socket error, or node-postgres's own connect timeout or ended connection;
+ *   57P01, 57P02, 57P03, 53300 or 25006, a socket error, or node-postgres's own connect timeout or ended connection;
  * - `busy`: the statement ran past `statement_timeout` (57014) or no pool client came free in time; nothing was
  *   written, so it is retryable;
  * - `undefined`: anything else, which stays what it was.

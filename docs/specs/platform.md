@@ -356,8 +356,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   Default's app health check delivered by #1354. 2026-12-21: the watchdog delivered by #1356.
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
-- **Status:** accepted
-- **Delivered by:** item 2's 2026-12-21 wording (`57P02`, `53300`, the code spelled `DB_UNAVAILABLE`) waits for its build issue; under the earlier wording: #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
+- **Status:** implemented
+- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); tests: `apps/server/src/lib/db-failover.test.ts`
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
@@ -368,4 +368,4 @@ The conventions every module follows, and what it takes to run the app reliably 
      connections.
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353. 2026-12-21: item 2 also counts `57P02` (crash
   shutdown) and `53300` (too many connections), and the code is spelled `DB_UNAVAILABLE` like the rest of the error
-  catalogue; settled by default, 2026-12-21 (#1349).
+  catalogue; settled by default, 2026-12-21 (#1349). 2026-12-21: that wording delivered by #1368.
