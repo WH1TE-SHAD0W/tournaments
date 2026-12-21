@@ -506,7 +506,7 @@ and manage every tournament.
   2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted. 2026-12-20: the small-division Default delivered by #1321; status implemented.
 
 ### ADM-019 Club players are shown and explained around the mark
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1326: item 1 by `clubPlayer` on `GET /api/admin/players` (`getAdminPlayers`, `adminPlayersQuerySchema`) and the players screen's filter, count and badge (`apps/web/src/features/players/PlayersScreen.tsx`, `PlayersTable.tsx`); item 2 by `parseImportContent` (`CLUB_INVALID`) and `executeBulkImport` in `apps/server/src/modules/registration/service.ts`, `ImportDialog.tsx`; item 3 by `clubShareWarnings` in `packages/rules/src/clubPlayer.ts` and the start confirmation (`apps/web/src/features/divisions/StartPreview.tsx`, `use-start-preview.ts`); item 4 by `skipped` on the qualifiers view (`apps/server/src/modules/playoffs/compute.ts`) and the "Preskočení" row in `apps/web/src/features/playoffs/QualifiersPanel.tsx`; item 5 by `ineligible` on `GET /api/player?token=` (`apps/server/src/modules/public/player-page.ts`) and `PlayerPage.tsx`, `PlayerViewTab.tsx`; item 6 by `cutLineAfter` in `packages/rules/src/cutLine.ts` on the Groups tab (`GroupsTab.tsx`; TV mode draws no cut line yet, BRK-002 item 2); item 7 by the exports reading the final placings only, checked by `apps/server/src/modules/exports/__tests__/club-players.test.ts`
 - **Acceptance:**
   1. **Players list (admin only).** The players section (ADM-003) has a **"Klub"** filter that shows
@@ -519,6 +519,12 @@ and manage every tournament.
   3. **Start dialog warning.** When the admin starts a division (DIV-004 item 3), the start
      confirmation warns when club players would be more than a quarter of a group's players. It is a warning only: the admin may start anyway or regroup by hand (DIV-007).
      Nothing spreads club players across groups automatically.
+     **After the draw**, the same check also shows on the admin groups board (DIV-007) until the groups
+     are locked (DIV-008), applied to the real drawn groups with the same threshold (strictly more than
+     a quarter of the group's players). Each warning names the group and its count of club players. It
+     updates live after a swap or move, is a warning only, never blocks the lock, and disappears once the
+     groups are locked. It is admin only: none of it is on a public page, the TV or a public endpoint
+     (PRV-001 item 5).
   4. **Bracket preview.** The bracket preview (BRK-004) has a **"Preskočení"** row for each group
      that lists the group's skipped club players (BRK-002 item 3) and the eligible player who moved
      up into each spot they would have taken.
@@ -542,6 +548,15 @@ and manage every tournament.
   size, so no draw can keep every group under the threshold, giving the count of club players and
   that limit. The warning is shown with the start confirmation's other warnings and never blocks the
   start; after the draw the admin regroups by hand (DIV-007) (settled by default, 2026-12-20, #1326).
+- **Default:** (item 3, after the draw) the groups board checks each unlocked group as the admin sees
+  it, with the unsaved moves and swaps of the preview (DIV-007 item 3) applied, so a staged change
+  that brings a group under the threshold clears its warning before it is saved; a locked group is not
+  checked. Only the per-group warnings are shown (the start confirmation's division-wide limit is not:
+  once the groups exist, a division over that limit always has a group over the threshold, which is
+  named). The warnings sit in one warning box above the group cards, one line per group, in the
+  board's warning style; the group cards themselves do not change. The board reads each member's mark
+  from the admin groups read (`GET /api/admin/divisions/:id/groups`), an admin-only endpoint
+  (settled by default, 2026-12-21, #1342).
 - **Default:** the import's fourth cell is always read as "Klub", ignoring case and diacritics (`áno`,
   `ano`, `Áno`, `nie`); any other non-empty value makes the row invalid with the reason code
   `CLUB_INVALID`, as `SEX_INVALID` does for the sex cell (a file that used a fourth cell for something
@@ -568,3 +583,6 @@ and manage every tournament.
   warning only at more than a quarter, settled by default, 2026-12-20, #1326; the other Defaults
   settled by default, 2026-12-20, #1326.
   2026-12-20: implemented via #1326. The exports Default reworded by the build to what the exports hold (the matches CSV keeps the club player's rows; the placings list placed players only) (settled by default, 2026-12-20, #1326).
+  2026-12-21: owner's decision on #1337, 2026-12-21 ("Show it after draw", #1342): item 3 extended so the
+  club-player warning also shows on the admin groups board after the draw, until the lock. Its board
+  Default settled by default, 2026-12-21, #1342. Status back to accepted until #1342's build.
