@@ -39,6 +39,22 @@
     that: stack | default('') == 'production'
     fail_msg: "stack must be production for the cluster (staging stays one VM, PLT-008 item 2). Nothing was changed."
 
+- name: Note each node's LAN IPv4 address for direct communication
+  ansible.builtin.set_fact:
+    cluster_preflight_node_ip: "{{ node_ip | default(ansible_host | default('')) }}"
+
+- name: Refuse unless every node has a unique IPv4 address
+  ansible.builtin.assert:
+    that:
+      - cluster_preflight_node_ip is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+      - >-
+        groups['tournaments_cluster']
+        | map('extract', hostvars, 'cluster_preflight_node_ip')
+        | unique | list | length == 3
+    fail_msg: >-
+      Each node needs a unique IPv4 address (ansible_host or node_ip) for direct LAN communication
+      (PLT-015 item 5, ADR 0017 amendment). Nothing was changed.
+
 - name: Refuse a nofailover that is not true or false, or on the node that creates the cluster
   ansible.builtin.assert:
     that:
@@ -110,8 +126,7 @@
          + (['PATRONI_IMAGE_TAG'] if (cluster_preflight_env.PATRONI_IMAGE_TAG | default('')) != '' else []) }}
     cluster_preflight_stack: "{{ cluster_preflight_env.STACK | default('') }}"
     cluster_preflight_formats: >-
-      {{ ([] if (cluster_preflight_env.TS_TAILNET_SUFFIX | default('')) is match('^[a-z0-9.-]+\.ts\.net$') else ['TS_TAILNET_SUFFIX'])
-         + ([] if (cluster_preflight_env.BACKUP_BUCKET | default(''))
+      {{ ([] if (cluster_preflight_env.BACKUP_BUCKET | default(''))
                   is match('^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}:[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$') else ['BACKUP_BUCKET'])
          + ([] if (cluster_preflight_env.BACKUP_AGE_RECIPIENT | default('')) is match('^age1[02-9ac-hj-np-z]{58}$') else ['BACKUP_AGE_RECIPIENT'])
          + ([] if app_image is not defined or (cluster_preflight_env.APP_IMAGE | default('')) == app_image else ['APP_IMAGE']) }}
@@ -147,8 +162,8 @@
   ansible.builtin.assert:
     that: cluster_preflight_formats | length == 0
     fail_msg: >-
-      prod.env has a value in the wrong form: {{ cluster_preflight_formats | join(', ') }} (a <name>.ts.net tailnet,
-      BACKUP_BUCKET as <rclone remote>:<bucket>, an age1... public key, APP_IMAGE equal to the inventory's app_image).
+      prod.env has a value in the wrong form: {{ cluster_preflight_formats | join(', ') }} (BACKUP_BUCKET as
+      <rclone remote>:<bucket>, an age1... public key, APP_IMAGE equal to the inventory's app_image).
       Nothing was changed.
   run_once: true
 
@@ -248,7 +263,6 @@
 
 - name: Note what this node already holds
   ansible.builtin.set_fact:
-    cluster_preflight_has_tailscale: "{{ (cluster_project ~ '_tailscale_state') in cluster_preflight_volumes.stdout_lines | default([]) }}"
     cluster_preflight_has_etcd: "{{ (cluster_project ~ '_etcd_data') in cluster_preflight_volumes.stdout_lines | default([]) }}"
     cluster_preflight_has_patroni: "{{ (cluster_project ~ '_patroni_data') in cluster_preflight_volumes.stdout_lines | default([]) }}"
 
@@ -272,13 +286,6 @@
       A node holds Postgres data but no node holds etcd data. Ansible never creates a new etcd cluster over existing
       Patroni data. Follow the cluster runbook (restore from the bucket). Nothing was changed.
   run_once: true
-
-- name: Refuse the first run without a Tailscale auth key
-  ansible.builtin.assert:
-    that: cluster_preflight_has_tailscale or (cluster_preflight_env.TS_AUTHKEY | default('')) is match('^tskey-auth-')
-    fail_msg: >-
-      {{ node_name }} has not joined the tailnet yet, so prod.env needs TS_AUTHKEY (a tagged, pre-approved key that
-      starts with tskey-auth-). Nothing was changed.
 
 - name: Report nodes that must rejoin with cluster-rejoin.yml (they are left alone here)
   ansible.builtin.debug:

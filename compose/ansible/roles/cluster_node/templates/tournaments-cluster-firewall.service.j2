@@ -1,0 +1,15 @@
+# Managed by Ansible (compose/ansible, cluster_node). Do not edit by hand.
+[Unit]
+Description=Host nftables allowlist for the tournaments production cluster
+DefaultDependencies=no
+Before=network-pre.target docker.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/tournaments-cluster.nft
+ExecReload=/usr/sbin/nft -f /etc/tournaments-cluster.nft
+
+[Install]
+WantedBy=multi-user.target

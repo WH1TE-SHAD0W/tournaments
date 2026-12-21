@@ -143,7 +143,9 @@ The conventions every module follows, and what it takes to run the app reliably 
      one node at a time; rollback is the previous tag.
   4. Secrets live in a `.env` on each VM outside the repository; the repository has only
      `.env.example`.
-  5. No inbound ports are open at DkIT.
+  5. No public inbound ports are open at DkIT. For the three-node production cluster (`PLT-015 item 5`),
+     inter-node cluster ports (`5432`, `2379`, `2380`, `8008`) are reachable only from the three cluster
+     VMs' IPv4 addresses on the private LAN, enforced by each VM's host firewall (`nftables`).
   6. Host names are configuration, not code: each stack's public host is set in its `.env` and its
      Cloudflare Tunnel by the owner, and the repository names none. The staging host is chosen; the
      production host is chosen once staging runs.
@@ -185,7 +187,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358.
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -317,8 +319,11 @@ The conventions every module follows, and what it takes to run the app reliably 
      to expire first, so takeover can take longer.
   4. While at least one synchronous standby is streaming, a tap whose answer the phone received is never lost by a
      failover: Patroni runs in synchronous mode, so the leader confirms a commit only after a standby has it on disk.
-  5. All cluster traffic (replication, etcd, Patroni's API) runs over Tailscale only. No port is published on a VM and
-     nothing listens on the DkIT subnet (PLT-008 item 5 still holds).
+  5. All cluster traffic (replication, etcd, Patroni's API) runs directly between the three cluster VMs'
+     IPv4 addresses on the private LAN (no Tailscale in this initial setup). Each VM runs a host `nftables`
+     firewall (`tournaments-cluster-firewall.service`) that allows TCP `5432`, `2379`, `2380` and `8008`
+     only from loopback and the three cluster `/32` addresses, and keeps the app port (`3000`) and HAProxy
+     (`5000`) loopback-only. Public traffic stays outbound-only via Cloudflare Tunnel (`PLT-008 item 5`).
   6. A returning former leader never serves as leader again on its own: it rewinds and rejoins as a standby.
   7. When a node becomes leader, every table's event sequence number (`tables.event_seq`, LIV-001) is raised by 1000
      right after it becomes leader (Patroni's role-change callback), so open screens see a gap and reload (LIV-005 item 2) instead of ignoring events as
@@ -342,7 +347,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351. 2026-12-21: item 7 says
   "right after it becomes leader" instead of "before the node takes writes": Patroni runs its role-change callback just
   after promotion, so a write can come first; a screen that misses the gap resyncs on the next one; settled by default,
-  2026-12-21 (#1349). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs). 2026-12-21: the failover drill (item 3) and the cluster runbook written by #1358, on the production cluster before real data as decided; ADR 0017 records the hosting.
+  2026-12-21 (#1349). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs). 2026-12-21: the failover drill (item 3) and the cluster runbook written by #1358, on the production cluster before real data as decided; ADR 0017 records the hosting. 2026-12-21: owner's decision during the first cluster setup (branch `feat/cluster-direct-lan`): dropped Tailscale in favour of direct LAN IPv4 between `pg1`, `pg2` and `pg3`, restricted by a host `nftables` allowlist (item 5, `PLT-008 item 5`, ADR 0017 amendment). Tailscale or mTLS can be added in a later hardening stage.
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** implemented

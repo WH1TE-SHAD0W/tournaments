@@ -43,7 +43,7 @@ cluster_units:
   - { src: backup/tournaments-backup.timer, name: tournaments-backup.timer, issue: "#1352" }
   - { src: watchdog/watchdog.sh, name: tournaments-watchdog, dest: /usr/local/bin/tournaments-watchdog, mode: "0755", issue: "#1356" }
   - { src: watchdog/tournaments-watchdog.service, name: tournaments-watchdog.service, issue: "#1356" }
-# prod.env: every one of these must have a real value (cluster_preflight).
+# Values written to the node's .env from the inventory (node_ip defaults to ansible_host).
 cluster_prod_env_required:
   - STACK
   - APP_IMAGE
@@ -58,8 +58,6 @@ cluster_prod_env_required:
   - REFEREE_COOKIE_SECRET
   - PIN_ENCRYPTION_KEY
   - CLOUDFLARE_TUNNEL_TOKEN
-  - TS_TAGS
-  - TS_TAILNET_SUFFIX
   - ADMIN_1_EMAIL
   - ADMIN_1_PASSWORD
   - ADMIN_2_EMAIL
@@ -70,6 +68,10 @@ cluster_prod_env_required:
 cluster_node_keys:
   - NODE_NAME
   - NODE_INDEX
+  - NODE_IP
+  - PG1_IP
+  - PG2_IP
+  - PG3_IP
   - NOFAILOVER
   - ETCD_INITIAL_CLUSTER_STATE
   - IMAGE_TAG

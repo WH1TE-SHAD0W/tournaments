@@ -1,6 +1,6 @@
 # 0017. Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-21: direct LAN with host `nftables` allowlist, no Tailscale)
 - **Date:** 2026-12-21
 - **Source:** owner's HA planning session of 19–21 December 2026, epic WH1TE-SHAD0W/tournaments#1349 and its
   comments (staging stays one VM; production starts empty; the drill runs on production before real data), recorded in
@@ -70,6 +70,25 @@ cluster before real data, not yet run.
 - **Managed Postgres outside DkIT:** a monthly cost and personal data with another processor; ADR 0004's reasons
   against managed platforms still hold.
 - **Cluster traffic over the DkIT subnet:** would need inbound ports between VMs, against PLT-008 item 5; Tailscale
-  needs none.
+  needs none. *(Adopted for the initial deployment by the amendment below.)*
 - **Backups to another DkIT host (the old rsync):** every copy inside DkIT, unencrypted; the encrypted EU bucket keeps a
   copy outside it.
+
+## Amendment (2026-12-21): Direct LAN instead of Tailscale for the initial setup
+During the first cluster setup on Ubuntu 26.04 VMs, Tailscale-in-Docker added three failure modes before Postgres even
+started: the three VMs only reached each other via a DERP relay (adding external latency/dependency to etcd and
+synchronous replication), `etcd`/`patroni` queried Docker's `127.0.0.11` instead of MagicDNS (which also returned
+`SERVFAIL`), and `tailscale/tailscale:v1.78.3` invoked legacy `iptables`, which is absent on Linux 7.0 (`nf_tables`
+only). The owner confirmed the three VMs reach each other directly on the DkIT LAN and decided to keep the initial
+production cluster simple:
+- Remove the `tailscale` container, MagicDNS and `network_mode: service:tailscale`; run the cluster services with
+  `network_mode: host` using each node's LAN IPv4 address (`NODE_IP`, `PG1_IP`, `PG2_IP`, `PG3_IP` from the external
+  inventory).
+- Enforce a host `nftables` table (`tournaments-cluster-firewall.service`, loaded before Docker) allowing TCP `5432`,
+  `2379`, `2380` and `8008` only from loopback and the three cluster `/32` IPv4 addresses, dropping all other IPv4/IPv6
+  traffic to those ports, and keeping `3000` (app) and `5000` (HAProxy) loopback-only.
+- Keep `pg_hba` and Patroni's REST API `allowlist` restricted to loopback and the three cluster `/32` addresses.
+- Public access stays outbound-only via Cloudflare Tunnel.
+- **Accepted risk for this stage:** `etcd` (`2379`/`2380`) and Patroni's REST API (`8008`) remain plaintext HTTP on the
+  LAN, guarded solely by the host `nftables` allowlist and Patroni's IP allowlist/basic auth. Re-introducing Tailscale or
+  TLS/mTLS is deferred to a later production hardening pass.

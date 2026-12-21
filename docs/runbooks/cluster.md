@@ -5,23 +5,27 @@ PLT-008 (`docs/specs/platform.md`), PRV-006 item 2 (`docs/specs/privacy.md`). Wh
 [0017](../adr/0017-production-runs-as-a-three-node-patroni-cluster.md).
 
 Production runs on **three VMs** (`pg1`, `pg2`, `pg3`), all from `compose/cluster/cluster.yml`. Each VM runs Postgres
-under Patroni, an etcd member, HAProxy, the app, `cloudflared` with the one production tunnel token, and Tailscale,
-whose network namespace every other service shares. Patroni keeps exactly one leader; the app on each VM reaches it
-only through HAProxy on `127.0.0.1:5000`. A watchdog on each VM (systemd) takes the VM out of the tunnel while its app
-is unhealthy. Every 5 minutes one standby dumps the database, encrypts it on the VM and uploads it to the private EU
-bucket. **Staging stays one VM** (`compose/staging.yml`, [server-setup.md](server-setup.md)). The single-node
-`compose/production.yml` is the fallback (section 10).
+under Patroni, an etcd member, HAProxy, the app, and `cloudflared` with the one production tunnel token, using host
+networking. The three VMs communicate directly over their private LAN IPv4 addresses (no Tailscale in this initial
+setup; see [PLT-015 item 5](../specs/platform.md) and the 2026-12-21 amendment of ADR
+[0017](../adr/0017-production-runs-as-a-three-node-patroni-cluster.md)). A host `nftables` allowlist
+(`tournaments-cluster-firewall.service`) permits TCP `5432`, `2379`, `2380` and `8008` only from loopback and the three
+cluster `/32` addresses and keeps `3000` (app) and `5000` (HAProxy) loopback-only. Patroni keeps exactly one leader;
+the app on each VM reaches it only through HAProxy on `127.0.0.1:5000`. A watchdog on each VM (systemd) takes the VM
+out of the tunnel while its app is unhealthy. Every 5 minutes one standby dumps the database, encrypts it on the VM
+and uploads it to the private EU bucket. **Staging stays one VM** (`compose/staging.yml`,
+[server-setup.md](server-setup.md)). The single-node `compose/production.yml` is the fallback (section 10).
 
-Ansible does everything on the VMs. It never touches Cloudflare, the Tailscale admin console, the bucket's settings
-or XOA: those are the owner steps of section 2.
+Ansible does everything on the VMs. It never touches Cloudflare, the bucket's settings or XOA: those are the owner
+steps of section 2.
 
 **What was tried.** Written from `main` on 21 December 2026, from the merged files: `compose/cluster/**`,
 `compose/ansible/cluster*.yml`, `compose/ansible/inventory.cluster.example.yml` and the roles `cluster_preflight`,
 `cluster_node`, `cluster_start`. The playbooks were checked by CI with `--syntax-check` and `ansible-lint` only. The
 restore commands of section 7 were run against a local Postgres 16 (not in Docker). **Nothing on this page was run on
-a VM, the tailnet, Cloudflare, the bucket or GHCR.** Every step is *not tried yet*.
+a VM, Cloudflare, the bucket or GHCR.** Every step is *not tried yet*.
 
-Every dump holds personal data, minors' included. Never paste a dump, `prod.env`, `backup_rclone.conf`, a tailnet
+Every dump holds personal data, minors' included. Never paste a dump, `prod.env`, `backup_rclone.conf`, a LAN
 address or a log line with a name into an issue, a chat or a monitoring service.
 
 ## Placeholders
@@ -31,7 +35,7 @@ The placeholders of [server-setup.md](server-setup.md#placeholders) apply. This 
 |---|---|
 | `<inventory>` | Your copy of `compose/ansible/inventory.cluster.example.yml`, outside the repository, for example `~/.config/tournaments/inventory.cluster.yml`. |
 | `<prod.env>` | The file `init-prod-env.sh` writes, outside the repository, for example `~/.config/tournaments/prod.env`. `backup_rclone.conf` is written next to it. |
-| `<node>` | `pg1`, `pg2` or `pg3`: the node's name in the inventory, on the tailnet, in etcd and in Patroni. |
+| `<node>` | `pg1`, `pg2` or `pg3`: the node's name in the inventory, in etcd and in Patroni. |
 | `<full-sha>` | A full 40-character lowercase commit SHA on `main` whose images are in GHCR. |
 | `<production-host>` | The production public host name (`APP_ORIGIN` without `https://`). |
 | `<bucket>` | The private EU bucket's name. |
@@ -66,7 +70,7 @@ pctl() { sudo docker exec tournaments_cluster_patroni patronictl -c /etc/patroni
 Blocks that read or write files in `/srv/tournaments` say so: run them in a shell as that user, `sudo -iu deploy`
 (Docker works there without `sudo`).
 
-The containers have fixed names: `tournaments_cluster_<service>` (`tailscale`, `etcd`, `patroni`, `haproxy`, `app`,
+The containers have fixed names: `tournaments_cluster_<service>` (`etcd`, `patroni`, `haproxy`, `app`,
 `cloudflared`; `migrate` runs and is removed). Patroni's command line needs its configuration (`pctl` above):
 
 ```bash
@@ -80,10 +84,9 @@ You see a table with `pg1`, `pg2` and `pg3`: one `Leader` (`running`), one `Sync
 
 ## 1. Order
 ```
-22 Dec   2. The owner steps (VMs, Tailscale, Cloudflare, bucket, age key, GHCR)
+22 Dec   2. The owner steps (VMs, direct LAN check, Cloudflare, bucket, age key, GHCR)
          3. prod.env and the inventory
          4. One cluster.yml run                 -> "cluster ready: ... 3/3 serving"
-         revoke the Tailscale auth key
 23-24 Dec  failover drill on the production cluster, before any real data (rehearsals.md, section 7)
          go: the cluster is production; no-go: section 10 (single node)
          make the production database empty again (rehearsals.md, 7.8)
@@ -105,33 +108,19 @@ You see a table with `pg1`, `pg2` and `pg3`: one `Leader` (`running`), one `Sync
       no quorum (section 9). Keep the single-node fallback ready (section 10) until it is confirmed. The go/no-go of
       the drill checks it (rehearsals.md, 7.8).
 
-### 2.2 Tailscale: the ACL and a tagged auth key
-All cluster traffic (replication, etcd, the Patroni API) runs over Tailscale. etcd and the Patroni API have no TLS:
-**the ACL is their only guard.**
-
-- [ ] MagicDNS is on (admin console, **DNS**). Note the tailnet DNS name, `<name>.ts.net`: `init-prod-env.sh` asks
-      for it.
-- [ ] In the policy file (admin console, **Access controls**), the tag and one rule that allows ports 5432, 2379,
-      2380 and 8008 only between nodes tagged `tag:tournaments-prod`:
-
-  ```json
-  "tagOwners": {
-    "tag:tournaments-prod": ["autogroup:admin"]
-  },
-  "acls": [
-    { "action": "accept", "src": ["tag:tournaments-prod"], "dst": ["tag:tournaments-prod:5432,2379,2380,8008"] }
-  ]
-  ```
-
-  Merge it with the rules you already have. **No other rule may reach `tag:tournaments-prod`**: remove the default
-  allow-all rule (`"src": ["*"], "dst": ["*:*"]`) if the policy still has it, or narrow it so it excludes the tag.
-- [ ] An auth key (admin console, **Settings**, **Keys**, **Generate auth key**): **reusable** (one key for three
-      nodes), **pre-approved**, **tagged** `tag:tournaments-prod`, not ephemeral, expiring in a few days. It starts
-      with `tskey-auth-`. `init-prod-env.sh` asks for it; Ansible also copies it, with the rest of `prod.env`, into each VM's
-      `/srv/tournaments/.env`. Revoking it (below) makes those copies useless.
-- [ ] **After the first successful run** (section 4), revoke that key (**Keys**, **Revoke**). Each node keeps its
-      tailnet identity in its `tailscale_state` volume and needs the key only on its first start. A rebuilt node needs
-      a new key (section 6.2).
+### 2.2 Direct LAN networking (replaces Tailscale for this stage)
+Tailscale was dropped on 2026-12-21 (ADR 0017 amendment) to keep the initial setup simple and avoid DERP relay
+latency/dependencies:
+- Confirm all three VMs can reach each other's LAN IPv4 addresses directly on TCP `5432`, `2379`, `2380` and `8008`.
+- Ansible writes and enables `tournaments-cluster-firewall.service` (`/etc/tournaments-cluster.nft`) before starting
+  any cluster service: TCP `5432`, `2379`, `2380` and `8008` are accepted only from loopback and the three cluster `/32`
+  addresses; `3000` (app) and `5000` (HAProxy) are loopback-only.
+- **Accepted risk for this stage:** `etcd` and Patroni's REST API run plain HTTP on the LAN, guarded solely by the host
+  `nftables` allowlist and Patroni's IP allowlist/basic auth. Re-introducing Tailscale or mTLS is deferred to a later
+  hardening pass.
+- On **Ubuntu 26.04**, `sudo-rs` can cause Ansible's `--ask-become-pass` to time out waiting for the prompt: set
+  `ansible_become_exe: sudo.ws` in the inventory (or pass `-e ansible_become_exe=sudo.ws`). Also verify `df -h /var/lib`
+  shows at least 10 GB free (some Quick Instance templates leave most of the disk unallocated in `xvda3` / LVM).
 
 ### 2.3 Cloudflare: one tunnel, one public hostname
 - [ ] One tunnel for production (Zero Trust, **Networks**, **Tunnels**), separate from staging's. Copy its token:
@@ -186,7 +175,7 @@ sh ~/src/tournaments/compose/cluster/init-prod-env.sh ~/.config/tournaments/prod
 ```
 
 It generates every database password and app secret itself and asks only for what you alone know: the public
-address (`https://<production-host>`), the tunnel token, the Tailscale auth key and tailnet name, Turnstile, Sentry,
+address (`https://<production-host>`), the tunnel token, Turnstile, Sentry,
 SMTP, the two admin accounts, the bucket's endpoint, name and token, and the age public key. Secrets are typed
 without echo. It ends with `Written: .../prod.env and .../backup_rclone.conf (mode 600), for the production cluster`.
 
@@ -215,28 +204,24 @@ ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass
 ```
 
 Without `-e image_tag=<full-sha>` it deploys the head of `main`. In order it: checks everything before any VM changes
-(`cluster_preflight`), prepares the VMs (Docker, the deploy user, clock, updates, clone), writes each node's `.env`
-and `backup_rclone.conf` (mode 600), installs age, rclone and the backup and watchdog units, pulls the images, then
-starts Tailscale (and pings every peer), etcd, Patroni on `pg1` first and then on the others, HAProxy, the migrations
-(once), the apps, `cloudflared`, the watchdog and the backup timer. It ends with:
+(`cluster_preflight`), prepares the VMs (Docker, the deploy user, clock, updates, clone), installs `age`, `rclone` and
+`nftables`, enables the host `nftables` allowlist (`tournaments-cluster-firewall.service`), writes each node's `.env`
+(including `NODE_IP`, `PG1_IP`, `PG2_IP`, `PG3_IP` from the inventory) and `backup_rclone.conf` (mode 600), installs the
+backup and watchdog units, pulls the images, then starts etcd, Patroni on `pg1` first and then on the others, HAProxy,
+the migrations (once), the apps, `cloudflared`, the watchdog and the backup timer. It ends with:
 
 ```
 cluster ready: leader pg1, sync pg2, async pg3, 3/3 serving
 ```
 
-Then `https://<production-host>/health` answers `200` from all three VMs. **Revoke the Tailscale auth key now**
-(2.2).
+Then `https://<production-host>/health` answers `200` from all three VMs.
 
 Running the same command again on a healthy cluster changes nothing. Production starts empty (PLT-015 Default):
 `-e import_dump=<file>` is only for a rebuilt cluster.
 
 | What you see | What to do |
 |---|---|
-| `... Nothing was changed.` from a check (three hosts, names, `xoa_host`, `prod.env` mode, a missing value or placeholder, the rclone config, under 10 GB free, the clock not synchronised) | It stopped before touching any VM. Fix what it names and run it again. |
-| `<node> has not joined the tailnet yet, so prod.env needs TS_AUTHKEY` | The key is missing from `prod.env`: make one (2.2), put it in `prod.env` in an editor, run again. |
-| The run waits at `Wait for Tailscale to be healthy` on a new or rebuilt node and then fails | The key in `prod.env` is revoked or expired (the check only reads its `tskey-auth-` start): make a new one (2.2), put it in `prod.env`, run again. |
-| `<node> cannot reach <node> over Tailscale. Check the ACL ...` | The ACL (2.2), or a node is not in the tailnet (admin console, **Machines**). Nothing else was started. |
-| `WARNING: ... only through a Tailscale relay` | It works, but slower. Usually a firewall in front of the VMs blocks UDP; tell whoever runs the DkIT network. |
+| `... Nothing was changed.` from a check (three hosts, names, `xoa_host`, unique IPv4 addresses, `prod.env` mode, a missing value or placeholder, the rclone config, under 10 GB free, the clock not synchronised) | It stopped before touching any VM. Fix what it names and run it again. |
 | `The images for ... could not be pulled on <node>` | The SHA has no image yet (wait for its pipeline), or `tournaments-patroni` is private (2.6). |
 | `cluster NOT ready: ...` and `The cluster is short of 3/3` | Read the line: which node is not serving, or `etcd n/3 healthy`. Run `cluster-status.yml` (section 5) and look at that node (section 8). |
 | `<node> holds no etcd data while the others do. ... Run cluster-rejoin.yml` | That node is left out on purpose: section 6. |
@@ -341,9 +326,7 @@ means nothing more to do.
 
 Otherwise, or for a **rebuilt** VM:
 
-1. A rebuilt VM only: in the Tailscale admin console, **Machines**, remove the old `<node>` device (else the new one
-   registers as `<node>-1` and the peers cannot find it). Make a new auth key (2.2) and put it in `prod.env` as
-   `TS_AUTHKEY` in an editor. Put the new VM's address in the inventory and check its `xoa_host`.
+1. A rebuilt VM only: put the new VM's IPv4 address in the inventory and check its `xoa_host` (if the IP changed, also run `cluster.yml` once after step 3 so the peers update their `nftables` allowlist and `.env`).
 2. Make sure another node leads (`cluster-status.yml`). If `<node>` is the leader, move it first (5.4).
 3. Run:
 
@@ -362,7 +345,7 @@ Otherwise, or for a **rebuilt** VM:
    ```
 
    `reinit` throws away that node's Postgres data and copies the leader's. Never on the leader (the playbook refuses).
-5. A rebuilt VM only: revoke the new auth key once the summary says `3/3 serving`.
+5. Once the summary says `3/3 serving`, verify `pctl list` shows all three nodes healthy.
 
 | What you see | What to do |
 |---|---|
@@ -494,7 +477,6 @@ sudo docker logs --tail 50 tournaments_cluster_patroni
 |---|---|
 | `app` unhealthy, tunnel off | The watchdog did its job. The app's log: `sudo docker logs --tail 50 tournaments_cluster_app`. Usually the database: does `pctl list` show a leader? |
 | A container `Exited` | `ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass` starts what is not running, in order. |
-| `tailscale` restarted, the others still up | Every service shares its network namespace and is left in the old one. The playbooks do not see this (the services still count as running): `sudo systemctl stop tournaments-watchdog.service`, `dcc restart etcd patroni haproxy app cloudflared`, `sudo systemctl start tournaments-watchdog.service`, then `cluster-status.yml`. *Not tried yet.* |
 | Patroni log: `demoting self because DCS is not accessible` on the remaining node | etcd has lost its quorum: two nodes are gone (section 9). |
 
 ## 9. Two nodes lost (no quorum)
