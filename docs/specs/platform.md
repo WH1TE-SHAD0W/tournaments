@@ -110,7 +110,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   waits for its issue. Under the 2026-12-21 wording: item 1 and the Default by #1352
   (`compose/cluster/backup/backup-cluster.sh` with `tournaments-backup.service` and `.timer` on the cluster;
   `compose/backup.sh` and `compose/backup.crontab` on the single node; test `apps/server/src/lib/backup-script.test.ts`);
-  the bucket's lifecycle rule and its token scoped to that bucket are set by the owner
+  the bucket's lifecycle rule and its token scoped to that bucket are set by the owner; item 2's restore steps (decrypt
+  with the offline key, then restore) in `docs/runbooks/backup-and-monitoring.md` step 6 and, for the cluster,
+  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run)
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
@@ -125,7 +127,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   line settled by default (#205). 2026-12-19: the restore command delivered by
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
-  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node).
+  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node). 2026-12-21: item 2's restore steps moved to `docs/runbooks/backup-and-monitoring.md` by #1358.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
@@ -183,7 +185,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs).
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358.
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -299,7 +301,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-015 Production runs as a three-node cluster that fails over by itself
 - **Status:** proposed
-- **Delivered by:** `compose/cluster/cluster.yml`, `compose/cluster/patroni/` (template, entrypoint, post-bootstrap, `on-role-change.sh`), `compose/cluster/haproxy/haproxy.cfg`, `compose/cluster/init-prod-env.sh` (the Compose half of item 1, items 2, 4, 5 and 6 as configuration, and item 7's bump from Patroni's `on_role_change` callback, which runs just after promotion rather than strictly before the first write — #1354); the Postgres + Patroni image `compose/cluster/patroni/Dockerfile`, built in `image smoke` and pushed by `.github/workflows/main.yml` (part of item 1, #1351); item 8 by `compose/ansible/cluster.yml` with the roles `cluster_preflight`, `cluster_node`, `cluster_start` and `cluster-status.yml`, `cluster-rejoin.yml`, `cluster-import.yml`, `inventory.cluster.example.yml` (#1355; checked with `--syntax-check` and `ansible-lint`, not yet run on VMs); the failover drill (item 3) waits for its issue
+- **Delivered by:** `compose/cluster/cluster.yml`, `compose/cluster/patroni/` (template, entrypoint, post-bootstrap, `on-role-change.sh`), `compose/cluster/haproxy/haproxy.cfg`, `compose/cluster/init-prod-env.sh` (the Compose half of item 1, items 2, 4, 5 and 6 as configuration, and item 7's bump from Patroni's `on_role_change` callback, which runs just after promotion rather than strictly before the first write — #1354); the Postgres + Patroni image `compose/cluster/patroni/Dockerfile`, built in `image smoke` and pushed by `.github/workflows/main.yml` (part of item 1, #1351); item 8 by `compose/ansible/cluster.yml` with the roles `cluster_preflight`, `cluster_node`, `cluster_start` and `cluster-status.yml`, `cluster-rejoin.yml`, `cluster-import.yml`, `inventory.cluster.example.yml` (#1355; checked with `--syntax-check` and `ansible-lint`, not yet run on VMs); the failover drill (item 3) written as steps with pass conditions and the go/no-go in `docs/runbooks/rehearsals.md` section 7, and the operations in `docs/runbooks/cluster.md` (#1358; not yet run)
 - **Acceptance:**
   1. Production runs on three VMs, all from the same Compose file (`compose/cluster/cluster.yml`). Each VM runs
      Postgres under Patroni, an etcd member, HAProxy, the app and `cloudflared` with the production tunnel token.
@@ -340,7 +342,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351. 2026-12-21: item 7 says
   "right after it becomes leader" instead of "before the node takes writes": Patroni runs its role-change callback just
   after promotion, so a write can come first; a screen that misses the gap resyncs on the next one; settled by default,
-  2026-12-21 (#1349). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs).
+  2026-12-21 (#1349). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs). 2026-12-21: the failover drill (item 3) and the cluster runbook written by #1358, on the production cluster before real data as decided; ADR 0017 records the hosting.
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** implemented
@@ -353,7 +355,7 @@ The conventions every module follows, and what it takes to run the app reliably 
      no personal data.
 - **Default:** the app's Docker health check runs every 2 s with 2 retries; the watchdog reads it every second.
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: the
-  Default's app health check delivered by #1354. 2026-12-21: the watchdog delivered by #1356.
+  Default's app health check delivered by #1354. 2026-12-21: the watchdog delivered by #1356. 2026-12-21: its 6-second check is step 3 of the failover drill (`docs/runbooks/rehearsals.md` section 7, #1358).
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
 - **Status:** implemented

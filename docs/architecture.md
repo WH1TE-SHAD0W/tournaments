@@ -71,7 +71,8 @@ packages/
                                qualifiers, tie deciders, brackets, final placings, table allocation, rng
 design/v0/                     the owner's v0 exports, read-only (ADRs 0012, 0015)
 e2e/                           Playwright, WebKit, phone 390×844 and TV 1920×1080
-compose/                       Compose files (dev, staging, production), init.sql, deploy and env scripts
+compose/                       Compose files (dev, staging, production fallback), init.sql, deploy, backup and env scripts;
+                               cluster/ the production cluster (PLT-015), ansible/ the playbooks
 Dockerfile                     the one image: the server, the built SPA and the migrations
                                (`node apps/server/dist/db/migrate.js` applies them before start, PLT-008)
 ```

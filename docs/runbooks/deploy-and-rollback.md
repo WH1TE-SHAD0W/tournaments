@@ -18,6 +18,9 @@ mail, Turnstile, Sentry and `.env` are there, and this page links to them.
 4. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`.
 5. If the newer version ran a migration, read section 5.2 before anything else.
 6. A first production deploy has no earlier tag: **no way back** from it (section 4).
+7. **The production cluster** rolls back with `cluster-deploy.yml -e image_tag=previous` (or the older full SHA),
+   one node at a time: [cluster.md, 5.3](cluster.md#53-roll-back). Points 1 to 6 are for staging and the single-node
+   fallback.
 
 ---
 
@@ -241,6 +244,11 @@ The Compose health check of `app` asks the same `GET /health` inside the contain
 ## 4. Promote the same SHA to production (#250)
 
 Only after staging passed section 3 with the same SHA.
+
+**On the production cluster** (PLT-015, PLT-008 item 3) the same SHA goes on with
+`cluster-deploy.yml -e image_tag=<full-commit-sha>`, one node at a time, and goes back with `-e image_tag=previous`:
+[cluster.md, section 5](cluster.md#5-everyday-operations). The steps below are for the single-node production
+fallback (`compose/production.yml`, [cluster.md, section 10](cluster.md#10-the-single-node-fallback-composeproductionyml)).
 
 1. Check out the SHA on the production VM (2.1 with `<stack>` = `production`).
 2. Run `sh /srv/tournaments/repo/compose/deploy.sh production <full-commit-sha>`.
