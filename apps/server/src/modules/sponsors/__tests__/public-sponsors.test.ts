@@ -167,6 +167,25 @@ describe('SPN-004, SPN-005: the public sponsors', () => {
     expect((await setup(null).list(t)).res.status).toBe(200);
   });
 
+  it('SPN-005 AC4: a store that does not answer is 503 after a few seconds, its call is aborted, and the next try can succeed', async () => {
+    const t = await newTournament();
+    const memory = createMemoryBlobStore();
+    let aborted: AbortSignal | undefined;
+    const get = vi.fn(memory.get).mockImplementationOnce((_key, options) => {
+      aborted = options?.signal;
+      return new Promise(() => {});
+    });
+    const { app, setLogo } = setup({ ...memory, get });
+    const { id } = await add(t);
+    await setLogo(t, id, 'red');
+    const url = `/api/public/t/${t}/sponsors/${id}/logo`;
+    const res = await app.request(url);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(aborted?.aborted).toBe(true);
+    expect((await app.request(url)).status).toBe(200);
+  }, 15_000);
+
   it('SPN-005 AC4: the memory cache is bounded and drops the logo used longest ago', async () => {
     const cached = createLogoCache(10);
     const load = vi.fn((size: number) => Promise.resolve({ body: new Uint8Array(size), contentType: 'image/png' }));

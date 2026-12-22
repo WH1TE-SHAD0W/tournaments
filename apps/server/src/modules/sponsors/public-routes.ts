@@ -80,7 +80,8 @@ export function createPublicSponsorRoutes(db: Db, deps: { store: BlobStore | nul
       if (!key) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
       let logo: StoredBlob | null = null;
       try {
-        if (deps.store) logo = await readLogo(key, () => inTime(deps.store!.get(key)));
+        const { store } = deps;
+        if (store) logo = await readLogo(key, () => inTime((signal) => store.get(key, { signal })));
       } catch {
         // Answered below: the storage failed or did not answer in time.
       }

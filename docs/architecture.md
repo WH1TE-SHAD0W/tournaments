@@ -108,7 +108,7 @@ module copies.
 
 | Caller | How it is checked (code) |
 |---|---|
-| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No limit in the app on the public reads (see *Rate limits as built*). |
+| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`); only the sponsors list and logos may be cached, and a logo is an image without a schema (SPN-004, SPN-005). No limit in the app on the public reads (see *Rate limits as built*). |
 | Organiser sign-up | `POST /api/auth/sign-up/email`: per-address limit in Postgres (`SIGNUP_RATE_LIMIT`, default 10 per hour, refused attempts count), zod-checked body (email, password 12–128, name, optional on-site `callbackURL`), always `{ status: true }` so it never says whether the email has an account (ADM-009, PLT-004 item 4) |
 | Registrant | no key (REG-001, #1226): the window must be open (a marker is stored in `registration_key_hash`); an old `?t=` is ignored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
