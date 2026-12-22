@@ -187,24 +187,36 @@ organiser-defined categories.
   #1391. 2026-12-22: item 4 delivered by #1395.
 
 ### SPN-010 A thank-you replaces the QR card after a serving
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1395 (`PlayerBuffetCard.tsx` and `useServingThanks.ts` in `apps/web/src/features/player/`; tests
   `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`)
 - **Acceptance:**
   1. When the buffet confirms a serving (BUF-005) while the player's personal-link page is open, the card "Tvoj QR kód"
      (BUF-008) is replaced within a few seconds by a thank-you.
-  2. The thank-you lists every catering sponsor in the organiser's order, with its item and name (e.g. "Hot dog dodal
-     Pekáreň Kováč") and its thank-you text when it has one. It does not say which food the player got, because a
-     serving records none (BUF-003).
-  3. After 2 minutes, or on a tap on **Zobraziť QR**, the QR card returns and can be scanned for a later serving. Each
-     later serving shows the thank-you again.
+  2. The thank-you lists every catering sponsor in the organiser's order, each with the generic line "Jedlo
+     zabezpečuje <name>" (e.g. "Jedlo zabezpečuje Pekáreň Kováč"; owner, 22 Dec 2026: sponsors give more than hot
+     dogs) and its thank-you text when it has one. It does not name the item (SPN-002 item 3) or say which food the
+     player got, because a serving records none (BUF-003).
+  3. When the serving is 2 minutes old, or on a tap on **Zobraziť QR**, the QR card returns and can be scanned for a
+     later serving. Each later serving shows the thank-you again.
   4. The buffet page is unchanged.
   5. Default: when the tournament has no catering sponsor, or the sponsors cannot be read, the QR card stays.
   6. Default: a serving counts as new when it is later than every serving this open page has seen; the first answer
      after opening or reloading the page only sets that mark, so an old serving never shows a thank-you. A new serving
      during the thank-you starts the 2 minutes again. When the serving is undone (BUF-006), the QR card returns with the
      next answer.
-  7. Default: the heading is "Ďakujeme, že si prišiel!" and the sentence is "<item> dodal <name>"; the
-     sponsor's logo is shown when it has one.
+  7. The heading is "Ďakujeme za účasť!" (owner, 22 Dec 2026) and the sentence is item 2's "Jedlo zabezpečuje
+     <name>". Default: the sponsor's logo is shown when it has one.
+  8. **No late thank-you** (owner, 22 Dec 2026). The thank-you shows only when the serving is at most 2 minutes
+     (120 s) old at the moment the page learns of it; an older serving shows no thank-you, still counts as seen
+     (item 6) and leaves the QR card. Default: the age is the server's time of the answer that carried the serving
+     (its `Date` header) minus the serving's `received_at` (SPN-009 item 1), so a wrong phone clock does not change
+     it; without that header the phone's clock is used. A serving 119 s old shows the thank-you, one 121 s old does
+     not. The thank-you then ends when the serving is 2 minutes old by the same clock (item 3).
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the copy is
   the wording of #1386 and #1395. 2026-12-22: delivered by #1395.
+  2026-12-22: owner's answers on #1453 (owner, 22 Dec 2026, answers 3 to 5): item 2's line becomes "Jedlo zabezpečuje
+  <name>" without the item, item 7's heading becomes "Ďakujeme za účasť!" (replacing "Ďakujeme, že si prišiel!"), and
+  item 8 added (no thank-you for a serving more than 2 minutes old when the page learns of it). Item 8's clock, and
+  item 3's 2 minutes now counted from the serving rather than from showing the thank-you, settled by default,
+  2026-12-22. Status back to accepted until #1455 delivers them.
