@@ -192,10 +192,11 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
   `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
-  `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`); item 6 by #1395 (SPN-010)
+  `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`); item 6 by #1395 (SPN-010),
+  the card kept under the popup by #1455 (`PlayerBuffetCard.tsx`; tests `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`)
 - **Acceptance:**
   1. The player page (the personal link page, REG-003) shows a card "Tvoj QR kód" with a QR code large enough to scan
      from a phone screen, and a hint to raise the screen brightness.
@@ -214,7 +215,7 @@ field, a buffet report for organisers.
   2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the thank-you (SPN-010). Status back to accepted until its
   build. 2026-12-22: item 6 delivered by #1395.
   2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): item 6, the card is never replaced; the thank-you is
-  a popup over it (SPN-010). Status back to accepted until #1455.
+  a popup over it (SPN-010). Status back to accepted until #1455. 2026-12-22: item 6 delivered by #1455.
 
 ### BUF-009 The buffet page scans the player's QR code
 - **Status:** implemented

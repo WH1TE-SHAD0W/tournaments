@@ -28,6 +28,7 @@ import {
   type ResultView,
 } from './player-model';
 import { PlayerBuffetCard } from './PlayerBuffetCard';
+import { recordPlayerServerDate } from './player-clock';
 import { usePublicSponsors } from '../sponsors/public-sponsors';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { useTournamentId } from '@/lib/tournament-path';
@@ -48,7 +49,10 @@ export const PLAYER_VISIBLE_JITTER_MS = 1_000;
 
 /** One request for the page. The token is in this request only: never in a query key, a title or the log. */
 async function fetchPlayerPage(token: string, signal: AbortSignal): Promise<PlayerPageData> {
+  const sentAt = Date.now();
   const res = await api.api.player.$get({ query: { token } }, { init: { signal } });
+  // SPN-010 item 8: the serving's age is counted on the server's clock, taken from this answer's `Date` header.
+  recordPlayerServerDate(res.headers?.get('date'), sentAt, Date.now());
   return (await res.json()) as PlayerPageData;
 }
 
@@ -109,7 +113,8 @@ export function PlayerPage({
   const sponsors = usePublicSponsors(tournamentId).data;
   const catering = useMemo(() => (sponsors ?? []).filter((sponsor) => sponsor.category === 'catering'), [sponsors]);
   const buffetCard = useRef<HTMLDivElement>(null);
-  const atBuffet = useOnScreen(buffetCard) && catering.length > 0;
+  // SPN-009 item 4: with or without a catering sponsor, since the thank-you opens either way (SPN-010 item 5).
+  const atBuffet = useOnScreen(buffetCard);
   const query = useQuery<PlayerPageData, unknown>({
     queryKey: [...liveKeys.player(), instance],
     queryFn: ({ signal }) => fetchPlayerPage(token, signal),

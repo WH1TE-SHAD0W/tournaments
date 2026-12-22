@@ -7,6 +7,15 @@ import { liveKeys } from '@/lib/live';
 import { PlayerPage, PLAYER_DOWN_POLL_MS, PLAYER_POLL_MS, PLAYER_UNPLACED_POLL_MS, PLAYER_VISIBLE_JITTER_MS } from '../PlayerPage';
 import type { PlayerPageData, PlayerPageMatch } from '../player-model';
 
+// jsdom has no IntersectionObserver, and without one the page treats the QR card as on screen and checks
+// for a serving every 5 s (SPN-009 item 4). These tests count the other checks, so the card stays off screen.
+class OffScreenObserver {
+  observe() {}
+  disconnect() {}
+  unobserve() {}
+}
+vi.stubGlobal('IntersectionObserver', OffScreenObserver);
+
 const mockPlayerGet = vi.fn();
 
 // The socket never opens in jsdom: the connection is set by each test (connected unless a test says otherwise).
