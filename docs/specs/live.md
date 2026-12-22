@@ -131,8 +131,13 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. Duration settled by default.
 
 ### LIV-011 The player's page learns of its own servings at once
-- **Status:** accepted
-- **Delivered by:** waits for #1457
+- **Status:** implemented
+- **Delivered by:** #1457 (`emitServing` in `apps/server/src/lib/events.ts`, `confirmRefreshment` and `undoRefreshment`
+  in `apps/server/src/modules/buffet/service.ts`, `subscribeChannel` in `listener.ts`, `subscribe-player` in `hub.ts`
+  and `findLivePlayer` in `service.ts` of `apps/server/src/modules/live/`; `followPlayer` in
+  `apps/web/src/lib/live/client.ts`, `useLivePlayer` in `hooks.ts`, `PlayerPage.tsx`; tests `apps/server/src/modules/live/__tests__/serving-push.test.ts`,
+  `apps/web/src/lib/live/player-subscription.test.ts`, `apps/web/src/features/player/__tests__/PlayerThanks.test.tsx`,
+  `e2e/player-thanks.spec.ts`)
 - **Acceptance:**
   1. **Event in the write's transaction** (owner, 22 Dec 2026). Confirming a serving (BUF-005) and undoing one
      (BUF-006) issue `NOTIFY` in the same transaction as the write, on one buffet channel per tournament. If the
@@ -172,3 +177,4 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
   shapes, the error code, one player per socket, the resubscribe after a reconnect, the 1 s target, the
   LISTEN-on-demand, the socket without a tournament and no retry after `INVALID_PLAYER` settled by default,
   2026-12-22.
+  2026-12-22: delivered by #1457.

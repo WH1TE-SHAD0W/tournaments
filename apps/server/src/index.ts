@@ -11,7 +11,7 @@ import { createLogger, createLogReporter } from './lib/logger.js';
 import { combineReporters, createSentryReporter } from './lib/sentry.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
-import { listLiveTables } from './modules/live/service.js';
+import { findLivePlayer, listLiveTables } from './modules/live/service.js';
 
 let env;
 try {
@@ -62,6 +62,7 @@ const liveHub = createLiveHub({
   listener: liveListener,
   appOrigin: env.APP_ORIGIN,
   tableIds: () => listLiveTables(db),
+  findPlayer: (token, tournamentId) => findLivePlayer(db, token, tournamentId),
 });
 attachLiveHub(server as Server, liveHub);
 

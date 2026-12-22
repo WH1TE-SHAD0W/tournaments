@@ -1,6 +1,8 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { events, type DbExecutor } from '../../lib/events.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import type { Db } from '../../lib/db.js';
+import { findPlayerByPersonalToken } from '../registration/service.js';
 import { tables } from '../tables/schema.js';
 import type { LiveEvent } from './types.js';
 
@@ -196,4 +198,14 @@ export async function listTableIds(db: DbExecutor, timeoutMs = TABLE_READ_TIMEOU
     const rows = await tx.select({ id: tables.id }).from(tables).orderBy(asc(tables.id));
     return rows.map((r) => r.id);
   });
+}
+
+/**
+ * LIV-011 item 2: the id of the player a personal-link token belongs to in that tournament, for the hub's
+ * `subscribe-player`; null for an unknown token, another tournament's, a deleted player's or a withdrawn one's. The
+ * lookup is by the token's hash (REG-003); the token is never logged or kept.
+ */
+export async function findLivePlayer(db: Db, token: string, tournamentId: string): Promise<string | null> {
+  const player = await findPlayerByPersonalToken(db, token, tournamentId);
+  return player && player.status !== 'withdrawn' ? player.id : null;
 }

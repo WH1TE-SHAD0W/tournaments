@@ -4,6 +4,7 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { z } from 'zod';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { clientAddressFromHeaders } from '../rate-limit/service.js';
+import { getBuffetChannel } from '../../lib/events.js';
 import type { LiveListener } from './listener.js';
 import type { LiveEvent } from './types.js';
 
@@ -50,6 +51,23 @@ import type { LiveEvent } from './types.js';
  *   Handshake refusals are plain HTTP: 403 wrong Origin, 404 other path, 429 too many sockets from one
  *   address, 503 too many sockets in total, 400 a malformed
  *   `?tournament=`.
+ *
+ *   The player's own servings (LIV-011, #1457), only on a socket opened as `/ws?tournament=<id>`:
+ *
+ *   client -> server  { "type": "subscribe-player", "token": "<personal-link token>" }
+ *   server -> client  { "type": "subscribed-player" }   (once the tournament's buffet channel is listened on)
+ *                     { "type": "serving", "tournament": "<id>", "latestServingAt": "<ISO time>" | null }
+ *                     { "type": "error", "code": "INVALID_PLAYER" }   (unknown, other tournament's, withdrawn or
+ *                                                                       deleted player's token; no tournament on the
+ *                                                                       socket; counts as a bad message; never retry)
+ *                     { "type": "error", "code": "UNAVAILABLE", "player": true }   (the database or the LISTEN
+ *                                                                       connection is down: retry after a resync)
+ *
+ *   The token is hashed and looked up, never logged and never sent back; no frame carries the player id. A socket
+ *   follows at most one player: a second `subscribe-player` replaces the first. A `serving` frame goes only to the
+ *   sockets of that one player, after a confirm (BUF-005) or an undo (BUF-006); `latestServingAt` is the player's
+ *   latest serving after it. The hub LISTENs on a tournament's buffet channel only while one of its sockets follows
+ *   a player of that tournament.
  *
  *   Per tournament (LIV-004 item 4, #1028): a socket opened as `/ws?tournament=<id>` follows only that
  *   tournament's tables (another tournament's table is INVALID_TABLE) and receives only events whose
@@ -110,6 +128,8 @@ export const HUB_ERROR_CODES = {
   TOO_MANY_SUBSCRIPTIONS: 'TOO_MANY_SUBSCRIPTIONS',
   RATE_LIMITED: 'RATE_LIMITED',
   UNAVAILABLE: 'UNAVAILABLE',
+  /** LIV-011 item 2: `subscribe-player` with a token that names no player of the socket's tournament. */
+  INVALID_PLAYER: 'INVALID_PLAYER',
 } as const;
 
 export const CLOSE_RESTART = 1012;
@@ -123,6 +143,12 @@ const matchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 /** The `tournament` query parameter of the socket URL (LIV-004 item 4). */
 const tournamentIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const actionSchema = z.object({ action: z.string().max(32), table: z.unknown().optional() });
+/** LIV-011 item 2. The message size limit already caps the token; the shape is checked before any lookup. */
+const subscribePlayerSchema = z.object({ type: z.literal('subscribe-player'), token: z.string().min(1).max(256) });
+/** A buffet channel is `buffet_<id>`, cut by Postgres at 63 bytes: longer tournament ids cannot follow players. */
+const buffetTournamentSchema = z.string().regex(/^[A-Za-z0-9_-]{1,56}$/);
+/** What a buffet NOTIFY must carry (LIV-011 item 1); anything else is dropped. */
+const servingNoticeSchema = z.object({ player: z.string().min(1), latestServingAt: z.iso.datetime({ offset: true }).nullable() });
 
 /**
  * What may leave the server: exactly the fields of the event types (LIV-002), nothing else. Anything the
@@ -157,7 +183,14 @@ export function toPublicEvent(raw: unknown): LiveEvent | null {
 }
 
 export interface LiveHubOptions {
-  listener: Pick<LiveListener, 'subscribe' | 'onReconnect' | 'settled' | 'getState'>;
+  /** `subscribeChannel` is needed only for the player subscription (LIV-011); without it the answer is UNAVAILABLE. */
+  listener: Pick<LiveListener, 'subscribe' | 'onReconnect' | 'settled' | 'getState'> & Partial<Pick<LiveListener, 'subscribeChannel'>>;
+  /**
+   * LIV-011 item 2: the id of the player whose personal-link token this is, in that tournament, or null for an
+   * unknown, withdrawn or deleted player. Hashes the token; the token never leaves it. Without it every
+   * `subscribe-player` is INVALID_PLAYER.
+   */
+  findPlayer?: (token: string, tournamentId: string) => Promise<string | null>;
   /**
    * The real tables (one database read; the hub caches it), each with its tournament (`listLiveTables`). A bare id
    * names a table of no known tournament: a socket opened for a tournament can never follow it (LIV-004 item 4).
@@ -188,6 +221,8 @@ interface Client {
   /** LIV-004 item 4: the tournament the socket was opened for (`/ws?tournament=<id>`); null: any table (the old screens). */
   tournament: string | null;
   tables: Set<string>;
+  /** LIV-011: the one player whose servings this socket follows, in `tournament`, or null. Never sent out. */
+  player: string | null;
   alive: boolean;
   closing: boolean;
   queue: Promise<void>;
@@ -221,6 +256,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
   const perAddress = new Map<string, number>();
   /** Per real table: the permanent listener subscription and the sockets following it. */
   const channels = new Map<string, { off: () => void; sockets: Set<Client> }>();
+  /** LIV-011 item 6: per tournament with a followed player, its buffet channel and the sockets following players. */
+  const buffets = new Map<string, { off: () => void; sockets: Set<Client> }>();
   /** Tables whose channel is active (LISTEN answered). Only these can be subscribed. */
   let known = new Set<string>();
   /** The tournament of each real table; a table never moves to another tournament. */
@@ -386,6 +423,71 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     channels.get(tableId)?.sockets.delete(client);
   }
 
+  function unfollowPlayer(client: Client): void {
+    if (client.player === null || client.tournament === null) return;
+    client.player = null;
+    const entry = buffets.get(client.tournament);
+    if (!entry) return;
+    entry.sockets.delete(client);
+    if (entry.sockets.size === 0) {
+      entry.off();
+      buffets.delete(client.tournament);
+    }
+  }
+
+  function followPlayer(client: Client, tournament: string, player: string, subscribeChannel: NonNullable<LiveHubOptions['listener']['subscribeChannel']>): void {
+    let entry = buffets.get(tournament);
+    if (!entry) {
+      const sockets = new Set<Client>();
+      const off = subscribeChannel(getBuffetChannel(tournament), (raw) => {
+        const notice = servingNoticeSchema.safeParse(raw);
+        if (!notice.success) return;
+        // LIV-011 item 3: only the sockets of that one player; the frame names neither the player nor a token
+        const frame = JSON.stringify({ type: 'serving', tournament, latestServingAt: notice.data.latestServingAt });
+        for (const c of sockets) if (c.player === notice.data.player) frameTo(c, frame);
+      });
+      entry = { off, sockets };
+      buffets.set(tournament, entry);
+    }
+    client.player = player;
+    entry.sockets.add(client);
+  }
+
+  /** LIV-011 item 2: `subscribe-player`, in order with the socket's other messages. */
+  async function subscribePlayer(client: Client, token: string): Promise<void> {
+    const tournament = client.tournament;
+    if (tournament === null || !buffetTournamentSchema.safeParse(tournament).success) {
+      unfollowPlayer(client);
+      return bad(client, HUB_ERROR_CODES.INVALID_PLAYER);
+    }
+    const subscribeChannel = options.listener.subscribeChannel;
+    const unavailable = () => send(client, { type: 'error', code: HUB_ERROR_CODES.UNAVAILABLE, player: true });
+    if (!options.findPlayer || !subscribeChannel) {
+      unfollowPlayer(client);
+      return bad(client, HUB_ERROR_CODES.INVALID_PLAYER);
+    }
+    if (options.listener.getState().status !== 'connected') return unavailable();
+    let player: string | null;
+    try {
+      player = await withTimeout(options.findPlayer(token, tournament), limits.tableReadTimeoutMs);
+    } catch {
+      logger.warn('live hub could not read the player', { code: 'player_failed' });
+      return unavailable();
+    }
+    if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
+    unfollowPlayer(client);
+    if (player === null) return bad(client, HUB_ERROR_CODES.INVALID_PLAYER);
+    followPlayer(client, tournament, player, subscribeChannel);
+    try {
+      await withTimeout(options.listener.settled(), limits.tableReadTimeoutMs);
+    } catch {
+      return unavailable();
+    }
+    if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
+    if (options.listener.getState().status !== 'connected') return unavailable();
+    send(client, { type: 'subscribed-player' });
+  }
+
   function bad(client: Client, code: string, table?: string): void {
     send(client, table === undefined ? { type: 'error', code } : { type: 'error', code, table });
     client.bad += 1;
@@ -419,6 +521,27 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       json = JSON.parse(data.toString());
     } catch {
       return bad(client, HUB_ERROR_CODES.BAD_MESSAGE);
+    }
+    if (typeof json === 'object' && json !== null && (json as { type?: unknown }).type === 'subscribe-player') {
+      const asked = subscribePlayerSchema.safeParse(json);
+      if (client.pending >= limits.maxPendingMessages) return bad(client, HUB_ERROR_CODES.RATE_LIMITED);
+      // a malformed request is refused like an unknown token: in its turn, and it drops the player followed so far
+      const run = asked.success
+        ? () => subscribePlayer(client, asked.data.token)
+        : () => {
+            unfollowPlayer(client);
+            bad(client, HUB_ERROR_CODES.INVALID_PLAYER);
+          };
+      client.pending += 1;
+      client.queue = client.queue
+        .then(() => (client.closing || client.ws.readyState !== WebSocket.OPEN ? undefined : run()))
+        .catch(() => {
+          logger.warn('live hub message failed', { code: 'handler_error' });
+        })
+        .finally(() => {
+          client.pending -= 1;
+        });
+      return;
     }
     const message = actionSchema.safeParse(json);
     if (!message.success) return bad(client, HUB_ERROR_CODES.BAD_MESSAGE);
@@ -474,6 +597,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
 
   function onClose(client: Client): void {
     for (const t of [...client.tables]) unfollow(client, t);
+    unfollowPlayer(client);
     if (clients.delete(client)) {
       const n = (perAddress.get(client.address) ?? 1) - 1;
       if (n <= 0) perAddress.delete(client.address);
@@ -556,6 +680,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
           address,
           tournament,
           tables: new Set(),
+          player: null,
           alive: true,
           closing: false,
           queue: Promise.resolve(),
@@ -601,6 +726,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       clearTimeout(timer);
       for (const entry of channels.values()) entry.off();
       channels.clear();
+      for (const entry of buffets.values()) entry.off();
+      buffets.clear();
       wss.close();
     },
 

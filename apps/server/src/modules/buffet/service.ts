@@ -5,6 +5,7 @@ import type { Db } from '../../lib/db.js';
 import { clearAppCookie, getAppCookie, setAppCookie } from '../../lib/cookies.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { emitServing } from '../../lib/events.js';
 import { routeTournament } from '../../lib/tournament-scope.js';
 import { auditService } from '../audit/service.js';
 import { searchRealNameOrNickname } from '../registration/public-name.js';
@@ -216,6 +217,8 @@ export async function confirmRefreshment(db: Db, tournamentId: string, playerId:
     .returning({ receivedAt: refreshments.receivedAt });
   const receivedAt = inserted!.receivedAt.toISOString();
   await auditService.record(db, { who, what: 'buffet.confirm', playerId, tournamentId, after: { receivedAt } });
+  // LIV-011 item 1: the player's own page learns of it at once, in this transaction.
+  await emitServing(db, tournamentId, { player: playerId, latestServingAt: await getLatestServingAt(db, tournamentId, playerId) });
   return (await getBuffetPlayer(db, tournamentId, playerId))!;
 }
 
@@ -244,5 +247,7 @@ export async function undoRefreshment(db: Db, tournamentId: string, playerId: st
     tournamentId,
     before: { receivedAt: removed.receivedAt.toISOString() },
   });
+  // LIV-011 item 1: the latest serving that remains, or null, in this transaction.
+  await emitServing(db, tournamentId, { player: playerId, latestServingAt: await getLatestServingAt(db, tournamentId, playerId) });
   return (await getBuffetPlayer(db, tournamentId, playerId))!;
 }

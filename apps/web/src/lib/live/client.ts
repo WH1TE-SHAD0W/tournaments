@@ -170,8 +170,28 @@ interface Message {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+/**
+ * LIV-011: following the player's own servings. `confirmed`: the server answered `subscribed-player` on the open
+ * socket; `off`: nothing followed, refused (INVALID_PLAYER, not asked again on that socket), or no socket.
+ */
+export type LivePlayerStatus = 'confirmed' | 'off';
+
+export interface LivePlayerHandlers {
+  /** A `serving` event: the player's latest serving after a confirm or an undo. */
+  onServing(latestServingAt: string | null): void;
+  /** Each `subscribed-player` (after a connect, a reconnect or a resync): the page reads its answer once. */
+  onSubscribed(): void;
+}
+
 export interface LiveClient {
   watch(tableIds: readonly string[]): LiveWatch;
+  /**
+   * LIV-011 item 2: follows the servings of the player whose personal-link token this is, one player per tab; a
+   * second call replaces the first. The token goes only into a socket message, never into the URL.
+   */
+  followPlayer(token: string, handlers: LivePlayerHandlers): { release(): void };
+  playerStatus(): LivePlayerStatus;
+  subscribePlayer(listener: () => void): () => void;
   getConnection(): LiveConnectionState;
   subscribeConnection(listener: () => void): () => void;
   /** Whether a table's data is up to date; changes are announced through `subscribeTables`. */
@@ -253,6 +273,36 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   let outbox: Message[] = [];
   let inflight: Message[] = [];
   let sentAt: number[] = [];
+
+  /** LIV-011: the followed player, and where its subscription stands on the current socket. */
+  let player: { token: string; handlers: LivePlayerHandlers } | null = null;
+  let playerPhase: 'none' | 'sent' | 'confirmed' | 'refused' | 'unavailable' = 'none';
+  /** The token last sent on the current socket: the player the server follows for it until a new one is sent. */
+  let sentToken: string | null = null;
+  /** `subscribe-player` requests on this socket still without an answer; the server answers them in order. */
+  let playerAwaiting = 0;
+  /** True when an answer is for an earlier request than the last one sent, so it says nothing about the current player. */
+  function stalePlayerAnswer(): boolean {
+    if (playerAwaiting > 0) playerAwaiting -= 1;
+    return playerAwaiting > 0;
+  }
+  const playerListeners = new Set<() => void>();
+  function setPlayerPhase(next: typeof playerPhase): void {
+    const was = playerPhase === 'confirmed';
+    playerPhase = next;
+    if (was !== (next === 'confirmed')) for (const l of [...playerListeners]) l();
+  }
+  /** Sends `subscribe-player` once per socket (again after a resync or an UNAVAILABLE answer, never after INVALID_PLAYER). */
+  function sendPlayer(): void {
+    const ws = socket;
+    if (!player || !ws || ws.readyState !== OPEN) return;
+    if (playerPhase !== 'none' && playerPhase !== 'unavailable') return;
+    sentAt.push(now());
+    ws.send(JSON.stringify({ type: 'subscribe-player', token: player.token }));
+    sentToken = player.token;
+    playerAwaiting += 1;
+    setPlayerPhase('sent');
+  }
 
   let connection: LiveConnectionState = { connected: false, since: now(), wanted: false };
   const listeners = new Set<() => void>();
@@ -344,7 +394,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     }
     return out.slice(0, L.maxTables);
   };
-  const anyWatched = (): boolean => [...counters.values()].some((n) => n > 0);
+  const anyWatched = (): boolean => player !== null || [...counters.values()].some((n) => n > 0);
 
   /**
    * Merges the keys of a moment and flushes them once after a random 0 to 500 ms: ten tables sending the
@@ -405,6 +455,9 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     for (const t of unknownTimers) clearTimeout(t);
     unknownTimers.clear();
     sharedRefreshed = false;
+    setPlayerPhase('none');
+    sentToken = null;
+    playerAwaiting = 0;
     if (sharedTimer) clearTimeout(sharedTimer);
     sharedTimer = null;
     // The flush that would have refetched them is gone: each key is marked stale (no fetch now), so its next fetch runs.
@@ -627,6 +680,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       // a table added on this socket: what the screens fetched before its subscription is old again
       sharedRefreshed = false;
     }
+    sendPlayer();
     notifyTables();
   }
 
@@ -681,8 +735,27 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         return;
       case 'resync':
         scheduleResync();
+        // LIV-011 item 4: events may have been missed: subscribe again, and the page reads its answer once
+        if (playerPhase === 'confirmed' || playerPhase === 'unavailable') {
+          setPlayerPhase('none');
+          sendPlayer();
+        }
+        return;
+      case 'subscribed-player':
+        if (stalePlayerAnswer() || playerPhase !== 'sent') return;
+        setPlayerPhase('confirmed');
+        player?.handlers.onSubscribed();
+        return;
+      case 'serving':
+        if (playerPhase === 'confirmed') player?.handlers.onServing(msg.latestServingAt);
         return;
       case 'error': {
+        if (msg.player) {
+          if (stalePlayerAnswer()) return;
+          // LIV-011 item 2: INVALID_PLAYER is never asked again on this socket; UNAVAILABLE after a resync
+          if (playerPhase === 'sent' || playerPhase === 'confirmed') setPlayerPhase(msg.code === 'INVALID_PLAYER' ? 'refused' : 'unavailable');
+          return;
+        }
         // The answer belongs to the oldest message for the table it names (a frame without a table is not
         // matched to any message: the hub only sends those for bad input, which this client never sends).
         if (msg.table === undefined) {
@@ -1012,6 +1085,29 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         },
       };
     },
+    followPlayer(token, handlers) {
+      const entry = { token, handlers };
+      // another player than the one this socket asked for (also after a release): ask again, which replaces it
+      const replaced = playerPhase !== 'none' && sentToken !== token;
+      player = entry;
+      if (replaced) setPlayerPhase('none');
+      if (playerPhase === 'none') sendPlayer();
+      scheduleReconcile();
+      return {
+        release() {
+          if (player !== entry) return;
+          // the server keeps it until the socket closes; its events are ignored from now on (no player)
+          player = null;
+          for (const l of [...playerListeners]) l();
+          scheduleReconcile();
+        },
+      };
+    },
+    playerStatus: () => (player !== null && playerPhase === 'confirmed' ? 'confirmed' : 'off'),
+    subscribePlayer(listener) {
+      playerListeners.add(listener);
+      return () => playerListeners.delete(listener);
+    },
     getConnection: () => connection,
     subscribeConnection(listener) {
       listeners.add(listener);
@@ -1038,6 +1134,8 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       handles.clear();
       listeners.clear();
       tableListeners.clear();
+      playerListeners.clear();
+      player = null;
     },
   };
 }

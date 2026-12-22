@@ -13,10 +13,21 @@ import type { PlayerPageData } from '../player-model';
 const playerGet = vi.fn();
 const sponsorsGet = vi.fn();
 const connection = vi.hoisted(() => ({ connected: true, wanted: true, since: 0 }));
+/** LIV-011: plays the socket's player subscription; `subscribed` is whether the server has confirmed it. */
+const live = vi.hoisted(() => ({
+  subscribed: false,
+  token: null as string | null,
+  handlers: null as null | { onServing: (at: string | null) => void; onSubscribed: () => void },
+}));
 vi.mock('@/lib/live', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/live')>()),
   useLiveTables: () => undefined,
   useLiveConnection: () => connection,
+  useLivePlayer: (token: string | null, handlers: NonNullable<typeof live.handlers>) => {
+    live.token = token;
+    live.handlers = handlers;
+    return live.subscribed;
+  },
 }));
 // The header's links need a router; they are not part of this.
 vi.mock('../../tournament-site/SignInLinks', () => ({ SignInLinks: () => null }));
@@ -94,6 +105,8 @@ beforeEach(async () => {
   vi.clearAllMocks();
   resetPlayerClock();
   connection.connected = true;
+  live.subscribed = false;
+  live.handlers = null;
   window.history.replaceState(null, '', '/t/t1/player');
 });
 afterEach(() => {
@@ -303,5 +316,69 @@ describe('SPN-009 AC4: how often the page asks', () => {
     connection.connected = false;
     await open(null);
     expect(await asks(2 * PLAYER_DOWN_POLL_MS)).toBe(2);
+  });
+});
+
+describe('LIV-011: the popup opens at once from the socket', () => {
+  const asks = async (ms: number) => {
+    playerGet.mockClear();
+    await advance(ms);
+    return playerGet.mock.calls.length;
+  };
+  /** The server's `serving` event for this page's player. */
+  const pushed = async (latestServingAt: string | null) => {
+    await act(async () => live.handlers!.onServing(latestServingAt));
+    // the query client hands the new data to the page on a timer of its own; the clock moves by SETTLE_MS only
+    await advance(0);
+  };
+
+  it('LIV-011 AC4, SPN-010 AC1: a serving event opens the popup without waiting for the next check; an undo event closes it', async () => {
+    live.subscribed = true;
+    await open(null);
+    expect(live.token).toBe('test-token-not-real-page-0002');
+    playerGet.mockClear();
+    await pushed(ago(0));
+    expect(popup()).toBeTruthy();
+    expect(playerGet).not.toHaveBeenCalled();
+    await pushed(null);
+    expect(popup()).toBeNull();
+  });
+
+  it('LIV-011 AC4, SPN-010 AC8: an event for a serving more than 2 minutes old opens nothing', async () => {
+    live.subscribed = true;
+    await open(null);
+    await pushed(ago(121));
+    expect(popup()).toBeNull();
+  });
+
+  it('LIV-011 AC4: an answer that was on its way before the event cannot close the popup it opened', async () => {
+    await open(null);
+    let answer: (value: unknown) => void = () => undefined;
+    playerGet.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await advance(PLAYER_BUFFET_POLL_MS);
+    await pushed(ago(0));
+    expect(popup()).toBeTruthy();
+    await act(async () => answer({ status: 200, headers: new Headers(), json: async () => page(null) }));
+    await advance(0);
+    expect(popup()).toBeTruthy();
+  });
+
+  it('LIV-011 AC4: each confirmation of the subscription reads the answer once', async () => {
+    live.subscribed = true;
+    await open(null);
+    playerGet.mockClear();
+    await act(async () => live.handlers!.onSubscribed());
+    await advance(0);
+    expect(playerGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('SPN-009 AC4, LIV-011 AC5: with the subscription confirmed the 5 s check stops; without it the 5 s check is the fallback', async () => {
+    live.subscribed = true;
+    await open(null);
+    expect(await asks(3 * PLAYER_BUFFET_POLL_MS)).toBe(0);
+    cleanup();
+    live.subscribed = false;
+    await open(null);
+    expect(await asks(3 * PLAYER_BUFFET_POLL_MS)).toBe(3);
   });
 });
