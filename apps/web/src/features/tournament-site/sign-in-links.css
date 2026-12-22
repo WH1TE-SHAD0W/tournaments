@@ -11,7 +11,8 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
 
 /* Below 1200 px: one "Menu"; the row of links would not fit beside the tabs and the live badge. */
 .sign-in-links-wide { display: none; }
-.sign-in-menu { position: relative; }
+.sign-in-root { display: flex; align-items: center; }
+.sign-in-menu, .sign-out-menu { position: relative; }
 .sign-in-summary { min-width: 44px; justify-content: center; list-style: none; }
 .sign-in-summary-text, .sign-in-summary .sign-in-chevron { display: none; }
 @media (min-width: 400px) {
@@ -19,9 +20,13 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
   .sign-in-summary .sign-in-chevron { display: inline-block; }
 }
 .sign-in-summary::-webkit-details-marker { display: none; }
-.sign-in-menu[open] .sign-in-chevron { transform: rotate(180deg); }
-.sign-in-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 160px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 4px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--background), transparent 40%); }
-.sign-in-menu-list .sign-in-link { width: 100%; }
+.sign-in-menu[open] .sign-in-chevron, .sign-out-menu[open] .sign-in-chevron { transform: rotate(180deg); }
+.sign-in-menu-list, .sign-out-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 160px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 4px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--background), transparent 40%); }
+.sign-in-menu-list .sign-in-link, .sign-out-menu-list .sign-in-link { width: 100%; }
+/* A tournament header's failed sign-out (DSH-015 item 5): a strip along the header's lower edge, over the page so that
+   nothing under a referee's finger moves, until a menu opens again. The header is what it is placed against. */
+.topbar, .ref-header, .player-flow-header { position: relative; }
+.sign-out-error { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger); background: var(--surface); font-size: 14px; }
 
 /* The narrowest phones (360 px): tighter gaps, so the live badge still fits beside the menu. */
 @media (max-width: 379px) {

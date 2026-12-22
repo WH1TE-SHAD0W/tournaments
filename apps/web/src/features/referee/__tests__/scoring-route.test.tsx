@@ -24,6 +24,7 @@ vi.mock('@tanstack/react-router', async () => {
         return Loaded ? React.createElement(Loaded as React.FunctionComponent, props) : null;
       },
     useNavigate: () => vi.fn(),
+    useRouter: () => ({ preloadRoute: async () => undefined, navigate: vi.fn() }),
     useBlocker: () => ({ status: 'idle' }),
     Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
   };

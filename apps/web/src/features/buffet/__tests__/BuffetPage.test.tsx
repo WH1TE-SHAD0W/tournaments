@@ -22,8 +22,11 @@ const calls: Call[] = [];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+let signOutFails = false;
+
 beforeEach(() => {
   signedIn = false;
+  signOutFails = false;
   calls.length = 0;
   undoRace = false;
   rows = [
@@ -50,6 +53,11 @@ beforeEach(() => {
       const body = JSON.parse(String(init?.body)) as { pin: string };
       if (body.pin !== PIN) return json({ code: 'UNAUTHORIZED' }, 401);
       signedIn = true;
+      return json({ success: true });
+    }
+    if (p === `/api/buffet/t/${T}/signout`) {
+      if (signOutFails) return json({ code: 'INTERNAL_ERROR' }, 500);
+      signedIn = false;
       return json({ success: true });
     }
     if (!signedIn) return json({ code: 'UNAUTHORIZED' }, 401);
@@ -131,6 +139,27 @@ describe('BUF-004 and BUF-002 on the buffet page', () => {
     await signInAs();
     expect(localStorage.getItem(`rally_pin_session:${T}`)).toBe('buffet');
     expect(JSON.stringify({ ...localStorage })).not.toContain(PIN);
+  });
+
+  it.each([['the table\'s own button', 'Odhlásiť sa'], ['the header\'s entry', 'Odhlásiť sa (bufet)']])(
+    'DSH-015 AC4, AC7: %s signs out, shows the PIN screen and drops the note',
+    async (_what, label) => {
+      await signInAs();
+      fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!);
+      await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
+      expect(localStorage.getItem(`rally_pin_session:${T}`)).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByText(/skončilo/)).toBeNull();
+    },
+  );
+
+  it('DSH-015 AC5: a failed sign-out keeps the table and the note', async () => {
+    await signInAs();
+    signOutFails = true;
+    fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Odhlásiť sa (bufet)')!);
+    expect((await screen.findByRole('alert')).textContent).toBe('Odhlásenie sa nepodarilo. Skúste to znova.');
+    expect(screen.getByRole('heading', { level: 1, name: 'Hráči a jedlo' })).toBeTruthy();
+    expect(localStorage.getItem(`rally_pin_session:${T}`)).toBe('buffet');
   });
 
   it('BUF-002 AC1, AC3: a wrong PIN says so and keeps the PIN screen; a short PIN or an empty name is not sent', async () => {

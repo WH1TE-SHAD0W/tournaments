@@ -18,6 +18,7 @@ const mockNavigate = vi.fn();
 const mockBlocker: { status: 'idle' | 'blocked'; reset?: () => void; proceed?: () => void } = { status: 'idle' };
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ preloadRoute: async () => undefined, navigate: mockNavigate }),
   useBlocker: () => mockBlocker,
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));

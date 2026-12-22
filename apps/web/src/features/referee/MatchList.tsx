@@ -219,7 +219,7 @@ export function RefereeMatchList() {
   const empty = Boolean(query.data) && model.total === 0;
 
   return (
-    <RefereeShell offline={offline}>
+    <RefereeShell offline={offline} signedIn={query.data !== undefined && !ended}>
       <section className="ref-screen">
         <div className="ref-screen-top"><span className="ref-stage-label">{t("list.stage")}</span></div>
         <div className="ref-page-title">

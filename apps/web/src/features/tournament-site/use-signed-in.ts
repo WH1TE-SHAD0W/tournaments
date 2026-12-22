@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useStoredPersonalLink } from '@/lib/personal-link';
-import { hasPinSession } from '@/lib/pin-session-marker';
+import { usePinSessionRole } from '@/lib/pin-session-marker';
 import { organiserSessionOptions } from '../admin/organiser-session';
 
 /**
@@ -13,8 +13,9 @@ import { organiserSessionOptions } from '../admin/organiser-session';
  */
 export function useSignedIn(tournamentId: string): boolean | undefined {
   const { personalLink } = useStoredPersonalLink();
+  const noted = usePinSessionRole(tournamentId) !== null;
   // The stored link is already this page's tournament's (lib/personal-link.ts ignores a link of another tournament).
-  const local = personalLink !== null || hasPinSession(tournamentId);
+  const local = noted || personalLink !== null;
   const admin = useQuery({ ...organiserSessionOptions(), enabled: !local && tournamentId !== '' });
   if (local) return true;
   return admin.data;

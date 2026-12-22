@@ -430,8 +430,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: implemented by #1399.
 
 ### DSH-015 Each signed-in role can log out from the header
-- **Status:** accepted
-- **Delivered by:** #1399 for the platform header's organiser sign-out (items 3 to 5); the tournament headers wait for #1400
+- **Status:** implemented
+- **Delivered by:** #1399 for the platform header's organiser sign-out (items 3 to 5); #1400 for the tournament headers (all items: `apps/web/src/features/tournament-site/use-header-sign-out.ts`, `SignInLinks.tsx`, `HeaderMenu.tsx`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/tournament-site/__tests__/header-sign-out.test.tsx`, `e2e/header-sign-out.spec.ts`)
 - **Acceptance:**
   1. The tournament header (DSH-012) offers one sign-out entry per session this browser holds on this tournament:
      referee, buffet and organiser. Without a session it offers none. A browser holds at most one PIN session
@@ -456,4 +456,4 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      the note.
   7. The buffet page's own "Odhlásiť sa" button and the console's (ADM-001) stay.
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). The Defaults of items 2 to 6 settled by
-  default, 2026-12-22.
+  default, 2026-12-22. 2026-12-22: implemented by #1399 and #1400.
