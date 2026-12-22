@@ -46,7 +46,7 @@ export const sponsorBodySchema = z
 export type SponsorInput = z.output<typeof sponsorBodySchema>;
 
 /** SPN-002 item 7: the ids of all the tournament's sponsors in the new order. */
-export const sponsorOrderSchema = z.object({ ids: z.array(z.uuid()).max(MAX_SPONSORS) });
+export const sponsorOrderSchema = z.object({ ids: z.array(z.uuid().toLowerCase()).max(MAX_SPONSORS) });
 
 /** The sponsor in the path; anything that is not a uuid is `400`. */
 export const sponsorParamSchema = z.object({ sponsorId: z.uuid() });

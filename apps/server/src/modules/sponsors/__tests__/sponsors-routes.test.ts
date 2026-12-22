@@ -283,6 +283,53 @@ describe('SPN-002, SPN-003: the console manages sponsors', () => {
     expect(store.keys()).toEqual(kept);
   });
 
+  it('SPN-003 AC5: an image uploaded again while its old object is being deleted keeps its object', async () => {
+    const t = await newTournament();
+    const memory = createMemoryBlobStore();
+    let again: Promise<{ status: number }> | undefined;
+    const red = await png('red');
+    const store: BlobStore = {
+      ...memory,
+      // The clean-up of red has made its check: red is uploaded again before the object goes.
+      delete: async (key) => {
+        again ??= upload(t, id, red);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await memory.delete(key);
+      },
+    };
+    const { add, upload } = setup(store);
+    const { id } = await add(t);
+    await upload(t, id, red);
+    expect((await upload(t, id, await png('blue'))).status).toBe(200);
+    expect((await again)?.status).toBe(200);
+    const [row] = await db.select().from(sponsors).where(eq(sponsors.id, id));
+    expect(memory.keys()).toEqual([row!.logoKey]);
+  });
+
+  it('SPN-003 AC5: a tournament deleted during an upload is 404 and the new object goes', async () => {
+    const t = await newTournament();
+    const memory = createMemoryBlobStore();
+    const { add, upload } = setup({
+      ...memory,
+      put: async (...args) => {
+        await memory.put(...args);
+        await db.delete(tournaments).where(eq(tournaments.id, t));
+      },
+    });
+    const { id } = await add(t);
+    expect(await upload(t, id, await png('red'))).toMatchObject({ status: 404, body: { code: 'NOT_FOUND' } });
+    expect(memory.keys()).toEqual([]);
+  });
+
+  it('SPN-002 AC7, SPN-003 AC4: a sponsor id in capital letters is the same sponsor', async () => {
+    const t = await newTournament();
+    const { send, add, upload, store } = setup();
+    const { id } = await add(t);
+    expect((await upload(t, id.toUpperCase(), await png('red'))).status).toBe(200);
+    expect(store.keys()[0]).toContain(`/sponsors/${id}-`);
+    expect((await send(t, 'PUT', '/order', { ids: [id.toUpperCase()] })).status).toBe(200);
+  });
+
   it('SPN-003 AC5: deleting a sponsor deletes its logo only, and deleting the tournament deletes the whole sponsors path', async () => {
     const [t, elsewhere] = [await newTournament(), await newTournament()];
     const { app, send, add, upload, store } = setup();
@@ -338,4 +385,11 @@ describe('SPN-002, SPN-003: the console manages sponsors', () => {
     expect((await none.send(t, 'PUT', `/${id}`, BAKERY)).status).toBe(200);
     expect((await setup().upload(t, id, await png('red'), { requestId })).status).toBe(200);
   });
+
+  it('SPN-003 AC6: a file store that does not answer is 503 after a few seconds', async () => {
+    const t = await newTournament();
+    const { add, upload } = setup({ ...createMemoryBlobStore(), put: () => new Promise(() => {}) });
+    const { id } = await add(t);
+    expect(await upload(t, id, await png('red'))).toMatchObject({ status: 503, body: { code: 'SPONSOR_LOGO_UNAVAILABLE' } });
+  }, 15_000);
 });

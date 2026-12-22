@@ -1,8 +1,9 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { sponsorLogoKey, sponsorPrefix, type BlobStore } from '../../lib/blob-store.js';
+import { sponsorPrefix, type BlobStore } from '../../lib/blob-store.js';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
+import { tournaments } from '../tournament/schema.js';
 import type { PreparedLogo } from './logo-file.js';
 import { sponsors, type Sponsor } from './schema.js';
 import { MAX_SPONSORS, type SponsorInput } from './validation.js';
@@ -33,12 +34,19 @@ export async function listSponsors(db: Db, tournamentId: string): Promise<Sponso
   return db.select().from(sponsors).where(eq(sponsors.tournamentId, tournamentId)).orderBy(...inOrder);
 }
 
+/** Changes to one tournament's sponsors and their files run one after another. An advisory lock: match play never waits for it. */
+async function takeTurn(tx: Db, tournamentId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`sponsors:${tournamentId}`}))`);
+}
+
 /**
- * Changes to one tournament's sponsors run one after another, so the cap, the new sponsor's place and a reorder see
- * the final list. An advisory lock, not the tournament's row: match play never waits for it.
+ * Before a change: its turn, so the cap, the new sponsor's place and a reorder see the final list; and the tournament
+ * stays until the commit (`404` when it was deleted meanwhile).
  */
 async function lockSponsors(tx: Db, tournamentId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`sponsors:${tournamentId}`}))`);
+  await takeTurn(tx, tournamentId);
+  const [row] = await tx.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, tournamentId)).for('key share');
+  if (!row) throw notFound();
 }
 
 /** The sponsor, only when it belongs to this tournament: another tournament's is `404`, as an unknown one. */
@@ -103,20 +111,35 @@ export async function reorderSponsors(tx: Db, actor: SponsorActor, ids: string[]
 
 const unavailable = () => new AppError(503, ERROR_CODES.SPONSOR_LOGO_UNAVAILABLE);
 
-/**
- * SPN-003 items 1, 2 and 6, before the transaction (no file store call runs inside one): `404` for an unknown sponsor,
- * then stores the image and answers its key. `503 SPONSOR_LOGO_UNAVAILABLE` without a store or when it fails.
- */
-export async function storeLogo(db: Db, store: BlobStore | null, tournamentId: string, id: string, logo: PreparedLogo): Promise<string> {
-  await findSponsor(db, tournamentId, id);
-  if (!store) throw unavailable();
-  const key = sponsorLogoKey(tournamentId, id, logo.sha256);
+/** Below the database's statement timeout, so a change waiting for its turn outlasts one stalled file store call. */
+export const STORE_TIMEOUT_MS = 4000;
+
+async function inTime<T>(call: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('BLOB_TIMEOUT')), STORE_TIMEOUT_MS);
+  });
   try {
-    await store.put(key, logo.bytes, logo.contentType);
+    return await Promise.race([call, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * SPN-003 items 1, 2 and 6: `404` for an unknown sponsor, then stores the image under `key`; `503
+ * SPONSOR_LOGO_UNAVAILABLE` without a store or when it fails. It runs in the transaction that saves the key and holds
+ * the turn until the commit: the same image has the same key, so a clean-up in between would delete the new logo.
+ */
+export async function storeLogo(tx: Db, store: BlobStore | null, tournamentId: string, id: string, key: string, logo: PreparedLogo): Promise<void> {
+  await takeTurn(tx, tournamentId);
+  await findSponsor(tx, tournamentId, id);
+  if (!store) throw unavailable();
+  try {
+    await inTime(store.put(key, logo.bytes, logo.contentType));
   } catch {
     throw unavailable();
   }
-  return key;
 }
 
 /** SPN-003 item 1: sets the sponsor's logo, or removes it (`null`; a sponsor without one is `404`). Answers the old key too. */
@@ -135,14 +158,18 @@ export async function setLogo(tx: Db, actor: SponsorActor, id: string, logo: { k
 
 /**
  * SPN-003 item 5, after a change committed (or an upload failed): removes the object unless the saved sponsor uses it,
- * because the same image uploaded again has the same key. A failure leaves an orphan in the private bucket, which goes
- * with the tournament, and never fails the request.
+ * because the same image uploaded again has the same key; it takes its turn, so no upload runs between the check and
+ * the deletion. A failure leaves an orphan in the private bucket, which goes with the tournament, and never fails the
+ * request.
  */
-export async function removeUnusedLogo(db: Db, store: BlobStore | null, id: string, key: string | null): Promise<void> {
+export async function removeUnusedLogo(db: Db, store: BlobStore | null, tournamentId: string, id: string, key: string | null): Promise<void> {
   if (!store || !key) return;
   try {
-    const [row] = await db.select({ logoKey: sponsors.logoKey }).from(sponsors).where(eq(sponsors.id, id)).limit(1);
-    if (row?.logoKey !== key) await store.delete(key);
+    await db.transaction(async (tx) => {
+      await takeTurn(tx as unknown as Db, tournamentId);
+      const [row] = await tx.select({ logoKey: sponsors.logoKey }).from(sponsors).where(eq(sponsors.id, id)).limit(1);
+      if (row?.logoKey !== key) await inTime(store.delete(key));
+    });
   } catch {
     // The change is saved; see above.
   }

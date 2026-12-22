@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { BlobStore } from '../../lib/blob-store.js';
+import { sponsorLogoKey, type BlobStore } from '../../lib/blob-store.js';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import type { TournamentEnv } from '../../lib/tournament-access.js';
@@ -51,7 +51,7 @@ async function readLogo(c: Context): Promise<Uint8Array> {
 export function createSponsorsRoutes(db: Db, deps: { store: BlobStore | null }) {
   const idempotency = createIdempotencyMiddleware(db);
   const oneSponsor = validateRequest({ param: sponsorParamSchema });
-  const sponsorId = (c: Context) => c.req.param('sponsorId') ?? '';
+  const sponsorId = (c: Context) => (c.req.param('sponsorId') ?? '').toLowerCase();
   const actorOf = (c: Context<TournamentEnv>): SponsorActor => ({ tournamentId: c.get('tournament').id, who: c.get('user').email });
 
   return new Hono<TournamentEnv>()
@@ -87,7 +87,7 @@ export function createSponsorsRoutes(db: Db, deps: { store: BlobStore | null }) 
         },
         () => ({ deleted: true as const }),
       );
-      await removeUnusedLogo(db, deps.store, sponsorId(c), oldKey);
+      await removeUnusedLogo(db, deps.store, c.get('tournament').id, sponsorId(c), oldKey);
       return c.json(out.body, out.status);
     })
     .put(
@@ -98,7 +98,8 @@ export function createSponsorsRoutes(db: Db, deps: { store: BlobStore | null }) 
       async (c) => {
         const id = sponsorId(c);
         const logo = await prepareSponsorLogo(await readLogo(c));
-        const key = await storeLogo(db, deps.store, c.get('tournament').id, id, logo);
+        const tournamentId = c.get('tournament').id;
+        const key = sponsorLogoKey(tournamentId, id, logo.sha256);
         let oldKey: string | null = null;
         try {
           const out = await answerInTransaction(
@@ -106,17 +107,18 @@ export function createSponsorsRoutes(db: Db, deps: { store: BlobStore | null }) 
             db,
             200,
             async (tx) => {
+              await storeLogo(tx, deps.store, tournamentId, id, key, logo);
               const result = await setLogo(tx, actorOf(c), id, { key, contentType: logo.contentType });
               oldKey = result.oldKey;
               return result.sponsor;
             },
             consoleSponsor,
           );
-          await removeUnusedLogo(db, deps.store, id, oldKey);
+          await removeUnusedLogo(db, deps.store, tournamentId, id, oldKey);
           return c.json(out.body, out.status);
         } catch (err) {
           // Not saved (the sponsor was deleted meanwhile, or the database failed): the new object is not needed.
-          await removeUnusedLogo(db, deps.store, id, key);
+          await removeUnusedLogo(db, deps.store, tournamentId, id, key);
           throw err;
         }
       },
@@ -134,7 +136,7 @@ export function createSponsorsRoutes(db: Db, deps: { store: BlobStore | null }) 
         },
         consoleSponsor,
       );
-      await removeUnusedLogo(db, deps.store, sponsorId(c), oldKey);
+      await removeUnusedLogo(db, deps.store, c.get('tournament').id, sponsorId(c), oldKey);
       return c.json(out.body, out.status);
     });
 }
