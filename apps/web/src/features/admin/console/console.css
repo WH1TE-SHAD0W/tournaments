@@ -24,6 +24,8 @@
 .admin-quick-links::-webkit-scrollbar { display: none; }
 .admin-quick-links a { min-height: 44px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .admin-quick-links a:hover, .admin-quick-links a:focus-visible { color: var(--foreground); }
+/* The row clips what leaves it, so the focus ring is drawn inside the link. */
+.admin-quick-links a:focus-visible { outline-offset: -2px; }
 .admin-quick-links a svg { width: 14px; height: 14px; }
 .admin-frame { min-height: calc(100dvh - 109px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
 .admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 109px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }

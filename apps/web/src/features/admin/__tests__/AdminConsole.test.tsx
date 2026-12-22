@@ -110,7 +110,7 @@ describe('ADM-001 AC2: admin console frame', () => {
     expect(screen.queryByRole('heading', { name: 'Záznam zmien' })).toBeNull();
   });
 
-  it('ADM-020 AC1, AC2, AC4, AC5: a chosen tournament\'s console links to its public page, TV mode (new tab), buffet and the manual, in one row', () => {
+  it('ADM-020 AC1 to AC5: a chosen tournament\'s console links to its public page, TV mode (new tab), buffet and the manual, in one row', () => {
     fakeServer({ tournament: { name: 'Vianočný turnaj Senec', venue: 'Senec' } });
     renderConsole();
     const links = within(screen.getByRole('navigation', { name: 'Odkazy na turnaj a návod' })).getAllByRole('link');
@@ -120,8 +120,10 @@ describe('ADM-001 AC2: admin console frame', () => {
       ['Bufet', `/t/${TID}/buffet`, null],
       ['Návod', '/navod', null],
     ]);
-    // AC3: the referee link stays, and there is no link to the public tournament list.
+    // AC3: the referee link, the sign-out and both links back to the list stay, and there is no link to the public tournament list.
     expect(screen.getByRole('link', { name: 'Konzola rozhodcu' })).toHaveAttribute('href', `/t/${TID}/referee`);
+    expect(screen.getByRole('button', { name: 'Odhlásiť sa' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Všetky turnaje' })).toHaveLength(2);
     expect(document.querySelector('a[href="/turnaje"]')).toBeNull();
   });
 
