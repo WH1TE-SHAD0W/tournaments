@@ -7,7 +7,7 @@ import { clearRepliesMentioning, createIdempotencyService, routeKey, type Idempo
 import { groupMemberships } from '../divisions/group-schema.js';
 import { matches } from '../scoring/schema.js';
 import { emitQueueChanged, emitRefresh } from '../live/service.js';
-import { players } from './schema.js';
+import { DELETED_TOKEN_HASH, players } from './schema.js';
 import { deleteRefreshments } from '../buffet/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { lockEveryDivision, recomputeDuplicateFlag } from './merge.js';
@@ -18,13 +18,6 @@ import { currentTournamentId } from '../../lib/current-tournament.js';
  * deleted player, so it says nothing about who it was; the rows stay apart by their ids.
  */
 export const ANONYMISED_PLAYER_NAME = 'Anonymný hráč';
-
-/**
- * Stored in `players.personal_token_hash` of an anonymised record. It has no hash shape (a hash is 64 hex
- * characters), so no personal link can ever match it, and it marks the record as deleted: a second
- * delete answers 404.
- */
-export const DELETED_TOKEN_HASH = 'deleted';
 
 /**
  * `removed`: the record had no group place, no match and no final placing, so the row itself was deleted.
@@ -51,7 +44,7 @@ export function playerVersion(updatedAt: Date): string {
  * that named the player and sent the record's `version` (its `updatedAt`) from that screen.
  *
  * - A record with no group place, no match and no final placing is deleted (with it, its personal-link hash).
- * - A record that holds results is anonymised in place: name → ANONYMISED_PLAYER_NAME, age, sex, phone and
+ * - A record that holds results is anonymised in place: name → ANONYMISED_PLAYER_NAME, nickname → none, age, sex, phone and
  *   email → null, personal-link hash → DELETED_TOKEN_HASH, duplicate flag off. Its id stays, so its matches,
  *   group place, standings, bracket and exports stay consistent and show the placeholder.
  * - Every audit entry that holds the player's data is anonymised (anonymiseAuditEntries); stored request
@@ -103,6 +96,8 @@ export async function deletePlayerData(
           .update(players)
           .set({
             name: ANONYMISED_PLAYER_NAME,
+            showName: true, // REG-008 item 9
+            nickname: null,
             age: null,
             sex: null,
             phone: null,
@@ -120,6 +115,7 @@ export async function deletePlayerData(
         { playerId, name: player.name, phone: player.phone, email: player.email },
         { placeholder: ANONYMISED_PLAYER_NAME, keepPlayerId: mode === 'anonymised' },
       );
+      // A reply that holds the nickname (REG-008) is a reply about this player, so it holds the id too.
       for (const needle of [playerId, player.name, player.phone, player.email]) {
         if (needle && needle.trim() !== '') await clearRepliesMentioning(tx as unknown as Db, needle.trim());
       }
