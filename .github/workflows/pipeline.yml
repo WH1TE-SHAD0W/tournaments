@@ -258,6 +258,8 @@ jobs:
       - name: Install Playwright Browsers
         timeout-minutes: 6
         run: |
+          # A killed attempt's dpkg can live a little longer; the next one waits for its lock.
+          echo 'DPkg::Lock::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99-lock-wait
           for attempt in 1 2; do
             if sudo env "PATH=$PATH" timeout -k 10 150 node_modules/.bin/playwright install-deps webkit &&
               timeout -k 10 60 node_modules/.bin/playwright install webkit; then
