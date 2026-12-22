@@ -129,3 +129,46 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
      LIV-008.
   2. The load test script and its last result are in the repository (`load/`).
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. Duration settled by default.
+
+### LIV-011 The player's page learns of its own servings at once
+- **Status:** accepted
+- **Delivered by:** waits for #1457
+- **Acceptance:**
+  1. **Event in the write's transaction** (owner, 22 Dec 2026). Confirming a serving (BUF-005) and undoing one
+     (BUF-006) issue `NOTIFY` in the same transaction as the write, on one buffet channel per tournament. If the
+     transaction rolls back, nothing is sent. The payload holds the player id and the serving time only; it stays on
+     the server and is never sent to a browser as it is. Default: the channel is named like the table channels with
+     the tournament id (for example `buffet_<tournamentId>`), and an undo's payload carries the player id and the
+     time of the latest serving that remains, or null.
+  2. **Subscribing by token in a message** (owner, 22 Dec 2026). The player page's socket (`/ws?tournament=<id>`,
+     LIV-004 item 4) asks for its own servings by sending its personal-link token in a socket message, never in the
+     URL: Default: `{"type":"subscribe-player","token":"<token>"}`. The server hashes the token (PRV), finds the
+     player in that tournament and answers `{"type":"subscribed-player"}` once the tournament's buffet channel is
+     listened on. An unknown token, one of another tournament, or a withdrawn or deleted player's token gets
+     `{"type":"error","code":"INVALID_PLAYER"}` with no detail, and counts as a bad message towards LIV-004's 1008
+     close. Default: a socket follows at most one player; a second `subscribe-player` replaces the first. The limits
+     of LIV-004's Default (message size, rate, bad messages) apply. Default: on a socket opened without
+     `?tournament=`, `subscribe-player` gets `INVALID_PLAYER`; such a page keeps the 5 s check. A page that got
+     `INVALID_PLAYER` does not send `subscribe-player` again on that socket (so it never nears the 1008 close that
+     would also end its table subscriptions) and silently keeps the 5 s check of SPN-009 item 4. The token never appears in a log, an error
+     report or any socket frame the server sends, and the player id never appears in a socket frame, a log or an
+     error report.
+  3. **Only that player's events** (owner, 22 Dec 2026). The server forwards to a subscribed socket only the events
+     of its own player, as `{"type":"serving","tournament":"<id>","latestServingAt":"<ISO time>"|null}`: the time of
+     the player's latest serving after the confirm or the undo. It carries no name and no player id. No other socket,
+     and no table or TV subscription, ever gets a serving event (PRV-001; SPN-009 item 2).
+  4. On the page, a `serving` event acts exactly like a new answer's `latestServingAt` (SPN-010 items 6 and 8): a
+     new serving opens the popup, an undo closes it. Default: after a reconnect or a `resync`, the page sends
+     `subscribe-player` again and reads its personal-link answer once, so it misses nothing (LIV-005).
+  5. Default: target, the popup shows within 1 second of the buffet's tap on the venue network; a test with a real
+     Postgres and the WebKit check of #1457 show it before the next 5 s check could fire. While the socket or the
+     player subscription is down, the page falls back to the 5 s check of SPN-009 item 4, so it is never slower than
+     before.
+  6. Default: the hub LISTENs on a tournament's buffet channel only while one of its sockets follows a player of
+     that tournament, as with tables (LIV-004); two instances both deliver (LIV-009). The buffet page itself is
+     unchanged (BUF-004).
+- **History:** 2026-12-22: new, owner's change on #1453 (comment of 22 Dec 2026): the thank-you must appear at once
+  when the buffet taps received (items 1 to 3, the fallback of item 5). The channel name, the message and event
+  shapes, the error code, one player per socket, the resubscribe after a reconnect, the 1 s target, the
+  LISTEN-on-demand, the socket without a tournament and no retry after `INVALID_PLAYER` settled by default,
+  2026-12-22.

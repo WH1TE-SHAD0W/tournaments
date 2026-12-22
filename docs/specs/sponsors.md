@@ -168,7 +168,7 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1391 (items 1 to 3: `latestServingAt` on `GET /api/player?token=` and
   `/api/public/t/<id>/player?token=`, `getLatestServingAt` in `apps/server/src/modules/buffet/service.ts`; tests
   `player-page-serving.test.ts` and `public-routes-walk.test.ts` in `apps/server/src/modules/public/__tests__/`);
@@ -179,32 +179,70 @@ organiser-defined categories.
   2. Only the holder of the token gets it: no other public route, no other player's page and no TV response carries a
      serving time (PRV-001). An unknown token stays `404` (REG-003 item 4).
   3. After an undo (BUF-006) it is the time of the latest serving that remains, or null.
-  4. Default: while the page is visible, the QR card or the thank-you is scrolled into view (any part of it) and the
-     tournament has a catering sponsor, the page asks again at least every 5 s; a faster pace (LIV-006) stays, and
-     otherwise the page keeps its usual pace. No new route is added for it.
+  4. Default: while the page is visible, the QR card is scrolled into view (any part of it) and the page has no
+     confirmed player subscription on the live socket (LIV-011 item 2), the page asks again at least every 5 s,
+     with or without a catering sponsor (SPN-010 item 5); a faster pace (LIV-006) stays, and otherwise the page
+     keeps its usual pace. With the subscription confirmed, the 5 s check is not needed. No new route is added for
+     it.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Item 4 (the interval, and asking faster only while the
   card is in view) settled by default, 2026-12-22. 2026-12-22: items 1 to 3 delivered by
   #1391. 2026-12-22: item 4 delivered by #1395.
+  2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): the 5 s check stays as the fallback of the live
+  push (LIV-011). Item 4 changed by default, 2026-12-22: it runs while the page has no confirmed player
+  subscription, and also without a catering sponsor. Status back to accepted: #1455 delivers "with or without a
+  catering sponsor" (needed by SPN-010 item 5), #1457 the "no confirmed player subscription" condition.
 
-### SPN-010 A thank-you replaces the QR card after a serving
-- **Status:** implemented
-- **Delivered by:** #1395 (`PlayerBuffetCard.tsx` and `useServingThanks.ts` in `apps/web/src/features/player/`; tests
-  `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`)
+### SPN-010 A thank-you popup opens over the player's page after a serving
+- **Status:** accepted
+- **Delivered by:** #1395 (the earlier card swap: `PlayerBuffetCard.tsx` and `useServingThanks.ts` in
+  `apps/web/src/features/player/`; tests `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`); the popup
+  waits for #1455, its instant opening for #1457 (LIV-011)
 - **Acceptance:**
-  1. When the buffet confirms a serving (BUF-005) while the player's personal-link page is open, the card "Tvoj QR kód"
-     (BUF-008) is replaced within a few seconds by a thank-you.
-  2. The thank-you lists every catering sponsor in the organiser's order, with its item and name (e.g. "Hot dog dodal
-     Pekáreň Kováč") and its thank-you text when it has one. It does not say which food the player got, because a
-     serving records none (BUF-003).
-  3. After 2 minutes, or on a tap on **Zobraziť QR**, the QR card returns and can be scanned for a later serving. Each
-     later serving shows the thank-you again.
+  1. **A popup, not a swap** (owner, 22 Dec 2026). When the buffet confirms a serving (BUF-005) while the player's
+     personal-link page is open, a near-fullscreen popup opens over the page: about 90% of the screen, over a dimmed
+     page. The card "Tvoj QR kód" (BUF-008) stays on the page underneath and is never replaced. The popup opens at
+     once through the live socket (LIV-011); while that is down, within the 5 s check of SPN-009 item 4.
+  2. The popup lists every catering sponsor in the organiser's order, each with the generic line "Jedlo zabezpečuje
+     <name>" (e.g. "Jedlo zabezpečuje Pekáreň Kováč"; owner, 22 Dec 2026: sponsors give more than hot dogs) and its
+     thank-you text when it has one. It does not name the catering item (the organiser still enters one, SPN-002
+     item 3) or say which food the player got, because a serving records none (BUF-003).
+  3. **Closing** (owner, 22 Dec 2026). A tap or click anywhere on the popup or the dimmed page, or Escape, closes it.
+     Default: it also closes by itself once the serving is more than 2 minutes old (item 8's clock). Each later
+     serving opens it again.
   4. The buffet page is unchanged.
-  5. Default: when the tournament has no catering sponsor, or the sponsors cannot be read, the QR card stays.
+  5. Default: with no catering sponsor, or while the sponsors cannot be read, the popup still opens, with the heading
+     and the hint but no sponsor lines: it is the player's confirmation of the serving.
   6. Default: a serving counts as new when it is later than every serving this open page has seen; the first answer
-     after opening or reloading the page only sets that mark, so an old serving never shows a thank-you. A new serving
-     during the thank-you starts the 2 minutes again. When the serving is undone (BUF-006), the QR card returns with the
-     next answer.
-  7. Default: the heading is "Ďakujeme, že si prišiel!" and the sentence is "<item> dodal <name>"; the
-     sponsor's logo is shown when it has one.
+     after opening or reloading the page only sets that mark, so an old serving never opens the popup. A live
+     `serving` event (LIV-011) that arrives before that first answer is held and judged once the answer has set the
+     mark. A new serving
+     while the popup is open keeps it open, and the 2 minutes count from the new serving. When the serving is undone
+     (BUF-006), an open popup closes with the undo's event (LIV-011) or the next answer.
+  7. The heading is "Ďakujeme za účasť!" (owner, 22 Dec 2026), each sponsor line is item 2's "Jedlo zabezpečuje
+     <name>", and Default: below them the hint "Ťukni kamkoľvek a okno sa zavrie." (`docs/05-slovak.md`). Default:
+     a sponsor's logo is shown when it has one. The popup is a dialog (`role="dialog"`, labelled by its heading,
+     announced to screen readers); focus moves into it when it opens and returns where it was when it closes. It is
+     composed from the prototype's dialog and overlay parts (ADR 0015) and fits 390×844 and 1920×1080 with no
+     horizontal scrolling and no clipped text. Default: when the sponsor lines do not fit (up to the 24 sponsors of
+     SPN-002 item 6), only the list scrolls, inside the popup; a drag that scrolls it is not a tap and does not
+     close the popup. All text comes from `apps/web/src/locales/sk/`.
+  8. **No late thank-you** (owner, 22 Dec 2026). The popup opens only when the serving is at most 2 minutes (120 s)
+     old at the moment the page learns of it, by an answer or by a live event; an older serving opens nothing and
+     still counts as seen (item 6). Default: the age is measured on the server's clock: the page keeps the
+     difference between the latest answer's `Date` header and its own clock, and subtracts the serving's
+     `received_at` (SPN-009 item 1, LIV-011 item 3) from its clock plus that difference, so a wrong phone clock does
+     not change it; before any answer with that header, the phone's clock is used. A serving 119 s or exactly 120 s
+     old opens the popup, one 121 s old does not.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the copy is
   the wording of #1386 and #1395. 2026-12-22: delivered by #1395.
+  2026-12-22: owner's answers on #1453 (owner, 22 Dec 2026, answers 3 to 5): item 2's line becomes "Jedlo zabezpečuje
+  <name>" without the item, item 7's heading becomes "Ďakujeme za účasť!" (replacing "Ďakujeme, že si prišiel!"), and
+  item 8 added (no thank-you for a serving more than 2 minutes old when the page learns of it). Item 8's clock, and
+  item 3's 2 minutes now counted from the serving rather than from showing the thank-you, settled by default,
+  2026-12-22. Status back to accepted until #1455 delivers them.
+  2026-12-22: owner's change on #1453 (comment of 22 Dec 2026, replacing the card swap of items 1, 3 and 5): the
+  thank-you is a near-fullscreen popup over the page, closed by a tap anywhere, and the QR card stays (items 1 and 3);
+  it opens at once over the live socket (LIV-011); the 2-minute rule stays (item 8). Title changed. Settled by
+  default, 2026-12-22: the popup closes by itself after 2 minutes (item 3) and still opens with no catering sponsor
+  (item 5), the hint text, the dialog's focus and the fit at 390×844 (item 7), and item 8's clock covering live
+  events. Delivered by #1455 (the popup) and #1457 (the live opening).

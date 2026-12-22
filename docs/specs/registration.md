@@ -184,7 +184,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   the row has none); settled by default, 2026-12-22.
 
 ### REG-008 A player can be shown publicly under a nickname
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); item 5, the public search of item 7, and items 8 and 11 for public answers by #1411 (`publicNameSql` in `public-name.ts`; tests `apps/server/src/modules/public/__tests__/public-name.test.ts`, `public-routes-walk.test.ts`); the server side of items 3, 6 and 7 by #1412 (`nickname` in the referee, buffet and console answers, `oddNickname` in the players list, `apps/server/src/modules/public/console-reads.ts`; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`); the form's side of items 1, 2, 12 and 14 by #1413 (`apps/web/src/features/registration/PlayerRegistration.tsx`, `RegistrationConfirmation.tsx`; tests `nickname.test.tsx`, `register-real-server.test.tsx`, `e2e/registration-nickname.spec.ts`); the signed-in screens of item 6, the warning of item 3 and the console forms by #1414 (`apps/web/src/components/PlayerName.tsx`, `apps/web/src/lib/player-name.ts`, `apps/web/src/features/players/OddNicknames.tsx`; tests `apps/web/src/components/__tests__/PlayerName.test.tsx`, `e2e/player-nickname.spec.ts`, `Nicknames.test.tsx`)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
@@ -195,8 +195,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2. **Nickname rules.** A nickname is 2 to 30 characters after trimming; otherwise `400`, `VALIDATION_ERROR`, field
      `nickname`. It is refused (`409`, `NICKNAME_TAKEN`, field `nickname`) when it equals another player's nickname or
      another player's real name in the same tournament, compared ignoring case, diacritics and extra spaces ("kubo",
-     "Kubo " and "KUBO" are one nickname; "jakub kovac" clashes with the player "Jakub Kováč"). A nickname that holds a
-     word of the Slovak blocklist of offensive words is refused (`400`, `VALIDATION_ERROR`, field `nickname`). The
+     "Kubo " and "KUBO" are one nickname; "jakub kovac" clashes with the player "Jakub Kováč"). A nickname that holds an
+     entry of the prohibited-word list (item 15) is refused (`400`, `VALIDATION_ERROR`, field `nickname`). The
      refusal never names the player it clashes with.
   3. **Not a normal nickname.** The players page (ADM-003) warns about a nickname that a check judges not to be a
      normal nickname, for example random letters such as "xkqzvw". Like the shared-name warning of REG-004 item 3, it
@@ -233,9 +233,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   11. Default: a public response puts the public name in the player's existing name field, with no separate nickname
       field and no sign of whether the name is a nickname; public lists sort by the public name (I18N-005).
       Signed-in endpoints return the name and the nickname as two fields.
-  12. Default: the blocklist is a plain word list in `packages/rules`; a nickname is refused when any of its words, or
-      the whole nickname with spaces removed, equals a listed word, compared ignoring case and diacritics (whole words
-      only, so an innocent word that merely contains a listed one passes).
+  12. Replaced by item 15 (owner, 22 Dec 2026): the hand-written blocklist in `packages/rules` is removed, and the
+      list and the matching are those of item 15.
   13. Default: item 3's check flags a nickname when its letters hold no vowel (`a e i o u y`, with their accented forms,
       and the syllabic `r l ŕ ĺ`), or hold five or more consonants in a row, or when one character repeats four or more
       times in a row, or when it has more digits than letters. "xkqzvw" and "aaaaa" are flagged; "Kubo", "Peťo",
@@ -244,6 +243,39 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   14. When `show_name` is true, no nickname is stored: a form sent with the box ticked stores no nickname (any
       nickname sent with it is ignored), and an edit that ticks the box clears the stored nickname. A ticked box
       always means no nickname.
+  15. **The prohibited-word list** (owner, 22 Dec 2026: an open-source list, not our own rules). Default (the
+      list chosen in #1453): the list is the union of three open-source lists, vendored as data files in `packages/rules` (no download at run time, no new
+      runtime or build dependency):
+      - Czech and English: the files `cs` and `en` of
+        [LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+        at commit `5faf2ba42d7b1c0977169ec3611df25a3c08eb13`, licence CC BY 4.0 (41 and 403 entries; sha256 of the
+        files at that commit begin `90706df86709bade` and `af851ecef1d5f212`).
+      - Slovak: the `sk` array of `data/build.json` in the npm package
+        [`washyourmouthoutwithsoap`](https://www.npmjs.com/package/washyourmouthoutwithsoap) version 1.0.2 (tarball
+        integrity `sha512-N008S6j3VoPgjUwvW1Q2roTYg9Xuy1LfR/R4BdjddhzM8YBNgIR4FpSQ9zVmNkvpi/fS9cfAQLSjWKXE3wQ1zA==`),
+        licence MIT, © 2018 Andrew Sliwinski (140 entries). It is the only open-source Slovak list found; its
+        entries are machine translations of an English list.
+      - Each file is copied entry for entry, unchanged, next to its licence text (the CC BY 4.0 notice with the
+        source, the commit and a note that entries are folded and some excluded at load; the MIT copyright and
+        permission notice). A `README.md` beside them credits all three, and the repository `README.md` links it.
+      Matching, applied in the same way to the nickname and to every entry:
+      - **Fold:** lower case; diacritics removed; the digits `0→o`, `3→e`, `4→a`, `5→s`, `7→t`, and `1` once as `i`
+        and once as `l`, so each text has up to two foldings and any folding of the nickname is compared with any
+        folding of each entry. Default: every other character that is not a letter `a`–`z` separates words.
+      - **Refused** when the folded entry's words appear in the folded nickname as consecutive whole words, or when
+        the folded entry with separators removed equals the folded nickname with separators removed. Default: an
+        entry that folds to no letters (for example one made only of symbols or emoji) is skipped, and an entry with
+        fewer than 3 letters after folding is used only by the second rule (the whole nickname). A word that
+        merely contains an entry passes (as before); for example "Kubo 15" passes.
+      - **Exclusions:** Default: one more vendored file in `packages/rules` lists the folded entries that are not
+        used, because once folded they equal an ordinary, inoffensive Slovak word or a Slovak first name or surname
+        (machine translation and folding produce such entries; Slovak "horný" folds to an English entry). Only that
+        reason excludes an entry, and each exclusion is visible in the build PR. These must pass: every sample name in
+        `docs/05-slovak.md`, "Horný", "Kohút", "Sýkorka", "Koberec", "Odvaha", "Hore", "Peklo" and "Spať". Never
+        log, return or show which entry matched (the refusal stays `400`, `VALIDATION_ERROR`, field `nickname`).
+      - Default: the list is used where the blocklist was (`nicknameProblem` on the server and the form, REG-008
+        item 2); the players page check of item 3 is unchanged. Nicknames saved before the change stay as stored;
+        the list applies to new and edited nicknames.
 - **History:** 2026-12-22: new, owner's decision (#1406, epic #1405): the form's checkbox ticked by default and the
   required nickname when unticked (answer 2a), the nickname rules and the players page flag (3b), the schema (4b),
   the signed-in screens (5a), the personal link showing the public name only (6b), the exports and diplomas keeping
@@ -267,3 +299,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   warning of item 3 is a closed line with the count, like the shared-name one, and gives the reason for each player
   (item 6 and item 3, settled by default, 2026-12-22).
   2026-12-22: items 3, 6 and 7 delivered on the signed-in screens by #1414; status to implemented.
+  2026-12-22: owner's answer on #1453 (owner, 22 Dec 2026, answer 2): item 15 added and item 12 replaced
+  (an open-source prohibited-word list for Slovak, Czech and English, with digit swaps). The lists and their
+  versions, the exclusions file, the attribution files, the separator rule and the skipping of short entries settled
+  by default, 2026-12-22. Status back to
+  accepted until #1454 delivers item 15.
