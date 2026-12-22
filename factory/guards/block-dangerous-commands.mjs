@@ -8,17 +8,26 @@ if (typeof cmd !== "string" || !cmd.trim()) process.exit(0);
 
 // ---------- force push (#1464) ----------
 // Block unless proven harmless. The old rule ("`git push` and later a force flag on the same line")
-// still applies to every simple command, and only two things may relax it:
+// is relaxed only when EVERY command on the line is on the known list below (none of them can run
+// text or a variable). Then, and only then:
 //   1. a simple command ends at ; && || | & ( ) and newlines outside quotes, so the `-f` of a later
 //      command is not the push's flag;
-//   2. quoted text and heredoc bodies are data only where a known text command (echo, cat,
-//      git commit, gh ...) takes them AND every command on the line is known not to run text.
+//   2. quoted text and heredoc bodies of a text command (echo, cat, git commit, gh ...) are data.
 // On top of that the push's own words are checked (`git -C d push -f`, `-uf`, `+main`, `"-f"`).
 // Anything the reader below cannot follow falls back to the old whole-line rule.
 
 const OLD = /\bgit\s+push\b.*(--force\b|--force-with-lease\b|\s-f\b)/i;
-// Used only for a line the reader cannot follow: the forms OLD misses.
-const LOOSE = /\bgit\b[^\n;&|]*\bpush\b[^\n;&|]*\s["']?(\+[\w./:]|-[a-z]*f|--for)/i;
+// Used only for a line the reader cannot follow: the forms OLD misses (`git -C d push`, `+ref`).
+// Searched step by step, so a long line cannot make it backtrack past the hook's timeout.
+function loose(line) {
+  return line.split(/[\n;&|]/).some((part) => {
+    const git = part.search(/\bgit\b/i);
+    if (git < 0) return false;
+    const rest = part.slice(git);
+    const push = rest.search(/\bpush\b/i);
+    return push >= 0 && /\s["']?(\+[\w./:]|-[a-z]*f|--for)/i.test(rest.slice(push + 4));
+  });
+}
 
 class Unreadable extends Error {}
 
@@ -84,7 +93,7 @@ function read(src, out) {
         i = end < 0 ? src.length : end;
       } else if (c === "<" && n === "<" && src[i + 2] !== "<") {
         const m = /^<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|(\\?)([^\s;&|<>()'"`\\]+))/.exec(src.slice(i));
-        if (!m) throw new Unreadable("heredoc");
+        if (!m || !/^(?:[\s;&|<>()]|$)/.test(src.slice(i + m[0].length))) throw new Unreadable("heredoc");
         endWord();
         pending.push({ seg, strip: m[1] === "-", tag: m[2] ?? m[3] ?? m[5], literal: m[5] === undefined || m[4] !== "" });
         add(m[0]);
@@ -105,7 +114,8 @@ function read(src, out) {
         i += (c !== ";" && n === c) || (c === "|" && n === "&") ? 2 : 1;
       } else if (c === "(") {
         // `name() { ...` redefines a command, so no command's name can be trusted after it.
-        if (word !== null || /^\(\s*\)/.test(src.slice(i))) throw new Unreadable("function");
+        // After a word it is a function definition or a PowerShell `(...)` argument.
+        if (word !== null || seg.words.some((w) => !KEYWORDS.has(w)) || /^\(\s*\)/.test(src.slice(i))) throw new Unreadable("(");
         endCommand();
         depth++;
         i++;
@@ -136,6 +146,7 @@ function read(src, out) {
     while (i < src.length) {
       const c = src[i];
       const n = src[i + 1] ?? "";
+      if (c === "$" && /^\$\{[^}]*["']/.test(src.slice(i))) throw new Unreadable("${");
       if (c === end) {
         i++;
         return value;
@@ -164,7 +175,7 @@ function read(src, out) {
       i += m[0].length;
     } else if (src.startsWith("$((", i)) {
       const end = src.indexOf("))", i);
-      if (end < 0 || /\$\(|`|<</.test(src.slice(i + 3, end))) throw new Unreadable("arithmetic");
+      if (end < 0 || /\$\(|`|<<|;|\n|\bgit\b/.test(src.slice(i + 3, end))) throw new Unreadable("arithmetic");
       i = end + 2;
     } else {
       i += 2;
@@ -183,6 +194,8 @@ function read(src, out) {
       if ((strip ? line.replace(/^\t+/, "") : line) === tag) break;
       lines.push(line);
     }
+    // An unquoted body joins a line ending in "\" with the next, which may be the delimiter.
+    if (!literal && lines.some((l) => l.endsWith("\\"))) throw new Unreadable("heredoc");
     const body = lines.join("\n");
     seg.heredocs.push(body);
     // An unquoted delimiter means the shell runs the body's substitutions.
@@ -216,7 +229,8 @@ function parts(seg) {
 function takesText(seg) {
   const { name, args, env } = parts(seg);
   if (env) return false;
-  if (["echo", "printf", "cat", "grep", "egrep", "fgrep"].includes(name)) return true;
+  if (name === "printf") return !args.some((a) => a.startsWith("-v")); // -v a[$(cmd)] runs cmd
+  if (["echo", "cat", "grep", "egrep", "fgrep"].includes(name)) return true;
   if (name === "rg") return !args.some((a) => a.startsWith("--pre"));
   if (name === "git") return ["commit", "tag", "log"].includes(args[0] === "-C" ? args[2] : args[0]);
   if (name === "gh") return ["api", "issue", "pr", "release"].includes(args[0]);
@@ -225,9 +239,10 @@ function takesText(seg) {
 
 // Commands that cannot run a piece of text or a file written earlier on the line.
 function harmless(seg) {
-  if (seg.redirects.some((r) => /\.git\b|hooks/i.test(r))) return false;
-  if (takesText(seg)) return true;
+  // Git's own files (hooks, config) can make a later git command run text.
   const { name, args } = parts(seg);
+  if ([...seg.redirects, ...(name === "cd" ? args : [])].some((w) => /\.git(?!hub)|hooks/i.test(w))) return false;
+  if (takesText(seg)) return true;
   if (name === undefined) return true; // only assignments, keywords or redirects
   if (["cd", "pwd", "ls", "mkdir", "date", "true", "false", "test", "[", "wc", "head", "tail", "sleep"].includes(name)) return true;
   if (name !== "git" || args.some((a) => /^--(upload-pack|receive-pack|exec)/.test(a))) return false;
@@ -254,9 +269,11 @@ function isForcePush(cmd, depth = 0) {
   } catch {
     // Not only Unreadable: any failure of the reader falls back to the strict rule.
     const joined = cmd.replace(/\\\r?\n/g, "");
-    return OLD.test(joined) || LOOSE.test(joined);
+    return OLD.test(joined) || loose(joined);
   }
   const inert = segs.every(harmless);
+  // Something on the line may run text or a variable (`$P -f`, `| sh`, `xargs`): the old rule stays.
+  if (!inert && OLD.test(cmd.replace(/\\\r?\n/g, ""))) return true;
   return segs.some((seg) => {
     const data = inert && takesText(seg);
     const text = seg.pieces.map((p) => (data && p.quoted ? '""' : p.text)).join("");
@@ -268,11 +285,20 @@ function isForcePush(cmd, depth = 0) {
   });
 }
 
+// A PowerShell command ("Bash|PowerShell" share this hook) does not escape a quote with "\", so
+// `"C:\"; git push -f` must also be read that way.
+function forcePush(cmd) {
+  if (isForcePush(cmd)) return true;
+  if (!cmd.includes('\\"')) return false;
+  const asPowerShell = cmd.replace(/\\"/g, '/"');
+  return isForcePush(asPowerShell);
+}
+
 // ---------- every rule ----------
 const rules = [
   [/\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r/i, "recursive force delete (rm -rf)"],
   [/Remove-Item\b.*-Recurse.*-Force|Remove-Item\b.*-Force.*-Recurse/i, "recursive force delete (Remove-Item -Recurse -Force)"],
-  [{ test: isForcePush }, "force push"], // the push's own flags only, see isForcePush above
+  [{ test: forcePush }, "force push"], // the push's own flags only, see isForcePush above
   [/\bgit\s+clean\s+-[a-z]*f/i, "git clean -f"],
   [/\bgit\s+reset\s+--hard\b/i, "git reset --hard"],
   [/\bgit\s+branch\s+-D\b/, "force branch delete"],
