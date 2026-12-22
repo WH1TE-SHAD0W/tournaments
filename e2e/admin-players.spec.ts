@@ -256,10 +256,11 @@ test('ADM-003 AC1: the list and the form are usable at phone size: targets are 4
   }
   await page.getByRole('button', { name: 'Pridať hráča' }).click();
   await expect(page.getByLabel(/Meno a priezvisko/)).toBeVisible();
-  // A player under 16 shows the parent or guardian checkbox; it and the form buttons are 44 px high on a phone.
+  // A player under 16 shows the parent or guardian checkbox; it, the public-name checkbox (REG-008) and the form buttons are 44 px high on a phone.
   await page.locator('#player-form-age').fill('12');
   if (phone) {
-    expect((await page.locator('.admin-consent').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const label of ['Zobraziť meno hráča verejne', 'Mám súhlas zákonného zástupcu'])
+      expect((await page.locator('.admin-consent', { hasText: label }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect((await page.getByRole('button', { name: 'Zrušiť' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect((await page.locator('form.admin-form-grid button[type=submit]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
