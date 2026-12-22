@@ -137,6 +137,12 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      smaller than the points. Under the points each card
      has its own control row: the player's timeout button (SCO-009), then a yellow card and a red
      card (SCO-016). A tap on the control row never adds a point.
+     Default: on a phone held sideways (landscape, at most 500 px high, whatever the width) the match line
+     and the times share one bar with the back link, the name, the sets and the tap hint stand in a column
+     beside the points so that the points take the card's height, and Undo, still the widest, shares one row
+     with the two buttons of item 6. The whole screen fits without scrolling while no question shows: a
+     lasting status ("not synced", a reported problem) takes the match line's place, and a notice lies over the
+     site header until it is closed; portrait and higher wide screens keep their layout (settled by default, 2026-12-22, #1417).
   6. Under the two cards, Undo is the largest control, and the global row below it holds the
      retirement ("Zaznamenať odstúpenie", SCO-010 item 2) and "Nahlásiť problém" (SCO-010 item 3)
      next to each other.
@@ -155,6 +161,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   and the SETY/BODY captions a step larger); item 2 notes the sets won stay on each card and the set
   strip above the cards is removed, its height going to the cards.
   2026-12-20: implemented by #1314.
+  2026-12-22: item 5's Default (the layout on a phone held sideways) settled by default, 2026-12-22, #1417; delivered by #1417.
 
 ### SCO-006 The app asks to finish a set
 - **Status:** implemented

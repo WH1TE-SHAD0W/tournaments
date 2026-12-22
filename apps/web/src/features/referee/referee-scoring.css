@@ -540,3 +540,82 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+
+/* SCO-005 item 5 Default (#1417): a phone held sideways (a landscape screen at most 500 px high, whatever its width; a TV
+   or a laptop is higher). One bar on top (back, match, times), the two cards take the height that is left, and Undo,
+   retirement and the issue flag share one row under them. The two plain wrappers dissolve, so everything on the screen is
+   one wrapping row: what has no width of its own here (a notice, a question's button) takes a full line. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .referee-app:has(> .ref-scoring-screen) { min-height: 100dvh; padding-bottom: 4px; }
+  .referee-app:has(> .ref-scoring-screen) .ref-header { width: calc(100% - 24px); min-height: 45px; }
+
+  .referee-app > .ref-scoring-screen {
+    width: calc(100% - 24px);
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 0;
+  }
+  .ref-scoring-screen .ref-score-layout,
+  .ref-scoring-screen .ref-score-main { display: contents; }
+  .ref-scoring-screen > *,
+  .ref-scoring-screen .ref-score-main > * { flex: 1 0 100%; min-width: 0; margin-block: 0; }
+
+  /* The bar. */
+  .ref-scoring-screen > .ref-screen-top { order: -3; flex: 0 0 auto; min-height: 44px; }
+  .ref-scoring-screen .ref-back-button { min-height: 44px; }
+  .ref-scoring-screen .ref-stage-label { display: none; }
+  .ref-scoring-screen > .ref-score-matchline { order: -2; flex: 1 1 0; gap: 0 10px; }
+  .ref-scoring-screen .ref-score-matchline > span { flex: 0 1 auto; }
+  .ref-scoring-screen .ref-score-main > .ref-match-timers { order: -1; flex: 0 0 auto; min-height: 36px; padding: 0 10px; }
+  .ref-scoring-screen .ref-match-timers > div:last-child { align-items: center; }
+  .ref-scoring-screen .ref-match-timers > div:last-child > span { color: var(--muted-foreground); font: 650 8px "Geist Mono", monospace; letter-spacing: 0.05em; }
+  .ref-scoring-screen .ref-match-timers > div:last-child > strong { font: 700 13px "Geist Mono", monospace; }
+
+  /* The cards: the screen's height less the header (45), the bar (44), each card's controls (4 + 44), the bottom row (44),
+     the gaps (3 × 4) and the page's bottom edge (4), with 1 px to spare. */
+  .ref-scoring-screen .ref-player-panels { gap: 8px; }
+  .ref-scoring-screen .ref-player-card { gap: 4px; }
+  .ref-scoring-screen .ref-player-card .ref-score-player {
+    min-height: max(120px, calc(100dvh - 198px));
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    justify-items: start;
+    align-content: stretch;
+    column-gap: 8px;
+    padding: 6px 10px;
+  }
+  /* The name, the sets and the hint are a column on the left; the points have the rest, at the card's full height. */
+  .ref-scoring-screen .ref-score-player > * { grid-column: 1; }
+  .ref-scoring-screen .ref-player-card .ref-score-player > strong { grid-row: 1; font-size: clamp(15px, 2.2vw, 20px); }
+  .ref-scoring-screen .ref-score-side { grid-row: 2; }
+  .ref-scoring-screen .ref-player-card .ref-game-points { display: contents; }
+  .ref-scoring-screen .ref-sets-won { grid-area: 3 / 1; }
+  .ref-scoring-screen .ref-player-card .ref-sets-won > b { font-size: 32px; }
+  /* The chip of a waiting point stands in for the hint, out of the flow, so it never makes the card taller. */
+  .ref-scoring-screen .ref-pending-chip { position: absolute; bottom: 0; left: 0; grid-area: 6 / 1 / 7 / 2; margin-top: 0; }
+  .ref-scoring-screen .ref-pending-chip + .ref-select-score { visibility: hidden; }
+  .ref-scoring-screen .ref-select-score { grid-row: 6; margin-top: 0; }
+  /* 34 px on the right stay free for the serve ball in the corner. */
+  .ref-scoring-screen .ref-points-fit { grid-area: 1 / 2 / 6 / 3; height: 100%; width: calc(100% - 34px); }
+  .ref-scoring-screen .ref-player-card .ref-game-points > i { grid-area: 6 / 2; justify-self: center; margin-right: 34px; }
+  .ref-scoring-screen .ref-panel-ball { right: 8px; bottom: 8px; }
+  .ref-scoring-screen .ref-control-button { min-height: 44px; }
+
+  /* The bottom row. What only reports (points waiting to be sent) comes after it, so a tap never moves a button. */
+  .ref-scoring-screen .ref-score-main > .ref-score-footer { order: 1; flex: 1 1 0; }
+  .ref-scoring-screen .ref-score-footer .ref-undo-button.ref-undo-large { min-height: 44px; }
+  .ref-scoring-screen .ref-score-main > .ref-score-bottom-row { order: 1; flex: 1.4 1 0; }
+  .ref-scoring-screen .ref-flag-button { min-height: 44px; margin: 0; padding: 0 6px; }
+  .ref-scoring-screen .ref-score-main > .ref-score-pending,
+  .ref-scoring-screen .ref-score-main > .ref-offline-badge { order: 2; }
+
+  /* What the referee must see is never under the bottom row: a lasting status takes the match line's place in the bar, and
+     a notice, which has its own button to close it, lies over the site header. Neither moves Undo. */
+  .ref-scoring-screen .ref-score-main > .ref-score-status { order: -2; flex: 1 1 0; justify-content: center; font-size: 10px; line-height: 1.25; white-space: normal; }
+  .ref-scoring-screen:has(.ref-score-status) > .ref-score-matchline { display: none; }
+  .ref-scoring-screen .ref-score-main > .ref-score-notice { position: fixed; z-index: 20; top: 0; left: 12px; right: 12px; padding: 0 0 0 12px; background: var(--background); }
+}
