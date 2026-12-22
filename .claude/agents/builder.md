@@ -3,7 +3,7 @@
 name: builder
 description: "Implementation, testing, spec, docs, and factory maintenance agent. Loads only the skill(s) needed for the task (implement, docs-sync, spec-author, retro, adr, pii-sanitizer). GitHub read-only; design/ read-only; runs verify-on-stop."
 tools: Read, Glob, Grep, Write, Edit, Bash, WebFetch, Skill
-model: undefined
+model: sonnet
 color: blue
 hooks:
   PreToolUse:

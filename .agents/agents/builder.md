@@ -9,7 +9,7 @@ tools:
   - run_command
   - search_web
   - send_message
-model: undefined
+model: flash
 hooks:
   - //.agents/agent-hooks/builder.json
 ---

@@ -1,7 +1,7 @@
 ---
 name: builder
 description: "Implementation, testing, spec, docs, and factory maintenance agent. Loads only the skill(s) needed for the task (implement, docs-sync, spec-author, retro, adr, pii-sanitizer). GitHub read-only; design/ read-only; runs verify-on-stop."
-model: lite
+model: fast
 tools: [read, write, edit, shell, web, skills]
 shell: gh-readonly
 edit-guard: design
