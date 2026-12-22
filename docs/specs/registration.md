@@ -150,7 +150,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      empty or missing one leaves the real name shown. The preview checks it by REG-008's rules: a row whose nickname
      breaks them is invalid with the reason `NICKNAME_INVALID` (length or blocklist) or `NICKNAME_TAKEN` (it equals an
      existing player's nickname or real name, or that of an earlier row of the same file), like the other import
-     errors; the other rows are not affected. Default: the nickname is the fifth cell (name, age, sex, "Klub",
+     errors; the other rows are not affected. The nickname is the fifth cell (name, age, sex, "Klub",
      nickname), because the fourth is already "Klub" (item 4); a row with a nickname and no club mark leaves the
      fourth cell empty. The optional header row's fifth cell may read "Prezývka".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
@@ -170,7 +170,9 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-22: owner's decision (#1406, epic #1405, answer 8a): item 5 added (the nickname in the add and edit forms,
   audited, an admin-added player defaults to the real name shown) and item 6 added (the import's optional nickname
   cell, checked in the preview). Item 6's place as the fifth cell (the owner said "fourth column", but the fourth is
-  "Klub", ADM-019 item 2) and its reason codes settled by default, 2026-12-22. Status back to accepted until the
+  "Klub", ADM-019 item 2) and its reason codes settled by default, 2026-12-22.
+  2026-12-22: owner's answer on #1415 (question 2, option a): the nickname is the fifth cell, after "Klub"
+  (item 6). Status back to accepted until the
   nickname build (#1408–#1414).
 
 ### REG-008 A player can be shown publicly under a nickname
@@ -229,12 +231,13 @@ can add anyone by hand. Each player gets a personal link that shows their group,
       and the syllabic `r l ŕ ĺ`), or hold five or more consonants in a row, or when one character repeats four or more
       times in a row, or when it has more digits than letters. "xkqzvw" and "aaaaa" are flagged; "Kubo", "Peťo",
       "Vlk" and "Maťo 7" are not.
-- **Open:** when `show_name` is true, is a nickname kept (shown on signed-in screens only) or cleared? Recommended:
-  cleared, so a ticked box always means no nickname (a form sent ticked stores no nickname; an edit that ticks the box
-  clears it). Items 1, 4 and REG-007 item 5 build either way; only the handling of a nickname sent with `show_name`
-  true waits for this answer.
+  14. When `show_name` is true, no nickname is stored: a form sent with the box ticked stores no nickname (any
+      nickname sent with it is ignored), and an edit that ticks the box clears the stored nickname. A ticked box
+      always means no nickname.
 - **History:** 2026-12-22: new, owner's decision (#1406, epic #1405): the form's checkbox ticked by default and the
   required nickname when unticked (answer 2a), the nickname rules and the players page flag (3b), the schema (4b),
   the signed-in screens (5a), the personal link showing the public name only (6b), the exports and diplomas keeping
   the real name (7b), for the 29 Dec event (1a). Item 7 (search) settled by default, 2026-12-22 (the owner did not
   answer it separately). The clash code `NICKNAME_TAKEN` and items 10 to 13 settled by default, 2026-12-22.
+  2026-12-22: owner's answer on #1415 (question 1, option a): item 14 added, replacing the Open line: a ticked box
+  stores no nickname and an edit that ticks it clears the nickname.
