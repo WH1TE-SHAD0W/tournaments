@@ -3,10 +3,11 @@ import './console.css';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, ExternalLink, MapPin } from 'lucide-react';
+import { ArrowLeft, ExternalLink, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError } from '@/lib/rpc';
 import { fetchSetup, setupKey } from '@/features/setup/setup-api';
+import { HeaderMenu } from '@/features/tournament-site/HeaderMenu';
 import '@/features/tournaments/tournaments.css';
 import type { TournamentState } from '@/features/tournaments/tournaments-api';
 import { adminKey, adminRequest } from '../admin-api';
@@ -112,14 +113,32 @@ export function AdminConsole() {
           <span className="admin-context-dot" />
           {t('console.context')} <span className="admin-top-sep" aria-hidden="true" /> {t('console.role')}
         </div>
+        {/* ADM-020: the links stand in the header; below 1200 px they fold into the tournament header's "Menu", with
+            the sign-out last in it. TV mode opens in a new tab: it goes on the projector while the console stays. */}
         <div className="admin-header-actions">
+          <HeaderMenu
+            label={t('console.links.label')}
+            menuOnly={
+              <button type="button" className="sign-in-link" onClick={() => void handleSignOut()} aria-disabled={signingOut}>
+                {t('console.signOut')}
+              </button>
+            }
+          >
+            {chosen && !notFound && (
+              <>
+                <Link to="/t/$tournamentId/tables" params={{ tournamentId: chosen.tournamentId }} className="sign-in-link">{t('console.links.public')}</Link>
+                <Link to="/t/$tournamentId/tv" params={{ tournamentId: chosen.tournamentId }} className="sign-in-link" target="_blank" rel="noopener">
+                  {t('console.links.tv')} <ExternalLink aria-hidden="true" />
+                  <span className="sr-only">{t('console.links.newTab')}</span>
+                </Link>
+                <Link to="/t/$tournamentId/buffet" params={{ tournamentId: chosen.tournamentId }} className="sign-in-link">{t('console.links.buffet')}</Link>
+                {/* #1030: the chosen tournament's referee site. */}
+                <Link to="/t/$tournamentId/referee" params={{ tournamentId: chosen.tournamentId }} className="sign-in-link">{t('console.refereeLink')}</Link>
+              </>
+            )}
+            <Link to="/navod" className="sign-in-link">{t('console.links.guide')}</Link>
+          </HeaderMenu>
           {user.data && <span className="admin-user">{user.data}</span>}
-          {/* #1030: the referee link goes to the chosen tournament's referee site, so it shows once one is chosen. */}
-          {chosen && (
-            <Link to="/t/$tournamentId/referee" params={{ tournamentId: chosen.tournamentId }} className="admin-referee-link">
-              {t('console.refereeLink')} <ArrowRight aria-hidden="true" />
-            </Link>
-          )}
           <button type="button" className="admin-signout" onClick={() => void handleSignOut()} disabled={signingOut}>
             {t('console.signOut')}
           </button>
@@ -130,22 +149,6 @@ export function AdminConsole() {
           {t('signIn.error.signOut')}
         </p>
       )}
-      {/* ADM-020: the chosen tournament's public side and the manual, in the style of the referee link; one row that
-          scrolls within itself on a phone. TV mode opens in a new tab: it goes on the projector while the console stays. */}
-      <nav className="admin-quick-links" aria-label={t('console.links.label')}>
-        {chosen && !notFound && (
-          <>
-            <Link to="/t/$tournamentId/tables" params={{ tournamentId: chosen.tournamentId }}>{t('console.links.public')}</Link>
-            <Link to="/t/$tournamentId/tv" params={{ tournamentId: chosen.tournamentId }} target="_blank" rel="noopener">
-              {t('console.links.tv')} <ExternalLink aria-hidden="true" />
-              <span className="sr-only">{t('console.links.newTab')}</span>
-            </Link>
-            <Link to="/t/$tournamentId/buffet" params={{ tournamentId: chosen.tournamentId }}>{t('console.links.buffet')}</Link>
-          </>
-        )}
-        <Link to="/navod">{t('console.links.guide')}</Link>
-      </nav>
-
       <div className="admin-frame">
         <aside className="admin-sidebar">
           {chosen && (

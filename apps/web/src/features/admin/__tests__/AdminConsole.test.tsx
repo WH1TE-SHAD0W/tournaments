@@ -45,6 +45,9 @@ function setPath(path: string) {
   window.history.replaceState(null, '', path);
 }
 
+/** The header's own sign-out button (the "Menu" holds a second one for narrow screens; jsdom applies no CSS). */
+const signOutButton = () => document.querySelector<HTMLButtonElement>('.admin-header-actions > .admin-signout')!;
+
 function renderConsole() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -110,29 +113,66 @@ describe('ADM-001 AC2: admin console frame', () => {
     expect(screen.queryByRole('heading', { name: 'Záznam zmien' })).toBeNull();
   });
 
-  it('ADM-020 AC1 to AC5: a chosen tournament\'s console links to its public page, TV mode (new tab), buffet and the manual, in one row', () => {
+  /** The header's two forms of the links (CSS shows one of them): the row and the folded "Menu". */
+  const linkNavs = () => screen.getAllByRole('navigation', { name: 'Odkazy na turnaj a návod' });
+
+  it('ADM-020 AC1 to AC5: the header holds the links in order, "Rozhodca" without an icon, in a row and in one "Menu" with the sign-out', () => {
     fakeServer({ tournament: { name: 'Vianočný turnaj Senec', venue: 'Senec' } });
     renderConsole();
-    const links = within(screen.getByRole('navigation', { name: 'Odkazy na turnaj a návod' })).getAllByRole('link');
-    expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')])).toEqual([
-      ['Verejná stránka', `/t/${TID}/tables`, null],
-      ['TV režim (otvorí sa v novej karte)', `/t/${TID}/tv`, '_blank'],
-      ['Bufet', `/t/${TID}/buffet`, null],
-      ['Návod', '/navod', null],
-    ]);
-    // AC3: the referee link, the sign-out and both links back to the list stay, and there is no link to the public tournament list.
-    expect(screen.getByRole('link', { name: 'Konzola rozhodcu' })).toHaveAttribute('href', `/t/${TID}/referee`);
-    expect(screen.getByRole('button', { name: 'Odhlásiť sa' })).toBeInTheDocument();
+    const navs = linkNavs();
+    expect(navs).toHaveLength(2);
+    for (const nav of navs) {
+      expect(nav.closest('header')).not.toBeNull();
+      expect(within(nav).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')])).toEqual([
+        ['Verejná stránka', `/t/${TID}/tables`, null],
+        ['TV režim (otvorí sa v novej karte)', `/t/${TID}/tv`, '_blank'],
+        ['Bufet', `/t/${TID}/buffet`, null],
+        ['Rozhodca', `/t/${TID}/referee`, null],
+        ['Návod', '/navod', null],
+      ]);
+      expect(within(nav).getByRole('link', { name: 'Rozhodca' }).querySelector('svg')).toBeNull();
+    }
+    // The sign-out is the last entry of the "Menu" and, on a wide screen, the header's own button.
+    const menu = navs[1];
+    expect(within(menu).getByRole('button', { name: 'Odhlásiť sa' })).toBe(menu.lastElementChild);
+    expect(within(navs[0]).queryByRole('button')).toBeNull();
+    expect(document.querySelector('.admin-header-actions > .admin-signout')).toHaveTextContent('Odhlásiť sa');
+    expect(screen.getByText('Menu').closest('summary')).not.toBeNull();
+    // AC3: both links back to the list stay, and there is no link to the public tournament list.
     expect(screen.getAllByRole('link', { name: 'Všetky turnaje' })).toHaveLength(2);
     expect(document.querySelector('a[href="/turnaje"]')).toBeNull();
+    expect(screen.queryByText('Konzola rozhodcu')).toBeNull();
   });
 
   it('ADM-020 AC1, AC2: with no tournament chosen only the manual is linked', () => {
     setPath('/admin');
     fakeServer({});
     renderConsole();
-    const links = within(screen.getByRole('navigation', { name: 'Odkazy na turnaj a návod' })).getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/navod']);
+    for (const nav of linkNavs()) expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/navod']);
+  });
+
+  it('ADM-020 AC3: an unknown tournament shows no referee link, as none of its other links', async () => {
+    fakeServer({});
+    renderConsole();
+    await screen.findByRole('heading', { level: 1, name: 'Turnaj sa nenašiel' });
+    for (const nav of linkNavs()) expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Návod']);
+  });
+
+  it('ADM-020 AC4: the "Menu" closes when an entry is picked and on Escape, and its sign-out signs out', async () => {
+    const m = fakeServer({ signOut: () => reply(200, { success: true }) });
+    renderConsole();
+    const menu = screen.getByText('Menu').closest('details')!;
+    menu.open = true;
+    fireEvent.click(within(menu).getByRole('link', { name: 'Návod' }));
+    expect(menu.open).toBe(false);
+    menu.open = true;
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(menu.open).toBe(false);
+    menu.open = true;
+    fireEvent.click(within(menu).getByRole('button', { name: 'Odhlásiť sa' }));
+    expect(menu.open).toBe(false);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/admin/sign-in', replace: true }));
+    expect(m.mock.calls.some((c) => c[0] === '/api/auth/sign-out')).toBe(true);
   });
 
   it('ADM-010 AC3: the approvals section is listed for a platform admin only', async () => {
@@ -189,7 +229,7 @@ describe('ADM-001 AC2: admin console frame', () => {
   it('ADM-001 AC2: sign-out posts {} to /api/auth/sign-out and goes to the sign-in screen', async () => {
     const m = fakeServer({ signOut: () => reply(200, { success: true }) });
     renderConsole();
-    fireEvent.click(screen.getByRole('button', { name: 'Odhlásiť sa' }));
+    fireEvent.click(signOutButton());
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/admin/sign-in', replace: true }));
     const call = m.mock.calls.find((c) => c[0] === '/api/auth/sign-out') as unknown as [string, RequestInit];
     expect(call[1].method).toBe('POST');
@@ -199,7 +239,7 @@ describe('ADM-001 AC2: admin console frame', () => {
   it('ADM-001 AC2: a failed sign-out stays on the screen and says so', async () => {
     fakeServer({ signOut: () => reply(500, { code: 'INTERNAL_SERVER_ERROR' }) });
     renderConsole();
-    fireEvent.click(screen.getByRole('button', { name: 'Odhlásiť sa' }));
+    fireEvent.click(signOutButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('Odhlásenie sa nepodarilo.');
     expect(mockNavigate).not.toHaveBeenCalled();
   });

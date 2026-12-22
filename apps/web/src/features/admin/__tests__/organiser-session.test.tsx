@@ -55,7 +55,8 @@ function renderKnowing(signedIn: boolean, node: ReactNode, client = new QueryCli
   render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
   return client;
 }
-const signOutButton = () => screen.findByRole('button', { name: 'Odhlásiť sa' });
+// The console also offers it in the folded "Menu" (ADM-020 item 4; jsdom applies no CSS): the header's own button is last.
+const signOutButton = async () => (await screen.findAllByRole('button', { name: 'Odhlásiť sa' })).at(-1)!;
 
 describe('DSH-014 the headers follow the console\'s session', () => {
   it('DSH-014 AC3: a sign-in on the sign-in page updates the headers, before the console has checked it', async () => {

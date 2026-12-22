@@ -141,7 +141,7 @@
     "role": "SPRÁVCA",
     "currentTournament": "VYBRANÝ TURNAJ",
     "navLabel": "Časti správy turnaja",
-    "refereeLink": "Konzola rozhodcu",
+    "refereeLink": "Rozhodca",
     "links": {
       "label": "Odkazy na turnaj a návod",
       "public": "Verejná stránka",

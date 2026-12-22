@@ -609,8 +609,8 @@ and manage every tournament.
   2026-12-21: item 3 after the draw implemented via #1342; status implemented.
 
 ### ADM-020 The console links to the tournament's public page, TV mode and buffet, and to the manual
-- **Status:** accepted
-- **Delivered by:** #1401 (`apps/web/src/features/admin/console/AdminConsole.tsx`; tests `AdminConsole.test.tsx`, `e2e/admin-console.spec.ts`)
+- **Status:** implemented
+- **Delivered by:** #1401, #1469 (`apps/web/src/features/admin/console/AdminConsole.tsx`; `apps/web/src/features/tournament-site/HeaderMenu.tsx`; tests `AdminConsole.test.tsx`, `e2e/admin-console.spec.ts`)
 - **Acceptance:**
   1. Once a tournament is chosen (ADM-011), the console shows "Verejná stránka" (`/t/<id>/tables`, DSH-001), "TV režim"
      (`/t/<id>/tv`, DSH-007) and "Bufet" (`/t/<id>/buffet`, BUF-002) for that tournament. Without a chosen tournament
@@ -639,3 +639,4 @@ and manage every tournament.
   move into the header bar on the right, "Rozhodca" stands next to "Bufet" without the arrow, and where they do not fit
   they fold into one "Menu" instead of a scrolling row. The breakpoint, "Odhlásiť sa" in the menu, the icon-only button
   and the admin's name settled by default, 2026-12-22, #1469. Status back to accepted until #1469's build.
+  2026-12-22: delivered by the build of #1469; status implemented.
