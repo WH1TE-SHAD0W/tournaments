@@ -57,8 +57,8 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 |---|---|---|---|---|
 | `id` | uuid, PK | no | random | |
 | `tournament_id` | text | no | | the tournament → `tournaments.id` (restrict); index `players_tournament_id_idx` (ADM-011) |
-| `name` | text | no | | full name, public (PRV-001); hiding it behind the nickname is **not built yet (#1411)** **PD** |
-| `show_name` | boolean | no | `true` | false: the player is shown publicly under the nickname (REG-008 item 5, **not built yet: #1411**); check `players_hidden_name_has_nickname` |
+| `name` | text | no | | full name (PRV-001), public only while `show_name` is true; otherwise every public answer carries `nickname` in its place (REG-008 item 5) **PD** |
+| `show_name` | boolean | no | `true` | false: the player is shown publicly under the nickname (REG-008 item 5: `publicNameOf` and `publicNameSql` in `registration/public-name.ts`); check `players_hidden_name_has_nickname` |
 | `nickname` | text | yes | | at most 30 characters (check `players_nickname_length`); null when `show_name` is true (REG-008 item 14, kept by the service) **PD** |
 | `age` | integer | yes | | age, admin-only, never public **PD** |
 | `sex` | text | yes | | `M`, `F` or `other` (from validation), admin-only **PD** |
@@ -349,7 +349,7 @@ No other index exists; foreign-key columns have no index of their own.
 
 | Where | What | When it is removed (as built) |
 |---|---|---|
-| `players.name` | full name (public) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
+| `players.name` | full name (public while `show_name` is true) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
 | `players.nickname` | the public name of a player who hides the full name (REG-008) | on "delete this player" (REG-008 item 9, built), from the record and every audit entry. Otherwise kept, like the name. |
 | `players.age`, `sex`, `phone`, `email` | admin-only data | on "delete this player" (built). After the event, once its divisions are final (PRV-003): **not built yet (#438)**. |
 | `players.personal_token_hash` | hash of the link | set to `deleted` on "delete this player" |

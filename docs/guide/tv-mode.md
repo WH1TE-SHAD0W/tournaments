@@ -29,7 +29,7 @@ its group (**Skupina B**). A playoff match shows the round being played, named f
 third-place match. A play-in round shows **Predkolo**, an earlier round of a bigger bracket shows **Kolo 1**, **Kolo 2**, …,
 and a tie decider shows **Rozhodujúci zápas** (DSH-007 item 2).
 
-**Score.** Each player has one row: the full name, a small orange dot beside the player who serves (it moves at
+**Score.** Each player has one row: the full name (or the nickname of a player who chose one), a small orange dot beside the player who serves (it moves at
 each change of serve), **SETY** with the sets won in orange, then one column per set with that player's points in
 it, numbered **1**, **2**, **3** … in the head. A column appears for each finished set, plus the set in play, which
 is always the last column, drawn bigger on an orange tint; there is no separate points column. In a finished set,
@@ -44,7 +44,7 @@ the venue computer's clock says. A set or match without a stamped start shows **
 over, the running times stop and the set columns stay until the table moves on. Sets have no times of their own.
 
 **Time-out.** When a referee starts a time-out, that table's card switches to a time-out view: **ODDYCHOVÝ ČAS**
-with a countdown from **01:00** in large orange type, second by second, the full name of the player who took it, and
+with a countdown from **01:00** in large orange type, second by second, the name of the player who took it, and
 the score (both players' rows, as above). The next games stay below. The card
 returns to normal when the minute is over, the referee ends the time-out early or takes it back (SCO-009 item 1,
 DSH-007 item 2). Only that table's card changes; the pages and the rotation go on as usual. The end time comes from the server, and the screen reads the server's clock from each

@@ -11,7 +11,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-001 Public screens and endpoints show names and results only
 - **Status:** accepted
-- **Delivered by:** #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check)
+- **Delivered by:** item 1's public name by #1411 (`publicNameSql` in `apps/server/src/modules/registration/public-name.ts`; `public-routes-walk.test.ts`, `public-name.test.ts`); #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check)
 - **Acceptance:**
   1. Public pages, TV mode and public read endpoints show each player's public name (REG-008 item 5: the nickname
      when `show_name` is false, otherwise the full name) and results. The public-fields test checks that a nicknamed
@@ -37,6 +37,7 @@ everything else is kept to the minimum and removed when no longer needed.
   the public-fields test covers a nicknamed player's real name. This changes "full names" in `context.md` §6 and
   AGENTS.md working rule 2, reported to the owner. Status stays accepted.
   2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the serving time (SPN-009).
+  2026-12-22: item 1 implemented via #1411; status stays accepted for item 6 (SPN-009).
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented

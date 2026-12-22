@@ -30,7 +30,7 @@ export type PublicTournament = z.infer<typeof publicTournamentSchema>;
 
 const matchStatusSchema = z.enum(['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled']);
 
-/** A player as the public sees one: id (not a credential) and full name. Never age, sex or contact. */
+/** A player as the public sees one: id (not a credential) and public name (REG-008). Never age, sex or contact. */
 export const publicPlayerRefSchema = z.strictObject({ id: z.string(), name: z.string() });
 
 export const publicSetSchema = z.strictObject({ pointsA: z.number().int(), pointsB: z.number().int() });

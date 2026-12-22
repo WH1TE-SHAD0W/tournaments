@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { sortTablesByLabel } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
@@ -6,6 +6,7 @@ import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
+import { publicNameSql } from '../registration/public-name.js';
 import { groups } from '../divisions/group-schema.js';
 import { buildAdminTableSnapshot, buildTableSnapshot, setRowColumns, stageColumns, type SetRow, type TableMatchRow, type TableRow } from './snapshot.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
@@ -25,7 +26,7 @@ export function readTablesSnapshot(
   /** DSH-001 item 5: only this tournament's tables; left out, every table (the old tournament-less routes). */
   tournamentId?: string,
 ): Promise<{ tables: PublicTableSnapshot[] }> {
-  return readTables(db, buildTableSnapshot, betweenReads, tournamentId);
+  return readTables(db, buildTableSnapshot, publicNameSql, betweenReads, tournamentId);
 }
 
 /**
@@ -39,12 +40,18 @@ export function readAdminTablesBoard(
   /** ADM-011 item 3: only this tournament's tables; left out, every table (the old mount, platform admins). */
   tournamentId?: string,
 ): Promise<{ tables: AdminTableSnapshot[] }> {
-  return readTables(db, buildAdminTableSnapshot, betweenReads, tournamentId);
+  return readTables(db, buildAdminTableSnapshot, realNameSql, betweenReads, tournamentId);
 }
+
+type PlayerNameColumns = Parameters<typeof publicNameSql>[0];
+
+/** The admin board shows the real name (REG-008 item 6). */
+const realNameSql = (player: PlayerNameColumns): SQL<string> => sql<string>`${player.name}`;
 
 async function readTables<T>(
   db: Db,
   build: (table: TableRow, rows: readonly TableMatchRow[], sets: readonly SetRow[]) => T,
+  nameOf: (player: PlayerNameColumns) => SQL<string>,
   betweenReads?: () => Promise<void>,
   tournamentId?: string,
 ): Promise<{ tables: T[] }> {
@@ -71,8 +78,8 @@ async function readTables<T>(
           position: matches.queuePosition,
           bestOf: matches.bestOf,
           refereeName: matches.refereeName,
-          nameA: playerA.name,
-          nameB: playerB.name,
+          nameA: nameOf(playerA),
+          nameB: nameOf(playerB),
           pointsA: liveMatchStates.pointsA,
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,

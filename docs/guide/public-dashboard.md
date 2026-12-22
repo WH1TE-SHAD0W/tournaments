@@ -1,6 +1,6 @@
 # Spectators and players: the public site's tabs
 
-For everyone at the venue. The public site needs no login. It shows full names only, never age or sex
+For everyone at the venue. The public site needs no login. It shows each player's full name, or only the nickname of a player who chose one (REG-008), never age or sex
 (DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
 
 **The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
@@ -77,7 +77,7 @@ tournament sheet (DSH-005 item 1, #1053): the rounds are columns from left to ri
 round, then for example "Štvrťfinále", "Semifinále", "Finále"). Every player has a square box; the two boxes of a
 match are joined by a bracket line, and an elbow line runs from it into the box the winner fills in the next
 round. The draw positions are numbered 1 to N down the left. Above each pair a small line shows the table once
-the match has one and its state; each box shows the full name (or "Neurčený hráč" while a slot waits for a
+the match has one and its state; each box shows the player's public name (or "Neurčený hráč" while a slot waits for a
 winner) and the sets won, the winner in bright text. A player who skips a round on a bye is marked "VOĽNÝ ŽREB".
 Under the final, **Konečné poradie** lists "1. miesto" to "3. miesto"; each place is filled once the final or the
 third-place match is over (walkovers and retirements count), and shows "Neurčené" until then. The third-place
