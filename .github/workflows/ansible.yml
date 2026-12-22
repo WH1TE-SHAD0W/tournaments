@@ -1,3 +1,7 @@
+# Checks for the Ansible playbooks and the production cluster's Compose stack (PLT-008, PLT-015, #1357).
+# Runs only on pull requests that touch compose/ansible/ or compose/cluster/, so other PRs pay nothing.
+# The cluster's shell scripts (backup, watchdog, Patroni callbacks, init-prod-env.sh) are tested by the
+# server's Vitest suite in pipeline.yml (apps/server/src/lib/*-script(s).test.ts), which runs on every PR.
 name: Ansible
 
 on:
@@ -5,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'compose/ansible/**'
+      - 'compose/cluster/**'
       - '.github/workflows/ansible.yml'
 
 permissions:
@@ -29,11 +34,58 @@ jobs:
 
       - name: Lint the playbooks and roles (explicit paths, only compose/ansible)
         working-directory: compose/ansible
-        run: ansible-lint setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml roles/
+        run: >-
+          ansible-lint
+          setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml
+          cluster.yml cluster-deploy.yml cluster-status.yml cluster-rejoin.yml cluster-import.yml
+          roles/
 
-      - name: Syntax check each playbook against the example inventory
+      - name: Syntax check each single-node playbook against the example inventory
         working-directory: compose/ansible
         run: |
           for playbook in setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml; do
             ansible-playbook -i inventory.example.yml "$playbook" --syntax-check
           done
+
+      - name: Syntax check each cluster playbook against the example cluster inventory
+        working-directory: compose/ansible
+        run: |
+          for playbook in cluster.yml cluster-deploy.yml cluster-status.yml cluster-rejoin.yml cluster-import.yml; do
+            ansible-playbook -i inventory.cluster.example.yml "$playbook" --syntax-check
+          done
+
+  # The cluster stack must parse with the example env files (placeholders only), with every required
+  # variable set, and every file it bind-mounts must exist in the repository (`config` alone does not
+  # check that). Nothing is pulled or started.
+  cluster-compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker compose config of compose/cluster/cluster.yml with the example env files
+        run: |
+          docker compose version
+          docker compose -f compose/cluster/cluster.yml \
+            --env-file compose/cluster/prod.env.example \
+            --env-file compose/cluster/node.env.example \
+            config -q
+
+      - name: Every bind-mounted file of cluster.yml exists in the repository
+        run: |
+          set -eu
+          sources=$(docker compose -f compose/cluster/cluster.yml \
+            --env-file compose/cluster/prod.env.example \
+            --env-file compose/cluster/node.env.example \
+            config --format json | jq -r '.services[] | .volumes[]? | select(.type == "bind") | .source' | sort -u)
+          [ -n "$sources" ] || { echo 'no bind mounts found: the check would be empty'; exit 1; }
+          missing=0
+          for source in $sources; do
+            case $source in
+              "$GITHUB_WORKSPACE"/*) ;;
+              *) echo "a bind mount outside the repository: $source"; missing=1; continue ;;
+            esac
+            if [ -e "$source" ]; then echo "ok ${source#"$GITHUB_WORKSPACE"/}"; else echo "missing ${source#"$GITHUB_WORKSPACE"/}"; missing=1; fi
+          done
+          exit "$missing"

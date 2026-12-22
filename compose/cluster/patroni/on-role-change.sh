@@ -56,7 +56,8 @@ if [ "$(q "SELECT to_regclass('public.tables') IS NOT NULL")" != t ]; then
 fi
 
 if count=$(q "WITH u AS (UPDATE tables SET event_seq = event_seq + $STEP RETURNING 1) SELECT count(*) FROM u"); then
-  printf '%s\n' "$timeline" >"$MARKER.tmp" 2>/dev/null && mv -f "$MARKER.tmp" "$MARKER" 2>/dev/null
+  # The group's 2>/dev/null also hides the shell's own error when the redirection fails (one line only).
+  { printf '%s\n' "$timeline" >"$MARKER.tmp" && mv -f "$MARKER.tmp" "$MARKER"; } 2>/dev/null
   log "primary: timeline $timeline, event_seq raised by $STEP on $count tables"
 fi
 log "primary: timeline $timeline, raising event_seq failed; screens resync on their next gap"
