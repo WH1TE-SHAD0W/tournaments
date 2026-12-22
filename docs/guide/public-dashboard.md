@@ -50,8 +50,8 @@ orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the r
 tournament's personal link, a referee or buffet PIN session of this tournament, or an admin session (DSH-012
 items 6 to 9). The other pages (registration, player page, referee, buffet) do not show it.
 
-**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): three numbered
-walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
+**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): four numbered
+walkthroughs in Slovak, for the organiser, the player, the referee and the buffet server, with a link at the top to each. The page
 is the same for every tournament, needs no login and loads no data.
 
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
