@@ -147,8 +147,12 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
      listened on. An unknown token, one of another tournament, or a withdrawn or deleted player's token gets
      `{"type":"error","code":"INVALID_PLAYER"}` with no detail, and counts as a bad message towards LIV-004's 1008
      close. Default: a socket follows at most one player; a second `subscribe-player` replaces the first. The limits
-     of LIV-004's Default (message size, rate, bad messages) apply. The token and the player id never appear in a
-     log, an error or a response.
+     of LIV-004's Default (message size, rate, bad messages) apply. Default: on a socket opened without
+     `?tournament=`, `subscribe-player` gets `INVALID_PLAYER`; such a page keeps the 5 s check. A page that got
+     `INVALID_PLAYER` does not send `subscribe-player` again on that socket (so it never nears the 1008 close that
+     would also end its table subscriptions) and silently keeps the 5 s check of SPN-009 item 4. The token never appears in a log, an error
+     report or any socket frame the server sends, and the player id never appears in a socket frame, a log or an
+     error report.
   3. **Only that player's events** (owner, 22 Dec 2026). The server forwards to a subscribed socket only the events
      of its own player, as `{"type":"serving","tournament":"<id>","latestServingAt":"<ISO time>"|null}`: the time of
      the player's latest serving after the confirm or the undo. It carries no name and no player id. No other socket,
@@ -165,5 +169,6 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
      unchanged (BUF-004).
 - **History:** 2026-12-22: new, owner's change on #1453 (comment of 22 Dec 2026): the thank-you must appear at once
   when the buffet taps received (items 1 to 3, the fallback of item 5). The channel name, the message and event
-  shapes, the error code, one player per socket, the resubscribe after a reconnect, the 1 s target and the
-  LISTEN-on-demand settled by default, 2026-12-22.
+  shapes, the error code, one player per socket, the resubscribe after a reconnect, the 1 s target, the
+  LISTEN-on-demand, the socket without a tournament and no retry after `INVALID_PLAYER` settled by default,
+  2026-12-22.

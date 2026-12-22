@@ -189,7 +189,8 @@ organiser-defined categories.
   #1391. 2026-12-22: item 4 delivered by #1395.
   2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): the 5 s check stays as the fallback of the live
   push (LIV-011). Item 4 changed by default, 2026-12-22: it runs while the page has no confirmed player
-  subscription, and also without a catering sponsor. Status back to accepted until #1457.
+  subscription, and also without a catering sponsor. Status back to accepted: #1455 delivers "with or without a
+  catering sponsor" (needed by SPN-010 item 5), #1457 the "no confirmed player subscription" condition.
 
 ### SPN-010 A thank-you popup opens over the player's page after a serving
 - **Status:** accepted
@@ -212,16 +213,19 @@ organiser-defined categories.
   5. Default: with no catering sponsor, or while the sponsors cannot be read, the popup still opens, with the heading
      and the hint but no sponsor lines: it is the player's confirmation of the serving.
   6. Default: a serving counts as new when it is later than every serving this open page has seen; the first answer
-     after opening or reloading the page only sets that mark, so an old serving never opens the popup. A new serving
+     after opening or reloading the page only sets that mark, so an old serving never opens the popup. A live
+     `serving` event (LIV-011) that arrives before that first answer is held and judged once the answer has set the
+     mark. A new serving
      while the popup is open keeps it open, and the 2 minutes count from the new serving. When the serving is undone
      (BUF-006), an open popup closes with the undo's event (LIV-011) or the next answer.
   7. The heading is "Ďakujeme za účasť!" (owner, 22 Dec 2026), each sponsor line is item 2's "Jedlo zabezpečuje
      <name>", and Default: below them the hint "Ťukni kamkoľvek a okno sa zavrie." (`docs/05-slovak.md`). Default:
      a sponsor's logo is shown when it has one. The popup is a dialog (`role="dialog"`, labelled by its heading,
      announced to screen readers); focus moves into it when it opens and returns where it was when it closes. It is
-     composed from the prototype's dialog and overlay parts (ADR 0015), fits 390×844 without scrolling for up to
-     the 24 sponsors of SPN-002 item 6 (the list scrolls inside the popup if it must), and all text comes from
-     `apps/web/src/locales/sk/`.
+     composed from the prototype's dialog and overlay parts (ADR 0015) and fits 390×844 and 1920×1080 with no
+     horizontal scrolling and no clipped text. Default: when the sponsor lines do not fit (up to the 24 sponsors of
+     SPN-002 item 6), only the list scrolls, inside the popup; a drag that scrolls it is not a tap and does not
+     close the popup. All text comes from `apps/web/src/locales/sk/`.
   8. **No late thank-you** (owner, 22 Dec 2026). The popup opens only when the serving is at most 2 minutes (120 s)
      old at the moment the page learns of it, by an answer or by a live event; an older serving opens nothing and
      still counts as seen (item 6). Default: the age is measured on the server's clock: the page keeps the
