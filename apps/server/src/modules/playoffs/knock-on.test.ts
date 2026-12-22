@@ -113,7 +113,7 @@ describe('ADM-006 AC2: an edit that alters who advances shows its knock-on effec
     await withWorld(async (w) => {
       const { body } = await editPreview(w, w.m12, FLIP);
       const briefs = [...body.preview.standings[0].before, ...body.preview.qualifiers.added, ...body.preview.qualifiers.removed];
-      for (const b of briefs) expect(Object.keys(b).sort()).toEqual(['name', 'playerId']);
+      for (const b of briefs) expect(Object.keys(b).sort()).toEqual(['name', 'nickname', 'playerId']);
       const text = JSON.stringify(body);
       expect(text).not.toContain('example.test');
       expect(text).not.toContain('+421');
@@ -186,7 +186,7 @@ describe('ADM-006 AC2: an edit that alters who advances shows its knock-on effec
       expect(body.preview.bracket.notStarted).toHaveLength(1);
       expect(body.preview.bracket.notStarted[0]).toMatchObject({ matchId: final, round: 2, status: 'scheduled', completed: false });
       expect(body.preview.bracket.notStarted[0].changes).toEqual([
-        { slot: 'A', before: { playerId: w.p.a1, name: expect.stringMatching(/ a1$/) }, after: { playerId: w.p.b2, name: expect.stringMatching(/ b2$/) } },
+        { slot: 'A', before: { playerId: w.p.a1, name: expect.stringMatching(/ a1$/), nickname: null }, after: { playerId: w.p.b2, name: expect.stringMatching(/ b2$/), nickname: null } },
       ]);
 
       expect((await edit(w, semi, FLIP)).body).toMatchObject({ code: 'KNOCK_ON_CONFIRM_REQUIRED' });

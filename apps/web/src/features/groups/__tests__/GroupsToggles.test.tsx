@@ -48,7 +48,7 @@ function fakeServer() {
     if (method === 'GET' && url.endsWith('/api/admin/divisions')) return reply(200, divisions);
     const read = /\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url);
     if (method === 'GET' && read) return reply(200, groupsOf[read[1]!] ?? []);
-    if (method === 'GET' && url.includes('/api/public/standings')) {
+    if (method === 'GET' && url.includes('/api/admin/play/standings')) {
       standingsReads += 1;
       return reply(200, {
         divisions: [{ id: 'div-kids', name: 'Deti', stage: 'group_stage', groups: [{ id: 'g-k1', name: 'Skupina A', standings: standingsRows, fixtures: [] }] }],

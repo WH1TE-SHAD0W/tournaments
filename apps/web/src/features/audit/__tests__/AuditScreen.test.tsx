@@ -125,7 +125,7 @@ function fakeServer(
         offset,
       });
     }
-    if (url.pathname === '/api/public/matches') {
+    if (url.pathname === '/api/admin/play/matches') {
       if (opts.matchesFail) return reply(500, { code: 'INTERNAL_ERROR' });
       return reply(200, { matches: MATCHES, total: MATCHES.length, limit: 100, offset: 0 });
     }

@@ -1,7 +1,8 @@
-import { and, eq, ne, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, eq, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { nicknameKey, nicknameProblem, normaliseNickname } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { searchName } from '../../lib/search.js';
 import { DELETED_TOKEN_HASH, players } from './schema.js';
 
 /** The stored choice of a player (REG-008 item 4): `showName` true always goes with no nickname (item 14). */
@@ -22,6 +23,16 @@ export function publicNameOf(player: { name: string } & NameChoice): string {
  */
 export function publicNameSql(player: { name: AnyColumn; showName: AnyColumn; nickname: AnyColumn }): SQL<string> {
   return sql<string>`(CASE WHEN ${player.showName} THEN ${player.name} ELSE ${player.nickname} END)`;
+}
+
+/** The real name, for signed-in screens only (REG-008 item 6). */
+export function realNameSql(player: { name: AnyColumn }): SQL<string> {
+  return sql<string>`${player.name}`;
+}
+
+/** REG-008 item 7: the signed-in search (console, buffet) finds a player by the real name or the nickname. */
+export function searchRealNameOrNickname(player: { name: AnyColumn; nickname: AnyColumn }, term: string): SQL {
+  return or(searchName(player.name, term), searchName(player.nickname, term)) as SQL;
 }
 
 /**

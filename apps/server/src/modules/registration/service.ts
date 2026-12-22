@@ -2,7 +2,6 @@ import { type Db } from '../../lib/db.js';
 import { DELETED_TOKEN_HASH, players } from './schema.js';
 import { eq, sql, inArray, and } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
-import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
 import { createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
@@ -13,8 +12,8 @@ import { lockTableQueues } from '../tables/service.js';
 import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalWalkovers, type WithdrawalWalkoverCounts } from '../scoring/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
-import { assertNicknameFree, publicNameSql, readNameChoice, takenNameKeys } from './public-name.js';
-import { nicknameKey, nicknameProblem, normaliseNickname } from '@tournaments/rules';
+import { assertNicknameFree, publicNameSql, readNameChoice, searchRealNameOrNickname, takenNameKeys } from './public-name.js';
+import { nicknameKey, nicknameProblem, normaliseNickname, oddNicknameReason } from '@tournaments/rules';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { tournaments, type Tournament } from '../tournament/schema.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -237,6 +236,7 @@ export async function findPossibleDuplicates(
 export interface DuplicatePairPlayer {
   id: string;
   name: string;
+  nickname: string | null;
   age: number | null;
   sex: string | null;
   status: string;
@@ -262,9 +262,9 @@ export async function listDuplicatePairs(db: Db, tournamentId?: string): Promise
   const tid = await scopeTournamentId(db, tournamentId);
   const rows = await db.execute(sql`
     SELECT
-      a.id AS a_id, a.name AS a_name, a.age AS a_age, a.sex AS a_sex, a.status AS a_status,
+      a.id AS a_id, a.name AS a_name, a.nickname AS a_nickname, a.age AS a_age, a.sex AS a_sex, a.status AS a_status,
       a.source AS a_source, a.division_id AS a_division_id, a.created_at AS a_created_at,
-      b.id AS b_id, b.name AS b_name, b.age AS b_age, b.sex AS b_sex, b.status AS b_status,
+      b.id AS b_id, b.name AS b_name, b.nickname AS b_nickname, b.age AS b_age, b.sex AS b_sex, b.status AS b_status,
       b.source AS b_source, b.division_id AS b_division_id, b.created_at AS b_created_at
     FROM players a
     JOIN players b
@@ -281,6 +281,7 @@ export async function listDuplicatePairs(db: Db, tournamentId?: string): Promise
   const pick = (r: Row, k: string): DuplicatePairPlayer => ({
     id: r[`${k}_id`] as string,
     name: r[`${k}_name`] as string,
+    nickname: (r[`${k}_nickname`] as string | null) ?? null,
     age: r[`${k}_age`] === null || r[`${k}_age`] === undefined ? null : Number(r[`${k}_age`]),
     sex: (r[`${k}_sex`] as string | null) ?? null,
     status: r[`${k}_status`] as string,
@@ -1079,7 +1080,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   }
 
   if (query.q) {
-    conditions.push(searchName(players.name, query.q));
+    conditions.push(searchRealNameOrNickname(players, query.q));
   }
 
   // ADM-019 item 1: the admin-only "Klub" filter on `players.club_player` (ADM-018 item 2).
@@ -1091,7 +1092,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
 
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
   const result = await db.execute(sql`
-    SELECT id, name, age, sex, phone, email, status, source, division_id as "divisionId", 
+    SELECT id, name, show_name as "showName", nickname, age, sex, phone, email, status, source, division_id as "divisionId", 
            division_manual as "divisionManual", phase,
            EXISTS (SELECT 1 FROM ${groupMemberships} gm WHERE gm.player_id = ${players}.id) AS "inGroup",
            personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer",
@@ -1104,6 +1105,10 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   return result.rows.map((row: Record<string, unknown>) => ({
     id: String(row.id),
     name: String(row.name),
+    showName: Boolean(row.showName),
+    nickname: row.nickname === null || row.nickname === undefined ? null : String(row.nickname),
+    // REG-008 item 3: why the nickname does not look like one, or null; computed on read. Withdrawn players do not count.
+    oddNickname: typeof row.nickname === 'string' && row.status !== 'withdrawn' ? oddNicknameReason(row.nickname) : null,
     age: row.age === null || row.age === undefined ? null : Number(row.age),
     sex: row.sex === null || row.sex === undefined ? null : String(row.sex),
     phone: row.phone ? String(row.phone) : null,

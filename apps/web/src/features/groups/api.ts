@@ -23,14 +23,14 @@ export function movePlayer(queryClient: QueryClient, input: { playerId: string; 
   return adminRequest(queryClient, async () => (await api.api.admin.divisions.move.$post({ json: input })).json());
 }
 
-/** The public standings read as the RPC types it; its success answer is the only one that carries divisions. */
+/** The console's standings read (real names and nicknames, REG-008 item 6) as the RPC types it; its success answer is the only one that carries divisions. */
 const readStandings = (queryClient: QueryClient, divisionId: string) =>
-  adminRequest(queryClient, async () => (await api.api.public.standings.$get({ query: { divisionId } })).json());
+  adminRequest(queryClient, async () => (await api.api.admin.play.standings.$get({ query: { divisionId } })).json());
 
-/** The divisions of the standings read, with their groups and their fixtures (DIV-008 AC1; public fields only). */
+/** The divisions of the standings read, with their groups and their fixtures (DIV-008 AC1). */
 export type StandingsReply = Extract<Awaited<ReturnType<typeof readStandings>>, { divisions: unknown }>;
 
-/** The locked groups of a division with their fixtures, from the public standings read (DIV-008 AC1; public fields only). */
+/** The locked groups of a division with their fixtures, from the console's standings read (DIV-008 AC1). */
 export async function fetchSchedule(queryClient: QueryClient, divisionId: string): Promise<StandingsReply> {
   const reply = await readStandings(queryClient, divisionId);
   // A refusal is thrown by the client (RpcError) before this point; the type guard keeps the success answer only.

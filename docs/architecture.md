@@ -162,7 +162,7 @@ Only per tournament (BUF-002 item 6); an unknown tournament is `404`.
 | `POST /signin` | no | buffet PIN plus a typed name (1 to 60 characters): counted per device in Postgres apart from the referee's, sets `buffet_session` (12 hours) and clears a referee session (BUF-002, BUF-011) |
 | `POST /signout` | no | clears the cookie |
 | `GET /session` | yes | the tournament and the typed name |
-| `GET /players?q=` | yes | every listed player of the tournament: id, full name, received flag, the latest time and every serving's time (`receivedTimes`, oldest first) only, Slovak order; `q` ignores diacritics (BUF-004) |
+| `GET /players?q=` | yes | every listed player of the tournament: id, full name, nickname (null when none, REG-008), received flag, the latest time and every serving's time (`receivedTimes`, oldest first) only, Slovak order; `q` matches the full name or the nickname, ignoring diacritics (BUF-004) |
 | `GET /players/:playerId` | yes | one player of this tournament, the same fields; another tournament's or an unknown id is `404` (BUF-007) |
 | `POST /players/:playerId` | yes | adds a serving with the time now; no limit, never `409` (request id, idempotent: a repeat answers the first result), audited (BUF-005) |
 | `DELETE /players/:playerId` | yes | removes only the latest serving (`404` with none; request id, idempotent), audited with the time it had been received (BUF-006) |
@@ -218,6 +218,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /tables/queue-changes` | move, reorder or swap queued matches (TAB-004) |
 | `POST /tables/group-moves` | move a whole group to another table (TAB-007) |
 | `POST /matches/:id/takeover` | admin takeover of a match (SCO-004 AC3) |
+| `GET /play/matches`, `GET /play/standings`, `GET /play/bracket` | the public answers of the same name with each player's real name and `nickname` (null when none) in place of the public name, for the console's groups, bracket, pending-move and audit screens (REG-008 item 6, #1412); no name search |
 | `GET /matches/:id` | one match for the admin's editor: version, status, players, winner side, sets (ADM-006, #427) |
 | `POST /matches/:id/edit` | set any match's result: sets, status, winner; `confirm` when it changes who advances; a new bracket winner resets the later matches (BRK-005 item 3, audit `playoffs.reset`); versioned and audited (ADM-006 items 1 to 3) |
 | `POST /matches/:id/edit/preview` | what an edit would change (standings, qualifiers, bracket); writes nothing (ADM-006 item 2) |

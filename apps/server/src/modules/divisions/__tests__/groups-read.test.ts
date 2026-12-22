@@ -71,8 +71,8 @@ describe('DIV-007 AC1: the groups board reads every group with its members', () 
         locked: false,
         pinned: false,
         members: [
-          { playerId: ids[0], name: 'Peter Novák', position: 1, pinned: true, preAssigned: true, clubPlayer: false },
-          { playerId: ids[1], name: 'Jozef Horváth', position: 2, pinned: false, preAssigned: false, clubPlayer: false },
+          { playerId: ids[0], name: 'Peter Novák', nickname: null, position: 1, pinned: true, preAssigned: true, clubPlayer: false },
+          { playerId: ids[1], name: 'Jozef Horváth', nickname: null, position: 2, pinned: false, preAssigned: false, clubPlayer: false },
         ],
       });
       expect(result[1]).toEqual({
@@ -80,7 +80,7 @@ describe('DIV-007 AC1: the groups board reads every group with its members', () 
         name: 'Skupina 2',
         locked: true,
         pinned: true,
-        members: [{ playerId: ids[2], name: 'Mária Kováčová', position: 1, pinned: true, preAssigned: true, clubPlayer: false }],
+        members: [{ playerId: ids[2], name: 'Mária Kováčová', nickname: null, position: 1, pinned: true, preAssigned: true, clubPlayer: false }],
       });
       expect(result[2].members).toEqual([]);
     } finally {
@@ -148,7 +148,7 @@ describe('DIV-007 AC1: the groups board reads every group with its members', () 
       expect(Object.keys(body[0]).sort()).toEqual(['id', 'locked', 'members', 'name', 'pinned']);
       const member = (body[0].members as Array<Record<string, unknown>>)[0];
       // ADM-019 item 3 (#1342): the admin board read also carries the club-player mark; still no personal fields.
-      expect(Object.keys(member).sort()).toEqual(['clubPlayer', 'name', 'pinned', 'playerId', 'position', 'preAssigned']);
+      expect(Object.keys(member).sort()).toEqual(['clubPlayer', 'name', 'nickname', 'pinned', 'playerId', 'position', 'preAssigned']);
       expect(JSON.stringify(body)).not.toMatch(/male|personalTokenHash|phone|email|age/);
     } finally {
       await cleanup();

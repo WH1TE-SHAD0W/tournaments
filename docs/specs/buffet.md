@@ -90,7 +90,7 @@ field, a buffet report for organisers.
 
 ### BUF-004 The buffet page lists the tournament's players with all their serving times
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252 (`BuffetTable.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252 (`BuffetTable.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname of items 1 and 3 on the server by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`)
 - **Acceptance:**
   1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
      full name and the player's servings only: every serving's time as `hh:mm`, or "not received" when there is none
@@ -115,10 +115,11 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
   2026-12-22: owner's decision (#1406, epic #1405): items 1 and 3: the nickname beside the full name, and the search matches
   both (REG-008 items 6 and 7). Status back to accepted until the nickname build.
+  2026-12-22: items 1 and 3 implemented on the server via #1412; the screen follows in #1414.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname in the popup's answer by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`)
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name (and the nickname after it, as in BUF-004 item 1), every serving's time as
      `hh:mm` (in BUF-004's order, or "not received") and one Confirm button, shown whether or not the player already had food.
@@ -136,6 +137,7 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
   2026-12-22: owner's decision (#1406, epic #1405): item 1's popup shows the nickname after the full name (REG-008 item 6).
   Status back to accepted until the nickname build.
+  2026-12-22: item 1's nickname is in the server's answer via #1412; the popup follows in #1414.
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
 - **Status:** implemented

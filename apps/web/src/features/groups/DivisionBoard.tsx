@@ -90,7 +90,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
 
   // DIV-013 item 4: the standings are shown once the division plays its group matches.
   const live = division.stage === 'group_stage';
-  // The locked groups with their standings and fixtures (public fields only), read while the schedule is open or the
+  // The locked groups with their standings and fixtures (no age, sex or contact), read while the schedule is open or the
   // standings are shown.
   const scheduleQuery = useQuery({
     queryKey: standingsKey(divisionId),

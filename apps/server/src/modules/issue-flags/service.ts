@@ -67,6 +67,9 @@ export interface OpenFlag {
     divisionName: string | null;
     playerA: string | null;
     playerB: string | null;
+    /** REG-008 item 6: each player's nickname beside the real name; null when none. */
+    nicknameA: string | null;
+    nicknameB: string | null;
     /** The match's current table, which may differ from the flag's table. */
     tableId: string | null;
     tableLabel: string | null;
@@ -189,6 +192,8 @@ export async function listOpenFlags(db: Db, tournamentId?: string): Promise<Open
       divisionName: divisions.name,
       playerA: playerA.name,
       playerB: playerB.name,
+      nicknameA: playerA.nickname,
+      nicknameB: playerB.nickname,
       matchTableId: matches.tableId,
       matchTableLabel: matchTable.label,
     })
@@ -220,6 +225,8 @@ export async function listOpenFlags(db: Db, tournamentId?: string): Promise<Open
           divisionName: r.divisionName,
           playerA: r.playerA,
           playerB: r.playerB,
+          nicknameA: r.nicknameA,
+          nicknameB: r.nicknameB,
           tableId: r.matchTableId,
           tableLabel: r.matchTableLabel,
         }

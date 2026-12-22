@@ -14,10 +14,11 @@ export interface ResultChange {
   games: ReadonlyArray<{ index: number; pointsA: number; pointsB: number }>;
 }
 
-/** A player as the preview names him: public fields only (PRV-001). */
+/** A player as the preview names them, for a signed-in screen: the real name and the nickname (REG-008 item 6), nothing else. */
 export interface PlayerBrief {
   playerId: string;
   name: string;
+  nickname: string | null;
 }
 
 /** A later bracket match the change touches: which slot changes, from whom to whom (`null`: empty until replayed). */
@@ -77,11 +78,13 @@ function withChange(input: ComputeInput, change: ResultChange): ComputeInput {
 /** Who advances and in which seed order: two answers with the same signature advance the same players the same way. */
 const signature = (v: QualifiersView) => `${v.status}|${v.qualifiers.map((q) => `${q.playerId}:${q.seed}-${q.seedTo}`).join(',')}`;
 
-async function namesOf(db: Db, ids: ReadonlyArray<string | null>): Promise<Map<string, string>> {
+const NO_NAMES = { name: '', nickname: null };
+
+async function namesOf(db: Db, ids: ReadonlyArray<string | null>): Promise<Map<string, Omit<PlayerBrief, 'playerId'>>> {
   const wanted = [...new Set(ids.filter((id): id is string => !!id))];
   if (wanted.length === 0) return new Map();
-  const rows = await db.select({ id: players.id, name: players.name }).from(players).where(inArray(players.id, wanted));
-  return new Map(rows.map((r) => [r.id, r.name]));
+  const rows = await db.select({ id: players.id, name: players.name, nickname: players.nickname }).from(players).where(inArray(players.id, wanted));
+  return new Map(rows.map((r) => [r.id, { name: r.name, nickname: r.nickname }]));
 }
 
 /**
@@ -116,7 +119,7 @@ export async function previewResultChange(
     if (!result.ok || !result.changed) return NONE;
     const all = [...result.notStarted, ...result.started];
     const names = await namesOf(db, all.flatMap((a) => a.changes.flatMap((c) => [c.before, c.after])));
-    const brief = (id: string | null): PlayerBrief | null => (id ? { playerId: id, name: names.get(id) ?? '' } : null);
+    const brief = (id: string | null): PlayerBrief | null => (id ? { playerId: id, ...(names.get(id) ?? NO_NAMES) } : null);
     const byId = new Map(rows.map((r) => [r.id, r]));
     const effect = (a: (typeof all)[number]): BracketEffect => ({
       matchId: a.matchId,
@@ -140,8 +143,8 @@ export async function previewResultChange(
   const after = withChange(before, change);
   const qBefore = computeQualifiers(before).view;
   const qAfter = computeQualifiers(after).view;
-  const nameOf = new Map(input.members.map((p) => [p.playerId, p.name]));
-  const brief = (id: string): PlayerBrief => ({ playerId: id, name: nameOf.get(id) ?? '' });
+  const namesById = new Map(input.members.map((p) => [p.playerId, { name: p.name, nickname: p.nickname ?? null }]));
+  const brief = (id: string): PlayerBrief => ({ playerId: id, ...(namesById.get(id) ?? NO_NAMES) });
 
   const standings: KnockOnPreview['standings'] = [];
   if (m.groupId) {

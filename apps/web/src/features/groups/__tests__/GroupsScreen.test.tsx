@@ -57,7 +57,7 @@ function fakeServer(fake: Fake) {
     if (method === 'GET' && url.endsWith('/api/admin/divisions')) return reply(200, fake.divisions);
     const read = /\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url);
     if (method === 'GET' && read) return reply(200, fake.groupsByDivision?.[read[1]] ?? fake.groups);
-    if (method === 'GET' && url.includes('/api/public/standings')) return reply(200, fake.standings ?? { divisions: [] });
+    if (method === 'GET' && url.includes('/api/admin/play/standings')) return reply(200, fake.standings ?? { divisions: [] });
     const custom = await fake.mutate?.(method, url, body);
     if (custom) return custom;
     throw new Error(`unexpected ${method} ${url}`);
