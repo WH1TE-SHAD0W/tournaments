@@ -119,7 +119,7 @@ export function AdminConsole() {
           <HeaderMenu
             label={t('console.links.label')}
             menuOnly={
-              <button type="button" className="sign-in-link" onClick={() => void handleSignOut()} disabled={signingOut}>
+              <button type="button" className="sign-in-link" onClick={() => void handleSignOut()} aria-disabled={signingOut}>
                 {t('console.signOut')}
               </button>
             }

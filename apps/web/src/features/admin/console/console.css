@@ -23,8 +23,8 @@
 .admin-signout:hover:not(:disabled) { border-color: var(--primary); }
 .admin-signout:disabled { cursor: not-allowed; opacity: .6; }
 .admin-signout-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px 28px; color: var(--danger); background: var(--surface); font-size: 14px; }
-.admin-frame { min-height: calc(100dvh - 65px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
-.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 65px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }
+.admin-frame { min-height: calc(100dvh - 64px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 64px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }
 .admin-sidebar-event { display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 12px 10px; background: var(--background); }
 .admin-sidebar-eyebrow { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .1em; }
 .admin-sidebar-event strong { font-size: 14px; }
@@ -66,7 +66,7 @@
   .admin-top-context, .admin-user { display: none; }
   .admin-header-actions { gap: 8px; }
   .admin-signout-error { padding-inline: 14px; }
-  .admin-frame { min-height: calc(100dvh - 58px); display: block; }
+  .admin-frame { min-height: calc(100dvh - 57px); display: block; }
   .admin-sidebar { display: none; }
   .admin-mobile-nav { display: flex; gap: 5px; overflow-x: auto; border-bottom: 1px solid var(--border); padding: 7px 12px; background: var(--surface); scrollbar-width: none; }
   .admin-mobile-nav::-webkit-scrollbar { display: none; }
