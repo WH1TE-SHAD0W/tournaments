@@ -401,9 +401,11 @@ The run restores the dump before the migrations, in one transaction, prints `Imp
 (<node>).` and ends with `cluster ready: ... 3/3 serving`. It leaves out the dump's comment on the `unaccent`
 extension, which only the extension's owner may set. Afterwards, repeat the deletions as at the end of 7.4.
 
-If it stops with `The import failed (...)`, nothing was imported and the database is still empty. A second
-`cluster.yml` run does not import (the cluster is no longer new) and would start it empty, so first import a good
-(for example older) dump with the import playbook, then run `cluster.yml` again without `import_dump`:
+If the run stops before it prints `Imported the dump into the leader` (`The import failed (...)`, a dump without
+mode 600, no leader, a lost connection), do **not** run `cluster.yml` with `import_dump` again: the cluster is no
+longer new, so it would skip the import and start empty. Fix the cause (for a damaged dump take an older one), import
+with the import playbook, then run `cluster.yml` without `import_dump`. The import playbook refuses a database that
+already has tables; then use 7.4.
 
 ```bash
 ap -i <inventory> cluster-import.yml -e import_dump=<decrypted dump> --ask-become-pass

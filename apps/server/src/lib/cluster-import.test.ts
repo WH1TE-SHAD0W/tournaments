@@ -87,54 +87,56 @@ function runImport(contents: Buffer) {
 
 const leftInContainer = () => docker(['exec', CONTAINER, 'sh', '-c', 'ls /tmp']).toString().trim();
 
-beforeAll(async () => {
-  appRoot = mkdtempSync(join(tmpdir(), 'cluster-import-'));
-  docker([
-    'run',
-    '-d',
-    '--name',
-    CONTAINER,
-    '--user',
-    'postgres',
-    '-e',
-    'POSTGRES_HOST_AUTH_METHOD=trust',
-    '-p',
-    '127.0.0.1::5432',
-    IMAGE,
-  ]);
-  const port = docker(['port', CONTAINER, '5432/tcp']).toString().trim().split(':').pop();
-  // Over TCP: the image's first-start server listens on the socket only, so this waits for the real one.
-  const deadline = Date.now() + 60_000;
-  while (spawnSync('docker', ['exec', CONTAINER, 'pg_isready', '-h', '127.0.0.1']).status !== 0) {
-    if (Date.now() > deadline)
-      throw new Error('Postgres in the test container did not become ready');
-    await new Promise((r) => setTimeout(r, 500));
-  }
+describe.skipIf(process.platform === 'win32')('cluster import (PLT-015, #1376)', () => {
+  beforeAll(async () => {
+    appRoot = mkdtempSync(join(tmpdir(), 'cluster-import-'));
+    docker([
+      'run',
+      '-d',
+      '--name',
+      CONTAINER,
+      '--user',
+      'postgres',
+      '-e',
+      'POSTGRES_HOST_AUTH_METHOD=trust',
+      '-p',
+      '127.0.0.1::5432',
+      IMAGE,
+    ]);
+    const port = docker(['port', CONTAINER, '5432/tcp']).toString().trim().split(':').pop();
+    // Over TCP: the image's first-start server listens on the socket only, so this waits for the real one.
+    const deadline = Date.now() + 60_000;
+    while (spawnSync('docker', ['exec', CONTAINER, 'pg_isready', '-h', '127.0.0.1']).status !== 0) {
+      if (Date.now() > deadline)
+        throw new Error('Postgres in the test container did not become ready');
+      await new Promise((r) => setTimeout(r, 500));
+    }
 
-  // The source: a migrated database with one synthetic player, dumped as backup-cluster.sh dumps it.
-  sql('postgres', 'CREATE DATABASE source');
-  const client = new Client({ connectionString: `postgresql://postgres@127.0.0.1:${port}/source` });
-  await client.connect();
-  try {
-    await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
-    await client.query(
-      `INSERT INTO tournaments (id, name, date, venue, referee_pin_hash) VALUES ('t-1', 'Choppa', '2026-12-29', 'Hala', 'x')`,
-    );
-    await client.query(
-      `INSERT INTO players (tournament_id, name, personal_token_hash) VALUES ('t-1', 'Jana Kováčová', 'made-up-hash')`,
-    );
-  } finally {
-    await client.end();
-  }
-  dump = docker(['exec', CONTAINER, 'pg_dump', '--format=custom', '-d', 'source']);
-}, 240_000);
+    // The source: a migrated database with one synthetic player, dumped as backup-cluster.sh dumps it.
+    sql('postgres', 'CREATE DATABASE source');
+    const client = new Client({
+      connectionString: `postgresql://postgres@127.0.0.1:${port}/source`,
+    });
+    await client.connect();
+    try {
+      await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
+      await client.query(
+        `INSERT INTO tournaments (id, name, date, venue, referee_pin_hash) VALUES ('t-1', 'Choppa', '2026-12-29', 'Hala', 'x')`,
+      );
+      await client.query(
+        `INSERT INTO players (tournament_id, name, personal_token_hash) VALUES ('t-1', 'Jana Kováčová', 'made-up-hash')`,
+      );
+    } finally {
+      await client.end();
+    }
+    dump = docker(['exec', CONTAINER, 'pg_dump', '--format=custom', '-d', 'source']);
+  }, 240_000);
 
-afterAll(() => {
-  spawnSync('docker', ['rm', '-f', '-v', CONTAINER]);
-  if (appRoot) rmSync(appRoot, { recursive: true, force: true });
-});
+  afterAll(() => {
+    spawnSync('docker', ['rm', '-f', '-v', CONTAINER]);
+    if (appRoot) rmSync(appRoot, { recursive: true, force: true });
+  });
 
-describe('cluster import (PLT-015, #1376)', () => {
   it('PLT-015 AC8: import.yml restores a dump of a migrated database into the empty cluster database', () => {
     emptyClusterDatabase();
     expect(tableCount()).toBe('0');
