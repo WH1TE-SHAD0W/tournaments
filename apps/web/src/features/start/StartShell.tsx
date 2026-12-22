@@ -3,18 +3,27 @@ import './start.css';
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Moon, Sun } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../dashboard/theme';
+import { organiserSessionOptions, useOrganiserSignOut } from '../admin/organiser-session';
+import { HeaderMenu } from '../tournament-site/HeaderMenu';
 import { BrandLogo } from '@/components/BrandLogo';
 
 /**
- * The frame of the platform's own pages (`/`, `/turnaje`): the public site's top bar (brand and theme
- * toggle, from `TournamentDashboard` of the prototype) without a tournament's event strip or tabs. With
+ * The frame of the platform's own pages (`/`, `/turnaje`, `/navod`, the not-found screen): the public site's top bar
+ * (brand and theme toggle, from `TournamentDashboard` of the prototype) without a tournament's event strip or tabs.
+ * Its header links to the list, the manual and the organiser's sign-in, or the console and a sign-out while an
+ * organiser is signed in (DSH-014). There is no referee or buffet entry: they pick a tournament first (item 4). With
  * `fill`, the shell is exactly the viewport and its content fills what the top bar leaves (`/`, DSH-013).
  */
 export function StartShell({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
   const { t } = useTranslation('dashboard');
+  const { t: tc } = useTranslation('common');
   const { theme, toggle } = useTheme();
+  // Until the check answers, and when it fails, the header reads as signed out (DSH-014 item 3).
+  const organiser = useQuery(organiserSessionOptions()).data === true;
+  const organiserSignOut = useOrganiserSignOut();
   return (
     <main className={fill ? 'app-shell app-shell-fill' : 'app-shell'}>
       <header className="topbar">
@@ -24,6 +33,20 @@ export function StartShell({ children, fill = false }: { children: ReactNode; fi
             <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
           </Link>
           <div className="top-actions">
+            <HeaderMenu>
+              <Link className="sign-in-link" to="/turnaje">{tc('header.tournaments')}</Link>
+              <Link className="sign-in-link" to="/navod">{tc('header.guide')}</Link>
+              {organiser ? (
+                <>
+                  <Link className="sign-in-link" to="/admin">{tc('header.console')}</Link>
+                  <button type="button" className="sign-in-link" onClick={organiserSignOut.signOut} disabled={organiserSignOut.pending}>
+                    {tc('header.signOut')}
+                  </button>
+                </>
+              ) : (
+                <Link className="sign-in-link" to="/admin/sign-in">{tc('header.organisers')}</Link>
+              )}
+            </HeaderMenu>
             <button
               type="button"
               className="icon-button theme-button"
@@ -35,6 +58,7 @@ export function StartShell({ children, fill = false }: { children: ReactNode; fi
           </div>
         </div>
       </header>
+      {organiserSignOut.failed && <p className="header-error" role="alert">{tc('header.signOutFailed')}</p>}
       {children}
     </main>
   );

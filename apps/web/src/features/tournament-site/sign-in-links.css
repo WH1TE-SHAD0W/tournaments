@@ -1,7 +1,13 @@
 /* DSH-012: the header's links (HeaderMenu). Quieter than the main tabs: small, muted, no fill; the theme's colours only. */
 .sign-in-link { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 7px; padding: 0 10px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
 .sign-in-link:hover, .sign-in-link:focus-visible { border-color: var(--border); color: var(--foreground); }
+button.sign-in-link { background: transparent; font-family: inherit; }
+button.sign-in-link:disabled { cursor: default; opacity: .6; }
+.sign-in-link[aria-current='page'] { color: var(--foreground); }
 .sign-in-link svg { width: 14px; height: 14px; }
+
+/* A failed sign-out, right under the header (DSH-015 item 5), as in the console. */
+.header-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger); background: var(--surface); font-size: 14px; }
 
 /* Below 1200 px: one "Menu"; the row of links would not fit beside the tabs and the live badge. */
 .sign-in-links-wide { display: none; }

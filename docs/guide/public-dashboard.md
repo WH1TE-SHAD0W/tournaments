@@ -15,6 +15,13 @@ date, newest first (DSH-009). Tapping a row opens that tournament's public site 
 (`/t/<id>/tables`). With no tournament the page says "Zatiaľ tu nie sú žiadne turnaje." The list is read when
 the page opens; reload it to see a new tournament.
 
+**The header of the start page, the list and the manual.** `/`, `/turnaje` and `/navod` have the links **Turnaje**,
+**Návod** and **Pre organizátorov** (the organisers' sign-in) on the right; on a phone or a tablet they are in one
+**Menu** (DSH-014). While an organiser is signed in on the device, the last one is **Konzola** (the console) and
+**Odhlásiť sa** signs the organiser out without leaving the page. If that fails, the header says "Odhlásenie sa
+nepodarilo. Skúste to znova." and the organiser is still signed in (DSH-015). Referees and the buffet sign in from
+their tournament's header, not here. The not-found screen has the same header.
+
 **Each tournament's own address.** Everything of one tournament lives under `/t/<id>/`: the tabs, the TV
 (`/t/<id>/tv`), registration, the personal link and the referee screens (DSH-001). An address whose
 tournament does not exist, or was deleted, shows "Turnaj sa nenašiel" and nothing else, with a link to

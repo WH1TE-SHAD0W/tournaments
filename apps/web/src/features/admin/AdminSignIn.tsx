@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthShell } from './AuthShell';
 import { busyText, rateLimitText } from './rate-limit-text';
 import { queryClient } from '@/queryClient';
+import { setOrganiserSession } from './organiser-session';
 import { safeAdminPath, SESSION_KEY } from './session';
 import { hasSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
 
@@ -81,6 +82,7 @@ export function AdminSignIn({
     const done = await signOut();
     setPending(false);
     if (done) {
+      setOrganiserSession(queryClient, false);
       setSession('signed-out');
       setError(null);
     } else {

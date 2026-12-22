@@ -64,7 +64,8 @@ describe('DSH-010: an unknown tournament shows a not-found screen', () => {
     expect(await screen.findByRole('heading', { name: 'Turnaj sa nenašiel' })).toBeTruthy();
     // It reveals nothing else: no tabs, no tournament header, and no call to the tournament's own endpoints.
     expect(screen.queryByRole('navigation', { name: 'Pohľady prehľadu' })).toBeNull();
-    expect(requests).toEqual(['/api/public/tournaments/t-deleted']);
+    // (the header's organiser session check, DSH-014 item 3, is not about the tournament).
+    expect(requests).toEqual(['/api/public/tournaments/t-deleted', '/api/auth/get-session']);
   });
 
   it('DSH-010 AC1: the referee and registration pages of an unknown tournament show it too', async () => {
@@ -104,7 +105,8 @@ describe('ADM-013 item 4: the old routes without a tournament show the not-found
       expect(await screen.findByRole('heading', { name: 'Turnaj sa nenašiel' })).toBeTruthy();
       expect(router.state.location.href).toBe(path);
       // The old address calls no endpoint: nothing about any tournament is fetched for it.
-      expect(requests).toEqual([]);
+      // Only the header's organiser session check (DSH-014 item 3).
+      expect(requests).toEqual(['/api/auth/get-session']);
     },
   );
 
@@ -243,12 +245,12 @@ describe('DSH-012: the tournament header links to the list, the manual and the s
     },
   );
 
-  it.each(['/', '/turnaje'])('DSH-012 AC5: %s belongs to no tournament and shows no sign-in links', async (path) => {
+  it.each(['/', '/turnaje'])('DSH-012 AC5: %s belongs to no tournament and shows no tournament sign-in links (its own header is DSH-014)', async (path) => {
     renderAt(path);
     await waitFor(() => expect(document.querySelector('main')).not.toBeNull());
     expect(screen.queryByRole('link', { name: 'Bufet' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Rozhodca' })).toBeNull();
-    expect(document.querySelector('.sign-in-menu')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 });
 

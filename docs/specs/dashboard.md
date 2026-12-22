@@ -407,8 +407,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 5 names the header's session check (DSH-014, #1397); the sections are unchanged, so the status stays.
 
 ### DSH-014 The platform pages have a header with the tournament list, the manual and the organiser's way in
-- **Status:** accepted
-- **Delivered by:** waits for #1399
+- **Status:** implemented
+- **Delivered by:** #1399 (all items: `apps/web/src/features/start/StartShell.tsx`, `apps/web/src/features/admin/organiser-session.ts`, tests `apps/web/src/features/start/__tests__/platform-header.test.tsx`, `e2e/platform-header.spec.ts`)
 - **Acceptance:**
   1. The header of `/`, `/turnaje`, `/navod` and, by Default, the not-found screen (DSH-010) shows the logo (opens `/`), "Turnaje" (`/turnaje`), "Návod" (`/navod`),
      one organiser link and the theme toggle. Default: the links stand in that order, in the style of the tournament
@@ -427,10 +427,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   6. Slovak labels come only from `apps/web/src/locales/sk/`.
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396); it replaces DSH-012 item 5's "the start page
   and `/turnaje` show none". The Defaults of items 1 and 3 settled by default, 2026-12-22.
+  2026-12-22: implemented by #1399.
 
 ### DSH-015 Each signed-in role can log out from the header
 - **Status:** accepted
-- **Delivered by:** waits for #1399 (the platform header's organiser sign-out) and #1400 (the tournament headers)
+- **Delivered by:** #1399 for the platform header's organiser sign-out (items 3 to 5); the tournament headers wait for #1400
 - **Acceptance:**
   1. The tournament header (DSH-012) offers one sign-out entry per session this browser holds on this tournament:
      referee, buffet and organiser. Without a session it offers none. A browser holds at most one PIN session

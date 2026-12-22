@@ -14,7 +14,7 @@ test('DSH-008 AC1, AC2, AC3: / is the start page with links to /turnaje and the 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Turnaje v stolnom tenise na jednom mieste' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: 'Pre organizátorov' })).toHaveAttribute('href', '/admin/sign-in');
+  await expect(page.locator('.showcase').getByRole('link', { name: 'Pre organizátorov' })).toHaveAttribute('href', '/admin/sign-in');
   await page.getByRole('link', { name: 'Zoznam turnajov' }).click();
   await expect(page).toHaveURL(/\/turnaje$/);
   expect(errors).toEqual([]);

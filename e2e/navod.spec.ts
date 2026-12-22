@@ -2,13 +2,13 @@ import { expect, test } from '@playwright/test';
 
 /**
  * DSH-011: `/navod`, the "How to use it" page for the whole site (WebKit, phone and TV size). Only `/api/config`
- * is stubbed, as on the start page; the page itself must call no endpoint.
+ * is stubbed, as on the start page; the page itself must call no endpoint (the header checks the organiser session).
  */
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/config', (route) => route.fulfill({ json: { turnstileSiteKey: null, sentryDsn: null } }));
 });
 
-test('DSH-011 AC1: /navod needs no login and calls no endpoint beyond the app config', async ({ page }) => {
+test('DSH-011 AC1: /navod needs no login and calls no endpoint beyond the app config and the header\'s session check', async ({ page }) => {
   const calls: string[] = [];
   const errors: string[] = [];
   page.on('request', (req) => {
@@ -21,7 +21,8 @@ test('DSH-011 AC1: /navod needs no login and calls no endpoint beyond the app co
   await expect(page).toHaveURL(/\/navod$/);
   // No PIN or registration key on the page: neither word appears with a value, and nothing was fetched.
   await expect(page.locator('input')).toHaveCount(0);
-  expect(calls).toEqual([]);
+  // DSH-014 item 3: the header asks once whether an organiser is signed in.
+  expect(calls).toEqual(['/api/auth/get-session']);
   expect(errors).toEqual([]);
 });
 
