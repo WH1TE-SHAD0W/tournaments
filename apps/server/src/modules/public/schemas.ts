@@ -189,6 +189,8 @@ export const publicPlayerPageSchema = z.strictObject({
     tableLabel: z.string().nullable(),
     opponent: publicPlayerRefSchema.nullable(),
   }).nullable(),
+  /** SPN-009 (PRV-001 item 6): when the token's holder last received food (BUF-003), or null; on no other public answer. */
+  latestServingAt: z.string().nullable(),
 });
 
 export type PublicPlayerPage = z.infer<typeof publicPlayerPageSchema>;

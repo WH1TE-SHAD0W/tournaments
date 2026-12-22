@@ -185,6 +185,17 @@ export async function getBuffetPlayer(db: Db, tournamentId: string, playerId: st
   return row ? rowOf(row) : null;
 }
 
+/** SPN-009 items 1 and 3: when the player's latest serving was received, or null; for the player's own page only. */
+export async function getLatestServingAt(db: Db, tournamentId: string, playerId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ receivedAt: refreshments.receivedAt })
+    .from(refreshments)
+    .where(and(eq(refreshments.tournamentId, tournamentId), eq(refreshments.playerId, playerId)))
+    .orderBy(desc(refreshments.receivedAt))
+    .limit(1);
+  return row?.receivedAt.toISOString() ?? null;
+}
+
 /** Who did it, for the audit entry (BUF-002 item 4): the typed name and the device id, never the PIN. */
 export function buffetActor(name: string, deviceId: string | null): string {
   return `buffet: ${name}${deviceId ? ` (${deviceId})` : ''}`;

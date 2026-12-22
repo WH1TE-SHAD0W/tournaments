@@ -12,6 +12,7 @@ import { players } from '../../registration/schema.js';
 import { hashPersonalToken } from '../../registration/service.js';
 import { tables } from '../../tables/schema.js';
 import { sponsors } from '../../sponsors/schema.js';
+import { refreshments } from '../../buffet/schema.js';
 import { games, issueFlags, matches } from '../../scoring/schema.js';
 import { signIn, symmetricGroup } from '../../playoffs/helpers.test-util.js';
 import { publicPlayerPageSchema } from '../schemas.js';
@@ -54,6 +55,8 @@ const PIN_HASH = 'test-pin-hash-not-real-431';
 const DEVICE = 'test-device-not-real-431';
 const SPONSOR_ID = '00000000-0000-4000-8000-000000001390';
 const LOGO_KEY = sponsorLogoKey('current', SPONSOR_ID, 'c'.repeat(64));
+/** SPN-009 AC2: when player `m4` got food; only the page of their own token may show it. */
+const SERVED_AT = '2026-12-29T11:22:33.444Z';
 const FLAG_REFEREE = 'Rozhodca-flag-not-public-431';
 const ADMIN_EMAIL = 'admin-431@example.test';
 
@@ -179,6 +182,7 @@ async function seed(ctx: Ctx, cookie: string) {
     { id: 'kx-live-g2', matchId: 'kx-live', index: 2, pointsA: 4, pointsB: 7, startedAt: t },
   ]);
   await db.insert(sponsors).values({ id: SPONSOR_ID, tournamentId: 'current', name: 'Pekáreň Kováč', category: 'catering', cateringItem: 'Hot dog', logoKey: LOGO_KEY, logoContentType: 'image/png', sortOrder: 0, createdAt: t });
+  await db.insert(refreshments).values({ tournamentId: 'current', playerId: ctx.seeded.m4!.id, receivedAt: new Date(SERVED_AT) });
   await db.insert(issueFlags).values({ kind: 'dispute', refereeName: FLAG_REFEREE, tableId: 'tbl-2', matchId: 'kx-live' });
 }
 
@@ -236,13 +240,15 @@ const isGuarded = (path: string) => GUARDED_PREFIXES.some((prefix) => path.start
 const isConcrete = (path: string) => !path.includes('*');
 
 /** The checks every public answer must pass (PRV-001 AC2). */
-function expectNoPrivateData({ privateValues }: Ctx, route: string, url: string, text: string) {
+function expectNoPrivateData({ privateValues, seeded }: Ctx, route: string, url: string, text: string) {
   // SPN-005: a logo is an image, not JSON; the text checks below still apply to it.
   const body: unknown = IMAGE_ROUTES.has(route) ? null : JSON.parse(text);
   const exact = EXACT_SHAPES[route];
   if (exact) exact(body);
   else expect(findForbiddenKeys(body), `${url}: private key in the answer`).toEqual([]);
   for (const value of privateValues) expect(text.includes(value), `${url}: seeded private value in the answer`).toBe(false);
+  // SPN-009 AC2: a serving time only on the served player's own page.
+  if (!url.includes(seeded.m4!.token) && url !== '/api/player (m4)') expect(text, `${url}: a serving time`).not.toContain('11:22:33');
   // Statuses other than withdrawn are never shown; no public enum uses these words (DSH and LIV schemas).
   for (const status of ['"active"', '"pending"', '"waitlist"']) expect(text, `${url}: player status`).not.toContain(status);
   // No hash of any kind (sha256 hex).
@@ -374,6 +380,7 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
       const body = JSON.parse(text) as { player: { id: string; name: string; withdrawn: boolean } };
       expectPublicResponse(body, publicPlayerPageSchema);
       expectNoPrivateData(ctx, '/api/player', `/api/player (${key})`, text);
+      expect((body as unknown as { latestServingAt: string | null }).latestServingAt).toBe(key === 'm4' ? SERVED_AT : null);
       expect(body.player).toEqual({ id: p.id, name: p.publicName, withdrawn: key === 'kw' });
     }
     // Neither a pool player's link nor a made-up token returns another player's page.

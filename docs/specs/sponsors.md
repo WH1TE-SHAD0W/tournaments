@@ -165,7 +165,10 @@ organiser-defined categories.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1391 (items 1 to 3: `latestServingAt` on `GET /api/player?token=` and
+  `/api/public/t/<id>/player?token=`, `getLatestServingAt` in `apps/server/src/modules/buffet/service.ts`; tests
+  `player-page-serving.test.ts` and `public-routes-walk.test.ts` in `apps/server/src/modules/public/__tests__/`);
+  item 4, the page's pace, comes with the thank-you (SPN-010, #1395)
 - **Acceptance:**
   1. The personal-link answer (REG-003 item 3) carries the time of the player's latest serving (the newest `received_at`,
      BUF-003), or null when there is none.
@@ -176,7 +179,8 @@ organiser-defined categories.
      tournament has a catering sponsor, the page asks again at least every 5 s; a faster pace (LIV-006) stays, and
      otherwise the page keeps its usual pace. No new route is added for it.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Item 4 (the interval, and asking faster only while the
-  card is in view) settled by default, 2026-12-22.
+  card is in view) settled by default, 2026-12-22. 2026-12-22: items 1 to 3 delivered by
+  #1391.
 
 ### SPN-010 A thank-you replaces the QR card after a serving
 - **Status:** accepted
