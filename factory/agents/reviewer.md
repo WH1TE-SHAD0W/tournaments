@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: "Read-only security, privacy, architecture and compliance auditor for the tournament app. Use when asked to review a git diff or PR, check PR readiness against a GitHub issue's requirements, audit security/privacy (personal data, public fields, auth, validation), or verify repository guardrails. Never edits."
-model: inherit
+model: opus
 tools: [read, shell, web]
 shell: readonly
 color: red

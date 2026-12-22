@@ -1,7 +1,7 @@
-import { NICKNAME_BLOCKLIST } from './nicknameBlocklist.js';
+import { EXCLUDED_FOLDED, WORDS_CS, WORDS_EN, WORDS_SK } from './nicknameWordList.js';
 
 /**
- * Nickname checks (REG-008 items 2, 3, 10, 12 and 13), shared by the registration form and the server. Pure: whether
+ * Nickname checks (REG-008 items 2, 3, 10, 13 and 15), shared by the registration form and the server. Pure: whether
  * another player already uses the name is the server's check, made with `nicknameKey`.
  */
 export const NICKNAME_MIN_LENGTH = 2;
@@ -31,15 +31,67 @@ export function nicknameKey(name: string): string {
   return fold(normaliseNickname(name));
 }
 
-/** Item 12: one of its words, or the whole nickname with spaces removed, is a listed word. */
+const DIGITS: Readonly<Record<string, string>> = { '0': 'o', '3': 'e', '4': 'a', '5': 's', '7': 't' };
+
+/**
+ * Item 15's folding: lower case, no diacritics, the digit swaps, and every other character that is not a letter
+ * `a`-`z` separating words. `1` is read once as `i` and once as `l`, so a text has one or two foldings. Each folding
+ * is its words joined by single spaces ('' when it holds no letter).
+ */
+export function foldNicknameWords(text: string): string[] {
+  const base = text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[03457]/g, (digit) => DIGITS[digit] ?? digit);
+  const variants = base.includes('1') ? [base.replaceAll('1', 'i'), base.replaceAll('1', 'l')] : [base];
+  return [...new Set(variants.map((variant) => variant.replace(/[^a-z]+/g, ' ').trim()))];
+}
+
+interface WordList {
+  /** Folded entries of 3 letters or more: refused as consecutive whole words of the nickname. */
+  readonly phrases: ReadonlySet<string>;
+  /** Every folded entry with separators removed: refused when it is the whole nickname with separators removed. */
+  readonly whole: ReadonlySet<string>;
+}
+
+/** Item 15: the union of the three vendored lists, folded once at load, without the excluded entries. */
+function loadWordList(): WordList {
+  const excluded = new Set(EXCLUDED_FOLDED);
+  const phrases = new Set<string>();
+  const whole = new Set<string>();
+  for (const entry of [...WORDS_CS, ...WORDS_EN, ...WORDS_SK]) {
+    for (const folded of foldNicknameWords(entry)) {
+      if (folded === '' || excluded.has(folded)) continue;
+      const joined = folded.replaceAll(' ', '');
+      whole.add(joined);
+      if (joined.length >= 3) phrases.add(folded);
+    }
+  }
+  return { phrases, whole };
+}
+
+const WORD_LIST = loadWordList();
+
+/** Item 15: some folding of the nickname holds a folded entry as consecutive whole words, or is one without separators. */
 function isOffensive(nickname: string): boolean {
-  const key = nicknameKey(nickname);
-  return [...key.split(/[^\p{L}\p{N}]+/u), key.replaceAll(' ', '')].some((word) => NICKNAME_BLOCKLIST.has(word));
+  const { phrases, whole } = WORD_LIST;
+  return foldNicknameWords(nickname).some((folded) => {
+    if (folded === '') return false;
+    const words = folded.split(' ');
+    if (whole.has(words.join(''))) return true;
+    for (let start = 0; start < words.length; start += 1) {
+      for (let end = start + 1; end <= words.length; end += 1) {
+        if (phrases.has(words.slice(start, end).join(' '))) return true;
+      }
+    }
+    return false;
+  });
 }
 
 export type NicknameProblem = 'too_short' | 'too_long' | 'offensive';
 
-/** Why a nickname is refused (items 2 and 12), or null when it is allowed. Length counts characters, as Postgres does. */
+/** Why a nickname is refused (items 2 and 15), or null when it is allowed. Length counts characters, as Postgres does. */
 export function nicknameProblem(raw: string): NicknameProblem | null {
   const nickname = normaliseNickname(raw);
   const length = [...nickname].length;

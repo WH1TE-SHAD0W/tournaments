@@ -1,0 +1,38 @@
+# REG-008 item 15: folded entries of cs, en and sk that are not used, one per line. The only
+# reason to list one: once folded it equals an ordinary, inoffensive Slovak word or a Slovak
+# first name or surname. Lines starting with # and empty lines are ignored.
+bestialne
+blbost
+bodnutie
+brutalita
+buchty
+horny
+hore
+hradza
+koberec
+kohut
+kohuty
+kozy
+krvavy
+lopty
+macicka
+myval
+nadavanie
+nahnevany
+odvaha
+pazba
+peklo
+pichnutie
+poprsie
+priruba
+pysky
+sadze
+skrutkovanie
+spomalit
+striekanie
+strbina
+sykorka
+vyhrkol
+vystrek
+zarast
+zatuzil

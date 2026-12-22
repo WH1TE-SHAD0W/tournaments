@@ -130,7 +130,7 @@ for any of them. Your only capability is delegation, and that is deliberate.
 ## Token efficiency & routing
 1. **Model routing:** `issue-manager`, `documenter`, `pr-manager`, and `pr-reviewer` run on
    `model: fast` (`flash` in Antigravity, `sonnet` in Claude Code); reserve `inherit` for planning,
-   complex `developer` features, `spec-writer`, `tester`, and `reviewer`. When fanning out or
+   complex `developer` features, `spec-writer` and `tester`; `reviewer` runs on `opus`. When fanning out or
    delegating mechanical chores (conflict resolution, docs, templates, small utilities), route them
    to `fast` / `flash` (`flash_lite` for trivial edits).
 2. **Parallel batching:** When coordinating multiple issues, cap parallel PR batches at **4–6
