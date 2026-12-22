@@ -168,11 +168,11 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1391 (items 1 to 3: `latestServingAt` on `GET /api/player?token=` and
   `/api/public/t/<id>/player?token=`, `getLatestServingAt` in `apps/server/src/modules/buffet/service.ts`; tests
   `player-page-serving.test.ts` and `public-routes-walk.test.ts` in `apps/server/src/modules/public/__tests__/`);
-  item 4, the page's pace, comes with the thank-you (SPN-010, #1395)
+  #1395 (item 4: `PlayerPage.tsx` in `apps/web/src/features/player/`; test `__tests__/PlayerThanks.test.tsx`)
 - **Acceptance:**
   1. The personal-link answer (REG-003 item 3) carries the time of the player's latest serving (the newest `received_at`,
      BUF-003), or null when there is none.
@@ -184,11 +184,12 @@ organiser-defined categories.
      otherwise the page keeps its usual pace. No new route is added for it.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Item 4 (the interval, and asking faster only while the
   card is in view) settled by default, 2026-12-22. 2026-12-22: items 1 to 3 delivered by
-  #1391.
+  #1391. 2026-12-22: item 4 delivered by #1395.
 
 ### SPN-010 A thank-you replaces the QR card after a serving
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1395 (`PlayerBuffetCard.tsx` and `useServingThanks.ts` in `apps/web/src/features/player/`; tests
+  `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`)
 - **Acceptance:**
   1. When the buffet confirms a serving (BUF-005) while the player's personal-link page is open, the card "Tvoj QR kód"
      (BUF-008) is replaced within a few seconds by a thank-you.
@@ -206,4 +207,4 @@ organiser-defined categories.
   7. Default: the heading is "Ďakujeme, že si prišiel!" and the sentence is "<item> dodal <name>"; the
      sponsor's logo is shown when it has one.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the copy is
-  the wording of #1386 and #1395.
+  the wording of #1386 and #1395. 2026-12-22: delivered by #1395.
