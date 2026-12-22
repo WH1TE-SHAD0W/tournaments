@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { nicknameProblem } from '@tournaments/rules';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
@@ -15,10 +16,13 @@ export type PlayerFormMode = { kind: 'add' } | { kind: 'edit'; player: AdminPlay
 /** What a save did, for the list's notice. */
 export type SaveResult = { kind: 'added'; isDuplicate: boolean; status: PlayerStatus } | { kind: 'edited' };
 
-type FieldName = 'name' | 'age' | 'sex' | 'phone' | 'email' | 'parentConsent';
+type FieldName = 'name' | 'showName' | 'nickname' | 'age' | 'sex' | 'phone' | 'email' | 'parentConsent';
 
 interface Values {
   name: string;
+  /** REG-008 item 1: ticked means the real name is public and there is no nickname (item 14). */
+  showName: boolean;
+  nickname: string;
   age: string;
   sex: '' | PlayerSex;
   phone: string;
@@ -33,13 +37,15 @@ const AGE_MAX = 100;
 const PARENT_AGE = 16;
 const PHONE_PATTERN = /^[0-9 +()-]+$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const FIELD_ORDER: readonly FieldName[] = ['name', 'age', 'sex', 'phone', 'email', 'parentConsent'];
+const FIELD_ORDER: readonly FieldName[] = ['name', 'nickname', 'age', 'sex', 'phone', 'email', 'parentConsent'];
 
 function initialValues(mode: PlayerFormMode): Values {
-  if (mode.kind === 'add') return { name: '', age: '', sex: '', phone: '', email: '', parentConsent: false };
+  if (mode.kind === 'add') return { name: '', showName: true, nickname: '', age: '', sex: '', phone: '', email: '', parentConsent: false };
   const { player } = mode;
   return {
     name: player.name,
+    showName: player.showName !== false,
+    nickname: player.nickname ?? '',
     age: player.age === null ? '' : String(player.age),
     sex: player.sex ?? '',
     phone: player.phone ?? '',
@@ -57,7 +63,7 @@ function parseAge(text: string): number | null {
 
 /**
  * The add and edit form (REG-007 AC1), an inline panel of the players list composed from the prototype's panel,
- * field and button parts. It offers the fields of this issue: name, age, sex, phone and email, and the parent or
+ * field and button parts. It offers the fields of this issue: name, the public name or nickname (REG-008), age, sex, phone and email, and the parent or
  * guardian confirmation on add. Status and division belong to their own issues. A save sends one request with an
  * id from the RPC client; a retry after a lost answer repeats the same body, so the server saves it once.
  */
@@ -92,6 +98,8 @@ export function PlayerForm({
   const isEdit = mode.kind === 'edit';
   const age = parseAge(values.age);
   const isMinor = age !== null && age < PARENT_AGE;
+  // A nickname typed before the box was ticked again is not part of the choice (REG-008 item 14).
+  const choiceChanged = values.showName !== initial.showName || (!values.showName && values.nickname.trim() !== initial.nickname);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
 
   // REG-007 AC1: the form opens with the focus in it.
@@ -142,6 +150,9 @@ export function PlayerForm({
 
   const fieldMessages: Record<FieldName, string> = {
     name: t('form.errors.name'),
+    showName: t('form.checkFields'),
+    // The length is checked before the send, so the server's refusal is about a word it does not allow (REG-008 item 2).
+    nickname: t('form.errors.nicknameNotAllowed'),
     age: t('form.errors.age'),
     sex: t('form.errors.sex'),
     phone: t('form.errors.phone'),
@@ -159,6 +170,11 @@ export function PlayerForm({
         setFocusField({ field });
         return t('form.checkFields');
       }
+      if (error.code === 'NICKNAME_TAKEN') {
+        setErrors((current) => ({ ...current, nickname: t('form.errors.nicknameTaken') }));
+        setFocusField({ field: 'nickname' });
+        return t('form.checkFields');
+      }
       return translateErrorCode(error.code);
     }
     return t('form.errors.general');
@@ -169,6 +185,11 @@ export function PlayerForm({
     const found: Partial<Record<FieldName, string>> = {};
     const name = values.name.trim();
     if (name === '' || name.length > NAME_MAX) found.name = fieldMessages.name;
+    // REG-008 items 2 and 12: the server's own checks; only whether the nickname is free is left to it.
+    if (!values.showName && (!isEdit || choiceChanged)) {
+      const problem = nicknameProblem(values.nickname);
+      if (problem) found.nickname = t(problem === 'offensive' ? 'form.errors.nicknameNotAllowed' : 'form.errors.nickname');
+    }
     if (isEdit) {
       // The routes cannot clear an age or a sex: a value that was given stays.
       if (initial.age !== '' && values.age.trim() === '') found.age = t('form.errors.cannotClearAge');
@@ -198,6 +219,7 @@ export function PlayerForm({
         kind: 'add',
         body: {
           name: values.name.trim(),
+          ...(values.showName ? {} : { showName: false, nickname: values.nickname.trim() }),
           age: age as number,
           sex: values.sex as PlayerSex,
           phone,
@@ -212,6 +234,10 @@ export function PlayerForm({
     const changed = (field: FieldName, differs: boolean) => differs || tried.has(field);
     const body: PlayerEditInput = {};
     if (changed('name', values.name.trim() !== initial.name.trim())) body.name = values.name.trim();
+    if (changed('showName', choiceChanged)) {
+      body.showName = values.showName;
+      if (!values.showName) body.nickname = values.nickname.trim();
+    }
     if (changed('age', values.age.trim() !== initial.age.trim()) && age !== null) body.age = age;
     if (changed('sex', values.sex !== initial.sex) && values.sex !== '') body.sex = values.sex;
     if (changed('phone', values.phone.trim() !== initial.phone.trim())) body.phone = phone;
@@ -320,6 +346,41 @@ export function PlayerForm({
             />
             {errors.name && <small id="player-form-name-error" role="alert">{errors.name}</small>}
           </label>
+          <label className="admin-field admin-field-wide admin-consent">
+            <input
+              id="player-form-showName"
+              type="checkbox"
+              checked={values.showName}
+              onChange={(event) => {
+                change({ showName: event.target.checked });
+                setErrors((current) => ({ ...current, nickname: undefined }));
+              }}
+            />
+            <span>{t('form.showName.label')}</span>
+          </label>
+          {!values.showName && (
+            <label className="admin-field">
+              <span>
+                {t('form.nickname.label')} <em>{t('form.required')}</em>
+              </span>
+              <input
+                id="player-form-nickname"
+                type="text"
+                autoComplete="off"
+                maxLength={200}
+                placeholder={t('form.nickname.placeholder')}
+                value={values.nickname}
+                aria-invalid={errors.nickname ? true : undefined}
+                aria-describedby={describedBy('nickname') ?? 'player-form-nickname-hint'}
+                onChange={(event) => change({ nickname: event.target.value })}
+              />
+              {errors.nickname ? (
+                <small id="player-form-nickname-error" role="alert">{errors.nickname}</small>
+              ) : (
+                <span id="player-form-nickname-hint" className="admin-field-hint">{t('form.nickname.hint')}</span>
+              )}
+            </label>
+          )}
           <label className="admin-field">
             <span>
               {t('form.age.label')} <em>{t('form.required')}</em>

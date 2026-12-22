@@ -3,6 +3,7 @@ import { Pencil, Trash2, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AdminPlayer } from './players-api';
 import { ClubToggle } from './ClubToggle';
+import { PlayerName } from "@/components/PlayerName";
 
 /**
  * What the division lookup knows: still loading, failed, or the names by id. An id missing from a loaded lookup
@@ -104,7 +105,7 @@ function PlayerRow({
           <span className={`admin-avatar admin-avatar-${player.status}`} aria-hidden="true">
             {initialsOf(player.name)}
           </span>
-          <strong>{player.name}</strong>
+          <strong><PlayerName player={player} /></strong>
           {/* ADM-019 item 1: the admin-only badge next to a marked player's name (ADM-018); never on a public page. */}
           {player.clubPlayer === true && <span className="admin-club-badge">{t('club.badge')}</span>}
         </span>

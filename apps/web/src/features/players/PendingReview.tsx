@@ -7,6 +7,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { acceptPlayer, type AdminPlayer } from './players-api';
+import { PlayerName } from '@/components/PlayerName';
 
 /** The refusal of one accept, kept by player id until that player is accepted or refused again (REG-005 AC2). */
 type RefusalKind = 'full' | 'gone' | 'withdrawn' | 'unknown' | 'failed';
@@ -120,7 +121,7 @@ function WaitingRow({
     <li ref={row} className="admin-review-item" data-player-id={player.id}>
       <div className="admin-review-person">
         <span className="admin-player-cell">
-          <strong>{player.name}</strong>
+          <strong><PlayerName player={player} /></strong>
         </span>
         <span className="admin-review-meta">
           <span className="admin-status-pill">{t(`status.${player.status}`)}</span>

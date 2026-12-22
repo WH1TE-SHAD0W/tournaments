@@ -20,6 +20,8 @@ export interface ImportPreviewRow {
    * from an older answer, which reads as not marked; an unknown value makes the row invalid (`CLUB_INVALID`).
    */
   clubPlayer?: boolean;
+  /** REG-007 item 6: the optional fifth cell, the nickname, or null; absent from an older answer. */
+  nickname?: string | null;
 }
 
 /** What a save came to: counts, and the rows not imported with their reason codes (no names). */

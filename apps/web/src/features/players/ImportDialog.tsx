@@ -224,6 +224,8 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
       case 'AGE_INVALID': return t('import.reason.AGE_INVALID');
       case 'SEX_INVALID': return t('import.reason.SEX_INVALID');
       case 'CLUB_INVALID': return t('import.reason.CLUB_INVALID');
+      case 'NICKNAME_INVALID': return t('import.reason.NICKNAME_INVALID');
+      case 'NICKNAME_TAKEN': return t('import.reason.NICKNAME_TAKEN');
       case 'PARENT_CONFIRMATION_REQUIRED': return t('import.reason.PARENT_CONFIRMATION_REQUIRED');
       case 'REGISTRATION_FULL': return t('import.reason.REGISTRATION_FULL');
       default: return t('import.reason.INVALID_ROW');
@@ -330,6 +332,7 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
                     <tr>
                       <th scope="col">{t('import.columns.row')}</th>
                       <th scope="col">{t('import.columns.name')}</th>
+                      <th scope="col">{t('import.columns.nickname')}</th>
                       <th scope="col">{t('import.columns.age')}</th>
                       <th scope="col">{t('import.columns.sex')}</th>
                       <th scope="col">{t('import.columns.status')}</th>
@@ -344,6 +347,8 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
                           {/* ADM-019 item 2: the fourth cell said "áno", so this player is imported with the mark. */}
                           {row.clubPlayer === true && <span className="admin-club-badge">{t('club.badge')}</span>}
                         </td>
+                        {/* REG-007 item 6: the fifth cell; the player is then public under it. */}
+                        <td className="admin-import-name">{row.nickname || t('import.empty')}</td>
                         <td>{row.age ?? row.ageText ?? t('import.empty')}</td>
                         <td>{sexText(row)}</td>
                         <td>

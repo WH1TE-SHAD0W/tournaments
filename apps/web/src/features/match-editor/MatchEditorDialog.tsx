@@ -16,6 +16,8 @@ import {
 } from './match-editor-api';
 import '../admin/admin-dialog.css';
 import './match-editor.css';
+import { PlayerName } from '@/components/PlayerName';
+import { playerNameText } from '@/lib/player-name';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 /** A point count the form takes; the server checks the set rules (RUL-001) and its own limit. */
@@ -211,7 +213,7 @@ function EditorForm({
   return (
     <form className="admin-dialog-text match-editor-form" onSubmit={(event) => void submit(event)} noValidate>
       <p>
-        <strong>{nameA}</strong> {t('matchEditor.versus')} <strong>{nameB}</strong>
+        <strong>{match.playerA ? <PlayerName player={match.playerA} /> : nameA}</strong> {t('matchEditor.versus')} <strong>{match.playerB ? <PlayerName player={match.playerB} /> : nameB}</strong>
       </p>
       <label className="admin-field">
         <span>{t('matchEditor.status')}</span>
@@ -226,8 +228,8 @@ function EditorForm({
           <span>{t('matchEditor.winner')}</span>
           <select value={winner} disabled={busy} onChange={(event) => { setWinner(event.target.value as 'A' | 'B' | ''); changed(); }}>
             <option value="">{t('matchEditor.chooseWinner')}</option>
-            <option value="A">{nameA}</option>
-            <option value="B">{nameB}</option>
+            <option value="A">{match.playerA ? playerNameText(match.playerA) : nameA}</option>
+            <option value="B">{match.playerB ? playerNameText(match.playerB) : nameB}</option>
           </select>
         </label>
       )}
@@ -305,7 +307,7 @@ function KnockOnNotice({ knock }: { knock: KnockOnPreview }) {
     list.flatMap((m) =>
       m.changes.map((c) => (
         <li key={`${key}-${m.matchId}-${c.slot}`}>
-          {t(`matchEditor.${key}`, { round: m.round, before: c.before?.name ?? '—', after: c.after?.name ?? '—' })}
+          {t(`matchEditor.${key}`, { round: m.round, before: c.before ? playerNameText(c.before) : '—', after: c.after ? playerNameText(c.after) : '—' })}
         </li>
       )),
     );
@@ -317,10 +319,10 @@ function KnockOnNotice({ knock }: { knock: KnockOnPreview }) {
         <span><strong>{t('matchEditor.knockOnTitle')}</strong> {t('matchEditor.knockOnHint')}</span>
       </p>
       <ul>
-        {added.map((p) => <li key={`in-${p.playerId}`}>{t('matchEditor.advances', { name: p.name })}</li>)}
-        {removed.map((p) => <li key={`out-${p.playerId}`}>{t('matchEditor.drops', { name: p.name })}</li>)}
+        {added.map((p) => <li key={`in-${p.playerId}`}>{t('matchEditor.advances', { name: playerNameText(p) })}</li>)}
+        {removed.map((p) => <li key={`out-${p.playerId}`}>{t('matchEditor.drops', { name: playerNameText(p) })}</li>)}
         {knock.standings.map((g) => (
-          <li key={`g-${g.groupId}`}>{t('matchEditor.groupOrder', { group: g.groupName, order: g.after.map((p, i) => `${i + 1}. ${p.name}`).join(', ') })}</li>
+          <li key={`g-${g.groupId}`}>{t('matchEditor.groupOrder', { group: g.groupName, order: g.after.map((p, i) => `${i + 1}. ${playerNameText(p)}`).join(', ') })}</li>
         ))}
         {seedsChanged && <li>{t('matchEditor.seeds')}</li>}
         {slotLines(knock.bracket.notStarted, 'slotChange')}

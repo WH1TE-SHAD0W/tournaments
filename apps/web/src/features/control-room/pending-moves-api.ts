@@ -1,6 +1,8 @@
 import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
 import { adminKey } from '../admin/admin-api';
+import type { NamedPlayer } from '@/lib/player-name';
+import type { MatchNames } from './match-names';
 
 /** A refill waiting for the admin (TAB-003 item 4): the match the deal would put at `queuePosition` of `tableId`. */
 export interface PendingRefill {
@@ -75,25 +77,30 @@ const NAMES_PAGE_SIZE = 100;
 const NAMES_MAX_PAGES = 5;
 
 /**
- * The real names of the given matches, from the upcoming page of the console's matches list (REG-008 item 6).
+ * The real names and nicknames of the given matches, from the upcoming page of the console's matches list (REG-008 item 6).
  * The pending list carries ids only, and a refilled match is on no table yet, so the board does not know it. A match
  * not found keeps no name; the list then shows it without names.
  */
-export async function fetchMatchNames(ids: readonly string[]): Promise<Record<string, { a: string | null; b: string | null }>> {
+export async function fetchMatchNames(ids: readonly string[]): Promise<Record<string, MatchNames>> {
   const wanted = new Set(ids);
-  const names: Record<string, { a: string | null; b: string | null }> = {};
+  const names: Record<string, MatchNames> = {};
   for (let page = 0; page < NAMES_MAX_PAGES && wanted.size > 0; page += 1) {
     const query = { filter: 'upcoming', limit: String(NAMES_PAGE_SIZE), offset: String(page * NAMES_PAGE_SIZE) };
     const res = await api.api.admin.play.matches.$get({ query: query as never });
     if (!res.ok) break;
     const body = (await res.json().catch(() => null)) as {
-      matches?: { id: string; playerA: { name: string } | null; playerB: { name: string } | null }[];
+      matches?: { id: string; playerA: NamedPlayer | null; playerB: NamedPlayer | null }[];
       total?: number;
     } | null;
     if (!body || !Array.isArray(body.matches)) break;
     for (const match of body.matches) {
       if (!wanted.has(match.id)) continue;
-      names[match.id] = { a: match.playerA?.name ?? null, b: match.playerB?.name ?? null };
+      names[match.id] = {
+        playerA: match.playerA?.name ?? null,
+        playerB: match.playerB?.name ?? null,
+        nicknameA: match.playerA?.nickname,
+        nicknameB: match.playerB?.nickname,
+      };
       wanted.delete(match.id);
     }
     if ((page + 1) * NAMES_PAGE_SIZE >= (body.total ?? 0)) break;

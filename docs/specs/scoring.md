@@ -55,8 +55,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   exists). Its Default settled by default, 2026-12-22. 2026-12-22: item 8 delivered by #1400.
 
 ### SCO-002 The match list shows each table's next matches first
-- **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322; item 4 on the server by #1412 (`nickname` in the list; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`)
+- **Status:** implemented
+- **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322; item 4 on the server by #1412 (`nickname` in the list; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`) and on the referee screens by #1414 (`MatchList.tsx`, the scoring screen and its sheets; test `e2e/player-nickname.spec.ts`)
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
@@ -76,6 +76,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-22: owner's decision (#1406, epic #1405): item 4 added (the nickname beside the real name, answer 5a; the search
   matching both settled by default, 2026-12-22). Status back to accepted until the nickname build.
   2026-12-22: item 4 implemented on the server via #1412; the screens follow in #1414.
+  2026-12-22: item 4 delivered on the screens by #1414; status to implemented.
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted

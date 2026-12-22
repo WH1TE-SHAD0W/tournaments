@@ -134,8 +134,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`), their screens wait for #1414
+- **Status:** implemented
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -178,10 +178,13 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-22: owner's answer on #1415 (question 2, option a): the nickname is the fifth cell, after "Klub"
   (item 6). Status back to accepted until the
   nickname build (#1408–#1414).
+  2026-12-22: items 5 and 6 delivered on the console by #1414; status to implemented. **Default:** the edit form sends the
+  choice and the nickname only when one of them changed; the import preview has its own column "Prezývka" (a dash when
+  the row has none); settled by default, 2026-12-22.
 
 ### REG-008 A player can be shown publicly under a nickname
-- **Status:** accepted
-- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); item 5, the public search of item 7, and items 8 and 11 for public answers by #1411 (`publicNameSql` in `public-name.ts`; tests `apps/server/src/modules/public/__tests__/public-name.test.ts`, `public-routes-walk.test.ts`); the server side of items 3, 6 and 7 by #1412 (`nickname` in the referee, buffet and console answers, `oddNickname` in the players list, `apps/server/src/modules/public/console-reads.ts`; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`); the form's side of items 1, 2, 12 and 14 by #1413 (`apps/web/src/features/registration/PlayerRegistration.tsx`, `RegistrationConfirmation.tsx`; tests `nickname.test.tsx`, `register-real-server.test.tsx`, `e2e/registration-nickname.spec.ts`); the signed-in screens wait for #1414 (epic #1405)
+- **Status:** implemented
+- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); item 5, the public search of item 7, and items 8 and 11 for public answers by #1411 (`publicNameSql` in `public-name.ts`; tests `apps/server/src/modules/public/__tests__/public-name.test.ts`, `public-routes-walk.test.ts`); the server side of items 3, 6 and 7 by #1412 (`nickname` in the referee, buffet and console answers, `oddNickname` in the players list, `apps/server/src/modules/public/console-reads.ts`; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`); the form's side of items 1, 2, 12 and 14 by #1413 (`apps/web/src/features/registration/PlayerRegistration.tsx`, `RegistrationConfirmation.tsx`; tests `nickname.test.tsx`, `register-real-server.test.tsx`, `e2e/registration-nickname.spec.ts`); the signed-in screens of item 6, the warning of item 3 and the console forms by #1414 (`apps/web/src/components/PlayerName.tsx`, `apps/web/src/lib/player-name.ts`, `apps/web/src/features/players/OddNicknames.tsx`; tests `apps/web/src/components/__tests__/PlayerName.test.tsx`, `e2e/player-nickname.spec.ts`, `Nicknames.test.tsx`)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
      by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
@@ -257,3 +260,9 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   confirmation page shows the public name right after registering, not after a reload (like the status, REG-005
   item 3); while the box is unticked the data-use notice says who still sees the real name and that the nickname is
   the public one (PRV-002 item 1).
+  2026-12-22: **Default:** where a player's name is shown on its own (rows, cards, headings, sheets) the nickname
+  follows it in smaller, muted italics; a list of choices, which cannot hold styled text, says "Jakub Kováč · Kubo";
+  a question, a notice or a screen-reader label that names a player in a sentence keeps the real name alone. The
+  warning of item 3 is a closed line with the count, like the shared-name one, and gives the reason for each player
+  (item 6 and item 3, settled by default, 2026-12-22).
+  2026-12-22: items 3, 6 and 7 delivered on the signed-in screens by #1414; status to implemented.

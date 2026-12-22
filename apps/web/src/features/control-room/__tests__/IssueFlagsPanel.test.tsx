@@ -223,3 +223,21 @@ describe('TAB-006 AC2: the open issue flags with resolve', () => {
     expect(second.requestId).toBe(first.requestId);
   });
 });
+
+describe('REG-008 AC6: an issue flag names the players with their nicknames', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('REG-008 AC6: the nickname follows the real name of the player who has one', async () => {
+    const [flag] = makeFlags();
+    fakeServer(() => reply(200, { flags: [{ ...flag, match: { ...flag!.match, nicknameA: 'Jožko', nicknameB: null } }] }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <IssueFlagsPanel />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('heading', { level: 2 })).toHaveTextContent(/^Jozef Horváth · Jožko proti Peter Novák$/);
+  });
+});

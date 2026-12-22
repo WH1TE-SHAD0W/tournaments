@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { registeredText } from './duplicates-model';
 import { sharedNameGroups, type SharedNameGroup } from './shared-names-model';
 import type { AdminPlayer } from './players-api';
+import { PlayerName } from '@/components/PlayerName';
 
 /**
  * REG-004 AC3: players who share a name, for the admin only. A closed summary with the count opens to the groups; each
@@ -61,7 +62,7 @@ function SharedGroup({
           return (
             <li key={player.id} className="admin-shared-player">
               <span>
-                <span>{player.name}</span>{' '}
+                <span><PlayerName player={player} /></span>{' '}
                 {player.status !== 'active' && <span className="admin-status-pill">{t(`status.${player.status}`)}</span>}
               </span>
               <span className="admin-review-meta">

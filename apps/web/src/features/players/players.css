@@ -76,6 +76,7 @@
 .admin-field input:focus-visible, .admin-field select:focus-visible { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
 .admin-field input[aria-invalid='true'], .admin-field select[aria-invalid='true'] { border-color: var(--danger); }
 .admin-field small { color: var(--danger); font-size: 12px; font-weight: 600; }
+.admin-field > .admin-field-hint { font-size: 12px; font-weight: 500; }
 .admin-field-wide { grid-column: 1 / -1; }
 .admin-consent { min-height: 44px; flex-direction: row; align-items: center; gap: 10px; color: var(--foreground); }
 .admin-consent input { width: 22px; height: 22px; accent-color: var(--primary); }

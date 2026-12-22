@@ -5,6 +5,7 @@ import { Pencil } from 'lucide-react';
 import { adminKey } from '../admin/admin-api';
 import { fetchConsoleBracket, type ConsoleBracketMatch } from './playoffs-api';
 import { MatchEditorDialog } from '../match-editor/MatchEditorDialog';
+import { PlayerName } from '@/components/PlayerName';
 
 /**
  * ADM-006 (#427): once the bracket is confirmed, its matches are listed with a button that opens the admin's match editor
@@ -46,7 +47,8 @@ export function PlayoffMatchesPanel({ divisionId, onSaved }: { divisionId: strin
               <tr key={match.id}>
                 <td>{label}</td>
                 <td>
-                  {match.playerA?.name ?? t('matches.unknown')} {tAdmin('matchEditor.versus')} {match.playerB?.name ?? t('matches.unknown')}
+                  {match.playerA ? <PlayerName player={match.playerA} /> : t('matches.unknown')} {tAdmin('matchEditor.versus')}{' '}
+                  {match.playerB ? <PlayerName player={match.playerB} /> : t('matches.unknown')}
                 </td>
                 <td>{match.setsWonA !== null && match.setsWonB !== null ? `${match.setsWonA}:${match.setsWonB}` : t(`matches.status.${match.status}`)}</td>
                 <td>

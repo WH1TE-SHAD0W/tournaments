@@ -18,6 +18,7 @@ import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { DeleteDialog, type DeleteOutcome } from './DeleteDialog';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
+import { OddNicknames } from './OddNicknames';
 import { SharedNames } from './SharedNames';
 import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
@@ -428,6 +429,7 @@ export function PlayersScreen() {
           editDisabled={form !== null || rowDialogOpen}
           onEdit={(player, opener) => openEdit(player, opener)}
         />
+        <OddNicknames players={everyone.data ?? []} editDisabled={form !== null || rowDialogOpen} onEdit={(player, opener) => openEdit(player, opener)} />
         {notice && (
           <p
             className="admin-players-notice"

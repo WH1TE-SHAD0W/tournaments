@@ -19,6 +19,7 @@ import {
   type AuditFilter,
 } from './audit-api';
 import { AUDIT_KINDS, isAuditKind, kindLocaleKey } from './audit-kinds';
+import { playerNameText } from '@/lib/player-name';
 
 /**
  * The admin's audit log (ADM-005 AC2): newest first, a page of 50 at a time, filtered by match, player and kind.
@@ -65,7 +66,7 @@ export function AuditScreen() {
     [matches.data],
   );
   const playerNames = useMemo(
-    () => new Map((players.data ?? []).map((p) => [p.id, p.name])),
+    () => new Map((players.data ?? []).map((p) => [p.id, playerNameText(p)])),
     [players.data],
   );
 
@@ -199,7 +200,7 @@ export function AuditScreen() {
               <option value="">{t('filter.player.all')}</option>
               {playerOptions.map((player) => (
                 <option key={player.id} value={player.id}>
-                  {player.name}
+                  {playerNameText(player)}
                 </option>
               ))}
             </select>

@@ -19,6 +19,7 @@ import { WalkoverSheet } from "./WalkoverSheet";
 import { CorrectionSheet } from "./CorrectionSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
 import { useRefereeMatches } from "./use-referee-matches";
+import { PlayerName } from "@/components/PlayerName";
 
 // The server's start route validates its body in middleware, so its type does not reach the client: the body is
 // typed here, from `startMatchBodySchema` (apps/server/src/modules/scoring/start-match.ts).
@@ -193,7 +194,7 @@ export function RefereeMatchList() {
           {statusLabel(t, m, r.kind)}
           {r.kind !== "startable" && ` · ${m.refereeName ? t("list.live_referee", { name: m.refereeName }) : t("list.live_unknown_referee")}`}
         </span>
-        <span className="ref-table-pair">{m.playerA.name} <i>{t("list.versus")}</i> {m.playerB.name}</span>
+        <span className="ref-table-pair"><PlayerName player={m.playerA} /> <i>{t("list.versus")}</i> <PlayerName player={m.playerB} /></span>
         {r.kind !== "startable" && m.score && (
           <span className="ref-table-queue-label">{t("list.sets_points", { setsA: m.score.setsA, setsB: m.score.setsB, pointsA: m.score.pointsA, pointsB: m.score.pointsB })}</span>
         )}
@@ -244,8 +245,8 @@ export function RefereeMatchList() {
         {model.own.map((m) => (
           <article key={m.id} className="ref-current-match ref-own-match">
             <div className="ref-match-card-head"><span>{t("list.own_label")}</span><span>{whereText(t, m)}</span></div>
-            <div className="ref-player-line"><strong>{m.playerA.name}</strong><b>{m.score?.setsA ?? 0}</b></div>
-            <div className="ref-player-line"><strong>{m.playerB.name}</strong><b>{m.score?.setsB ?? 0}</b></div>
+            <div className="ref-player-line"><strong><PlayerName player={m.playerA} /></strong><b>{m.score?.setsA ?? 0}</b></div>
+            <div className="ref-player-line"><strong><PlayerName player={m.playerB} /></strong><b>{m.score?.setsB ?? 0}</b></div>
             <button type="button" className="ref-start-button" onClick={() => void navigate({ to: "/t/$tournamentId/referee/match/$id", params: { tournamentId, id: m.id } })}>
               <Play fill="currentColor" />{t("list.own_open")}<ArrowRight />
             </button>
@@ -280,8 +281,8 @@ export function RefereeMatchList() {
                 <li key={m.id}>
                   <article className="ref-current-match">
                     <div className="ref-match-card-head"><span>{[m.divisionName, m.groupName].filter(Boolean).join(" · ")}</span></div>
-                    <div className="ref-player-line"><strong>{m.playerA.name}</strong><b>{setsWon(m, "A")}</b></div>
-                    <div className="ref-player-line"><strong>{m.playerB.name}</strong><b>{setsWon(m, "B")}</b></div>
+                    <div className="ref-player-line"><strong><PlayerName player={m.playerA} /></strong><b>{setsWon(m, "A")}</b></div>
+                    <div className="ref-player-line"><strong><PlayerName player={m.playerB} /></strong><b>{setsWon(m, "B")}</b></div>
                     <button type="button" className="ref-takeover-button" onClick={() => { setStatusNotice(""); setNotice(""); setCorrectionId(m.id); }}>
                       {t("correction.open")}
                     </button>

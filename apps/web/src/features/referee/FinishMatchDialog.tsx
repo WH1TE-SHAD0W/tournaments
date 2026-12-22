@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { CONFIRM_GRACE_MS } from "./FinishSetDialog";
 import { useDialogFocus } from "./use-dialog-focus";
 import type { FinishedSet } from "./tap-queue";
+import { PlayerName } from "@/components/PlayerName";
+import type { NamedPlayer } from "@/lib/player-name";
 
 /**
  * The question that finishes the match (SCO-007 AC1, AC2, AC3): "Potvrdiť výsledok zápasu" with the result in sets (both
@@ -13,7 +15,7 @@ import type { FinishedSet } from "./tap-queue";
  * prototype is not here, because the server takes the winner from the confirmed sets (SCO-007 AC2).
  */
 export function FinishMatchDialog({
-  names,
+  players,
   sets,
   games,
   waiting,
@@ -22,7 +24,7 @@ export function FinishMatchDialog({
   onCancel,
   fallbackFocus,
 }: {
-  names: [string, string];
+  players: [NamedPlayer, NamedPlayer];
   /** Sets won by each side, the confirmed ones (the result in sets). */
   sets: [number, number];
   /** Every finished set with its points, in order, the deciding one included; null when the list did not carry them. */
@@ -62,9 +64,9 @@ export function FinishMatchDialog({
         <div className="ref-sheet-content">
           <p id="ref-finish-match-text">{t("score.finish_text")}</p>
           <div className="ref-finish-score ref-finish-match-score" id="ref-finish-match-score">
-            <span>{names[0]}</span>
+            <span><PlayerName player={players[0]} /></span>
             <strong className="ref-finish-score-points">{t("score.finish_sets", { a: sets[0], b: sets[1] })}</strong>
-            <span>{names[1]}</span>
+            <span><PlayerName player={players[1]} /></span>
           </div>
           {games !== null && games.length > 0 && (
             <ol className="ref-finish-match-sets">

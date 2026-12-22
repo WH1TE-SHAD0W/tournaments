@@ -10,6 +10,7 @@ import { getRememberedRefereeName, rememberRefereeName } from "./referee-name";
 import { postMatchOutcome, type OutcomeAnswer } from "./match-outcome";
 import { useDialogFocus } from "./use-dialog-focus";
 import "./referee-outcome.css";
+import { PlayerName } from "@/components/PlayerName";
 
 /**
  * SCO-004 AC2: another referee takes over a match that another phone holds, after the confirmation on this sheet. The
@@ -122,9 +123,9 @@ export function TakeoverSheet({
         <form className="ref-sheet-content" onSubmit={(event) => void send(event)} noValidate>
           <div className="ref-outcome-alert"><TriangleAlert /><span>{expired ? t("takeover.expired_text") : t("takeover.text")}</span></div>
           <div className="ref-finish-score">
-            <span>{match.playerA.name}</span>
+            <span><PlayerName player={match.playerA} /></span>
             <strong>{t("list.versus")}</strong>
-            <span>{match.playerB.name}</span>
+            <span><PlayerName player={match.playerB} /></span>
           </div>
 
           <label className="ref-label" htmlFor="ref-takeover-name">{t("takeover.name_label")}</label>

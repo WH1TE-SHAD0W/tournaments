@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle2, UtensilsCrossed, X } from 'lucide-react';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { buffetKeys, confirmBuffetPlayer, fetchBuffetPlayer, receivedTime, receivedTimesText, undoBuffetPlayer, type BuffetPlayer } from './buffet-api';
+import { PlayerName } from '@/components/PlayerName';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -148,7 +149,7 @@ export function BuffetPlayerDialog({
       <section ref={sheet} role="dialog" aria-modal="true" aria-labelledby="buffet-dialog-title" className="admin-dialog" tabIndex={-1}>
         <div className="admin-dialog-heading">
           <UtensilsCrossed aria-hidden="true" style={{ color: 'var(--primary)' }} />
-          <h2 id="buffet-dialog-title">{player?.name ?? t('dialog.title')}</h2>
+          <h2 id="buffet-dialog-title">{player ? <PlayerName player={player} /> : t('dialog.title')}</h2>
           <button ref={closeButton} type="button" className="icon-button grid min-h-11 min-w-11 place-items-center" aria-label={t('dialog.close')} onClick={onClose} disabled={busy}>
             <X aria-hidden="true" />
           </button>

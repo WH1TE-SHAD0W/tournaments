@@ -1,0 +1,11 @@
+/* REG-008 item 6: the nickname after the real name on signed-in screens: smaller, muted, always on the name's own line flow. */
+.player-name > .player-nickname {
+  display: inline;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: .8em;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.player-name > .player-nickname > em { padding: 0; background: none; color: inherit; font: inherit; font-style: italic; }

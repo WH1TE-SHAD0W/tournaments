@@ -9,6 +9,7 @@ import { EmptyState, PanelHeading } from '../admin/shared';
 import { PlayoffsConfirmDialog } from './PlayoffsConfirmDialog';
 import { completeDivision, fetchPlacings, placingsKey, type FinalPlacingsView } from './playoffs-api';
 import { completeFailure, waitingKey } from './playoffs-model';
+import { PlayerName } from '@/components/PlayerName';
 
 /**
  * BRK-006 item 1: the division's final placings and completing the division. No v0 design (ADR 0015): composed from
@@ -174,7 +175,7 @@ function PlacingsList({ view, fromGroup }: { view: FinalPlacingsView; fromGroup:
           <li className="admin-group-player bracket-placing" key={p.playerId} data-place={p.place}>
             <span className="admin-seed-pill">{t('placings.pill', { place: p.place })}</span>
             <span className="admin-group-player-name">
-              <strong>{p.name}</strong>
+              <strong><PlayerName player={p} /></strong>
             </span>
             <span className={`bracket-mark bracket-placing-mark bracket-placing-${p.place}`}>
               {p.place === 1 ? <Trophy aria-hidden="true" /> : <Medal aria-hidden="true" />}

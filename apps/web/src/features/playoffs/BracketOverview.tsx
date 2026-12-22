@@ -6,6 +6,7 @@ import { adminKey } from '../admin/admin-api';
 import { fetchDivisions } from '../groups/api';
 import { fetchBracketPreview, fetchConsoleBracket, previewKey } from './playoffs-api';
 import { overviewPairs, overviewState, type OverviewState } from './playoffs-model';
+import { PlayerName } from '@/components/PlayerName';
 
 const overviewBracketKey = (tournamentId: string) => adminKey('playoffs', 'overview', tournamentId);
 
@@ -81,9 +82,9 @@ export function BracketOverview({ tournamentId, onOpenBracket }: { tournamentId:
                             <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
                             <span>{t('overview.pair', { number: pair.number })}</span>
                           </div>
-                          <div className="truncate font-semibold text-foreground">{pair.playerA ?? t('overview.unknown')}</div>
+                          <div className="truncate font-semibold text-foreground">{pair.playerA ? <PlayerName player={pair.playerA} /> : t('overview.unknown')}</div>
                           <div className="my-0.5 text-[11px] text-muted-foreground">{t('overview.versus')}</div>
-                          <div className="truncate font-semibold text-foreground">{pair.playerB ?? t('overview.unknown')}</div>
+                          <div className="truncate font-semibold text-foreground">{pair.playerB ? <PlayerName player={pair.playerB} /> : t('overview.unknown')}</div>
                         </li>
                       ))}
                     </ul>

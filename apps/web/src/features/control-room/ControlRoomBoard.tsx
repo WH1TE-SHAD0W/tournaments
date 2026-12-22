@@ -24,6 +24,8 @@ import { groupText } from './group-model';
 import { useGroupMove } from './useGroupMove';
 import { draggedId, placeRequest, takesMatches } from './queue-model';
 import { useQueueChange, type QueueChanger } from './useQueueChange';
+import { MatchPlayers } from './MatchPlayers';
+import type { MatchNames } from './match-names';
 
 /** While the live socket is down, the board is read again this often (LIV-006, the 3-second polling fallback). */
 export const BOARD_POLL_MS = 3_000;
@@ -199,14 +201,14 @@ export function ControlRoomBoard() {
  * The two players of a card. For the match in play, each name carries that player's cards and used-timeout icon
  * (TAB-006 item 1, #1239), the public table's marks; the icon is always on here (the TV setting governs the TV only).
  */
-function Players({ a, b, match }: { a: string | null; b: string | null; match?: BoardMatch }) {
-  const { t } = useTranslation('control-room');
-  const unknown = t('card.unknownPlayer');
+function Players({ match, live }: { match: MatchNames; live?: BoardMatch }) {
   return (
     <strong>
-      {a ?? unknown}
-      {match && <PlayerMarks marks={marksOf(match, 'A')} />} <i>{t('card.versus')}</i> {b ?? unknown}
-      {match && <PlayerMarks marks={marksOf(match, 'B')} />}
+      <MatchPlayers
+        match={match}
+        afterA={live && <PlayerMarks marks={marksOf(live, 'A')} />}
+        afterB={live && <PlayerMarks marks={marksOf(live, 'B')} />}
+      />
     </strong>
   );
 }
@@ -254,7 +256,7 @@ function TableCard({
       </header>
       {current ? (
         <>
-          <Players a={current.playerA} b={current.playerB} match={current} />
+          <Players match={current} live={current} />
           <div className="admin-floor-score">
             {t('card.sets', { a: current.sets[0] ?? 0, b: current.sets[1] ?? 0 })}
             <span>
@@ -273,7 +275,7 @@ function TableCard({
         </div>
       ) : next ? (
         <>
-          <Players a={next.playerA} b={next.playerB} />
+          <Players match={next} />
           <div className="admin-floor-score">
             <span className="admin-floor-start">
               {t('card.next')}

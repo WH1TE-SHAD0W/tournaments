@@ -2,6 +2,7 @@ import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
 import { adminKey } from '../admin/admin-api';
 import { fetchPlayers, type AdminPlayer } from '../players/players-api';
+import { playerNameText } from '@/lib/player-name';
 
 /** Entries per page (the server's default, ADM-005 AC2). */
 export const AUDIT_PAGE_SIZE = 50;
@@ -55,7 +56,7 @@ export async function fetchAuditPage(filter: AuditFilter, offset: number): Promi
 }
 
 /**
- * The matches for the match filter. Reads the console's matches list (real names and results, REG-008
+ * The matches for the match filter. Reads the console's matches list (real names, nicknames and results, REG-008
  * item 6) page by page, up to its total.
  */
 export async function fetchMatchOptions(): Promise<AuditMatchOption[]> {
@@ -68,8 +69,8 @@ export async function fetchMatchOptions(): Promise<AuditMatchOption[]> {
     const body = await res.json();
     if (!('matches' in body)) throw new RpcError(res.status, body.code, body.field);
     for (const match of body.matches) {
-      const a = match.playerA?.name ?? '—';
-      const b = match.playerB?.name ?? '—';
+      const a = match.playerA ? playerNameText(match.playerA) : '—';
+      const b = match.playerB ? playerNameText(match.playerB) : '—';
       options.push({ id: match.id, label: `${match.divisionName}: ${a} – ${b}` });
     }
     offset += body.matches.length;

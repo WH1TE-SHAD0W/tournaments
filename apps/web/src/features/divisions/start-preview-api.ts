@@ -5,6 +5,8 @@ import { adminKey } from '../admin/admin-api';
 export interface StartPlayer {
   id: string;
   name: string;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
   age: number | null;
   sex: string | null;
   status: string;
@@ -23,11 +25,12 @@ export const startPlayersKey = adminKey('players', 'start-preview');
 export async function fetchStartPlayers(): Promise<StartPlayer[]> {
   const res = await api.api.admin.players.$get({ query: {} });
   const body = (await res.json()) as unknown as {
-    players: Array<{ id: string; name: string; age?: number | null; sex?: string | null; status: string; divisionId: string | null; phase?: number; divisionManual?: boolean; clubPlayer?: boolean }>;
+    players: Array<{ id: string; name: string; nickname?: string | null; age?: number | null; sex?: string | null; status: string; divisionId: string | null; phase?: number; divisionManual?: boolean; clubPlayer?: boolean }>;
   };
   return body.players.map((player) => ({
     id: player.id,
     name: player.name,
+    nickname: player.nickname ?? null,
     age: player.age ?? null,
     sex: player.sex ?? null,
     status: player.status,

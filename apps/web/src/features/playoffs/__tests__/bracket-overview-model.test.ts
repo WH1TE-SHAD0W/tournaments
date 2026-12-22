@@ -27,20 +27,20 @@ describe('the bracket section cards (#1118)', () => {
     expect(overviewState('group_stage', undefined, 2)).toBe('generated');
   });
 
-  it('BRK-004 AC1: the card shows the first round\'s pairings in drawing order, an unknown slot as such', () => {
+  it('BRK-004 AC1, REG-008 item 6: the card shows the first round\'s pairings in drawing order, with nicknames, an unknown slot as such', () => {
     const rounds = [
       { round: 2, matches: [{ id: 'f', playerA: null, playerB: null }] },
       {
         round: 1,
         matches: [
-          { id: 'a', playerA: { name: 'Mária Kováčová' }, playerB: { name: 'Lucia Szabová' } },
+          { id: 'a', playerA: { name: 'Mária Kováčová', nickname: 'Majka' }, playerB: { name: 'Lucia Szabová' } },
           { id: 'b', playerA: { name: 'Peter Novák' }, playerB: null },
         ],
       },
     ];
     expect(overviewPairs(rounds)).toEqual([
-      { id: 'a', number: 1, playerA: 'Mária Kováčová', playerB: 'Lucia Szabová' },
-      { id: 'b', number: 2, playerA: 'Peter Novák', playerB: null },
+      { id: 'a', number: 1, playerA: { name: 'Mária Kováčová', nickname: 'Majka' }, playerB: { name: 'Lucia Szabová' } },
+      { id: 'b', number: 2, playerA: { name: 'Peter Novák' }, playerB: null },
     ]);
     expect(overviewPairs([])).toEqual([]);
   });

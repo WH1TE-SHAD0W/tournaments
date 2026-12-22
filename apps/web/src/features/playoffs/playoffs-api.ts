@@ -16,6 +16,8 @@ export type TieDecider = 'play_in' | 'mini_round_robin' | 'draw';
 export interface PlayerRef {
   playerId: string;
   name: string;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
   groupId: string;
   groupName: string;
   withdrawn: boolean;
@@ -84,8 +86,8 @@ export interface QualifiersView {
 
 /** One skipped club player and the eligible player who took their spot (null when nobody moved up). */
 export interface SkippedPair {
-  skipped: { playerId: string; name: string };
-  movedUp: { playerId: string; name: string } | null;
+  skipped: { playerId: string; name: string; nickname?: string | null };
+  movedUp: { playerId: string; name: string; nickname?: string | null } | null;
 }
 
 export interface SkippedGroup {
@@ -103,7 +105,7 @@ export interface BracketPreviewView {
   blocker: BracketBlocker | null;
   defaultMode: BracketMode;
   version: string | null;
-  qualifiers: Array<{ seed: number; playerId: string; name: string; groupId: string; groupName: string }>;
+  qualifiers: Array<{ seed: number; playerId: string; name: string; nickname?: string | null; groupId: string; groupName: string }>;
   countsSameInBothModes: boolean | null;
   players: PlayerComparison[];
   brackets: Record<BracketMode, Bracket> | null;
@@ -122,8 +124,8 @@ export interface UnplayedMatch {
   groupId: string | null;
   groupName: string | null;
   tableLabel: string | null;
-  playerA: { id: string; name: string };
-  playerB: { id: string; name: string };
+  playerA: { id: string; name: string; nickname?: string | null };
+  playerB: { id: string; name: string; nickname?: string | null };
   forceable: boolean;
 }
 
@@ -158,7 +160,7 @@ export interface FinalPlacingsView {
   reason: string | null;
   canComplete: boolean;
   version: string | null;
-  placings: Array<{ place: number; playerId: string; name: string }>;
+  placings: Array<{ place: number; playerId: string; name: string; nickname?: string | null }>;
 }
 
 /** Cache keys under `adminKey()`, so a sign-out drops them with the other admin answers. */

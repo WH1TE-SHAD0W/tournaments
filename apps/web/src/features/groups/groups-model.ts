@@ -4,6 +4,8 @@ import { clubShareWarnings } from '@tournaments/rules';
 export interface BoardMember {
   playerId: string;
   name: string;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
   position: number;
   pinned: boolean;
   preAssigned: boolean;
@@ -51,8 +53,8 @@ export function canSwap(groups: readonly BoardGroup[], playerA: string, playerB:
 }
 
 /** Players the board may pick for a move or swap: only members of unlocked groups. */
-export function movablePlayers(groups: readonly BoardGroup[]): Array<{ playerId: string; name: string; groupName: string }> {
-  return groups.flatMap((g) => (g.locked ? [] : g.members.map((m) => ({ playerId: m.playerId, name: m.name, groupName: g.name }))));
+export function movablePlayers(groups: readonly BoardGroup[]): Array<{ playerId: string; name: string; nickname?: string | null; groupName: string }> {
+  return groups.flatMap((g) => (g.locked ? [] : g.members.map((m) => ({ playerId: m.playerId, name: m.name, nickname: m.nickname, groupName: g.name }))));
 }
 
 /** The player id carried by a drag (native drag events; no drag library). Missing or empty data gives null. */

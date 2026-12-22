@@ -1,3 +1,4 @@
+import type { OddNicknameReason } from '@tournaments/rules';
 import { api } from '@/lib/api';
 import type { ErrorCode } from '@tournaments/server/lib/errors';
 import { RpcError } from '@/lib/rpc';
@@ -16,6 +17,12 @@ export type PlayerSex = 'M' | 'F' | 'other';
 export interface AdminPlayer {
   id: string;
   name: string;
+  /** REG-008 items 1 and 14: false when the player is public under the nickname only; absent reads as true. */
+  showName?: boolean;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
+  /** REG-008 item 3: why the nickname does not look like one (computed by the server on read), or null. */
+  oddNickname?: OddNicknameReason | null;
   age: number | null;
   sex: PlayerSex | null;
   status: PlayerStatus;
@@ -64,6 +71,9 @@ export const divisionOptionsKey = () => adminKey('players', 'divisions');
 /** The body of `POST /api/admin/players` (REG-007 AC1), with the fields the route accepts. */
 export interface NewPlayerInput {
   name: string;
+  /** REG-008 items 1 and 14: a nickname goes only with a hidden name. */
+  showName?: boolean;
+  nickname?: string;
   age: number;
   sex: PlayerSex;
   phone?: string | null;
@@ -74,6 +84,8 @@ export interface NewPlayerInput {
 /** The body of `PATCH /api/admin/players/:id`: only the fields the admin changed, from the fields the route accepts. */
 export interface PlayerEditInput {
   name?: string;
+  showName?: boolean;
+  nickname?: string;
   age?: number;
   sex?: PlayerSex;
   phone?: string | null;
@@ -83,6 +95,9 @@ export interface PlayerEditInput {
 interface PlayerAnswer {
   id: string;
   name: string;
+  showName?: boolean;
+  nickname?: string | null;
+  oddNickname?: OddNicknameReason | null;
   age: number | null;
   sex: string | null;
   status: string;
@@ -101,6 +116,9 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
   return {
     id: player.id,
     name: player.name,
+    showName: player.showName !== false,
+    nickname: player.nickname ?? null,
+    oddNickname: player.oddNickname ?? null,
     age: player.age,
     sex: player.sex as PlayerSex | null,
     status: player.status as PlayerStatus,

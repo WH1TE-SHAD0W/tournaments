@@ -6,6 +6,8 @@ import { EmptyState, PanelHeading } from '../admin/shared';
 import type { BoardTable } from './board-api';
 import { DRAG_TYPE, draggedId, placeRequest, queueEntries, stepRequest, swapRequest, takesMatches, type QueueEntry } from './queue-model';
 import type { QueueChanger } from './useQueueChange';
+import { MatchPlayers } from './MatchPlayers';
+import { matchNamesText } from './match-names';
 
 /**
  * The queue panel of the board (TAB-006 AC3 with TAB-004 AC1), ported from the prototype's `ControlView` queue
@@ -63,6 +65,7 @@ export function QueuePanel({
   );
 }
 
+/** The match for the controls' screen-reader labels: the real names. */
 function matchText(t: TFunction<'control-room'>, entry: QueueEntry) {
   const unknown = t('card.unknownPlayer');
   return t('move.match', { a: entry.item.playerA ?? unknown, b: entry.item.playerB ?? unknown });
@@ -111,7 +114,7 @@ function QueueRow({
       <span className="admin-queue-index">{String(item.position).padStart(2, '0')}</span>
       <div className="admin-queue-match">
         <strong>
-          {item.playerA ?? t('card.unknownPlayer')} <i>{t('card.versus')}</i> {item.playerB ?? t('card.unknownPlayer')}
+          <MatchPlayers match={item} />
         </strong>
         <span>
           {t('queue.table', { label: table.label })}
@@ -166,7 +169,7 @@ function SwapBar({ tables, rows, changer }: { tables: readonly BoardTable[]; row
   const request = a && b ? swapRequest(tables, a, b) : null;
   const option = (row: QueueEntry) => (
     <option key={row.item.matchId} value={row.item.matchId}>
-      {t('move.swap.option', { match: matchText(t, row), label: row.table.label })}
+      {t('move.swap.option', { match: t('move.match', matchNamesText(row.item, t('card.unknownPlayer'))), label: row.table.label })}
     </option>
   );
 

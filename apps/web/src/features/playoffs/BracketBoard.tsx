@@ -5,6 +5,8 @@ import { sheetGeometry, standaloneFrame } from '../dashboard/playoffs/bracket-sh
 import type { Slot } from '../dashboard/playoffs/bracket-layout';
 import type { Bracket } from './playoffs-api';
 import { bracketColumns, roundName, seedLabel, sheetRounds, slotView, type RoundName, type SlotView } from './playoffs-model';
+import { PlayerName } from '@/components/PlayerName';
+import type { NamedPlayer } from '@/lib/player-name';
 
 type BracketMatch = Bracket['matches'][number];
 
@@ -15,7 +17,7 @@ type BracketMatch = Bracket['matches'][number];
  * or "winner of match N", the draw positions run down the left, and the third-place match sits under the final.
  * Byes are not matches, so they are named under the board.
  */
-export function BracketBoard({ bracket, nameOf }: { bracket: Bracket; nameOf: (playerId: string) => string }) {
+export function BracketBoard({ bracket, playerOf }: { bracket: Bracket; playerOf: (playerId: string) => NamedPlayer }) {
   const { t } = useTranslation('playoffs');
   const { numberOf } = bracketColumns(bracket);
   const rounds = sheetRounds(bracket, numberOf);
@@ -28,7 +30,7 @@ export function BracketBoard({ bracket, nameOf }: { bracket: Bracket; nameOf: (p
     return first ? roundText(roundName(bracket, first.source)) : '';
   };
   const slotText = (slot: SlotView) => {
-    if (slot.kind === 'seed') return nameOf(slot.playerId);
+    if (slot.kind === 'seed') return <PlayerName player={playerOf(slot.playerId)} />;
     return slot.kind === 'winner' ? t('match.winner', { number: slot.number }) : t('match.loser', { number: slot.number });
   };
   const isFinal = (match: BracketMatch) => match.stage === 'main' && match.round === bracket.rounds;
