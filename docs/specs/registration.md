@@ -177,7 +177,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** accepted
-- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the other items wait for their issues (#1409–#1414, epic #1405)
+- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`), not used by the app yet; the other items wait for their issues (#1410–#1414, epic #1405)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
      by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
@@ -216,7 +216,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      (PRV-004) removes the nickname with the rest of the record (an anonymised player has `show_name = true`, no
      nickname). A merge (REG-004 item 2) keeps the kept record's `show_name` and nickname; the removed record's
      nickname is deleted with it.
-  10. Default: a nickname is stored trimmed, with runs of spaces inside it collapsed to one. The clash check of item 2
+  10. Default: a nickname is stored trimmed, with runs of spaces inside it collapsed to one and invisible characters
+      removed. The clash check of item 2
       counts every player of the tournament that has a name or nickname, withdrawn players included (their results
       still show their public name), but not an anonymised one; the player's own real name never clashes with their
       own nickname. A later registration whose real name equals an existing nickname is not refused (real names are
@@ -230,7 +231,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   13. Default: item 3's check flags a nickname when its letters hold no vowel (`a e i o u y`, with their accented forms,
       and the syllabic `r l ŕ ĺ`), or hold five or more consonants in a row, or when one character repeats four or more
       times in a row, or when it has more digits than letters. "xkqzvw" and "aaaaa" are flagged; "Kubo", "Peťo",
-      "Vlk" and "Maťo 7" are not.
+      "Vlk" and "Maťo 7" are not. Default: `r` and `l` count as vowels everywhere in a nickname, so they also end a
+      run of consonants.
   14. When `show_name` is true, no nickname is stored: a form sent with the box ticked stores no nickname (any
       nickname sent with it is ignored), and an edit that ticks the box clears the stored nickname. A ticked box
       always means no nickname.
@@ -241,3 +243,5 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   answer it separately). The clash code `NICKNAME_TAKEN` and items 10 to 13 settled by default, 2026-12-22.
   2026-12-22: owner's answer on #1415 (question 1, option a): item 14 added, replacing the Open line: a ticked box
   stores no nickname and an edit that ticks it clears the nickname. 2026-12-22: item 4 implemented via #1408.
+  2026-12-22: settled by default in #1409: invisible characters are removed (item 10), and `r` and `l` always count
+  as vowels (item 13).
