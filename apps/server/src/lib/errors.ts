@@ -28,6 +28,8 @@ export const ERROR_CODES = {
   CONFLICT: 'CONFLICT',
   REQUEST_IN_PROGRESS: 'REQUEST_IN_PROGRESS',
   REGISTRATION_FULL: 'REGISTRATION_FULL',
+  /** REG-008 item 2: the nickname equals another player's nickname or real name in the tournament; never says whose. */
+  NICKNAME_TAKEN: 'NICKNAME_TAKEN',
   MATCH_ALREADY_LIVE: 'MATCH_ALREADY_LIVE',
   MATCH_LOCKED: 'MATCH_LOCKED',
   STALE_VERSION: 'STALE_VERSION',

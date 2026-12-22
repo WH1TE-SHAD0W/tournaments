@@ -135,7 +135,9 @@ export interface AuditSubject {
 /** Stored in place of the before/after copies of an entry about a deleted player. */
 export const ANONYMISED_AUDIT_MARKER = { anonymised: true } as const;
 
-const PERSONAL_KEYS = new Set(['age', 'sex', 'phone', 'email', 'personalTokenHash']);
+// A nickname (REG-008) is only ever stored inside its player's own record, beside the id, so it is removed there and never
+// searched for by its text: it is free text and may equal another player's real name or a stored word such as `active`.
+const PERSONAL_KEYS = new Set(['nickname', 'age', 'sex', 'phone', 'email', 'personalTokenHash']);
 
 function sameText(a: unknown, b: string | null): boolean {
   return typeof a === 'string' && b !== null && b.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -143,7 +145,7 @@ function sameText(a: unknown, b: string | null): boolean {
 
 /**
  * Replaces the subject's data inside one JSON value: an object that is the subject's record (its `id` or
- * `playerId` is the subject's id) gets the placeholder name and loses age, sex, phone, email and token hash;
+ * `playerId` is the subject's id) gets the placeholder name and loses nickname, age, sex, phone, email and token hash;
  * any string equal to the subject's name becomes the placeholder; one equal to their phone or email becomes null.
  */
 function scrubJson(value: unknown, subject: AuditSubject, placeholder: string): unknown {

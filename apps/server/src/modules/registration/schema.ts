@@ -38,5 +38,12 @@ export const players = pgTable('players', {
   hiddenNameHasNickname: check('players_hidden_name_has_nickname', sql`${table.showName} OR ${table.nickname} IS NOT NULL`),
 }));
 
+/**
+ * Stored in `players.personal_token_hash` of an anonymised record. It has no hash shape (a hash is 64 hex
+ * characters), so no personal link can ever match it, and it marks the record as deleted: a second
+ * delete answers 404.
+ */
+export const DELETED_TOKEN_HASH = 'deleted';
+
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

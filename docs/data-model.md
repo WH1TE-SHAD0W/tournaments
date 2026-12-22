@@ -350,7 +350,7 @@ No other index exists; foreign-key columns have no index of their own.
 | Where | What | When it is removed (as built) |
 |---|---|---|
 | `players.name` | full name (public) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
-| `players.nickname` | the public name of a player who hides the full name (REG-008) | to be removed on "delete this player" (REG-008 item 9): **not built yet (#1410)**; no code stores a nickname before that issue. Otherwise kept, like the name. |
+| `players.nickname` | the public name of a player who hides the full name (REG-008) | on "delete this player" (REG-008 item 9, built), from the record and every audit entry. Otherwise kept, like the name. |
 | `players.age`, `sex`, `phone`, `email` | admin-only data | on "delete this player" (built). After the event, once its divisions are final (PRV-003): **not built yet (#438)**. |
 | `players.personal_token_hash` | hash of the link | set to `deleted` on "delete this player" |
 | `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
@@ -372,8 +372,8 @@ changes.
 ### Public name or nickname (migration 0028, #1408)
 `players.show_name` (boolean, not null, default `true`) and `players.nickname` (text, nullable), with the two check
 constraints above and no index (REG-008 item 4). Existing players keep `show_name = true` and no nickname. The clash
-check of REG-008 item 2 runs in the service: it ignores diacritics with `unaccent`, which is not immutable, so no
-unique index can hold it.
+check of REG-008 item 2 runs in the service, under the registration lock: it compares `nicknameKey` (`packages/rules`) of
+every name and nickname of the tournament, which no index can hold.
 
 ### Phases (migration 0026, #1317)
 - `players.phase` and `divisions.phase` (integer, not null, default `1`, no index, no new table; owner's decision

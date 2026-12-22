@@ -135,7 +135,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 wait for their issues (#1408–#1414, REG-008)
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`), their screens wait for #1414
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -174,13 +174,14 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   audited, an admin-added player defaults to the real name shown) and item 6 added (the import's optional nickname
   cell, checked in the preview). Item 6's place as the fifth cell (the owner said "fourth column", but the fourth is
   "Klub", ADM-019 item 2) and its reason codes settled by default, 2026-12-22.
+  2026-12-22: items 5 and 6 implemented on the server via #1410.
   2026-12-22: owner's answer on #1415 (question 2, option a): the nickname is the fifth cell, after "Klub"
   (item 6). Status back to accepted until the
   nickname build (#1408–#1414).
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** accepted
-- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`), not used by the app yet; the other items wait for their issues (#1410–#1414, epic #1405)
+- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); the other items wait for their issues (#1411–#1414, epic #1405)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
      by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
@@ -247,4 +248,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-22: owner's answer on #1415 (question 1, option a): item 14 added, replacing the Open line: a ticked box
   stores no nickname and an edit that ticks it clears the nickname. 2026-12-22: item 4 implemented via #1408.
   2026-12-22: settled by default in #1409: invisible characters are removed (item 10), and `r` and `l` always count
-  as vowels (item 13).
+  as vowels (item 13). 2026-12-22: the server side of items 1, 2, 9, 10 and 14 implemented via #1410.

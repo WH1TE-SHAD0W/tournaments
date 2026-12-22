@@ -139,7 +139,7 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/bracket?divisionId=` | one division's bracket (DSH-005) |
 | `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006) |
 | `GET /api/register` | whether the window is open (`open`) and which contact fields the form shows (`fields`) (REG-001, REG-002); `?t=` is ignored |
-| `POST /api/register` | register (body includes `t` and the Turnstile token); rate-limited per address (REG-002, PLT-004) |
+| `POST /api/register` | register (body includes `t` and the Turnstile token; `showName: false` with a `nickname` hides the real name, REG-008, and the answer then names the player by the nickname); rate-limited per address (REG-002, PLT-004) |
 | `GET /api/public/t/:tournamentId/player?token=` | the same page, but only for a token of that tournament; any other is `404` (REG-003 item 5) |
 | `GET`, `POST /api/public/t/:tournamentId/register` | the same as `/api/register`, for that tournament's window and key only; another tournament's key is a wrong key (`403`) and an unknown tournament `404` (REG-001 item 5) |
 

@@ -13,6 +13,7 @@ import { MatchBusyError } from '../scoring/service.js';
 import { isRegistrationOpen, getContactFields } from '../tournament/service.js';
 import { registrationWindowOpen, contactFieldsOf } from './registration-key.js';
 import { routeTournament, routeTournamentId, scopeConsoleToTournament, scopePublicToTournament } from '../../lib/tournament-scope.js';
+import { publicNameOf } from './public-name.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
 import { registrationRateLimitSchema, EnvValidationError } from '../../lib/env.js';
@@ -319,7 +320,9 @@ export function createPublicRegistrationRoutes(db: Db) {
         // after the commit never registers the same request twice.
         const out = await answerInTransaction(c, db, 201, (tx) => registerPlayer(tx, playerData, tournamentId), (result) => {
           // REG-004: the duplicate flag is admin-only; never reveal it to the registrant.
-          const { isDuplicate: _flag, ...publicPlayer } = result.player;
+          // REG-008 items 5 and 11: a public answer names the player by the public name only, with no sign of the choice.
+          const { isDuplicate: _flag, showName, nickname, ...rest } = result.player;
+          const publicPlayer = { ...rest, name: publicNameOf({ name: rest.name, showName, nickname }) };
           // REG-003 item 1: the personal link lives under this tournament (`/t/<id>/player?token=`).
           return { ...result, player: publicPlayer, ...(tournamentId ? { tournamentId } : {}) };
         });
