@@ -28,8 +28,9 @@ it away. When an image is refused, the earlier logo stays.
 Sponsors can be changed at any time, also while the tournament runs. When two people edit one sponsor, the last save wins.
 
 ## What the panel tells you
-- **Odpoveď nedorazila.** The answer was lost, so the change may or may not be saved. The list is read again: check it, then
-  press the button again. The same new sponsor is not added twice.
+- **Odpoveď nedorazila.** The answer was lost, so the change may or may not be saved. The list is read again: check
+  it first. If a new sponsor is already there, press **Zrušiť**. If it is not, press the button again without changing the form;
+  that never adds the sponsor twice, but a changed form is a new sponsor.
 - **Zoznam sponzorov sa medzitým zmenil.** Somebody else added, moved or deleted a sponsor. The list is read again; repeat the move.
-- **Tento sponzor už neexistuje.** Somebody else deleted it.
+- **Tento sponzor už neexistuje.** Somebody else deleted it; an open form of that sponsor closes.
 - **Logo sa teraz nedá uložiť.** The server has no file storage, or it does not answer. Sponsors without logos keep working.

@@ -38,6 +38,7 @@
     "logoUploading": "Nahráva sa…",
     "added": "Sponzor pridaný: {{name}}.",
     "saved": "Sponzor uložený: {{name}}.",
+    "moved": "Poradie uložené: {{name}}.",
     "deleted": "Sponzor zmazaný: {{name}}.",
     "logoSaved": "Logo uložené: {{name}}.",
     "logoRemoved": "Logo odstránené: {{name}}.",
@@ -61,11 +62,12 @@
       "cateringItem": "Zadajte občerstvenie, najviac {{max}} znakov.",
       "thankYouText": "Poďakovanie môže mať najviac {{max}} znakov.",
       "publicText": "Verejný text môže mať najviac {{max}} znakov.",
-      "websiteUrl": "Zadajte adresu, ktorá sa začína https://, najviac {{max}} znakov."
+      "websiteUrl": "Zadajte platnú adresu, ktorá sa začína https://, bez prihlasovacích údajov, najviac {{max}} znakov."
     },
     "refused": {
       "noAnswer": "Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Skontrolujte zoznam a skúste to znova.",
       "gone": "Tento sponzor už neexistuje. Zoznam sa obnovil.",
+      "logoGone": "Logo alebo sponzor už neexistuje. Zoznam sa obnovil.",
       "conflict": "Zoznam sponzorov sa medzitým zmenil, poradie sa neuložilo. Zoznam sa obnovil; skúste to znova."
     },
     "deleteDialog": {

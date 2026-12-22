@@ -13,8 +13,17 @@ const uploadApi = createTypedApiClient('', { timeoutMs: UPLOAD_TIMEOUT_MS }).cli
 
 const route = () => api.api.admin.t[':tournamentId'].sponsors;
 
-/** The routes read their JSON body themselves (no validator in the typed client), so it is sent as the request's body. */
-const jsonBody = (body: unknown) => ({ init: { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } } });
+/**
+ * One write's request. The panel owns the request id (PLT-001): the shared client would keep an unanswered id for the
+ * same body, also after other changes in between, and the server would then answer the old reply and change nothing.
+ * The routes read their JSON body themselves (no validator in the typed client), so it is sent as the request's body.
+ */
+const write = (requestId: string, body?: unknown) => ({
+  init: {
+    headers: { 'X-Request-ID': requestId, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  },
+});
 
 /** A broken answer is an error, never "no sponsors". */
 async function sponsorsOf(res: Response): Promise<Sponsor[]> {
@@ -30,41 +39,41 @@ export function fetchSponsors(queryClient: QueryClient, tournamentId: string): P
   return adminRequest(queryClient, async () => sponsorsOf(await route().$get({ param: { tournamentId } })));
 }
 
-export function createSponsor(queryClient: QueryClient, tournamentId: string, body: SponsorBody): Promise<Sponsor> {
-  return adminRequest(queryClient, async () => sponsorOf(await route().$post({ param: { tournamentId } }, jsonBody(body))));
+export function createSponsor(queryClient: QueryClient, tournamentId: string, body: SponsorBody, requestId: string): Promise<Sponsor> {
+  return adminRequest(queryClient, async () => sponsorOf(await route().$post({ param: { tournamentId } }, write(requestId, body))));
 }
 
 /** SPN-002 item 8: an edit replaces every field of the sponsor. */
-export function updateSponsor(queryClient: QueryClient, tournamentId: string, sponsorId: string, body: SponsorBody): Promise<Sponsor> {
+export function updateSponsor(queryClient: QueryClient, tournamentId: string, sponsorId: string, body: SponsorBody, requestId: string): Promise<Sponsor> {
   return adminRequest(queryClient, async () =>
-    sponsorOf(await route()[':sponsorId'].$put({ param: { tournamentId, sponsorId } }, jsonBody(body))),
+    sponsorOf(await route()[':sponsorId'].$put({ param: { tournamentId, sponsorId } }, write(requestId, body))),
   );
 }
 
-export function deleteSponsor(queryClient: QueryClient, tournamentId: string, sponsorId: string): Promise<void> {
+export function deleteSponsor(queryClient: QueryClient, tournamentId: string, sponsorId: string, requestId: string): Promise<void> {
   return adminRequest(queryClient, async () => {
-    await route()[':sponsorId'].$delete({ param: { tournamentId, sponsorId } });
+    await route()[':sponsorId'].$delete({ param: { tournamentId, sponsorId } }, write(requestId));
   });
 }
 
 /** SPN-002 item 7: `ids` holds every sponsor of the tournament in the new order. */
-export function orderSponsors(queryClient: QueryClient, tournamentId: string, ids: string[]): Promise<Sponsor[]> {
-  return adminRequest(queryClient, async () => sponsorsOf(await route().order.$put({ param: { tournamentId } }, jsonBody({ ids }))));
+export function orderSponsors(queryClient: QueryClient, tournamentId: string, ids: string[], requestId: string): Promise<Sponsor[]> {
+  return adminRequest(queryClient, async () => sponsorsOf(await route().order.$put({ param: { tournamentId } }, write(requestId, { ids }))));
 }
 
 /** SPN-003: uploads or replaces the logo. */
-export function uploadLogo(queryClient: QueryClient, tournamentId: string, sponsorId: string, file: File): Promise<Sponsor> {
+export function uploadLogo(queryClient: QueryClient, tournamentId: string, sponsorId: string, file: File, requestId: string): Promise<Sponsor> {
   return adminRequest(queryClient, async () => {
     const form = new FormData();
     form.append('logo', file);
     return sponsorOf(
-      await uploadApi.api.admin.t[':tournamentId'].sponsors[':sponsorId'].logo.$put({ param: { tournamentId, sponsorId } }, { init: { body: form } }),
+      await uploadApi.api.admin.t[':tournamentId'].sponsors[':sponsorId'].logo.$put({ param: { tournamentId, sponsorId } }, { init: { body: form, headers: { 'X-Request-ID': requestId } } }),
     );
   });
 }
 
-export function removeLogo(queryClient: QueryClient, tournamentId: string, sponsorId: string): Promise<Sponsor> {
-  return adminRequest(queryClient, async () => sponsorOf(await route()[':sponsorId'].logo.$delete({ param: { tournamentId, sponsorId } })));
+export function removeLogo(queryClient: QueryClient, tournamentId: string, sponsorId: string, requestId: string): Promise<Sponsor> {
+  return adminRequest(queryClient, async () => sponsorOf(await route()[':sponsorId'].logo.$delete({ param: { tournamentId, sponsorId } }, write(requestId))));
 }
 
 /** SPN-005: the logo's public address, which changes with the image. */

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Check, ImageOff, ImagePlus, Pencil, Plus, RefreshCw
 import { useTranslation } from 'react-i18next';
 import { currentConsoleTournamentId } from '@/lib/console-scope';
 import { translateErrorCode } from '@/lib/i18n';
-import { RpcError, RpcNetworkError, isUnanswered } from '@/lib/rpc';
+import { RpcError, RpcNetworkError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { SetupConfirmDialog } from '../setup/SetupConfirmDialog';
 import {
@@ -43,9 +43,17 @@ import {
 type Operation =
   | { kind: 'save'; id: string | null; body: SponsorBody }
   | { kind: 'delete'; sponsor: Sponsor }
-  | { kind: 'move'; id: string; step: -1 | 1; ids: string[] }
+  | { kind: 'move'; id: string; name: string; step: -1 | 1; ids: string[] }
   | { kind: 'logo'; sponsor: Sponsor; file: File }
   | { kind: 'logoRemove'; sponsor: Sponsor };
+type Sent = Operation & { requestId: string };
+
+/** What makes two presses the same request. A logo has none: every upload is a new request. */
+function sameRequest(op: Operation): string | null {
+  if (op.kind === 'logo') return null;
+  const { kind } = op;
+  return JSON.stringify(kind === 'save' ? [kind, op.id, op.body] : kind === 'move' ? [kind, op.ids] : [kind, op.sponsor.id]);
+}
 
 /** The open form: a new sponsor (`id` null) or an edit. The panel holds it, so a refreshed list never drops what was typed. */
 interface Editor {
@@ -87,6 +95,12 @@ function Panel({ tournamentId }: { tournamentId: string }) {
 
   // Another admin may have deleted the sponsor being edited: then there is no form to show.
   const editing = editor && (editor.id === null || sponsors.some((s) => s.id === editor.id)) ? editor : null;
+  const lostEdit = editor !== null && editing === null;
+  useEffect(() => {
+    if (lostEdit) document.getElementById(NOTICE_ID)?.focus();
+  }, [lostEdit]);
+  /** The last write, while its answer is not known: only a repeat of that same write sends its request id again. */
+  const [unanswered, setUnanswered] = useState<{ request: string; requestId: string } | null>(null);
 
   // The element that gets the focus once nothing is being saved: a disabled control cannot take it earlier.
   const nextFocus = useRef<string | null>(null);
@@ -96,42 +110,44 @@ function Panel({ tournamentId }: { tournamentId: string }) {
     );
 
   const mutation = useMutation({
-    mutationFn: async (op: Operation): Promise<{ text: string | null; focus: string }> => {
+    mutationFn: async (op: Sent): Promise<{ text: string; focus: string }> => {
       switch (op.kind) {
         case 'save': {
-          const saved = op.id === null ? await createSponsor(queryClient, tournamentId, op.body) : await updateSponsor(queryClient, tournamentId, op.id, op.body);
+          const saved = op.id === null ? await createSponsor(queryClient, tournamentId, op.body, op.requestId) : await updateSponsor(queryClient, tournamentId, op.id, op.body, op.requestId);
           put(saved);
           return { text: t(op.id === null ? 'panel.added' : 'panel.saved', { name: saved.name }), focus: editId(saved.id) };
         }
         case 'delete':
-          await deleteSponsor(queryClient, tournamentId, op.sponsor.id);
+          await deleteSponsor(queryClient, tournamentId, op.sponsor.id, op.requestId);
           queryClient.setQueryData<Sponsor[]>(key, (list = []) => list.filter((s) => s.id !== op.sponsor.id));
           return { text: t('panel.deleted', { name: op.sponsor.name }), focus: NOTICE_ID };
         case 'move':
-          queryClient.setQueryData<Sponsor[]>(key, await orderSponsors(queryClient, tournamentId, op.ids));
-          return { text: null, focus: moveId(op.id, op.step) };
+          queryClient.setQueryData<Sponsor[]>(key, await orderSponsors(queryClient, tournamentId, op.ids, op.requestId));
+          return { text: t('panel.moved', { name: op.name }), focus: moveId(op.id, op.step) };
         case 'logo':
-          put(await uploadLogo(queryClient, tournamentId, op.sponsor.id, op.file));
+          put(await uploadLogo(queryClient, tournamentId, op.sponsor.id, op.file, op.requestId));
           return { text: t('panel.logoSaved', { name: op.sponsor.name }), focus: logoId(op.sponsor.id) };
         case 'logoRemove':
-          put(await removeLogo(queryClient, tournamentId, op.sponsor.id));
+          put(await removeLogo(queryClient, tournamentId, op.sponsor.id, op.requestId));
           return { text: t('panel.logoRemoved', { name: op.sponsor.name }), focus: logoId(op.sponsor.id) };
       }
     },
     onSuccess: ({ text, focus }, op) => {
+      setUnanswered(null);
       if (op.kind === 'save') setEditor(null);
       setDeleting(null);
-      if (text) setNotice({ tone: 'status', text });
+      setNotice({ tone: 'status', text });
       nextFocus.current = focus;
     },
     onError: (error, op) => {
+      if (!isUnanswered(error)) setUnanswered(null);
       setDeleting(null);
       const field = error instanceof RpcError && error.code === 'VALIDATION_ERROR' ? FORM_FIELDS.find((f) => f === error.field) : undefined;
       if (op.kind === 'save' && field) {
         refuse([field]);
         return;
       }
-      const text = failureText(error);
+      const text = op.kind === 'logoRemove' && error instanceof RpcError && error.code === 'NOT_FOUND' ? t('panel.refused.logoGone') : failureText(error);
       // The edited sponsor is gone: its form goes with it.
       if (op.kind === 'save' && error instanceof RpcError && error.code === 'NOT_FOUND') setEditor(null);
       if (op.kind === 'logo' && !(error instanceof RpcError && error.code === 'NOT_FOUND')) {
@@ -169,7 +185,11 @@ function Panel({ tournamentId }: { tournamentId: string }) {
     if (busy) return;
     setNotice(null);
     setLogoError(null);
-    mutation.mutate(op);
+    if (lostEdit) setEditor(null);
+    const request = sameRequest(op);
+    const requestId = request !== null && unanswered?.request === request ? unanswered.requestId : randomRequestId();
+    setUnanswered(request === null ? null : { request, requestId });
+    mutation.mutate({ ...op, requestId });
   }
 
   function refuse(fields: SponsorField[]) {
@@ -210,14 +230,15 @@ function Panel({ tournamentId }: { tournamentId: string }) {
     send({ kind: 'logo', sponsor, file });
   }
 
-  const noticeLine = notice && (
+  const shown: Notice = notice ?? (lostEdit ? { tone: 'error', text: t('panel.refused.gone') } : null);
+  const noticeLine = shown && (
     <p
       id={NOTICE_ID}
       tabIndex={-1}
-      className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
-      role={notice.tone === 'status' ? 'status' : 'alert'}
+      className={shown.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
+      role={shown.tone === 'status' ? 'status' : 'alert'}
     >
-      {notice.text}
+      {shown.text}
     </p>
   );
   const form = editing && (
@@ -275,7 +296,7 @@ function Panel({ tournamentId }: { tournamentId: string }) {
                     aria-disabled={off || undefined}
                     onClick={() => {
                       const ids = off ? null : movedOrder(sponsors, sponsor.id, step);
-                      if (ids) send({ kind: 'move', id: sponsor.id, step, ids });
+                      if (ids) send({ kind: 'move', id: sponsor.id, name: sponsor.name, step, ids });
                     }}
                   >
                     {step === -1 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
@@ -350,9 +371,13 @@ function Panel({ tournamentId }: { tournamentId: string }) {
     return (
       <>
         {query.isError && (
-          <p className="admin-notice admin-notice-stale" role="alert">
-            {t('panel.refreshFailed')}
-          </p>
+          <div className="admin-notice admin-notice-stale" role="alert">
+            <span>{t('panel.refreshFailed')}</span>
+            <button className="admin-secondary-button" type="button" onClick={() => void query.refetch()}>
+              <RefreshCw aria-hidden="true" />
+              {t('panel.refresh')}
+            </button>
+          </div>
         )}
         {sponsors.length === 0 && <p className="admin-field-hint">{t('panel.empty')}</p>}
         {groupByCategory(sponsors).map((group) => (

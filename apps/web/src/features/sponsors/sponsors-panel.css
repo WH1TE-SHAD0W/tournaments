@@ -10,6 +10,9 @@
 .admin-setup .admin-sponsor-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
 .admin-setup .admin-sponsor-text strong { color: var(--foreground); font: 700 16px 'Geist', sans-serif; }
 .admin-setup .admin-sponsor-text span { color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
+/* A name may be 80 characters without a space. */
+.admin-setup .admin-sponsors .admin-notice,
+.admin-setup .admin-sponsors .admin-dialog-text { overflow-wrap: anywhere; }
 /* White in both themes: most logos are drawn for white paper. */
 .admin-setup .admin-sponsor-logo { flex: none; width: 72px; height: 48px; object-fit: contain; border: 1px solid var(--border); border-radius: 4px; padding: 4px; background: #fff; }
 .admin-setup .admin-sponsor-logo-none { display: grid; place-items: center; color: var(--muted-foreground); background: var(--background); }

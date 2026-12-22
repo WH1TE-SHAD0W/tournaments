@@ -92,7 +92,7 @@ test.describe('SPN-006: the sponsors panel', () => {
     await panel.getByRole('button', { name: 'Uložiť sponzora' }).click();
     // Both refusals stand beside their fields, and what was typed stays.
     await expect(panel.getByText('Zadajte občerstvenie, najviac 60 znakov.')).toBeVisible();
-    await expect(panel.getByText('Zadajte adresu, ktorá sa začína https://, najviac 500 znakov.')).toBeVisible();
+    await expect(panel.getByText('Zadajte platnú adresu, ktorá sa začína https://, bez prihlasovacích údajov, najviac 500 znakov.')).toBeVisible();
     await expect(panel.getByLabel('OBČERSTVENIE')).toBeFocused();
     await expect(panel.getByLabel('NÁZOV')).toHaveValue('Pekáreň Kováč');
     await expectFits(page, panel);
@@ -104,6 +104,13 @@ test.describe('SPN-006: the sponsors panel', () => {
 
     await add(panel, { name: 'Mäsiarstvo Horný', category: 'Partner občerstvenia', item: 'Klobása', thanks: 'Dobrú chuť!' });
     await add(panel, { name: 'N'.repeat(80), category: 'Partner', text: 'Najdlhší povolený názov bez medzier' });
+    // The longest name without a space stands in the notice and in the delete question too.
+    await expectFits(page, panel);
+    await panel.getByRole('button', { name: `Zmazať sponzora ${'N'.repeat(80)}` }).click();
+    const dialog = page.getByRole('dialog', { name: 'Zmazať sponzora?' });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await dialog.getByRole('button', { name: 'Zrušiť' }).click();
     await add(panel, { name: 'Testovacia banka', category: 'Hlavný partner', text: 'Partner stolného tenisu' });
     await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Hlavný partner', 'Partner občerstvenia', 'Partner']);
     await expectFits(page, panel);

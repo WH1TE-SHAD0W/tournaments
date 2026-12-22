@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
@@ -57,13 +57,15 @@ function fakeSponsors(initial: Sponsor[], override?: Override) {
 }
 
 async function renderPanel() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <SponsorsPanel />
     </QueryClientProvider>,
   );
   await screen.findByRole('region', { name: 'Sponzori' });
   await waitFor(() => expect(screen.queryByText('Načítavajú sa sponzori…')).toBeNull());
+  return client;
 }
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -142,7 +144,7 @@ describe('SPN-006: the sponsors panel', () => {
     await waitFor(() => expect(item).toHaveFocus());
     expect(item).toHaveAccessibleDescription(/Zadajte občerstvenie, najviac 60 znakov\./);
     const link = screen.getByLabelText('WEBOVÁ ADRESA (NEPOVINNÁ)');
-    expect(link).toHaveAccessibleDescription('Zadajte adresu, ktorá sa začína https://, najviac 500 znakov.');
+    expect(link).toHaveAccessibleDescription('Zadajte platnú adresu, ktorá sa začína https://, bez prihlasovacích údajov, najviac 500 znakov.');
     expect(link).toHaveValue('pekaren.example');
     expect(screen.getByLabelText('NÁZOV')).toHaveValue('Pekáreň Kováč');
     expect(server.writes()).toHaveLength(0);
@@ -174,6 +176,47 @@ describe('SPN-006: the sponsors panel', () => {
     expect(await screen.findByText('Sponzor pridaný: Pekáreň Kováč.')).toBeInTheDocument();
     const [first, second] = server.writes();
     expect(second!.requestId).toBe(first!.requestId);
+  });
+
+  it('SPN-006 AC3: after a lost answer, a change in between gives the same move a new request id', async () => {
+    let lose = true;
+    const server = fakeSponsors([PEKAREN, MASIAR], (s) => {
+      if (!s.path.endsWith('/order') || !lose) return null;
+      lose = false;
+      // Saved, but the answer never arrives.
+      server.state.rows = [MASIAR, PEKAREN];
+      return 'network';
+    });
+    await renderPanel();
+    press('Nižšie: Pekáreň Kováč');
+    await waitFor(() => expect(names('Partner občerstvenia')).toEqual(['Mäsiarstvo Horný', 'Pekáreň Kováč']));
+    await screen.findByText(/^Odpoveď nedorazila/);
+    press('Vyššie: Pekáreň Kováč');
+    await waitFor(() => expect(names('Partner občerstvenia')).toEqual(['Pekáreň Kováč', 'Mäsiarstvo Horný']));
+    await screen.findByText('Poradie uložené: Pekáreň Kováč.');
+    press('Nižšie: Pekáreň Kováč');
+    await waitFor(() => expect(names('Partner občerstvenia')).toEqual(['Mäsiarstvo Horný', 'Pekáreň Kováč']));
+    const [first, , third] = server.writes();
+    expect(third!.body).toEqual(first!.body);
+    expect(third!.requestId).not.toBe(first!.requestId);
+  });
+
+  it('SPN-006 AC1: an open form closes with a message when another admin deletes its sponsor', async () => {
+    const server = fakeSponsors([PEKAREN]);
+    const client = await renderPanel();
+    press('Upraviť sponzora Pekáreň Kováč');
+    server.state.rows = [];
+    await act(() => client.invalidateQueries());
+    const gone = await screen.findByText('Tento sponzor už neexistuje. Zoznam sa obnovil.');
+    expect(screen.queryByRole('form')).toBeNull();
+    await waitFor(() => expect(gone).toHaveFocus());
+  });
+
+  it('SPN-006 AC1: removing a logo another admin removed does not say that the sponsor is gone', async () => {
+    fakeSponsors([BANKA], (s) => (s.method === 'DELETE' ? json(404, { code: 'NOT_FOUND' }) : null));
+    await renderPanel();
+    press('Odstrániť logo sponzora Testovacia banka');
+    expect(await screen.findByText('Logo alebo sponzor už neexistuje. Zoznam sa obnovil.')).toBeInTheDocument();
   });
 
   it('SPN-006 AC1: editing starts from the saved values and replaces them; Zrušiť changes nothing', async () => {
@@ -217,6 +260,7 @@ describe('SPN-006: the sponsors panel', () => {
     await waitFor(() => expect(names('Partner občerstvenia')).toEqual(['Mäsiarstvo Horný', 'Pekáreň Kováč']));
     expect(server.writes()[0]).toMatchObject({ method: 'PUT', path: `${BASE}/order`, body: { ids: ['b', 'c', 'a'] } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Nižšie: Pekáreň Kováč' })).toHaveFocus());
+    expect(screen.getByText('Poradie uložené: Pekáreň Kováč.')).toBeInTheDocument();
   });
 
   it('SPN-006 AC3: a refused reorder says the list changed and reads it again', async () => {
