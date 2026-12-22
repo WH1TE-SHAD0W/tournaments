@@ -20,7 +20,7 @@ async function openForm(page: Page) {
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'NICKNAME_TAKEN', field: 'nickname' }) });
     }
     const name = body.showName === false ? body.nickname : body.name;
-    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: { id: 'p1', name, status: 'active' }, personalToken: 'e2e_token_not_real_1413' }) });
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: { id: 'p1', name, status: 'active' }, personalToken: 'example-not-a-secret' }) });
   });
   await page.goto('/t/e2e/register');
   await page.getByLabel('Meno a priezvisko').fill('Jakub Kováč');
