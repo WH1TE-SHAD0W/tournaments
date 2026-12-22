@@ -113,21 +113,22 @@ test('DSH-012 AC2: the player page and the referee PIN page keep the links and d
   }
 });
 
-test('DSH-012 AC1: "Turnaje", "Návod" and the logo leave the tournament for the platform pages', async ({ page }, testInfo) => {
-  await site(page);
-  await page.route('**/api/public/tournaments', (route) => route.fulfill({ json: { tournaments: [] } }));
-  const header = page.locator('header.topbar');
-  for (const [name, url] of [['Turnaje', /\/turnaje$/], ['Návod', /\/navod$/], ['logo', /:\d+\/$/]] as const) {
+// One test, and so one fresh page, per destination: in WebKit a page.goto right after a click collides with its navigation.
+for (const [name, url] of [['Turnaje', /\/turnaje$/], ['Návod', /\/navod$/], ['logo', /:\d+\/$/]] as const) {
+  test(`DSH-012 AC1: "${name}" in the header leaves the tournament for the platform page`, async ({ page }, testInfo) => {
+    await site(page);
+    await page.route('**/api/public/tournaments', (route) => route.fulfill({ json: { tournaments: [] } }));
     await page.goto(`/t/${ID}/tables`);
     await expect(page.getByRole('heading', { level: 1, name: 'Vianočný pohár' })).toBeVisible();
+    const header = page.locator('header.topbar');
     if (name === 'logo') await header.locator('.brand').click();
     else {
       if (testInfo.project.name.startsWith('phone')) await header.locator('summary[aria-label="Menu"]').click();
       await header.getByRole('link', { name }).click();
     }
     await expect(page).toHaveURL(url);
-  }
-});
+  });
+}
 
 test('DSH-012 AC2: no header overflows at any width between a phone and a desktop', async ({ page }) => {
   await site(page);
