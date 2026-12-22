@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { NICKNAME_BLOCKLIST } from '../../../../../../packages/rules/src/nicknameBlocklist';
+import { WORDS_CS } from '../../../../../../packages/rules/src/nicknameWordList';
 import { PlayerRegistration } from '../PlayerRegistration';
 import { RegistrationConfirmation } from '../RegistrationConfirmation';
 import { getHandedOverPublicName, handOverPublicName } from '@/lib/registration-handover';
@@ -95,10 +95,10 @@ describe('REG-008: the public name on the registration form', () => {
     expect(sent()[0].nickname).toBeUndefined();
   });
 
-  it('REG-008 AC2, AC12: one character, 31 characters and a word of the blocklist are refused before sending', async () => {
+  it('REG-008 AC2, AC15: one character, 31 characters and an entry of the prohibited-word list are refused before sending', async () => {
     await fill();
     fireEvent.click(box());
-    for (const [value, message] of [['K', 'errors.nicknameLength'], ['k'.repeat(31), 'errors.nicknameLength'], [[...NICKNAME_BLOCKLIST][0]!, 'errors.nicknameNotAllowed']] as const) {
+    for (const [value, message] of [['K', 'errors.nicknameLength'], ['k'.repeat(31), 'errors.nicknameLength'], [WORDS_CS[0]!, 'errors.nicknameNotAllowed']] as const) {
       type(value);
       submit();
       expect(screen.getByText(message)).toBeTruthy();

@@ -26,7 +26,7 @@ red and the name struck through) and the category as a small chip. Nothing about
 Both forms have the tick **Zobraziť meno hráča verejne** (REG-008), ticked for a new player. Untick it and type a
 **Prezývka** (2 to 30 characters): the public pages and the TV then show only the nickname. The referee, buffet and
 console screens show the real name with the nickname after it; exports and diplomas keep the real name. A nickname that
-another player uses, that equals another player's name, or that holds an offensive word is refused at the box. Tick it
+another player uses, that equals another player's name, or that holds a word of the open-source lists of offensive words (Slovak, Czech and English; see `packages/rules/vendor/nickname-words/README.md`) is refused at the box. Nicknames saved before that check stay as they are. Tick it
 again and save to go back to the real name; the nickname is then deleted.
 
 A closed line, **Nezvyčajné prezývky**, counts nicknames that do not look like normal ones (no vowel, many consonants or
