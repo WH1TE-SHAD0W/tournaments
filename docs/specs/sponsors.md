@@ -52,10 +52,13 @@ organiser-defined categories.
   8. Default: sponsors can be changed in every tournament state. An edit replaces the sponsor's fields, and the last
      edit wins.
   9. Every mutation carries a request id (PLT-001 item 2) and writes an audit entry (ADM-005) in the same transaction.
-     Default: one kind each for create, edit, delete, reorder, logo upload and logo removal, with the sponsor's id and
-     the fields before and after; never the image or its storage key.
-- **History:** 2026-12-22: new, owner's decisions 2, 3 and 4 on #1387. Items 5 to 8 and item 9's audit kinds settled by
-  default, 2026-12-22.
+     Default: one kind each for create, edit, delete, reorder, logo upload and logo removal, with the sponsor's id, its
+     category and place before and after, and the names of the changed fields; never the text values, the link, the
+     image or its storage key (an exception to ADM-005 item 1's before and after, so that the log holds no free text).
+  10. Default: sponsor texts hold no player data, and the setup panel (SPN-006) says not to enter players' names.
+     "Delete this player" (PRV-004) does not search them; the organiser edits or deletes a sponsor that names one.
+- **History:** 2026-12-22: new, owner's decisions 2, 3 and 4 on #1387. Items 5 to 8 and 10 and item 9's audit
+  content settled by default, 2026-12-22.
 
 ### SPN-003 Sponsor logos are checked, cleaned and kept in the private bucket
 - **Status:** accepted
@@ -72,7 +75,8 @@ organiser-defined categories.
   4. Default: the image is written again in its own type without its metadata (EXIF, XMP, IPTC), upright, scaled down
      to fit 1000 × 1000 pixels and never up; transparency is kept and only the first frame of an animation. The key is
      `tournaments/<tournamentId>/sponsors/<sponsorId>-<sha256>`.
-  5. Default: replacing or removing a logo, or deleting its sponsor, deletes the old object once the change is saved;
+  5. Default: replacing or removing a logo, or deleting its sponsor, deletes the old object once the change is saved,
+     unless the saved logo still uses it (the same image uploaded again keeps its object);
      deleting the tournament (ADM-012) deletes everything under its sponsors path. A failed deletion in the bucket does
      not fail the request.
   6. Default: when the server has no file storage, an upload is `503` with `SPONSOR_LOGO_UNAVAILABLE`, and sponsors
@@ -117,7 +121,7 @@ organiser-defined categories.
      required. A refused field shows its error beside it and keeps what was typed.
   3. Default: the list is grouped by category as on the public card, and "Vyššie" and "Nižšie" buttons move a sponsor
      within its category. Deleting asks for confirmation and names the sponsor. The logo is added to a saved sponsor,
-     and the panel states the allowed types and size.
+     and the panel states the allowed types and size and asks not to enter players' names (SPN-002 item 10).
   4. The panel is composed from the setup screen's existing panels and form parts (ADR 0015) and works at 390×844 and
      1920×1080 without horizontal scrolling. All text comes from `apps/web/src/locales/sk/`.
 - **History:** 2026-12-22: new, owner's decisions 2 to 5 on #1387. Item 3 settled by default, 2026-12-22.
@@ -158,13 +162,14 @@ organiser-defined categories.
 - **Acceptance:**
   1. The personal-link answer (REG-003 item 3) carries the time of the player's latest serving (the newest `received_at`,
      BUF-003), or null when there is none.
-  2. Only the holder of the token gets it: no public route, no other player's page and no TV response carries a
+  2. Only the holder of the token gets it: no other public route, no other player's page and no TV response carries a
      serving time (PRV-001). An unknown token stays `404` (REG-003 item 4).
   3. After an undo (BUF-006) it is the time of the latest serving that remains, or null.
-  4. Default: while the page is visible, the QR card or the thank-you is on the screen and the tournament has a catering
-     sponsor, the page asks again every 5 s; otherwise it keeps its usual pace. No new route is added for it.
+  4. Default: while the page is visible, the QR card or the thank-you is scrolled into view (any part of it) and the
+     tournament has a catering sponsor, the page asks again at least every 5 s; a faster pace (LIV-006) stays, and
+     otherwise the page keeps its usual pace. No new route is added for it.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Item 4 (the interval, and asking faster only while the
-  card is on the screen) settled by default, 2026-12-22.
+  card is in view) settled by default, 2026-12-22.
 
 ### SPN-010 A thank-you replaces the QR card after a serving
 - **Status:** accepted
@@ -183,6 +188,7 @@ organiser-defined categories.
      after opening or reloading the page only sets that mark, so an old serving never shows a thank-you. A new serving
      during the thank-you starts the 2 minutes again. When the serving is undone (BUF-006), the QR card returns with the
      next answer.
-  7. Default: the heading is "Ďakujeme, že si prišiel!"; the sponsor's logo is shown when it has one.
-- **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the heading is
-  the example copy of #1395.
+  7. Default: the heading is "Ďakujeme, že si prišiel!" and the sentence is "<item> dodal <name>"; the
+     sponsor's logo is shown when it has one.
+- **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the copy is
+  the wording of #1386 and #1395.

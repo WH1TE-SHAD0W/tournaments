@@ -26,6 +26,7 @@ everything else is kept to the minimum and removed when no longer needed.
      never return it; public standings carry only the "mimo postupu" mark (an ineligible flag on the
      standings row, and for the player's own row on the personal-link endpoint, ADM-019 item 5), and
      the public-fields test covers it.
+  6. The personal-link endpoint also gives the token's holder the time of their latest serving: SPN-009.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
   2026-12-18: owner's decision (multi-tournament platform): item 4 added (organiser accounts are never public; `/turnaje`
   shows public fields only).
@@ -35,6 +36,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-22: owner's decision (#1406, epic #1405): item 1 shows the public name (REG-008) instead of always the full name, and
   the public-fields test covers a nicknamed player's real name. This changes "full names" in `context.md` §6 and
   AGENTS.md working rule 2, reported to the owner. Status stays accepted.
+  2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the serving time (SPN-009).
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented
