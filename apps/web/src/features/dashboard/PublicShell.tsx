@@ -64,7 +64,7 @@ export function PublicShell() {
                 <span className="event-date-block">
                   <span className="event-date">
                     <span className="live-pulse" aria-hidden="true" />
-                    {t('header.live')} <span aria-hidden="true">{t('header.separator')}</span> {eventDateLabel(info.date)}
+                    <span className="event-date-text">{t('header.live')} <span aria-hidden="true">{t('header.separator')}</span> {eventDateLabel(info.date)}</span>
                   </span>
                   {registration === 'closed' && <span className="header-registration-closed">{t('header.registrationClosed')}</span>}
                 </span>

@@ -77,7 +77,7 @@ export function HeaderMenu({ children, signOuts }: { children: ReactNode; signOu
       <Disclosure
         className="sign-in-menu"
         summary={
-          /* Icon-only on a narrow phone header; the name stays for screen readers (and shows from 400 px). */
+          /* Icon-only on a narrow phone header; the name stays for screen readers (and shows from 430 px). */
           <summary className="sign-in-link sign-in-summary" aria-label={t('header.menu')}>
             <Menu aria-hidden="true" />
             <span className="sign-in-summary-text">{t('header.menu')}</span>
