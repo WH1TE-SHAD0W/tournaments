@@ -44,6 +44,8 @@ export function AdminSignIn({
     let alive = true;
     void hasSession().then((found) => {
       if (alive) setSession(found ? 'signed-in' : 'signed-out');
+      // `false` may be a check that failed, so only a found session is passed on to the headers (DSH-014 item 3).
+      if (alive && found) setOrganiserSession(queryClient, true);
     });
     return () => {
       alive = false;
@@ -67,6 +69,7 @@ export function AdminSignIn({
       setPassword('');
       // Drop any leftover guard answer so the console starts from a fresh check.
       queryClient.removeQueries({ queryKey: SESSION_KEY });
+      setOrganiserSession(queryClient, true);
       goToTarget();
       return;
     }

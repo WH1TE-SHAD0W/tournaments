@@ -71,6 +71,11 @@ describe('DSH-014 the platform header', () => {
     await waitFor(() => expect(document.querySelector('header a[href="/navod"]')).not.toBeNull());
     const current = [...document.querySelectorAll('header .sign-in-links-wide a[aria-current="page"]')].map((a) => a.textContent);
     expect(current).toEqual(['Návod']);
+    cleanup();
+    // The not-found screen under the manual's address is not the manual.
+    renderAt('/navod/xyz');
+    await waitFor(() => expect(document.querySelector('header a[href="/navod"]')).not.toBeNull());
+    expect(document.querySelector('header a[aria-current="page"]')).toBeNull();
   });
 
   it('DSH-014 AC2, DSH-015 AC3, AC4: with an organiser session it offers the console and a sign-out that ends the session and stays on the page', async () => {
@@ -82,6 +87,21 @@ describe('DSH-014 the platform header', () => {
     await waitFor(() => expect(entries()).toEqual([SIGNED_OUT, SIGNED_OUT]));
     expect(requests.filter((p) => p === '/api/auth/sign-out')).toHaveLength(1);
     expect(router.state.location.pathname).toBe('/navod');
+  });
+
+  it('DSH-014 AC5: after a sign-out the keyboard focus stays in the header: on the organiser link, or on the "Menu"', async () => {
+    for (const [row, next] of [['.sign-in-links-wide', '.sign-in-links-wide a[href="/admin/sign-in"]'], ['.sign-in-menu-list', '.sign-in-summary']] as const) {
+      session = ORGANISER;
+      renderAt('/navod');
+      await waitFor(() => expect(entries()[0]).toEqual(SIGNED_IN));
+      document.querySelector<HTMLDetailsElement>('.sign-in-menu')!.open = true;
+      const button = document.querySelector<HTMLButtonElement>(`header ${row} button`)!;
+      button.focus();
+      fireEvent.click(button);
+      await waitFor(() => expect(entries()[0]).toEqual(SIGNED_OUT));
+      expect(document.activeElement).toBe(document.querySelector(`header ${next}`));
+      cleanup();
+    }
   });
 
   it('DSH-015 AC5: a failed sign-out keeps the session and the entries, and says so', async () => {

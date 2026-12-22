@@ -28,7 +28,7 @@ export function useOrganiserSignOut() {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  async function run() {
+  async function run(button: HTMLElement) {
     if (pending) return;
     setPending(true);
     setFailed(false);
@@ -38,9 +38,11 @@ export function useOrganiserSignOut() {
       setFailed(true);
       return;
     }
+    // The button is about to go: a keyboard user continues from the organiser link beside it.
+    if (document.activeElement === button) (button.previousElementSibling as HTMLElement | null)?.focus();
     setOrganiserSession(queryClient, false);
-    // The console's answers belong to the ended session.
-    queryClient.removeQueries({ queryKey: ['admin'] });
+    // The console's answers belong to the ended session. A console opened meanwhile finds out by its own check.
+    queryClient.removeQueries({ queryKey: ['admin'], type: 'inactive' });
   }
-  return { signOut: () => void run(), pending, failed };
+  return { signOut: (button: HTMLElement) => void run(button), pending, failed };
 }

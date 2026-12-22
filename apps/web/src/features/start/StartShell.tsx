@@ -34,17 +34,21 @@ export function StartShell({ children, fill = false }: { children: ReactNode; fi
           </Link>
           <div className="top-actions">
             <HeaderMenu>
-              <Link className="sign-in-link" to="/turnaje">{tc('header.tournaments')}</Link>
-              <Link className="sign-in-link" to="/navod">{tc('header.guide')}</Link>
-              {organiser ? (
-                <>
-                  <Link className="sign-in-link" to="/admin">{tc('header.console')}</Link>
-                  <button type="button" className="sign-in-link" onClick={organiserSignOut.signOut} disabled={organiserSignOut.pending}>
-                    {tc('header.signOut')}
-                  </button>
-                </>
-              ) : (
-                <Link className="sign-in-link" to="/admin/sign-in">{tc('header.organisers')}</Link>
+              <Link className="sign-in-link" to="/turnaje" activeOptions={{ exact: true }}>{tc('header.tournaments')}</Link>
+              <Link className="sign-in-link" to="/navod" activeOptions={{ exact: true }}>{tc('header.guide')}</Link>
+              <Link className="sign-in-link" to={organiser ? '/admin' : '/admin/sign-in'}>
+                {organiser ? tc('header.console') : tc('header.organisers')}
+              </Link>
+              {/* aria-disabled, not disabled, so the button keeps the focus while the sign-out runs. */}
+              {organiser && (
+                <button
+                  type="button"
+                  className="sign-in-link"
+                  onClick={(event) => organiserSignOut.signOut(event.currentTarget)}
+                  aria-disabled={organiserSignOut.pending}
+                >
+                  {tc('header.signOut')}
+                </button>
               )}
             </HeaderMenu>
             <button
