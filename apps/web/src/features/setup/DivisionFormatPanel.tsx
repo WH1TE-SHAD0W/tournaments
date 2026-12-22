@@ -252,7 +252,7 @@ export function DivisionFormatPanel({ settings }: DivisionFormatPanelProps) {
                     <button ref={saveRef} className="admin-primary-button" type="submit" disabled={saving}>
                       {saving ? t('setup.division.saving') : t('setup.division.save')}
                     </button>
-                    <button className="admin-secondary-button" type="button" disabled={saving} onClick={() => closeEditor(division.id)}>
+                    <button className="admin-secondary-button" type="button" disabled={saving} onClick={() => { setNotice(null); closeEditor(division.id); }}>
                       {t('setup.division.cancel')}
                     </button>
                   </div>

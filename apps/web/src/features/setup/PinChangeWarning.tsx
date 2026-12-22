@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 
 /**
  * ADM-004 item 11 e, BUF-001 item 7: the warning that a PIN change signs everyone out, shown as a popup on the "Zmeniť
@@ -12,7 +12,18 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
  * on the button, or Enter in the field) always passes. A mouse leaving, the keyboard focus leaving, a tap outside or
  * Escape closes it (WCAG 1.4.13). It is always in the document (hidden when closed) as the button's description.
  */
-export function PinChangeWarning({ tipId, warning, children }: { tipId: string; warning: string; children: ReactNode }) {
+export function PinChangeWarning({
+  tipId,
+  warning,
+  restoring,
+  children,
+}: {
+  tipId: string;
+  warning: string;
+  /** True while the panel puts the focus back after a save: that focus does not open the popup, which would cover the result. */
+  restoring?: RefObject<boolean>;
+  children: ReactNode;
+}) {
   const root = useRef<HTMLSpanElement>(null);
   // The pointer type of the press in progress; cleared when it ends without a click (a scroll, a long-press).
   const pointer = useRef<string | null>(null);
@@ -74,7 +85,7 @@ export function PinChangeWarning({ tipId, warning, children }: { tipId: string; 
         pointer.current = null;
       }}
       onFocus={() => {
-        if (pointer.current === null) setFocus(true);
+        if (pointer.current === null && !restoring?.current) setFocus(true);
       }}
       onBlur={() => {
         setFocus(false);

@@ -212,6 +212,8 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
   const status = record.status;
   const next: LifecycleKind | null = status === 'Draft' ? 'start' : status === 'Running' ? 'complete' : null;
   const busyAll = busy || sending !== null;
+  // The start or complete check found the tournament already completed: its button goes after the dialog gave the focus back.
+  useKeepFocus(!(next === null && notice !== null), actionRef, stateRef);
 
   const notes: string[] =
     asking === 'start'

@@ -19,11 +19,11 @@ const DIVISIONS = [
 ];
 
 /** The tournament and its divisions; every PATCH is stored under a new version, or refused with `refusal`. */
-function fakeServer(refusal?: { status: number; code: string }) {
+function fakeServer(refusal?: { status: number; code: string }, start: Record<string, unknown> = {}) {
   let version = 1;
   const stored: Record<string, unknown> = {
     id: 'current', name: 'Rally — Slovenský pohár', venue: 'Bratislava', date: '2026-12-29', status: 'Draft',
-    refereePinSet: false, buffetPinSet: false, registrationOpen: false, settings: {},
+    refereePinSet: false, buffetPinSet: false, registrationOpen: false, settings: {}, ...start,
   };
   const record = () => ({ ...stored, version: `v${version}` });
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -42,6 +42,7 @@ function fakeServer(refusal?: { status: number; code: string }) {
     version += 1;
     return json(200, record());
   }));
+  return stored;
 }
 
 function renderScreen() {
@@ -59,6 +60,8 @@ const panelOf = (element: HTMLElement) => element.closest('section.admin-panel')
 function press(button: HTMLElement) {
   button.focus();
   fireEvent.click(button);
+  // A browser drops the focus of a button that gets disabled while it saves; jsdom does not, so the test does it.
+  if ((button as HTMLButtonElement).disabled) button.blur();
 }
 
 /** The result is in the panel of the button, in a live region, and the focus is on the button, not on the message. */
@@ -107,6 +110,34 @@ describe('ADM-002 item 1 Default: a save confirms inside its own panel', () => {
     press(within(panel).getByRole('button', { name: /^Uložiť PIN/ }));
     expect(await within(panel).findByText(i18n.t('admin:setup.pin.savedFirst'))).toBeInTheDocument();
     await waitFor(() => expect(within(panel).getByRole('button', { name: /^Zmeniť PIN$/ })).toHaveFocus());
+    // The focus put back after the save does not open the warning popup over the result.
+    expect(within(panel).getByRole('tooltip', { hidden: true })).not.toBeVisible();
+  });
+
+  it('ADM-002 AC1 Default: a new try clears the old result, so a confirmation never stands beside a validation error', async () => {
+    fakeServer();
+    renderScreen();
+    const panel = await screen.findByRole('region', { name: i18n.t('admin:setup.regSettings.title') });
+    const save = within(panel).getByRole('button');
+    press(save);
+    const unchanged = i18n.t('admin:setup.regSettings.unchanged');
+    expect(await within(panel).findByText(unchanged)).toBeInTheDocument();
+    fireEvent.change(within(panel).getByRole('spinbutton'), { target: { value: '0' } });
+    press(save);
+    expect(within(panel).getByRole('alert')).toHaveTextContent(i18n.t('admin:setup.regSettings.validation.capInvalid'));
+    expect(within(panel).queryByText(unchanged)).toBeNull();
+  });
+
+  it('ADM-002 AC2: a tournament another admin already completed says so in the panel, and the focus stays in the panel', async () => {
+    const stored = fakeServer(undefined, { status: 'Running' });
+    renderScreen();
+    const complete = await screen.findByRole('button', { name: i18n.t('admin:setup.lifecycle.button.complete') });
+    const panel = panelOf(complete);
+    stored.status = 'Completed';
+    press(complete);
+    expect(await within(panel).findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(within(panel).queryByRole('button', { name: i18n.t('admin:setup.lifecycle.button.complete') })).toBeNull());
+    await waitFor(() => expect(panel).toContainElement(document.activeElement as HTMLElement));
   });
 
   it("ADM-002 AC1 Default: a division's match format save shows the message in that division's row", async () => {

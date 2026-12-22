@@ -45,7 +45,8 @@ and manage every tournament.
      used-timeout icon (SCO-009 item 6; on by default, the `tvTimeoutIcon` settings key).
      Default: a save on the setup screen shows its result inside the panel that saved, by its save button
      (for a division's own match format, in that division's row). The page does not scroll and the focus
-     stays on the button. A confirmation is announced to screen readers and goes away after 6 seconds; an
+     stays on the button; a division's editor closes after its save, so there the focus goes to the
+     division's edit button, brought into view if needed. A confirmation is announced to screen readers and goes away after 6 seconds; an
      error, a version conflict included, is announced and stays until the panel's next action (settled by
      default, 2026-12-22, #1407).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a

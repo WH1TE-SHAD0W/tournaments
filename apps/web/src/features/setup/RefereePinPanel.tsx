@@ -27,7 +27,7 @@ interface RefereePinPanelProps {
 }
 
 /** Where the focus goes after a cancel or a save, whatever its result: the save button. `null` when no step has ended. */
-type Restore = 'save' | null;
+type Restore = 'cancel' | 'save' | null;
 
 /**
  * The shared referee PIN (ADM-004 item 1), ported from the prototype's "SPOLOČNÝ PIN ROZHODCOV" field. The field starts
@@ -58,6 +58,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   const saveRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef<Restore>(null);
+  const restoring = useRef(false);
   // The buffet panel is the same form with its own copy, ids and fields (BUF-001 items 1 and 2).
   const copy = kind === 'buffet' ? 'setup.buffetPin' : 'setup.pin';
   const ids = kind === 'buffet' ? 'setup-buffet-pin' : 'setup-pin';
@@ -96,7 +97,12 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     const element = saveRef.current;
     if (element && !element.disabled) {
       restoreFocus.current = null;
+      // Focus the admin moved elsewhere while the PIN was saving is left alone.
+      const active = document.activeElement;
+      if (active !== null && active !== document.body && active !== element) return;
+      restoring.current = target === 'save';
       element.focus({ preventScroll: true });
+      restoring.current = false;
     }
   }, [confirming, busy]);
 
@@ -145,6 +151,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || confirming) return;
+    setNotice(null);
     const found = checkRefereePin(pin);
     setProblem(found);
     if (found) {
@@ -159,7 +166,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   }
 
   function cancel() {
-    restoreFocus.current = 'save';
+    restoreFocus.current = 'cancel';
     setConfirming(false);
   }
 
@@ -251,11 +258,9 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
           </button>
           {/* ADM-004 item 11 d and e: with a PIN set the button reads "Zmeniť PIN" and the warning is its popup. Item 11 f:
               it is the last line of the centred column, under the two buttons above. */}
-          {/* Above the button, not under it: the warning popup opens under it when the focus comes back (ADM-002 item 1 Default). */}
-          <PanelNotice notice={notice} onDone={() => setNotice(null)} />
           {!confirming && (
             pinSet ? (
-              <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>
+              <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)} restoring={restoring}>
                 <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy} aria-describedby={`${ids}-warning`}>
                   {pending ? t(`${copy}.saving`) : t(`${copy}.change`)}
                   <Check aria-hidden="true" />
@@ -269,6 +274,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             )
           )}
         </div>
+        <PanelNotice notice={notice} onDone={() => setNotice(null)} />
         {problem && (
           <p id={`${ids}-error`} className="admin-field-error" role="alert">
             {t(`${copy}.validation.${problem}`)}

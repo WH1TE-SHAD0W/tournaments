@@ -101,6 +101,7 @@ export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChan
       void run(lost);
       return;
     }
+    setNotice(null);
     const found = checkStandingsForm(form);
     setProblem(found);
     if (found) return;

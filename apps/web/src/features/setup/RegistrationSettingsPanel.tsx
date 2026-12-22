@@ -93,6 +93,7 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
       void run(lost);
       return;
     }
+    setNotice(null);
     if (checkRegistrationForm(form) !== null) {
       setProblem(true);
       capRef.current?.focus();
