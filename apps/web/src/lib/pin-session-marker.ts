@@ -39,9 +39,10 @@ export function markPinSession(tournamentId: string, role: PinRole): void {
   changed();
 }
 
-export function clearPinSession(tournamentId: string): void {
+/** Drops the note of the session that ended; a note of the other role is a newer sign-in in another tab and stays. */
+export function clearPinSession(tournamentId: string, role: PinRole): void {
   try {
-    storage()?.removeItem(`${PREFIX}${tournamentId}`);
+    if (pinSessionRole(tournamentId) === role) storage()?.removeItem(`${PREFIX}${tournamentId}`);
   } catch {
     // Nothing to clear.
   }

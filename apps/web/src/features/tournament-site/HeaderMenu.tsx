@@ -44,12 +44,12 @@ function Disclosure({ className, summary, children }: { className: string; summa
 export function HeaderMenu({ children, signOuts }: { children: ReactNode; signOuts?: ReactNode }) {
   const { t } = useTranslation('common');
   const row = useRef<HTMLElement>(null);
-  const signOutFocused = useRef(false);
+  const signOutPicked = useRef(false);
   const hasSignOuts = Boolean(signOuts);
   useLayoutEffect(() => {
     // The last sign-out took its own menu away: a keyboard user continues from the link before it.
-    if (!hasSignOuts && signOutFocused.current) row.current?.querySelector<HTMLElement>(':scope > a:last-of-type')?.focus();
-    signOutFocused.current = false;
+    if (!hasSignOuts && signOutPicked.current && document.activeElement === document.body) row.current?.querySelector<HTMLElement>(':scope > a:last-of-type')?.focus();
+    signOutPicked.current = false;
   }, [hasSignOuts]);
   return (
     <>
@@ -58,11 +58,7 @@ export function HeaderMenu({ children, signOuts }: { children: ReactNode; signOu
         {signOuts && (
           <span
             className="contents"
-            onFocus={() => (signOutFocused.current = true)}
-            onBlur={(event) => {
-              // Removing the focused element is not the user leaving it (some browsers report it as a blur).
-              if (event.target.isConnected && event.relatedTarget) signOutFocused.current = false;
-            }}
+            onClick={() => (signOutPicked.current = true)}
           >
             <Disclosure
               className="sign-out-menu"

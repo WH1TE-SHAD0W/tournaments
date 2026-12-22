@@ -8,6 +8,7 @@ import { LiveProvider } from '@/lib/live/provider';
 import { makeLiveClient } from './live-client';
 import { tapStoreKey } from '../tap-store';
 import { getDeviceId } from '@/lib/device';
+import { RpcError } from '@/lib/rpc';
 
 // SCO-013 AC1 to AC3 and LIV-003 AC2, AC3 on the scoring screen: the taps wait on the phone while the connection is down,
 // the badge says so, a reload keeps them, the replay keeps the order and the request ids, and a conflict or an admin
@@ -75,6 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -173,7 +175,31 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
     expect(steps).toEqual(['preload', 'signout']);
     expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).not.toBeNull();
     mockNavigate.mockReset();
-    window.history.replaceState(null, '', '/');
+    cleanup();
+    // The header asks for the organiser session through the same `fetch`: only the taps count here.
+    const taps = () => fetchMock.mock.calls.filter((call) => !String(call[0]).includes('get-session'));
+    const firstId = requestIdOf(taps()[0]!);
+
+    // The browser's Back opens the match without a session: the tap is neither sent nor dropped.
+    fetchMock.mockReset();
+    mockGet.mockRejectedValue(new RpcError(401, 'UNAUTHORIZED'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LiveProvider client={makeLiveClient(client).client}><ScoringScreen matchId="m1" /></LiveProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('score.notice_session')).toBeTruthy();
+    expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).not.toBeNull();
+    expect(taps()).toEqual([]);
+    cleanup();
+
+    // After a new sign-in the match replays the tap once, with the same id.
+    fetchMock.mockResolvedValue(tapOk(6, [4, 2]));
+    mountWith(match());
+    await waitFor(() => expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).toBeNull(), { timeout: 5000 });
+    expect(taps()).toHaveLength(1);
+    expect(requestIdOf(taps()[0]!)).toBe(firstId);
   });
 
   it('SCO-013 AC1, LIV-003 AC2: a reload (remount) keeps the waiting taps and the badge, and the taps are sent again', async () => {

@@ -19,7 +19,9 @@ describe('DSH-012 item 8: the PIN-session note in this browser (#1226)', () => {
 
   it('DSH-012 AC8: a sign-out removes the note; anything else stored there is not a session', () => {
     markPinSession('t1', 'buffet');
-    clearPinSession('t1');
+    clearPinSession('t1', 'referee');
+    expect(pinSessionRole('t1')).toBe('buffet');
+    clearPinSession('t1', 'buffet');
     expect(pinSessionRole('t1')).toBeNull();
     localStorage.setItem('rally_pin_session:t1', 'something-else');
     expect(pinSessionRole('t1')).toBeNull();

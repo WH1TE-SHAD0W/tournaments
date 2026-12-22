@@ -12,7 +12,7 @@ async function signOutReferee(tournamentId: string): Promise<void> {
   const res = await api.api.referee.signout.$post({});
   // A page of the venue's Wi-Fi may answer 200 too: only the server's own answer is a sign-out.
   if ((await res.json()).success !== true) throw new Error('sign-out not confirmed');
-  clearPinSession(tournamentId);
+  clearPinSession(tournamentId, 'referee');
 }
 
 /** What the page itself does around a sign-out. */

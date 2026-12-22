@@ -153,10 +153,10 @@ describe('BUF-004 and BUF-002 on the buffet page', () => {
     },
   );
 
-  it('DSH-015 AC5: a failed sign-out keeps the table and the note', async () => {
+  it.each(['Odhlásiť sa', 'Odhlásiť sa (bufet)'])('DSH-015 AC5: a failed sign-out ("%s") says so and keeps the table and the note', async (label) => {
     await signInAs();
     signOutFails = true;
-    fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Odhlásiť sa (bufet)')!);
+    fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!);
     expect((await screen.findByRole('alert')).textContent).toBe('Odhlásenie sa nepodarilo. Skúste to znova.');
     expect(screen.getByRole('heading', { level: 1, name: 'Hráči a jedlo' })).toBeTruthy();
     expect(localStorage.getItem(`rally_pin_session:${T}`)).toBe('buffet');
