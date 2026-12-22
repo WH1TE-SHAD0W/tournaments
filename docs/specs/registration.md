@@ -177,7 +177,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** accepted
-- **Delivered by:** waits for its issues (#1408–#1414, epic #1405)
+- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the other items wait for their issues (#1409–#1414, epic #1405)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
      by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
@@ -240,4 +240,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   the real name (7b), for the 29 Dec event (1a). Item 7 (search) settled by default, 2026-12-22 (the owner did not
   answer it separately). The clash code `NICKNAME_TAKEN` and items 10 to 13 settled by default, 2026-12-22.
   2026-12-22: owner's answer on #1415 (question 1, option a): item 14 added, replacing the Open line: a ticked box
-  stores no nickname and an edit that ticks it clears the nickname.
+  stores no nickname and an edit that ticks it clears the nickname. 2026-12-22: item 4 implemented via #1408.

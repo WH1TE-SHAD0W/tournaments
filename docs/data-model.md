@@ -57,7 +57,9 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 |---|---|---|---|---|
 | `id` | uuid, PK | no | random | |
 | `tournament_id` | text | no | | the tournament → `tournaments.id` (restrict); index `players_tournament_id_idx` (ADM-011) |
-| `name` | text | no | | full name, public (PRV-001) **PD** |
+| `name` | text | no | | full name, public (PRV-001); hiding it behind the nickname is **not built yet (#1411)** **PD** |
+| `show_name` | boolean | no | `true` | false: the player is shown publicly under the nickname (REG-008 item 5, **not built yet: #1411**); check `players_hidden_name_has_nickname` |
+| `nickname` | text | yes | | at most 30 characters (check `players_nickname_length`); null when `show_name` is true (REG-008 item 14, kept by the service) **PD** |
 | `age` | integer | yes | | age, admin-only, never public **PD** |
 | `sex` | text | yes | | `M`, `F` or `other` (from validation), admin-only **PD** |
 | `phone` | text | yes | | only when the admin enables it (REG-002) **PD** |
@@ -311,6 +313,8 @@ Besides primary keys and the foreign keys listed with each table:
 | `players_tournament_id_idx` | `players.tournament_id` | btree |
 | `audit_entries_tournament_id_created_at_idx` | `audit_entries` (`tournament_id`, `created_at DESC`) | btree |
 | `players_final_placing_range` | `players.final_placing` | check: null or 1 to 4 |
+| `players_nickname_length` | `players.nickname` | check: null or at most 30 characters |
+| `players_hidden_name_has_nickname` | `players` (`show_name`, `nickname`) | check: `show_name OR nickname IS NOT NULL` |
 | `user_email_unique` | `user.email` | unique |
 | `session_token_unique` | `session.token` | unique |
 | `audit_entries_created_at_idx`, `…_match_id_idx`, `…_player_id_idx`, `…_what_idx` | `audit_entries` | btree |
@@ -324,6 +328,7 @@ No other index exists; foreign-key columns have no index of their own.
 | Where | What | When it is removed (as built) |
 |---|---|---|
 | `players.name` | full name (public) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
+| `players.nickname` | the public name of a player who hides the full name (REG-008) | to be removed on "delete this player" (REG-008 item 9): **not built yet (#1410)**; no code stores a nickname before that issue. Otherwise kept, like the name. |
 | `players.age`, `sex`, `phone`, `email` | admin-only data | on "delete this player" (built). After the event, once its divisions are final (PRV-003): **not built yet (#438)**. |
 | `players.personal_token_hash` | hash of the link | set to `deleted` on "delete this player" |
 | `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
@@ -337,6 +342,12 @@ Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 
 after a deletion do not hold the data.
 
 ## Notes per migration
+
+### Public name or nickname (migration 0028, #1408)
+`players.show_name` (boolean, not null, default `true`) and `players.nickname` (text, nullable), with the two check
+constraints above and no index (REG-008 item 4). Existing players keep `show_name = true` and no nickname. The clash
+check of REG-008 item 2 runs in the service: it ignores diacritics with `unaccent`, which is not immutable, so no
+unique index can hold it.
 
 ### Phases (migration 0026, #1317)
 - `players.phase` and `divisions.phase` (integer, not null, default `1`, no index, no new table; owner's decision
