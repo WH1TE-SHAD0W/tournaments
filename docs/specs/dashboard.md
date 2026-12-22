@@ -1,6 +1,6 @@
 # Spec: dashboard and TV mode
 
-- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** #30, #28, #1018
+- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** #30, #28, #1018, #1396
 - **Intent:** `context.md` §2, §4 item 7 · **ADRs:** 0006 · **Design:** `docs/02-flows.md` (Dashboard and TV mode)
 
 ## Purpose
@@ -233,10 +233,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   1. `/` is a static page, with no login and no tournament data, that explains in Slovak what the app
      is.
   2. It links to the tournament list `/turnaje` (DSH-009) and has a "For organisers" button that
-     opens `/admin/sign-in` (ADM-001).
+     opens `/admin/sign-in` (ADM-001). Default: these stay in the page's sections (DSH-013) beside the same links in
+     the header (DSH-014).
   3. `/` no longer redirects to the Tables tab.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform); it settles the
   open question of #913 (what `/` shows).
+  2026-12-22: item 2 points to the header's links (DSH-014, #1397); the page's own buttons are unchanged (settled by
+  default, 2026-12-22), so the status stays.
 
 ### DSH-009 `/turnaje` lists the public tournaments
 - **Status:** implemented
@@ -268,8 +271,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`)
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
-     tournament data and calls no endpoint. It never shows the referee PIN or any personal data
-     (registration has no key, REG-001).
+     tournament data and calls no endpoint except the header's organiser session check (DSH-014 item 3). It never
+     shows the referee PIN or any personal data (registration has no key, REG-001).
   2. It has three walkthroughs, each a numbered list of steps in Slovak, in this order:
      - **Organiser** (the admin who runs the event): sign in to the admin console with email and
        password; set up the tournament (name, date, venue, tables, match formats); open
@@ -302,33 +305,39 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   `/navod`, the walkthroughs follow the outline in #914 as written, and the start page links to the
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
+  2026-12-22: item 1 names the header's session check (DSH-014, #1397); the page itself is unchanged, so the status stays.
 
-### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin, and a register button
-- **Status:** implemented
+### DSH-012 The tournament header links to the tournament list, the manual and the sign-ins, and has a register button
+- **Status:** accepted
 - **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
   (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
   the player page, the referee pages and the buffet page; tests
   `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
   session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen by #1090
-  (`apps/web/src/features/buffet/BuffetSignIn.tsx`); items 6 to 9, the register button in the public header, by #1238 (`apps/web/src/features/dashboard/PublicShell.tsx`, `apps/web/src/features/tournament-site/use-signed-in.ts`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/dashboard/__tests__/PublicShell.test.tsx`, `e2e/header-register.spec.ts`)
+  (`apps/web/src/features/buffet/BuffetSignIn.tsx`); items 6 to 9, the register button in the public header, by #1238 (`apps/web/src/features/dashboard/PublicShell.tsx`, `apps/web/src/features/tournament-site/use-signed-in.ts`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/dashboard/__tests__/PublicShell.test.tsx`, `e2e/header-register.spec.ts`); the 2026-12-22 changes to items 1, 2 and 5 wait for #1398
 - **Acceptance:**
-  1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
-     "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
-     each opens that tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-014).
-  2. At 390 px width the three collapse into one "Prihlásenie" menu holding the same three entries; the header does not
-     overflow horizontally. Default: below 400 px the menu shows its icon only, its name kept for screen readers; it
-     closes when an entry is picked or on Escape.
-  3. The buttons are always shown, also when a session exists; a signed-in visitor opening the matching button lands on
+  1. The header of each tournament page (`/t/<tournament>/…`: the public site, registration, player, referee and
+     buffet pages) shows five small links, visible to everyone and visually quieter than the two main tabs: "Turnaje"
+     (`/turnaje`, DSH-009), "Návod" (`/navod`, DSH-011), "Bufet", "Rozhodca" and "Admin". The last three open that
+     tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-014). The logo opens the start page `/`
+     (DSH-008). Default: the links stand in that order, on the right before the live badge, and open in the same tab.
+  2. At 390 px width the logo, the register button (item 6) and the theme toggle, on the pages that have them, stay
+     visible, and the five links are in one "Menu" (it replaces the "Prihlásenie" menu), with the sign-out entries
+     (DSH-015) below them; the header does not overflow horizontally. Default: the links fold into the menu whenever
+     the header is narrower than 1200 px, so no width between a phone and a desktop overflows; below 400 px the menu
+     shows its icon only, its name kept for screen readers; it closes when an entry is picked or on Escape. A page's
+     own back link and live badge stay where they are.
+  3. The links are always shown, also when a session exists; a signed-in visitor opening the matching link lands on
      that role's own page. Signing in as the other PIN role replaces the current PIN session (BUF-011); the admin
      session is separate.
-  4. The buttons are links only: a visitor without a session sees the PIN or password screen and no data (BUF-004
+  4. The sign-in entries are links only: a visitor without a session sees the PIN or password screen and no data (BUF-004
      item 4, SCO-001); the PIN or password is the lock, not the link.
-  5. Slovak labels come only from `apps/web/src/locales/sk/`; the header on the start page `/` and `/turnaje`, which
-     belong to no tournament, shows none. Default: the TV page (`/t/<id>/tv`) shows none either (TV mode has no
-     controls).
+  5. Slovak labels come only from `apps/web/src/locales/sk/`; the platform pages `/`,
+     `/turnaje` and `/navod`, which belong to no tournament, have their own header (DSH-014), as the not-found screen (DSH-010) does. Default: the TV page
+     (`/t/<id>/tv`) shows none of this (TV mode has no controls).
   6. While the tournament's registration window is open (REG-001), the public site's header shows a big, prominent
      orange "Registrácia" button in place of the live badge; it opens that tournament's registration form
-     (`/t/<tournament>/register`, REG-001). At 390 px it sits beside the "Prihlásenie" menu and
+     (`/t/<tournament>/register`, REG-001). At 390 px it sits beside the "Menu" and
      the theme toggle and the header does not overflow horizontally.
   7. While the window is closed, the header shows the live badge as before, plus a small quiet text
      "Registrácia uzavretá".
@@ -346,6 +355,9 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   registration is open, the closed text, nothing for a signed-in visitor). The meaning of signed in (item 8) and
   item 9 settled by default, 2026-12-19.
   2026-12-19: items 6 to 9 delivered by #1238. Item 8's PIN sessions are known from a note this browser keeps on a PIN sign-in (the role only), so the header asks the server nothing that fails for a visitor without a session (settled by default, 2026-12-19).
+  2026-12-22: owner's decision on #1397 (epic #1396): items 1, 2 and 5 changed ("Turnaje" and "Návod" join the links,
+  the logo opens `/`, one "Menu" on a phone in place of "Prihlásenie", the platform pages get DSH-014). The order of
+  the links, the same tab and the 1200 px fold settled by default, 2026-12-22. Status back to accepted until #1398's build.
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
 - **Status:** implemented
@@ -366,7 +378,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      `prefers-reduced-motion` the page moves between sections without animation.
   5. Default: the closing section links to `/turnaje` (DSH-009), `/navod` (DSH-011) and the organisers'
      sign-in `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login, and the page calls no endpoint and
-     loads no tournament data, so it has no registration button.
+     loads no tournament data, so it has no registration button. The header's organiser session check (DSH-014
+     item 3) is the only request.
   6. Pictures are compositions of the real screens' parts (ADR 0015) with synthetic names only
      (`docs/05-slovak.md`); never age or sex (PRV-001), no WTT branding. All copy comes from
      `apps/web/src/locales/sk/`.
@@ -376,3 +389,55 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   change it"), so its four questions took the recommended answer: the showcase is `/` with no new route
   (item 1), the seven sections of #913 (item 2), no registration button (item 5), and the spec before the
   build. Items 1, 2, 5 and 7 settled by default, 2026-12-19. 2026-12-19: all items delivered by #913.
+  2026-12-22: item 5 names the header's session check (DSH-014, #1397); the sections are unchanged, so the status stays.
+
+### DSH-014 The platform pages have a header with the tournament list, the manual and the organiser's way in
+- **Status:** accepted
+- **Delivered by:** waits for #1399
+- **Acceptance:**
+  1. The header of `/`, `/turnaje`, `/navod` and, by Default, the not-found screen (DSH-010) shows the logo (opens `/`), "Turnaje" (`/turnaje`), "Návod" (`/navod`),
+     one organiser link and the theme toggle. Default: the links stand in that order, in the style of the tournament
+     header's links (DSH-012), and open in the same tab; the link of the page being shown is marked as current.
+  2. Without an organiser session (ADM-001) the organiser link reads "Pre organizátorov" and opens `/admin/sign-in`.
+     With one it reads "Konzola" and opens `/admin`, and the header also offers "Odhlásiť sa", which ends the organiser
+     session (DSH-015 items 3 to 5) and stays on the page; the link then reads "Pre organizátorov" again.
+  3. Default: the session is known from the check DSH-012 item 8 uses (`/api/auth/get-session`, which answers `200`
+     without a session), kept for five minutes; an organiser sign-in or sign-out in this tab, the console's included,
+     updates it at once. Until it answers, and when it fails, the header shows "Pre
+     organizátorov". It is the only request the header makes.
+  4. The header has no referee and no buffet entry: a referee picks the tournament from "Turnaje" and uses that
+     tournament's "Rozhodca" (DSH-012).
+  5. At 390 px width the logo and the theme toggle stay visible and everything else is in the same "Menu" as DSH-012
+     item 2, with the same fold, keyboard behaviour and 44 px targets; the header does not overflow horizontally.
+  6. Slovak labels come only from `apps/web/src/locales/sk/`.
+- **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396); it replaces DSH-012 item 5's "the start page
+  and `/turnaje` show none". The Defaults of items 1 and 3 settled by default, 2026-12-22.
+
+### DSH-015 Each signed-in role can log out from the header
+- **Status:** accepted
+- **Delivered by:** waits for #1399 (the platform header's organiser sign-out) and #1400 (the tournament headers)
+- **Acceptance:**
+  1. The tournament header (DSH-012) offers one sign-out entry per session this browser holds on this tournament:
+     referee, buffet and organiser. Without a session it offers none. A browser holds at most one PIN session
+     (BUF-011), so there are at most two entries.
+  2. Default: the entries read "Odhlásiť sa (rozhodca)", "Odhlásiť sa (bufet)" and "Odhlásiť sa (admin)", in that
+     order, after the links; they name the role only, never the typed name. The last one follows the "Admin" label
+     (DSH-012 item 1). While the links are folded, the entries are in the "Menu"; otherwise they are in a small
+     "Odhlásiť sa" menu of the same kind after the links, shown only while there is an entry.
+  3. An entry ends only its own session: the referee session (SCO-001 item 8), the buffet
+     session (BUF-002) or the organiser session (ADM-001). The other sessions, and other devices, are not affected.
+     There is no "log out of everything". Default: no confirmation is asked.
+  4. After a sign-out the entry disappears. From a referee page the referee sign-out opens the tournament's PIN screen
+     (`/t/<id>/referee/pin`); on the buffet page the buffet sign-out shows its PIN screen. Default: on any other page
+     the visitor stays where they are, and the header's registration part (DSH-012 items 6 to 8) follows at once.
+  5. Default: a failed sign-out (no connection, or an answer that is not a success) changes nothing: the session and the entry
+     stay, and the header shows "Odhlásenie sa nepodarilo. Skúste to znova." (the console's text, ADM-001), announced
+     to screen readers.
+  6. Default: a PIN session is known from the note this browser keeps on a PIN sign-in (DSH-012 item 8), and also from
+     being on a referee page past the PIN screen or on the buffet page signed in; an organiser session from the check
+     of DSH-014 item 3. A PIN sign-in removes this browser's notes of every other
+     tournament, because the new session replaces theirs. A note left behind by a session that has already ended still shows its entry; using it clears
+     the note.
+  7. The buffet page's own "Odhlásiť sa" button and the console's (ADM-001) stay.
+- **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). The Defaults of items 2 to 6 settled by
+  default, 2026-12-22.
