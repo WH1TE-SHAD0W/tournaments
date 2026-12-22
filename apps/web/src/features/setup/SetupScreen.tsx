@@ -8,6 +8,7 @@ import { RpcError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
+import { SponsorsPanel } from '../sponsors/SponsorsPanel';
 import { fetchSetup, saveSetup, setupKey, type SetupRecord } from './setup-api';
 import { RefereePinPanel, type PinNotice } from './RefereePinPanel';
 import { MatchFormatPanel } from './MatchFormatPanel';
@@ -363,6 +364,7 @@ export function SetupScreen() {
         />
       )}
       {record && <DivisionFormatPanel settings={record.settings} onNotice={setNotice} />}
+      {form && <SponsorsPanel />}
       {notice && (
         <p
           ref={noticeRef}

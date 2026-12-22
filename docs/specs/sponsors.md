@@ -32,8 +32,8 @@ organiser-defined categories.
 ### SPN-002 The organiser adds, edits, orders and deletes sponsors
 - **Status:** implemented
 - **Delivered by:** #1389 (`/api/admin/t/:tournamentId/sponsors`: `routes.ts`, `service.ts` and `validation.ts` in
-  `apps/server/src/modules/sponsors/`; test `__tests__/sponsors-routes.test.ts`); the panel's sentence of item 10
-  comes with SPN-006
+  `apps/server/src/modules/sponsors/`; test `__tests__/sponsors-routes.test.ts`); #1392 (the panel's
+  sentence of item 10, SPN-006)
 - **Acceptance:**
   1. The tournament's organiser and any platform admin list, create, edit, reorder and delete its sponsors. Without a
      console session the answer is `401`; another organiser gets `403` (ADM-011 item 4); a referee or buffet session
@@ -61,7 +61,7 @@ organiser-defined categories.
   10. Default: sponsor texts hold no player data, and the setup panel (SPN-006) says not to enter players' names.
      "Delete this player" (PRV-004) does not search them; the organiser edits or deletes a sponsor that names one.
 - **History:** 2026-12-22: new, owner's decisions 2, 3 and 4 on #1387. Items 5 to 8 and 10 and item 9's audit
-  content settled by default, 2026-12-22. 2026-12-22: delivered by #1389.
+  content settled by default, 2026-12-22. 2026-12-22: delivered by #1389. 2026-12-22: item 10's sentence on the panel delivered by #1392.
 
 ### SPN-003 Sponsor logos are checked, cleaned and kept in the private bucket
 - **Status:** implemented
@@ -118,8 +118,9 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 and 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1390.
 
 ### SPN-006 The setup screen has a sponsors panel
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1392 (`SponsorsPanel.tsx`, `sponsors-model.ts` and `sponsors-api.ts` in `apps/web/src/features/sponsors/`;
+  tests `__tests__/SponsorsPanel.test.tsx`, `__tests__/sponsors-model.test.ts`, `e2e/admin-sponsors.spec.ts`)
 - **Acceptance:**
   1. The setup screen (`/admin/t/<id>/setup`, ADM-002) has a panel **Sponzori** that lists the sponsors with name,
      category and logo, and adds, edits, reorders and deletes them (SPN-002) and uploads, replaces and removes a logo
@@ -131,7 +132,7 @@ organiser-defined categories.
      and the panel states the allowed types and size and asks not to enter players' names (SPN-002 item 10).
   4. The panel is composed from the setup screen's existing panels and form parts (ADR 0015) and works at 390×844 and
      1920×1080 without horizontal scrolling. All text comes from `apps/web/src/locales/sk/`.
-- **History:** 2026-12-22: new, owner's decisions 2 to 5 on #1387. Item 3 settled by default, 2026-12-22.
+- **History:** 2026-12-22: new, owner's decisions 2 to 5 on #1387. Item 3 settled by default, 2026-12-22. 2026-12-22: delivered by #1392.
 
 ### SPN-007 The public pages end with a "Partneri turnaja" card
 - **Status:** accepted

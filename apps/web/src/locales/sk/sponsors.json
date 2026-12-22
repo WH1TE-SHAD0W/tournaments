@@ -1,0 +1,79 @@
+{
+  "category": {
+    "main": "Hlavný partner",
+    "catering": "Partner občerstvenia",
+    "media": "Mediálny partner",
+    "other": "Partner"
+  },
+  "panel": {
+    "eyebrow": "PARTNERI TURNAJA",
+    "title": "Sponzori",
+    "hint": "Názvy, texty a logá sponzorov sú verejné. Nezadávajte mená hráčov.",
+    "logoHint": "Logo pridáte k uloženému sponzorovi: PNG, JPEG alebo WebP, najviac 2 MB.",
+    "loading": "Načítavajú sa sponzori…",
+    "loadError": {
+      "title": "Sponzorov sa nepodarilo načítať",
+      "detail": "Skontrolujte pripojenie a skúste to znova."
+    },
+    "refreshFailed": "Zoznam sponzorov sa nepodarilo obnoviť. Skontrolujte pripojenie a skúste to znova.",
+    "refresh": "Obnoviť",
+    "empty": "Turnaj zatiaľ nemá sponzorov.",
+    "full": "Turnaj má najviac {{max}} sponzorov. Ak chcete pridať ďalšieho, najprv jedného zmažte.",
+    "add": "Pridať sponzora",
+    "edit": "Upraviť",
+    "editLabel": "Upraviť sponzora {{name}}",
+    "delete": "Zmazať",
+    "deleteLabel": "Zmazať sponzora {{name}}",
+    "up": "Vyššie",
+    "upLabel": "Vyššie: {{name}}",
+    "down": "Nižšie",
+    "downLabel": "Nižšie: {{name}}",
+    "logoAlt": "Logo: {{name}}",
+    "logoAdd": "Pridať logo",
+    "logoAddLabel": "Pridať logo sponzora {{name}}",
+    "logoReplace": "Vymeniť logo",
+    "logoReplaceLabel": "Vymeniť logo sponzora {{name}}",
+    "logoRemove": "Odstrániť logo",
+    "logoRemoveLabel": "Odstrániť logo sponzora {{name}}",
+    "logoUploading": "Nahráva sa…",
+    "added": "Sponzor pridaný: {{name}}.",
+    "saved": "Sponzor uložený: {{name}}.",
+    "deleted": "Sponzor zmazaný: {{name}}.",
+    "logoSaved": "Logo uložené: {{name}}.",
+    "logoRemoved": "Logo odstránené: {{name}}.",
+    "form": {
+      "addTitle": "Nový sponzor",
+      "editTitle": "Úprava sponzora",
+      "name": "NÁZOV",
+      "category": "KATEGÓRIA",
+      "cateringItem": "OBČERSTVENIE",
+      "cateringItemHint": "Čo sponzor dodal, napríklad Hot dog.",
+      "thankYouText": "POĎAKOVANIE (NEPOVINNÉ)",
+      "publicText": "VEREJNÝ TEXT (NEPOVINNÝ)",
+      "websiteUrl": "WEBOVÁ ADRESA (NEPOVINNÁ)",
+      "save": "Uložiť sponzora",
+      "saving": "Ukladá sa…",
+      "cancel": "Zrušiť"
+    },
+    "invalid": {
+      "name": "Zadajte názov, najviac {{max}} znakov.",
+      "category": "Vyberte kategóriu.",
+      "cateringItem": "Zadajte občerstvenie, najviac {{max}} znakov.",
+      "thankYouText": "Poďakovanie môže mať najviac {{max}} znakov.",
+      "publicText": "Verejný text môže mať najviac {{max}} znakov.",
+      "websiteUrl": "Zadajte adresu, ktorá sa začína https://, najviac {{max}} znakov."
+    },
+    "refused": {
+      "noAnswer": "Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Skontrolujte zoznam a skúste to znova.",
+      "gone": "Tento sponzor už neexistuje. Zoznam sa obnovil.",
+      "conflict": "Zoznam sponzorov sa medzitým zmenil, poradie sa neuložilo. Zoznam sa obnovil; skúste to znova."
+    },
+    "deleteDialog": {
+      "title": "Zmazať sponzora?",
+      "text": "Sponzor {{name}} sa zmaže aj s logom. Nedá sa to vrátiť späť.",
+      "confirm": "Áno, zmazať",
+      "busy": "Maže sa…",
+      "cancel": "Zrušiť"
+    }
+  }
+}
