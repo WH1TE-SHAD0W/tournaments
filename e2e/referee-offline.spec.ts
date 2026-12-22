@@ -64,7 +64,7 @@ function matchOf(s: FakeServer) {
   };
 }
 
-async function stubMatch(page: Page): Promise<FakeServer> {
+async function stubMatch(page: Page, order: string[] = []): Promise<FakeServer> {
   const s = newServer();
   await page.route((url) => url.pathname === '/api/referee/t/e2e/signin', async (route) => {
     const body = route.request().postDataJSON() as { pin?: string };
@@ -104,6 +104,7 @@ async function stubMatch(page: Page): Promise<FakeServer> {
     const seq = typeof raw.seq === 'number' ? raw.seq : 0;
     const player: Player = raw.player === 'B' ? 'B' : 'A';
     s.attempts.push({ requestId, seq, player, reached: !s.offline });
+    if (!s.offline) order.push('tap');
     // The connection is down: the phone gets no answer at all, as after a lost network.
     if (s.offline) {
       await route.abort('failed');
@@ -208,4 +209,66 @@ test.describe('a referee phone with a bad connection', () => {
     expect(reached.map((a) => a.seq)).toEqual([1, 2]);
     expect(s.lastSeq).toBe(2);
   });
+
+  // SCO-013 items 5 to 7 (#1443): the header's sign-out sends what waits first, or discards it with one warning.
+  const WARNING = 'Niektoré akcie sa nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu.';
+  async function stubSignOut(page: Page, s: FakeServer, order: string[]) {
+    await page.route((url) => url.pathname === '/api/referee/t/e2e/signout', async (route) => {
+      order.push('signout');
+      s.signedIn = false;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+    });
+  }
+  async function signOutFromHeader(page: Page) {
+    await page.locator('header summary[aria-label="Menu"]').click();
+    await page.locator('header').getByRole('button', { name: 'Odhlásiť sa (rozhodca)', exact: true }).click();
+  }
+
+  test('SCO-013 AC5, SCO-001 AC8: a sign-out with a tap waiting sends it first, with its request id, then signs out; no warning', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+    const order: string[] = [];
+    const s = await stubMatch(page, order);
+    await stubSignOut(page, s, order);
+    await signInAndStart(page);
+    s.offline = true;
+    await panelA(page).click();
+    await expect(badge(page)).toBeVisible();
+    const firstId = s.attempts[0]!.requestId;
+    s.offline = false;
+    await signOutFromHeader(page);
+    await expect(page).toHaveURL(/\/referee\/pin$/, { timeout: 15_000 });
+    expect(s.points).toEqual([1, 0]);
+    expect(s.attempts.filter((a) => a.reached).map((a) => a.requestId)).toEqual([firstId]);
+    // the tap went out once the connection was back, and before the sign-out
+    expect(order).toEqual(['tap', 'signout']);
+    await expect(page.getByText(WARNING)).toHaveCount(0);
+  });
+
+  test('SCO-013 AC5, AC7: a tap that cannot be sent within 10 s is discarded after the sign-out; the PIN screen warns once and a new sign-in sends nothing old', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+    // the sign-out waits its full 10 seconds here
+    test.setTimeout(60_000);
+    const s = await stubMatch(page);
+    await stubSignOut(page, s, []);
+    await signInAndStart(page);
+    s.offline = true;
+    await panelB(page).click();
+    await expect(badge(page)).toBeVisible();
+    await signOutFromHeader(page);
+    await expect(page).toHaveURL(/\/referee\/pin$/, { timeout: 20_000 });
+    await expect(page.getByRole('alert').filter({ hasText: WARNING })).toBeVisible();
+    expect(s.points).toEqual([0, 0]);
+    // the next sign-in, now online, sends nothing from the ended session
+    s.offline = false;
+    const before = s.attempts.length;
+    await page.getByLabel('SPOLOČNÝ PIN', { exact: true }).fill(PIN);
+    await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();
+    await expect(page).toHaveURL(/\/referee\/?$/);
+    await page.goto('/t/e2e/referee/match/m1');
+    await expect(panelB(page)).toHaveAccessibleName(/body 0/);
+    await expect(badge(page)).toHaveCount(0);
+    expect(s.attempts.length).toBe(before);
+    expect(s.points).toEqual([0, 0]);
+  });
 });
+

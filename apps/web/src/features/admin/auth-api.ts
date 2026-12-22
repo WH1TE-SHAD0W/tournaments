@@ -154,7 +154,10 @@ export async function signOut(): Promise<boolean> {
       },
       SIGN_IN_TIMEOUT_MS,
     );
-    return res.ok;
+    // DSH-015 item 5, ADM-001: only the server's own answer is a sign-out (a page of the venue's Wi-Fi may answer 200 too)
+    if (res.status !== 200) return false;
+    const body = (await res.json().catch(() => null)) as { success?: unknown } | null;
+    return body?.success === true;
   } catch {
     return false;
   }

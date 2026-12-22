@@ -33,7 +33,8 @@
       "buffet": "Odhlásiť sa (bufet)",
       "admin": "Odhlásiť sa (admin)"
     },
-    "signOutFailed": "Odhlásenie sa nepodarilo. Skúste to znova."
+    "signOutFailed": "Odhlásenie sa nepodarilo. Skúste to znova.",
+    "signOutDiscarded": "Niektoré akcie sa nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu."
   },
   "signIn": {
     "buffet": "Bufet",

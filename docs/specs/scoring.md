@@ -11,7 +11,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-001 Referees sign in to one tournament with its shared PIN
 - **Status:** accepted
-- **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708; item 6 by #1029 (server: a PIN, cookie, match list and refusal per tournament under `/api/referee/t/<id>`, `per-tournament-referee.test.ts`; the screens move with #1030); item 7, the referee screens under `/t/<id>/referee`: #1030; item 8, the sign-out from the header: #1400 (`apps/web/src/features/referee/RefereeShell.tsx`, `e2e/header-sign-out.spec.ts`). Status stays `accepted` until the PIN screen is checked on a phone
+- **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708; item 6 by #1029 (server: a PIN, cookie, match list and refusal per tournament under `/api/referee/t/<id>`, `per-tournament-referee.test.ts`; the screens move with #1030); item 7, the referee screens under `/t/<id>/referee`: #1030; item 8, the sign-out from the header: #1400 (`apps/web/src/features/referee/RefereeShell.tsx`, `e2e/header-sign-out.spec.ts`); its sending or discarding of what waits: #1443 (`sign-out-outbox.ts`, `use-header-sign-out.ts`). Status stays `accepted` until the PIN screen is checked on a phone
 - **Acceptance:**
   1. A correct PIN gives the device a signed cookie valid for 12 hours that carries the tournament's
      PIN version.
@@ -55,6 +55,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   exists). Its Default settled by default, 2026-12-22. 2026-12-22: item 8 delivered by #1400.
   2026-12-22: owner's answer on #1453 (owner, 22 Dec 2026, answer 1): item 8 no longer keeps taps not yet sent for
   a later sign-in; sign-out sends them or discards them (SCO-013 items 5 to 7).
+  2026-12-22: item 8's sending or discarding (SCO-013 item 5) delivered by #1443.
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** implemented
@@ -313,8 +314,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-18: item 3 delivered by #415.
 
 ### SCO-013 Taps survive a bad connection
-- **Status:** accepted
-- **Delivered by:** items 1 to 3 by #392 (the stored queue and the not-synced badge: `tap-store.ts`, `tap-queue.ts` `restore`, `ScoringScreen.tsx`), #410 (the replay in order with the same request ids: `tap-send.ts`, `use-scoring.ts`) and #419 (the drop on a conflict or an admin version change: `tap-queue.ts` `list` and `refused`); item 4 by #420 (`use-timeout.ts` takes the running timeout's end from the first list, `ScoringScreen.tsx`, the list's `score.timeoutEnd`); tests: `tap-store.test.ts`, `tap-queue.test.ts` (restore, a newer version), `scoring-offline.test.tsx`, `scoring-real-server.test.tsx` (a reload replays the tap), `e2e/referee-offline.spec.ts`, `scoring-resume.test.tsx`, `referee-list-timeout.test.ts`, `e2e/referee-resume.spec.ts`
+- **Status:** implemented
+- **Delivered by:** items 1 to 3 by #392 (the stored queue and the not-synced badge: `tap-store.ts`, `tap-queue.ts` `restore`, `ScoringScreen.tsx`), #410 (the replay in order with the same request ids: `tap-send.ts`, `use-scoring.ts`) and #419 (the drop on a conflict or an admin version change: `tap-queue.ts` `list` and `refused`); item 4 by #420 (`use-timeout.ts` takes the running timeout's end from the first list, `ScoringScreen.tsx`, the list's `score.timeoutEnd`); tests: `tap-store.test.ts`, `tap-queue.test.ts` (restore, a newer version), `scoring-offline.test.tsx`, `scoring-real-server.test.tsx` (a reload replays the tap), `e2e/referee-offline.spec.ts`, `scoring-resume.test.tsx`, `referee-list-timeout.test.ts`, `e2e/referee-resume.spec.ts`; items 5 to 7 by #1443 (`apps/web/src/features/referee/sign-out-outbox.ts`: the stored taps of other matches sent in order with their request ids, the wait for every scoring request still out, 10 s in all, the discard and the warning; `use-scoring.ts` registers the screen on view; `tap-send.ts`, `match-outcome.ts`, `MatchList.tsx` go through `trackRequest`; `apps/web/src/features/tournament-site/use-header-sign-out.ts`, `SignInLinks.tsx`, `pin.tsx`); tests: `sign-out-outbox.test.ts`, `scoring-offline.test.tsx`, `pin-discard.test.tsx`, `header-sign-out.test.tsx`, `apps/server/src/modules/scoring/__tests__/sign-out-in-flight.test.ts`, `e2e/referee-offline.spec.ts`
 - **Acceptance:**
   1. While offline, the phone queues taps and shows a visible "not synced" badge.
   2. On reconnect it replays them in order (LIV-003); the badge clears when all are applied.
@@ -344,7 +345,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu." (`docs/05-slovak.md`), announced to screen
      readers. It shows where the referee lands: on the PIN screen after a sign-out from a referee page (DSH-015 item
      4) or after an ended session (item 6), below the existing notice that the session ended; on any other page, in
-     the header where DSH-015 item 5 shows its failure text. Nothing is shown when nothing was waiting or everything
+     the header where DSH-015 item 5 shows its failure text; after a sign-in that discarded them (item 6), on the match
+     list it opens. Nothing is shown when nothing was waiting or everything
      was applied. Discarding writes nothing on the server and no audit entry; the match keeps the server's state
      (LIV-005).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13 and `docs/04-live-system.md`.
@@ -352,6 +354,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   actions or discards them; nothing replays into a later session). The definition of a waiting action (the stored
   queue stays taps only), a failed sign-out keeping everything (DSH-015 item 5), item 6's closed page, and item 7 (the
   busy state, the 10-second limit, the warning and where it shows) settled by default, 2026-12-22. Status back to accepted until #1443 delivers items 5 to 7.
+  2026-12-22: item 7's place for the warning after a sign-in that discarded actions (the match list) settled by
+  default, 2026-12-22 (#1443). 2026-12-22: items 5 to 7 delivered by #1443; status implemented.
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted

@@ -1,5 +1,6 @@
 import { getDeviceId } from "@/lib/device";
 import { scopeApiUrlToPage } from "@/lib/tournament-path";
+import { trackRequest } from "./sign-out-outbox";
 
 /**
  * The walkover, the no-show timer and the issue flag (SCO-010 items 1 and 3, SCO-011; ports of the prototype's
@@ -48,12 +49,24 @@ export type MatchOutcomePath = "walkover" | "flag" | "retire" | "takeover" | "ti
  * sender: 5xx (a proxy answer included), 408, 429, a lost connection, a timeout, and a 409 without a readable code are no
  * answer. Any other answer says what happened. The caller keeps the request id for a retry of the same choice.
  */
-export async function postMatchOutcome<T>(
+export function postMatchOutcome<T>(
   matchId: string,
   path: MatchOutcomePath,
   requestId: string,
   payload: Record<string, unknown>,
   timeoutMs: number = OUTCOME_TIMEOUT_MS,
+): Promise<OutcomeAnswer<T>> {
+  const request = requestMatchOutcome<T>(matchId, path, requestId, payload, timeoutMs);
+  // a sign-out waits for an action while it is out (SCO-013 item 5); a correction's preview changes nothing
+  return path === "correct/preview" ? request : trackRequest(request);
+}
+
+async function requestMatchOutcome<T>(
+  matchId: string,
+  path: MatchOutcomePath,
+  requestId: string,
+  payload: Record<string, unknown>,
+  timeoutMs: number,
 ): Promise<OutcomeAnswer<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

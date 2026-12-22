@@ -16,8 +16,11 @@ to hand to the referees.
 ## Scoring a match, step by step
 1. **Sign in.** Open `/t/<id>/referee` (the admin console's referee link). Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
    signed in for 12 hours, until the admin changes the PIN, or until you sign out: **Menu**, **Odhlásiť sa (rozhodca)**.
-   Do that before you give the phone back. A match you hold is not ended or released (another phone can take it over),
-   and points not sent yet stay on this phone until the next referee sign-in on it (SCO-001).
+   Do that before you give the phone back. A match you hold is not ended or released (another phone can take it over).
+   Points not sent yet go out first (for up to 10 seconds, while the button shows it is busy); whatever still could
+   not be sent is then discarded, and the PIN screen says **Niektoré akcie sa nepodarilo odoslať, preto boli
+   zahodené. Skontroluj skóre zápasu.** Check that match's score. With no connection at all the sign-out fails and
+   keeps everything: try again once the phone is back online (SCO-001, SCO-013).
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
 3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who
    serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set, and at 5 points in the deciding set.

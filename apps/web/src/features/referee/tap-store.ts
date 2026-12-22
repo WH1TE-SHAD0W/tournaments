@@ -7,7 +7,7 @@ import type { PendingTap } from './tap-queue';
  * is missing, full or blocked, because the queue still works in memory.
  */
 
-export type TapStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type TapStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & Partial<Pick<Storage, 'key' | 'length'>>;
 
 export interface StoredTaps {
   version: number;
@@ -73,4 +73,21 @@ export function clearStoredTaps(storage: TapStorage | null, key: string): void {
   } catch {
     // Nothing stored that could be removed.
   }
+}
+
+/** The stored-tap keys of this device, with their match ids (SCO-013 items 5 and 6). Storage that refuses is empty. */
+export function storedTapKeys(storage: TapStorage | null, deviceId: string): Array<{ key: string; matchId: string }> {
+  if (storage === null || typeof (storage as Partial<Storage>).key !== 'function' || typeof (storage as Partial<Storage>).length !== 'number') return [];
+  const store = storage as Storage;
+  const prefix = `${PREFIX}${deviceId}:`;
+  const found: Array<{ key: string; matchId: string }> = [];
+  try {
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (key !== null && key.startsWith(prefix)) found.push({ key, matchId: key.slice(prefix.length) });
+    }
+  } catch {
+    return [];
+  }
+  return found;
 }

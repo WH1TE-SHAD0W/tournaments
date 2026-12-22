@@ -23,7 +23,7 @@ beforeEach(() => {
     const path = new URL(url, 'http://localhost').pathname;
     requests.push(path);
     if (path === '/api/auth/get-session') return session === 'fails' ? json({ code: 'INTERNAL_ERROR' }, 500) : json(session);
-    if (path === '/api/auth/sign-out') return json({}, signOutStatus);
+    if (path === '/api/auth/sign-out') return json(signOutStatus === 200 ? { success: true } : {}, signOutStatus);
     if (path === '/api/public/tournaments') return json({ tournaments: [] });
     return json({ code: 'NOT_FOUND' }, 404);
   }));
