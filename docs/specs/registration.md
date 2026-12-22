@@ -243,8 +243,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   14. When `show_name` is true, no nickname is stored: a form sent with the box ticked stores no nickname (any
       nickname sent with it is ignored), and an edit that ticks the box clears the stored nickname. A ticked box
       always means no nickname.
-  15. **The prohibited-word list** (owner, 22 Dec 2026: an open-source list, not our own rules). The list is the
-      union of three open-source lists, vendored as data files in `packages/rules` (no download at run time, no new
+  15. **The prohibited-word list** (owner, 22 Dec 2026: an open-source list, not our own rules). Default (the
+      list chosen in #1453): the list is the union of three open-source lists, vendored as data files in `packages/rules` (no download at run time, no new
       runtime or build dependency):
       - Czech and English: the files `cs` and `en` of
         [LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
@@ -260,10 +260,12 @@ can add anyone by hand. Each player gets a personal link that shows their group,
         permission notice). A `README.md` beside them credits all three, and the repository `README.md` links it.
       Matching, applied in the same way to the nickname and to every entry:
       - **Fold:** lower case; diacritics removed; the digits `0→o`, `3→e`, `4→a`, `5→s`, `7→t`, and `1` once as `i`
-        and once as `l` (two foldings; a match in either refuses); every other character that is not a letter `a`–`z`
-        separates words.
+        and once as `l`, so each text has up to two foldings and any folding of the nickname is compared with any
+        folding of each entry. Default: every other character that is not a letter `a`–`z` separates words.
       - **Refused** when the folded entry's words appear in the folded nickname as consecutive whole words, or when
-        the folded entry with separators removed equals the folded nickname with separators removed. A word that
+        the folded entry with separators removed equals the folded nickname with separators removed. Default: an
+        entry that folds to no letters (for example one made only of symbols or emoji) is skipped, and an entry with
+        fewer than 3 letters after folding is used only by the second rule (the whole nickname). A word that
         merely contains an entry passes (as before); for example "Kubo 15" passes.
       - **Exclusions:** Default: one more vendored file in `packages/rules` lists the folded entries that are not
         used, because once folded they equal an ordinary, inoffensive Slovak word or a Slovak first name or surname
@@ -298,6 +300,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (item 6 and item 3, settled by default, 2026-12-22).
   2026-12-22: items 3, 6 and 7 delivered on the signed-in screens by #1414; status to implemented.
   2026-12-22: owner's answer on #1453 (owner, 22 Dec 2026, answer 2): item 15 added and item 12 replaced
-  (an open-source prohibited-word list for Slovak, Czech and English, with digit swaps). The lists, their versions,
-  the exclusions file, the attribution files and the separator rule settled by default, 2026-12-22. Status back to
+  (an open-source prohibited-word list for Slovak, Czech and English, with digit swaps). The lists and their
+  versions, the exclusions file, the attribution files, the separator rule and the skipping of short entries settled
+  by default, 2026-12-22. Status back to
   accepted until #1454 delivers item 15.

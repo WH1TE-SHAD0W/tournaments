@@ -44,9 +44,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   7. Default: the referee screens of a tournament live under `/t/<id>/referee`.
   8. A referee can sign out from the header (DSH-015): it ends this browser's referee session of that tournament
      (`POST /api/referee/t/<id>/signout`, which clears the cookie) and opens the tournament's PIN screen; the match
-     list then needs the PIN again. Default: it does not end or release a match: a match this phone holds stays live
-     and can be taken over (SCO-004). Actions not yet sent are sent first or discarded (SCO-013 item 5); none
-     replays after a new sign-in.
+     list then needs the PIN again. Actions not yet sent are sent first or discarded (SCO-013 item 5); none replays
+     after a new sign-in. Default: it does not end or release a match: a match this phone holds stays live and can be
+     taken over (SCO-004).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
   wrong PINs never lock the shared address, only a device; item 5 settled by default.
   2026-12-18: owner's decision (multi-tournament platform): item 6 added (a PIN per tournament; a referee signs in to one
@@ -322,25 +322,36 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      state wins.
   4. A referee device that drops out resumes from the live state in Postgres (LIV-005).
   5. **Sign-out sends or discards** (owner, 22 Dec 2026: "Either it's sent before they sign out or it wouldn't be").
-     A sign-out (SCO-001 item 8) first tries to send every waiting action of that tournament stored on this phone
-     (point taps, undo, confirming a set or the match, finishing, timeout, and every other queued action), in order
-     with their request ids, as in item 2. Whatever is not applied by then is discarded from this phone at sign-out:
-     an action refused by the server (item 3), and one that cannot be sent (offline, a network error, no answer, a
-     server error). Then the session ends as today.
+     A waiting action is one of that tournament's actions on this phone that the server has not yet applied: the
+     taps stored to send later (items 1 and 2), and any action whose request (a tap, undo, confirming a set or the
+     match, finishing, timeout, walkover, retirement or any other scoring request) has been sent but not yet
+     answered. The stored queue keeps holding taps only, as today. A sign-out (SCO-001 item 8) first sends the
+     stored taps in order with their request ids, as in item 2, and waits for every request still unanswered. Then it
+     asks the server to end the session (`POST /api/referee/t/<id>/signout`):
+     - when that succeeds, every action still not applied is discarded from this phone: one refused by the server
+       (item 3) and one that could not be sent or got no answer (a network error, no answer, a server error);
+     - when that fails (no connection, or an answer that is not a success), nothing is discarded and nothing changes,
+       as DSH-015 item 5 says: the session and the stored taps stay, and the referee can try again. Fully offline, a
+       sign-out therefore fails and keeps the taps; "sent or not at all" holds because the session never ends with
+       actions kept for later.
   6. **No replay into a later session.** An action stored under one referee sign-in is never sent under a later one.
      A session that ends without a sign-out (the PIN was changed, ADM-004; the cookie expired; any `401` from the
      referee routes) drops its waiting actions in the same way, at the latest when the phone next opens the PIN
-     screen or signs in.
+     screen or signs in. Default: this also covers taps left on the phone by a page closed during a sign-out.
   7. Default: while it sends, the sign-out button shows its existing busy state and does nothing on a second tap.
-     The attempt to send stops after 10 seconds in all; what is left then counts as not sent. When anything was
-     discarded (items 5 and 6), the referee sees one short warning on the PIN screen, once: "Niektoré neodoslané
-     akcie sa nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu." (`docs/05-slovak.md`). Nothing is
-     shown when nothing was waiting or everything was applied. Discarding writes nothing on the server and no audit
-     entry; the match keeps the server's state (LIV-005).
+     Sending and waiting stop after 10 seconds in all; what is left then counts as not sent, and the sign-out request
+     follows. When anything was discarded (items 5 and 6), the referee sees one warning, once: "Niektoré akcie sa
+     nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu." (`docs/05-slovak.md`), announced to screen
+     readers. It shows where the referee lands: on the PIN screen after a sign-out from a referee page (DSH-015 item
+     4) or after an ended session (item 6), below the existing notice that the session ended; on any other page, in
+     the header where DSH-015 item 5 shows its failure text. Nothing is shown when nothing was waiting or everything
+     was applied. Discarding writes nothing on the server and no audit entry; the match keeps the server's state
+     (LIV-005).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13 and `docs/04-live-system.md`.
   2026-12-22: owner's answer on #1453 (owner, 22 Dec 2026, answer 1): items 5 and 6 added (sign-out sends the waiting
-  actions or discards them; nothing replays into a later session). Item 7 (the busy state, the 10-second limit and
-  the warning) settled by default, 2026-12-22. Status back to accepted until #1443 delivers items 5 to 7.
+  actions or discards them; nothing replays into a later session). The definition of a waiting action (the stored
+  queue stays taps only), a failed sign-out keeping everything (DSH-015 item 5), item 6's closed page, and item 7 (the
+  busy state, the 10-second limit, the warning and where it shows) settled by default, 2026-12-22. Status back to accepted until #1443 delivers items 5 to 7.
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted

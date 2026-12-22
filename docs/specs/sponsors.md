@@ -195,8 +195,8 @@ organiser-defined categories.
      (BUF-008) is replaced within a few seconds by a thank-you.
   2. The thank-you lists every catering sponsor in the organiser's order, each with the generic line "Jedlo
      zabezpečuje <name>" (e.g. "Jedlo zabezpečuje Pekáreň Kováč"; owner, 22 Dec 2026: sponsors give more than hot
-     dogs) and its thank-you text when it has one. It does not name the item (SPN-002 item 3) or say which food the
-     player got, because a serving records none (BUF-003).
+     dogs) and its thank-you text when it has one. It does not name the catering item (the organiser still enters one,
+     SPN-002 item 3) or say which food the player got, because a serving records none (BUF-003).
   3. When the serving is 2 minutes old, or on a tap on **Zobraziť QR**, the QR card returns and can be scanned for a
      later serving. Each later serving shows the thank-you again.
   4. The buffet page is unchanged.
@@ -211,8 +211,9 @@ organiser-defined categories.
      (120 s) old at the moment the page learns of it; an older serving shows no thank-you, still counts as seen
      (item 6) and leaves the QR card. Default: the age is the server's time of the answer that carried the serving
      (its `Date` header) minus the serving's `received_at` (SPN-009 item 1), so a wrong phone clock does not change
-     it; without that header the phone's clock is used. A serving 119 s old shows the thank-you, one 121 s old does
-     not. The thank-you then ends when the serving is 2 minutes old by the same clock (item 3).
+     it; without that header the phone's clock is used. A serving 119 s or exactly 120 s old shows the thank-you, one
+     121 s old does not. The thank-you then ends once the serving is more than 2 minutes old (item 3): the page keeps the
+     difference between the `Date` header and its own clock from that answer and counts with it.
 - **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the copy is
   the wording of #1386 and #1395. 2026-12-22: delivered by #1395.
   2026-12-22: owner's answers on #1453 (owner, 22 Dec 2026, answers 3 to 5): item 2's line becomes "Jedlo zabezpečuje
