@@ -203,19 +203,20 @@ test.describe('scoring on a phone held sideways', () => {
     }
   });
 
-  test('SCO-009 (#1448): a timeout with no answer shows its retry over the header, and nothing scrolls', async ({ page }) => {
+  test('SCO-009 (#1448): a timeout with no answer shows its retry over the header, and nothing scrolls', async ({ page, context }) => {
     await setScore(stack, 4, 4);
     const size = SIZES[0]!;
     await page.setViewportSize(size);
-    // The connection is lost on the way: the timeout gets no answer.
-    await page.route((url) => url.pathname.endsWith('/timeout/start'), (route) => route.abort('failed'));
     await openRoute(page, SCREEN, stack.fixture);
     await page.locator('.ref-control-timeout').first().click();
+    // The connection is lost on the way: the timeout gets no answer from the real server.
+    await context.setOffline(true);
     await page.getByRole('button', { name: 'Spustiť oddychový čas' }).click();
     const retry = page.getByRole('button', { name: 'Odoslať znova' });
     await expect(retry).toBeVisible();
     await expectNoScroll(page, size);
     for (const control of await screenControls(page)) await expectReachable(control, size);
+    await context.setOffline(false);
   });
 
   test('SCO-006 (#1448): with the set question open, and after it is put aside, nothing scrolls', async ({ page }) => {
