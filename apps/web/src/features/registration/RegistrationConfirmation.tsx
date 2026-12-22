@@ -85,7 +85,7 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
         <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full max-sm:gap-1 max-sm:px-2 max-sm:text-[10px] ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
-          <span className={`registration-complete-mark shrink-0 w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> <span className="max-[389px]:sr-only">{status === "active" ? t("completeMark") : t("recordedMark")}</span>
+          <span className={`registration-complete-mark shrink-0 w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> <span className="max-[390px]:sr-only">{status === "active" ? t("completeMark") : t("recordedMark")}</span>
         </div>
         <div className="flex items-center gap-1">
           <SignInLinks tournamentId={tournamentId} />

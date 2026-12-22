@@ -126,7 +126,6 @@
   .profile-shell .player-flow-footer { min-height: 44px; }
 }
 @media (max-width: 360px) {
-  .register-top-label { display: none; }
   .player-identity-meta { font-size: 7px; }
   .player-next-step > div span { max-width: 150px; }
 }

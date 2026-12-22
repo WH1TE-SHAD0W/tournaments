@@ -345,7 +345,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2. At 390 px width the logo, the register button (item 6) and the theme toggle, on the pages that have them, stay
      visible, and the five links are in one "Menu" (it replaces the "Prihlásenie" menu), with the sign-out entries
      (DSH-015) below them; the header does not overflow horizontally. Default: the links fold into the menu whenever
-     the header is narrower than 1200 px, so no width between a phone and a desktop overflows; below 400 px the menu
+     the header is narrower than 1200 px, so no width between a phone and a desktop overflows; below 430 px the menu
      shows its icon only, its name kept for screen readers; it closes when an entry is picked or on Escape. A page's
      own back link and live badge stay where they are. Default: nothing overflows down to 320 px: at 360 px and
      narrower the live badge shrinks to its dot (its text stays for screen readers), and at 350 px and narrower the
@@ -383,7 +383,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   the logo opens `/`, one "Menu" on a phone in place of "Prihlásenie", the platform pages get DSH-014). The order of
   the links, the same tab and the 1200 px fold settled by default, 2026-12-22. Status back to accepted until #1398's build.
   2026-12-22: the changes delivered by #1398; status implemented.
-  2026-12-22: item 2's Default for the narrowest phones settled by default, 2026-12-22, #1442; delivered by #1442.
+  2026-12-22: item 2's Default for the narrowest phones, and the menu's icon-only width (430 px, was 400 px), settled by default, 2026-12-22, #1442; delivered by #1442.
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
 - **Status:** implemented

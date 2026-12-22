@@ -6,7 +6,7 @@ import { openRoute, setSweepRegistration, startSweepStack, type SweepStack } fro
 // (`current`, registration open) and synthetic players. The tests share that stack and run in order.
 
 const expect = baseExpect.configure({ timeout: 15000 });
-const WIDTHS = [320, 340, 351, 360, 375, 390];
+const WIDTHS = [320, 340, 351, 360, 375, 390, 400, 402, 414, 430];
 
 test.describe('tournament headers on a narrow phone', () => {
   test.describe.configure({ mode: 'serial' });
@@ -52,6 +52,15 @@ test.describe('tournament headers on a narrow phone', () => {
     await open(page, '/t/current/tables');
     await expect(page.locator('header .header-register')).toHaveText('Registrácia');
     await expectHeaderFits(page, ['.brand', 'summary', '.header-register', '.theme-button']);
+    // The open menu is not cut off on the left, which no scroll width would show.
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.locator('header summary').filter({ visible: true }).click();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      const list = (await page.locator('header .sign-in-menu-list').boundingBox())!;
+      expect(list.x, `${width}: the menu's left edge`).toBeGreaterThanOrEqual(0);
+      expect(list.x + list.width, `${width}: the menu's right edge`).toBeLessThanOrEqual(width);
+    }
   });
 
   test('DSH-012 AC2: the registration header keeps its label clear of the logo and fits from 320 px', async ({ page }) => {
@@ -64,6 +73,17 @@ test.describe('tournament headers on a narrow phone', () => {
     await open(page, '/t/current/register/confirmation');
     await expect(page.locator('header .register-top-label')).toBeVisible();
     await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+  });
+
+  test('DSH-012 AC2: the registration headers fit after a visit to the player page, whose styles stay loaded', async ({ page }) => {
+    await open(page, `/t/current/player?token=${encodeURIComponent(stack.fixture.playerToken)}`);
+    const css = await page.evaluate(() => [...document.querySelectorAll('style')].map((s) => s.textContent ?? '').find((s) => s.includes('.player-identity-card')) ?? '');
+    expect(css, 'the player page\'s styles').not.toBe('');
+    for (const url of ['/t/current/register', '/t/current/register/confirmation']) {
+      await open(page, url);
+      await page.addStyleTag({ content: css });
+      await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+    }
   });
 
   test('DSH-006 AC1: the player page\'s "Živý turnaj" link opens the tournament\'s public page', async ({ page }) => {

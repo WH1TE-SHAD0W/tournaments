@@ -15,7 +15,8 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
 .sign-in-menu, .sign-out-menu { position: relative; }
 .sign-in-summary { min-width: 44px; justify-content: center; list-style: none; }
 .sign-in-summary-text, .sign-in-summary .sign-in-chevron { display: none; }
-@media (min-width: 400px) {
+/* From 430 px: on the phones just under it (400 to 414 px) the word would push the header past the screen (#1442). */
+@media (min-width: 430px) {
   .sign-in-summary-text { display: inline; }
   .sign-in-summary .sign-in-chevron { display: inline-block; }
 }
@@ -42,9 +43,11 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
   .topbar .header-registration-closed { width: min-content; line-height: 1.2; white-space: normal; }
   .topbar .header-register { padding-inline: 12px; }
 }
-/* Narrower still, the logo stands without its word beside the register button. */
+/* Narrower still, the logo stands without its word beside the register button. The menu's button then stands further
+   left, so its list opens to both sides of it and is not cut off by the screen's edge. */
 @media (max-width: 350px) {
   .topbar .topbar-inner:has(.header-register) .brand > span { display: none; }
+  .topbar .topbar-inner:has(.header-register) :is(.sign-in-menu-list, .sign-out-menu-list) { right: auto; left: -58px; }
 }
 
 /* A small tablet: the two main tabs, the menu and the badge share the row. */
