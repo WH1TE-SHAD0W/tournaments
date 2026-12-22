@@ -8,7 +8,6 @@ import i18n from '@/lib/i18n';
 import { StandingsPanel } from '../StandingsPanel';
 import { SetupScreen } from '../SetupScreen';
 import { fetchSetup, setupKey, type SetupRecord } from '../setup-api';
-import type { PinNotice } from '../RefereePinPanel';
 
 // Synthetic tournament values only. The fake answers like the server: it merges a settings change into what is stored, moves
 // the version with every change, refuses a stale version, and replays the first answer for a request id it has seen.
@@ -89,12 +88,10 @@ const storedNow = (settings: Record<string, unknown> = {}): Stored => ({
 function PanelHarness() {
   const record = useQuery({ queryKey: setupKey, queryFn: fetchSetup, staleTime: 0 }).data as SetupRecord | undefined;
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<PinNotice>(null);
   if (record === undefined) return null;
   return (
     <>
-      <StandingsPanel record={record} busy={false} pending={pending} onPendingChange={setPending} onSaved={() => undefined} onNotice={setNotice} />
-      <p data-testid="notice">{notice?.text ?? ''}</p>
+      <StandingsPanel record={record} busy={false} pending={pending} onPendingChange={setPending} onSaved={() => undefined} />
     </>
   );
 }
@@ -111,7 +108,7 @@ function renderPanel() {
 
 const field = (name: RegExp) => screen.getByLabelText(name) as HTMLInputElement;
 const save = () => screen.getByRole('button', { name: /^Uložiť body a poradie$|^Skúsiť znova$/ });
-const notice = () => screen.getByTestId('notice').textContent;
+const notice = () => (document.querySelector('.admin-notice')?.textContent ?? '');
 const orderItems = () => within(screen.getByRole('list')).getAllByRole('listitem').map((item) => item.textContent);
 const moveUp = (name: string) => screen.getByRole('button', { name: `Posunúť ${name} vyššie` });
 const moveDown = (name: string) => screen.getByRole('button', { name: `Posunúť ${name} nižšie` });

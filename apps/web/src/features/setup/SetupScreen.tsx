@@ -1,15 +1,15 @@
 import './setup.css';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CircleAlert, RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { fetchSetup, saveSetup, setupKey, type SetupRecord } from './setup-api';
-import { RefereePinPanel, type PinNotice } from './RefereePinPanel';
+import { RefereePinPanel } from './RefereePinPanel';
 import { MatchFormatPanel } from './MatchFormatPanel';
 import { DivisionFormatPanel } from './DivisionFormatPanel';
 import { TablesPanel } from './TablesPanel';
@@ -19,6 +19,8 @@ import { RegistrationSettingsPanel } from './RegistrationSettingsPanel';
 import { StandingsPanel } from './StandingsPanel';
 import { QueueSettingsPanel } from './QueueSettingsPanel';
 import { TvSettingsPanel } from './TvSettingsPanel';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 import {
   changedDetails,
   checkSetupForm,
@@ -29,7 +31,6 @@ import {
   type SetupProblem,
 } from './setup-model';
 
-type Notice = PinNotice;
 type Field = keyof SetupDetails;
 
 const FIELD_ID: Record<Field, string> = { name: 'setup-name', venue: 'setup-venue', date: 'setup-date' };
@@ -69,7 +70,7 @@ export function SetupScreen() {
   const [typed, setTyped] = useState<Partial<SetupDetails>>({});
   const [base, setBase] = useState<SetupRecord | null>(null);
   const [problem, setProblem] = useState<SetupProblem | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = usePanelNotice();
   // The PIN form saves on its own; while it does, the details form waits (one tournament version, two forms).
   const [pinPending, setPinPending] = useState(false);
   const [buffetPinPending, setBuffetPinPending] = useState(false);
@@ -85,11 +86,7 @@ export function SetupScreen() {
   // The tap-to-confirm switch (TAB-003 item 4) shares the tournament version as well.
   const [queuePending, setQueuePending] = useState(false);
   const [tvPending, setTvPending] = useState(false);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
-  // A new result (saved, unchanged, refused) takes the focus, so a keyboard or screen-reader user hears it.
-  useEffect(() => {
-    if (notice) noticeRef.current?.focus();
-  }, [notice]);
+  const saveRef = useRef<HTMLButtonElement>(null);
 
   const baseRecord = base ?? record ?? null;
   const form: SetupDetails | null = baseRecord ? { ...toForm(baseRecord), ...typed } : null;
@@ -126,6 +123,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
+  useKeepFocus(saving, saveRef);
   const detailsBusy = saving || pinPending || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending;
 
   function change(field: Field, value: string) {
@@ -252,10 +250,11 @@ export function SetupScreen() {
                 {t(`setup.validation.${problem}`)}
               </p>
             )}
-            <button className="admin-primary-button" type="submit" disabled={detailsBusy}>
+            <button ref={saveRef} className="admin-primary-button" type="submit" disabled={detailsBusy}>
               {saving ? t('setup.saving') : t('setup.save')}
               <Check aria-hidden="true" />
             </button>
+            <PanelNotice notice={notice} onDone={() => setNotice(null)} />
           </form>
         </section>
       )}
@@ -273,7 +272,6 @@ export function SetupScreen() {
             // next details save keeps the old version, is refused, and never overwrites a change the admin has not seen.
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
         {/* BUF-001 item 1: the buffet PIN, its own field next to the referee PIN (the same panel, composed, ADR 0015). */}
         <RefereePinPanel
@@ -285,7 +283,6 @@ export function SetupScreen() {
           onSaved={(saved) => {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
         </div>
       )}
@@ -299,7 +296,6 @@ export function SetupScreen() {
             // The format moved the version: the details base moves to it only when the details are the same (as the PIN does).
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
       )}
       {form && record && (
@@ -323,7 +319,6 @@ export function SetupScreen() {
             // The settings moved the version: the details base moves to it only when the details are the same (as the others do).
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
       )}
       {form && record && (
@@ -335,7 +330,6 @@ export function SetupScreen() {
           onSaved={(saved) => {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
       )}
       {form && record && (
@@ -347,7 +341,6 @@ export function SetupScreen() {
           onSaved={(saved) => {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
       )}
       {form && record && (
@@ -359,21 +352,9 @@ export function SetupScreen() {
           onSaved={(saved) => {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
-          onNotice={setNotice}
         />
       )}
-      {record && <DivisionFormatPanel settings={record.settings} onNotice={setNotice} />}
-      {notice && (
-        <p
-          ref={noticeRef}
-          tabIndex={-1}
-          className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
-          role={notice.tone === 'status' ? 'status' : 'alert'}
-        >
-          {notice.tone === 'stale' && <CircleAlert aria-hidden="true" />}
-          {notice.text}
-        </p>
-      )}
+      {record && <DivisionFormatPanel settings={record.settings} />}
     </div>
   );
 }
