@@ -221,6 +221,37 @@ describe('DIV-010 AC2: a division overrides any row; the table adds "Ako turnaj"
     expect(await screen.findByText(LOCKED_TEXT, { selector: '[role="alert"]' })).toBeInTheDocument();
   });
 
+  it('ADM-002 item 1 (#1448): a division that starts while its editor is open shows the locked text once after a save', async () => {
+    const divisions: Division[] = [{ id: 'd-8', name: 'Deti', stage: 'pool', bestOfOverrides: {} }];
+    fakeServer(freshTournament(), divisions);
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: editName('Deti') }));
+    fireEvent.click(pick(await table('setup-division-d-8'), 'Skupinová fáza', 7));
+    // Another admin starts the division; the read before the save finds it started.
+    divisions[0].stage = 'group_stage';
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
+    expect(await screen.findByText(LOCKED_TEXT, { selector: '[role="alert"]' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Uložiť formát kategórie' })).not.toBeInTheDocument());
+    expect(screen.getAllByText(LOCKED_TEXT)).toHaveLength(1);
+  });
+
+  it('ADM-002 item 1 (#1448): a save the server refuses as locked shows the locked text once, also after the list is read again', async () => {
+    const divisions: Division[] = [{ id: 'd-9', name: 'Ženy', stage: 'pool', bestOfOverrides: {} }];
+    fakeServer(freshTournament(), divisions, { divisionStatus: 409 });
+    const client = renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: editName('Ženy') }));
+    fireEvent.click(pick(await table('setup-division-d-9'), 'Skupinová fáza', 7));
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť formát kategórie' }));
+    expect(await screen.findByText(LOCKED_TEXT, { selector: '[role="alert"]' })).toBeInTheDocument();
+    // The division has started on the server; the list read again says so.
+    divisions[0].stage = 'group_stage';
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: divisionFormatsKey });
+    });
+    await waitFor(() => expect(screen.getByText('Zamknuté')).toBeInTheDocument());
+    expect(screen.getAllByText(LOCKED_TEXT)).toHaveLength(1);
+  });
+
   it('DIV-010 AC2: when the division starts while its editor is open, the editor closes and the other edit buttons work again', async () => {
     const divisions: Division[] = [
       { id: 'd-4', name: 'Deti', stage: 'pool', bestOfOverrides: {} },

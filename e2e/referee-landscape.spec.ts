@@ -19,6 +19,24 @@ const SIZES = [
 ];
 
 const cards = (page: Page) => page.locator('.ref-score-player');
+/** #1448: names and a typed referee name far longer than two lines beside the points (synthetic, docs/05-slovak.md). */
+const VERY_LONG_NAMES = ['Zuzana Balážová-Hrušovská-Kováčová-Szabová-Molnárová', 'Katarína Kováčová-Horváthová-Balážová-Szabová'];
+const LONG_REFEREE = 'Dušan Hudák-Kováč-Horváth-Molnár-Szabó-Baláž';
+const CONFIRM_SET = 'Potvrdiť ukončenie setu';
+const PORTRAIT = { width: 390, height: 844 };
+
+/** The scoring screen's own controls: an overlay lies over the site header, as the notice does (SCO-005 AC4 Default). */
+const screenControls = (page: Page) => page.locator('.ref-scoring-screen a:visible, .ref-scoring-screen button:visible').all();
+
+/** The whole screen fits: no scrolling either way. */
+async function expectNoScroll(page: Page, size: { width: number; height: number }) {
+  await expect
+    .poll(() => page.evaluate(() => {
+      const el = document.documentElement;
+      return [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight];
+    }), { message: `${size.width}x${size.height}: overflow` })
+    .toEqual([0, 0]);
+}
 
 /** Every control of the screen is inside the viewport without scrolling, 44 px or more, and not covered by another. */
 async function expectReachable(control: Locator, size: { width: number; height: number }) {
@@ -142,5 +160,103 @@ test.describe('scoring on a phone held sideways', () => {
     }
     await notice.getByRole('button').click();
     await expect(notice).toHaveCount(0);
+  });
+
+  // #1448: the tests below run in this order and keep what they change: the very long names stay for the later ones
+  // (which only makes them stricter), and the match-question test, which moves the match to its second set, is the last.
+  test('SCO-005 item 5 (#1448): the match time\'s label and value have the set time\'s style, upright and sideways', async ({ page }) => {
+    await setScore(stack, 2, 1);
+    await page.setViewportSize(PORTRAIT);
+    await openRoute(page, SCREEN, stack.fixture);
+    for (const size of [PORTRAIT, SIZES[0]!]) {
+      await page.setViewportSize(size);
+      const styles = await page.locator('.ref-match-timers').evaluate((el) => {
+        const look = (e: Element) => {
+          const c = getComputedStyle(e);
+          return [c.fontSize, c.fontWeight, c.fontFamily, c.letterSpacing, c.color].join(' ');
+        };
+        const [set, match] = [...el.children];
+        return { labels: [look(set!.querySelector('span')!), look(match!.querySelector('span')!)], values: [look(set!.querySelector('strong')!), look(match!.querySelector('strong')!)] };
+      });
+      expect(styles.labels[1], `${size.width}x${size.height}: label`).toBe(styles.labels[0]);
+      expect(styles.values[1], `${size.width}x${size.height}: value`).toBe(styles.values[0]);
+    }
+  });
+
+  test('SCO-005 item 5 (#1448): very long names end with an ellipsis and nothing scrolls', async ({ page }) => {
+    for (const [i, side] of (['player_a_id', 'player_b_id'] as const).entries()) {
+      await sweepSql(stack, `UPDATE players SET name = $1 WHERE id = (SELECT ${side} FROM matches WHERE id = $2)`, [VERY_LONG_NAMES[i], stack.fixture.matchId]);
+    }
+    await sweepSql(stack, 'UPDATE matches SET referee_name = $1 WHERE id = $2', [LONG_REFEREE, stack.fixture.matchId]);
+    await setScore(stack, 10, 11);
+    await page.setViewportSize(SIZES[0]!);
+    await openRoute(page, SCREEN, stack.fixture);
+    await expect(cards(page)).toHaveCount(2);
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await expectNoScroll(page, size);
+      for (const name of await page.locator('.ref-score-player > strong').all()) {
+        const m = await name.evaluate((el) => ({ overflow: getComputedStyle(el).textOverflow, cut: el.scrollHeight > el.clientHeight }));
+        expect(m, `${size.width}x${size.height}: the name ends with an ellipsis`).toEqual({ overflow: 'ellipsis', cut: true });
+      }
+      for (const control of await page.locator('main a:visible, main button:visible').all()) await expectReachable(control, size);
+    }
+  });
+
+  test('SCO-009 (#1448): a timeout with no answer shows its retry over the header, and nothing scrolls', async ({ page, context }) => {
+    await setScore(stack, 4, 4);
+    const size = SIZES[0]!;
+    await page.setViewportSize(size);
+    await openRoute(page, SCREEN, stack.fixture);
+    await page.locator('.ref-control-timeout').first().click();
+    // The connection is lost on the way: the timeout gets no answer from the real server.
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Spustiť oddychový čas' }).click();
+    const retry = page.getByRole('button', { name: 'Odoslať znova' });
+    await expect(retry).toBeVisible();
+    await expectNoScroll(page, size);
+    for (const control of await screenControls(page)) await expectReachable(control, size);
+    await context.setOffline(false);
+  });
+
+  test('SCO-006 (#1448): with the set question open, and after it is put aside, nothing scrolls', async ({ page }) => {
+    await setScore(stack, 11, 5);
+    const size = SIZES[0]!;
+    await page.setViewportSize(size);
+    await openRoute(page, SCREEN, stack.fixture);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expectNoScroll(page, size);
+    await dialog.getByRole('button', { name: 'Pokračovať v hre' }).click();
+    await expect(page.getByRole('button', { name: CONFIRM_SET })).toBeVisible();
+    for (const s of SIZES) {
+      await page.setViewportSize(s);
+      await expectNoScroll(page, s);
+      for (const control of await screenControls(page)) await expectReachable(control, s);
+    }
+  });
+
+  test('SCO-007 (#1448): with the match question open, and after it is put aside, nothing scrolls', async ({ page }) => {
+    // The first set is won by A; A is at game point of the second, which decides the best-of-3 match.
+    const id = stack.fixture.matchId;
+    await sweepSql(stack, 'DELETE FROM games WHERE match_id = $1', [id]);
+    await sweepSql(stack, "INSERT INTO games (id, match_id, index, points_a, points_b, started_at, ended_at) VALUES ($1 || '-g1', $1, 1, 11, 5, now() - interval '10 minutes', now() - interval '5 minutes'), ($1 || '-g2', $1, 2, 0, 0, now() - interval '5 minutes', null)", [id]);
+    await sweepSql(stack, 'UPDATE live_match_states SET current_set = 2 WHERE match_id = $1', [id]);
+    await setScore(stack, 11, 6);
+    const size = SIZES[0]!;
+    await page.setViewportSize(size);
+    await openRoute(page, SCREEN, stack.fixture);
+    // The set question comes first; once the set is confirmed the match question opens.
+    await page.getByRole('dialog').getByRole('button', { name: CONFIRM_SET }).click();
+    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Pokračovať v zápase' }) });
+    await expect(dialog).toBeVisible();
+    await expectNoScroll(page, size);
+    await dialog.getByRole('button', { name: 'Pokračovať v zápase' }).click();
+    await expect(page.locator('.ref-score-ask button')).toBeVisible();
+    for (const s of SIZES) {
+      await page.setViewportSize(s);
+      await expectNoScroll(page, s);
+      for (const control of await screenControls(page)) await expectReachable(control, s);
+    }
   });
 });

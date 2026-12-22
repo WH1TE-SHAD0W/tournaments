@@ -275,17 +275,22 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 })}
               </div>
 
-              {shown.matchWon && <p className="ref-score-stop" role="status">{t("score.match_won")}</p>}
-              {!shown.matchWon && setToConfirm && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
-              {s.canOpenPrompt && !frozen && (
-                <button type="button" className="ref-primary-button" onClick={s.openPrompt}>
-                  {t("score.confirm_open")} <Check />
-                </button>
-              )}
-              {s.canOpenFinish && !frozen && (
-                <button type="button" className="ref-primary-button" onClick={s.openFinish}>
-                  {t("score.finish_open")} <Check />
-                </button>
+              {/* #1448: the set and match question's line; a plain wrapper on a phone held upright, an overlay sideways. */}
+              {(shown.matchWon || setToConfirm || ((s.canOpenPrompt || s.canOpenFinish) && !frozen)) && (
+                <div className="ref-score-ask">
+                  {shown.matchWon && <p className="ref-score-stop" role="status">{t("score.match_won")}</p>}
+                  {!shown.matchWon && setToConfirm && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
+                  {s.canOpenPrompt && !frozen && (
+                    <button type="button" className="ref-primary-button" onClick={s.openPrompt}>
+                      {t("score.confirm_open")} <Check />
+                    </button>
+                  )}
+                  {s.canOpenFinish && !frozen && (
+                    <button type="button" className="ref-primary-button" onClick={s.openFinish}>
+                      {t("score.finish_open")} <Check />
+                    </button>
+                  )}
+                </div>
               )}
               {s.held && !state.stop && <p className="ref-score-pending" role="status">{t("score.refreshing")}</p>}
 
@@ -330,11 +335,16 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                   {subjectName ? t("timeout.unresolved_named", { name: subjectName }) : t("timeout.unresolved")}
                 </p>
               )}
-              {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{timeoutNotice(t, tmo.error, subjectName)}</p>}
-              {tmo.canRetry && !tmo.running && (
-                <button type="button" className="ref-primary-button" disabled={tmo.busy !== null} onClick={tmo.retry}>
-                  {t("timeout.retry")}
-                </button>
+              {/* #1448: a failed timeout and its retry; a plain wrapper upright, an overlay sideways. */}
+              {(tmo.error || tmo.canRetry) && !tmo.running && (
+                <div className="ref-score-ask">
+                  {tmo.error && <p className="ref-sheet-error" role="alert">{timeoutNotice(t, tmo.error, subjectName)}</p>}
+                  {tmo.canRetry && (
+                    <button type="button" className="ref-primary-button" disabled={tmo.busy !== null} onClick={tmo.retry}>
+                      {t("timeout.retry")}
+                    </button>
+                  )}
+                </div>
               )}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}

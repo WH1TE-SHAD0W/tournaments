@@ -33,3 +33,5 @@ once and save it. Saving a row replaces the old values read under it.
    Choosing it removes the division's own value for that row.
 3. Press **Uložiť formát kategórie**. The other values of the division are kept. If another admin changed a value
    meanwhile, nothing is saved: the new value is shown and your choice is kept, so press save again.
+   If the division started meanwhile, nothing is saved: the editor closes and the row shows **Zamknuté** with the
+   text that its format can no longer change, once.

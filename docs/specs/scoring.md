@@ -144,6 +144,11 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      with the two buttons of item 6. The whole screen fits without scrolling while no question shows: a
      lasting status ("not synced", a reported problem) takes the match line's place, and a notice lies over the
      site header until it is closed; portrait and higher wide screens keep their layout (settled by default, 2026-12-22, #1417).
+     Sideways, a long player name takes at most two lines and ends with an ellipsis, and a long match line
+     (the referee's typed name included) stays on one line with an ellipsis; the set or match question's
+     line and a failed timeout's retry lie over the site header like a notice, sharing it half and half with
+     a notice that shows at the same time, so nothing scrolls while a question is open either. On every
+     screen the match time's label and value have the set time's style (settled by default, 2026-12-22, #1448).
   6. Under the two cards, Undo is the largest control, and the global row below it holds the
      retirement ("Zaznamenať odstúpenie", SCO-010 item 2) and "Nahlásiť problém" (SCO-010 item 3)
      next to each other.
@@ -163,6 +168,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   strip above the cards is removed, its height going to the cards.
   2026-12-20: implemented by #1314.
   2026-12-22: item 5's Default (the layout on a phone held sideways) settled by default, 2026-12-22, #1417; delivered by #1417.
+  2026-12-22: item 5's Default extended (long names and match line end with an ellipsis sideways; the set or match
+  question's line and the timeout retry lie over the header; the match time's label style) settled by default, 2026-12-22, #1448.
 
 ### SCO-006 The app asks to finish a set
 - **Status:** implemented

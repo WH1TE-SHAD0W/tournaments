@@ -298,6 +298,12 @@
 .ref-serve-chip { display: inline-flex; align-self: flex-start; margin-top: 6px; padding: 2px 7px; border: 1px dashed color-mix(in srgb, var(--primary), transparent 40%); border-radius: 4px; color: var(--primary); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
 /* SCO-014 AC2: the running set and match times sit in the prototype's timer strip. */
 .ref-match-timers { justify-content: space-between; }
+/* #1448: the match time's label and value have the set time's style (the prototype's timer strip) on every screen. */
+.ref-match-timers > div:last-child { align-items: center; }
+.ref-match-timers > div:last-child > span { color: var(--muted-foreground); font: 650 8px "Geist Mono", monospace; letter-spacing: 0.05em; }
+.ref-match-timers > div:last-child > strong { color: var(--foreground); font: 700 13px "Geist Mono", monospace; }
+/* #1448: the question's and the retry's wrapper adds no box of its own on a phone held upright. */
+.ref-score-ask { display: contents; }
 /* Finish-set flaky fix: the text button is 45 px, so sub-pixel layout never reports under the 44 px minimum (SCO-006). */
 .ref-sheet-text-button { min-height: 45px; }
 
@@ -570,9 +576,10 @@
   .ref-scoring-screen > .ref-score-matchline { order: -2; flex: 1 1 0; gap: 0 10px; }
   .ref-scoring-screen .ref-score-matchline > span { flex: 0 1 auto; }
   .ref-scoring-screen .ref-score-main > .ref-match-timers { order: -1; flex: 0 0 auto; min-height: 36px; padding: 0 10px; }
-  .ref-scoring-screen .ref-match-timers > div:last-child { align-items: center; }
-  .ref-scoring-screen .ref-match-timers > div:last-child > span { color: var(--muted-foreground); font: 650 8px "Geist Mono", monospace; letter-spacing: 0.05em; }
-  .ref-scoring-screen .ref-match-timers > div:last-child > strong { font: 700 13px "Geist Mono", monospace; }
+  /* #1448: a long match line (division, group, the referee's typed name) stays on one line and ends with an ellipsis. */
+  .ref-scoring-screen > .ref-score-matchline { flex-wrap: nowrap; overflow: hidden; }
+  .ref-scoring-screen .ref-score-matchline > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref-scoring-screen .ref-score-matchline > .ref-score-live { flex: 0 0 auto; }
 
   /* The cards: the screen's height less the header (45), the bar (44), each card's controls (4 + 44), the bottom row (44),
      the gaps (3 × 4) and the page's bottom edge (4), with 1 px to spare. */
@@ -590,7 +597,17 @@
   }
   /* The name, the sets and the hint are a column on the left; the points have the rest, at the card's full height. */
   .ref-scoring-screen .ref-score-player > * { grid-column: 1; }
-  .ref-scoring-screen .ref-player-card .ref-score-player > strong { grid-row: 1; font-size: clamp(15px, 2.2vw, 20px); }
+  /* #1448: a long name takes at most two lines and ends with an ellipsis, so it never makes the card taller. */
+  .ref-scoring-screen .ref-player-card .ref-score-player > strong {
+    grid-row: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(15px, 2.2vw, 20px);
+  }
   .ref-scoring-screen .ref-score-side { grid-row: 2; }
   .ref-scoring-screen .ref-player-card .ref-game-points { display: contents; }
   .ref-scoring-screen .ref-sets-won { grid-area: 3 / 1; }
@@ -618,4 +635,49 @@
   .ref-scoring-screen .ref-score-main > .ref-score-status { order: -2; flex: 1 1 0; justify-content: center; font-size: 10px; line-height: 1.25; white-space: normal; }
   .ref-scoring-screen:has(.ref-score-status) > .ref-score-matchline { display: none; }
   .ref-scoring-screen .ref-score-main > .ref-score-notice { position: fixed; z-index: 20; top: 0; left: 12px; right: 12px; padding: 0 0 0 12px; background: var(--background); }
+  /* #1448: the set or match question's line and a failed timeout's retry lie over the site header in the same way: they never
+     push the cards or the bottom row down, so nothing scrolls. */
+  .ref-scoring-screen .ref-score-main > .ref-score-ask {
+    position: fixed;
+    z-index: 20;
+    top: 0;
+    left: 12px;
+    right: 12px;
+    min-height: 45px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--background);
+  }
+  .ref-scoring-screen .ref-score-ask > p {
+    flex: 1 1 0;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    margin: 0;
+    padding: 2px 6px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .ref-scoring-screen .ref-score-ask > button { flex: 0 0 auto; width: auto; min-height: 44px; margin: 0; }
+  /* A notice and a question at once (a set is saved and the match question follows): they share the strip, half each. */
+  .ref-scoring-screen:has(.ref-score-main > .ref-score-ask) .ref-score-main > .ref-score-notice { right: calc(50% + 4px); flex-wrap: nowrap; padding-left: 6px; }
+  .ref-scoring-screen:has(.ref-score-main > .ref-score-ask) .ref-score-main > .ref-score-notice p {
+    flex: 1 1 0;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .ref-scoring-screen:has(.ref-score-main > .ref-score-notice) .ref-score-main > .ref-score-ask { left: calc(50% + 4px); }
+  /* The question's line and a failed timeout's retry at once: the question on the left half, the retry on the right. */
+  .ref-scoring-screen .ref-score-main > .ref-score-ask:has(~ .ref-score-ask) { right: calc(50% + 4px); }
+  .ref-scoring-screen .ref-score-main > .ref-score-ask ~ .ref-score-ask { left: calc(50% + 4px); }
 }

@@ -25,7 +25,8 @@ to hand to the referees.
    points as a number that fills the panel. The filled ball on a panel shows who serves (**PODÁVA**). The
    big **Späť** takes back the last point; **Zaznamenať odstúpenie** and **Nahlásiť problém** sit side by side under it.
    Held sideways, the phone shows the name beside the points, which then fill the panel's height, and the three
-   buttons in one row; everything fits without scrolling.
+   buttons in one row; everything fits without scrolling. A very long name ends with **…**, and the set or match
+   question's line or a timeout's **Odoslať znova** shows over the top of the screen instead of pushing the buttons down.
    In the deciding set, when a player first reaches 5 points, **Výmena strán** opens: the players change ends and the
    panels have already swapped. Tap **Rozumiem** to go on (the panels take no point until then); its **Späť** takes the
    5th point back if it was a mis-tap.
