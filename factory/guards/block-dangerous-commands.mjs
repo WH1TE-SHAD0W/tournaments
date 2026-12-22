@@ -82,6 +82,8 @@ function read(src, out) {
         const start = i++;
         const value = double('"');
         add(src.slice(start, i), value, true);
+      } else if ((c === "<" && n === "#") || (c === "$" && /^\$\{[^}]*[\s"']/.test(src.slice(i)))) {
+        throw new Unreadable(c + n); // `<# ... #>`, or a `#` or quote inside `${...}`
       } else if (c === "$" && n === "[") {
         throw new Unreadable("$[");
       } else if (c === "`" || ((c === "$" || c === "<" || c === ">") && n === "(")) {
@@ -175,7 +177,7 @@ function read(src, out) {
       i += m[0].length;
     } else if (src.startsWith("$((", i)) {
       const end = src.indexOf("))", i);
-      if (end < 0 || /\$\(|`|<<|;|\n|\bgit\b/.test(src.slice(i + 3, end))) throw new Unreadable("arithmetic");
+      if (end < 0 || /\$\(|`|<<|;|\n|[("']|\bgit\b/.test(src.slice(i + 3, end))) throw new Unreadable("arithmetic");
       i = end + 2;
     } else {
       i += 2;
@@ -229,9 +231,11 @@ function parts(seg) {
 function takesText(seg) {
   const { name, args, env } = parts(seg);
   if (env) return false;
-  if (name === "printf") return !args.some((a) => a.startsWith("-v")); // -v a[$(cmd)] runs cmd
+  // `printf -v a[$(cmd)]` runs cmd, and the option may come from a variable.
+  if (name === "printf") return !args.some((a) => a.startsWith("-v")) && !/[$`]/.test(args[0] ?? "");
   if (["echo", "cat", "grep", "egrep", "fgrep"].includes(name)) return true;
   if (name === "rg") return !args.some((a) => a.startsWith("--pre"));
+  if (name === "git" && args.some((a) => a.startsWith("--output"))) return false; // may write git's config
   if (name === "git") return ["commit", "tag", "log"].includes(args[0] === "-C" ? args[2] : args[0]);
   if (name === "gh") return ["api", "issue", "pr", "release"].includes(args[0]);
   return false;
@@ -241,11 +245,14 @@ function takesText(seg) {
 function harmless(seg) {
   // Git's own files (hooks, config) can make a later git command run text.
   const { name, args } = parts(seg);
-  if ([...seg.redirects, ...(name === "cd" ? args : [])].some((w) => /\.git(?!hub)|hooks/i.test(w))) return false;
+  // A target held in a variable could be one of them.
+  if ([...seg.redirects, ...(name === "cd" ? args : [])].some((w) => /\.git(?!hub)|git\/config|hooks|[$`]/i.test(w))) return false;
+  // A push whose arguments come from a variable or substitution may get its flag from elsewhere.
+  if (seg.words.includes("push") && seg.pieces.some((p) => /[$`]/.test(p.text))) return false;
   if (takesText(seg)) return true;
   if (name === undefined) return true; // only assignments, keywords or redirects
-  if (["cd", "pwd", "ls", "mkdir", "date", "true", "false", "test", "[", "wc", "head", "tail", "sleep"].includes(name)) return true;
-  if (name !== "git" || args.some((a) => /^--(upload-pack|receive-pack|exec)/.test(a))) return false;
+  if (["cd", "pwd", "ls", "mkdir", "date", "true", "false", "wc", "head", "tail", "sleep"].includes(name)) return true;
+  if (name !== "git" || args.some((a) => /^--(upload-pack|receive-pack|exec|output)/.test(a))) return false;
   const sub = args[0] === "-C" ? args[2] : args[0];
   return ["add", "status", "diff", "show", "push", "fetch", "pull", "checkout", "switch", "branch", "rev-parse", "merge-base"].includes(sub);
 }
@@ -285,13 +292,11 @@ function isForcePush(cmd, depth = 0) {
   });
 }
 
-// A PowerShell command ("Bash|PowerShell" share this hook) does not escape a quote with "\", so
-// `"C:\"; git push -f` must also be read that way.
+// PowerShell shares this hook ("Bash|PowerShell"). It does not escape a quote with "\" (`"C:\"` is a
+// whole string) and takes curly quotes as quotes, so such a line is also read its way.
 function forcePush(cmd) {
-  if (isForcePush(cmd)) return true;
-  if (!cmd.includes('\\"')) return false;
-  const asPowerShell = cmd.replace(/\\"/g, '/"');
-  return isForcePush(asPowerShell);
+  const asPowerShell = cmd.replace(/\\(?=["'])/g, "/").replace(/[\u201c-\u201e]/g, '"').replace(/[\u2018-\u201b]/g, "'");
+  return isForcePush(cmd) || (asPowerShell !== cmd && isForcePush(asPowerShell));
 }
 
 // ---------- every rule ----------
