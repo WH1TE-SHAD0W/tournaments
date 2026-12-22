@@ -1,6 +1,6 @@
 # Spec: referee scoring
 
-- **Module:** the referee's phone app and the match-scoring endpoints; `apps/server/src/modules/scoring`, `apps/web/src/features/referee` · **Prefix:** SCO · **Epic:** #22, #23, #24, #25
+- **Module:** the referee's phone app and the match-scoring endpoints; `apps/server/src/modules/scoring`, `apps/web/src/features/referee` · **Prefix:** SCO · **Epic:** #22, #23, #24, #25, #1396
 - **Intent:** `context.md` §2, §4 item 5 · **ADRs:** 0006, 0007 · **Design:** `docs/02-flows.md` (Referee flow), `docs/04-live-system.md`
 
 ## Purpose
