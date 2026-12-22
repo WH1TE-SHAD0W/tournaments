@@ -361,6 +361,11 @@ Added on 18 Dec (owner's decision, priority high): the age-timeline division edi
 - [#1113](https://github.com/WH1TE-SHAD0W/tournaments/issues/1113) start preview with the group plan and the seed picker (after #1109); [#1114](https://github.com/WH1TE-SHAD0W/tournaments/issues/1114) free boundary mode with the overlap warning (after #1110 and #1112).
 - [#1116](https://github.com/WH1TE-SHAD0W/tournaments/issues/1116) rules pop-up for match formats, [#1117](https://github.com/WH1TE-SHAD0W/tournaments/issues/1117) players screen in the AI Studio style, [#1118](https://github.com/WH1TE-SHAD0W/tournaments/issues/1118) bracket section with division cards and links.
 
+Added on 22 Dec (owner's decision, priority high): one clear header on every page, epic [#1396](https://github.com/WH1TE-SHAD0W/tournaments/issues/1396) (DSH-011, DSH-012, DSH-014, DSH-015, ADM-020, SCO-001), all in **wave 5**. Web only, no migration:
+- Specs first: [#1397](https://github.com/WH1TE-SHAD0W/tournaments/issues/1397) header and navigation, [#1403](https://github.com/WH1TE-SHAD0W/tournaments/issues/1403) the Bufet walkthrough on `/navod`.
+- [#1398](https://github.com/WH1TE-SHAD0W/tournaments/issues/1398) tournament headers with Turnaje, Návod and one phone Menu, and [#1401](https://github.com/WH1TE-SHAD0W/tournaments/issues/1401) the console's links (both after #1397); then [#1399](https://github.com/WH1TE-SHAD0W/tournaments/issues/1399) the header of `/`, `/turnaje` and `/navod`, and [#1400](https://github.com/WH1TE-SHAD0W/tournaments/issues/1400) logging out from the header (both after #1398).
+- [#1404](https://github.com/WH1TE-SHAD0W/tournaments/issues/1404) the Bufet walkthrough (after #1403), and [#1402](https://github.com/WH1TE-SHAD0W/tournaments/issues/1402) the roadmap and the guide (after #1397).
+
 ## Epics
 Each epic lists its tasks; each task cites the requirement IDs it implements and links what blocks it.
 
@@ -405,9 +410,10 @@ Each epic lists its tasks; each task cites the requirement IDs it implements and
 | [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) Factory automation | 1, — | 13 | FAC |
 | [#1018](https://github.com/WH1TE-SHAD0W/tournaments/issues/1018) Multi-tournament organiser platform | 3, 4, 5, 6 | 13 | ADM, DSH, LIV, PLT, PRV, REG, SCO |
 | [#1107](https://github.com/WH1TE-SHAD0W/tournaments/issues/1107) Age-timeline division editor and the turnajový manažér port | 3, 4 | 11 | DIV, RUL |
+| [#1396](https://github.com/WH1TE-SHAD0W/tournaments/issues/1396) Header and navigation (Turnaje, Návod, organiser, log out, console links) | 5 | 8 | ADM, DSH, SCO |
 
 ## Dependency graph
-Built from the issues' "blocked by" links on 14 December. A box is one epic's tasks in one wave, with the task count in brackets (`done/total` where any task is closed); boxes whose tasks depend on each other both ways are merged into one; an arrow means the box at its head has a task waiting for a task in the box at its tail (arrows implied by others are left out). Dotted arrows start at the owner's work. Click a box to open its epic.
+Built from the issues' "blocked by" links on 14 December. Epic #1396 was added by hand on 22 December. A box is one epic's tasks in one wave, with the task count in brackets (`done/total` where any task is closed); boxes whose tasks depend on each other both ways are merged into one; an arrow means the box at its head has a task waiting for a task in the box at its tail (arrows implied by others are left out). Dotted arrows start at the owner's work. Click a box to open its epic.
 
 **Legend:**
 - **Done** (green): all tasks in the box are closed
@@ -473,6 +479,7 @@ flowchart TB
     n6["#27 Control room (2)"]
     n51["#28 TV mode (1)"]
     n4["#29 Playoffs (2/17)<br/>#30 Public dashboard (5)"]
+    n53["#1396 Header and navigation (8/8)"]
   end
   subgraph W6["Wave 6 · 24–25 Dec"]
     direction LR
@@ -622,12 +629,13 @@ flowchart TB
   click n50 "https://github.com/WH1TE-SHAD0W/tournaments/issues/28"
   click n51 "https://github.com/WH1TE-SHAD0W/tournaments/issues/28"
   click n52 "https://github.com/WH1TE-SHAD0W/tournaments/issues/7"
+  click n53 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1396"
   classDef done fill:#16A34A,color:#FFFFFF,stroke:#15803D
   classDef unblocked fill:#2563EB,color:#FFFFFF,stroke:#1D4ED8
   classDef unblockedOwner fill:#FF6A13,color:#0B0B10,stroke:#2563EB,stroke-width:3px
   classDef blocked fill:#334155,color:#CBD5E1,stroke:#475569
   classDef blockedOwner fill:#7C2D12,color:#FED7AA,stroke:#9A3412
-  class n9,n18 done
+  class n9,n18,n53 done
   class n19,n44 unblocked
   class n10,n15,n28,n31 unblockedOwner
   class n0,n2,n4,n5,n6,n7,n8,n11,n16,n17,n20,n21,n22,n23,n25,n26,n27,n30,n32,n33,n34,n35,n37,n38,n39,n40,n41,n42,n43,n45,n47,n48,n49,n50,n51,n52 blocked

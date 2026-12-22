@@ -31,8 +31,8 @@ active tournament (a personal link's `?token=` comes along); with several tourna
 tournament list (PLT-014).
 
 **Header links (Turnaje, Návod, Bufet, Rozhodca, Admin).** The header of every tournament page has five small links
-on the right: **Turnaje** (the tournament list, `/turnaje`), **Návod** (the manual, `/navod`), **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
-sign-in with this tournament already chosen). On a phone or a tablet they are in one **Menu**. They are for
+on the right: **Turnaje** (the tournament list, `/turnaje`), **Návod** (the manual, `/navod`), **Bufet**
+(`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin sign-in with this tournament already chosen). On a phone or a tablet they are in one **Menu**. They are for
 everyone and stay after you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo
 opens the start page `/`. The buffet page
 is described in `buffet.md`.

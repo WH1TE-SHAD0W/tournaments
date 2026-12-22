@@ -43,7 +43,8 @@ The server side is `GET /api/admin/accounts/pending` and `POST /api/admin/accoun
 
 ## Sign in
 1. Open `/admin/sign-in` (any address under `/admin` sends you there when you are signed out, and brings you
-   back to the page you asked for after you sign in). **Admin** in a tournament's header (`/t/<id>/admin`)
+   back to the page you asked for after you sign in). **Pre organizátorov** in the header of `/`, `/turnaje` and `/navod`
+   opens the same screen (DSH-014). **Admin** in a tournament's header (`/t/<id>/admin`)
    signs you in straight to that tournament's console. With exactly one active tournament, a signed-out
    `/admin` does the same; signed in, `/admin` stays the tournament list (PLT-014).
 2. Enter your email and password and press **Prihlásiť sa**.
@@ -51,7 +52,8 @@ The server side is `GET /api/admin/accounts/pending` and `POST /api/admin/accoun
    shows how long to wait.
 4. If you are already signed in, the screen offers to continue to the console or to sign out.
 
-**Sign out** with the button at the top of the console. If your session ends while a page is open (for
+**Sign out** with the button at the top of the console, with **Odhlásiť sa** in the header of `/`, `/turnaje` or `/navod`,
+or with **Odhlásiť sa (admin)** in a tournament's header (DSH-015). If your session ends while a page is open (for
 example because it expired, or because the password was reset elsewhere), you are sent to the sign-in screen with a message and brought back to
 the same page after signing in.
 
