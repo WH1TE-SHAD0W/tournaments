@@ -4,6 +4,7 @@ import type { Db } from '../../lib/db.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { routeTournamentId } from '../../lib/tournament-scope.js';
 import { validateRequest, validQuery } from '../../lib/validator.js';
+import { realNameSql } from '../registration/public-name.js';
 import { players } from '../registration/schema.js';
 import { getPublicBracket } from './bracket.js';
 import { getPublicMatches } from './matches.js';
@@ -16,6 +17,8 @@ import { getPublicStandings } from './standings.js';
  * only, with each player's real name and nickname put in (REG-008 item 6). The console screens that show live results
  * read these; the public routes must never return them. Names only are added: no age, sex or contact.
  */
+
+const collator = new Intl.Collator('sk');
 
 interface Names {
   name: string;
@@ -38,7 +41,7 @@ function named<T extends PublicFixture>(match: T, names: ReadonlyMap<string, Nam
 }
 
 export async function getConsoleMatches(db: Db, query: Parameters<typeof getPublicMatches>[1], tournamentId?: string) {
-  const answer = await getPublicMatches(db, query, tournamentId);
+  const answer = await getPublicMatches(db, query, tournamentId, realNameSql);
   if (!answer) return null;
   const names = await readNames(db, idsOf(answer.matches));
   return { ...answer, matches: answer.matches.map((m) => named(m, names)) };
@@ -55,7 +58,10 @@ export async function getConsoleStandings(db: Db, query: Parameters<typeof getPu
       ...d,
       groups: d.groups.map((g) => ({
         ...g,
-        standings: g.standings.map((r) => ({ ...r, ...(names.get(r.playerId) ?? { name: r.name, nickname: null }) })),
+        // Tied players share a position and are listed by name: here the real one (I18N-005).
+        standings: g.standings
+          .map((r) => ({ ...r, ...(names.get(r.playerId) ?? { name: r.name, nickname: null }) }))
+          .sort((a, b) => a.position - b.position || collator.compare(a.name, b.name)),
         fixtures: g.fixtures.map((m) => named(m, names)),
       })),
     })),
@@ -86,6 +92,11 @@ const consoleMatchesQuerySchema = matchesQuerySchema.omit({ q: true });
  */
 export function createConsolePlayRoutes(db: Db) {
   return new Hono()
+    .use('*', async (c, next) => {
+      // Re-read after each live event, like the public answers: never a stored copy.
+      c.header('Cache-Control', 'no-store');
+      await next();
+    })
     .get('/matches', validateRequest({ query: consoleMatchesQuerySchema }), async (c) => {
       const answer = await getConsoleMatches(db, validQuery(c, consoleMatchesQuerySchema), routeTournamentId(c));
       return answer ? c.json(answer) : errorResponse(c, 404, ERROR_CODES.NOT_FOUND);

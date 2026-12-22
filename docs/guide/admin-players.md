@@ -10,7 +10,7 @@ shows the player's initials in a circle, the status as a badge (**Aktívny** pla
 red and the name struck through) and the category as a small chip. Nothing about what the list does has changed.
 
 ## Find a player
-- **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**.
+- **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**. A nickname finds its player too; the row shows the real name.
 - **Filtrovať podľa kategórie**: show one division, or **Všetky kategórie**.
 - An empty age or sex means not given; a dash in the division column means no division yet. Phone and email show only when you edit.
 - **Fáza**, next to the division, is the player's phase (1, 2, …). A new player is in the latest phase; **Vytvoriť ďalšiu fázu** on the divisions screen moves everyone not yet playing to the next one (see `admin-divisions.md`).

@@ -64,7 +64,7 @@ function members(count: number): Member[] {
   return Array.from({ length: count }, (_, i) => ({ playerId: `p-${i}`, name: NAMES[i] ?? `Hráč ${i + 1}`, position: i + 1, pinned: false, preAssigned: false }));
 }
 
-/** Fake server: the divisions, the groups of the division and the public standings read that carries the locked schedule. */
+/** Fake server: the divisions, the groups of the division and the console's standings read that carries the locked schedule. */
 async function fakeServer(page: Page, state: { divisions: Division[]; groups: Group[]; matchesCount: number }) {
   const standings = () => {
     const locked = state.groups.filter((g) => g.locked);

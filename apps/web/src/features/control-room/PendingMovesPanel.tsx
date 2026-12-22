@@ -50,7 +50,7 @@ export function PendingMovesPanel({ tables, pollMs }: { tables: readonly BoardTa
   const data = pending.data;
   const on = data?.tapToConfirm === true;
 
-  // A refilled match is on no table yet, so its names come from the public matches list.
+  // A refilled match is on no table yet, so its names come from the console's matches list.
   const refillIds = on ? data.refills.map((r) => r.matchId).sort() : [];
   const names = useQuery({
     queryKey: pendingNamesKey(refillIds),

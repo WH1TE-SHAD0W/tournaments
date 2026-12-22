@@ -25,6 +25,11 @@ export function publicNameSql(player: { name: AnyColumn; showName: AnyColumn; ni
   return sql<string>`(CASE WHEN ${player.showName} THEN ${player.name} ELSE ${player.nickname} END)`;
 }
 
+/** The real name, for signed-in screens only (REG-008 item 6). */
+export function realNameSql(player: { name: AnyColumn }): SQL<string> {
+  return sql<string>`${player.name}`;
+}
+
 /** REG-008 item 7: the signed-in search (console, buffet) finds a player by the real name or the nickname. */
 export function searchRealNameOrNickname(player: { name: AnyColumn; nickname: AnyColumn }, term: string): SQL {
   return or(searchName(player.name, term), searchName(player.nickname, term)) as SQL;
