@@ -204,6 +204,13 @@
       "when": 1797900172839,
       "tag": "0028_damp_justin_hammer",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797902305870,
+      "tag": "0029_complete_mantis",
+      "breakpoints": true
     }
   ]
 }
