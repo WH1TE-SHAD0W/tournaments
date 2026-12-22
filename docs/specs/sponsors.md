@@ -30,8 +30,10 @@ organiser-defined categories.
   2026-12-22. 2026-12-22: delivered by #1388.
 
 ### SPN-002 The organiser adds, edits, orders and deletes sponsors
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1389 (`/api/admin/t/:tournamentId/sponsors`: `routes.ts`, `service.ts` and `validation.ts` in
+  `apps/server/src/modules/sponsors/`; test `__tests__/sponsors-routes.test.ts`); the panel's sentence of item 10
+  comes with SPN-006
 - **Acceptance:**
   1. The tournament's organiser and any platform admin list, create, edit, reorder and delete its sponsors. Without a
      console session the answer is `401`; another organiser gets `403` (ADM-011 item 4); a referee or buffet session
@@ -59,11 +61,13 @@ organiser-defined categories.
   10. Default: sponsor texts hold no player data, and the setup panel (SPN-006) says not to enter players' names.
      "Delete this player" (PRV-004) does not search them; the organiser edits or deletes a sponsor that names one.
 - **History:** 2026-12-22: new, owner's decisions 2, 3 and 4 on #1387. Items 5 to 8 and 10 and item 9's audit
-  content settled by default, 2026-12-22.
+  content settled by default, 2026-12-22. 2026-12-22: delivered by #1389.
 
 ### SPN-003 Sponsor logos are checked, cleaned and kept in the private bucket
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1389 (`apps/server/src/modules/sponsors/logo-file.ts` and `service.ts`, `sponsorPrefix` and
+  `sponsorLogoKey` in `apps/server/src/lib/blob-store.ts`, `deleteSponsorFiles` called by
+  `DELETE /api/admin/tournaments/:id`; tests `__tests__/logo-file.test.ts`, `__tests__/sponsors-routes.test.ts`)
 - **Acceptance:**
   1. The organiser uploads, replaces and removes one logo per sponsor, with the access rules of SPN-002 item 1.
   2. Logos are kept in the same private R2 bucket as the diploma templates (ADM-017), under
@@ -82,7 +86,7 @@ organiser-defined categories.
      not fail the request.
   6. Default: when the server has no file storage, an upload is `503` with `SPONSOR_LOGO_UNAVAILABLE`, and sponsors
      without logos keep working. Tests and CI use the in-memory store and never call R2 (ADM-017 item 4).
-- **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 to 6 settled by default, 2026-12-22.
+- **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 to 6 settled by default, 2026-12-22. 2026-12-22: delivered by #1389.
 
 ### SPN-004 A public route lists a tournament's sponsors
 - **Status:** accepted

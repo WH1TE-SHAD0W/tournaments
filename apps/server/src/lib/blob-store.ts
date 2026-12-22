@@ -10,7 +10,7 @@ import {
 import type { R2Env, ServerEnv } from './env.js';
 
 /**
- * ADM-017 items 2 to 4: where the server keeps uploaded files (the diploma templates), outside Postgres.
+ * ADM-017 items 2 to 4, SPN-003: where the server keeps uploaded files (diploma templates, sponsor logos), outside Postgres.
  *
  * The browser never gets a bucket URL: the server reads and writes through this interface only. Production uses
  * a private Cloudflare R2 bucket (`createR2BlobStore`); tests, CI and development use `createMemoryBlobStore` and
@@ -83,6 +83,20 @@ export function diplomaFileKey(tournamentId: string, place: DiplomaPlace, sha256
   if (place !== 1 && place !== 2 && place !== 3) throw new BlobStoreError('BLOB_KEY_INVALID');
   if (!SHA256_PATTERN.test(sha256)) throw new BlobStoreError('BLOB_KEY_INVALID');
   return `${diplomaPrefix(tournamentId)}${place}-${sha256}`;
+}
+
+const SPONSOR_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** SPN-003 item 2: every sponsor file of a tournament is stored under this prefix, beside `diplomas/`. */
+export function sponsorPrefix(tournamentId: string): string {
+  if (!TOURNAMENT_ID_PATTERN.test(tournamentId)) throw new BlobStoreError('BLOB_KEY_INVALID');
+  return `tournaments/${tournamentId}/sponsors/`;
+}
+
+/** SPN-003 item 4: `tournaments/<tournamentId>/sponsors/<sponsorId>-<sha256>`. */
+export function sponsorLogoKey(tournamentId: string, sponsorId: string, sha256: string): string {
+  if (!SPONSOR_ID_PATTERN.test(sponsorId) || !SHA256_PATTERN.test(sha256)) throw new BlobStoreError('BLOB_KEY_INVALID');
+  return `${sponsorPrefix(tournamentId)}${sponsorId}-${sha256}`;
 }
 
 /** ADM-017 item 4: the store of tests, CI and development; it keeps copies, so callers cannot change what is kept. */
