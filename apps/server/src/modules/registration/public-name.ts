@@ -37,7 +37,7 @@ export function searchRealNameOrNickname(player: { name: AnyColumn; nickname: An
 
 /**
  * The choice a form sent, in its stored form (REG-008 items 1, 2, 10 and 14). A shown name stores no nickname, whatever
- * was sent with it. A hidden name needs a nickname of 2 to 30 characters with no word of the blocklist, else `400`
+ * was sent with it. A hidden name needs a nickname of 2 to 30 characters with no entry of the prohibited-word list (item 15), else `400`
  * `VALIDATION_ERROR` on `nickname`. Whether it is free is `assertNicknameFree`.
  */
 export function readNameChoice(input: { showName?: boolean; nickname?: string | null }): NameChoice {

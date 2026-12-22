@@ -555,7 +555,7 @@ export type ImportRowReason =
   | 'SEX_INVALID'
   /** ADM-019 item 2: the optional fourth cell "Klub" holds something other than `áno`/`ano`/`nie` or nothing. */
   | 'CLUB_INVALID'
-  /** REG-007 item 6: the optional fifth cell breaks the length limits or holds a word of the blocklist (REG-008). */
+  /** REG-007 item 6: the optional fifth cell breaks the length limits or holds an entry of the prohibited-word list (REG-008 item 15). */
   | 'NICKNAME_INVALID'
   /** REG-007 item 6: the nickname is a player's nickname or real name, or that of an earlier row of the same file. */
   | 'NICKNAME_TAKEN'

@@ -6,7 +6,7 @@ The form a player fills in from the QR code, the **Registrácia** button in the 
 - **Meno a priezvisko**, **Vek** and **Pohlavie** are required. Phone and e-mail appear only when the admin has turned them on; both are optional.
 - **Zobraziť moje meno verejne** is ticked: your full name is shown on the website and the TV. Untick it to be shown under a nickname instead, and fill in **Prezývka** (2 to 30 characters, required then).
   - A nickname that another player uses, or that is another player's name, is refused: **Táto prezývka sa už používa. Zvoľte inú.** The form never says whose it is.
-  - An offensive nickname is refused too.
+  - A nickname that holds a word of the open-source lists of offensive words (Slovak, Czech and English) is refused too, whether written with capitals, accents, digits for letters (`0` for o, `3` for e and so on) or spaced out. A word that merely contains one passes.
   - The organisers, the referees and the buffet still see your real name, and the diplomas and the downloaded results use it.
 - After you send the form, the confirmation page shows the name the public will see (**NA WEBE A NA TV**).
 
