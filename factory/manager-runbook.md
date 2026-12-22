@@ -66,13 +66,14 @@ web+server track 4). Use the cheapest model that can do the work:
 | Work | Model |
 |---|---|
 | Manager | opus (planning, merging judgement, owner questions) |
-| Rules/schema, new features across server+web, security review, infra/workflows, spec decisions | opus |
+| Rules engine, schema and migrations, live socket, auth and privacy, specs, review (#1460) | opus |
+| Other building, including features across server+web | sonnet |
 | Landing a stacked chain (merge main, resolve docs conflicts, wait for CI) | sonnet |
 | Docs fixes, stale statements, issue tidy-up, PR template fixes, simple tests | sonnet (haiku for pure mechanical edits) |
 | Investigations "is X really broken on main?" | sonnet; escalate only if it turns into code |
 
 Within a track, AGENTS.md routing still applies: mechanical subagent work to `fast`/`flash`, `inherit` for
-planning, rules/schema, complex features, reviews.
+planning, rules/schema, complex features; the reviewer runs on Opus.
 
 ## 6. Starting a track
 
