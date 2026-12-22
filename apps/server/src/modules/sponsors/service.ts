@@ -50,7 +50,7 @@ async function lockSponsors(tx: Db, tournamentId: string): Promise<void> {
 }
 
 /** The sponsor, only when it belongs to this tournament: another tournament's is `404`, as an unknown one. */
-async function findSponsor(db: Db, tournamentId: string, id: string): Promise<Sponsor> {
+export async function findSponsor(db: Db, tournamentId: string, id: string): Promise<Sponsor> {
   const [row] = await db.select().from(sponsors).where(and(eq(sponsors.id, id), eq(sponsors.tournamentId, tournamentId))).limit(1);
   if (!row) throw notFound();
   return row;
@@ -114,13 +114,18 @@ const unavailable = () => new AppError(503, ERROR_CODES.SPONSOR_LOGO_UNAVAILABLE
 /** Below the database's statement timeout, so a change waiting for its turn outlasts one stalled file store call. */
 export const STORE_TIMEOUT_MS = 4000;
 
-async function inTime<T>(call: Promise<T>): Promise<T> {
+/** One file store call that ends after `STORE_TIMEOUT_MS`; the abort frees its connection to the bucket. */
+export async function inTime<T>(call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('BLOB_TIMEOUT')), STORE_TIMEOUT_MS);
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('BLOB_TIMEOUT'));
+    }, STORE_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([call, late]);
+    return await Promise.race([call(controller.signal), late]);
   } finally {
     clearTimeout(timer);
   }
@@ -136,7 +141,7 @@ export async function storeLogo(tx: Db, store: BlobStore | null, tournamentId: s
   await findSponsor(tx, tournamentId, id);
   if (!store) throw unavailable();
   try {
-    await inTime(store.put(key, logo.bytes, logo.contentType));
+    await inTime((signal) => store.put(key, logo.bytes, logo.contentType, { signal }));
   } catch {
     throw unavailable();
   }
@@ -168,7 +173,7 @@ export async function removeUnusedLogo(db: Db, store: BlobStore | null, tourname
     await db.transaction(async (tx) => {
       await takeTurn(tx as unknown as Db, tournamentId);
       const [row] = await tx.select({ logoKey: sponsors.logoKey }).from(sponsors).where(eq(sponsors.id, id)).limit(1);
-      if (row?.logoKey !== key) await inTime(store.delete(key));
+      if (row?.logoKey !== key) await inTime((signal) => store.delete(key, { signal }));
     });
   } catch {
     // The change is saved; see above.

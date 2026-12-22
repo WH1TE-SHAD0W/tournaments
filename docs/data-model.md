@@ -232,7 +232,7 @@ No personal data: artwork only, never a player's name.
 
 ### `sponsors` (module `sponsors`)
 The tournament's sponsors (SPN-001), public by design. The console writes them (`/api/admin/t/<id>/sponsors`, SPN-002,
-SPN-003); the public list comes with #1390. The limits on the texts, and at most 24 sponsors per tournament, are the
+SPN-003) and anyone reads them (`/api/public/t/<id>/sponsors`, SPN-004). The limits on the texts, and at most 24 sponsors per tournament, are the
 server's, not database constraints.
 
 | Column | Type | Null | Default | What it is for |

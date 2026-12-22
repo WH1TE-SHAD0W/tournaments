@@ -6,7 +6,7 @@ import { createLogger, type Logger } from '../../lib/logger.js';
 /**
  * Router for public read endpoints: every answer, including a 400 from `validateRequest`,
  * carries `Cache-Control: no-store`, so a screen that reloads after a live event never reads a
- * stale copy. Build every public router with this, never with `new Hono()`.
+ * stale copy. A route whose spec allows caching sets its own header on a good answer (the sponsors, SPN-004, SPN-005). Build every public router with this, never with `new Hono()`.
  */
 export function createPublicRouter() {
   return new Hono().use('*', async (c, next) => {
