@@ -142,6 +142,14 @@
     "currentTournament": "VYBRANÝ TURNAJ",
     "navLabel": "Časti správy turnaja",
     "refereeLink": "Konzola rozhodcu",
+    "links": {
+      "label": "Odkazy na turnaj a návod",
+      "public": "Verejná stránka",
+      "tv": "TV režim",
+      "newTab": "(otvorí sa v novej karte)",
+      "buffet": "Bufet",
+      "guide": "Návod"
+    },
     "signOut": "Odhlásiť sa",
     "placeholder": {
       "title": "Zatiaľ tu nič nie je",
