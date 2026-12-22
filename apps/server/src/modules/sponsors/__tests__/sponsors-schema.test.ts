@@ -46,6 +46,19 @@ describe('SPN-001: the sponsors table', () => {
       ]);
     }));
 
+  it('SPN-001 AC1, AC3: the only constraints are the primary key and the cascading tournament reference', () =>
+    withTournaments(async ({ pool }) => {
+      // Not-null constraints are left out: newer Postgres versions list them here too.
+      const { rows } = await pool.query(
+        `SELECT contype::text AS kind, pg_get_constraintdef(oid) AS definition FROM pg_constraint
+         WHERE conrelid = 'sponsors'::regclass AND contype <> 'n' ORDER BY contype`,
+      );
+      expect(rows).toEqual([
+        { kind: 'f', definition: 'FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE' },
+        { kind: 'p', definition: 'PRIMARY KEY (id)' },
+      ]);
+    }));
+
   it('SPN-001 AC1: a sponsor stored with only the required fields is "other" and has no optional value', () =>
     withTournaments(async ({ db }) => {
       const [row] = await db.insert(sponsors).values(sponsor()).returning();
