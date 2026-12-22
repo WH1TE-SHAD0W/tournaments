@@ -46,6 +46,8 @@ const ANSWERS: [string, string][] = [
   ['SMTP_USER', 'made-up-smtp-user'],
   ['SMTP_PASS', 'p#a$s$w=made-up'],
   ['SMTP_FROM', 'noreply@example.test'],
+  ['R2_ACCOUNT_ID', ''],
+  ['GEMINI_API_KEY', ''],
   ['ADMIN_1_EMAIL', 'admin.jedna@example.test'],
   ['ADMIN_1_PASSWORD', 'made-up-admin-1-password'],
   ['ADMIN_1_NAME', 'Jana Kováčová'],
