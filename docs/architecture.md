@@ -90,7 +90,7 @@ module copies.
 | `divisions` | divisions, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
 | `buffet` | the buffet PIN session (sign-in with the PIN and a typed name, one PIN role per browser) and the `refreshments` table (BUF-*) | `/api/buffet/t/<id>` (BUF-002) |
-| `sponsors` | the `sponsors` table (SPN-001); its routes come with #1389 and #1390 | (none yet) |
+| `sponsors` | the tournament's sponsors and their logos in the file store (SPN-001 to SPN-003); the public list and logo address come with #1390 | `/api/admin/t/<id>/sponsors` (SPN-002) |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
@@ -230,6 +230,8 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `GET /export/matches.csv` | all matches as CSV (ADM-007) |
 | `GET /export/divisions/:divisionId/placings.csv`, `…/results.pdf`, `…/diplomas.pdf` | division exports and diplomas (ADM-007, ADM-008); the diplomas on the uploaded template when there is one (ADM-016) |
 | `GET /diploma-template`, `POST …/check`, `POST …/preview`, `PUT /diploma-template`, `GET …/preview.pdf`, `DELETE /diploma-template` | the tournament's diploma template: read; check and analyse the three files (multipart `place1` to `place3`, Gemini once per file) into a signed draft; preview the draft with a sample name; save it; preview the saved one; delete it and its files (ADM-015, ADM-017) |
+| `GET /sponsors`, `POST /sponsors`, `PUT …/:sponsorId`, `DELETE …/:sponsorId`, `PUT …/order` | the sponsors in the organiser's order: read, add at the end (at most 24), replace the fields, delete with the logo, reorder with all the ids (SPN-002) |
+| `PUT /sponsors/:sponsorId/logo`, `DELETE …/logo` | upload (multipart `logo`; PNG, JPEG or WebP up to 2 MB, cleaned and scaled down) or remove a sponsor's logo; the answer holds the logo's version, never its storage key (SPN-003) |
 
 A new public route needs a spec requirement that asks for it.
 

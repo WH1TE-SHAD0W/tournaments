@@ -17,6 +17,8 @@ import {
   isValidBlobKey,
   r2Endpoint,
   readR2Config,
+  sponsorLogoKey,
+  sponsorPrefix,
   type BlobStore,
   type S3Sender,
 } from './blob-store.js';
@@ -129,6 +131,19 @@ function sharedContract(label: string, make: () => BlobStore) {
       expect(await store.get(diplomaFileKey('t10', 1, SHA))).not.toBeNull();
       expect(await store.get(diplomaFileKey('t2', 1, SHA2))).not.toBeNull();
       expect(await store.deletePrefix(diplomaPrefix('t1'))).toBe(0);
+    });
+
+    it('SPN-003 AC2, AC5: sponsor logos have their own path, and removing it leaves the diplomas and other tournaments', async () => {
+      const store = make();
+      const id = '00000000-0000-4000-8000-000000000001';
+      expect(sponsorLogoKey('t1', id, SHA)).toBe(`tournaments/t1/sponsors/${id}-${SHA}`);
+      const kept = [diplomaFileKey('t1', 1, SHA), sponsorLogoKey('t10', id, SHA)];
+      for (const key of [...kept, sponsorLogoKey('t1', id, SHA)]) await store.put(key, bytes('x'), 'image/png');
+      expect(await store.deletePrefix(sponsorPrefix('t1'))).toBe(1);
+      for (const key of kept) expect(await store.exists(key)).toBe(true);
+      for (const run of [() => sponsorPrefix('../t1'), () => sponsorLogoKey('t1', '../x', SHA), () => sponsorLogoKey('t1', id, 'x')]) {
+        expect(await codeOf(async () => run())).toBe('BLOB_KEY_INVALID');
+      }
     });
 
     it('ADM-017 AC4: refuses keys that could escape their prefix', async () => {

@@ -184,7 +184,7 @@ and manage every tournament.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #248 (item 2: the screen at `/admin/audit`, filtered by match, player and kind, without the prototype's text search); #237 and #315 (item 3: no secret or hash in the audit log); item 1 remains
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #248 (item 2: the screen at `/admin/audit`, filtered by match, player and kind, without the prototype's text search); #237 and #315 (item 3: no secret or hash in the audit log); #1389 (item 4: the sponsor entries, `apps/server/src/modules/sponsors/service.ts`); item 1 remains
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,

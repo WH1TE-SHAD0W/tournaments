@@ -231,8 +231,9 @@ One row per tournament: its diploma template (ADM-017 items 1 and 5; owner's ans
 No personal data: artwork only, never a player's name.
 
 ### `sponsors` (module `sponsors`)
-The tournament's sponsors (SPN-001), public by design. **No code reads or writes it yet**: managing them comes with
-#1389, the public list with #1390. The limits on the texts (SPN-002) are the server's, not database constraints.
+The tournament's sponsors (SPN-001), public by design. The console writes them (`/api/admin/t/<id>/sponsors`, SPN-002,
+SPN-003); the public list comes with #1390. The limits on the texts, and at most 24 sponsors per tournament, are the
+server's, not database constraints.
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
@@ -242,11 +243,11 @@ The tournament's sponsors (SPN-001), public by design. **No code reads or writes
 | `category` | `sponsor_category` | no | `other` | `main`, `catering`, `media` or `other` |
 | `public_text` | text | yes | | a short text on the public card |
 | `website_url` | text | yes | | an `https://` link |
-| `logo_key` | text | yes | | the logo's key in the file store, `tournaments/<tournamentId>/sponsors/…` (SPN-003); never returned |
-| `logo_content_type` | text | yes | | the logo's content type |
+| `logo_key` | text | yes | | the logo's key in the file store, `tournaments/<tournamentId>/sponsors/<sponsorId>-<sha256>` (SPN-003); never returned |
+| `logo_content_type` | text | yes | | `image/png`, `image/jpeg` or `image/webp` |
 | `catering_item` | text | yes | | what a catering sponsor supplies, e.g. "Hot dog" |
 | `thank_you_text` | text | yes | | a catering sponsor's text on the thank-you (SPN-010) |
-| `sort_order` | integer | no | | the organiser's order |
+| `sort_order` | integer | no | | the organiser's order; equal values by `created_at`, then `id` |
 | `created_at` | timestamptz | no | | when it was added, set by the server |
 
 No player data: company names, texts and logos only (SPN-002 item 10).

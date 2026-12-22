@@ -175,7 +175,9 @@ full acceptance criteria.
 
 #### Sponsors ([`docs/specs/sponsors.md`](docs/specs/sponsors.md))
 - **Implemented:**
-  - `SPN-001`: The `sponsors` table and the `sponsor_category` enum (migration 0029, `apps/server/src/modules/sponsors/schema.ts`); nothing reads or shows them yet (#1389 to #1395).
+  - `SPN-001`: The `sponsors` table and the `sponsor_category` enum (migration 0029, `apps/server/src/modules/sponsors/schema.ts`).
+  - `SPN-002`: The tournament's organiser or a platform admin lists, adds, edits, reorders and deletes its sponsors (at most 24) through `/api/admin/t/<id>/sponsors`; each change is audited without its texts or link (#1389). The console panel comes with #1392; no public page shows sponsors yet (#1390, #1393 to #1395).
+  - `SPN-003`: One logo per sponsor (PNG, JPEG or WebP up to 2 MB, never SVG), written again without metadata at up to 1000 × 1000 pixels and kept in the private file store under `tournaments/<id>/sponsors/`; it goes with the logo's replacement, the sponsor or the tournament (`apps/server/src/modules/sponsors/logo-file.ts`, #1389).
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Implemented:**
