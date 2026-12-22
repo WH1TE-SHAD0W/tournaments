@@ -48,6 +48,12 @@ function frontmatter(text) {
   return { data, body: text.slice(m[0].length) };
 }
 const q = (s) => JSON.stringify(s);
+// An agent's `model:` in one tool's words. An unknown value would be written as `undefined` (#1464).
+function modelOf(map, a) {
+  const model = a.data.model ?? "inherit";
+  if (!Object.hasOwn(map, model)) throw new Error(`${a.file}: unknown model ${model} (use ${Object.keys(map).join(", ")})`);
+  return map[model];
+}
 
 // ---------- source ----------
 const agents = readdirSync(join(SRC, "agents"))
@@ -99,7 +105,7 @@ for (const a of agents) {
     `name: ${d.name}`,
     `description: ${q(d.description)}`,
     `tools: ${tools}`,
-    `model: ${CLAUDE_MODEL[d.model ?? "inherit"]}`,
+    `model: ${modelOf(CLAUDE_MODEL, a)}`,
     `color: ${d.color}`,
   ];
   if (d.skills?.length) fm.push(`skills: ${d.skills.join(", ")}`);
@@ -308,7 +314,7 @@ for (const a of agents) {
     `description: ${q(d.description)}`,
     "tools:",
     ...tools.map((t) => `  - ${t}`),
-    `model: ${AG_MODEL[d.model ?? "inherit"]}`,
+    `model: ${modelOf(AG_MODEL, a)}`,
   ];
   if (d.delegates?.length) fm.push("subagent: false");
   if (d.skills?.length) fm.push("skills:", ...d.skills.map((s) => `  - //.agents/skills/${s}`));

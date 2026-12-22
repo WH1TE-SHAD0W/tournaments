@@ -134,6 +134,6 @@ pnpm dev                         # server on :3000, Vite on :5173 (proxies /api 
 ## Token efficiency: parallel batching & model routing
 
 1. **Parallel batching:** Cap parallel PR batches to **4–6 non-overlapping issues**. Never run more than one PR in parallel that adds npm dependencies (`package.json` + `pnpm-lock.yaml`) or modifies shared hot files (`apps/server/src/app.ts`, `docs/specs/factory.md`, `.github/workflows/pipeline.yml`). Prefer disjoint modules (`packages/rules`, separate `apps/server/src/modules/*`, separate `apps/web/src/features/*`, `docs/`).
-2. **Model routing:** Use `model: fast` (`flash` in Antigravity, `sonnet` in Claude Code) — or `flash_lite` for trivial edits — for mechanical tasks (conflict resolution, docs/ADR/README updates, templates, small utilities, PR management). Reserve `inherit` for planning, rules/schema design, complex features, and security reviews.
+2. **Model routing:** Use `model: fast` (`flash` in Antigravity, `sonnet` in Claude Code) — or `flash_lite` for trivial edits — for mechanical tasks (conflict resolution, docs/ADR/README updates, templates, small utilities, PR management). Reserve `inherit` for planning, rules/schema design, and complex features; the reviewer (security reviews) runs on `opus`.
 3. **Context hygiene:** Never re-read `AGENTS.md` (already injected into every session). Use `node factory/scripts/gather-ticket.mjs <N>` or targeted `StartLine`/`EndLine` slices instead of full spec files. Run `/compact` between merge batches.
 

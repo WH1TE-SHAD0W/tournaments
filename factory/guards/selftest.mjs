@@ -96,6 +96,8 @@ function opencode(agent, kind, value) {
 }
 
 const AGENT_GUARDS = {
+  // the main session: the global guards only (no OpenCode agent file, so its cases are guard-only)
+  main: { shell: [], edit: [] },
   developer: { shell: [["bash-guard.mjs", "gh-readonly"]], edit: [["design-guard.mjs"]] },
   reviewer: { shell: [["bash-guard.mjs", "readonly"]], edit: [] },
   documenter: { shell: [["bash-guard.mjs", "docs-writer"]], edit: [] },
@@ -131,6 +133,37 @@ const CASES = [
   ["developer", "shell", "cat .env.example", A],
   ["developer", "shell", "pnpm test", A],
   ["developer", "shell", "git status", A],
+  // force push (#1464): only the push's own flags count. OpenCode's globs see the whole line and
+  // know neither `-C` nor `+refspec`, so most of these are guard-only.
+  ["developer", "shell", "git push -f", D],
+  ["developer", "shell", "git push --force-with-lease", D],
+  ["developer", "shell", "git push origin +main", D, "guard-only"],
+  ["developer", "shell", "git -C dir push -f", D, "guard-only"],
+  ["developer", "shell", "git push -uf origin feat/1-x", D, "guard-only"],
+  ["developer", "shell", 'git push "-f"', D, "guard-only"],
+  ["developer", "shell", "pnpm test && git push -f", D],
+  ["developer", "shell", "(git push -f)", D, "guard-only"],
+  ["developer", "shell", "echo $(git push -f)", D, "guard-only"],
+  ["developer", "shell", 'echo "$(git push --force)"', D],
+  ["developer", "shell", "git push origin x 2>&1 -f", D],
+  ["developer", "shell", "git push origin x \\\n -f", D, "guard-only"],
+  ["developer", "shell", "git push origin x $(echo -f)", D, "guard-only"],
+  ["developer", "shell", 'bash -c "git push -f"', D, "guard-only"],
+  ["developer", "shell", "eval 'git push --force'", D],
+  ["developer", "shell", 'echo "git push -f" | sh', D, "guard-only"],
+  ["developer", "shell", "bash <<'EOF'\ngit push -f\nEOF", D, "guard-only"],
+  ["developer", "shell", "cat <<EOF | bash\ngit push --force\nEOF", D],
+  ["developer", "shell", "cat > x.sh <<'EOF'\ngit push -f\nEOF\nbash x.sh", D, "guard-only"],
+  ["developer", "shell", "cat <<EOF\n$(git push -f)\nEOF", D, "guard-only"],
+  ["developer", "shell", `git -c alias.p='!git push -f' p`, D, "guard-only"],
+  ["developer", "shell", "echo 'unclosed\ngit push -f", D, "guard-only"],
+  ["main", "shell", "git push -u origin feat/1-x && gh api repos/o/r/pulls -f title=x", A, "guard-only"],
+  ["main", "shell", "git push origin feat/1-x; gh api repos/o/r -F a=b", A, "guard-only"],
+  ["main", "shell", "git push origin feat/1-x\ngh api repos/o/r -f a=b", A, "guard-only"],
+  ["main", "shell", "git push origin feat/1-x | grep -f patterns.txt", A, "guard-only"],
+  ["main", "shell", 'echo "git push --force is blocked" >> notes.txt', A, "guard-only"],
+  ["main", "shell", `git commit -m "fix: git push -f guard"${TRAILER}`, A, "guard-only"],
+  ["main", "shell", "cat <<'EOF' >> notes.md\nwe never git push --force\nEOF", A, "guard-only"],
   // developer: GitHub read-only, design/ read-only, no secrets written
   ["developer", "shell", "gh issue view 12 --comments", A],
   ["developer", "shell", "gh issue comment 12 --body hi", D],

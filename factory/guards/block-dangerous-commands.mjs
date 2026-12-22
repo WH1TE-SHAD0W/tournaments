@@ -6,10 +6,273 @@ const input = await readInput();
 const cmd = input.command;
 if (typeof cmd !== "string" || !cmd.trim()) process.exit(0);
 
+// ---------- force push (#1464) ----------
+// Block unless proven harmless. The old rule ("`git push` and later a force flag on the same line")
+// still applies to every simple command, and only two things may relax it:
+//   1. a simple command ends at ; && || | & ( ) and newlines outside quotes, so the `-f` of a later
+//      command is not the push's flag;
+//   2. quoted text and heredoc bodies are data only where a known text command (echo, cat,
+//      git commit, gh ...) takes them AND every command on the line is known not to run text.
+// On top of that the push's own words are checked (`git -C d push -f`, `-uf`, `+main`, `"-f"`).
+// Anything the reader below cannot follow falls back to the old whole-line rule.
+
+const OLD = /\bgit\s+push\b.*(--force\b|--force-with-lease\b|\s-f\b)/i;
+// Used only for a line the reader cannot follow: the forms OLD misses.
+const LOOSE = /\bgit\b[^\n;&|]*\bpush\b[^\n;&|]*\s["']?(\+[\w./:]|-[a-z]*f|--for)/i;
+
+class Unreadable extends Error {}
+
+// Reads `src` into simple commands. Substitutions add their own commands to `out`.
+function read(src, out) {
+  let i = 0;
+
+  // Reads commands from `i`; with `close`, up to the unmatched ")" that ends a substitution.
+  function commands(close) {
+    let seg;
+    let word = null;
+    let redirect = false;
+    let depth = 0;
+    const pending = []; // heredocs whose bodies start at the next newline
+    const fresh = () => (seg = { pieces: [], words: [], redirects: [], heredocs: [] });
+    const add = (text, value, quoted = false) => {
+      seg.pieces.push({ text, quoted });
+      if (value !== undefined) word = (word ?? "") + value;
+    };
+    const endWord = () => {
+      if (word === null) return;
+      if (word === "case" || word === "function") throw new Unreadable(word);
+      (redirect ? seg.redirects : seg.words).push(word);
+      redirect = false;
+      word = null;
+    };
+    const endCommand = () => {
+      endWord();
+      redirect = false;
+      if (seg.pieces.some((p) => p.text.trim())) out.push(seg);
+      fresh();
+    };
+    fresh();
+
+    while (i < src.length) {
+      const c = src[i];
+      const n = src[i + 1] ?? "";
+      if (c === "\\") {
+        if (n !== "\n") add(c + n, n);
+        i += 2;
+      } else if (c === "'") {
+        const end = src.indexOf("'", i + 1);
+        if (end < 0) throw new Unreadable("quote");
+        add(src.slice(i, end + 1), src.slice(i + 1, end), true);
+        i = end + 1;
+      } else if (c === "$" && n === "'") {
+        const m = /^\$'((?:\\[\s\S]|[^'\\])*)'/.exec(src.slice(i));
+        if (!m) throw new Unreadable("quote");
+        add(m[0], m[1], true);
+        i += m[0].length;
+      } else if (c === '"') {
+        const start = i++;
+        const value = double('"');
+        add(src.slice(start, i), value, true);
+      } else if (c === "$" && n === "[") {
+        throw new Unreadable("$[");
+      } else if (c === "`" || ((c === "$" || c === "<" || c === ">") && n === "(")) {
+        const text = substitution();
+        add(text, text);
+      } else if (c === "#" && word === null) {
+        const end = src.indexOf("\n", i);
+        add(src.slice(i, end < 0 ? src.length : end));
+        i = end < 0 ? src.length : end;
+      } else if (c === "<" && n === "<" && src[i + 2] !== "<") {
+        const m = /^<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|(\\?)([^\s;&|<>()'"`\\]+))/.exec(src.slice(i));
+        if (!m) throw new Unreadable("heredoc");
+        endWord();
+        pending.push({ seg, strip: m[1] === "-", tag: m[2] ?? m[3] ?? m[5], literal: m[5] === undefined || m[4] !== "" });
+        add(m[0]);
+        i += m[0].length;
+      } else if (c === "<" || c === ">" || (c === "&" && n === ">")) {
+        if (word !== null && /^\d+$/.test(word)) word = null;
+        endWord();
+        const op = /^(?:<<<|&>>|&>|>>|>\||>&|<&|<>|<|>)/.exec(src.slice(i))[0];
+        add(op);
+        redirect = true;
+        i += op.length;
+      } else if (c === "\n") {
+        i++;
+        for (const h of pending.splice(0)) heredoc(h);
+        endCommand();
+      } else if (c === ";" || c === "&" || c === "|") {
+        endCommand();
+        i += (c !== ";" && n === c) || (c === "|" && n === "&") ? 2 : 1;
+      } else if (c === "(") {
+        // `name() { ...` redefines a command, so no command's name can be trusted after it.
+        if (word !== null || /^\(\s*\)/.test(src.slice(i))) throw new Unreadable("function");
+        endCommand();
+        depth++;
+        i++;
+      } else if (c === ")") {
+        endCommand();
+        i++;
+        if (close && depth === 0) {
+          if (pending.length) throw new Unreadable("heredoc");
+          return;
+        }
+        depth--;
+      } else if (c === " " || c === "\t" || c === "\r") {
+        endWord();
+        add(c);
+        i++;
+      } else {
+        add(c, c);
+        i++;
+      }
+    }
+    if (close || pending.length) throw new Unreadable("unterminated");
+    endCommand();
+  }
+
+  // Double-quoted text from `i` up to `end` ("" for a heredoc body, which has no closing quote).
+  function double(end) {
+    let value = "";
+    while (i < src.length) {
+      const c = src[i];
+      const n = src[i + 1] ?? "";
+      if (c === end) {
+        i++;
+        return value;
+      }
+      if (c === "\\") {
+        if (n !== "\n") value += '$`"\\'.includes(n) ? n : c + n;
+        i += 2;
+      } else if (c === "`" || (c === "$" && n === "(")) {
+        value += substitution();
+      } else {
+        value += c;
+        i++;
+      }
+    }
+    if (end) throw new Unreadable("quote");
+    return value;
+  }
+
+  // `$(...)`, `<(...)`, `$((...))` or backticks at `i`; returns the raw text.
+  function substitution() {
+    const start = i;
+    if (src[i] === "`") {
+      const m = /^`((?:\\[\s\S]|[^`\\])*)`/.exec(src.slice(i));
+      if (!m) throw new Unreadable("backtick");
+      read(m[1].replace(/\\([$`\\])/g, "$1"), out);
+      i += m[0].length;
+    } else if (src.startsWith("$((", i)) {
+      const end = src.indexOf("))", i);
+      if (end < 0 || /\$\(|`|<</.test(src.slice(i + 3, end))) throw new Unreadable("arithmetic");
+      i = end + 2;
+    } else {
+      i += 2;
+      commands(true);
+    }
+    return src.slice(start, i);
+  }
+
+  function heredoc({ seg, strip, tag, literal }) {
+    const lines = [];
+    for (;;) {
+      if (i >= src.length) throw new Unreadable("heredoc");
+      const end = src.indexOf("\n", i);
+      const line = src.slice(i, end < 0 ? src.length : end);
+      i = end < 0 ? src.length : end + 1;
+      if ((strip ? line.replace(/^\t+/, "") : line) === tag) break;
+      lines.push(line);
+    }
+    const body = lines.join("\n");
+    seg.heredocs.push(body);
+    // An unquoted delimiter means the shell runs the body's substitutions.
+    if (!literal) {
+      const [s, at] = [src, i];
+      [src, i] = [body, 0];
+      double("");
+      [src, i] = [s, at];
+    }
+  }
+
+  commands(false);
+  return out;
+}
+
+const KEYWORDS = new Set(["!", "{", "}", "do", "then", "else", "elif", "if", "while", "until", "fi", "done"]);
+const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+
+// The command a segment runs, its arguments, and whether variables are set for it.
+function parts(seg) {
+  let k = 0;
+  let env = false;
+  for (; k < seg.words.length; k++) {
+    if (ASSIGNMENT.test(seg.words[k])) env = true;
+    else if (!KEYWORDS.has(seg.words[k])) break;
+  }
+  return { name: seg.words[k], args: seg.words.slice(k + 1), env };
+}
+
+// May this command's quoted arguments and heredoc bodies be treated as plain text?
+function takesText(seg) {
+  const { name, args, env } = parts(seg);
+  if (env) return false;
+  if (["echo", "printf", "cat", "grep", "egrep", "fgrep"].includes(name)) return true;
+  if (name === "rg") return !args.some((a) => a.startsWith("--pre"));
+  if (name === "git") return ["commit", "tag", "log"].includes(args[0] === "-C" ? args[2] : args[0]);
+  if (name === "gh") return ["api", "issue", "pr", "release"].includes(args[0]);
+  return false;
+}
+
+// Commands that cannot run a piece of text or a file written earlier on the line.
+function harmless(seg) {
+  if (seg.redirects.some((r) => /\.git\b|hooks/i.test(r))) return false;
+  if (takesText(seg)) return true;
+  const { name, args } = parts(seg);
+  if (name === undefined) return true; // only assignments, keywords or redirects
+  if (["cd", "pwd", "ls", "mkdir", "date", "true", "false", "test", "[", "wc", "head", "tail", "sleep"].includes(name)) return true;
+  if (name !== "git" || args.some((a) => /^--(upload-pack|receive-pack|exec)/.test(a))) return false;
+  const sub = args[0] === "-C" ? args[2] : args[0];
+  return ["add", "status", "diff", "show", "push", "fetch", "pull", "checkout", "switch", "branch", "rev-parse", "merge-base"].includes(sub);
+}
+
+const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+
+// Is one of this command's own words a force flag or a `+refspec` of a `git push`?
+function forcedWords(words) {
+  return words.some((w, at) => {
+    if (!/^(?:.*[\\/])?git(\.exe)?$/i.test(w)) return false;
+    let k = at + 1;
+    while (words[k]?.startsWith("-")) k += GIT_VALUE_OPTIONS.has(words[k]) ? 2 : 1;
+    return words[k] === "push" && words.slice(k + 1).some((a) => /^(--for|-[A-Za-z]*f|\+.)/.test(a));
+  });
+}
+
+function isForcePush(cmd, depth = 0) {
+  let segs;
+  try {
+    segs = read(cmd, []);
+  } catch {
+    // Not only Unreadable: any failure of the reader falls back to the strict rule.
+    const joined = cmd.replace(/\\\r?\n/g, "");
+    return OLD.test(joined) || LOOSE.test(joined);
+  }
+  const inert = segs.every(harmless);
+  return segs.some((seg) => {
+    const data = inert && takesText(seg);
+    const text = seg.pieces.map((p) => (data && p.quoted ? '""' : p.text)).join("");
+    if (OLD.test(text) || forcedWords(seg.words)) return true;
+    if (data) return false;
+    // Text that something on the line may run: a heredoc fed to a shell, `bash -c "..."`.
+    const nested = [...seg.heredocs, ...[...seg.words, ...seg.redirects].filter((w) => w !== cmd && /\spush\b/.test(w))];
+    return nested.some((t) => OLD.test(t) || (depth < 4 && isForcePush(t, depth + 1)));
+  });
+}
+
+// ---------- every rule ----------
 const rules = [
   [/\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r/i, "recursive force delete (rm -rf)"],
   [/Remove-Item\b.*-Recurse.*-Force|Remove-Item\b.*-Force.*-Recurse/i, "recursive force delete (Remove-Item -Recurse -Force)"],
-  [/\bgit\s+push\b.*(--force\b|--force-with-lease\b|\s-f\b)/i, "force push"],
+  [{ test: isForcePush }, "force push"], // the push's own flags only, see isForcePush above
   [/\bgit\s+clean\s+-[a-z]*f/i, "git clean -f"],
   [/\bgit\s+reset\s+--hard\b/i, "git reset --hard"],
   [/\bgit\s+branch\s+-D\b/, "force branch delete"],
