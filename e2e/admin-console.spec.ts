@@ -90,6 +90,27 @@ test('ADM-001 AC2: targets are 44 px and the page does not scroll sideways', asy
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('ADM-020 AC1, AC4, AC5: the row of links sits under the header, 44 px tall, without sideways page scroll; TV mode opens in a new tab', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/t/t1/setup');
+  const row = page.getByRole('navigation', { name: 'Odkazy na turnaj a návod' });
+  const links = row.getByRole('link');
+  await expect(links).toHaveCount(4);
+  const header = (await page.locator('.admin-header').boundingBox())!;
+  expect((await row.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+  for (let i = 0; i < 4; i += 1) expect((await links.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await links.nth(3).scrollIntoViewIfNeeded();
+  await expect(links.nth(3)).toBeInViewport();
+  for (const width of [360, page.viewportSize()!.width]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+  const popup = page.waitForEvent('popup');
+  await row.getByRole('link', { name: 'TV režim' }).click();
+  expect((await popup).url()).toMatch(/\/t\/t1\/tv$/);
+  await expect(page).toHaveURL(/\/admin\/t\/t1\/setup$/);
+});
+
 test('ADM-014 AC1-AC4: each section heading has a 44 px help button; a tap (phone) or hover (TV) shows its text, and Escape or a tap outside closes it', async ({ page }, testInfo) => {
   await fakeServer(page);
   const phone = testInfo.project.name === 'phone-webkit';

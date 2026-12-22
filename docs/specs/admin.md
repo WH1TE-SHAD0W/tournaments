@@ -597,8 +597,8 @@ and manage every tournament.
   2026-12-21: item 3 after the draw implemented via #1342; status implemented.
 
 ### ADM-020 The console links to the tournament's public page, TV mode and buffet, and to the manual
-- **Status:** accepted
-- **Delivered by:** waits for #1401
+- **Status:** implemented
+- **Delivered by:** #1401 (`apps/web/src/features/admin/console/AdminConsole.tsx`; tests `AdminConsole.test.tsx`, `e2e/admin-console.spec.ts`)
 - **Acceptance:**
   1. Once a tournament is chosen (ADM-011), the console shows "Verejná stránka" (`/t/<id>/tables`, DSH-001), "TV režim"
      (`/t/<id>/tv`, DSH-007) and "Bufet" (`/t/<id>/buffet`, BUF-002) for that tournament. Without a chosen tournament
@@ -614,3 +614,4 @@ and manage every tournament.
      while the console stays open).
   6. Slovak labels come only from `apps/web/src/locales/sk/`.
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). Items 4 and 5 settled by default, 2026-12-22.
+  2026-12-22: delivered by #1401; status implemented.
