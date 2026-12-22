@@ -152,7 +152,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   }
 
   return (
-    <RefereeShell offline={s.offline}>
+    <RefereeShell offline={s.offline} signedIn={s.loaded && !s.ended}>
       <section className="ref-screen ref-scoring-screen">
         <div className="ref-screen-top">
           <Link className="ref-back-button" to="/t/$tournamentId/referee" params={{ tournamentId }}>

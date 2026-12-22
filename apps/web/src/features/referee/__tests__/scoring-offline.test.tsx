@@ -8,6 +8,7 @@ import { LiveProvider } from '@/lib/live/provider';
 import { makeLiveClient } from './live-client';
 import { tapStoreKey } from '../tap-store';
 import { getDeviceId } from '@/lib/device';
+import { RpcError } from '@/lib/rpc';
 
 // SCO-013 AC1 to AC3 and LIV-003 AC2, AC3 on the scoring screen: the taps wait on the phone while the connection is down,
 // the badge says so, a reload keeps them, the replay keeps the order and the request ids, and a conflict or an admin
@@ -15,14 +16,17 @@ import { getDeviceId } from '@/lib/device';
 
 const mockGet = vi.fn();
 const mockNavigate = vi.fn();
+const mockPreload = vi.fn();
+const mockSignOut = vi.fn();
 const mockBlocker: { status: 'idle' | 'blocked'; reset?: () => void; proceed?: () => void } = { status: 'idle' };
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ preloadRoute: async (...a: unknown[]) => mockPreload(...a), navigate: mockNavigate }),
   useBlocker: () => mockBlocker,
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 vi.mock('@/lib/api', () => ({
-  api: { api: { referee: { matches: { $get: (...a: unknown[]) => mockGet(...a) } } } },
+  api: { api: { referee: { matches: { $get: (...a: unknown[]) => mockGet(...a) }, signout: { $post: (...a: unknown[]) => mockSignOut(...a) } } } },
 }));
 const stableT = (key: string, options?: Record<string, unknown>) => (options ? `${key}${JSON.stringify(options)}` : key);
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: stableT }) }));
@@ -72,6 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -148,6 +153,53 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
     await waitFor(() => expect(screen.queryByText('score.not_synced')).toBeNull());
     expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).toBeNull();
     expect(panelA().textContent).toContain('4');
+  });
+
+  it('SCO-001 AC8: signing out from the header with a tap waiting leaves without a question and keeps the tap for the next sign-in', async () => {
+    window.history.replaceState(null, '', '/t/t1/referee/match/m1');
+    const steps: string[] = [];
+    mockPreload.mockImplementation(() => void steps.push('preload'));
+    mockSignOut.mockImplementation(async () => {
+      steps.push('signout');
+      return { json: async () => ({ success: true }) };
+    });
+    fetchMock.mockRejectedValue(offline());
+    const view = mountWith(match());
+    // The router leaves the screen at once, as the PIN screen's code is there already.
+    mockNavigate.mockImplementation(() => view.unmount());
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
+    expect(await screen.findByText('score.not_synced')).toBeTruthy();
+    fireEvent.click(screen.getAllByText('header.signOutAs.referee')[0]!);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/t/$tournamentId/referee/pin', replace: true, ignoreBlocker: true }));
+    expect(steps).toEqual(['preload', 'signout']);
+    expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).not.toBeNull();
+    mockNavigate.mockReset();
+    cleanup();
+    // The header asks for the organiser session through the same `fetch`: only the taps count here.
+    const taps = () => fetchMock.mock.calls.filter((call) => !String(call[0]).includes('get-session'));
+    const firstId = requestIdOf(taps()[0]!);
+
+    // The browser's Back opens the match without a session: the tap is neither sent nor dropped.
+    fetchMock.mockReset();
+    mockGet.mockRejectedValue(new RpcError(401, 'UNAUTHORIZED'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LiveProvider client={makeLiveClient(client).client}><ScoringScreen matchId="m1" /></LiveProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('score.notice_session')).toBeTruthy();
+    expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).not.toBeNull();
+    expect(taps()).toEqual([]);
+    cleanup();
+
+    // After a new sign-in the match replays the tap once, with the same id.
+    fetchMock.mockResolvedValue(tapOk(6, [4, 2]));
+    mountWith(match());
+    await waitFor(() => expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).toBeNull(), { timeout: 5000 });
+    expect(taps()).toHaveLength(1);
+    expect(requestIdOf(taps()[0]!)).toBe(firstId);
   });
 
   it('SCO-013 AC1, LIV-003 AC2: a reload (remount) keeps the waiting taps and the badge, and the taps are sent again', async () => {

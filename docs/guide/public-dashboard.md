@@ -37,6 +37,12 @@ everyone and stay after you sign in; the last three pages still ask for their PI
 opens the start page `/`. The buffet page
 is described in `buffet.md`.
 
+**Signing out from the header.** While this browser holds a referee, buffet or admin session of the tournament, the
+header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
+phone or a tablet, in a small **Odhlásiť sa** menu after the links on a wide screen (DSH-015). Each ends only its own
+session on this device. If it fails, the header says "Odhlásenie sa nepodarilo. Skúste to znova." and you are still
+signed in.
+
 **Registrácia in the header.** While the tournament's registration is open, the public site's header shows a big
 orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the registration form (`/t/<id>/register`,
 `player-registration.md`). While registration is closed the header shows **NAŽIVO** with a small

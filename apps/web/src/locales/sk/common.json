@@ -28,6 +28,11 @@
     "organisers": "Pre organizátorov",
     "console": "Konzola",
     "signOut": "Odhlásiť sa",
+    "signOutAs": {
+      "referee": "Odhlásiť sa (rozhodca)",
+      "buffet": "Odhlásiť sa (bufet)",
+      "admin": "Odhlásiť sa (admin)"
+    },
     "signOutFailed": "Odhlásenie sa nepodarilo. Skúste to znova."
   },
   "signIn": {
