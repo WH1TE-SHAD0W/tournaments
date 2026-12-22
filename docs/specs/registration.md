@@ -10,7 +10,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 ## Requirements
 
 ### REG-001 Registration opens and closes with a window
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`); item 1's `/t/<id>/register?t=<key>` address and the form under it: #1030 (`apps/web/src/features/setup/registration-model.ts`); the keyless window of #1226 (all items: no key made, returned or checked, an old `?t=` ignored, the stable `/t/<id>/register` QR always shown and faded while closed, `registrationOpen` on the public summary) by #1238 (`apps/server/src/modules/registration/routes.ts`, `registration-key.ts`, `apps/server/src/modules/tournament/service.ts`, `apps/server/src/modules/public/service.ts`, `apps/web/src/features/setup/RegistrationPanel.tsx`)
 - **Acceptance:**
   1. Each tournament has one stable registration address, `/t/<id>/register`, with no key or other secret in it. The
@@ -27,6 +27,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      is open.
   6. The public tournament summary (`GET /api/public/t/<id>/tournament`, PLT-002) says whether the window is open, as
      a yes or no only (`registrationOpen`).
+  7. The sponsors card at the bottom of the registration page: SPN-007.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.4. Item 4 settled by default
   (a new key per window keeps a leaked link from reopening registration).
   2026-12-18: owner's decision (multi-tournament platform): item 1's URL moves under `/t/<id>/`; item 5 added (a window
@@ -38,6 +39,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (DSH-012 item 6). Turnstile, the per-address limit (REG-002 item 4, PLT-004) and the cap and waitlist (REG-005)
   are unchanged.
   2026-12-19: items 1 to 6 delivered by #1238.
+  2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors card (SPN-007). Status back to accepted
+  until its build.
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented

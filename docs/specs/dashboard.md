@@ -23,10 +23,12 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      Tables, players and matches keep their own ID routes inside it.
   5. A tournament's site and its public read endpoints show that tournament's data only.
   6. Default: the public read endpoints of a tournament live under `/api/public/t/<id>/…`.
+  7. The sponsors card at the bottom of the tabs: SPN-007.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
   (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
   2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
   2026-12-22: owner's decision (#1406, epic #1405): item 3 shows the public name (REG-008) instead of the full name.
+  2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors card (SPN-007).
 
 ### DSH-002 Tables tab
 - **Status:** accepted
@@ -179,6 +181,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      counts pages within the standings view across divisions (e.g. "STRANA 3 / 5"), with the division name in
      the page heading. Below the TV layout (no fit), the standings stay one scrolling page, grouped per division
      with headings.
+     After the standings and the brackets, each round ends with the sponsors page (SPN-008).
   5. Each player's public name is shown (REG-008 item 5). No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
@@ -225,6 +228,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-20: items 3 and 4 of #1318 implemented (#1318).
   2026-12-22: owner's decision (#1406, epic #1405): items 2 and 5 show the public name (REG-008) instead of the full name.
   Status back to accepted until the nickname build.
+  2026-12-22: owner's decision (#1387, epic #1386): item 4 adds the sponsors page (SPN-008).
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
