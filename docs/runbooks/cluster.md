@@ -22,7 +22,8 @@ steps of section 2.
 **What was tried.** Written from `main` on 21 December 2026, from the merged files: `compose/cluster/**`,
 `compose/ansible/cluster*.yml`, `compose/ansible/inventory.cluster.example.yml` and the roles `cluster_preflight`,
 `cluster_node`, `cluster_start`. The playbooks were checked by CI with `--syntax-check` and `ansible-lint` only. The
-restore commands of section 7 were run against a local Postgres 16 (not in Docker). **Nothing on this page was run on
+restore commands of section 7 were run against a local Postgres 16 (not in Docker). On 22 December the import of 7.3
+(`cluster-import.yml`) was run against a throwaway local Postgres 16 container with a made-up dump. **Nothing on this page was run on
 a VM, Cloudflare, the bucket or GHCR.** Every step is *not tried yet*.
 
 Every dump holds personal data, minors' included. Never paste a dump, `prod.env`, `backup_rclone.conf`, a LAN
@@ -453,12 +454,20 @@ the VMs are rebuilt), give the decrypted dump to the first run:
 ap -i <inventory> cluster.yml -e env_file=<prod.env> -e import_dump=<decrypted dump> --ask-become-pass
 ```
 
-**Known problem, found while writing this page:** the import (`cluster_start/tasks/import.yml`, also
-`cluster-import.yml`) restores with `--role=tournaments`, and every dump of the cluster holds `COMMENT ON EXTENSION
-unaccent`, which only the extension's owner (`postgres`) may run. With `--exit-on-error` it then fails with `The
-import failed (pg_restore exit code 1). It ran in one transaction, so the database is still empty.` (reproduced with
-a local Postgres 16). Until that is fixed, start the cluster without `import_dump`, then follow 7.4 steps 1 to 5 in
-full: step 3 sets aside the freshly migrated, empty database like any other.
+The run restores the dump before the migrations, in one transaction, prints `Imported the dump into the leader
+(<node>).` and ends with `cluster ready: ... 3/3 serving`. It leaves out the dump's comment on the `unaccent`
+extension, which only the extension's owner may set. Afterwards, repeat the deletions as at the end of 7.4.
+
+If the run stops before it prints `Imported the dump into the leader` (`The import failed (...)`, a dump without
+mode 600, no leader, a lost connection), do **not** run `cluster.yml` with `import_dump` again: the cluster is no
+longer new, so it would skip the import and start empty. Fix the cause (for a damaged dump take an older one), import
+with the import playbook, then run `cluster.yml` without `import_dump`. The import playbook refuses a database that
+already has tables; then use 7.4.
+
+```bash
+ap -i <inventory> cluster-import.yml -e import_dump=<decrypted dump> --ask-become-pass
+ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass
+```
 
 ### 7.4 Into the running cluster
 1. Copy the dump to the leader's VM (`pctl list` names the leader), mode 600:
@@ -490,7 +499,7 @@ full: step 3 sets aside the freshly migrated, empty database like any other.
    You see `ALTER DATABASE`, `CREATE DATABASE` and `CREATE EXTENSION`. `is being accessed by other users`: an app or a
    `psql` is still connected; check step 2 on every node and run it again.
 4. In the same shell, restore in one transaction, stopping at the first error, leaving out the extension's comment
-   (7.3):
+   (only its owner, `postgres`, may set it):
 
    ```bash
    cd /srv/tournaments
