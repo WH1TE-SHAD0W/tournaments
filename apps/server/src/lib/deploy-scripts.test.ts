@@ -43,7 +43,22 @@ const ANSWERS = {
   ADMIN_2_EMAIL: 'admin.dva@example.test',
   ADMIN_2_PASSWORD: 'made-up-admin-2-password',
   ADMIN_2_NAME: 'Peter Horváth',
+  R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+  R2_ACCESS_KEY_ID: 'made-up-r2-key-id',
+  R2_SECRET_ACCESS_KEY: 'made-up-r2-secret',
+  R2_BUCKET: 'made-up-uploads',
+  R2_JURISDICTION: 'eu',
+  GEMINI_API_KEY: 'made-up-gemini-key',
+  GEMINI_MODEL: 'gemini-made-up-9.9',
+  BACKUP_ENDPOINT: 'https://made-up-account.eu.r2.example.test',
+  BACKUP_BUCKET_NAME: 'made-up-backups',
+  BACKUP_KEY_ID: 'made-up-backup-key-id',
+  BACKUP_KEY_SECRET: 'made-up-backup-secret',
+  BACKUP_AGE_RECIPIENT: 'age1madeuprecipient0123',
 };
+
+// The optional R2, Gemini and backup sets, skipped (#1466): one empty answer each.
+const SKIP_OPTIONAL = { R2_ACCOUNT_ID: '', GEMINI_API_KEY: '', BACKUP_ENDPOINT: '' };
 
 // Passwords are asked twice.
 function stdinFor(answers: Record<string, string>): string {
@@ -131,7 +146,7 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
     const values = parseEnvFile(target);
     const secrets = [
       ...Object.entries(ANSWERS)
-        .filter(([name]) => !['STACK', 'APP_ORIGIN', 'SMTP_PORT'].includes(name))
+        .filter(([name]) => !['STACK', 'APP_ORIGIN', 'SMTP_PORT', 'R2_JURISDICTION'].includes(name))
         .map(([, value]) => value),
       values.POSTGRES_PASSWORD,
       values.BETTER_AUTH_SECRET,
@@ -161,7 +176,12 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
     runInit(b);
     const first = parseEnvFile(a);
     const second = parseEnvFile(b);
-    for (const name of ['POSTGRES_PASSWORD', 'BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET', 'PIN_ENCRYPTION_KEY']) {
+    for (const name of [
+      'POSTGRES_PASSWORD',
+      'BETTER_AUTH_SECRET',
+      'REFEREE_COOKIE_SECRET',
+      'PIN_ENCRYPTION_KEY',
+    ]) {
       expect(first[name]).not.toBe(second[name]);
     }
   });
@@ -191,6 +211,9 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
         'made-up-admin-2-password',
         'made-up-admin-2-password',
         '',
+        '', // R2
+        '', // Gemini
+        '', // backups
       ].join('\n') + '\n';
     const result = runInitWithInput(target, input);
     expect(result.status).toBe(0);
@@ -237,6 +260,7 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
       ADMIN_2_EMAIL: ANSWERS.ADMIN_2_EMAIL,
       ADMIN_2_PASSWORD: ANSWERS.ADMIN_2_PASSWORD,
       ADMIN_2_NAME: '',
+      ...SKIP_OPTIONAL,
     };
     const result = runInit(target, minimal);
     expect(result.status).toBe(0);
@@ -245,6 +269,75 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
     expect(values.SMTP_HOST).toBe('');
     expect(values.STACK).toBe('production');
     expect(() => parseEnv({ ...values })).not.toThrow();
+    // #1466 AC1: skipped optional sets are written empty, and no rclone file is made.
+    for (const name of [
+      'R2_ACCOUNT_ID',
+      'R2_BUCKET',
+      'GEMINI_API_KEY',
+      'GEMINI_MODEL',
+      'BACKUP_BUCKET',
+      'SIGNUP_RATE_LIMIT',
+    ]) {
+      expect(values[name], name).toBe('');
+    }
+    expect(result.stderr).toContain('uploads are off');
+    expect(existsSync(join(dirname(target), 'backup_rclone.conf'))).toBe(false);
+  });
+
+  it('#1466 AC1: writes the R2, Gemini and backup settings it was given', () => {
+    const target = join(tempDir(), '.env');
+    expect(runInit(target).status).toBe(0);
+    const values = parseEnvFile(target);
+    for (const name of [
+      'R2_ACCOUNT_ID',
+      'R2_ACCESS_KEY_ID',
+      'R2_SECRET_ACCESS_KEY',
+      'R2_BUCKET',
+      'R2_JURISDICTION',
+      'GEMINI_API_KEY',
+      'GEMINI_MODEL',
+      'BACKUP_AGE_RECIPIENT',
+    ] as const) {
+      expect(values[name], name).toBe(ANSWERS[name]);
+    }
+    expect(values.BACKUP_BUCKET).toBe(`r2:${ANSWERS.BACKUP_BUCKET_NAME}`);
+    expect('SIGNUP_RATE_LIMIT' in values).toBe(true);
+    // The backup token is only in the rclone file, never in the .env.
+    expect(readFileSync(target, 'utf8')).not.toContain(ANSWERS.BACKUP_KEY_SECRET);
+    expect(() => parseEnv({ ...values })).not.toThrow();
+  });
+
+  it('#1466 AC2: asks again for a Gemini model the server would refuse', () => {
+    const target = join(tempDir(), '.env');
+    const answers = Object.entries(ANSWERS).flatMap(([name, value]) => {
+      if (name === 'GEMINI_MODEL') return ['Gemini 3.5 Flash', value];
+      return name.endsWith('_PASSWORD') ? [value, value] : [value];
+    });
+    const result = runInitWithInput(target, answers.join('\n') + '\n');
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('A model name has only lower-case letters');
+    expect(parseEnvFile(target).GEMINI_MODEL).toBe(ANSWERS.GEMINI_MODEL);
+  });
+
+  it('#1466 AC3: writes backup_rclone.conf next to the .env with mode 600, and never overwrites it', () => {
+    const dir = tempDir();
+    const target = join(dir, '.env');
+    expect(runInit(target).status).toBe(0);
+    const rclone = join(dir, 'backup_rclone.conf');
+    const text = readFileSync(rclone, 'utf8');
+    expect(text).toContain('[r2]');
+    expect(text).toContain(`access_key_id = ${ANSWERS.BACKUP_KEY_ID}`);
+    expect(text).toContain(`secret_access_key = ${ANSWERS.BACKUP_KEY_SECRET}`);
+    expect(text).toContain(`endpoint = ${ANSWERS.BACKUP_ENDPOINT}`);
+    if (process.platform !== 'win32') expect(statSync(rclone).mode & 0o777).toBe(0o600);
+
+    // A second .env in the same folder: the existing rclone file stops it before any question.
+    rmSync(target);
+    const second = runInit(target);
+    expect(second.status).not.toBe(0);
+    expect(second.stderr).toContain('backup_rclone.conf already exists');
+    expect(existsSync(target)).toBe(false);
+    expect(readFileSync(rclone, 'utf8')).toBe(text);
   });
 
   it('PLT-008 AC4: the scripts use Unix line ends', () => {
