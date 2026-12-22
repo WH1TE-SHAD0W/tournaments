@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Check, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,8 @@ import { translateErrorCode } from '@/lib/i18n';
 import { PanelHeading } from '../admin/shared';
 import { setupKey, type SetupRecord } from './setup-api';
 import { sendSettingsAttempt, type SettingsAttempt } from './settings-attempt';
-import type { PinNotice } from './RefereePinPanel';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 import {
   checkStandingsForm,
   moveCriterion,
@@ -28,7 +29,6 @@ interface StandingsPanelProps {
   onPendingChange: (pending: boolean) => void;
   /** The saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
-  onNotice: (notice: PinNotice) => void;
 }
 
 const POINT_FIELDS = [
@@ -44,9 +44,12 @@ const POINT_FIELDS = [
  * the version the admin was looking at; a typed value stays on a failed save; a lost or 520-up answer keeps the attempt for its
  * retry.
  */
-export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved, onNotice }: StandingsPanelProps) {
+export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved }: StandingsPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const [notice, setNotice] = usePanelNotice();
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useKeepFocus(pending, saveRef);
   const saved = standingsOf(record.settings);
   const [typed, setTyped] = useState<Partial<StandingsForm>>({});
   const [problem, setProblem] = useState<'pointsInvalid' | 'orderInvalid' | null>(null);
@@ -66,24 +69,24 @@ export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChan
 
   async function run(attempt: SettingsAttempt) {
     onPendingChange(true);
-    onNotice(null);
+    setNotice(null);
     try {
       const next = await sendSettingsAttempt(queryClient, attempt);
       setLost(null);
       setTyped({});
       onSaved(next);
-      onNotice({ tone: 'status', text: t('setup.standings.saved') });
+      setNotice({ tone: 'status', text: t('setup.standings.saved') });
     } catch (error) {
       if (isUnanswered(error)) {
         setLost(attempt);
-        onNotice({ tone: 'error', text: t('setup.standings.unknown') });
+        setNotice({ tone: 'error', text: t('setup.standings.unknown') });
       } else {
         setLost(null);
         if (error instanceof RpcError && error.code === 'STALE_VERSION') {
           await queryClient.invalidateQueries({ queryKey: setupKey });
-          onNotice({ tone: 'stale', text: t('setup.standings.stale') });
+          setNotice({ tone: 'stale', text: t('setup.standings.stale') });
         } else {
-          onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+          setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
         }
       }
     } finally {
@@ -98,13 +101,14 @@ export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChan
       void run(lost);
       return;
     }
+    setNotice(null);
     const found = checkStandingsForm(form);
     setProblem(found);
     if (found) return;
     const settings = standingsPatch(saved, form);
     if (settings === null) {
       setTyped({});
-      onNotice({ tone: 'status', text: t('setup.standings.unchanged') });
+      setNotice({ tone: 'status', text: t('setup.standings.unchanged') });
       return;
     }
     void run({ requestId: randomRequestId(), version: record.version, settings });
@@ -174,7 +178,7 @@ export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChan
             {t(`setup.standings.validation.${problem}`)}
           </p>
         )}
-        <button className="admin-primary-button" type="submit" disabled={busy}>
+        <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
           {lost !== null ? (
             <>
               <RefreshCw aria-hidden="true" />
@@ -187,6 +191,7 @@ export function StandingsPanel({ record, busy: otherBusy, pending, onPendingChan
             </>
           )}
         </button>
+        <PanelNotice notice={notice} onDone={() => setNotice(null)} />
       </form>
     </section>
   );

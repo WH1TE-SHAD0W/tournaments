@@ -8,7 +8,9 @@ import { currentConsoleTournamentId } from '@/lib/console-scope';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { EmptyState, PanelHeading } from '../admin/shared';
+import { PanelNotice } from '../setup/PanelNotice';
 import { SetupConfirmDialog } from '../setup/SetupConfirmDialog';
+import { usePanelNotice, type ShownNotice } from '../setup/panel-notice';
 import {
   createSponsor,
   deleteSponsor,
@@ -48,6 +50,16 @@ type Operation =
   | { kind: 'logoRemove'; sponsor: Sponsor };
 type Sent = Operation & { requestId: string };
 
+/** The sponsor a result is about; a new sponsor has no row yet. */
+const rowOf = (op: Operation) => (op.kind === 'save' || op.kind === 'move' ? op.id : op.sponsor.id);
+
+/** The control that was pressed: it gets the focus back after a refusal, because a disabled control loses it. */
+function pressedId(op: Operation): string {
+  if (op.kind === 'save') return SAVE_ID;
+  if (op.kind === 'move') return moveId(op.id, op.step);
+  return op.kind === 'delete' ? deleteId(op.sponsor.id) : logoId(op.sponsor.id);
+}
+
 /** What makes two presses the same request. A logo has none: every upload is a new request. */
 function sameRequest(op: Operation): string | null {
   if (op.kind === 'logo') return null;
@@ -61,13 +73,13 @@ interface Editor {
   form: SponsorForm;
   refused: readonly SponsorField[];
 }
-type Notice = { tone: 'status' | 'error'; text: string } | null;
 
 const fieldId = (field: SponsorField) => `sponsor-form-${field}`;
-const NOTICE_ID = 'sponsor-notice';
+const SAVE_ID = 'sponsor-save';
 const ADD_ID = 'sponsor-add';
 const editId = (id: string) => `sponsor-edit-${id}`;
 const logoId = (id: string) => `sponsor-logo-${id}`;
+const deleteId = (id: string) => `sponsor-delete-${id}`;
 const moveId = (id: string, step: -1 | 1) => `sponsor-${step === -1 ? 'up' : 'down'}-${id}`;
 
 /**
@@ -89,7 +101,9 @@ function Panel({ tournamentId }: { tournamentId: string }) {
   const sponsors = query.data ?? [];
 
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  // The result shows in the row it is about, or at the panel's end when it has no row (ADM-002 item 1 Default).
+  const [notice, setNotice] = usePanelNotice();
+  const [noticeRow, setNoticeRow] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<{ id: string; text: string } | null>(null);
   const [deleting, setDeleting] = useState<{ sponsor: Sponsor; opener: HTMLElement } | null>(null);
 
@@ -97,7 +111,7 @@ function Panel({ tournamentId }: { tournamentId: string }) {
   const editing = editor && (editor.id === null || sponsors.some((s) => s.id === editor.id)) ? editor : null;
   const lostEdit = editor !== null && editing === null;
   useEffect(() => {
-    if (lostEdit) document.getElementById(NOTICE_ID)?.focus();
+    if (lostEdit) document.getElementById(ADD_ID)?.focus();
   }, [lostEdit]);
   /** The last write, while its answer is not known: only a repeat of that same write sends its request id again. */
   const [unanswered, setUnanswered] = useState<{ request: string; requestId: string } | null>(null);
@@ -115,12 +129,14 @@ function Panel({ tournamentId }: { tournamentId: string }) {
         case 'save': {
           const saved = op.id === null ? await createSponsor(queryClient, tournamentId, op.body, op.requestId) : await updateSponsor(queryClient, tournamentId, op.id, op.body, op.requestId);
           put(saved);
-          return { text: t(op.id === null ? 'panel.added' : 'panel.saved', { name: saved.name }), focus: editId(saved.id) };
+          // The last place taken: there is no add button to go back to.
+          const full = op.id === null && sponsors.length + 1 >= MAX_SPONSORS;
+          return { text: t(op.id === null ? 'panel.added' : 'panel.saved', { name: saved.name }), focus: op.id === null && !full ? ADD_ID : editId(saved.id) };
         }
         case 'delete':
           await deleteSponsor(queryClient, tournamentId, op.sponsor.id, op.requestId);
           queryClient.setQueryData<Sponsor[]>(key, (list = []) => list.filter((s) => s.id !== op.sponsor.id));
-          return { text: t('panel.deleted', { name: op.sponsor.name }), focus: NOTICE_ID };
+          return { text: t('panel.deleted', { name: op.sponsor.name }), focus: ADD_ID };
         case 'move':
           queryClient.setQueryData<Sponsor[]>(key, await orderSponsors(queryClient, tournamentId, op.ids, op.requestId));
           return { text: t('panel.moved', { name: op.name }), focus: moveId(op.id, op.step) };
@@ -149,13 +165,14 @@ function Panel({ tournamentId }: { tournamentId: string }) {
       }
       const text = op.kind === 'logoRemove' && error instanceof RpcError && error.code === 'NOT_FOUND' ? t('panel.refused.logoGone') : failureText(error);
       // The edited sponsor is gone: its form goes with it.
-      if (op.kind === 'save' && error instanceof RpcError && error.code === 'NOT_FOUND') setEditor(null);
+      const gone = error instanceof RpcError && error.code === 'NOT_FOUND';
+      if (op.kind === 'save' && gone) setEditor(null);
       if (op.kind === 'logo' && !(error instanceof RpcError && error.code === 'NOT_FOUND')) {
         setLogoError({ id: op.sponsor.id, text });
         nextFocus.current = logoId(op.sponsor.id);
       } else {
         setNotice({ tone: 'error', text });
-        nextFocus.current = NOTICE_ID;
+        nextFocus.current = gone && op.kind !== 'logoRemove' ? ADD_ID : pressedId(op);
       }
     },
     // The answer may have been lost after a save, or another admin may have changed the list: read it again.
@@ -184,6 +201,7 @@ function Panel({ tournamentId }: { tournamentId: string }) {
   function send(op: Operation) {
     if (busy) return;
     setNotice(null);
+    setNoticeRow(rowOf(op));
     setLogoError(null);
     if (lostEdit) setEditor(null);
     const request = sameRequest(op);
@@ -230,17 +248,9 @@ function Panel({ tournamentId }: { tournamentId: string }) {
     send({ kind: 'logo', sponsor, file });
   }
 
-  const shown: Notice = notice ?? (lostEdit ? { tone: 'error', text: t('panel.refused.gone') } : null);
-  const noticeLine = shown && (
-    <p
-      id={NOTICE_ID}
-      tabIndex={-1}
-      className={shown.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
-      role={shown.tone === 'status' ? 'status' : 'alert'}
-    >
-      {shown.text}
-    </p>
-  );
+  const inRow = noticeRow !== null && sponsors.some((s) => s.id === noticeRow);
+  const lost: ShownNotice = lostEdit ? { id: 0, tone: 'error', text: t('panel.refused.gone') } : null;
+  const clearNotice = () => setNotice(null);
   const form = editing && (
     <SponsorFormView
       editor={editing}
@@ -251,8 +261,6 @@ function Panel({ tournamentId }: { tournamentId: string }) {
       }
       onSubmit={submit}
       onCancel={close}
-      // A refused save stands in the form it is about; every other result stands at the panel's end.
-      notice={noticeLine}
     />
   );
 
@@ -324,6 +332,7 @@ function Panel({ tournamentId }: { tournamentId: string }) {
               </button>
             )}
             <button
+              id={deleteId(sponsor.id)}
               type="button"
               className="admin-danger-button"
               aria-label={t('panel.deleteLabel', { name: sponsor.name })}
@@ -345,6 +354,7 @@ function Panel({ tournamentId }: { tournamentId: string }) {
           )}
         </>
       )}
+      <PanelNotice notice={noticeRow === sponsor.id ? notice : null} onDone={clearNotice} />
     </li>
   );
 
@@ -406,7 +416,7 @@ function Panel({ tournamentId }: { tournamentId: string }) {
       <p className="admin-field-hint">{t('panel.hint')}</p>
       <p className="admin-field-hint">{t('panel.logoHint')}</p>
       {list()}
-      {!editing && noticeLine}
+      <PanelNotice notice={inRow ? null : (notice ?? lost)} onDone={clearNotice} />
       {deleting && (
         <SetupConfirmDialog
           idPrefix="sponsor-delete"
@@ -484,7 +494,6 @@ function SponsorFormView({
   onChange,
   onSubmit,
   onCancel,
-  notice,
 }: {
   editor: Editor;
   busy: boolean;
@@ -492,7 +501,6 @@ function SponsorFormView({
   onChange: (field: SponsorField, value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
-  notice: ReactNode;
 }) {
   const { t } = useTranslation('sponsors');
   const { form, refused } = editor;
@@ -551,9 +559,8 @@ function SponsorFormView({
         {field('publicText', { wide: true })}
         {field('websiteUrl', { wide: true, url: true })}
       </div>
-      {notice}
       <div className="admin-pin-tools">
-        <button className="admin-primary-button" type="submit" disabled={busy}>
+        <button id={SAVE_ID} className="admin-primary-button" type="submit" disabled={busy}>
           {saving ? t('panel.form.saving') : t('panel.form.save')}
           <Check aria-hidden="true" />
         </button>

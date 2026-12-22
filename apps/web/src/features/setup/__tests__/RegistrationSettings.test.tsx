@@ -8,7 +8,6 @@ import i18n from '@/lib/i18n';
 import { RegistrationSettingsPanel } from '../RegistrationSettingsPanel';
 import { SetupScreen } from '../SetupScreen';
 import { fetchSetup, setupKey, type SetupRecord } from '../setup-api';
-import type { PinNotice } from '../RefereePinPanel';
 
 // Synthetic tournament values only. The fake answers like the server: it merges a settings change into what is stored, moves
 // the version with every change, refuses a stale version, and replays the first answer for a request id it has seen.
@@ -87,11 +86,10 @@ const storedNow = (settings: Record<string, unknown> = {}): Stored => ({
   settings,
 });
 
-/** The panel on the page, with the record from the setup query and the notice it shows. */
+/** The panel on the page, with the record from the setup query; it shows its own notice. */
 function PanelHarness() {
   const record = useQuery({ queryKey: setupKey, queryFn: fetchSetup, staleTime: 0 }).data as SetupRecord | undefined;
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<PinNotice>(null);
   if (record === undefined) return null;
   return (
     <>
@@ -101,9 +99,7 @@ function PanelHarness() {
         pending={pending}
         onPendingChange={setPending}
         onSaved={() => undefined}
-        onNotice={setNotice}
       />
-      <p data-testid="notice">{notice?.text ?? ''}</p>
     </>
   );
 }
@@ -121,7 +117,7 @@ function renderPanel() {
 const cap = () => screen.getByLabelText(/^Limit počtu hráčov/) as HTMLInputElement;
 const checkbox = (name: RegExp) => screen.getByLabelText(name) as HTMLInputElement;
 const save = () => screen.getByRole('button', { name: /Uložiť registráciu|Skúsiť znova/ });
-const notice = () => screen.getByTestId('notice').textContent;
+const notice = () => (document.querySelector('.admin-notice')?.textContent ?? '');
 
 describe('REG-005: the registration settings panel on the setup screen', () => {
   beforeEach(async () => {

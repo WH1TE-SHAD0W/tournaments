@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,8 @@ import { translateErrorCode } from '@/lib/i18n';
 import { PanelHeading } from '../admin/shared';
 import { setupKey, type SetupRecord } from './setup-api';
 import { sendSettingsAttempt, type SettingsAttempt } from './settings-attempt';
-import type { PinNotice } from './RefereePinPanel';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 
 export interface SwitchSettingPanelProps {
   /** The live record from the query cache: its version and settings are the current ones. */
@@ -19,7 +20,6 @@ export interface SwitchSettingPanelProps {
   onPendingChange: (pending: boolean) => void;
   /** The saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
-  onNotice: (notice: PinNotice) => void;
 }
 
 /** One boolean tournament setting as the server reads it: an absent or non-boolean value is the setting's default. */
@@ -58,10 +58,12 @@ export function SwitchSettingPanel({
   pending,
   onPendingChange,
   onSaved,
-  onNotice,
 }: SwitchSettingPanelProps & { setting: SwitchSetting }) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const [notice, setNotice] = usePanelNotice();
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useKeepFocus(pending, saveRef);
   // Both sections carry the same keys (admin.json), so one section's key type stands for either.
   const text = (key: SwitchText) => t(`${setting.texts}.${key}` as `setup.queueSettings.${SwitchText}`);
   const saved = switchSettingOf(record.settings, setting.key, setting.defaultOn);
@@ -74,25 +76,25 @@ export function SwitchSettingPanel({
 
   async function run(attempt: SettingsAttempt) {
     onPendingChange(true);
-    onNotice(null);
+    setNotice(null);
     try {
       const next = await sendSettingsAttempt(queryClient, attempt);
       setLost(null);
       setTyped(null);
       setting.afterSave?.();
       onSaved(next);
-      onNotice({ tone: 'status', text: text('saved') });
+      setNotice({ tone: 'status', text: text('saved') });
     } catch (error) {
       if (isUnanswered(error)) {
         setLost(attempt);
-        onNotice({ tone: 'error', text: text('unknown') });
+        setNotice({ tone: 'error', text: text('unknown') });
       } else {
         setLost(null);
         if (error instanceof RpcError && error.code === 'STALE_VERSION') {
           await queryClient.invalidateQueries({ queryKey: setupKey });
-          onNotice({ tone: 'stale', text: text('stale') });
+          setNotice({ tone: 'stale', text: text('stale') });
         } else {
-          onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+          setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
         }
       }
     } finally {
@@ -109,7 +111,7 @@ export function SwitchSettingPanel({
     }
     if (value === saved) {
       setTyped(null);
-      onNotice({ tone: 'status', text: text('unchanged') });
+      setNotice({ tone: 'status', text: text('unchanged') });
       return;
     }
     void run({ requestId: randomRequestId(), version: record.version, settings: { [setting.key]: value } });
@@ -135,7 +137,7 @@ export function SwitchSettingPanel({
             </small>
           </label>
         </div>
-        <button className="admin-primary-button" type="submit" disabled={busy}>
+        <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
           {lost !== null ? (
             <>
               <RefreshCw aria-hidden="true" />
@@ -148,6 +150,7 @@ export function SwitchSettingPanel({
             </>
           )}
         </button>
+        <PanelNotice notice={notice} onDone={() => setNotice(null)} />
       </form>
     </section>
   );

@@ -24,6 +24,9 @@ With a mouse, the panel under the pointer turns green (dark green on the dark th
 moving to another panel turns that one green instead. A panel with the keyboard focus inside it is green too. On a
 phone nothing changes (ADM-002 item 6).
 
+Every panel says what happened to a save in the panel itself, by its button: the page does not move. A confirmation
+goes away after a few seconds; an error stays until you try again (ADM-002 item 1).
+
 ## Show the current referee PIN
 Once a PIN is set, **Zobraziť aktuálny PIN** shows it under **AKTUÁLNY PIN ROZHODCOV** (ADM-004 item 5); **Skryť
 aktuálny PIN** hides it again. Only the tournament's owner and platform admins can see it. Each press is written to the

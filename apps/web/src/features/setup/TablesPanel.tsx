@@ -9,6 +9,8 @@ import { EmptyState, PanelHeading } from '../admin/shared';
 import { PickToggle } from '@/components/PickToggle';
 import { OffReason } from '../divisions/OffReason';
 import { boardKey, fetchBoard } from '../control-room/board-api';
+import { PanelNotice } from './PanelNotice';
+import { usePanelNotice } from './panel-notice';
 import { createTable, deleteTable, fetchTables, tablesKey } from './tables-api';
 import {
   addOffReason,
@@ -26,7 +28,6 @@ type Operation =
   | { kind: 'remove'; key: string; id: string; label: string; requestId: string };
 /** An operation before its request id is chosen (one per member of the union). */
 type Unsent = Operation extends infer O ? (O extends Operation ? Omit<O, 'requestId'> : never) : never;
-type Notice = { tone: 'status' | 'error'; text: string } | null;
 /** An operation whose answer is not known: a press of the same button sends the same request id again. */
 interface Pending {
   key: string;
@@ -74,7 +75,7 @@ export function TablesPanel() {
   const busy = useMemo(() => busyTableIds(board.data ?? []), [board.data]);
 
   const [pending, setPending] = useState<Pending | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = usePanelNotice();
 
   /** What a failed answer means: the text, whether the request id is kept for a retry, and a table the server keeps. */
   function failureOf(error: unknown, op: Operation): { text: string; keepId: boolean } {
@@ -230,11 +231,7 @@ export function TablesPanel() {
           )}
         </>
       )}
-      {notice && (
-        <p className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'} role={notice.tone === 'status' ? 'status' : 'alert'}>
-          {notice.text}
-        </p>
-      )}
+      <PanelNotice notice={notice} onDone={() => setNotice(null)} />
     </section>
   );
 }

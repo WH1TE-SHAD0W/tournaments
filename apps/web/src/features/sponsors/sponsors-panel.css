@@ -10,6 +10,9 @@
 .admin-setup .admin-sponsor-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
 .admin-setup .admin-sponsor-text strong { color: var(--foreground); font: 700 16px 'Geist', sans-serif; }
 .admin-setup .admin-sponsor-text span { color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
+/* The panel's own gap is enough above a result (panel-notice.css adds a margin). */
+.admin-setup .admin-panel.admin-sponsors > .setup-panel-status:not(:empty),
+.admin-setup .admin-panel.admin-sponsors > .admin-notice-error { margin-top: 0; }
 /* A name may be 80 characters without a space. */
 .admin-setup .admin-sponsors .admin-notice,
 .admin-setup .admin-sponsors .admin-dialog-text { overflow-wrap: anywhere; }

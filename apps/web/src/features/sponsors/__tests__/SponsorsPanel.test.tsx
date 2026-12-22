@@ -129,7 +129,7 @@ describe('SPN-006: the sponsors panel', () => {
       requestId: expect.any(String) as string,
       body: { name: 'Pekáreň Kováč', category: 'catering', cateringItem: 'Hot dog', thankYouText: 'Dobrú chuť!', publicText: null, websiteUrl: null },
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Upraviť sponzora Pekáreň Kováč' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pridať sponzora' })).toHaveFocus());
   });
 
   it('SPN-006 AC2: a refused field shows its error beside it, keeps what was typed, and nothing is sent', async () => {
@@ -170,7 +170,9 @@ describe('SPN-006: the sponsors panel', () => {
     press('Pridať sponzora');
     type('NÁZOV', 'Pekáreň Kováč');
     press('Uložiť sponzora');
-    expect(await within(screen.getByRole('form', { name: 'Nový sponzor' })).findByRole('alert')).toHaveTextContent('Odpoveď nedorazila');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Odpoveď nedorazila');
+    expect(screen.getByRole('form', { name: 'Nový sponzor' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Uložiť sponzora' })).toHaveFocus());
     lost = false;
     press('Uložiť sponzora');
     expect(await screen.findByText('Sponzor pridaný: Pekáreň Kováč.')).toBeInTheDocument();
@@ -207,9 +209,9 @@ describe('SPN-006: the sponsors panel', () => {
     press('Upraviť sponzora Pekáreň Kováč');
     server.state.rows = [];
     await act(() => client.invalidateQueries());
-    const gone = await screen.findByText('Tento sponzor už neexistuje. Zoznam sa obnovil.');
+    expect(await screen.findByText('Tento sponzor už neexistuje. Zoznam sa obnovil.')).toBeInTheDocument();
     expect(screen.queryByRole('form')).toBeNull();
-    await waitFor(() => expect(gone).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pridať sponzora' })).toHaveFocus());
   });
 
   it('SPN-006 AC1: removing a logo another admin removed does not say that the sponsor is gone', async () => {
@@ -231,7 +233,9 @@ describe('SPN-006: the sponsors panel', () => {
     expect(screen.getByLabelText(ITEM)).toHaveValue('Hot dog');
     type('KATEGÓRIA', 'main');
     press('Uložiť sponzora');
-    expect(await screen.findByText('Sponzor uložený: Pekáreň Kováč.')).toBeInTheDocument();
+    // ADM-002 item 1 Default: the result stands in the sponsor's row, and the focus on its edit button.
+    expect((await screen.findByText('Sponzor uložený: Pekáreň Kováč.')).closest('li')).toHaveTextContent('Upraviť');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Upraviť sponzora Pekáreň Kováč' })).toHaveFocus());
     expect(server.writes()[0]).toMatchObject({ method: 'PUT', path: `${BASE}/a`, body: { category: 'main', cateringItem: null, thankYouText: null } });
     expect(names('Hlavný partner')).toEqual(['Pekáreň Kováč']);
   });
