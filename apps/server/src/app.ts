@@ -131,10 +131,11 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/register', createPublicRegistrationRoutes(database))
     // The two settings the browser needs at start (PLT-002 AC3): no login, no database, nothing else.
     .route('/config', createPublicConfigRoutes())
-    // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
+    // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store
+    // (the sponsors may be cached, SPN-004).
     // DSH-009, DSH-010: the `/turnaje` list and one tournament's public header.
     .route('/public/tournaments', createPublicTournamentsRoutes(database, options.logger))
-    .route('/public', createPublicRoutes(database))
+    .route('/public', createPublicRoutes(database, { blobStore }))
     // REG-003 items 3-4 (DSH-006): the player's own page by personal link; the same public rules as /public.
     .route('/player', createPlayerPageRoutes(database, options.logger))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
