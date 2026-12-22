@@ -14,7 +14,7 @@ import {
   storePersonalLink,
   useStoredPersonalLink,
 } from "@/lib/personal-link";
-import type { RegistrationStatus } from "@/lib/registration-handover";
+import type { PublicNameChoice, RegistrationStatus } from "@/lib/registration-handover";
 import { BrandLogo } from "@/components/BrandLogo";
 
 type PlayerInfo = {
@@ -26,6 +26,8 @@ type PlayerInfo = {
   token?: string;
   // REG-005 AC3: the status the server gave at registration; absent after a reload.
   status?: RegistrationStatus | null;
+  // REG-008 item 1: the name the public pages show, as chosen on the form; absent after a reload.
+  publicName?: PublicNameChoice | null;
 };
 
 export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
@@ -110,6 +112,16 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
               <div>
                 <span className="text-[10px] text-muted-foreground font-semibold block">{t("statusLabel")}</span>
                 <strong className="text-sm font-bold">{t(`status_${status}`)}</strong>
+              </div>
+            </div>
+          )}
+
+          {player.publicName && (
+            <div className="registration-public-name flex items-center gap-3 p-3 rounded-xl border bg-card/50">
+              <div className="min-w-0">
+                <span className="text-[10px] text-muted-foreground font-semibold block">{t("publicNameLabel")}</span>
+                <strong className="text-sm font-bold break-words">{player.publicName.name}</strong>
+                <span className="text-xs text-muted-foreground block mt-0.5">{t(player.publicName.isNickname ? "publicName_nickname" : "publicName_shown")}</span>
               </div>
             </div>
           )}

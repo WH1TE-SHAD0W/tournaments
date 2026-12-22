@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RegistrationConfirmation } from '@/features/registration/RegistrationConfirmation';
-import { getHandedOverRegistrationStatus } from '@/lib/registration-handover';
+import { getHandedOverPublicName, getHandedOverRegistrationStatus } from '@/lib/registration-handover';
 import { getHandedOverPersonalToken, getStoredPersonalToken } from '@/lib/personal-link';
 
 export const Route = createFileRoute('/t/$tournamentId/register/confirmation/')({
@@ -19,6 +19,7 @@ function StoredConfirmationPageRoute() {
     group: t('defaultGroup'),
     token,
     status: getHandedOverRegistrationStatus(),
+    publicName: getHandedOverPublicName(),
   };
 
   return <RegistrationConfirmation player={player} />;

@@ -16,3 +16,20 @@ export function handOverRegistrationStatus(value: unknown): void {
 export function getHandedOverRegistrationStatus(): RegistrationStatus | null {
   return handedOverStatus;
 }
+
+// The name the public pages show for the player just registered (REG-008 items 1 and 5), as the server answered it, and
+// whether it is a nickname. In memory only, like the status: after a reload the page says nothing about it.
+export interface PublicNameChoice {
+  name: string;
+  isNickname: boolean;
+}
+
+let handedOverPublicName: PublicNameChoice | null = null;
+
+export function handOverPublicName(name: unknown, isNickname: boolean): void {
+  handedOverPublicName = typeof name === 'string' && name !== '' ? { name, isNickname } : null;
+}
+
+export function getHandedOverPublicName(): PublicNameChoice | null {
+  return handedOverPublicName;
+}
