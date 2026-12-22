@@ -48,13 +48,16 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   tournament). 2026-12-18: item 7 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: item 7 delivered by #1030.
 
 ### SCO-002 The match list shows each table's next matches first
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
   2. Each table's next matches come first, grouped by table; then the rest.
   3. A live match locked by another device shows as live, with the referee name.
+  4. Each player is shown by the real name, followed by the nickname in smaller, muted text when the player has one
+     ("Jakub Kováč · *Kubo*"), here and on the scoring screen and its sheets (REG-008 item 6); a search on the
+     referee's screens matches the real name and the nickname (REG-008 item 7).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9.
   2026-12-17: Default: the list holds called and in-play matches (also on an out-of-service table, so a match can be taken over
   after a phone dies) and the queued matches of tables that are in service; "the rest" is a called or in-play match with no
@@ -63,6 +66,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
   2026-12-17: Default: the device that holds the lock sees its own match as `own` even after the lock ran out, because its
   next tap renews the lock (SCO-005); other devices see `expired`. Its match stays on top of the list. (settled by default, 2026-12-17)
+  2026-12-22: owner's decision (#1406, epic #1405): item 4 added (the nickname beside the real name, answer 5a; the search
+  matching both settled by default, 2026-12-22). Status back to accepted until the nickname build.
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted

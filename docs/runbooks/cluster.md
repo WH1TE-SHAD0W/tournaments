@@ -229,7 +229,64 @@ Running the same command again on a healthy cluster changes nothing. Production 
 | `A node holds Postgres data but no node holds etcd data` | Ansible never creates a new etcd cluster over existing data. Restore from the bucket (section 7.3). |
 
 ## 5. Everyday operations
-*Not tried yet.*
+
+### Quick cheat sheet (plain and simple)
+After the cluster is running, use these commands:
+
+- **Update to a new SHA** (after `main` CI pushed its GHCR images):
+  `deploy-prod <full-40-char-sha>` *(runs `cluster-deploy.yml`, replicas first and leader last)*
+- **Roll back to the previous SHA:**
+  `deploy-prod previous`
+- **Check cluster health (changes nothing):**
+  `cluster-status` *(runs `cluster-status.yml`)*
+- **Bring stopped containers back / reapply config (never changes the running image):**
+  `cluster-up` *(runs `cluster.yml`)*
+- **Create a fresh cluster pinned to one SHA:**
+  `cluster-up <full-40-char-sha>`
+
+`cluster-deploy.yml` updates the running app. `cluster.yml` does **not** change an already-running image.
+
+One-time setup on your Ansible machine (`~/.bashrc`, then run `source ~/.bashrc`). Replace `<repo-dir>`, `<inventory>`
+and `<prod.env>` with your paths; on Ubuntu 24.04 you can omit `-e ansible_become_exe=sudo.ws`:
+
+```bash
+deploy-prod() {
+  local sha="${1:-}"
+  if [ -z "$sha" ]; then
+    echo "Usage: deploy-prod <40-char-commit-sha | previous>" >&2
+    return 1
+  fi
+  git -C <repo-dir> fetch origin main &&
+  (
+    cd <repo-dir>/compose/ansible &&
+    ansible-playbook -i <inventory> cluster-deploy.yml \
+      -e "image_tag=$sha" \
+      -e ansible_become_exe=sudo.ws \
+      --ask-become-pass
+  )
+}
+
+cluster-up() {
+  git -C <repo-dir> pull --ff-only origin main &&
+  (
+    cd <repo-dir>/compose/ansible &&
+    ansible-playbook -i <inventory> cluster.yml \
+      -e env_file=<prod.env> \
+      -e ansible_become_exe=sudo.ws \
+      --ask-become-pass \
+      "${@:+-e image_tag=$1}"
+  )
+}
+
+cluster-status() {
+  (
+    cd <repo-dir>/compose/ansible &&
+    ansible-playbook -i <inventory> cluster-status.yml \
+      -e ansible_become_exe=sudo.ws \
+      --ask-become-pass
+  )
+}
+```
 
 | Action | Command (from `compose/ansible`) |
 |---|---|

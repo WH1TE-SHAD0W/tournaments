@@ -220,6 +220,21 @@ is_age() {
   warn 'An age public key starts with age1. Give the public key only, never the private one.'
   return 1
 }
+is_hex32() {
+  case $1 in
+    *[!0-9a-f]*) warn 'Use 32 lower-case hex characters (0-9, a-f).'; return 1 ;;
+  esac
+  [ "${#1}" -eq 32 ] && return 0
+  warn 'An R2 account ID has exactly 32 lower-case hex characters.'
+  return 1
+}
+is_r2_jurisdiction() {
+  case $1 in
+    eu) return 0 ;;
+  esac
+  warn 'Type exactly eu, or press Enter for the default endpoint.'
+  return 1
+}
 
 printf 'Secrets you type are not shown and are never printed.\n' >&2
 
@@ -240,6 +255,24 @@ if [ -n "$SMTP_HOST" ]; then
   ask SMTP_USER 'SMTP user:' 0 0 any
   ask SMTP_PASS 'SMTP password:' 1 0 any
   ask SMTP_FROM 'Sender address, like noreply@<domain>:' 0 1 is_email
+fi
+# Optional R2 bucket for app file uploads (ADM-017 item 2), separate from the backup bucket.
+ask R2_ACCOUNT_ID 'Cloudflare R2 account ID for app uploads (32 hex chars, separate from backups):' 0 0 is_hex32
+R2_ACCESS_KEY_ID=''
+R2_SECRET_ACCESS_KEY=''
+R2_BUCKET=''
+R2_JURISDICTION=''
+if [ -n "$R2_ACCOUNT_ID" ]; then
+  ask R2_ACCESS_KEY_ID 'R2 uploads access key ID:' 1 1 any
+  ask R2_SECRET_ACCESS_KEY 'R2 uploads secret access key:' 1 1 any
+  ask R2_BUCKET 'R2 uploads bucket name:' 0 1 is_bucket
+  ask R2_JURISDICTION 'R2 uploads jurisdiction (eu, or Enter for default):' 0 0 is_r2_jurisdiction
+fi
+# Optional Gemini API for diploma template analysis.
+ask GEMINI_API_KEY 'Gemini API key for diploma template analysis:' 1 0 any
+GEMINI_MODEL=''
+if [ -n "$GEMINI_API_KEY" ]; then
+  ask GEMINI_MODEL 'Gemini model:' 0 0 any
 fi
 ask ADMIN_1_EMAIL 'Admin 1 email:' 0 1 is_email
 ask_password ADMIN_1_PASSWORD 'Admin 1 password'
@@ -307,6 +340,13 @@ CONTENT=$(
   line SMTP_USER "$SMTP_USER"
   line SMTP_PASS "$SMTP_PASS"
   line SMTP_FROM "$SMTP_FROM"
+  line R2_ACCOUNT_ID "$R2_ACCOUNT_ID"
+  line R2_ACCESS_KEY_ID "$R2_ACCESS_KEY_ID"
+  line R2_SECRET_ACCESS_KEY "$R2_SECRET_ACCESS_KEY"
+  line R2_BUCKET "$R2_BUCKET"
+  line R2_JURISDICTION "$R2_JURISDICTION"
+  line GEMINI_API_KEY "$GEMINI_API_KEY"
+  line GEMINI_MODEL "$GEMINI_MODEL"
   line ADMIN_1_EMAIL "$ADMIN_1_EMAIL"
   line ADMIN_1_PASSWORD "$ADMIN_1_PASSWORD"
   line ADMIN_1_NAME "$ADMIN_1_NAME"
