@@ -6,6 +6,7 @@ import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
+import { publicNameSql } from '../registration/public-name.js';
 import { groups } from '../divisions/group-schema.js';
 import type { PublicMatchStage, PublicTableSnapshot } from './snapshot-schema.js';
 import type { AdminTableSnapshot } from './admin-board-schema.js';
@@ -49,8 +50,8 @@ export async function readTableSnapshot(
           position: matches.queuePosition,
           bestOf: matches.bestOf,
           refereeName: matches.refereeName,
-          nameA: playerA.name,
-          nameB: playerB.name,
+          nameA: publicNameSql(playerA),
+          nameB: publicNameSql(playerB),
           pointsA: liveMatchStates.pointsA,
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,

@@ -56,6 +56,8 @@ const ADMIN_EMAIL = 'admin-431@example.test';
 interface Seeded {
   id: string;
   name: string;
+  /** REG-008 item 5: the name public answers show: the nickname when the player hides the real name. */
+  publicName: string;
   token: string;
   tokenHash: string;
   phone: string;
@@ -71,12 +73,18 @@ interface Ctx {
   privateValues: string[];
 }
 
+/**
+ * REG-008: the players shown publicly under a nickname, by seed key. `m4` is in the men's bracket, `k0` has a finished
+ * and a called match, `k2` a live and a called one, `kw` is withdrawn and `pending` has no division yet.
+ */
+const NICKNAMES: Record<string, string | undefined> = { m4: 'Mrkva', k0: 'Majka', k2: 'Zuzka', kw: 'Evička', pending: 'Žofka' };
+
 let nextPhone = 905100200;
 async function addPlayer(
   { db, seeded, privateValues }: Ctx,
   key: string,
   name: string,
-  opts: { age: number; sex: 'M' | 'F'; divisionId: string | null; status?: 'active' | 'withdrawn' | 'waitlist' | 'pending' },
+  opts: { age: number; sex: 'M' | 'F'; divisionId: string | null; status?: 'active' | 'withdrawn' | 'waitlist' | 'pending'; nickname?: string },
 ): Promise<string> {
   const token = `test-token-not-real-${key}-${randomUUID()}`;
   const tokenHash = hashPersonalToken(token);
@@ -85,9 +93,12 @@ async function addPlayer(
   const [row] = await db.insert(players).values({ tournamentId: 'current',
     name, age: opts.age, sex: opts.sex, phone, email, personalTokenHash: tokenHash,
     divisionId: opts.divisionId, status: opts.status ?? 'active', source: 'qr',
+    showName: opts.nickname === undefined, nickname: opts.nickname ?? null,
   }).returning();
-  seeded[key] = { id: row!.id, name, token, tokenHash, phone, email };
+  seeded[key] = { id: row!.id, name, publicName: opts.nickname ?? name, token, tokenHash, phone, email };
   privateValues.push(token, tokenHash, phone, email);
+  // PRV-001 item 1: a nicknamed player's real name is as private as the phone number.
+  if (opts.nickname !== undefined) privateValues.push(name);
   return row!.id;
 }
 
@@ -116,7 +127,7 @@ async function seed(ctx: Ctx, cookie: string) {
     'Jozef Horváth ml.', 'Peter Novák st.', 'Martin Tóth ml.', 'Ján Varga st.',
   ];
   const ids: string[] = [];
-  for (const [i, name] of men.entries()) ids.push(await addPlayer(ctx, `m${i}`, name, { age: 20 + i, sex: 'M', divisionId: 'd1' }));
+  for (const [i, name] of men.entries()) ids.push(await addPlayer(ctx, `m${i}`, name, { age: 20 + i, sex: 'M', divisionId: 'd1', nickname: NICKNAMES[`m${i}`] }));
   await symmetricGroup(db, 'ga', ids.slice(0, 3));
   await symmetricGroup(db, 'gb', ids.slice(3, 6));
   await symmetricGroup(db, 'gc', ids.slice(6, 9));
@@ -141,9 +152,9 @@ async function seed(ctx: Ctx, cookie: string) {
     { key: 'k3', name: 'Katarína Molnárová', sex: 'F' as const, age: 15 },
   ];
   const kidIds: string[] = [];
-  for (const k of kids) kidIds.push(await addPlayer(ctx, k.key, k.name, { age: k.age, sex: k.sex, divisionId: 'k1' }));
-  const withdrawn = await addPlayer(ctx, 'kw', 'Eva Hudáková', { age: 16, sex: 'F', divisionId: 'k1', status: 'withdrawn' });
-  await addPlayer(ctx, 'pending', 'Žofia Kováčová', { age: 11, sex: 'F', divisionId: null, status: 'pending' });
+  for (const k of kids) kidIds.push(await addPlayer(ctx, k.key, k.name, { age: k.age, sex: k.sex, divisionId: 'k1', nickname: NICKNAMES[k.key] }));
+  const withdrawn = await addPlayer(ctx, 'kw', 'Eva Hudáková', { age: 16, sex: 'F', divisionId: 'k1', status: 'withdrawn', nickname: NICKNAMES.kw });
+  await addPlayer(ctx, 'pending', 'Žofia Kováčová', { age: 11, sex: 'F', divisionId: null, status: 'pending', nickname: NICKNAMES.pending });
   await addPlayer(ctx, 'waitlist', 'Zuzana Kráľová', { age: 17, sex: 'F', divisionId: null, status: 'waitlist' });
 
   await db.insert(groups).values({ id: 'gk', divisionId: 'k1', name: 'Skupina A', locked: true });
@@ -173,11 +184,11 @@ const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'], tournamentId:
 function queries({ seeded }: Ctx): Record<string, string[]> {
   return {
     '/api/public/standings': ['?divisionId=d1', '?divisionId=k1'],
-    '/api/public/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova'],
+    '/api/public/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova', '?q=Majka'],
     '/api/public/bracket': ['?divisionId=d1', '?divisionId=k1'],
     // DSH-001 item 5 (#1028): the same reads under the tournament's id.
     '/api/public/t/:tournamentId/standings': ['?divisionId=d1', '?divisionId=k1'],
-    '/api/public/t/:tournamentId/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova'],
+    '/api/public/t/:tournamentId/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova', '?q=Majka'],
     '/api/public/t/:tournamentId/bracket': ['?divisionId=d1', '?divisionId=k1'],
     '/api/player': Object.values(seeded).map((p) => `?token=${encodeURIComponent(p.token)}`),
     '/api/register': [`?t=${REG_KEY}`],
@@ -291,6 +302,33 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
     expect(list.matches.some((m) => m.status === 'completed')).toBe(true);
   }));
 
+  it('PRV-001 AC1, REG-008 AC5: the nicknames, not the real names, are on every public route that shows players', () => withSeed(async (ctx) => {
+    const { app, seeded } = ctx;
+    const token = encodeURIComponent(seeded.k0!.token);
+    // The walk above checks that no real name leaks; this shows the nickname stands in its place on each route.
+    const expected: Array<[string, string[]]> = [
+      ['/tables', ['Majka', 'Zuzka']],
+      ['/tables/tbl-2', ['Majka', 'Zuzka']],
+      ['/matches?limit=100', ['Majka', 'Zuzka', 'Evička', 'Mrkva']],
+      ['/standings', ['Majka', 'Zuzka', 'Evička', 'Mrkva']],
+      ['/bracket', ['Mrkva']],
+    ];
+    const urls: Array<[string, string[]]> = [
+      ...expected.flatMap(([path, names]): Array<[string, string[]]> => [[`/api/public${path}`, names], [`/api/public/t/current${path}`, names]]),
+      [`/api/player?token=${token}`, ['Majka', 'Zuzka', 'Evička']],
+      [`/api/public/t/current/player?token=${token}`, ['Majka', 'Zuzka', 'Evička']],
+    ];
+    for (const [url, names] of urls) {
+      const res = await app.request(url);
+      expect(res.status, url).toBe(200);
+      const text = await res.text();
+      for (const name of names) expect(text, `${url} shows ${name}`).toContain(`"${name}"`);
+      for (const key of Object.keys(NICKNAMES)) expect(text.includes(seeded[key]!.name), `${url}: a real name`).toBe(false);
+      // REG-008 item 5: nothing says that a name is a nickname.
+      expect(text, url).not.toMatch(/nickname|showName|show_name|realName/i);
+    }
+  }));
+
   it('PLT-002 AC2: the admin and referee GET routes the walk leaves out refuse a request without credentials', () => withSeed(async (ctx) => {
     const { app, privateValues } = ctx;
     const guardedGets = [...new Set(app.routes.filter((r) => r.method === 'GET' && isConcrete(r.path) && isGuarded(r.path)).map((r) => r.path))];
@@ -325,7 +363,7 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
       const body = JSON.parse(text) as { player: { id: string; name: string; withdrawn: boolean } };
       expectPublicResponse(body, publicPlayerPageSchema);
       expectNoPrivateData(ctx, '/api/player', `/api/player (${key})`, text);
-      expect(body.player).toEqual({ id: p.id, name: p.name, withdrawn: key === 'kw' });
+      expect(body.player).toEqual({ id: p.id, name: p.publicName, withdrawn: key === 'kw' });
     }
     // Neither a pool player's link nor a made-up token returns another player's page.
     const pending = await app.request(`/api/player?token=${encodeURIComponent(seeded.pending!.token)}`);

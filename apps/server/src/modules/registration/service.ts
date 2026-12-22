@@ -13,7 +13,7 @@ import { lockTableQueues } from '../tables/service.js';
 import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalWalkovers, type WithdrawalWalkoverCounts } from '../scoring/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
-import { assertNicknameFree, readNameChoice, takenNameKeys } from './public-name.js';
+import { assertNicknameFree, publicNameSql, readNameChoice, takenNameKeys } from './public-name.js';
 import { nicknameKey, nicknameProblem, normaliseNickname } from '@tournaments/rules';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { tournaments, type Tournament } from '../tournament/schema.js';
@@ -1134,7 +1134,8 @@ export async function findPlayerByPersonalToken(db: Db, token: string, tournamen
   const [row] = await db
     // `clubPlayer` is read for the player's own page only (DSH-006, ADM-019 item 5): it leaves the server as the
     // derived `ineligible` flag, never as the mark itself (PRV-001 item 5).
-    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId, clubPlayer: players.clubPlayer })
+    // `name` is the public name, on the player's own page too (REG-008 item 5).
+    .select({ id: players.id, name: publicNameSql(players), status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId, clubPlayer: players.clubPlayer })
     .from(players)
     .where(tournamentId === undefined ? byToken : and(byToken, eq(players.tournamentId, tournamentId)))
     .limit(1);

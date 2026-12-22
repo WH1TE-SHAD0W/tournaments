@@ -1,7 +1,7 @@
 # The public dashboard and the TV
 
 **What it is for.** Letting up to 250 spectators and players follow the tournament live on their phones, and showing
-the tables and standings on the venue's projector. No login. Public screens show full names and results only,
+the tables and standings on the venue's projector. No login. Public screens show names and results only (the full name, or the nickname of a player who hides it),
 never age or sex.
 
 ## The public site

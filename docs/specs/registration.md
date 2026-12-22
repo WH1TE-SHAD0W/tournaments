@@ -181,7 +181,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** accepted
-- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); the other items wait for their issues (#1411–#1414, epic #1405)
+- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); item 5, the public search of item 7, and items 8 and 11 for public answers by #1411 (`publicNameSql` in `public-name.ts`; tests `apps/server/src/modules/public/__tests__/public-name.test.ts`, `public-routes-walk.test.ts`); the other items wait for their issues (#1412–#1414, epic #1405)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
      by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
@@ -249,3 +249,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   stores no nickname and an edit that ticks it clears the nickname. 2026-12-22: item 4 implemented via #1408.
   2026-12-22: settled by default in #1409: invisible characters are removed (item 10), and `r` and `l` always count
   as vowels (item 13). 2026-12-22: the server side of items 1, 2, 9, 10 and 14 implemented via #1410.
+  2026-12-22: items 5 and 8, item 7's public search and item 11's public answers implemented via #1411.

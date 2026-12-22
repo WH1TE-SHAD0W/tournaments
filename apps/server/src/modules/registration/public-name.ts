@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { nicknameKey, nicknameProblem, normaliseNickname } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -13,6 +13,15 @@ export interface NameChoice {
 /** REG-008 item 5: the one name public pages, TV mode and public endpoints show for a player. */
 export function publicNameOf(player: { name: string } & NameChoice): string {
   return player.showName ? player.name : (player.nickname ?? '');
+}
+
+/**
+ * `publicNameOf` in SQL, for every read that feeds a public answer: select it, search it and sort by it, so the real name
+ * of a nicknamed player never leaves the database (PRV-001 item 1). Takes `players` or an alias of it; an empty
+ * side of a left join gives null. In brackets, so `COLLATE` applies to the whole expression.
+ */
+export function publicNameSql(player: { name: AnyColumn; showName: AnyColumn; nickname: AnyColumn }): SQL<string> {
+  return sql<string>`(CASE WHEN ${player.showName} THEN ${player.name} ELSE ${player.nickname} END)`;
 }
 
 /**
