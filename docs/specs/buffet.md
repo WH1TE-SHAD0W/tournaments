@@ -89,16 +89,19 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
 
 ### BUF-004 The buffet page lists the tournament's players with all their serving times
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252 (`BuffetTable.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
      full name and the player's servings only: every serving's time as `hh:mm`, or "not received" when there is none
      (Default: oldest first). It shows no sex, age, division, group, contact, token or personal link, and the endpoint behind it
-     returns only the player id, the full name, the received flag and the serving times.
+     returns only the player id, the full name, the received flag and the serving times. A player with a nickname
+     (REG-008) shows it after the full name in smaller, muted text ("Jakub Kováč · *Kubo*"), and the endpoint returns
+     it too.
   2. Rows are sorted by `Intl.Collator('sk')` on the name (`Čech` after `Cyril`, as Slovak collation orders them).
   3. A search box filters the rows while typing; matching ignores diacritics and case (`stefan` finds `Štefan`), using
-     the app's search column (`unaccent`, I18N).
+     the app's search column (`unaccent`, I18N). It matches the full name and the nickname (REG-008 item 7): "kubo"
+     and "kovac" both find "Jakub Kováč · *Kubo*".
   4. Without a buffet session the page shows the PIN screen and the endpoint answers `401`; a referee, an admin
      session in the same browser, or a player's personal-link token does not open it.
   5. Slovak text only from `apps/web/src/locales/sk/`; errors are codes. Withdrawn or cancelled registrations
@@ -110,12 +113,14 @@ field, a buffet report for organisers.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: the row shows all the player's serving times, not one
   received flag (item 1); its oldest-first order settled by default, 2026-12-19.
   2026-12-19: delivered by #1252.
+  2026-12-22: owner's decision (#1406, epic #1405): items 1 and 3: the nickname beside the full name, and the search matches
+  both (REG-008 items 6 and 7). Status back to accepted until the nickname build.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
-  1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name, every serving's time as
+  1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name (and the nickname after it, as in BUF-004 item 1), every serving's time as
      `hh:mm` (in BUF-004's order, or "not received") and one Confirm button, shown whether or not the player already had food.
   2. Confirm sends a request id; the server always inserts a new row with `received_at` now, keeps the earlier rows,
      and the table and popup show the new time with the earlier ones. There is no limit per player.
@@ -129,6 +134,8 @@ field, a buffet report for organisers.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: every confirm adds a serving with its own time, no limit;
   the `409 ALREADY_RECEIVED` answer for a second serving is gone (items 1 to 4).
   2026-12-19: delivered by #1252.
+  2026-12-22: owner's decision (#1406, epic #1405): item 1's popup shows the nickname after the full name (REG-008 item 6).
+  Status back to accepted until the nickname build.
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
 - **Status:** implemented
