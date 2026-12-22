@@ -178,7 +178,7 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
   `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
   `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`)
@@ -192,10 +192,13 @@ field, a buffet report for organisers.
   4. If the id is not available (the page failed to load) no QR is drawn and the card shows an error state, never a
      code built from other data.
   5. The public pages (DSH-006) never show the QR card; only the player's own personal-link page does (PRV-001).
+  6. After a confirmed serving a thank-you replaces the card for a while: SPN-010.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Payload settled as the bare id, settled by default,
   2026-12-18. 2026-12-19: delivered by #1092; the player page's answer had no id, so `GET /api/player?token=` now
   carries the player's own (already public) id; no new column or route (item 3). Item 2's check compares the drawn
   modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
+  2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the thank-you (SPN-010). Status back to accepted until its
+  build.
 
 ### BUF-009 The buffet page scans the player's QR code
 - **Status:** implemented

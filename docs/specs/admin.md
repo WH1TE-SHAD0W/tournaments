@@ -65,6 +65,7 @@ and manage every tournament.
      green at a time and the hovered panel wins over a focused one; no effect on touch screens
      (`hover: hover` only); a fade of about 150 ms, none under reduced motion (settled by default,
      2026-12-19, #1281).
+  7. The sponsors panel on the setup screen: SPN-006.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
@@ -77,6 +78,7 @@ and manage every tournament.
   2026-12-19: changed, owner's request, 2026-12-19, #1281 (screenshot): item 6 added (the hovered setup panel turns dark green like the title card). Its Default (which panels, gradient variable, keyboard focus, touch, fade) settled by default, 2026-12-19.
   2026-12-19: item 6 delivered by #1281.
   2026-12-19: item 5 delivered by #1279.
+  2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors panel (SPN-006).
 
 ### ADM-003 Players list
 - **Status:** accepted
@@ -189,8 +191,10 @@ and manage every tournament.
      when.
   2. The admin can view the log, newest first, filtered by match, player or kind.
   3. The log never holds tokens or the PIN (registration has no key, REG-001).
+  4. The entries for sponsor changes: SPN-002 item 9.
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md` and `CLAUDE.md`.
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
+  2026-12-22: owner's decision (#1387, epic #1386): item 4 refers to the sponsor entries (SPN-002).
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted

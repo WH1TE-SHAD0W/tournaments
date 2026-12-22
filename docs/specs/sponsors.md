@@ -1,0 +1,188 @@
+# Spec: sponsors
+
+- **Module:** the tournament's sponsors, their logos, the public card, the TV page and the buffet thank-you; `apps/server/src/modules/sponsors`, `apps/web/src/features/sponsors` · **Prefix:** SPN · **Epic:** #1386
+- **Intent:** `context.md` §2 (roles), §6 (privacy) · **ADRs:** 0006, 0010, 0015 · **Design:** composed from the prototype's parts (ADR 0015)
+
+## Purpose
+The organiser lists the tournament's sponsors with a category, an optional text, link and logo. The public site and the
+TV show them, and a player who has just been served at the buffet sees who supplied the food (owner's decisions of
+2026-12-21 and 2026-12-22 on #1387). Sponsor data is public by design (company names and logos) and holds no player
+data. Out of scope: payments or contracts, which meal a serving was, click statistics, sponsors on diplomas or exports,
+organiser-defined categories.
+
+## Requirements
+
+### SPN-001 A tournament's sponsors are stored in one table
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Table `sponsors`: `id` (uuid, primary key), `tournament_id` (references the tournament, deleted with it, not null),
+     `name` (text, not null), `category` (enum `sponsor_category`, not null, default `other`), `public_text`,
+     `website_url`, `logo_key`, `logo_content_type`, `catering_item`, `thank_you_text` (each text, nullable),
+     `sort_order` (integer, not null) and `created_at` (timestamp with time zone, not null).
+  2. The enum `sponsor_category` has exactly `main`, `catering`, `media` and `other`.
+  3. Default: `id` is generated as in the `refreshments` table (BUF-003); the server writes `sort_order` and
+     `created_at`. The limits of SPN-002 are checked by the server, not by database constraints.
+  4. The `refreshments` table (BUF-003) does not change. One migration adds the enum and the table and changes nothing
+     else; it is merged before the 27 Dec freeze.
+- **History:** 2026-12-22: new, the schema approved by the owner on #1387 (item 9 there). Item 3 settled by default,
+  2026-12-22.
+
+### SPN-002 The organiser adds, edits, orders and deletes sponsors
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The tournament's organiser and any platform admin list, create, edit, reorder and delete its sponsors. Without a
+     console session the answer is `401`; another organiser gets `403` (ADM-011 item 4); a referee or buffet session
+     does not count. A sponsor id of another tournament is `404` and nothing changes.
+  2. The name is required, 1 to 80 characters. The category is exactly one of SPN-001 item 2: `main` (Hlavný partner),
+     `catering` (Partner občerstvenia), `media` (Mediálny partner), `other` (Partner). The public text is optional, at
+     most 120 characters. The website link is optional and must be an `https://` address.
+  3. A catering sponsor must have an item (e.g. "Hot dog") and may have a thank-you text of at most 160 characters. A
+     tournament can have several catering sponsors, each with its own item.
+  4. Invalid input is `400` with an error code and the failing field (PLT-001 item 1).
+  5. Default: texts are trimmed and an empty optional text is stored as null; the item is at most 60 characters; the
+     link is at most 500 characters and holds no user name or password; two sponsors may share a name. For a category
+     other than `catering` the item and the thank-you text are stored as null, also when an edit moves a sponsor out of
+     `catering`.
+  6. Default: at most 24 sponsors per tournament; creating one more is `409` with `SPONSOR_LIMIT_REACHED`.
+  7. Default: a new sponsor goes to the end. A reorder sends the ids of all the tournament's sponsors in the new order
+     and stores them as `sort_order` 0, 1, 2, …; a list that is not exactly the current set is `409` with `CONFLICT`
+     and changes nothing. Equal `sort_order` values are ordered by `created_at`, then `id`.
+  8. Default: sponsors can be changed in every tournament state. An edit replaces the sponsor's fields, and the last
+     edit wins.
+  9. Every mutation carries a request id (PLT-001 item 2) and writes an audit entry (ADM-005) in the same transaction.
+     Default: one kind each for create, edit, delete, reorder, logo upload and logo removal, with the sponsor's id and
+     the fields before and after; never the image or its storage key.
+- **History:** 2026-12-22: new, owner's decisions 2, 3 and 4 on #1387. Items 5 to 8 and item 9's audit kinds settled by
+  default, 2026-12-22.
+
+### SPN-003 Sponsor logos are checked, cleaned and kept in the private bucket
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The organiser uploads, replaces and removes one logo per sponsor, with the access rules of SPN-002 item 1.
+  2. Logos are kept in the same private R2 bucket as the diploma templates (ADM-017), under
+     `tournaments/<tournamentId>/sponsors/`; the diplomas keep `tournaments/<tournamentId>/diplomas/`. No response
+     holds a bucket address or a storage key.
+  3. Default: PNG, JPEG or WebP of at most 2 MB (2 × 1024 × 1024 bytes). The type is read from the file's first bytes and must match
+     what the image decodes as, never taken from its name or the sent content type. SVG and every other type, an empty
+     or larger file, one that does not decode, and one of more than 25 million pixels are refused with `400` and
+     `SPONSOR_LOGO_INVALID`; the earlier logo stays.
+  4. Default: the image is written again in its own type without its metadata (EXIF, XMP, IPTC), upright, scaled down
+     to fit 1000 × 1000 pixels and never up; transparency is kept and only the first frame of an animation. The key is
+     `tournaments/<tournamentId>/sponsors/<sponsorId>-<sha256>`.
+  5. Default: replacing or removing a logo, or deleting its sponsor, deletes the old object once the change is saved;
+     deleting the tournament (ADM-012) deletes everything under its sponsors path. A failed deletion in the bucket does
+     not fail the request.
+  6. Default: when the server has no file storage, an upload is `503` with `SPONSOR_LOGO_UNAVAILABLE`, and sponsors
+     without logos keep working. Tests and CI use the in-memory store and never call R2 (ADM-017 item 4).
+- **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 to 6 settled by default, 2026-12-22.
+
+### SPN-004 A public route lists a tournament's sponsors
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. `GET /api/public/t/<id>/sponsors` needs no login and returns, for each sponsor, exactly: id, name, category, public
+     text, website link, logo address (SPN-005, or null), catering item and thank-you text. It never returns the
+     storage key, the creation time or anything about an organiser or a player (PRV-001).
+  2. Sponsors are sorted by category in the order `main`, `catering`, `media`, `other`, then in the organiser's order
+     (SPN-002 item 7). A tournament without sponsors answers an empty list; an unknown tournament is `404`.
+  3. Default: the answer may be cached for 60 seconds (`Cache-Control: public, max-age=60`), so a change is public
+     within about a minute after a page asks again.
+- **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 3 settled by default, 2026-12-22.
+
+### SPN-005 Logos are served by our server only
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. `GET /api/public/t/<id>/sponsors/<sponsorId>/logo` returns the image with its stored content type and
+     `X-Content-Type-Options: nosniff`. It never redirects to the bucket or to another host.
+  2. An unknown tournament or sponsor, a sponsor of another tournament and a sponsor without a logo are `404`.
+  3. Default: the address in SPN-004 ends with `?v=<start of the image's sha256>`. A request with the current `v` is
+     cached for a year (`public, max-age=31536000, immutable`); one without it or with an older `v` gets the current
+     logo with `public, max-age=60`. A replaced logo therefore gets a new address.
+  4. Default: the server keeps the logos it has read in a bounded memory cache, so 250 viewers do not cause a bucket
+     read each. When the storage fails or is not configured the answer is `503` and is not cached.
+- **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 and 4 settled by default, 2026-12-22.
+
+### SPN-006 The setup screen has a sponsors panel
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The setup screen (`/admin/t/<id>/setup`, ADM-002) has a panel **Sponzori** that lists the sponsors with name,
+     category and logo, and adds, edits, reorders and deletes them (SPN-002) and uploads, replaces and removes a logo
+     (SPN-003).
+  2. The form shows the item and the thank-you text only for the category Partner občerstvenia, where the item is
+     required. A refused field shows its error beside it and keeps what was typed.
+  3. Default: the list is grouped by category as on the public card, and "Vyššie" and "Nižšie" buttons move a sponsor
+     within its category. Deleting asks for confirmation and names the sponsor. The logo is added to a saved sponsor,
+     and the panel states the allowed types and size.
+  4. The panel is composed from the setup screen's existing panels and form parts (ADR 0015) and works at 390×844 and
+     1920×1080 without horizontal scrolling. All text comes from `apps/web/src/locales/sk/`.
+- **History:** 2026-12-22: new, owner's decisions 2 to 5 on #1387. Item 3 settled by default, 2026-12-22.
+
+### SPN-007 The public pages end with a "Partneri turnaja" card
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A card **Partneri turnaja** stands at the bottom of the public tabs Tables, Matches, Groups and Playoffs of
+     `/t/<id>` (DSH-001) and of `/t/<id>/register` (REG-001).
+  2. The card is not shown when the tournament has no sponsors.
+  3. Sponsors are grouped by category in the order of SPN-004 item 2, each group under its category's name. Each sponsor
+     shows its logo when it has one, its name and its public text.
+  4. A sponsor with a website link opens it with `rel="noopener noreferrer"`; one without a link is not clickable.
+  5. Default: the link opens in a new tab. A group of several sponsors has a plural heading (Hlavní partneri, Partneri
+     občerstvenia, Mediálni partneri, Partneri). A logo that does not load leaves the name. While the sponsors load, or
+     when they cannot be read, there is no card and no error. On the registration page the card shows in every state of
+     the page (open, closed, after submitting). The Player view tab and the personal-link page have no card.
+- **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 5 settled by default, 2026-12-22.
+
+### SPN-008 The TV rotation has a sponsors page
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The TV rotation (DSH-007 item 4) shows one sponsors page for 20 s in each round, after the group standings and the
+     brackets, then returns to the tables.
+  2. The page is a grid headed **Partneri turnaja**, grouped by category as in SPN-007 item 3. All sponsors are on this
+     one page, which fits 1920×1080 with no scrollbars, clipped cards or overflowing text (DSH-007 item 1), also with
+     the 24 sponsors of SPN-002 item 6.
+  3. A tournament without sponsors has no such page and its rotation is unchanged.
+  4. Default: when there are no standings or no bracket, the page follows whichever part comes last. Links are not
+     shown. The TV asks for the sponsors again every minute; when that fails it keeps the last list (DSH-007 item 6).
+- **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22.
+
+### SPN-009 The personal-link page learns of the player's latest serving
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The personal-link answer (REG-003 item 3) carries the time of the player's latest serving (the newest `received_at`,
+     BUF-003), or null when there is none.
+  2. Only the holder of the token gets it: no public route, no other player's page and no TV response carries a
+     serving time (PRV-001). An unknown token stays `404` (REG-003 item 4).
+  3. After an undo (BUF-006) it is the time of the latest serving that remains, or null.
+  4. Default: while the page is visible, the QR card or the thank-you is on the screen and the tournament has a catering
+     sponsor, the page asks again every 5 s; otherwise it keeps its usual pace. No new route is added for it.
+- **History:** 2026-12-22: new, owner's decision 8 on #1387. Item 4 (the interval, and asking faster only while the
+  card is on the screen) settled by default, 2026-12-22.
+
+### SPN-010 A thank-you replaces the QR card after a serving
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When the buffet confirms a serving (BUF-005) while the player's personal-link page is open, the card "Tvoj QR kód"
+     (BUF-008) is replaced within a few seconds by a thank-you.
+  2. The thank-you lists every catering sponsor in the organiser's order, with its item and name (e.g. "Hot dog dodal
+     Pekáreň Kováč") and its thank-you text when it has one. It does not say which food the player got, because a
+     serving records none (BUF-003).
+  3. After 2 minutes, or on a tap on **Zobraziť QR**, the QR card returns and can be scanned for a later serving. Each
+     later serving shows the thank-you again.
+  4. The buffet page is unchanged.
+  5. Default: when the tournament has no catering sponsor, or the sponsors cannot be read, the QR card stays.
+  6. Default: a serving counts as new when it is later than every serving this open page has seen; the first answer
+     after opening or reloading the page only sets that mark, so an old serving never shows a thank-you. A new serving
+     during the thank-you starts the 2 minutes again. When the serving is undone (BUF-006), the QR card returns with the
+     next answer.
+  7. Default: the heading is "Ďakujeme, že si prišiel!"; the sponsor's logo is shown when it has one.
+- **History:** 2026-12-22: new, owner's decision 8 on #1387. Items 5 to 7 settled by default, 2026-12-22; the heading is
+  the example copy of #1395.
