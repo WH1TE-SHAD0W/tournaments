@@ -13,8 +13,9 @@ organiser-defined categories.
 ## Requirements
 
 ### SPN-001 A tournament's sponsors are stored in one table
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1388 (`apps/server/src/modules/sponsors/schema.ts`, migration 0029; test
+  `apps/server/src/modules/sponsors/__tests__/sponsors-schema.test.ts`)
 - **Acceptance:**
   1. Table `sponsors`: `id` (uuid, primary key), `tournament_id` (references the tournament, deleted with it, not null),
      `name` (text, not null), `category` (enum `sponsor_category`, not null, default `other`), `public_text`,
@@ -26,7 +27,7 @@ organiser-defined categories.
   4. The `refreshments` table (BUF-003) does not change. One migration adds the enum and the table and changes nothing
      else; it is merged before the 27 Dec freeze.
 - **History:** 2026-12-22: new, the schema approved by the owner on #1387 (item 9 there). Item 3 settled by default,
-  2026-12-22.
+  2026-12-22. 2026-12-22: delivered by #1388.
 
 ### SPN-002 The organiser adds, edits, orders and deletes sponsors
 - **Status:** accepted
