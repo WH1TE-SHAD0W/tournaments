@@ -1,0 +1,91 @@
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { openRoute, setSweepRegistration, startSweepStack, type SweepStack } from './route-sweep';
+
+// #1442: the tournament headers on narrow phones (DSH-012 item 2) and the player page's back link (DSH-006). Nothing of
+// our own server is faked (#733): the route sweep's stack runs the real server with one running tournament
+// (`current`, registration open) and synthetic players. The tests share that stack and run in order.
+
+const expect = baseExpect.configure({ timeout: 15000 });
+const WIDTHS = [320, 340, 351, 360, 375, 390];
+
+test.describe('tournament headers on a narrow phone', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.skip(({ viewport }) => (viewport?.width ?? 0) >= 900, 'a phone layout; the widths are set in the tests');
+  let stack: SweepStack;
+
+  test.beforeAll(async () => {
+    test.setTimeout(240_000);
+    stack = await startSweepStack();
+  });
+
+  test.afterAll(async () => {
+    await stack?.stop();
+  });
+
+  const open = (page: Page, url: string) => openRoute(page, { path: url, audience: 'public', url: () => url } as never, stack.fixture);
+
+  /** At each width: nothing scrolls sideways, and the header's visible parts stand side by side inside the screen. */
+  async function expectHeaderFits(page: Page, parts: string[]) {
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${width}: overflow` })
+        .toBeLessThanOrEqual(0);
+      const boxes = [];
+      for (const part of parts) {
+        const el = page.locator(`header ${part}`).filter({ visible: true }).first();
+        const box = (await el.count()) > 0 ? await el.boundingBox() : null;
+        if (box) boxes.push({ part, left: box.x, right: box.x + box.width });
+      }
+      expect(boxes.length, `${width}: the logo, the menu and one more part`).toBeGreaterThanOrEqual(3);
+      expect(boxes[0]!.left, `${width}: ${boxes[0]!.part}`).toBeGreaterThanOrEqual(0);
+      expect(boxes.at(-1)!.right, `${width}: ${boxes.at(-1)!.part}`).toBeLessThanOrEqual(width);
+      for (const [i, box] of boxes.slice(1).entries()) {
+        expect(box.left - boxes[i]!.right, `${width}: the gap between ${boxes[i]!.part} and ${box.part}`).toBeGreaterThanOrEqual(3.5);
+      }
+      // The part after the logo keeps a clear gap from it.
+      expect(boxes[1]!.left - boxes[0]!.right, `${width}: the gap after the logo`).toBeGreaterThanOrEqual(5.5);
+    }
+  }
+
+  test('DSH-012 AC2: with registration open, the public header fits from 320 px', async ({ page }) => {
+    await open(page, '/t/current/tables');
+    await expect(page.locator('header .header-register')).toHaveText('Registrácia');
+    await expectHeaderFits(page, ['.brand', 'summary', '.header-register', '.theme-button']);
+  });
+
+  test('DSH-012 AC2: the registration header keeps its label clear of the logo and fits from 320 px', async ({ page }) => {
+    await open(page, '/t/current/register');
+    await expect(page.locator('header .register-top-label')).toBeVisible();
+    await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+  });
+
+  test('DSH-012 AC2: the confirmation header keeps its mark clear of the logo and fits from 320 px', async ({ page }) => {
+    await open(page, '/t/current/register/confirmation');
+    await expect(page.locator('header .register-top-label')).toBeVisible();
+    await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+  });
+
+  test('DSH-006 AC1: the player page\'s "Živý turnaj" link opens the tournament\'s public page', async ({ page }) => {
+    await open(page, `/t/current/player?token=${encodeURIComponent(stack.fixture.playerToken)}`);
+    const back = page.locator('header').getByRole('link', { name: 'Živý turnaj' });
+    await expect(back).toHaveAttribute('href', '/t/current/tables');
+    await expectHeaderFits(page, ['.brand', 'summary', '.register-back-link']);
+    await back.click();
+    await expect(page).toHaveURL(/\/t\/current\/tables$/);
+    await expect(page.locator('header.topbar')).toBeVisible();
+  });
+
+  test('DSH-012 AC2, AC7: with registration closed, the live badge shrinks to its dot at 360 px and the header fits from 320 px', async ({ page }) => {
+    await setSweepRegistration(stack.fixture.web, 'close');
+    await open(page, '/t/current/tables');
+    const badge = page.locator('header .event-date');
+    await expect(badge).toContainText('NAŽIVO');
+    await expect(page.locator('header .header-registration-closed')).toBeVisible();
+    await expectHeaderFits(page, ['.brand', 'summary', '.event-date-block', '.theme-button']);
+    await page.setViewportSize({ width: 360, height: 844 });
+    expect((await badge.boundingBox())!.width).toBeLessThanOrEqual(12);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await badge.boundingBox())!.width).toBeGreaterThan(100);
+  });
+});

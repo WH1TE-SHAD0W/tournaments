@@ -177,7 +177,7 @@ export function PlayerPage({
         </a>
         <div className="flex items-center gap-1">
           <SignInLinks tournamentId={tournamentId} />
-          <a className="register-back-link" href="/">
+          <a className="register-back-link" href={`/t/${encodeURIComponent(tournamentId)}/tables`}>
             <ArrowLeft aria-hidden="true" /> {t('page.back')}
           </a>
         </div>

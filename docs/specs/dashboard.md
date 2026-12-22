@@ -124,7 +124,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   4. A club player's own player card (ADM-018) shows the note "Hráš mimo postupu"; the note is on
      that card only, other public pages and the TV show only the standings mark "mimo postupu"
      (DSH-004 item 3) (ADM-019 item 5).
-- **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id.
+- **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id. The header's "Živý turnaj" link opens the player's tournament (`/t/<id>/tables`), as on the registration page.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
   2026-12-17: settled by default (#331): the defaults in the Default line above.
   2026-12-19: owner's decision (#1226): item 3 added (a register link in the Hráč tab while registration is open);
@@ -135,6 +135,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: owner's decision (#1406, epic #1405): item 1 shows the public name only, the player's own included (answer 6b).
   Status back to accepted until the nickname build.
   2026-12-22: item 1's public name implemented via #1411; status back to implemented.
+  2026-12-22: the back link's target in the Default line settled by default, 2026-12-22, #1442; delivered by #1442.
 
 ### DSH-007 TV mode
 - **Status:** accepted
@@ -346,7 +347,10 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      (DSH-015) below them; the header does not overflow horizontally. Default: the links fold into the menu whenever
      the header is narrower than 1200 px, so no width between a phone and a desktop overflows; below 400 px the menu
      shows its icon only, its name kept for screen readers; it closes when an entry is picked or on Escape. A page's
-     own back link and live badge stay where they are.
+     own back link and live badge stay where they are. Default: nothing overflows down to 320 px: at 360 px and
+     narrower the live badge shrinks to its dot (its text stays for screen readers), and at 350 px and narrower the
+     logo beside the register button stands without its word; the label "REGISTRÁCIA HRÁČA" is hidden below 375 px,
+     and the confirmation's mark shows its icon only below 390 px (settled by default, 2026-12-22, #1442).
   3. The links are always shown, also when a session exists; a signed-in visitor opening the matching link lands on
      that role's own page. Signing in as the other PIN role replaces the current PIN session (BUF-011); the admin
      session is separate.
@@ -379,6 +383,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   the logo opens `/`, one "Menu" on a phone in place of "Prihlásenie", the platform pages get DSH-014). The order of
   the links, the same tab and the 1200 px fold settled by default, 2026-12-22. Status back to accepted until #1398's build.
   2026-12-22: the changes delivered by #1398; status implemented.
+  2026-12-22: item 2's Default for the narrowest phones settled by default, 2026-12-22, #1442; delivered by #1442.
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
 - **Status:** implemented

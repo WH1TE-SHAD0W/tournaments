@@ -33,6 +33,19 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
   .topbar .topbar-inner { gap: 6px; }
   .topbar .top-actions { gap: 4px; }
 }
+/* Down to 320 px (#1442): the live badge shrinks to its dot (its text stays for screen readers; the date is in the strip
+   below) with the closed note beside it on two lines; the register button keeps its text and gives up some padding. */
+@media (max-width: 360px) {
+  .topbar .event-date-block { flex-direction: row; align-items: center; gap: 7px; }
+  .topbar .event-date .live-pulse { margin-right: 0; }
+  .topbar .event-date-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .topbar .header-registration-closed { width: min-content; line-height: 1.2; white-space: normal; }
+  .topbar .header-register { padding-inline: 12px; }
+}
+/* Narrower still, the logo stands without its word beside the register button. */
+@media (max-width: 350px) {
+  .topbar .topbar-inner:has(.header-register) .brand > span { display: none; }
+}
 
 /* A small tablet: the two main tabs, the menu and the badge share the row. */
 @media (min-width: 621px) and (max-width: 899px) {

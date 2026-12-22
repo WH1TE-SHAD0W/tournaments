@@ -46,7 +46,7 @@ signed in.
 **Registrácia in the header.** While the tournament's registration is open, the public site's header shows a big
 orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the registration form (`/t/<id>/register`,
 `player-registration.md`). While registration is closed the header shows **NAŽIVO** with a small
-**Registrácia uzavretá** under it. A visitor who is signed in sees only **NAŽIVO**: a phone that keeps this
+**Registrácia uzavretá** under it. On the narrowest phones (360 px and less) **NAŽIVO** is only its orange dot. A visitor who is signed in sees only **NAŽIVO**: a phone that keeps this
 tournament's personal link, a referee or buffet PIN session of this tournament, or an admin session (DSH-012
 items 6 to 9). The other pages (registration, player page, referee, buffet) do not show it.
 
