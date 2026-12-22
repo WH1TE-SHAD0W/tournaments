@@ -31,5 +31,8 @@
   "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova.",
   "DIPLOMA_FILE_INVALID": "Súbor diplomu musí byť PNG, JPEG alebo PDF na výšku vo formáte A4, najviac 10 MB.",
   "DIPLOMA_SLOT_NOT_FOUND": "Na diplome sa nenašlo voľné miesto pre meno. Skúste iný súbor.",
-  "DIPLOMA_ANALYSIS_UNAVAILABLE": "Diplom sa teraz nedá skontrolovať. Skúste to prosím znova."
+  "DIPLOMA_ANALYSIS_UNAVAILABLE": "Diplom sa teraz nedá skontrolovať. Skúste to prosím znova.",
+  "SPONSOR_LIMIT_REACHED": "Turnaj už má najvyšší možný počet sponzorov (24).",
+  "SPONSOR_LOGO_INVALID": "Logo musí byť obrázok PNG, JPEG alebo WebP, najviac 2 MB.",
+  "SPONSOR_LOGO_UNAVAILABLE": "Logo sa teraz nedá uložiť. Skúste to prosím znova."
 }

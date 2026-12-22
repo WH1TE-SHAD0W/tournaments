@@ -23,6 +23,8 @@ they own; a platform admin sees all of them, each with its organiser's e-mail (A
 - **Spravovať** chooses a tournament: every section below then works on that tournament only. Its address is
   `/admin/t/<id>/…`, so a bookmark or a second tab keeps its own tournament. The sidebar (on a phone, the bar under the
   header) names the chosen tournament and its state; **Všetky turnaje** goes back to the list.
+- The row under the header opens the chosen tournament's **Verejná stránka** (its public page), **TV režim** (in a new
+  tab, for the projector) and **Bufet**, and always the manual, **Návod** (ADM-020). On a phone it scrolls sideways.
 - **Archivovať** (a **Ukončený** tournament only): it leaves the public list on `/turnaje` but keeps its data, its
   addresses and the players' personal links. It stays in your list as **Archivovaný**. Only a platform admin can
   **Obnoviť z archívu**.

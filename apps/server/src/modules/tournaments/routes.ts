@@ -9,6 +9,7 @@ import { archiveTournament, createTournament, deleteTournament, listConsoleTourn
 import { createTournamentSchema } from './validation.js';
 import type { BlobStore } from '../../lib/blob-store.js';
 import { deleteDiplomaFiles } from '../exports/diploma-templates/template-service.js';
+import { deleteSponsorFiles } from '../sponsors/service.js';
 
 /** Turns a service refusal into its error answer (code only, never prose). */
 async function run<T>(c: Context, action: () => Promise<T>, status: 200 | 201 = 200) {
@@ -53,12 +54,13 @@ export function createTournamentsConsoleRoutes(db: Db, options: { blobStore?: Bl
     // ADM-012 item 6: the access check first (another organiser's tournament is a 403), then only a platform admin.
     .post('/:tournamentId/unarchive', access, requirePlatformAdmin(403), idempotency, async (c: Context<TournamentEnv>) =>
       run(c, () => unarchiveTournament(db, c.get('tournament').id, c.get('user').email)))
-    // ADM-012, ADM-017 item 3: the row cascades with the tournament; its diploma files are removed once it is gone.
+    // ADM-012, ADM-017 item 3, SPN-003 item 5: the rows cascade with the tournament; its files are removed once it is gone.
     .delete('/:tournamentId', access, idempotency, async (c: Context<TournamentEnv>) =>
       run(c, async () => {
         const id = c.get('tournament').id;
         const out = await deleteTournament(db, id, c.get('user').email);
         await deleteDiplomaFiles(options.blobStore ?? null, id);
+        await deleteSponsorFiles(options.blobStore ?? null, id);
         return out;
       }));
 }

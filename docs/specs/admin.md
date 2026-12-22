@@ -184,7 +184,7 @@ and manage every tournament.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #248 (item 2: the screen at `/admin/audit`, filtered by match, player and kind, without the prototype's text search); #237 and #315 (item 3: no secret or hash in the audit log); item 1 remains
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #248 (item 2: the screen at `/admin/audit`, filtered by match, player and kind, without the prototype's text search); #237 and #315 (item 3: no secret or hash in the audit log); #1389 (item 4: the sponsor entries, `apps/server/src/modules/sponsors/service.ts`); item 1 remains
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,
@@ -597,8 +597,8 @@ and manage every tournament.
   2026-12-21: item 3 after the draw implemented via #1342; status implemented.
 
 ### ADM-020 The console links to the tournament's public page, TV mode and buffet, and to the manual
-- **Status:** accepted
-- **Delivered by:** waits for #1401
+- **Status:** implemented
+- **Delivered by:** #1401 (`apps/web/src/features/admin/console/AdminConsole.tsx`; tests `AdminConsole.test.tsx`, `e2e/admin-console.spec.ts`)
 - **Acceptance:**
   1. Once a tournament is chosen (ADM-011), the console shows "Verejná stránka" (`/t/<id>/tables`, DSH-001), "TV režim"
      (`/t/<id>/tv`, DSH-007) and "Bufet" (`/t/<id>/buffet`, BUF-002) for that tournament. Without a chosen tournament
@@ -614,3 +614,4 @@ and manage every tournament.
      while the console stays open).
   6. Slovak labels come only from `apps/web/src/locales/sk/`.
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). Items 4 and 5 settled by default, 2026-12-22.
+  2026-12-22: delivered by #1401; status implemented.
