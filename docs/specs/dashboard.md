@@ -265,7 +265,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-011 `/navod` walks the organiser, the player, the referee and the buffet server through the day
 - **Status:** accepted
-- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`); the 2026-12-22 changes to items 2 and 4 wait for #1404
+- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`); the 2026-12-22 changes to items 1, 2 and 4 wait for #1404
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
      tournament data and calls no endpoint. It never shows the referee PIN, the buffet PIN or any personal data
@@ -293,11 +293,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
        when asked; confirm each set and the match when prompted; handle the exceptions (a walkover
        after the no-show timer, a retirement, handing the match over when the phone dies); return
        to the list for the next match.
-     - **Buffet:** get the buffet PIN from the organiser; open the tournament and tap "Bufet" in the header; enter the
-       PIN and type your name (BUF-002); scan the QR code on the player's personal-link page, or find the player in
+     - **Buffet:** get the buffet PIN from the organiser; open the tournament and tap "Bufet" in the header (on a phone,
+       in the header's menu, DSH-012); enter the PIN and type your name (BUF-002); scan the QR code on the player's personal-link page, or find the player in
        the list (BUF-004, BUF-009); confirm the serving in the popup (BUF-005); undo the latest serving if it was a
        mistake, with a confirmation (BUF-006); sign out when your shift ends. It also says that a phone holds one PIN
-       role at a time (BUF-011), so a referee using the same phone signs out first.
+       role at a time: signing in to the buffet ends a referee session on it (BUF-011), so a referee using the same
+       phone finishes or hands over the match and signs out first.
+     Default: the wording of the Buffet walkthrough and of the two new steps (organiser, player).
   3. The start page `/` (DSH-008) links to `/navod`.
   4. Default: the top of the page has one link to each of the four walkthroughs, which jumps to
      it on the same page: "Organizátor", "Hráč", "Rozhodca" and "Bufet".
