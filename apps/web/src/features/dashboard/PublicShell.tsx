@@ -39,7 +39,7 @@ export function PublicShell() {
     <main className="app-shell">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link className="brand" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={t('brand.home')}>
+          <Link className="brand" to="/" aria-label={t('brand.home')}>
             <BrandLogo className="brand-mark" />
             <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
           </Link>

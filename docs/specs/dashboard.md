@@ -308,13 +308,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 1 names the header's session check (DSH-014, #1397); the page itself is unchanged, so the status stays.
 
 ### DSH-012 The tournament header links to the tournament list, the manual and the sign-ins, and has a register button
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
   (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
   the player page, the referee pages and the buffet page; tests
   `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
   session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen by #1090
-  (`apps/web/src/features/buffet/BuffetSignIn.tsx`); items 6 to 9, the register button in the public header, by #1238 (`apps/web/src/features/dashboard/PublicShell.tsx`, `apps/web/src/features/tournament-site/use-signed-in.ts`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/dashboard/__tests__/PublicShell.test.tsx`, `e2e/header-register.spec.ts`); the 2026-12-22 changes to items 1, 2 and 5 wait for #1398
+  (`apps/web/src/features/buffet/BuffetSignIn.tsx`); items 6 to 9, the register button in the public header, by #1238 (`apps/web/src/features/dashboard/PublicShell.tsx`, `apps/web/src/features/tournament-site/use-signed-in.ts`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/dashboard/__tests__/PublicShell.test.tsx`, `e2e/header-register.spec.ts`); the 2026-12-22 changes to items 1, 2 and 5 by #1398 (`HeaderMenu.tsx`, `SignInLinks.tsx`; the same tests)
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`: the public site, registration, player, referee and
      buffet pages) shows five small links, visible to everyone and visually quieter than the two main tabs: "Turnaje"
@@ -358,6 +358,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: owner's decision on #1397 (epic #1396): items 1, 2 and 5 changed ("Turnaje" and "Návod" join the links,
   the logo opens `/`, one "Menu" on a phone in place of "Prihlásenie", the platform pages get DSH-014). The order of
   the links, the same tab and the 1200 px fold settled by default, 2026-12-22. Status back to accepted until #1398's build.
+  2026-12-22: the changes delivered by #1398; status implemented.
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
 - **Status:** implemented

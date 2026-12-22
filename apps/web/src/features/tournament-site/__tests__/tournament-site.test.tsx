@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserHistory, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { routeTree } from '@/routeTree.gen';
@@ -202,18 +202,46 @@ describe('PLT-014 items 1, 3 and 5: each tournament has its buffet and admin sig
   });
 });
 
-describe('DSH-012: the header has sign-in links for the buffet, the referee and the admin', () => {
-  it('DSH-012 AC1, AC4: a tournament page shows "Bufet", "Rozhodca" and "Admin" as plain links to that tournament\'s sign-ins', async () => {
+describe('DSH-012: the tournament header links to the list, the manual and the sign-ins', () => {
+  it('DSH-012 AC1, AC4: a tournament page shows "Turnaje", "Návod", "Bufet", "Rozhodca" and "Admin" as plain links, in that order', async () => {
     renderAt('/t/t-archived/buffet');
     await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
     // The wide row and the phone menu are both in the page; CSS shows one of them (checked in e2e/sign-in-links.spec.ts).
-    for (const [name, href] of [['Bufet', '/t/t-archived/buffet'], ['Rozhodca', '/t/t-archived/referee'], ['Admin', '/t/t-archived/admin']]) {
-      const links = screen.getAllByRole('link', { name });
-      expect(links.length).toBe(2);
-      for (const link of links) expect(link.getAttribute('href')).toBe(href);
+    for (const row of ['.sign-in-links-wide', '.sign-in-menu-list']) {
+      const links = [...document.querySelectorAll(`header ${row} a`)].map((a) => [a.textContent, a.getAttribute('href')]);
+      expect(links).toEqual([
+        ['Turnaje', '/turnaje'],
+        ['Návod', '/navod'],
+        ['Bufet', '/t/t-archived/buffet'],
+        ['Rozhodca', '/t/t-archived/referee'],
+        ['Admin', '/t/t-archived/admin'],
+      ]);
     }
-    expect(document.querySelector('summary[aria-label="Prihlásenie"]')?.textContent).toContain('Prihlásenie');
   });
+
+  it('DSH-012 AC2: one "Menu" replaces "Prihlásenie"; it closes when an entry is picked and on Escape', async () => {
+    renderAt('/t/t-archived/buffet');
+    await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
+    expect(document.querySelector('summary[aria-label="Prihlásenie"]')).toBeNull();
+    const menu = document.querySelector<HTMLDetailsElement>('details.sign-in-menu')!;
+    const summary = menu.querySelector<HTMLElement>('summary[aria-label="Menu"]')!;
+    menu.open = true;
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+    menu.open = true;
+    fireEvent.click(menu.querySelector('a[data-sign-in="buffet"]')!);
+    expect(menu.open).toBe(false);
+  });
+
+  it.each(['/t/t-archived/tables', '/t/t-archived/register', '/t/t-archived/register/confirmation', '/t/t-archived/referee/pin', '/t/t-archived/buffet'])(
+    'DSH-012 AC1: the logo of %s opens the start page',
+    async (path) => {
+      renderAt(path);
+      await waitFor(() => expect(document.querySelector('header .brand')).not.toBeNull());
+      expect(document.querySelector('header .brand')!.getAttribute('href')).toBe('/');
+    },
+  );
 
   it.each(['/', '/turnaje'])('DSH-012 AC5: %s belongs to no tournament and shows no sign-in links', async (path) => {
     renderAt(path);
