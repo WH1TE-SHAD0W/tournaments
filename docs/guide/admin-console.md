@@ -23,8 +23,9 @@ they own; a platform admin sees all of them, each with its organiser's e-mail (A
 - **Spravovať** chooses a tournament: every section below then works on that tournament only. Its address is
   `/admin/t/<id>/…`, so a bookmark or a second tab keeps its own tournament. The sidebar (on a phone, the bar under the
   header) names the chosen tournament and its state; **Všetky turnaje** goes back to the list.
-- The row under the header opens the chosen tournament's **Verejná stránka** (its public page), **TV režim** (in a new
-  tab, for the projector) and **Bufet**, and always the manual, **Návod** (ADM-020). On a phone it scrolls sideways.
+- The header opens the chosen tournament's **Verejná stránka** (its public page), **TV režim** (in a new tab, for the
+  projector), **Bufet** and **Rozhodca** (the referee pages), and always the manual, **Návod** (ADM-020). On a phone or a
+  narrower window (under 1200 px) these are in the header's **Menu**, with **Odhlásiť sa** last.
 - **Archivovať** (a **Ukončený** tournament only): it leaves the public list on `/turnaje` but keeps its data, its
   addresses and the players' personal links. It stays in your list as **Archivovaný**. Only a platform admin can
   **Obnoviť z archívu**.
@@ -54,7 +55,7 @@ Next to each section's heading, the **?** button (**Nápoveda**) says in two sen
 laptop, point at it or reach it with Tab; on a phone, tap it, and tap again or anywhere else to close it. **Escape**
 closes it too (ADM-014).
 
-**Konzola rozhodcu** in the console opens the referee pages; **Odhlásiť sa** signs you out.
+**Rozhodca** in the console's header opens the referee pages; **Odhlásiť sa** signs you out.
 
 ## The audit log
 **Záznam zmien** lists every change, newest first, 50 to a page: the kind of change, who made it (an admin's e-mail, or

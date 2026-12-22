@@ -10,7 +10,7 @@ to hand to the referees.
 ## Before the event (admin)
 1. Set the PIN on **Nastavenie** ([event-setup.md](event-setup.md)) and give it to the referees in person.
 2. Give them the address of the referee pages: `<event-address>/referee`. The admin console also links it
-   (**Konzola rozhodcu**).
+   (**Rozhodca** in the header, or in its **Menu** on a phone).
 3. At the rehearsal, run a real phone through the steps below.
 
 ## Scoring a match, step by step

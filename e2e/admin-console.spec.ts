@@ -36,6 +36,14 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
   await page.route('**/api/admin/t/*/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 }
 
+// ADM-020 item 4: below 1200 px the header's links and the sign-out are in one "Menu".
+const folded = (page: Page) => page.viewportSize()!.width < 1200;
+const menuButton = (page: Page) => page.locator('.admin-header summary');
+async function signOutButton(page: Page) {
+  if (folded(page)) await menuButton(page).click();
+  return page.getByRole('button', { name: 'Odhlásiť sa' });
+}
+
 const ADMIN_TOURNAMENT = { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: false, version: 'v1' };
 
 const SECTIONS = [
@@ -85,30 +93,80 @@ test('ADM-001 AC2: targets are 44 px and the page does not scroll sideways', asy
   for (const box of await Promise.all([...Array(9).keys()].map((i) => links.nth(i).boundingBox()))) {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
-  expect((await page.getByRole('button', { name: 'Odhlásiť sa' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await (await signOutButton(page)).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('ADM-020 AC1, AC4, AC5: the row of links sits under the header, 44 px tall, without sideways page scroll; TV mode opens in a new tab', async ({ page }) => {
-  await fakeServer(page);
+const LINKS = ['Verejná stránka', 'TV režim', 'Bufet', 'Rozhodca', 'Návod'];
+const LONG_EMAIL = 'velmi.dlha.adresa.spravcu.turnaja@example.test';
+
+const sidewaysOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('ADM-020 AC1, AC3, AC4, AC5: the links are in the header bar in order, or all in one "Menu" on a phone; TV mode opens in a new tab', async ({ page }) => {
+  await fakeServer(page, { user: { name: 'Správca Test' } });
   await page.goto('/admin/t/t1/setup');
-  const row = page.getByRole('navigation', { name: 'Odkazy na turnaj a návod' });
-  const links = row.getByRole('link');
-  await expect(links).toHaveCount(4);
-  const header = (await page.locator('.admin-header').boundingBox())!;
-  expect((await row.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-  for (let i = 0; i < 4; i += 1) expect((await links.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await links.nth(3).scrollIntoViewIfNeeded();
-  await expect(links.nth(3)).toBeInViewport();
-  for (const width of [360, page.viewportSize()!.width]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), String(width)).toBeLessThanOrEqual(0);
+  const header = page.locator('.admin-header');
+  const nav = header.getByRole('navigation', { name: 'Odkazy na turnaj a návod' });
+  if (folded(page)) {
+    await expect(nav).toHaveCount(0);
+    const box = (await menuButton(page).boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await menuButton(page).click();
+  } else {
+    await expect(menuButton(page)).toBeHidden();
+  }
+  const links = nav.getByRole('link');
+  await expect(links).toHaveCount(5);
+  for (let i = 0; i < 5; i += 1) {
+    await expect(links.nth(i)).toContainText(LINKS[i]);
+    expect((await links.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(links.nth(i)).toBeInViewport();
+  }
+  await expect(links.nth(3)).toHaveAttribute('href', '/t/t1/referee');
+  const signOut = page.getByRole('button', { name: 'Odhlásiť sa' });
+  await expect(signOut).toHaveCount(1);
+  const [first, last, out] = await Promise.all([links.first().boundingBox(), links.last().boundingBox(), signOut.boundingBox()]);
+  if (folded(page)) {
+    // A stacked list, the sign-out last; the admin's name is not shown on a phone.
+    expect(last!.y).toBeGreaterThan(first!.y);
+    expect(out!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
+    await expect(page.getByText('Správca Test')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(links.first()).toBeHidden();
+    await menuButton(page).click();
+  } else {
+    // One bar: the links, the name and the sign-out on the same line, left to right.
+    const name = (await page.getByText('Správca Test').boundingBox())!;
+    expect(Math.abs(last!.y - first!.y)).toBeLessThan(2);
+    expect(name.x).toBeGreaterThanOrEqual(last!.x + last!.width);
+    expect(out!.x).toBeGreaterThanOrEqual(name.x + name.width);
+    expect((await header.boundingBox())!.height).toBeLessThanOrEqual(66);
   }
   const popup = page.waitForEvent('popup');
-  await row.getByRole('link', { name: 'TV režim' }).click();
+  await nav.getByRole('link', { name: 'TV režim' }).click();
   expect((await popup).url()).toMatch(/\/t\/t1\/tv$/);
   await expect(page).toHaveURL(/\/admin\/t\/t1\/setup$/);
+});
+
+test('ADM-020 AC4: the header never scrolls the page sideways, from 320 px up, with a long account name', async ({ page }) => {
+  await fakeServer(page, { user: { email: LONG_EMAIL } });
+  await page.goto('/admin/t/t1/setup');
+  await expect(page.locator('.admin-header summary, .admin-header .admin-user').first()).toBeAttached();
+  for (const width of [320, 360, 390, 430, 760, 761, 1024, 1199, 1200, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await sidewaysOverflow(page), String(width)).toBeLessThanOrEqual(0);
+    if (folded(page)) {
+      await menuButton(page).click();
+      expect(await sidewaysOverflow(page), `${width}, menu open`).toBeLessThanOrEqual(0);
+      const list = (await page.locator('.admin-header .sign-in-menu-list').boundingBox())!;
+      expect(list.x, String(width)).toBeGreaterThanOrEqual(0);
+      await menuButton(page).click();
+    } else {
+      expect((await page.locator('.admin-header').boundingBox())!.height, String(width)).toBeLessThanOrEqual(66);
+      await expect(page.getByRole('button', { name: 'Odhlásiť sa' })).toBeInViewport({ ratio: 1 });
+    }
+  }
 });
 
 test('ADM-014 AC1-AC4: each section heading has a 44 px help button; a tap (phone) or hover (TV) shows its text, and Escape or a tap outside closes it', async ({ page }, testInfo) => {
@@ -155,7 +213,7 @@ test('ADM-001 AC2: the header shows who is signed in and the tournament, only fr
 test('ADM-001 AC2: sign-out works and the console is closed afterwards', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/admin/t/t1/players');
-  await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
+  await (await signOutButton(page)).click();
   await expect(page).toHaveURL(/\/admin\/sign-in$/);
   // Let the sign-in screen settle first, so a late address update of the old page cannot interrupt the next visit.
   await expect(page.getByLabel('E-MAIL')).toBeVisible();
@@ -167,7 +225,7 @@ test('ADM-001 AC2: sign-out works and the console is closed afterwards', async (
 test('ADM-001 AC2: a failed sign-out stays in the console and says so', async ({ page }) => {
   await fakeServer(page, { signOutStatus: 500 });
   await page.goto('/admin/t/t1/players');
-  await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
+  await (await signOutButton(page)).click();
   await expect(page.getByRole('alert')).toContainText('Odhlásenie sa nepodarilo');
   await expect(page).toHaveURL(/\/admin\/t\/t1\/players$/);
 });

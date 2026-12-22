@@ -38,11 +38,14 @@ function Disclosure({ className, summary, children }: { className: string; summa
  * The header's quiet links (DSH-012 items 1 and 2): a row on a wide screen, and one "Menu" below 1200 px, where the row
  * would not fit beside the tabs and the live badge. CSS shows one of the two. `signOuts` are the sign-out entries of a
  * tournament header (DSH-015 item 2): last in the "Menu", and in a small "Odhlásiť sa" menu after the row's links.
+ * The admin console uses it too (ADM-020 item 4): `menuOnly` entries stand in the "Menu" only (the console's sign-out
+ * is its own button on a wide screen), and `label` names the links.
  * Entries take the `sign-in-link` class. No v0 design: small muted text links in the header's secondary text, and a
  * panel in the theme's surface and border variables (ADR 0015).
  */
-export function HeaderMenu({ children, signOuts }: { children: ReactNode; signOuts?: ReactNode }) {
+export function HeaderMenu({ children, signOuts, menuOnly, label }: { children: ReactNode; signOuts?: ReactNode; menuOnly?: ReactNode; label?: string }) {
   const { t } = useTranslation('common');
+  const linksLabel = label ?? t('header.label');
   const row = useRef<HTMLElement>(null);
   const signOutPicked = useRef(false);
   const hasSignOuts = Boolean(signOuts);
@@ -53,7 +56,7 @@ export function HeaderMenu({ children, signOuts }: { children: ReactNode; signOu
   }, [hasSignOuts]);
   return (
     <>
-      <nav ref={row} className="sign-in-links sign-in-links-wide" aria-label={t('header.label')}>
+      <nav ref={row} className="sign-in-links sign-in-links-wide" aria-label={linksLabel}>
         {children}
         {signOuts && (
           <span
@@ -85,8 +88,9 @@ export function HeaderMenu({ children, signOuts }: { children: ReactNode; signOu
           </summary>
         }
       >
-        <nav className="sign-in-menu-list" aria-label={t('header.label')}>
+        <nav className="sign-in-menu-list" aria-label={linksLabel}>
           {children}
+          {menuOnly}
           {signOuts}
         </nav>
       </Disclosure>

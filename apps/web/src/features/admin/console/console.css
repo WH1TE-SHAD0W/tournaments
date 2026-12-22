@@ -10,25 +10,21 @@
 .admin-top-context > span:not(.admin-context-dot) { color: var(--primary); }
 .admin-top-sep::before { content: '/'; }
 .admin-context-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 9px color-mix(in srgb, var(--primary), transparent 55%); }
-.admin-header-actions { display: flex; align-items: center; gap: 18px; margin-left: auto; }
-.admin-user { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 12px; }
-.admin-referee-link { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 600; }
-.admin-referee-link:hover { color: var(--foreground); }
-.admin-referee-link svg { width: 14px; height: 14px; }
+.admin-header-actions { min-width: 0; display: flex; align-items: center; gap: 18px; margin-left: auto; }
+/* ADM-020: folded, the "Menu" (HeaderMenu) stands last, after the name; its entry is then the sign-out. The button stands
+   only beside the row of links, from the same 1200 px. */
+.admin-header-actions .sign-in-menu { order: 1; }
+.admin-header-actions > .admin-signout { display: none; }
+@media (min-width: 1200px) {
+  .admin-header-actions > .admin-signout { display: block; flex-shrink: 0; }
+}
+.admin-user { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 12px; }
 .admin-signout { min-height: 44px; border: 1px solid var(--border); border-radius: 5px; padding: 0 12px; color: var(--foreground); background: var(--background); font-size: 12px; font-weight: 600; }
 .admin-signout:hover:not(:disabled) { border-color: var(--primary); }
 .admin-signout:disabled { cursor: not-allowed; opacity: .6; }
 .admin-signout-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px 28px; color: var(--danger); background: var(--surface); font-size: 14px; }
-/* ADM-020: the row of links under the header (45 px with its border), in the referee link's style. */
-.admin-quick-links { display: flex; gap: 22px; overflow-x: auto; border-bottom: 1px solid var(--border); padding: 0 28px; background: var(--surface); scrollbar-width: none; }
-.admin-quick-links::-webkit-scrollbar { display: none; }
-.admin-quick-links a { min-height: 44px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.admin-quick-links a:hover, .admin-quick-links a:focus-visible { color: var(--foreground); }
-/* The row clips what leaves it, so the focus ring is drawn inside the link. */
-.admin-quick-links a:focus-visible { outline-offset: -2px; }
-.admin-quick-links a svg { width: 14px; height: 14px; }
-.admin-frame { min-height: calc(100dvh - 109px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
-.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 109px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }
+.admin-frame { min-height: calc(100dvh - 65px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 65px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }
 .admin-sidebar-event { display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 12px 10px; background: var(--background); }
 .admin-sidebar-eyebrow { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .1em; }
 .admin-sidebar-event strong { font-size: 14px; }
@@ -67,11 +63,10 @@
   .admin-header { min-height: 57px; gap: 10px; padding: 0 14px; }
   .admin-header .brand { gap: 5px; font-size: 15px; }
   .admin-brand-mark { width: 20px; height: 20px; }
-  .admin-top-context, .admin-user, .admin-referee-link { display: none; }
+  .admin-top-context, .admin-user { display: none; }
   .admin-header-actions { gap: 8px; }
   .admin-signout-error { padding-inline: 14px; }
-  .admin-quick-links { gap: 18px; padding: 0 14px; }
-  .admin-frame { min-height: calc(100dvh - 102px); display: block; }
+  .admin-frame { min-height: calc(100dvh - 58px); display: block; }
   .admin-sidebar { display: none; }
   .admin-mobile-nav { display: flex; gap: 5px; overflow-x: auto; border-bottom: 1px solid var(--border); padding: 7px 12px; background: var(--surface); scrollbar-width: none; }
   .admin-mobile-nav::-webkit-scrollbar { display: none; }
