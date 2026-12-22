@@ -215,7 +215,7 @@ received. Migration 0025 dropped the unique constraint `refreshments_tournament_
 | `id` | uuid, PK | no | random | |
 | `tournament_id` | text | no | | → `tournaments.id` (cascade) |
 | `player_id` | uuid | no | | → `players.id` (cascade); also deleted when the player's data is deleted and the row stays anonymised (PRV-004) |
-| `received_at` | timestamptz | no | | when the food was confirmed |
+| `received_at` | timestamptz | no | | when the food was confirmed; the player's own page gets the latest one (SPN-009) |
 
 No name, sex, age, contact or the buffet server's name (BUF-003 item 4); the server's typed name is in the audit entry.
 

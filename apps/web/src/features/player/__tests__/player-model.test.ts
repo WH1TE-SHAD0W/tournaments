@@ -39,6 +39,7 @@ function page(over: Partial<PlayerPageData> = {}): PlayerPageData {
   return {
     player: { id: 'p-self', name: 'Jakub Kováč', withdrawn: false },
     ineligible: false,
+    latestServingAt: null,
     division: { id: 'd-m', name: 'Muži', stage: 'group_stage' },
     group: {
       id: 'g-a',

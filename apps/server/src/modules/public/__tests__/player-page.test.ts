@@ -245,7 +245,7 @@ describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal lin
       const body = await (await createApp({ db }).request(`/api/player?token=${TOKEN}`)).json() as PublicPlayerPage;
       expectPublicResponse(body, publicPlayerPageSchema);
       // ADM-019 item 5: `ineligible` is false for a player who carries no club mark.
-      expect(body).toEqual({ player: { id: jan, name: 'Ján Mrkvička', withdrawn: false }, ineligible: false, division: null, group: null, matches: [], nextMatch: null, called: null });
+      expect(body).toEqual({ player: { id: jan, name: 'Ján Mrkvička', withdrawn: false }, ineligible: false, division: null, group: null, matches: [], nextMatch: null, called: null, latestServingAt: null });
     } finally {
       await cleanup();
     }
