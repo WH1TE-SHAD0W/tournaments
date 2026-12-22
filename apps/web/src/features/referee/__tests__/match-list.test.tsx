@@ -6,6 +6,7 @@ import { LiveProvider } from '@/lib/live/provider';
 import { makeLiveClient } from './live-client';
 import { RefereeMatchList } from '../MatchList';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { noteDiscarded, peekDiscardedNotice, resetSignOutOutbox } from '../sign-out-outbox';
 
 const mockNavigate = vi.fn();
 const mockGet = vi.fn();
@@ -357,5 +358,26 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
     fireEvent.click(screen.getByText('start.button'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: 'm1' } }));
+  });
+});
+
+describe('SCO-013 item 7 (#1443): the warning after a sign-in that discarded an earlier session\'s actions', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    resetSignOutOutbox();
+  });
+  afterEach(() => cleanup());
+
+  it('SCO-013 AC7: the match list shows the warning once, announced; the next visit shows nothing', async () => {
+    mockGet.mockResolvedValue(reply(list([table('t1', '1', [match()])])));
+    noteDiscarded();
+    renderList();
+    expect((await screen.findByRole('alert')).textContent).toBe('header.signOutDiscarded');
+    expect(peekDiscardedNotice()).toBe(false);
+    cleanup();
+    renderList();
+    await screen.findByText(/Jozef Horváth/);
+    expect(screen.queryByText('header.signOutDiscarded')).toBeNull();
   });
 });

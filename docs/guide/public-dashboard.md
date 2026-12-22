@@ -45,7 +45,8 @@ is no card, and the Hráč tab never has one (SPN-007).
 header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
 phone or a tablet, in a small **Odhlásiť sa** menu after the links on a wide screen (DSH-015). Each ends only its own
 session on this device. If it fails, the header says "Odhlásenie sa nepodarilo. Skúste to znova." and you are still
-signed in.
+signed in. A referee sign-out sends the referee's waiting points first; if some could not be sent, they are discarded
+and the header says "Niektoré akcie sa nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu." (SCO-013).
 
 **Registrácia in the header.** While the tournament's registration is open, the public site's header shows a big
 orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the registration form (`/t/<id>/register`,

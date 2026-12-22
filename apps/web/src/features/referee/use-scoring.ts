@@ -1,5 +1,5 @@
 import { useTournamentId } from "@/lib/tournament-path";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDeviceId } from "@/lib/device";
@@ -35,9 +35,12 @@ import {
 } from "./tap-queue";
 import { sendConfirm, sendFinish, sendTap, sendUndo, type ConfirmOutcome, type FinishOutcome, type UndoOutcome } from "./tap-send";
 import { clearStoredTaps, defaultTapStorage, readStoredTaps, tapStoreKey, writeStoredTaps } from "./tap-store";
+import { registerScoringScreen } from "./sign-out-outbox";
 
 /** How long one tap may wait for its answer before it counts as lost and is sent again (same id, same seq). */
 export const SEND_TIMEOUT_MS = 8_000;
+/** SCO-013 item 5: the longest pause between tries while a sign-out waits for the actions to go out. */
+const RUSH_PAUSE_MS = 1_000;
 /** After this long without an answer for the same tap the referee is told to call the desk; the retries go on. */
 export const DESK_HINT_MS = 30_000;
 
@@ -132,6 +135,18 @@ export function useScoring(matchId: string) {
       alive.current = false;
     };
   }, []);
+  // SCO-013 item 5: after a successful sign-out nothing more goes out from this screen and nothing is kept.
+  const discarded = useRef(false);
+  // While a sign-out waits (until this time) the pause between tries is at most a second, so the waiting actions
+  // go out within its limit; an answer's Retry-After is still kept.
+  const [rushUntil, setRushUntil] = useState(0);
+  const pauseMs = useCallback(
+    (tries: number, retryAfter: number | null) => {
+      const pause = retryDelayMs(tries);
+      return Math.max(Date.now() < rushUntil ? Math.min(pause, RUSH_PAUSE_MS) : pause, retryAfter ?? 0);
+    },
+    [rushUntil],
+  );
 
   // The waiting taps of this match on this device, stored before a reload (SCO-013 AC1). Read once, put back with the first list.
   const tapStorage = useMemo(() => defaultTapStorage(), []);
@@ -172,7 +187,7 @@ export function useScoring(matchId: string) {
   // Whatever waits is kept per match and device, and removed when nothing waits (replayed, dropped or the match stored).
   const confirmedVersion = state.confirmed?.version ?? null;
   useEffect(() => {
-    if (!restored.current) return;
+    if (!restored.current || discarded.current) return;
     if (state.queue.length === 0) {
       clearStoredTaps(tapStorage, storageKey);
     } else if (confirmedVersion !== null) {
@@ -210,9 +225,9 @@ export function useScoring(matchId: string) {
   const { attempts, sending, stop, retryAfterMs } = state;
   useEffect(() => {
     if (!head || sending || stop !== null || version === undefined || sideKind !== null) return;
-    const delay = Math.max(retryDelayMs(attempts), retryAfterMs ?? 0);
+    const delay = pauseMs(attempts, retryAfterMs);
     const timer = setTimeout(() => {
-      if (!alive.current) return;
+      if (!alive.current || discarded.current) return;
       dispatch({ type: "sent" });
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
@@ -236,16 +251,16 @@ export function useScoring(matchId: string) {
       });
     }, delay);
     return () => clearTimeout(timer);
-  }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient, sideKind]);
+  }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient, sideKind, pauseMs]);
 
   // The side request's own sender: the same request id, seq and version on every retry (SCO-008, SCO-006, SCO-007, LIV-003 AC3).
   // An undo is answered with `undone`, a confirm with `set-confirmed`, a finish with `finished`; the refusals and the lost answers are the same.
   useEffect(() => {
     if (sideKind === null || sideRequestId === undefined || sideSeq === undefined || sideVersion === undefined) return;
     if (sideSending || stop !== null) return;
-    const delay = Math.max(retryDelayMs(sideAttempts), sideRetryAfterMs ?? 0);
+    const delay = pauseMs(sideAttempts, sideRetryAfterMs);
     const timer = setTimeout(() => {
-      if (!alive.current) return;
+      if (!alive.current || discarded.current) return;
       dispatch(sideSent(sideKind));
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
@@ -277,7 +292,7 @@ export function useScoring(matchId: string) {
         });
     }, delay);
     return () => clearTimeout(timer);
-  }, [sideKind, sideRequestId, sideSeq, sideVersion, sideSending, sideAttempts, sideRetryAfterMs, stop, matchId, queryClient]);
+  }, [sideKind, sideRequestId, sideSeq, sideVersion, sideSending, sideAttempts, sideRetryAfterMs, stop, matchId, queryClient, pauseMs]);
 
   // A stored finish (SCO-007 AC3): the match is off the list at once, the list is read again, and the screen goes back to it.
   // The notice for the list is remembered for one visit; the leave question stays off (no request waits any more).
@@ -300,6 +315,31 @@ export function useScoring(matchId: string) {
 
   // Waiting points and a waiting undo, confirm or finish are not silently lost: leaving the screen in the app asks first, and reloading asks too.
   const waiting = state.queue.length > 0 || state.undo !== null || state.confirm !== null || state.finish !== null;
+
+  // SCO-013 items 5 to 7: a sign-out from the header sends what this screen holds first, or discards it.
+  const latest = useRef(state);
+  useLayoutEffect(() => {
+    latest.current = state;
+  });
+  useEffect(
+    () =>
+      registerScoringScreen({
+        matchId,
+        waiting: () => {
+          if (discarded.current) return 0;
+          const now = latest.current;
+          return now.queue.length + (now.undo !== null || now.confirm !== null || now.finish !== null ? 1 : 0);
+        },
+        // a stop (a refusal, the session, a lock) or a hold for a refreshed list sends nothing more by itself
+        stuck: () => latest.current.stop !== null || latest.current.holdSince !== null,
+        discard: () => {
+          discarded.current = true;
+          clearStoredTaps(tapStorage, storageKey);
+        },
+        sendNow: (deadline) => setRushUntil(deadline),
+      }),
+    [matchId, tapStorage, storageKey],
+  );
   const blocker = useBlocker({
     shouldBlockFn: () => true,
     disabled: !waiting,

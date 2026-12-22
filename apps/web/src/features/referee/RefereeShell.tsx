@@ -31,8 +31,8 @@ export function RefereeShell({ offline = false, signedIn, children }: { offline?
           <SignInLinks
             tournamentId={tournamentId}
             held={signedIn ? "referee" : null}
-            // The PIN screen's code is fetched before the session ends, so the scoring screen is gone at once: a waiting
-            // tap sent without the session would be refused and dropped, and it must stay stored (SCO-001 item 8).
+            // The PIN screen's code is fetched before the session ends, so the scoring screen is gone at once; what waits
+            // is sent or discarded by the sign-out itself (SCO-013 item 5).
             beforeSignOut={(role) => (role === "referee" ? router.preloadRoute(pin) : undefined)}
             // The session is over, so the "points are waiting" question cannot keep the referee here.
             onSignedOut={(role) => (role === "referee" ? router.navigate({ ...pin, replace: true, ignoreBlocker: true }) : undefined)}

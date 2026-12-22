@@ -1,5 +1,6 @@
 import { confirmedFromMatch, type Confirmed, type FinishedSet, type ConfirmReply, type FinishReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
 import { scopeApiUrlToPage } from '@/lib/tournament-path';
+import { trackRequest } from './sign-out-outbox';
 
 /**
  * Sends one tap to `POST /api/referee/matches/:id/tap` (SCO-005, LIV-003). It uses `fetch` and not the typed RPC
@@ -91,8 +92,20 @@ export async function sendFinish(
   return sendAction<FinishReply>(matchId, 'finish', 'finish', finish.requestId, { version: finish.version, seq: finish.seq, deviceId: input.deviceId }, input.signal);
 }
 
-/** One request to `POST /api/referee/matches/:id/<path>`; the reply is read from the body's key `replyKey`. */
-async function sendAction<T extends { seq: number }>(
+/** One request to `POST /api/referee/matches/:id/<path>`; a sign-out waits for it while it is out (SCO-013 item 5). */
+function sendAction<T extends { seq: number }>(
+  matchId: string,
+  path: 'tap' | 'undo' | 'confirm-set' | 'finish',
+  replyKey: 'tap' | 'undo' | 'confirm' | 'finish',
+  requestId: string,
+  payload: Record<string, unknown>,
+  signal: AbortSignal,
+): Promise<ActionOutcome<T>> {
+  return trackRequest(requestAction<T>(matchId, path, replyKey, requestId, payload, signal));
+}
+
+/** The request itself; the reply is read from the body's key `replyKey`. */
+async function requestAction<T extends { seq: number }>(
   matchId: string,
   path: 'tap' | 'undo' | 'confirm-set' | 'finish',
   replyKey: 'tap' | 'undo' | 'confirm' | 'finish',

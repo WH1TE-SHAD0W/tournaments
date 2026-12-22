@@ -150,6 +150,10 @@ the line that says how many points wait for the server's answer.
   that the server is answering shows only the pending line.
 - If you leave the screen with taps waiting (**Odísť**), they are not lost: they stay on this phone, and they are sent
   when this match is opened again on this phone. The question says so before you leave.
+- Signing out sends the waiting taps first; what still could not be sent is discarded and you see **Niektoré akcie sa
+  nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu.** If the session ended without a sign-out (the
+  admin changed the PIN, the 12 hours ran out), the waiting taps are dropped when the PIN screen opens, with the same
+  warning: they are never sent under the next sign-in (SCO-013 items 5 to 7).
 - If the match was changed meanwhile (the admin edited it, or the server refuses the tap as out of date), the waiting
   taps are dropped, the screen shows the server's score and the warning **Zápas sa medzitým zmenil.** (or the
   conflict warning that says the last point did not count). Check the score and tap again.

@@ -13,11 +13,13 @@ import { buildListModel, rowKind, type ListRow } from "./list-model";
 import { rememberRefereeName } from "./referee-name";
 import { clearStoredResult, peekStoredResult } from "./finish-notice";
 import { clearVisitNotice, peekVisitNotice } from "./visit-notice";
+import { clearDiscardedNotice, peekDiscardedNotice } from "./sign-out-outbox";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
 import { WalkoverSheet } from "./WalkoverSheet";
 import { CorrectionSheet } from "./CorrectionSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
+import { trackRequest } from "./sign-out-outbox";
 import { useRefereeMatches } from "./use-referee-matches";
 import { PlayerName } from "@/components/PlayerName";
 
@@ -62,6 +64,7 @@ function tableLabelOf(data: RefereeMatches | undefined, id: string): string | nu
 /** SCO-002: one list grouped by table, each table's next matches first, then the rest. SCO-003: start a match. */
 export function RefereeMatchList() {
   const { t } = useTranslation("referee");
+  const { t: commonT } = useTranslation("common");
   const navigate = useNavigate();
   const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
@@ -79,9 +82,12 @@ export function RefereeMatchList() {
   const [storedResult] = useState(() => peekStoredResult());
   // The notice of the scoring screen (a retirement recorded, SCO-010 item 2): shown once, on the visit that follows.
   const [visitNotice] = useState(() => peekVisitNotice());
+  // SCO-013 item 7: a sign-in that discarded an earlier session's actions warns here, once.
+  const [discardedNotice] = useState(() => peekDiscardedNotice());
   useEffect(() => {
     clearStoredResult();
     clearVisitNotice();
+    clearDiscardedNotice();
   }, []);
   const { query, ended, offline } = useRefereeMatches();
   const model = useMemo(() => buildListModel(query.data), [query.data]);
@@ -157,10 +163,13 @@ export function RefereeMatchList() {
     setNotice("");
     rememberRefereeName(input.refereeName);
     try {
-      await startMatchCall({
-        param: { id: target.id },
-        json: { version: target.version, refereeName: input.refereeName, firstServer: input.firstServer, startLeft: input.startLeft, deviceId: getDeviceId() },
-      });
+      // SCO-013 item 5: a sign-out waits for the start while it is out
+      await trackRequest(
+        startMatchCall({
+          param: { id: target.id },
+          json: { version: target.version, refereeName: input.refereeName, firstServer: input.firstServer, startLeft: input.startLeft, deviceId: getDeviceId() },
+        }),
+      );
     } catch (err) {
       if (err instanceof RpcError && err.status === 401) {
         void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
@@ -233,6 +242,7 @@ export function RefereeMatchList() {
 
         {storedResult && <p className="ref-list-note" role="status">{t("list.finish_stored")}</p>}
         {notice && <p className="ref-form-error" role="alert">{notice}</p>}
+        {discardedNotice && <p className="ref-form-error" role="alert">{commonT("header.signOutDiscarded")}</p>}
         {statusNotice && <p className="ref-list-note" role="status">{statusNotice}</p>}
         {visitNotice && (visitNotice.tone === "status"
           ? <p className="ref-list-note" role="status">{visitNotice.text}</p>

@@ -443,7 +443,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-015 Each signed-in role can log out from the header
 - **Status:** implemented
-- **Delivered by:** #1399 for the platform header's organiser sign-out (items 3 to 5); #1400 for the tournament headers (all items: `apps/web/src/features/tournament-site/use-header-sign-out.ts`, `SignInLinks.tsx`, `HeaderMenu.tsx`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/tournament-site/__tests__/header-sign-out.test.tsx`, `e2e/header-sign-out.spec.ts`)
+- **Delivered by:** #1399 for the platform header's organiser sign-out (items 3 to 5); #1400 for the tournament headers (all items: `apps/web/src/features/tournament-site/use-header-sign-out.ts`, `SignInLinks.tsx`, `HeaderMenu.tsx`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/tournament-site/__tests__/header-sign-out.test.tsx`, `e2e/header-sign-out.spec.ts`); #1443 for item 5's organiser sign-out counting only the server's own success (`200` with `{ "success": true }`, `apps/web/src/features/admin/auth-api.ts` `signOut`; `header-sign-out.test.tsx`)
 - **Acceptance:**
   1. The tournament header (DSH-012) offers one sign-out entry per session this browser holds on this tournament:
      referee, buffet and organiser. Without a session it offers none. A browser holds at most one PIN session
@@ -469,3 +469,4 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   7. The buffet page's own "Odhlásiť sa" button and the console's (ADM-001) stay.
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). The Defaults of items 2 to 6 settled by
   default, 2026-12-22. 2026-12-22: implemented by #1399 and #1400.
+  2026-12-22: item 5's "an answer that is not a success" applied to the organiser sign-out by #1443 (it counted any `2xx` before).

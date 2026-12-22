@@ -24,7 +24,7 @@ export function SignInLinks(props: SignInLinksProps) {
 
 function TournamentLinks({ tournamentId, held = null, ...page }: SignInLinksProps) {
   const { t } = useTranslation('common');
-  const { roles, signOut, pending, failed, clearFailure } = useHeaderSignOut(tournamentId, held, page);
+  const { roles, signOut, pending, failed, discarded, clearFailure } = useHeaderSignOut(tournamentId, held, page);
   const signOuts = roles.map((role) => (
     <button key={role} type="button" className="sign-in-link" aria-disabled={pending} onClick={() => void signOut(role)}>
       {t(`header.signOutAs.${role}`)}
@@ -48,6 +48,7 @@ function TournamentLinks({ tournamentId, held = null, ...page }: SignInLinksProp
         ))}
       </HeaderMenu>
       {failed && <p className="sign-out-error" role="alert">{t('header.signOutFailed')}</p>}
+      {discarded && <p className="sign-out-error" role="alert">{t('header.signOutDiscarded')}</p>}
     </div>
   );
 }
