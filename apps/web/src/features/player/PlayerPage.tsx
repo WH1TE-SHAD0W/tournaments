@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Clock3, MapPin } from 'lucide-react';
@@ -27,7 +27,8 @@ import {
   type PlayerPageMatch,
   type ResultView,
 } from './player-model';
-import { PlayerQrCard } from './PlayerQrCard';
+import { PlayerBuffetCard } from './PlayerBuffetCard';
+import { usePublicSponsors } from '../sponsors/public-sponsors';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { useTournamentId } from '@/lib/tournament-path';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -38,6 +39,8 @@ export const PLAYER_POLL_MS = 30_000;
 export const PLAYER_UNPLACED_POLL_MS = 10_000;
 /** While the socket is down (and the page is watching tables) the page asks every 3 s (LIV rule 7). */
 export const PLAYER_DOWN_POLL_MS = 3_000;
+/** While the buffet card is on screen and a serving would show a thank-you, the page asks every 5 s (SPN-009 item 4). */
+export const PLAYER_BUFFET_POLL_MS = 5_000;
 /** How often the page checks whether its data has grown old (the threshold is two minutes). */
 const STALE_CHECK_MS = 15_000;
 /** A phone that comes back to the front asks again after a random 0 to 1 s: many phones do not ask in step. */
@@ -47,6 +50,19 @@ export const PLAYER_VISIBLE_JITTER_MS = 1_000;
 async function fetchPlayerPage(token: string, signal: AbortSignal): Promise<PlayerPageData> {
   const res = await api.api.player.$get({ query: { token } }, { init: { signal } });
   return (await res.json()) as PlayerPageData;
+}
+
+/** Whether any part of the element is on screen. A browser that cannot tell counts as yes: the page then only asks more often. */
+function useOnScreen(ref: RefObject<HTMLElement | null>): boolean {
+  const [onScreen, setOnScreen] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => setOnScreen(entries.at(-1)?.isIntersecting ?? false));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return onScreen;
 }
 
 function isGone(error: unknown): boolean {
@@ -65,7 +81,8 @@ function openTableIds(page: PlayerPageData): string[] {
  * The player's page (DSH-006, REG-003 item 3). The first answer comes from the placeholder, which already asked the
  * server for the token; `initialData` is that answer, so the page does not ask twice. The page follows the live feed
  * of its open matches' tables: a refresh event (a call, a start, a queue move) asks the page again, a score tap does
- * not. The timer asks every 30 s (10 s while a match has no table yet, 3 s while the socket is down). A failed refetch keeps what is shown and
+ * not. The timer asks every 30 s (10 s while a match has no table yet, 5 s while a serving would show a thank-you on screen,
+ * 3 s while the socket is down). A failed refetch keeps what is shown and
  * says it may be old, and so does data older than two minutes; a NOT_FOUND hands over to the neutral page.
  */
 export function PlayerPage({
@@ -89,13 +106,21 @@ export function PlayerPage({
   // just got its table moves the page back to 30 s (a function given to useQuery is not asked again on its own).
   const shownNow = queryClient.getQueryData<PlayerPageData>([...liveKeys.player(), instance]) ?? initialData;
   const awaiting = awaitingTable(shownNow);
+  const sponsors = usePublicSponsors(tournamentId).data;
+  const catering = useMemo(() => (sponsors ?? []).filter((sponsor) => sponsor.category === 'catering'), [sponsors]);
+  const buffetCard = useRef<HTMLDivElement>(null);
+  const atBuffet = useOnScreen(buffetCard) && catering.length > 0;
   const query = useQuery<PlayerPageData, unknown>({
     queryKey: [...liveKeys.player(), instance],
     queryFn: ({ signal }) => fetchPlayerPage(token, signal),
     initialData,
     initialDataUpdatedAt: initialUpdatedAt,
     // 3 s only while the socket is wanted (tables watched, tab visible) and down; otherwise the 30 s timer.
-    refetchInterval: connection.wanted && !connection.connected ? PLAYER_DOWN_POLL_MS : awaiting ? PLAYER_UNPLACED_POLL_MS : PLAYER_POLL_MS,
+    refetchInterval:
+      connection.wanted && !connection.connected ? PLAYER_DOWN_POLL_MS
+      : atBuffet ? PLAYER_BUFFET_POLL_MS
+      : awaiting ? PLAYER_UNPLACED_POLL_MS
+      : PLAYER_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
@@ -272,7 +297,7 @@ export function PlayerPage({
           </Panel>
         </div>
 
-        <PlayerQrCard playerId={data.player.id} />
+        <PlayerBuffetCard cardRef={buffetCard} playerId={data.player.id} latestServingAt={data.latestServingAt} catering={catering} />
       </div>
 
       <footer className="player-flow-footer">

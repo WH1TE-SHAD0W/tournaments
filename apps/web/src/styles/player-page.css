@@ -80,6 +80,15 @@
 .fixture-status-called { border-color: #ff6a1366; color: var(--accent-text); background: #ff6a1314; }
 .fixture-footer { display: flex; align-items: center; gap: 7px; margin-top: 4px; color: var(--muted-foreground); font-size: 8px; }
 .fixture-footer svg { width: 12px; height: 12px; }
+/* SPN-010: the thank-you in the QR card's place; the rows follow .fixture-item at a size to read at the buffet. */
+.player-thanks-card .profile-panel-head h2 { font-size: 20px; }
+.player-thanks-card ul { margin-top: 11px; }
+.player-thanks-card li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding: 11px 0; }
+/* White in both themes: most logos are drawn for white paper. */
+.player-thanks-card img { flex: none; width: 84px; height: 56px; object-fit: contain; border: 1px solid var(--border); border-radius: 4px; padding: 4px; background: #fff; }
+.player-thanks-card li > div { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.player-thanks-card strong { font-size: 15px; font-weight: 700; }
+.player-thanks-card li span { color: var(--muted-foreground); font-size: 13px; }
 .player-next-step { min-height: 65px; display: flex; align-items: center; gap: 11px; margin-top: 13px; border: 1px solid var(--border); border-radius: 7px; padding: 10px 14px; background: var(--surface); }
 .next-step-icon { width: 34px; height: 34px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 5px; color: var(--primary); background: #ff6a1314; }
 .next-step-icon svg { width: 16px; height: 16px; }

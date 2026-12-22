@@ -101,5 +101,10 @@
     "brightness": "Pri skenovaní zvýš jas obrazovky.",
     "note": "Ukáž tento kód pri bufete.",
     "unavailable": "QR kód sa teraz nedá zobraziť. Skús obnoviť stránku."
+  },
+  "thanks": {
+    "heading": "Ďakujeme, že si prišiel!",
+    "sentence": "{{item}} dodal {{name}}",
+    "showQr": "Zobraziť QR"
   }
 }
