@@ -31,11 +31,11 @@ active tournament (a personal link's `?token=` comes along); with several tourna
 tournament list (PLT-014).
 
 **Header links (Turnaje, Návod, Bufet, Rozhodca, Admin).** The header of every tournament page has five small links
-on the right: **Turnaje** (the tournament list, `/turnaje`), **Návod** (the manual, `/navod`), **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
-sign-in with this tournament already chosen). On a phone or a tablet they are in one **Menu**. They are for
-everyone and stay after you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo
-opens the start page `/`. The buffet page
-is described in `buffet.md`.
+on the right: **Turnaje** (the tournament list, `/turnaje`), **Návod** (the manual, `/navod`), **Bufet**
+(`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin sign-in with
+this tournament already chosen). On a phone or a tablet they are in one **Menu**. They are for everyone and stay after
+you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo opens the start page `/`. The
+buffet page is described in `buffet.md`.
 
 **Signing out from the header.** While this browser holds a referee, buffet or admin session of the tournament, the
 header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
@@ -50,8 +50,8 @@ orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the r
 tournament's personal link, a referee or buffet PIN session of this tournament, or an admin session (DSH-012
 items 6 to 9). The other pages (registration, player page, referee, buffet) do not show it.
 
-**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): three numbered
-walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
+**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): four numbered
+walkthroughs in Slovak, for the organiser, the player, the referee and the buffet server, with a link at the top to each. The page
 is the same for every tournament, needs no login and loads no data.
 
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),

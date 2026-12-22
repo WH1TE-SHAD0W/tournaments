@@ -38,5 +38,5 @@ earlier ones stay. When it was the only one, the player shows **Nedostal** again
 in the audit log with your name.
 
 ## Sign out
-**Odhlásiť sa** at the top of the table, or **Odhlásiť sa (bufet)** in the header's **Menu**, ends the buffet sign-in on this phone. Any buffet volunteer can confirm any
-player of the tournament (BUF-010); the name in the audit log says who did it.
+**Odhlásiť sa** at the top of the table, or **Odhlásiť sa (bufet)** in the header's **Menu** (on a wide screen, in its
+**Odhlásiť sa** menu), ends the buffet sign-in on this device. Any buffet volunteer can confirm any player of the tournament (BUF-010); the name in the audit log says who did it.

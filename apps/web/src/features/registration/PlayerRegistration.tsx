@@ -6,10 +6,11 @@ import { useState, useEffect, useRef, useCallback, type FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
+import { nicknameProblem } from "@tournaments/rules";
 import { api } from "@/lib/api";
 import { RpcError } from "@/lib/rpc";
 import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
-import { handOverRegistrationStatus } from "@/lib/registration-handover";
+import { handOverPublicName, handOverRegistrationStatus } from "@/lib/registration-handover";
 import { loadPublicConfig, reloadPublicConfig, TURNSTILE_TEST_SITE_KEY, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 import { BrandLogo } from "@/components/BrandLogo";
 
@@ -63,6 +64,9 @@ export function PlayerRegistration({
   const { t } = useTranslation("registration");
   const { t: tc } = useTranslation("common");
   const [name, setName] = useState("");
+  // REG-008 item 1: the public name is the real one unless the player unticks the box and gives a nickname.
+  const [showName, setShowName] = useState(true);
+  const [nickname, setNickname] = useState("");
   const [age, setAge] = useState("");
   const [sex, setSex] = useState("");
   const [phone, setPhone] = useState("");
@@ -74,7 +78,7 @@ export function PlayerRegistration({
   const [full, setFull] = useState(false);
   const [parentConsent, setParentConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; phone?: string; email?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; nickname?: string; age?: string; sex?: string; phone?: string; email?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -193,6 +197,11 @@ export function PlayerRegistration({
     if (!cleanName || cleanName.length > 80) {
       nextErrors.name = t("errors.nameRequired");
     }
+    if (!showName) {
+      // REG-008 items 2 and 12: the server's own checks; only whether the nickname is free is left to it.
+      const problem = nicknameProblem(nickname);
+      if (problem) nextErrors.nickname = t(problem === "offensive" ? "errors.nicknameNotAllowed" : "errors.nicknameLength");
+    }
     if (!age || isNaN(numericAge) || !Number.isInteger(numericAge) || numericAge < 4 || numericAge > 100) {
       nextErrors.age = t("errors.ageRequired");
     }
@@ -235,6 +244,8 @@ export function PlayerRegistration({
       const res = await api.api.register.$post({
         json: {
           name: cleanName,
+          showName,
+          nickname: showName ? undefined : nickname,
           age: numericAge,
           sex: serverSex,
           // Blank means absent; a field that is off is never sent. Held in memory only, never stored in the browser.
@@ -245,8 +256,9 @@ export function PlayerRegistration({
         },
       });
 
-      const data = (await res.json()) as { personalToken?: string; player?: { status?: unknown } };
+      const data = (await res.json()) as { personalToken?: string; player?: { name?: unknown; status?: unknown } };
       handOverRegistrationStatus(data.player?.status);
+      handOverPublicName(data.player?.name, !showName);
       const token = data.personalToken || "";
       if (token) {
         // The token goes to local storage only; it never enters the address (REG-003, web rules item 8).
@@ -290,10 +302,13 @@ export function PlayerRegistration({
         // Full in between (REG-005 AC1): the full page, with a way back to the form and its input.
         setFull(true);
         return {};
+      case "NICKNAME_TAKEN":
+        return { nickname: t("errors.nicknameTaken") };
       case "TURNSTILE_FAILED":
         return { turnstile: t("errors.turnstileFailed") };
       case "VALIDATION_ERROR":
         if (err.field === "name") return { name: t("errors.invalidName") };
+        if (err.field === "nickname") return { nickname: t("errors.nicknameNotAllowed") };
         if (err.field === "age") return { age: t("errors.invalidAge") };
         if (err.field === "sex") return { sex: t("errors.invalidSex") };
         if (err.field === "phone" || err.field === "email") {
@@ -397,6 +412,40 @@ export function PlayerRegistration({
               />
               {errors.name ? <span className="field-error text-xs text-destructive" id="player-name-error">{errors.name}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-name-hint">{t("nameHint")}</span>}
             </div>
+
+            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer min-h-11 -my-3 self-start">
+              <input
+                id="player-show-name"
+                name="showName"
+                type="checkbox"
+                checked={showName}
+                onChange={(event) => { setShowName(event.target.checked); setErrors((current) => ({ ...current, nickname: undefined })) }}
+                className="w-4 h-4 rounded border-primary text-primary focus:ring-primary"
+              />
+              <span>{t("showNameLabel")}</span>
+            </label>
+
+            {!showName && (
+              <div className="player-form-field flex flex-col gap-1.5">
+                <label htmlFor="player-nickname" className="text-sm font-semibold flex justify-between">
+                  <span>{t("nickname.label")}</span>
+                  <span className="text-xs text-muted-foreground uppercase">{t("nickname.requiredBadge")}</span>
+                </label>
+                <input
+                  id="player-nickname"
+                  name="nickname"
+                  autoComplete="nickname"
+                  placeholder={t("nickname.placeholder")}
+                  value={nickname}
+                  onChange={(event) => { setNickname(event.target.value); setErrors((current) => ({ ...current, nickname: undefined })) }}
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.nickname)}
+                  aria-describedby={errors.nickname ? "player-nickname-error" : "player-nickname-hint"}
+                  className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                {errors.nickname ? <span className="field-error text-xs text-destructive" id="player-nickname-error" role="alert">{errors.nickname}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-nickname-hint">{t("nickname.hint")}</span>}
+              </div>
+            )}
 
             <div className="registration-form-row grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="player-form-field flex flex-col gap-1.5">
@@ -534,7 +583,8 @@ export function PlayerRegistration({
             <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-500" aria-hidden="true" />
             <div className="flex flex-col gap-1.5">
               <p className="font-semibold text-foreground">{t("dataUseTitle")}</p>
-              <p>{t("purposeName")}</p>
+              <p>{t(showName ? "purposeName" : "purposeNameHidden")}</p>
+              {!showName && <p className="registration-purpose-nickname">{t("purposeNickname")}</p>}
               <p>{t("purposeAge")}</p>
               <p>{t("purposeSex")}</p>
               {contactFields.phone && <p className="registration-purpose-phone">{t("purposePhone")}</p>}
