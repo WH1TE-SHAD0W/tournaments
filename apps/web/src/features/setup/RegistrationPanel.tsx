@@ -1,6 +1,6 @@
 import './registration.css';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Copy, Maximize2, Printer, QrCode as QrIcon, RefreshCw } from 'lucide-react';
@@ -14,9 +14,10 @@ import { sendRegistrationAction } from './registration-api';
 import { registrationAddress } from './registration-model';
 import { QrCode, RegistrationLargeView } from './RegistrationDialogs';
 import { SetupConfirmDialog } from './SetupConfirmDialog';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 
 type Kind = 'open' | 'close';
-type Notice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
 
 /**
  * One request the screen has sent. Until its answer is read it is the attempt; a lost answer keeps it, and the only action left
@@ -57,17 +58,14 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
   const [sending, setSending] = useState<Kind | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [large, setLarge] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = usePanelNotice();
   const [lost, setLost] = useState<Attempt | null>(null);
   // The button that opened a dialog: the dialog gives the focus back to it when it closes.
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const openBy = (event: { currentTarget: HTMLElement }) => setOpener(event.currentTarget);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
 
-  // A result takes the focus, so a keyboard or screen-reader user hears it.
-  useEffect(() => {
-    if (notice) noticeRef.current?.focus();
-  }, [notice]);
+  useKeepFocus(sending !== null, actionRef);
 
   const address = registrationAddress(window.location.origin, record.id);
   const busyAll = busy || sending !== null;
@@ -168,7 +166,7 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
 
       {lost !== null ? (
         <div className="registration-state">
-          <button className="admin-primary-button" type="button" disabled={buttonsOff} onClick={retry}>
+          <button ref={actionRef} className="admin-primary-button" type="button" disabled={buttonsOff} onClick={retry}>
             <RefreshCw aria-hidden="true" />
             {sending !== null ? t('setup.registration.sending') : t('setup.registration.retry')}
           </button>
@@ -176,6 +174,7 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
       ) : open ? (
         <div className="registration-tools">
           <button
+            ref={actionRef}
             className="admin-secondary-button"
             type="button"
             disabled={buttonsOff}
@@ -189,23 +188,14 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
         </div>
       ) : (
         <div className="registration-state">
-          <button className="admin-primary-button" type="button" disabled={buttonsOff} onClick={() => send('open')}>
+          <button ref={actionRef} className="admin-primary-button" type="button" disabled={buttonsOff} onClick={() => send('open')}>
             <QrIcon aria-hidden="true" />
             {sending === 'open' ? t('setup.registration.sending') : t('setup.registration.openButton')}
           </button>
         </div>
       )}
 
-      {notice && (
-        <p
-          ref={noticeRef}
-          tabIndex={-1}
-          className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
-          role={notice.tone === 'status' ? 'status' : 'alert'}
-        >
-          {notice.text}
-        </p>
-      )}
+      <PanelNotice notice={notice} onDone={() => setNotice(null)} />
 
       {confirming && (
         <SetupConfirmDialog

@@ -1,0 +1,11 @@
+/* A panel's own result notice (ADM-002 item 1 Default, #1407), in the console's `admin-notice` box (setup.css). The empty status
+   region stays in the document for screen readers but takes no space, not even a flex gap. */
+.admin-setup .setup-panel-status { align-self: stretch; }
+.admin-setup .setup-panel-status:empty { position: absolute; }
+/* The panels that have no form gap around the notice. */
+.admin-setup .admin-panel > .setup-panel-status:not(:empty),
+.admin-setup .admin-panel > .admin-notice-error { margin-top: 12px; }
+/* Stays 6 s (STATUS_MS in PanelNotice.tsx): the fade is the last 300 ms. */
+.admin-setup .setup-panel-confirmation { animation: setup-panel-confirmation-out 300ms ease 5700ms forwards; }
+@keyframes setup-panel-confirmation-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .admin-setup .setup-panel-confirmation { animation: none; } }
