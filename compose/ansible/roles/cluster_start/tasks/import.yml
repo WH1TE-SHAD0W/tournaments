@@ -81,18 +81,22 @@
   delegate_to: "{{ cluster_start_import_leader }}"
   run_once: true
 
+# The dump is given to the container on stdin, never copied into it: `docker cp` keeps the owner of the VM's
+# file, which the container's postgres user can then neither read nor remove (#1376). The restore list leaves
+# out COMMENT ON EXTENSION: only the extension's owner (postgres) may run it, not --role=tournaments.
 - name: Restore the dump in one transaction, stopping at the first error
   ansible.builtin.shell:
     cmd: >-
       set -e;
-      docker cp {{ app_root }}/import.dump tournaments_cluster_patroni:/tmp/import.dump;
       rc=0;
-      docker exec -u postgres tournaments_cluster_patroni pg_restore --list /tmp/import.dump >/dev/null 2>&1 || rc=10;
+      docker exec -i -u postgres tournaments_cluster_patroni sh -c
+      'pg_restore --list >/tmp/import.all 2>/dev/null && grep -v " COMMENT - EXTENSION " /tmp/import.all >/tmp/import.list'
+      < {{ app_root }}/import.dump || rc=10;
       if [ "$rc" = 0 ]; then
-      docker exec -u postgres tournaments_cluster_patroni pg_restore --exit-on-error --single-transaction
-      --no-owner --role=tournaments -d tournaments /tmp/import.dump >/dev/null 2>&1 || rc=$?;
+      docker exec -i -u postgres tournaments_cluster_patroni pg_restore --exit-on-error --single-transaction
+      --no-owner --role=tournaments -L /tmp/import.list -d tournaments < {{ app_root }}/import.dump >/dev/null 2>&1 || rc=$?;
       fi;
-      docker exec tournaments_cluster_patroni rm -f /tmp/import.dump;
+      docker exec -u postgres tournaments_cluster_patroni rm -f /tmp/import.all /tmp/import.list;
       exit "$rc"
   delegate_to: "{{ cluster_start_import_leader }}"
   register: cluster_start_import_restore
