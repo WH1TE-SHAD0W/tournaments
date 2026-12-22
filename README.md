@@ -173,6 +173,10 @@ full acceptance criteria.
   - `BUF-009`: **Skenovať QR** on the buffet page opens the back camera; a decoded player id opens that player's popup through the same lookup, any other code says "Neznámy kód", and a refused or missing camera shows the search instead. The decoder is the browser's `BarcodeDetector` where it reads QR codes, otherwise `jsqr`, loaded only then; the camera stops when the scanner closes (`apps/web/src/features/buffet/BuffetScanner.tsx`, #1091).
   - `BUF-010`: Any buffet session of the tournament may confirm or undo any of its players; the audit names who (#1090).
 
+#### Sponsors ([`docs/specs/sponsors.md`](docs/specs/sponsors.md))
+- **Implemented:**
+  - `SPN-001`: The `sponsors` table and the `sponsor_category` enum (migration 0029, `apps/server/src/modules/sponsors/schema.ts`); nothing reads or shows them yet (#1389 to #1395).
+
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Implemented:**
   - `PLT-011`: Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`, item 1); the rehearsal auto-player `pnpm auto-play`, which signs in with the referee PIN and starts, taps, confirms sets and finishes the called matches through the real referee endpoints with a seeded RNG and a configurable pace (`apps/server/src/scripts/auto-play.ts`, item 2, guide: `docs/guide/rehearsal-auto-play.md`); both run only against `localhost` or with `ALLOW_SEED=1` (never with `NODE_ENV=production`) unless `--allow-prod` is given, and `pnpm seed` refuses a database that holds a tournament unless `--replace` is given (`apps/server/src/lib/prod-guard.ts`, item 3, #1007).

@@ -24,7 +24,7 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
   migration `0017` (#1024) was moved from `current` to such an id, and the ids made from `current` (its
   divisions, `current-kids` and so on) were kept (ADM-013). Times are `timestamptz`.
 - Several stored values are `text` columns with a Drizzle enum (checked by the app, not by Postgres);
-  only `player_status` and `player_source` are Postgres enum types (see *Stored values*).
+  only `player_status`, `player_source` and `sponsor_category` are Postgres enum types (see *Stored values*).
 
 **PD** in the tables below marks a column that holds personal data. When it is removed is said in
 *Personal data and when it is removed*.
@@ -230,6 +230,27 @@ One row per tournament: its diploma template (ADM-017 items 1 and 5; owner's ans
 
 No personal data: artwork only, never a player's name.
 
+### `sponsors` (module `sponsors`)
+The tournament's sponsors (SPN-001), public by design. **No code reads or writes it yet**: managing them comes with
+#1389, the public list with #1390. The limits on the texts (SPN-002) are the server's, not database constraints.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | uuid, PK | no | random | |
+| `tournament_id` | text | no | | → `tournaments.id` (cascade) |
+| `name` | text | no | | the sponsor's name |
+| `category` | `sponsor_category` | no | `other` | `main`, `catering`, `media` or `other` |
+| `public_text` | text | yes | | a short text on the public card |
+| `website_url` | text | yes | | an `https://` link |
+| `logo_key` | text | yes | | the logo's key in the file store, `tournaments/<tournamentId>/sponsors/…` (SPN-003); never returned |
+| `logo_content_type` | text | yes | | the logo's content type |
+| `catering_item` | text | yes | | what a catering sponsor supplies, e.g. "Hot dog" |
+| `thank_you_text` | text | yes | | a catering sponsor's text on the thank-you (SPN-010) |
+| `sort_order` | integer | no | | the organiser's order |
+| `created_at` | timestamptz | no | | when it was added, set by the server |
+
+No player data: company names, texts and logos only (SPN-002 item 10).
+
 ### `audit_entries` (module `audit`)
 Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, so an entry outlives what it names.
 
@@ -289,6 +310,7 @@ Changing one is a schema change.
 | `players.sex` | `M`, `F`, `other` | text, checked by zod |
 | `players.final_placing` | 1 to 4 | integer, check constraint |
 | `players.personal_token_hash` | a SHA-256 hex, or `deleted` | text |
+| `sponsors.category` | `main`, `catering`, `media`, `other` | Postgres enum `sponsor_category` |
 | `tournaments.status` | `Draft`, `Running`, `Completed`, `Archived` | text enum (app) |
 | `divisions.sex_rule` | `any`, `male`, `female` | text enum (app) |
 | `divisions.stage` | `pool`, `started`, `group_stage`, `playoffs`, `completed` | text enum (app) |
@@ -342,6 +364,10 @@ Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 
 after a deletion do not hold the data.
 
 ## Notes per migration
+
+### Sponsors (migration 0029, #1388)
+The enum `sponsor_category` and the table `sponsors` (SPN-001), with no index and no check constraint; nothing else
+changes.
 
 ### Public name or nickname (migration 0028, #1408)
 `players.show_name` (boolean, not null, default `true`) and `players.nickname` (text, nullable), with the two check
