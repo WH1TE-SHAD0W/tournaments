@@ -9,9 +9,8 @@ import { PanelHeading } from '../admin/shared';
 import { fetchSharedPin, saveSharedPin, setupKey, type SetupRecord, type SharedPinKind } from './setup-api';
 import { checkRefereePin, generateRefereePin, sanitizeRefereePin, type PinProblem } from './setup-model';
 import { PinChangeWarning } from './PinChangeWarning';
-
-/** What the page shows after a result: the same shape as the details form's notice. */
-export type PinNotice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
+import { PanelNotice } from './PanelNotice';
+import { usePanelNotice } from './panel-notice';
 
 interface RefereePinPanelProps {
   /** The live record from the query cache (not the details form's base): its version and PIN status are the current ones. */
@@ -23,12 +22,11 @@ interface RefereePinPanelProps {
   onPendingChange: (pending: boolean) => void;
   /** A saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
-  onNotice: (notice: PinNotice) => void;
   /** Which shared PIN this panel sets: the referees' (ADM-004, the default) or the buffet's (BUF-001 item 1). */
   kind?: SharedPinKind;
 }
 
-/** Where the focus goes after a cancel or a refused or lost save: the save button, or nowhere (a result notice takes it). */
+/** Where the focus goes after a cancel or a save, whatever its result: the save button. `null` when no step has ended. */
 type Restore = 'save' | null;
 
 /**
@@ -47,9 +45,10 @@ type Restore = 'save' | null;
  * the save button reads "Zmeniť PIN", carries the warning as a popup (ADM-004 item 11, BUF-001 item 7, #1264) and asks for
  * a confirmation. The focus moves to the question when it opens and comes back to the form when it closes or a save ends.
  */
-export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange, onSaved, onNotice, kind = 'referee' }: RefereePinPanelProps) {
+export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange, onSaved, kind = 'referee' }: RefereePinPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const [notice, setNotice] = usePanelNotice();
   const [pin, setPin] = useState('');
   const [pinnedVersion, setPinnedVersion] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -97,7 +96,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     const element = saveRef.current;
     if (element && !element.disabled) {
       restoreFocus.current = null;
-      element.focus();
+      element.focus({ preventScroll: true });
     }
   }, [confirming, busy]);
 
@@ -117,28 +116,26 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     setConfirming(false);
     restoreFocus.current = 'save';
     onPendingChange(true);
-    onNotice(null);
+    setNotice(null);
     try {
       const saved = await adminRequest(queryClient, () => saveSharedPin(kind, sentPin, version));
       queryClient.setQueryData(setupKey, saved);
       setPin('');
       setPinnedVersion(null);
-      // The result notice takes the focus (the screen's rule for every result), so the focus never falls to the body.
-      restoreFocus.current = null;
       onSaved(saved);
-      onNotice({ tone: 'status', text: t(wasSet ? `${copy}.savedChanged` : `${copy}.savedFirst`) });
+      setNotice({ tone: 'status', text: t(wasSet ? `${copy}.savedChanged` : `${copy}.savedFirst`) });
     } catch (error) {
       if (error instanceof RpcError && error.code === 'STALE_VERSION') {
         // Another change came first: take the fresh record, then let the next try use its version.
         await queryClient.invalidateQueries({ queryKey: setupKey });
         setPinnedVersion(null);
-        onNotice({ tone: 'stale', text: t(`${copy}.stale`) });
+        setNotice({ tone: 'stale', text: t(`${copy}.stale`) });
       } else if (error instanceof RpcNetworkError) {
         // The answer may be lost after a save: the pin stays, so the retry is the same request.
         void queryClient.invalidateQueries({ queryKey: setupKey });
-        onNotice({ tone: 'error', text: t(`${copy}.unknown`) });
+        setNotice({ tone: 'error', text: t(`${copy}.unknown`) });
       } else {
-        onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+        setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
       }
     } finally {
       onPendingChange(false);
@@ -254,6 +251,8 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
           </button>
           {/* ADM-004 item 11 d and e: with a PIN set the button reads "Zmeniť PIN" and the warning is its popup. Item 11 f:
               it is the last line of the centred column, under the two buttons above. */}
+          {/* Above the button, not under it: the warning popup opens under it when the focus comes back (ADM-002 item 1 Default). */}
+          <PanelNotice notice={notice} onDone={() => setNotice(null)} />
           {!confirming && (
             pinSet ? (
               <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>

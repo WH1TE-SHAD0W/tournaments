@@ -9,7 +9,8 @@ import { PanelHeading } from '../admin/shared';
 import { divisionFormatsKey, fetchDivisionFormats, saveDivisionFormat, type DivisionFormatRecord } from './setup-api';
 import { BestOfTable } from './BestOfTable';
 import { useChoiceText, useFormatKeyLabel } from './format-labels';
-import type { PinNotice } from './RefereePinPanel';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 import {
   FORMAT_KEYS,
   applyDivisionFormat,
@@ -24,7 +25,6 @@ import {
 interface DivisionFormatPanelProps {
   /** The tournament's stored settings: the values a division without an override follows. */
   settings: Record<string, unknown>;
-  onNotice: (notice: PinNotice) => void;
 }
 
 /**
@@ -36,7 +36,7 @@ interface DivisionFormatPanelProps {
  * another admin changed since the editor opened is not overwritten: the new value is shown and the admin's choice is kept.
  * The whole overrides value is sent as one, built from the list just read, so keys this screen does not show are kept.
  */
-export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelProps) {
+export function DivisionFormatPanel({ settings }: DivisionFormatPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
   const labelOf = useFormatKeyLabel();
@@ -53,13 +53,18 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
   const [initial, setInitial] = useState<Record<FormatKey, FormatChoice> | null>(null);
   const [typed, setTyped] = useState<Partial<Record<FormatKey, FormatChoice>>>({});
   const [saving, setSaving] = useState(false);
+  // The result belongs to one division: it shows in that division's row, or under the list when the division is gone.
+  const [notice, setNotice] = usePanelNotice();
+  const [noticeRow, setNoticeRow] = useState<string | null>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const returnFocus = useRef<string | null>(null);
   // The editor is open only while its division is listed and still in the pool stage; otherwise it is gone (and so is its state).
   const openDivision = divisions.find((division) => division.id === openId && division.stage === 'pool') ?? null;
   const editingId = openDivision !== null && initial !== null ? openDivision.id : null;
   const tournament = tournamentFormat(settings);
 
-  // Focus: the first select when the editor opens; the edit button of the division when it closes (a notice takes it when a result says so).
+  // Focus: the first select when the editor opens; the edit button of the division when it closes.
   useEffect(() => {
     if (editingId !== null) {
       document.querySelector<HTMLButtonElement>(`#setup-division-${CSS.escape(editingId)} [aria-pressed="true"]`)?.focus();
@@ -70,12 +75,15 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
       returnFocus.current = null;
     }
   }, [editingId]);
+  // After a refused save: the save button while the editor is still open, else the panel (a started division has no button).
+  useKeepFocus(saving, saveRef, panelRef);
 
   function openEditor(division: DivisionFormatRecord) {
     setOpenId(division.id);
+    setNoticeRow(division.id);
     setInitial(divisionOwnFormat(division.bestOfOverrides));
     setTyped({});
-    onNotice(null);
+    setNotice(null);
   }
 
   function closeEditor(restoreTo: string | null) {
@@ -99,30 +107,30 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
     const keys = changedFormatKeys(initial, typed);
     if (keys.length === 0) {
       closeEditor(division.id);
-      onNotice({ tone: 'status', text: t('setup.division.unchanged') });
+      setNotice({ tone: 'status', text: t('setup.division.unchanged') });
       return;
     }
     const changes = Object.fromEntries(keys.map((key) => [key, typed[key]])) as Partial<Record<FormatKey, FormatChoice>>;
     setSaving(true);
-    onNotice(null);
+    setNotice(null);
     try {
       let fresh: DivisionFormatRecord[];
       try {
         fresh = await readDivisions();
       } catch {
-        onNotice({ tone: 'error', text: t('setup.division.notSavedRead') });
+        setNotice({ tone: 'error', text: t('setup.division.notSavedRead') });
         return;
       }
       const current = fresh.find((row) => row.id === division.id);
       if (!current) {
         closeEditor(null);
-        onNotice({ tone: 'error', text: t('setup.division.gone') });
+        setNotice({ tone: 'error', text: t('setup.division.gone') });
         void queryClient.invalidateQueries({ queryKey: divisionFormatsKey });
         return;
       }
       if (current.stage !== 'pool') {
         closeEditor(null);
-        onNotice({ tone: 'error', text: t('setup.division.locked') });
+        setNotice({ tone: 'error', text: t('setup.division.locked') });
         void queryClient.invalidateQueries({ queryKey: divisionFormatsKey });
         return;
       }
@@ -132,7 +140,7 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
         // Another admin changed a value this admin is changing: nothing is sent; the new values are shown, the typed one stays.
         setInitial(freshOwn);
         const items = moved.map((key) => `${labelOf(key)}: ${choiceText(freshOwn[key])}`).join(', ');
-        onNotice({ tone: 'stale', text: t('setup.division.changedByOther', { items }) });
+        setNotice({ tone: 'stale', text: t('setup.division.changedByOther', { items }) });
         return;
       }
       try {
@@ -140,12 +148,12 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
       } catch (error) {
         if (error instanceof RpcError && error.code === 'MATCH_LOCKED') {
           closeEditor(null);
-          onNotice({ tone: 'error', text: t('setup.division.locked') });
+          setNotice({ tone: 'error', text: t('setup.division.locked') });
           void queryClient.invalidateQueries({ queryKey: divisionFormatsKey });
           return;
         }
         if (!(error instanceof RpcNetworkError)) {
-          onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+          setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
           return;
         }
         // The answer may be lost after a save: read the list again and compare with what was sent.
@@ -159,22 +167,22 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
         if (now && keys.every((key) => divisionOwnFormat(now.bestOfOverrides)[key] === changes[key])) {
           closeEditor(division.id);
           void queryClient.invalidateQueries({ queryKey: divisionFormatsKey });
-          onNotice({ tone: 'status', text: t('setup.division.saved', { name: division.name }) });
+          setNotice({ tone: 'status', text: t('setup.division.saved', { name: division.name }) });
         } else {
-          onNotice({ tone: 'error', text: t('setup.division.unknown') });
+          setNotice({ tone: 'error', text: t('setup.division.unknown') });
         }
         return;
       }
       void queryClient.invalidateQueries({ queryKey: divisionFormatsKey });
       closeEditor(division.id);
-      onNotice({ tone: 'status', text: t('setup.division.saved', { name: division.name }) });
+      setNotice({ tone: 'status', text: t('setup.division.saved', { name: division.name }) });
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <section className="admin-panel admin-setup-divisions" aria-label={t('setup.division.title')}>
+    <section ref={panelRef} tabIndex={-1} className="admin-panel admin-setup-divisions" aria-label={t('setup.division.title')}>
       <PanelHeading eyebrow={t('setup.division.eyebrow')} title={t('setup.division.title')} />
       <p className="admin-field-hint">{t('setup.division.hint')}</p>
       {query.isPending && (
@@ -241,7 +249,7 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
                   />
                   <p className="admin-field-hint">{t('setup.division.lockNote')}</p>
                   <div className="admin-pin-tools">
-                    <button className="admin-primary-button" type="submit" disabled={saving}>
+                    <button ref={saveRef} className="admin-primary-button" type="submit" disabled={saving}>
                       {saving ? t('setup.division.saving') : t('setup.division.save')}
                     </button>
                     <button className="admin-secondary-button" type="button" disabled={saving} onClick={() => closeEditor(division.id)}>
@@ -261,10 +269,15 @@ export function DivisionFormatPanel({ settings, onNotice }: DivisionFormatPanelP
                   {t('setup.division.edit')}
                 </button>
               ) : null}
+              <PanelNotice notice={noticeRow === division.id ? notice : null} onDone={() => setNotice(null)} />
             </li>
           );
         })}
       </ul>
+      <PanelNotice
+        notice={divisions.some((division) => division.id === noticeRow) ? null : notice}
+        onDone={() => setNotice(null)}
+      />
     </section>
   );
 }

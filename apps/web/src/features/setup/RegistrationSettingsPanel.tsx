@@ -7,7 +7,8 @@ import { translateErrorCode } from '@/lib/i18n';
 import { PanelHeading } from '../admin/shared';
 import { setupKey, type SetupRecord } from './setup-api';
 import { sendSettingsAttempt, type SettingsAttempt } from './settings-attempt';
-import type { PinNotice } from './RefereePinPanel';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 import {
   checkRegistrationForm,
   registrationSettingsOf,
@@ -26,7 +27,6 @@ interface RegistrationSettingsPanelProps {
   onPendingChange: (pending: boolean) => void;
   /** The saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
-  onNotice: (notice: PinNotice) => void;
 }
 
 /**
@@ -38,9 +38,12 @@ interface RegistrationSettingsPanelProps {
  * Layout (#1329): the cap input is narrow with its hint beside it; every checkbox is a 44 px box on the left with its label
  * on the same line, the explanation under the label; the labels use the match format table's row-label font.
  */
-export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved, onNotice }: RegistrationSettingsPanelProps) {
+export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved }: RegistrationSettingsPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const [notice, setNotice] = usePanelNotice();
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useKeepFocus(pending, saveRef);
   const saved = registrationSettingsOf(record.settings);
   const [typed, setTyped] = useState<Partial<RegistrationSettingsForm>>({});
   const [problem, setProblem] = useState<boolean>(false);
@@ -57,25 +60,25 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
 
   async function run(attempt: SettingsAttempt) {
     onPendingChange(true);
-    onNotice(null);
+    setNotice(null);
     try {
       const next = await sendSettingsAttempt(queryClient, attempt);
       setLost(null);
       setTyped({});
       onSaved(next);
-      onNotice({ tone: 'status', text: t('setup.regSettings.saved') });
+      setNotice({ tone: 'status', text: t('setup.regSettings.saved') });
     } catch (error) {
       if (isUnanswered(error)) {
         // The answer may be lost after the server saved: the attempt stays, and only its own retry is offered.
         setLost(attempt);
-        onNotice({ tone: 'error', text: t('setup.regSettings.unknown') });
+        setNotice({ tone: 'error', text: t('setup.regSettings.unknown') });
       } else {
         setLost(null);
         if (error instanceof RpcError && error.code === 'STALE_VERSION') {
           await queryClient.invalidateQueries({ queryKey: setupKey });
-          onNotice({ tone: 'stale', text: t('setup.regSettings.stale') });
+          setNotice({ tone: 'stale', text: t('setup.regSettings.stale') });
         } else {
-          onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+          setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
         }
       }
     } finally {
@@ -98,7 +101,7 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
     const settings = registrationSettingsPatch(saved, form);
     if (settings === null) {
       setTyped({});
-      onNotice({ tone: 'status', text: t('setup.regSettings.unchanged') });
+      setNotice({ tone: 'status', text: t('setup.regSettings.unchanged') });
       return;
     }
     void run({ requestId: randomRequestId(), version: record.version, settings });
@@ -189,7 +192,7 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
             {t('setup.regSettings.validation.capInvalid')}
           </p>
         )}
-        <button className="admin-primary-button" type="submit" disabled={busy}>
+        <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
           {lost !== null ? (
             <>
               <RefreshCw aria-hidden="true" />
@@ -202,6 +205,7 @@ export function RegistrationSettingsPanel({ record, busy: otherBusy, pending, on
             </>
           )}
         </button>
+        <PanelNotice notice={notice} onDone={() => setNotice(null)} />
       </form>
     </section>
   );

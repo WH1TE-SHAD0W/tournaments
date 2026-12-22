@@ -1,6 +1,6 @@
 import './lifecycle.css';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Play, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,8 @@ import {
 import { MIN_TABLES } from './tables-model';
 import { formatSlovakDate } from './setup-model';
 import { SetupConfirmDialog } from './SetupConfirmDialog';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 
 /**
  * One change the screen has sent. Until its answer is read it is the attempt; a lost answer keeps it, and the only action left is to
@@ -35,7 +37,6 @@ interface Attempt {
   requestId: string;
 }
 
-type Notice = { tone: 'status' | 'error'; text: string } | null;
 
 interface LifecyclePanelProps {
   /** The live record from the query cache: the status and the version are the current ones. */
@@ -71,17 +72,15 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
   const [sending, setSending] = useState<LifecycleKind | null>(null);
   const [asking, setAsking] = useState<LifecycleKind | null>(null);
   const [lost, setLost] = useState<Attempt | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = usePanelNotice();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   // The button that opened the dialog: the dialog gives the focus back to it when it closes.
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
   const stateRef = useRef<HTMLDivElement>(null);
 
-  // A result takes the focus, so a keyboard or screen-reader user hears it.
-  useEffect(() => {
-    if (notice) noticeRef.current?.focus();
-  }, [notice]);
+  // After the last step there is no button left: the state line takes the focus.
+  useKeepFocus(asking !== null || sending !== null, actionRef, stateRef);
 
   function refusalText(kind: LifecycleKind, status: LifecycleStatus): string {
     return refusedOutcome(kind, status) === 'alreadyDone'
@@ -246,7 +245,7 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
 
       <div className="lifecycle-state" ref={stateRef} tabIndex={-1}>
         {lost !== null ? (
-          <button className="admin-primary-button" type="button" disabled={busyAll} onClick={() => void run(lost, true)}>
+          <button ref={actionRef} className="admin-primary-button" type="button" disabled={busyAll} onClick={() => void run(lost, true)}>
             <RefreshCw aria-hidden="true" />
             {sending !== null ? t('setup.lifecycle.sending') : t('setup.lifecycle.retry')}
           </button>
@@ -254,6 +253,7 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
           <>
             <p className="admin-field-hint">{status === 'Draft' ? t('setup.lifecycle.hint.Draft') : t('setup.lifecycle.hint.Running')}</p>
             <button
+              ref={actionRef}
               className="admin-primary-button"
               type="button"
               disabled={busyAll}
@@ -284,16 +284,7 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
         )}
       </div>
 
-      {notice && (
-        <p
-          ref={noticeRef}
-          tabIndex={-1}
-          className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
-          role={notice.tone === 'status' ? 'status' : 'alert'}
-        >
-          {notice.text}
-        </p>
-      )}
+      <PanelNotice notice={notice} onDone={() => setNotice(null)} />
 
       {asking !== null && (
         <SetupConfirmDialog
