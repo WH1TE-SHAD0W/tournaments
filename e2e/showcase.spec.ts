@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 const sections = (page: import('@playwright/test').Page) => page.locator('.showcase > section');
 const currentDot = (page: import('@playwright/test').Page) => page.locator('.showcase-dot[aria-current="step"]');
 
-test('DSH-013 AC1, AC2: / shows the seven sections in order, stays on /, and calls no endpoint', async ({ page }) => {
+test('DSH-013 AC1, AC2: / shows the seven sections in order, stays on /, and calls no endpoint but the header\'s session check', async ({ page }) => {
   const calls: string[] = [];
   const errors: string[] = [];
   page.on('request', (req) => {
@@ -27,7 +27,8 @@ test('DSH-013 AC1, AC2: / shows the seven sections in order, stays on /, and cal
     'Celý deň pod kontrolou',
     'Pozrite sa, ako to funguje',
   ]);
-  expect(calls).toEqual([]);
+  // DSH-014 item 3: the header asks once whether an organiser is signed in.
+  expect(calls).toEqual(['/api/auth/get-session']);
   expect(errors).toEqual([]);
 });
 

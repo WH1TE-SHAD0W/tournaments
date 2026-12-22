@@ -24,7 +24,11 @@
     "label": "Odkazy aplikácie a prihlásenie",
     "menu": "Menu",
     "tournaments": "Turnaje",
-    "guide": "Návod"
+    "guide": "Návod",
+    "organisers": "Pre organizátorov",
+    "console": "Konzola",
+    "signOut": "Odhlásiť sa",
+    "signOutFailed": "Odhlásenie sa nepodarilo. Skúste to znova."
   },
   "signIn": {
     "buffet": "Bufet",

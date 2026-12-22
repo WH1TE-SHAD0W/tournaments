@@ -11,6 +11,7 @@ import '@/features/tournaments/tournaments.css';
 import type { TournamentState } from '@/features/tournaments/tournaments-api';
 import { adminKey, adminRequest } from '../admin-api';
 import { getSessionUser, isPlatformAdmin, signOut } from '../auth-api';
+import { setOrganiserSession } from '../organiser-session';
 import { SectionHelp } from './SectionHelp';
 import { PLATFORM_SECTIONS, TOURNAMENT_SECTIONS, type AdminSectionId, type TournamentSectionId } from './sections';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -97,6 +98,7 @@ export function AdminConsole() {
     // report an "ended" session for a sign-out the admin chose.
     await navigate({ to: '/admin/sign-in', replace: true });
     queryClient.removeQueries({ queryKey: adminKey() });
+    setOrganiserSession(queryClient, false);
   }
 
   return (

@@ -14,7 +14,12 @@ export function HeaderMenu({ children }: { children: ReactNode }) {
   const { t } = useTranslation('common');
   const menu = useRef<HTMLDetailsElement>(null);
   const closeOnPick = (event: MouseEvent) => {
-    if (menu.current && event.target instanceof Element && event.target.closest('a, button')) menu.current.open = false;
+    if (!menu.current || !(event.target instanceof Element)) return;
+    const picked = event.target.closest('a, button');
+    if (!picked) return;
+    menu.current.open = false;
+    // A link leaves the page; a button stays on it, so the focus goes back to the menu it was picked from.
+    if (picked instanceof HTMLButtonElement) menu.current.querySelector('summary')?.focus();
   };
   return (
     <>

@@ -13,6 +13,9 @@ vi.mock('@/lib/api', () => ({
   api: new Proxy({}, { get: () => { apiMock(); return new Proxy({}, { get: () => apiMock }); } }),
 }));
 
+// The header's organiser session check (DSH-014 item 3) answers "signed out".
+vi.mock('../../admin/auth-api', () => ({ hasSession: async () => false, signOut: async () => true }));
+
 const scrolls: { index: string | undefined; behavior: ScrollBehavior | undefined }[] = [];
 let reducedMotion = false;
 

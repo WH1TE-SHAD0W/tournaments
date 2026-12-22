@@ -22,8 +22,8 @@ for (const path of ['tables', 'tv', 'referee/pin', 'register']) {
     await expect(page.getByRole('heading', { level: 1, name: 'Turnaj sa nenašiel' })).toBeVisible();
     const list = page.getByRole('link', { name: 'Zoznam turnajov' });
     await expect(list).toHaveAttribute('href', '/turnaje');
-    // Nothing of a tournament's own site is rendered: no tabs, no TV, no PIN pad, no form.
-    await expect(page.locator('nav[aria-label], main.tv-mode, form, input')).toHaveCount(0);
+    // Nothing of a tournament's own site is rendered: no tournament header or tabs, no TV, no PIN pad, no form.
+    await expect(page.locator('.main-nav, .tabs-row, [data-sign-in], main.tv-mode, form, input')).toHaveCount(0);
     expect(asked).toContain('/api/public/tournaments/nenajdeny1');
     await list.click();
     await expect(page).toHaveURL(/\/turnaje$/);

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { getSessionState, signOut, type SessionState } from './auth-api';
 import { AuthShell } from './AuthShell';
+import { setOrganiserSession } from './organiser-session';
 import { currentAdminPath, SESSION_KEY } from './session';
 import { fetchSoleTournamentId } from '../start/public-tournaments';
 
@@ -19,6 +20,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const seenSignedIn = useRef(false);
+  const queryClient = useQueryClient();
 
   const query = useQuery<SessionState>({
     queryKey: SESSION_KEY,
@@ -41,7 +43,9 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (state === 'signed-in' || state === 'pending' || state === 'rejected') seenSignedIn.current = true;
-  }, [state]);
+    // The headers outside the console learn of a sign-in or an ended session here (DSH-014 item 3).
+    if (state !== undefined) setOrganiserSession(queryClient, state !== 'signed-out');
+  }, [state, queryClient]);
 
   useEffect(() => {
     if (state !== 'signed-out') return;
@@ -128,6 +132,7 @@ function AccountNotApproved({ state, checking, onCheck }: { state: 'pending' | '
     }
     await navigate({ to: '/admin/sign-in', replace: true });
     queryClient.removeQueries({ queryKey: ['admin'] });
+    setOrganiserSession(queryClient, false);
   }
 
   return (

@@ -12,7 +12,8 @@ const GUIDES = [
 
 /**
  * `/navod` (DSH-011): a static page for the whole site that walks the organiser, the player and the referee
- * through the day. No login, no tournament data, no endpoint. No v0 design exists for it, so it is composed from
+ * through the day. No login, no tournament data, no endpoint (the
+ * header checks the organiser session, DSH-014). No v0 design exists for it, so it is composed from
  * the start page's parts (ADR 0015): the start shell, the event strip, the dashboard panel and the points list.
  */
 export function GuidePage() {
