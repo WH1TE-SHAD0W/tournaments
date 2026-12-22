@@ -1,5 +1,5 @@
 import './dashboard.css';
-import { Link, Outlet } from '@tanstack/react-router';
+import { Link, Outlet, useChildMatches } from '@tanstack/react-router';
 import { Expand, MapPin, Moon, Sun, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format';
@@ -8,6 +8,7 @@ import { useTheme } from './theme';
 import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
 import { SignInLinks } from '../tournament-site/SignInLinks';
+import { SponsorsCard } from '../sponsors/SponsorsCard';
 import { useSignedIn } from '../tournament-site/use-signed-in';
 import { BrandLogo } from '@/components/BrandLogo';
 
@@ -30,6 +31,9 @@ export function PublicShell() {
   const tournament = useTournament();
   const tournamentId = useTournamentId();
   const info = tournament.data;
+  // SPN-007 items 1 and 5: every tab but the player's own view ends with the sponsors card. The tab on screen decides,
+  // not the address, which already names the next page while that one still loads.
+  const sponsors = useChildMatches({ select: (tabs) => tabs.some((tab) => !tab.routeId.endsWith('/player-view')) });
   // DSH-012 items 6-8 (#1226): open -> the register button in place of the live badge; closed -> the badge and a quiet
   // note; signed in (or not known yet) -> the badge only, nothing about registration.
   const signedIn = useSignedIn(tournamentId);
@@ -121,6 +125,7 @@ export function PublicShell() {
           </nav>
           <Outlet />
         </div>
+        {sponsors && <SponsorsCard />}
       </div>
     </main>
   );

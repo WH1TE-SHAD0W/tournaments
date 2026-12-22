@@ -5,6 +5,16 @@
     "media": "Mediálny partner",
     "other": "Partner"
   },
+  "categoryPlural": {
+    "main": "Hlavní partneri",
+    "catering": "Partneri občerstvenia",
+    "media": "Mediálni partneri",
+    "other": "Partneri"
+  },
+  "card": {
+    "title": "Partneri turnaja",
+    "newTab": "(otvorí sa v novej karte)"
+  },
   "panel": {
     "eyebrow": "PARTNERI TURNAJA",
     "title": "Sponzori",

@@ -16,3 +16,6 @@ Under the submit button, the form says:
 - when the admin has turned them on, the phone and the e-mail are used only to contact you about the tournament, and only the admin sees them;
 - that your name and results stay in the tournament history until you ask for their deletion; the age, sex, phone and e-mail are removed after the tournament;
 - how to ask for deletion: the link **skstvo.sk** opens in a new tab.
+
+## The tournament's sponsors
+When the tournament has sponsors, the page ends with the card **Partneri turnaja**, also while registration is closed and on the confirmation page. A sponsor with a website opens it in a new tab (SPN-007).

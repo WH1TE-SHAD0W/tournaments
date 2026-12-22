@@ -37,6 +37,10 @@ this tournament already chosen). On a phone or a tablet they are in one **Menu**
 you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo opens the start page `/`. The
 buffet page is described in `buffet.md`.
 
+**Partneri turnaja.** When the tournament has sponsors, the Stoly, Zápasy, Skupiny and Play-off tabs end with a card of
+them: logo, name and text, grouped by category. A sponsor with a website opens it in a new tab. Without sponsors there
+is no card, and the Hráč tab never has one (SPN-007).
+
 **Signing out from the header.** While this browser holds a referee, buffet or admin session of the tournament, the
 header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
 phone or a tablet, in a small **Odhlásiť sa** menu after the links on a wide screen (DSH-015). Each ends only its own
