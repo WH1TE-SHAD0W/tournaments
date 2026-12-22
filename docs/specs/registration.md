@@ -1,6 +1,6 @@
 # Spec: registration
 
-- **Module:** public QR registration and the player's personal link; `apps/server/src/modules/registration`, `apps/web/src/features/registration` · **Prefix:** REG · **Epic:** #17, #18
+- **Module:** public QR registration and the player's personal link; `apps/server/src/modules/registration`, `apps/web/src/features/registration` · **Prefix:** REG · **Epic:** #17, #18, #1405
 - **Intent:** `context.md` §2, §4 item 1, §6 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Registration)
 
 ## Purpose
@@ -131,8 +131,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** implemented
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2)
+- **Status:** accepted
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 wait for their issues (#1408–#1414, REG-008)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -142,6 +142,17 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   3. Every add, edit, withdrawal and import writes an audit entry.
   4. The import accepts an optional fourth cell "Klub" (`áno` or `nie`, `ano` accepted, empty is `nie`) that sets
      the club-player mark (ADM-018); an unknown value makes the row invalid (ADM-019 item 2).
+  5. In the add and edit forms the admin sets, changes or clears the "Zobraziť meno verejne" choice and the nickname
+     (REG-008), under the same rules (REG-008 items 1 and 2, the same `VALIDATION_ERROR` and `NICKNAME_TAKEN`
+     refusals); each change writes an audit entry (item 3). A player added by hand defaults to the real name shown
+     (`show_name` true, no nickname).
+  6. The import accepts an optional nickname cell; a non-empty value sets `show_name` false and that nickname, an
+     empty or missing one leaves the real name shown. The preview checks it by REG-008's rules: a row whose nickname
+     breaks them is invalid with the reason `NICKNAME_INVALID` (length or blocklist) or `NICKNAME_TAKEN` (it equals an
+     existing player's nickname or real name, or that of an earlier row of the same file), like the other import
+     errors; the other rows are not affected. Default: the nickname is the fifth cell (name, age, sex, "Klub",
+     nickname), because the fourth is already "Klub" (item 4); a row with a nickname and no club mark leaves the
+     fourth cell empty. The optional header row's fifth cell may read "Prezývka".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
   withdraw their own registration; they ask at the desk and the admin does it here.
@@ -156,3 +167,74 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-18: **Default:** settled by default (#763): an edit treats an age, sex, phone or email sent back as stored (empty after the event, PRV-003, and ignoring outer spaces) as unchanged and neither checks nor writes it; a changed age or sex meets the add form's limits (4 to 100; M, F or other), and an edit cannot empty a stored age or sex (`VALIDATION_ERROR`, field `age` or `sex`; removing them is PRV-003's action). An edit locks the player row first, so a withdrawal or accept made at the same moment is never overwritten (REG-005).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 2). Status back to accepted until #1326's build.
   2026-12-20: item 4 delivered by #1326; status back to implemented.
+  2026-12-22: owner's decision (#1406, epic #1405, answer 8a): item 5 added (the nickname in the add and edit forms,
+  audited, an admin-added player defaults to the real name shown) and item 6 added (the import's optional nickname
+  cell, checked in the preview). Item 6's place as the fifth cell (the owner said "fourth column", but the fourth is
+  "Klub", ADM-019 item 2) and its reason codes settled by default, 2026-12-22. Status back to accepted until the
+  nickname build (#1408–#1414).
+
+### REG-008 A player can be shown publicly under a nickname
+- **Status:** accepted
+- **Delivered by:** waits for its issues (#1408–#1414, epic #1405)
+- **Acceptance:**
+  1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
+     by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
+     box. The rule is the same for every age (the parent or guardian checkbox of REG-002 item 6 is unchanged), and
+     "Meno a priezvisko" stays required for everyone (REG-002 item 5). A submission with the box unticked and no
+     nickname is refused (`400`, `VALIDATION_ERROR`, field `nickname`).
+  2. **Nickname rules.** A nickname is 2 to 30 characters after trimming; otherwise `400`, `VALIDATION_ERROR`, field
+     `nickname`. It is refused (`409`, `NICKNAME_TAKEN`, field `nickname`) when it equals another player's nickname or
+     another player's real name in the same tournament, compared ignoring case, diacritics and extra spaces ("kubo",
+     "Kubo " and "KUBO" are one nickname; "jakub kovac" clashes with the player "Jakub Kováč"). A nickname that holds a
+     word of the Slovak blocklist of offensive words is refused (`400`, `VALIDATION_ERROR`, field `nickname`). The
+     refusal never names the player it clashes with.
+  3. **Not a normal nickname.** The players page (ADM-003) warns about a nickname that a check judges not to be a
+     normal nickname, for example random letters such as "xkqzvw". Like the shared-name warning of REG-004 item 3, it
+     never blocks anything and changes nothing by itself: each listed player has a button that opens the edit form,
+     and the warning goes away by itself once the nickname changes (or is cleared). Withdrawn players do not count.
+     The check is a pure function in `packages/rules`, computed on read; no flag is stored.
+  4. **Schema.** `players.show_name` (boolean, NOT NULL, default true) and `players.nickname` (text, NULL, at most 30
+     characters, with a length check constraint), and a check constraint `show_name OR nickname IS NOT NULL`, with
+     their own migration (before the 27 Dec freeze). Existing players keep `show_name = true` and no nickname.
+  5. **The public name.** A player's public name is the nickname when `show_name` is false, otherwise the full name.
+     Every public page, TV mode and every public read endpoint shows the public name only (PRV-001 item 1); a nicknamed
+     player's real name appears in no public response. The player's own personal-link page (REG-003, DSH-006) shows
+     the public name only, like every other public page.
+  6. **Signed-in screens.** The referee screens (the match list SCO-002, the scoring screen and its sheets), the buffet
+     (BUF-004 list, BUF-005 popup, search) and the whole admin console (players list, groups, control room, queues,
+     issue flags, bracket, audit) show the real name as today, followed by the nickname in smaller, muted text (for
+     example "Jakub Kováč · *Kubo*"), only for a player who has one.
+  7. **Search.** Default: the public search (Matches tab, DSH-003 item 2) matches the public name only, so a real name
+     never finds a nicknamed player; the console, buffet and referee searches match the real name and the nickname,
+     both ignoring diacritics and case (I18N-006).
+  8. **Exports and diplomas.** CSV exports and the results PDF (ADM-007) and the diplomas (ADM-008, ADM-016) use the
+     real name; a nickname appears in none of them.
+  9. **Unchanged elsewhere.** Duplicate detection (REG-004 item 1) and the shared-name warning (REG-004 item 3) compare
+     real names only, as today. Live events carry no names (LIV), so they are unchanged. "Delete this player"
+     (PRV-004) removes the nickname with the rest of the record (an anonymised player has `show_name = true`, no
+     nickname). A merge (REG-004 item 2) keeps the kept record's `show_name` and nickname; the removed record's
+     nickname is deleted with it.
+  10. Default: a nickname is stored trimmed, with runs of spaces inside it collapsed to one. The clash check of item 2
+      counts every player of the tournament that has a name or nickname, withdrawn players included (their results
+      still show their public name), but not an anonymised one; the player's own real name never clashes with their
+      own nickname. A later registration whose real name equals an existing nickname is not refused (real names are
+      never refused for this).
+  11. Default: a public response puts the public name in the player's existing name field, with no separate nickname
+      field and no sign of whether the name is a nickname; public lists sort by the public name (I18N-005).
+      Signed-in endpoints return the name and the nickname as two fields.
+  12. Default: the blocklist is a plain word list in `packages/rules`; a nickname is refused when any of its words, or
+      the whole nickname with spaces removed, equals a listed word, compared ignoring case and diacritics (whole words
+      only, so an innocent word that merely contains a listed one passes).
+  13. Default: item 3's check flags a nickname when its letters hold no vowel (`a e i o u y`, with their accented forms,
+      and the syllabic `r l ŕ ĺ`), or hold five or more consonants in a row, or when one character repeats four or more
+      times in a row, or when it has more digits than letters. "xkqzvw" and "aaaaa" are flagged; "Kubo", "Peťo",
+      "Vlk" and "Maťo 7" are not.
+- **Open:** when `show_name` is true, is a nickname kept (shown on signed-in screens only) or cleared? Recommended:
+  cleared, so a ticked box always means no nickname (a form sent ticked stores no nickname; an edit that ticks the box
+  clears it). Items 1, 4 and REG-007 item 5 build either way; only the handling of a nickname sent with `show_name`
+  true waits for this answer.
+- **History:** 2026-12-22: new, owner's decision (#1406, epic #1405): the form's checkbox ticked by default and the
+  required nickname when unticked (answer 2a), the nickname rules and the players page flag (3b), the schema (4b),
+  the signed-in screens (5a), the personal link showing the public name only (6b), the exports and diplomas keeping
+  the real name (7b), for the 29 Dec event (1a). Item 7 (search) settled by default, 2026-12-22 (the owner did not
+  answer it separately). The clash code `NICKNAME_TAKEN` and items 10 to 13 settled by default, 2026-12-22.

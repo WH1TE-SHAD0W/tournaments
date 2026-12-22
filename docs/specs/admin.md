@@ -213,7 +213,7 @@ and manage every tournament.
   the later matches on confirm; only a change that would need the bracket drawn again is refused.
 
 ### ADM-007 Exports
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`); item 4 by #1326 (ADM-019 item 7)
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
@@ -222,10 +222,13 @@ and manage every tournament.
   3. Exports hold names and results only; never age, sex, phone or email.
   4. A club player (ADM-018) is listed with their match results but no rank or placing, and no
      export shows the mark (ADM-019 item 7).
+  5. Exports use the player's real name, never the nickname (REG-008 item 8).
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. Item 3 settled by default
   (PRV-001).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 7). Status back to accepted until #1326's build.
   2026-12-20: item 4 delivered by #1326; status back to implemented.
+  2026-12-22: owner's decision (#1406, epic #1405): item 5 added: exports keep the real name (answer 7b). Status back to
+  accepted until the nickname build.
 
 ### ADM-008 Printable diplomas
 - **Status:** accepted
@@ -235,10 +238,12 @@ and manage every tournament.
      date, division, placing and player name.
   2. Default: the top three per division get one; A4 portrait.
   3. A club player (ADM-018) has no placing and gets no diploma.
+  4. A diploma carries the player's real name, never the nickname (REG-008 item 8).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
   spec's stated assumption. 2026-12-14: owner's answer to `context.md` §8 item 4 (#42, option a):
   items 1 and 2 confirmed; the layout comes from a v0 design.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added (ADM-018). Status back to accepted until #1323's build.
+  2026-12-22: owner's decision (#1406, epic #1405): item 4 added: diplomas keep the real name (answer 7b).
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** implemented
