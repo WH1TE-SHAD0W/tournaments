@@ -89,8 +89,9 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 to 6 settled by default, 2026-12-22. 2026-12-22: delivered by #1389.
 
 ### SPN-004 A public route lists a tournament's sponsors
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1390 (`apps/server/src/modules/sponsors/public-routes.ts`; test `__tests__/public-sponsors.test.ts`, and the
+  walk over every public endpoint, PRV-001)
 - **Acceptance:**
   1. `GET /api/public/t/<id>/sponsors` needs no login and returns, for each sponsor, exactly: id, name, category, public
      text, website link, logo address (SPN-005, or null), catering item and thank-you text. It never returns the
@@ -99,11 +100,12 @@ organiser-defined categories.
      (SPN-002 item 7). A tournament without sponsors answers an empty list; an unknown tournament is `404`.
   3. Default: the answer may be cached for 60 seconds (`Cache-Control: public, max-age=60`), so a change is public
      within about a minute after a page asks again.
-- **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 3 settled by default, 2026-12-22.
+- **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 3 settled by default, 2026-12-22. 2026-12-22: delivered by #1390.
 
 ### SPN-005 Logos are served by our server only
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1390 (`public-routes.ts` and `logo-cache.ts` in `apps/server/src/modules/sponsors/`; test
+  `__tests__/public-sponsors.test.ts`)
 - **Acceptance:**
   1. `GET /api/public/t/<id>/sponsors/<sponsorId>/logo` returns the image with its stored content type and
      `X-Content-Type-Options: nosniff`. It never redirects to the bucket or to another host.
@@ -113,7 +115,7 @@ organiser-defined categories.
      logo with `public, max-age=60`. A replaced logo therefore gets a new address.
   4. Default: the server keeps the logos it has read in a bounded memory cache, so 250 viewers do not cause a bucket
      read each. When the storage fails or is not configured the answer is `503` and is not cached.
-- **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 and 4 settled by default, 2026-12-22.
+- **History:** 2026-12-22: new, owner's decision 5 on #1387. Items 3 and 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1390.
 
 ### SPN-006 The setup screen has a sponsors panel
 - **Status:** accepted

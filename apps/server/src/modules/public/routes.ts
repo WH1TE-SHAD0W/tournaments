@@ -13,10 +13,12 @@ import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { tournamentOf } from '../../lib/tournament-scope.js';
 import { getTournamentSummary } from '../tournament/service.js';
 import { getTableSnapshot, getTablesSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
+import type { BlobStore } from '../../lib/blob-store.js';
 import type { Db } from '../../lib/db.js';
 import type { Logger } from '../../lib/logger.js';
 import { createPlayerPageRoutes } from './player-routes.js';
 import { createPublicRegistrationRoutes } from '../registration/routes.js';
+import { createPublicSponsorRoutes } from '../sponsors/public-routes.js';
 
 /** A tournament id in a public path (ADM-002 item 4 makes 10 of `a`–`z`, `0`–`9`; older ids are kept). */
 export const publicTournamentParamSchema = z.object({ tournamentId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
@@ -41,7 +43,7 @@ function requirePublicTournament(db: Db) {
  * The public reads of one tournament under `/api/public/t/:tournamentId/…` (DSH-001 items 5 and 6): each shows that
  * tournament's data only. A table of another tournament is `404`, as an unknown one.
  */
-function createTournamentPublicRoutes(db: Db, logger?: Logger) {
+function createTournamentPublicRoutes(db: Db, store: BlobStore | null, logger?: Logger) {
   return createPublicRouter()
     .use('*', validateRequest({ param: publicTournamentParamSchema }), requirePublicTournament(db))
     .get('/tournament', publicRoute(publicTournamentSchema, (c) => getPublicTournament(db, tournamentParam(c)), logger))
@@ -69,17 +71,21 @@ function createTournamentPublicRoutes(db: Db, logger?: Logger) {
         if ((await tournamentOf(db, 'table', tableId)) !== tournamentParam(c)) return null;
         return getTableSnapshot(db, tableId);
       }, logger),
-    );
+    )
+    // SPN-004, SPN-005: the sponsors and their logos; the only public reads here that may be cached.
+    .route('/sponsors', createPublicSponsorRoutes(db, { store, logger }));
 }
 
 /**
- * Public read endpoints (PLT-002): no login, public fields only (PRV-001), never cached. Mounted at `/api/public`.
+ * Public read endpoints (PLT-002): no login, public fields only (PRV-001), never cached
+ * except the sponsors (SPN-004 item 3, SPN-005 item 3). Mounted at `/api/public`.
  * Input is validated first (`validateRequest`), then the shared wrapper builds, re-validates and sends the answer.
  * The tournament-less reads act on the current tournament until the web moves under `/t/<id>` (#1030).
  */
-export function createPublicRoutes(db: Db, logger?: Logger) {
+export function createPublicRoutes(db: Db, options: { blobStore?: BlobStore | null; logger?: Logger } = {}) {
+  const { blobStore = null, logger } = options;
   return createPublicRouter()
-    .route('/t/:tournamentId', createTournamentPublicRoutes(db, logger))
+    .route('/t/:tournamentId', createTournamentPublicRoutes(db, blobStore, logger))
     .get('/tournament', publicRoute(publicTournamentSchema, () => getPublicTournament(db), logger))
     .get(
       '/standings',

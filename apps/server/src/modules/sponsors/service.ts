@@ -50,7 +50,7 @@ async function lockSponsors(tx: Db, tournamentId: string): Promise<void> {
 }
 
 /** The sponsor, only when it belongs to this tournament: another tournament's is `404`, as an unknown one. */
-async function findSponsor(db: Db, tournamentId: string, id: string): Promise<Sponsor> {
+export async function findSponsor(db: Db, tournamentId: string, id: string): Promise<Sponsor> {
   const [row] = await db.select().from(sponsors).where(and(eq(sponsors.id, id), eq(sponsors.tournamentId, tournamentId))).limit(1);
   if (!row) throw notFound();
   return row;
@@ -114,7 +114,7 @@ const unavailable = () => new AppError(503, ERROR_CODES.SPONSOR_LOGO_UNAVAILABLE
 /** Below the database's statement timeout, so a change waiting for its turn outlasts one stalled file store call. */
 export const STORE_TIMEOUT_MS = 4000;
 
-async function inTime<T>(call: Promise<T>): Promise<T> {
+export async function inTime<T>(call: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('BLOB_TIMEOUT')), STORE_TIMEOUT_MS);

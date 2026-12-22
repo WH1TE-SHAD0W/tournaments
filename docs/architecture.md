@@ -90,7 +90,7 @@ module copies.
 | `divisions` | divisions, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
 | `buffet` | the buffet PIN session (sign-in with the PIN and a typed name, one PIN role per browser) and the `refreshments` table (BUF-*) | `/api/buffet/t/<id>` (BUF-002) |
-| `sponsors` | the tournament's sponsors and their logos in the file store (SPN-001 to SPN-003); the public list and logo address come with #1390 | `/api/admin/t/<id>/sponsors` (SPN-002) |
+| `sponsors` | the tournament's sponsors and their logos in the file store (SPN-001 to SPN-005) | `/api/admin/t/<id>/sponsors` (SPN-002), `/api/public/t/<id>/sponsors` (SPN-004) |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
@@ -132,6 +132,8 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/tournaments` | `/turnaje`: id, name, venue and date of every tournament that is not archived, newest first (DSH-009, PRV-001 item 4) |
 | `GET /api/public/tournaments/:tournamentId` | one tournament's id, name, venue and date, archived ones included; `404 NOT_FOUND` for an unknown or deleted id (DSH-010) |
 | `GET /api/public/t/:tournamentId/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` | the same reads for one tournament only (DSH-001 items 5 and 6, #1028); `404 NOT_FOUND` for an unknown id, and for a table of another tournament |
+| `GET /api/public/t/:tournamentId/sponsors` | the tournament's sponsors, sorted by category and then in the organiser's order; may be cached for 60 s (SPN-004) |
+| `GET /api/public/t/:tournamentId/sponsors/:sponsorId/logo?v=` | the logo's bytes from the file store, through a 32 MB memory cache per server; cached for a year with the current `v`, else 60 s; `404` without a logo, `503` when the store fails (SPN-005) |
 | `GET /api/public/tables` | every table with its live state and sequence number |
 | `GET /api/public/tables/:id` | one table's snapshot with its sequence number (LIV-005) |
 | `GET /api/public/standings` | group standings (query: division) |

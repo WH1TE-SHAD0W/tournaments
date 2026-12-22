@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../../app.js';
+import { createMemoryBlobStore, sponsorLogoKey } from '../../../lib/blob-store.js';
 import { createTestDatabase, type TestDatabase } from '../../../lib/test-db.js';
 import type { HealthListener } from '../../health/service.js';
 import { tournaments } from '../../tournament/schema.js';
@@ -10,6 +11,7 @@ import { groups, groupMemberships } from '../../divisions/group-schema.js';
 import { players } from '../../registration/schema.js';
 import { hashPersonalToken } from '../../registration/service.js';
 import { tables } from '../../tables/schema.js';
+import { sponsors } from '../../sponsors/schema.js';
 import { games, issueFlags, matches } from '../../scoring/schema.js';
 import { signIn, symmetricGroup } from '../../playoffs/helpers.test-util.js';
 import { publicPlayerPageSchema } from '../schemas.js';
@@ -50,6 +52,8 @@ const REG_KEY = 'test-reg-key-not-real-431';
 const REG_KEY_HASH = createHash('sha256').update(REG_KEY).digest('hex');
 const PIN_HASH = 'test-pin-hash-not-real-431';
 const DEVICE = 'test-device-not-real-431';
+const SPONSOR_ID = '00000000-0000-4000-8000-000000001390';
+const LOGO_KEY = sponsorLogoKey('current', SPONSOR_ID, 'c'.repeat(64));
 const FLAG_REFEREE = 'Rozhodca-flag-not-public-431';
 const ADMIN_EMAIL = 'admin-431@example.test';
 
@@ -163,11 +167,12 @@ async function seed(ctx: Ctx, cookie: string) {
     { id: 'kx-live-g1', matchId: 'kx-live', index: 1, pointsA: 11, pointsB: 9, endedAt: t },
     { id: 'kx-live-g2', matchId: 'kx-live', index: 2, pointsA: 4, pointsB: 7, startedAt: t },
   ]);
+  await db.insert(sponsors).values({ id: SPONSOR_ID, tournamentId: 'current', name: 'Pekáreň Kováč', category: 'catering', cateringItem: 'Hot dog', logoKey: LOGO_KEY, logoContentType: 'image/png', sortOrder: 0, createdAt: t });
   await db.insert(issueFlags).values({ kind: 'dispute', refereeName: FLAG_REFEREE, tableId: 'tbl-2', matchId: 'kx-live' });
 }
 
 /** Values for path parameters, by name; a route whose parameter is not here (or never answers 200) fails the walk. */
-const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'], tournamentId: ['current'] };
+const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'], tournamentId: ['current'], sponsorId: [SPONSOR_ID] };
 
 /** Extra query strings per public route, on top of the bare request; filled in once the players are seeded. */
 function queries({ seeded }: Ctx): Record<string, string[]> {
@@ -203,6 +208,9 @@ const EXACT_SHAPES: Record<string, (body: unknown) => void> = {
   },
 };
 
+/** Public routes that answer an image (SPN-005). */
+const IMAGE_ROUTES = new Set(['/api/public/t/:tournamentId/sponsors/:sponsorId/logo']);
+
 function expand(path: string): string[] {
   const names = [...path.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => m[1]!);
   let out = [path];
@@ -218,7 +226,8 @@ const isConcrete = (path: string) => !path.includes('*');
 
 /** The checks every public answer must pass (PRV-001 AC2). */
 function expectNoPrivateData({ privateValues }: Ctx, route: string, url: string, text: string) {
-  const body: unknown = JSON.parse(text);
+  // SPN-005: a logo is an image, not JSON; the text checks below still apply to it.
+  const body: unknown = IMAGE_ROUTES.has(route) ? null : JSON.parse(text);
   const exact = EXACT_SHAPES[route];
   if (exact) exact(body);
   else expect(findForbiddenKeys(body), `${url}: private key in the answer`).toEqual([]);
@@ -237,9 +246,11 @@ const connected: HealthListener = {
 async function withSeed(fn: (ctx: Ctx) => Promise<void>) {
   const t: TestDatabase = await createTestDatabase();
   try {
+    const blobStore = createMemoryBlobStore();
+    await blobStore.put(LOGO_KEY, new TextEncoder().encode('logo'), 'image/png');
     const ctx: Ctx = {
-      db: t.db, app: createApp({ db: t.db, listener: connected }), seeded: {},
-      privateValues: [REG_KEY, REG_KEY_HASH, PIN_HASH, DEVICE, FLAG_REFEREE, ADMIN_EMAIL, 'example.test', '+421'],
+      db: t.db, app: createApp({ db: t.db, blobStore, listener: connected }), seeded: {},
+      privateValues: [LOGO_KEY, REG_KEY, REG_KEY_HASH, PIN_HASH, DEVICE, FLAG_REFEREE, ADMIN_EMAIL, 'example.test', '+421'],
     };
     await seed(ctx, await signIn(t.db, ADMIN_EMAIL, 'platform_admin'));
     await fn(ctx);
