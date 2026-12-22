@@ -8,6 +8,7 @@ export {
   useLiveClient,
   useLiveConnection,
   useLiveDownPolling,
+  useLivePlayer,
   useLiveTable,
   useLiveTableStatus,
   useLiveTables,

@@ -16,6 +16,8 @@ A tap goes from the phone through Cloudflare to the app server. The server, in o
 ## Channels and subscriptions
 One channel per table. A phone subscribes only to the tables on screen and disconnects when the browser tab is hidden; it resubscribes when the tab is visible again (LIV-004 AC2). TV mode and the Groups and Playoffs views subscribe to all tables, so a finished match refreshes standings and the bracket (LIV-004 AC3).
 
+One buffet channel per tournament (`buffet_<tournamentId>`). Confirming or undoing a serving sends `NOTIFY` on it in the same transaction. The player's own page asks for its servings by sending its personal-link token in a socket message, and only that page gets `{type:"serving", latestServingAt}`; no table, TV or other socket ever does. While that subscription is down, the page checks every 5 seconds (LIV-011).
+
 ## Ordering, offline and resume
 - Each tap carries match id, sequence number and device id. The server applies taps strictly in order, once. A tap that is out of order is answered with the current state and changes nothing. A repeated tap with the same request id is answered with the result it already had (LIV-003).
 - A phone with a bad connection queues taps and replays them in order, with a visible "not synced" badge. If the admin edited the same match meanwhile, the phone shows a conflict warning and the server's state wins (SCO-013).

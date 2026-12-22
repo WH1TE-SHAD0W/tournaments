@@ -6,6 +6,7 @@ import {
   LIVE_LIMITS,
   type LiveClient,
   type LiveConnectionState,
+  type LivePlayerHandlers,
   type LiveTableLoader,
   type LiveTableStatus,
 } from './client';
@@ -129,3 +130,26 @@ export function useLiveDownPolling(queryKeys: readonly QueryKey[]): void {
   }, [down, keysJson, queryClient]);
 }
 
+
+/**
+ * LIV-011: follows the servings of the player whose personal-link token this is (the player's own page only), while
+ * the page is mounted. Returns whether the subscription is confirmed on the open socket; while it is not, the page
+ * keeps its own check (SPN-009 item 4). The handlers may change on every render.
+ */
+export function useLivePlayer(token: string | null, handlers: LivePlayerHandlers): boolean {
+  const client = useLiveClient();
+  const current = useRef(handlers);
+  useEffect(() => {
+    current.current = handlers;
+  });
+  useEffect(() => {
+    if (!token) return;
+    const handle = client.followPlayer(token, {
+      onServing: (at) => current.current.onServing(at),
+      onSubscribed: () => current.current.onSubscribed(),
+    });
+    return () => handle.release();
+  }, [client, token]);
+  const status = useSyncExternalStore(client.subscribePlayer, client.playerStatus, () => 'off' as const);
+  return token !== null && status === 'confirmed';
+}

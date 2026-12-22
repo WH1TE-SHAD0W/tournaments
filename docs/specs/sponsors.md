@@ -168,13 +168,14 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1391 (items 1 to 3: `latestServingAt` on `GET /api/player?token=` and
   `/api/public/t/<id>/player?token=`, `getLatestServingAt` in `apps/server/src/modules/buffet/service.ts`; tests
   `player-page-serving.test.ts` and `public-routes-walk.test.ts` in `apps/server/src/modules/public/__tests__/`);
   #1395 (item 4: `PlayerPage.tsx` in `apps/web/src/features/player/`; test `__tests__/PlayerThanks.test.tsx`);
   #1455 (item 4 with or without a catering sponsor: `PlayerPage.tsx`; tests `__tests__/PlayerThanks.test.tsx`,
-  `__tests__/PlayerPage.test.tsx`); the "no confirmed player subscription" condition waits for #1457
+  `__tests__/PlayerPage.test.tsx`); #1457 (item 4's "no confirmed player subscription" condition: `PlayerPage.tsx`,
+  `useLivePlayer` in `apps/web/src/lib/live/hooks.ts`; test `__tests__/PlayerThanks.test.tsx`)
 - **Acceptance:**
   1. The personal-link answer (REG-003 item 3) carries the time of the player's latest serving (the newest `received_at`,
      BUF-003), or null when there is none.
@@ -194,14 +195,16 @@ organiser-defined categories.
   subscription, and also without a catering sponsor. Status back to accepted: #1455 delivers "with or without a
   catering sponsor" (needed by SPN-010 item 5), #1457 the "no confirmed player subscription" condition.
   2026-12-22: "with or without a catering sponsor" delivered by #1455.
+  2026-12-22: the "no confirmed player subscription" condition delivered by #1457; status to implemented.
 
 ### SPN-010 A thank-you popup opens over the player's page after a serving
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1395 (the earlier card swap: `PlayerBuffetCard.tsx` and `useServingThanks.ts` in
   `apps/web/src/features/player/`; tests `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`); #1455 (the
   popup through the 5 s check, items 1 to 8 apart from the live event: `PlayerThanksPopup.tsx`, `PlayerBuffetCard.tsx`,
   `useServingThanks.ts`, `player-clock.ts` in `apps/web/src/features/player/`; tests `__tests__/PlayerThanks.test.tsx`,
-  `e2e/player-thanks.spec.ts`); its instant opening and the live event's parts of items 6 and 8 wait for #1457 (LIV-011)
+  `e2e/player-thanks.spec.ts`); #1457 (the instant opening of item 1 and the live event's parts of items 6 and 8,
+  LIV-011: `PlayerPage.tsx`; tests `__tests__/PlayerThanks.test.tsx`, `e2e/player-thanks.spec.ts`)
 - **Acceptance:**
   1. **A popup, not a swap** (owner, 22 Dec 2026). When the buffet confirms a serving (BUF-005) while the player's
      personal-link page is open, a near-fullscreen popup opens over the page: about 90% of the screen, over a dimmed
@@ -253,3 +256,4 @@ organiser-defined categories.
   events. Delivered by #1455 (the popup) and #1457 (the live opening).
   2026-12-22: the popup delivered by #1455 through the 5 s check; status stays accepted until #1457 delivers the live
   opening.
+  2026-12-22: the live opening delivered by #1457; status to implemented.

@@ -119,8 +119,8 @@ field, a buffet report for organisers.
   2026-12-22: the nickname delivered on the screen by #1414; status to implemented.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
-- **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname in the popup's answer by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`) and in the popup by #1414 (`BuffetPlayerDialog.tsx`; test `e2e/player-nickname.spec.ts`)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname in the popup's answer by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`) and in the popup by #1414 (`BuffetPlayerDialog.tsx`; test `e2e/player-nickname.spec.ts`); the event (item 7) by #1457 (`emitServing` in `confirmRefreshment`, `apps/server/src/modules/buffet/service.ts`; test `apps/server/src/modules/live/__tests__/serving-push.test.ts`)
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name (and the nickname after it, as in BUF-004 item 1), every serving's time as
      `hh:mm` (in BUF-004's order, or "not received") and one Confirm button, shown whether or not the player already had food.
@@ -145,10 +145,11 @@ field, a buffet report for organisers.
   2026-12-22: the nickname delivered in the popup by #1414; status to implemented.
   2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): item 7 added (the confirm's event, LIV-011). The
   repeat sending no second event settled by default, 2026-12-22. Status back to accepted until #1457.
+  2026-12-22: item 7 delivered by #1457; status to implemented.
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
-- **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
+- **Status:** implemented
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the event (item 5) by #1457 (`emitServing` in `undoRefreshment`, `apps/server/src/modules/buffet/service.ts`; test `apps/server/src/modules/live/__tests__/serving-push.test.ts`)
 - **Acceptance:**
   1. A player with at least one serving shows an Undo action in the popup; it asks "are you sure" (a second explicit
      tap) before sending anything.
@@ -169,6 +170,7 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
   2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): item 5 added (the undo's event, LIV-011). The repeat
   sending no second event settled by default, 2026-12-22. Status back to accepted until #1457.
+  2026-12-22: item 5 delivered by #1457; status to implemented.
 
 ### BUF-007 Two routes by player id accept only a buffet session
 - **Status:** implemented

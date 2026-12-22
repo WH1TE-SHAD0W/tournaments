@@ -175,4 +175,38 @@ test.describe('SPN-010: the thank-you popup on the player page', () => {
     await expect(popup).toHaveCount(0);
     await desk.close();
   });
+
+  test('LIV-011 AC5, SPN-010 AC1: over the socket the popup shows within 1 s of the confirm, without a check of the page; an undo closes it the same way', async ({ page, browser }) => {
+    const { web, playerToken } = stack.fixture;
+    // LIV-011 item 2: the page's socket confirms the player subscription; the token is never in the socket URL.
+    const subscribed = new Promise<void>((resolve) => {
+      page.on('websocket', (ws) => {
+        expect(ws.url()).not.toContain(playerToken);
+        ws.on('framereceived', ({ payload }) => {
+          if (String(payload).includes('"subscribed-player"')) resolve();
+        });
+      });
+    });
+    const checks: number[] = [];
+    page.on('request', (req) => {
+      if (new URL(req.url()).pathname === '/api/public/t/current/player') checks.push(Date.now());
+    });
+    await page.goto(`${web}/t/current/player?token=${playerToken}`);
+    await subscribed;
+    await page.getByRole('region', { name: 'Tvoj QR kód' }).scrollIntoViewIfNeeded();
+    const desk = await buffet(browser);
+    const popup = page.getByRole('dialog', { name: 'Ďakujeme za účasť!' });
+
+    // The answer read after the subscription is in; from here on only the socket can open the popup.
+    await expect.poll(() => checks.length).toBeGreaterThan(0);
+    const before = checks.length;
+    await desk.serve();
+    await expect(popup).toBeVisible({ timeout: 1_000 });
+    expect(checks.length, 'no check of the page opened it').toBe(before);
+
+    await desk.undo();
+    await expect(popup).toHaveCount(0, { timeout: 1_000 });
+    expect(checks.length).toBe(before);
+    await desk.close();
+  });
 });

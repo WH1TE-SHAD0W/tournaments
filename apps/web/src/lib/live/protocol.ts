@@ -35,7 +35,10 @@ export type ServerMessage =
   | { type: 'unsubscribed'; table: string }
   | { type: 'event'; event: LiveEvent }
   | { type: 'resync' }
-  | { type: 'error'; code: string; table?: string };
+  /** LIV-011: the player's own servings (hub `subscribe-player`). */
+  | { type: 'subscribed-player' }
+  | { type: 'serving'; tournament: string; latestServingAt: string | null }
+  | { type: 'error'; code: string; table?: string; player?: true };
 
 /** The error codes of the hub (`HUB_ERROR_CODES` in `apps/server/src/modules/live/hub.ts`). */
 export type HubErrorCode =
@@ -45,7 +48,8 @@ export type HubErrorCode =
   | 'INVALID_TABLE'
   | 'TOO_MANY_SUBSCRIPTIONS'
   | 'RATE_LIMITED'
-  | 'UNAVAILABLE';
+  | 'UNAVAILABLE'
+  | 'INVALID_PLAYER';
 
 const REFRESH_WHAT = ['match', 'queue', 'table', 'standings', 'bracket', 'stage'] as const;
 
@@ -108,7 +112,17 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
     }
     case 'resync':
       return { type: 'resync' };
+    case 'subscribed-player':
+      return { type: 'subscribed-player' };
+    case 'serving':
+      return isStr(json.tournament) && (json.latestServingAt === null || isStr(json.latestServingAt))
+        ? { type: 'serving', tournament: json.tournament, latestServingAt: json.latestServingAt }
+        : null;
     case 'error': {
+      // LIV-011: an answer to `subscribe-player` names no table
+      if (isStr(json.code) && (json.code === 'INVALID_PLAYER' || json.player === true)) {
+        return { type: 'error', code: json.code, player: true };
+      }
       // the frame names its table only when the id was well formed (the hub's rule)
       if (!isStr(json.code)) return null;
       // an unknown code is still an answer: the client treats it like a refusal of its table

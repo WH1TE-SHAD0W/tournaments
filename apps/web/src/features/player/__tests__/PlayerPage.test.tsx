@@ -42,6 +42,8 @@ vi.mock('@/lib/live', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('@/lib/live')>()),
     useLiveTables: () => undefined,
+    // LIV-011: the player subscription is never confirmed here; the page keeps its own checks.
+    useLivePlayer: () => false,
     useLiveConnection: () => useSyncExternalStore(mockConnection.subscribe, mockConnection.get),
   };
 });

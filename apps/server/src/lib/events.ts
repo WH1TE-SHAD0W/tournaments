@@ -107,6 +107,31 @@ export async function emit(
   return liveEvent;
 }
 
+/**
+ * LIV-011 item 1: the NOTIFY channel of a tournament's servings, named like the table channels. Postgres cuts a
+ * channel name at 63 bytes; the hub accepts tournament ids of at most 56 characters for it.
+ */
+export function getBuffetChannel(tournamentId: string): string {
+  return `buffet_${tournamentId}`;
+}
+
+/** What a buffet NOTIFY carries (LIV-011 item 1). It stays on the server: the hub sends only `latestServingAt` on. */
+export interface ServingNotice {
+  player: string;
+  latestServingAt: string | null;
+}
+
+/**
+ * LIV-011 item 1: tells the instances that a player's latest serving changed (a confirm, BUF-005, or an undo,
+ * BUF-006), in the caller's transaction, so a rollback sends nothing. `latestServingAt` is the time of the player's
+ * latest serving after the write, or null.
+ */
+export async function emitServing(tx: DbExecutor, tournamentId: string, notice: ServingNotice): Promise<void> {
+  const payload = JSON.stringify({ player: notice.player, latestServingAt: notice.latestServingAt });
+  await tx.execute(sql`SELECT pg_notify(${getBuffetChannel(tournamentId)}, ${payload})`);
+}
+
 export const events = {
   emit,
+  emitServing,
 };

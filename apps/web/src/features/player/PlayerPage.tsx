@@ -5,7 +5,7 @@ import { ArrowLeft, Clock3, MapPin } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
-import { liveKeys, useLiveConnection, useLiveTables } from '@/lib/live';
+import { liveKeys, useLiveConnection, useLivePlayer, useLiveTables } from '@/lib/live';
 import '@/styles/player-page.css';
 import {
   calledKey,
@@ -113,8 +113,21 @@ export function PlayerPage({
   const sponsors = usePublicSponsors(tournamentId).data;
   const catering = useMemo(() => (sponsors ?? []).filter((sponsor) => sponsor.category === 'catering'), [sponsors]);
   const buffetCard = useRef<HTMLDivElement>(null);
-  // SPN-009 item 4: with or without a catering sponsor, since the thank-you opens either way (SPN-010 item 5).
-  const atBuffet = useOnScreen(buffetCard);
+  const pageKey = useMemo(() => [...liveKeys.player(), instance], [instance]);
+  // LIV-011: the player's own servings over the socket. An event acts like a new answer's `latestServingAt`
+  // (item 4); an answer still on its way was asked before it and is dropped, so it cannot undo the event.
+  const subscribed = useLivePlayer(token, {
+    onServing: (latestServingAt) => {
+      void queryClient.cancelQueries({ queryKey: pageKey, exact: true });
+      queryClient.setQueryData<PlayerPageData>(pageKey, (old) => (old ? { ...old, latestServingAt } : old));
+    },
+    // After each (re)subscription the page reads its answer once, so it misses nothing (LIV-011 item 4): a fresh read,
+    // since one already on its way may have read the database before the server listened.
+    onSubscribed: () => void queryClient.refetchQueries({ queryKey: pageKey, exact: true }, { cancelRefetch: true }),
+  });
+  // SPN-009 item 4: with or without a catering sponsor, since the thank-you opens either way (SPN-010 item 5),
+  // and only while the socket has no confirmed player subscription (LIV-011 item 5).
+  const atBuffet = useOnScreen(buffetCard) && !subscribed;
   const query = useQuery<PlayerPageData, unknown>({
     queryKey: [...liveKeys.player(), instance],
     queryFn: ({ signal }) => fetchPlayerPage(token, signal),

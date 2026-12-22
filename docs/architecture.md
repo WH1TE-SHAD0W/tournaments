@@ -294,7 +294,15 @@ cut off and sees 1006, which is treated like 1012; 1008 means too many bad messa
 full protocol are in `modules/live/hub.ts`. Per tournament (LIV-004 item 4, #1028): a screen opens `/ws?tournament=<id>`;
 that socket gets `INVALID_TABLE` for a table of another tournament and only events whose `tournament` is that id (a
 malformed id is refused at the handshake, `400`). A socket opened without it may follow any table, as the screens not
-yet under `/t/<id>/` do. The hub reads the table list through the app's shared pool, once every
+yet under `/t/<id>/` do. The player's own page (LIV-011, #1457) also sends
+`{type:"subscribe-player", token}` on its `/ws?tournament=<id>` socket: the server hashes the token, finds a
+registered player of that tournament and answers `{type:"subscribed-player"}` once it listens on the tournament's
+buffet channel (`buffet_<id>`, LISTENed only while a socket follows one of its players). An unknown, foreign,
+withdrawn or deleted player's token, or a socket without `?tournament=`, gets `INVALID_PLAYER` (a bad message);
+`{type:"error", code:"UNAVAILABLE", player:true}` means retry after a `resync`. A socket follows one player; a second
+`subscribe-player` replaces the first. The buffet's confirm and undo send `{player, latestServingAt}` on that channel
+in their transaction; the hub forwards only `{type:"serving", tournament, latestServingAt}`, with no player id or
+name, to the sockets following that player. The token is never logged or sent back. The hub reads the table list through the app's shared pool, once every
 15 s and on demand as described above. Nothing is kept beyond the open sockets, so two instances behave the same.
 
 ## Event shape (LIV-002)

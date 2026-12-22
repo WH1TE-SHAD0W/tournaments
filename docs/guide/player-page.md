@@ -29,7 +29,7 @@ table is read out again. It goes away by itself when the match starts.
 **How fresh it is.** The page follows the live feed of your tables: a call, a start or a queue move updates
 it at once. The page also asks on a timer: every 30 seconds; every 10 seconds while one of your open matches
 has no table yet (it may be dealt and called at once); every 5 seconds while the buffet card at the bottom is on
-screen, if the tournament has a catering sponsor (SPN-009); every 3 seconds while the live connection is down and
+screen and the live feed has not confirmed it follows your servings (SPN-009); every 3 seconds while the live connection is down and
 the page is following a table. If a refresh fails, or the last answer is more than two minutes old,
 the page and the banner say the information may be old. The page keeps the last answer on screen.
 
@@ -39,7 +39,7 @@ your personal link. Turn your screen brightness up so it scans easily. If the pa
 card says the code cannot be shown; reload the page.
 
 **After you get your food.** If this page is open when the buffet confirms your food, a thank-you window opens over the
-page within a few seconds: **Ďakujeme za účasť!** and, for every catering sponsor, a line such as "Jedlo zabezpečuje
+page at once, through the live feed (LIV-011); if the live feed is down, within about 5 seconds: **Ďakujeme za účasť!** and, for every catering sponsor, a line such as "Jedlo zabezpečuje
 Pekáreň Kováč". With no catering sponsor it shows only the heading and the hint. Your QR code stays on the page
 underneath. Tap anywhere (or press Escape) to close it; it also closes by itself 2 minutes after the serving, and when
 the buffet takes the confirmation back. A serving more than 2 minutes old does not open it, so opening or reloading the

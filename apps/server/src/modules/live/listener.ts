@@ -46,6 +46,11 @@ export interface LiveListener {
   /** Subscribes to a table's events; returns an unsubscribe function. */
   subscribe(tableId: string, handler: LiveEventHandler): () => void;
   /**
+   * Subscribes to any channel by its full name (LIV-011: a tournament's buffet channel), with the parsed JSON payload
+   * unchecked: the caller validates it. Returns an unsubscribe function.
+   */
+  subscribeChannel(channel: string, handler: (payload: unknown) => void): () => void;
+  /**
    * Called after every successful reconnect (not the first connect). NOTIFYs sent
    * while the connection was down are lost, so subscribers should reload state.
    */
@@ -87,7 +92,7 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     return typeof code === 'string' ? code : 'unknown';
   }
 
-  const handlers = new Map<string, Set<LiveEventHandler>>(); // channel -> handlers
+  const handlers = new Map<string, Set<(payload: unknown) => void>>(); // channel -> handlers
   let client: pg.Client | null = null;
   let status = 'idle' as ListenerStatus;
   let attempts = 0;
@@ -122,9 +127,9 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
   function onNotification(msg: pg.Notification): void {
     const set = handlers.get(msg.channel);
     if (!set || !msg.payload) return;
-    let event: LiveEvent;
+    let event: unknown;
     try {
-      event = JSON.parse(msg.payload) as LiveEvent;
+      event = JSON.parse(msg.payload);
     } catch {
       logger.warn('live listener dropped malformed payload', { code: 'bad_payload', channel: msg.channel });
       return;
@@ -238,29 +243,33 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     }
   }
 
+  function subscribeChannel(channel: string, handler: (payload: unknown) => void): () => void {
+    let set = handlers.get(channel);
+    if (!set) {
+      set = new Set();
+      handlers.set(channel, set);
+      listenNow(channel);
+    }
+    set.add(handler);
+    return () => {
+      const current = handlers.get(channel);
+      if (!current?.delete(handler)) return;
+      if (current.size === 0) {
+        handlers.delete(channel);
+        unlistenNow(channel);
+      }
+    };
+  }
+
   return {
     async start() {
       if (status !== 'idle') return;
       await connect();
     },
     subscribe(tableId, handler) {
-      const channel = getTableChannel(tableId);
-      let set = handlers.get(channel);
-      if (!set) {
-        set = new Set();
-        handlers.set(channel, set);
-        listenNow(channel);
-      }
-      set.add(handler);
-      return () => {
-        const current = handlers.get(channel);
-        if (!current?.delete(handler)) return;
-        if (current.size === 0) {
-          handlers.delete(channel);
-          unlistenNow(channel);
-        }
-      };
+      return subscribeChannel(getTableChannel(tableId), handler as (payload: unknown) => void);
     },
+    subscribeChannel,
     onReconnect(handler) {
       reconnectHandlers.add(handler);
       return () => {
