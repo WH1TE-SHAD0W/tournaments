@@ -207,6 +207,10 @@ export function DivisionFormatPanel({ settings }: DivisionFormatPanelProps) {
           const hasOwn = FORMAT_KEYS.some((key) => own[key] !== null);
           const pool = division.stage === 'pool';
           const isOpen = editingId === division.id;
+          const rowNotice = noticeRow === division.id ? notice : null;
+          // #1448: a save refused because the division started meanwhile announces the locked text; the row's own hint
+          // then stays away, so the text shows once.
+          const lockedShown = rowNotice?.text === t('setup.division.locked');
           return (
             <li key={division.id} className="admin-division-format-row">
               <div className="admin-division-format-head">
@@ -226,7 +230,7 @@ export function DivisionFormatPanel({ settings }: DivisionFormatPanelProps) {
                     </div>
                   ))}
                 </dl>
-              ) : (
+              ) : lockedShown ? null : (
                 <p className="admin-field-hint">{t('setup.division.locked')}</p>
               )}
               {pool && isOpen && initial !== null ? (
@@ -269,7 +273,7 @@ export function DivisionFormatPanel({ settings }: DivisionFormatPanelProps) {
                   {t('setup.division.edit')}
                 </button>
               ) : null}
-              <PanelNotice notice={noticeRow === division.id ? notice : null} onDone={() => setNotice(null)} />
+              <PanelNotice notice={rowNotice} onDone={() => setNotice(null)} />
             </li>
           );
         })}

@@ -49,6 +49,9 @@ and manage every tournament.
      division's edit button, brought into view if needed. A confirmation is announced to screen readers and goes away after 6 seconds; an
      error, a version conflict included, is announced and stays until the panel's next action (settled by
      default, 2026-12-22, #1407).
+     When a division starts while its format editor is open, the editor closes and the division's "locked"
+     text shows once: as the announced result of a refused save, or as the row's hint (settled by default,
+     2026-12-22, #1448).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
      Default: the start confirmation warns, without blocking, when the event has fewer tables than
@@ -85,6 +88,7 @@ and manage every tournament.
   2026-12-19: item 6 delivered by #1281.
   2026-12-19: item 5 delivered by #1279.
   2026-12-22: item 1's Default (a save's result shows inside its panel, no scroll, focus stays) settled by default, 2026-12-22, #1407; delivered by #1407.
+  2026-12-22: item 1's Default extended (the locked text shows once when a division starts with its format editor open) settled by default, 2026-12-22, #1448.
   2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors panel (SPN-006).
   2026-12-22: item 7 delivered by #1392.
 
