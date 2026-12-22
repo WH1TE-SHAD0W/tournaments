@@ -38,11 +38,12 @@ Show it at the buffet: the buffet volunteer scans it to confirm your food. It ho
 your personal link. Turn your screen brightness up so it scans easily. If the page could not load your id, the
 card says the code cannot be shown; reload the page.
 
-**After you get your food.** If this page is open when the buffet confirms your food and the tournament has catering
-sponsors, a thank-you takes the place of the QR code within a few seconds: **Ďakujeme, že si prišiel!** and who supplied
-what (for example "Hot dog dodal Pekáreň Kováč"). It lists every catering sponsor, not the food you got. The QR code
-comes back after 2 minutes, or at once when you tap **Zobraziť QR**. If the buffet takes the confirmation back, the QR
-code comes back too. Opening the page later does not show the thank-you again (SPN-010).
+**After you get your food.** If this page is open when the buffet confirms your food, a thank-you window opens over the
+page within a few seconds: **Ďakujeme za účasť!** and, for every catering sponsor, a line such as "Jedlo zabezpečuje
+Pekáreň Kováč". With no catering sponsor it shows only the heading and the hint. Your QR code stays on the page
+underneath. Tap anywhere (or press Escape) to close it; it also closes by itself 2 minutes after the serving, and when
+the buffet takes the confirmation back. A serving more than 2 minutes old does not open it, so opening or reloading the
+page later shows nothing (SPN-010).
 
 **If the link is no longer valid** (for example your registration was removed), the page says the link is not
 valid. Ask at the desk.

@@ -103,8 +103,8 @@
     "unavailable": "QR kód sa teraz nedá zobraziť. Skús obnoviť stránku."
   },
   "thanks": {
-    "heading": "Ďakujeme, že si prišiel!",
-    "sentence": "{{item}} dodal {{name}}",
-    "showQr": "Zobraziť QR"
+    "heading": "Ďakujeme za účasť!",
+    "sentence": "Jedlo zabezpečuje {{name}}",
+    "hint": "Ťukni kamkoľvek a okno sa zavrie."
   }
 }

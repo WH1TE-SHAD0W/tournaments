@@ -3,12 +3,12 @@ import { expect as baseExpect, test, type APIRequestContext, type Browser } from
 import { logoPng } from './logo-png';
 import { signInAdminPage, signInBuffetPage, startSweepStack, SWEEP_PLAYER_NAMES, type SweepStack } from './route-sweep';
 
-// #1395: the thank-you in the QR card's place after a serving (SPN-010, SPN-009 item 4). Nothing of our own server is
+// #1395, #1455: the thank-you popup over the player's page after a serving (SPN-010, SPN-009 item 4). Nothing of our own server is
 // faked (#733): the route sweep's stack runs the real server; the buffet confirms and undoes through its real routes.
 
 const expect = baseExpect.configure({ timeout: 15000 });
 
-test.describe('SPN-010: the thank-you on the player page', () => {
+test.describe('SPN-010: the thank-you popup on the player page', () => {
   test.describe.configure({ mode: 'serial' });
   let stack: SweepStack;
   test.beforeAll(async () => {
@@ -57,7 +57,7 @@ test.describe('SPN-010: the thank-you on the player page', () => {
     expect(saved.status(), 'logo saved').toBe(200);
   }
 
-  test('SPN-010 AC1, AC2, AC3, AC7: a serving thanks with the catering sponsors within seconds; "Zobraziť QR" brings the code back; a later one thanks again', async ({ page, browser }, info) => {
+  test('SPN-010 AC1, AC2, AC3, AC7: a serving opens the popup over the page with the catering sponsors; a tap closes it; a later one opens it again', async ({ page, browser }, info) => {
     const { web, playerToken } = stack.fixture;
     await signInAdminPage(page, web);
     const { request } = page.context();
@@ -73,26 +73,33 @@ test.describe('SPN-010: the thank-you on the player page', () => {
     const desk = await buffet(browser);
     await desk.serve();
 
-    const thanks = page.getByRole('region', { name: 'Ďakujeme, že si prišiel!' });
-    await expect(thanks).toBeVisible({ timeout: 10_000 });
-    await expect(qr).toHaveCount(0);
-    await expect(thanks.getByRole('listitem')).toHaveText(['Hot dog dodal Pekáreň KováčDobrú chuť a veľa šťastia pri stole!', 'Klobása dodal Mäsiarstvo Horný a synovia, spol. s r. o., Banská Bystrica']);
-    await expect(thanks.getByText('Kováčska dielňa')).toHaveCount(0);
-    await thanks.scrollIntoViewIfNeeded();
-    await expect.poll(() => thanks.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const popup = page.getByRole('dialog', { name: 'Ďakujeme za účasť!' });
+    await expect(popup).toBeVisible({ timeout: 10_000 });
+    await expect(popup).toBeFocused();
+    await expect(qr).toHaveCount(1);
+    await expect(popup.getByRole('listitem')).toHaveText(['Jedlo zabezpečuje Pekáreň KováčDobrú chuť a veľa šťastia pri stole!', 'Jedlo zabezpečuje Mäsiarstvo Horný a synovia, spol. s r. o., Banská Bystrica']);
+    await expect(popup.getByText('Hot dog')).toHaveCount(0);
+    await expect(popup.getByText('Kováčska dielňa')).toHaveCount(0);
+    await expect(popup.getByText('Ťukni kamkoľvek a okno sa zavrie.')).toBeVisible();
+    await expect.poll(() => popup.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const box = await popup.boundingBox();
+    const view = page.viewportSize()!;
+    expect(box!.width).toBeGreaterThanOrEqual(view.width * 0.85);
+    expect(box!.height).toBeGreaterThanOrEqual(view.height * 0.85);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    const back = thanks.getByRole('button', { name: 'Zobraziť QR' });
-    expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: info.outputPath('player-thanks.png') });
 
-    await back.click();
-    await expect(qr.getByRole('img', { name: 'QR kód hráča pre bufet' })).toBeInViewport({ ratio: 1 });
+    await popup.getByText('Ťukni kamkoľvek a okno sa zavrie.').click();
+    await expect(popup).toHaveCount(0);
+    await expect(qr.getByRole('img', { name: 'QR kód hráča pre bufet' })).toBeVisible();
     await desk.serve();
-    await expect(thanks).toBeVisible({ timeout: 10_000 });
+    await expect(popup).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
     await desk.close();
   });
 
-  test('SPN-010 AC3, AC6: opening the page does not thank for an old serving; an undo and the end of the 2 minutes bring the QR card back', async ({ page, browser }) => {
+  test('SPN-010 AC3, AC6, AC8: opening the page does not thank for an old serving; an undo and the end of the 2 minutes close the popup', async ({ page, browser }) => {
     const { web, playerToken } = stack.fixture;
     await signInAdminPage(page, web);
     await addSponsor(page.context().request, { name: 'Cukráreň Balážová', category: 'catering', cateringItem: 'Koláč' });
@@ -104,26 +111,68 @@ test.describe('SPN-010: the thank-you on the player page', () => {
     await page.goto(`${web}/t/current/player?token=${playerToken}`);
     await sponsorsRead;
     const qr = page.getByRole('region', { name: 'Tvoj QR kód' });
-    const thanks = page.getByRole('region', { name: 'Ďakujeme, že si prišiel!' });
+    const popup = page.getByRole('dialog', { name: 'Ďakujeme za účasť!' });
     await qr.scrollIntoViewIfNeeded();
     // Two more answers: the first of them is on the page by the time the second comes.
     for (let i = 0; i < 2; i += 1) await page.waitForResponse((res) => new URL(res.url()).pathname === '/api/public/t/current/player');
     await expect(qr).toBeVisible();
-    await expect(thanks).toHaveCount(0);
+    await expect(popup).toHaveCount(0);
 
     await desk.serve();
-    await expect(thanks).toBeVisible({ timeout: 10_000 });
+    await expect(popup).toBeVisible({ timeout: 10_000 });
     await desk.undo();
-    await expect(qr).toBeVisible({ timeout: 10_000 });
-    await expect(thanks).toHaveCount(0);
+    await expect(popup).toHaveCount(0, { timeout: 10_000 });
 
     await desk.serve();
-    await expect(thanks).toBeVisible({ timeout: 10_000 });
+    await expect(popup).toBeVisible({ timeout: 10_000 });
     await page.clock.fastForward(100_000);
-    await expect(thanks).toBeVisible();
-    await page.clock.fastForward(20_000);
+    await expect(popup).toBeVisible();
+    await page.clock.fastForward(25_000);
+    await expect(popup).toHaveCount(0);
     await expect(qr).toBeVisible();
-    await expect(thanks).toHaveCount(0);
+    await desk.close();
+  });
+
+  test('SPN-010 AC7: with 24 sponsors only the list scrolls inside the popup, and scrolling or dragging it does not close it', async ({ page, browser }, info) => {
+    const { web, playerToken } = stack.fixture;
+    await signInAdminPage(page, web);
+    const { request } = page.context();
+    // The earlier tests added 4 sponsors; 20 more reach the 24 of SPN-002 item 6.
+    for (let i = 1; i <= 20; i += 1) await addSponsor(request, { name: `Pekáreň Kováč a synovia, pobočka ${i}`, category: 'catering', cateringItem: 'Rožok', thankYouText: 'Dobrú chuť a veľa šťastia pri stole!' });
+
+    const sponsorsRead = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/public/t/current/sponsors');
+    await page.goto(`${web}/t/current/player?token=${playerToken}`);
+    await sponsorsRead;
+    await page.getByRole('region', { name: 'Tvoj QR kód' }).scrollIntoViewIfNeeded();
+    const desk = await buffet(browser);
+    await desk.serve();
+
+    const popup = page.getByRole('dialog', { name: 'Ďakujeme za účasť!' });
+    await expect(popup).toBeVisible({ timeout: 10_000 });
+    const list = popup.getByRole('list');
+    await expect(list.getByRole('listitem')).toHaveCount(23);
+    const box = (await list.boundingBox())!;
+    if (info.project.name === 'phone-webkit') {
+      // Mobile WebKit has no mouse wheel, and a touch scroll sends no click: the list is scrolled from the page.
+      await list.evaluate((el) => el.scrollBy(0, 400));
+    } else {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 400);
+    }
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    if (info.project.name !== 'phone-webkit') {
+      // A mouse drag ends in a click; it is not a tap (the unit test covers the same guard on the phone).
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + 10, { steps: 5 });
+      await page.mouse.up();
+    }
+    await expect(popup).toBeVisible();
+    await expect(popup.getByRole('heading', { name: 'Ďakujeme za účasť!' })).toBeInViewport({ ratio: 1 });
+    await expect(popup.getByText('Ťukni kamkoľvek a okno sa zavrie.')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await popup.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await popup.getByText('Ťukni kamkoľvek a okno sa zavrie.').click();
+    await expect(popup).toHaveCount(0);
     await desk.close();
   });
 });
