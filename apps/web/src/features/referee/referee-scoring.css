@@ -595,7 +595,9 @@
   .ref-scoring-screen .ref-player-card .ref-game-points { display: contents; }
   .ref-scoring-screen .ref-sets-won { grid-area: 3 / 1; }
   .ref-scoring-screen .ref-player-card .ref-sets-won > b { font-size: 32px; }
-  .ref-scoring-screen .ref-pending-chip { grid-row: 5; margin-top: 0; }
+  /* The chip of a waiting point stands in for the hint, out of the flow, so it never makes the card taller. */
+  .ref-scoring-screen .ref-pending-chip { position: absolute; bottom: 0; left: 0; grid-area: 6 / 1 / 7 / 2; margin-top: 0; }
+  .ref-scoring-screen .ref-pending-chip + .ref-select-score { visibility: hidden; }
   .ref-scoring-screen .ref-select-score { grid-row: 6; margin-top: 0; }
   /* 34 px on the right stay free for the serve ball in the corner. */
   .ref-scoring-screen .ref-points-fit { grid-area: 1 / 2 / 6 / 3; height: 100%; width: calc(100% - 34px); }
@@ -610,4 +612,10 @@
   .ref-scoring-screen .ref-flag-button { min-height: 44px; margin: 0; padding: 0 6px; }
   .ref-scoring-screen .ref-score-main > .ref-score-pending,
   .ref-scoring-screen .ref-score-main > .ref-offline-badge { order: 2; }
+
+  /* What the referee must see is never under the bottom row: a lasting status takes the match line's place in the bar, and
+     a notice, which has its own button to close it, lies over the site header. Neither moves Undo. */
+  .ref-scoring-screen .ref-score-main > .ref-score-status { order: -2; flex: 1 1 0; justify-content: center; font-size: 10px; line-height: 1.25; white-space: normal; }
+  .ref-scoring-screen:has(.ref-score-status) > .ref-score-matchline { display: none; }
+  .ref-scoring-screen .ref-score-main > .ref-score-notice { position: fixed; z-index: 20; top: 0; left: 12px; right: 12px; padding: 0 0 0 12px; background: var(--background); }
 }

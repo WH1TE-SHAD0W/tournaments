@@ -140,8 +140,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      Default: on a phone held sideways (landscape, at most 500 px high, whatever the width) the match line
      and the times share one bar with the back link, the name, the sets and the tap hint stand in a column
      beside the points so that the points take the card's height, and Undo, still the widest, shares one row
-     with the two buttons of item 6. The whole screen fits without scrolling while no notice or question
-     shows; portrait and higher wide screens keep their layout (settled by default, 2026-12-22, #1417).
+     with the two buttons of item 6. The whole screen fits without scrolling while no question shows: a
+     lasting status ("not synced", a reported problem) takes the match line's place, and a notice lies over the
+     site header until it is closed; portrait and higher wide screens keep their layout (settled by default, 2026-12-22, #1417).
   6. Under the two cards, Undo is the largest control, and the global row below it holds the
      retirement ("Zaznamenať odstúpenie", SCO-010 item 2) and "Nahlásiť problém" (SCO-010 item 3)
      next to each other.

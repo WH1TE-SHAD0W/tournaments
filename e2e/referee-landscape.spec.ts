@@ -1,5 +1,5 @@
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test';
-import { openRoute, startSweepStack, sweepSql, SWEEP_PLAYER_NAMES, SWEEP_ROUTES, type SweepStack } from './route-sweep';
+import { openRoute, startSweepStack, sweepSql, SWEEP_ROUTES, type SweepStack } from './route-sweep';
 
 // SCO-005 item 5 Default (#1417): a phone held sideways. The points take the card's height, and the whole scoring screen
 // fits without scrolling, every control at least 44 px. Nothing of our own server is faked (#733): the route sweep's stack
@@ -7,8 +7,8 @@ import { openRoute, startSweepStack, sweepSql, SWEEP_PLAYER_NAMES, SWEEP_ROUTES,
 
 const expect = baseExpect.configure({ timeout: 15000 });
 const SCREEN = SWEEP_ROUTES.find((r) => r.path === '/t/$tournamentId/referee/match/$id')!;
-/** A long synthetic name: it wraps beside the points and must not push them out. */
-const LONG_NAME = 'Zuzana Balážová-Hrušovská';
+/** Long synthetic names for both players of the match: they wrap beside the points and must not push them out. */
+const LONG_NAMES = ['Zuzana Balážová-Hrušovská', 'Zdenka Kováčová-Horváthová'];
 
 const SIZES = [
   { width: 844, height: 390 },
@@ -21,7 +21,7 @@ const SIZES = [
 const cards = (page: Page) => page.locator('.ref-score-player');
 
 /** Every control of the screen is inside the viewport without scrolling, 44 px or more, and not covered by another. */
-async function expectReachable(page: Page, control: Locator, size: { width: number; height: number }) {
+async function expectReachable(control: Locator, size: { width: number; height: number }) {
   const label = await control.evaluate((el) => el.getAttribute('aria-label') ?? el.textContent);
   const box = (await control.boundingBox())!;
   // Layout rounds sub-pixels (a 44 px target can measure 43.99): compare to one decimal.
@@ -54,7 +54,9 @@ test.describe('scoring on a phone held sideways', () => {
   test.beforeAll(async () => {
     test.setTimeout(240_000);
     stack = await startSweepStack();
-    await sweepSql(stack, 'UPDATE players SET name = $1 WHERE name = $2', [LONG_NAME, SWEEP_PLAYER_NAMES[0]]);
+    for (const [i, side] of (['player_a_id', 'player_b_id'] as const).entries()) {
+      await sweepSql(stack, `UPDATE players SET name = $1 WHERE id = (SELECT ${side} FROM matches WHERE id = $2)`, [LONG_NAMES[i], stack.fixture.matchId]);
+    }
   });
 
   test.afterAll(async () => {
@@ -99,24 +101,46 @@ test.describe('scoring on a phone held sideways', () => {
           expect(m.cut, `${at}: cut off or over the points`).toEqual([]);
           expect(m.ballClear, `${at}: the serve ball beside the points`).toBe(true);
         }
-        for (const control of await page.locator('main a:visible, main button:visible').all()) await expectReachable(page, control, size);
+        for (const control of await page.locator('main a:visible, main button:visible').all()) await expectReachable(control, size);
       }
     });
   }
 
-  test('SCO-005 AC4 Default: a tap in landscape counts, and no button moves while the point is on its way', async ({ page }) => {
+  test('SCO-005 AC4 Default: in landscape a waiting point, its "not synced" badge and the undo notice move no button', async ({ page, context }) => {
     await setScore(stack, 3, 2);
-    await page.setViewportSize(SIZES[1]!);
+    // The smallest size: the least height to spare.
+    const size = SIZES[2]!;
+    await page.setViewportSize(size);
     await openRoute(page, SCREEN, stack.fixture);
     const undo = page.locator('.ref-undo-large');
-    const points = cards(page).first().locator('.ref-current-points');
+    const card = cards(page).first();
+    const points = card.locator('.ref-current-points');
     await expect(points).toHaveText(/^\d+$/);
     const start = Number(await points.textContent());
     const before = await undo.boundingBox();
-    await cards(page).first().click();
+
+    // Offline, the tap stays on its way for as long as the test looks.
+    await context.setOffline(true);
+    await card.click();
+    await expect(card.locator('.ref-pending-chip')).toBeVisible();
+    const badge = page.locator('.ref-score-main > .ref-offline-badge');
+    await expect(badge).toBeInViewport({ ratio: 1 });
     expect(await undo.boundingBox()).toEqual(before);
+
+    await context.setOffline(false);
+    await expect(card.locator('.ref-pending-chip')).toHaveCount(0);
     await expect(points).toHaveText(String(start + 1));
-    await expect(undo).toBeEnabled();
+
+    await undo.click();
+    const notice = page.locator('.ref-score-notice');
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect(points).toHaveText(String(start));
     expect(await undo.boundingBox()).toEqual(before);
+    // The notice lies over the site header; every control of the scoring screen, its own button included, stays reachable.
+    for (const control of await page.locator('.ref-scoring-screen a:visible, .ref-scoring-screen button:visible').all()) {
+      await expectReachable(control, size);
+    }
+    await notice.getByRole('button').click();
+    await expect(notice).toHaveCount(0);
   });
 });

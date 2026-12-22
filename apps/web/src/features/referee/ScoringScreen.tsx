@@ -287,7 +287,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               )}
               {s.held && !state.stop && <p className="ref-score-pending" role="status">{t("score.refreshing")}</p>}
 
-              {pendingCount > 0 && s.unsynced && <span className="ref-offline-badge" role="status"><WifiOff />{t("score.not_synced")}</span>}
+              {pendingCount > 0 && s.unsynced && <span className="ref-offline-badge ref-score-status" role="status"><WifiOff />{t("score.not_synced")}</span>}
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
               {s.deskHint && !s.confirmWaiting && !s.finishWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
@@ -322,9 +322,9 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                   {t("issue.open")}
                 </button>
               </div>
-              {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
+              {issueNotice && <p className="ref-score-pending ref-score-status" role="status">{issueNotice}</p>}
               {frozen && !tmo.running && (
-                <p className="ref-score-pending" role="status">
+                <p className="ref-score-pending ref-score-status" role="status">
                   {subjectName ? t("timeout.unresolved_named", { name: subjectName }) : t("timeout.unresolved")}
                 </p>
               )}
