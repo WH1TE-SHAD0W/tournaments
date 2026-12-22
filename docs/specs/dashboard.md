@@ -270,20 +270,20 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 3 settled by
   default, 2026-12-18. 2026-12-18: the screen delivered by #1030; implemented.
 
-### DSH-011 `/navod` walks the organiser, the player and the referee through the day
-- **Status:** implemented
-- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`)
+### DSH-011 `/navod` walks the organiser, the player, the referee and the buffet server through the day
+- **Status:** accepted
+- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`); the 2026-12-22 changes to items 1, 2 and 4 wait for #1404
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
      tournament data and calls no endpoint except the header's organiser session check (DSH-014 item 3). It never
-     shows the referee PIN or any personal data (registration has no key, REG-001).
-  2. It has three walkthroughs, each a numbered list of steps in Slovak, in this order:
+     shows the referee PIN, the buffet PIN or any personal data (registration has no key, REG-001).
+  2. It has four walkthroughs, each a numbered list of steps in Slovak, in this order:
      - **Organiser** (the admin who runs the event): sign in to the admin console with email and
        password; set up the tournament (name, date, venue, tables, match formats); open
        registration, put the QR code up at the venue and add walk-in players by hand; check the
        shared pool, accept the suggested division splits and fix duplicates; generate the groups
        of each division (shuffle, pin, swap), then lock and start the division; share the referee
-       PIN with the referees; run the day from the live control room (table queues, calling
+       PIN with the referees; share the buffet PIN with the buffet servers (BUF-001); run the day from the live control room (table queues, calling
        players, reassigning, resolving issue flags, score corrections); when the groups finish,
        advance the qualifiers and run the bracket through the final and the third-place match;
        export the results, print diplomas for the top three, and delete a player's data on
@@ -292,7 +292,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
        the box when the player is under 16); keep the personal link from the confirmation page
        (bookmark it or add it to the home screen); open Player view for the division, the group
        and the next match; watch for being called (the table and the opponent appear on the
-       player's page and on the TV); play, follow the Groups tab to see who qualifies, then the
+       player's page and on the TV); show the QR code on the personal-link page at the buffet (BUF-008); play, follow the Groups tab to see who qualifies, then the
        Playoffs tab for the bracket; to change or withdraw the registration, ask at the desk.
      - **Referee:** open the referee page, enter the shared PIN and type your name; pick a match
        from the list (or the one called to your table); score by tapping the big buttons for each
@@ -300,9 +300,16 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
        when asked; confirm each set and the match when prompted; handle the exceptions (a walkover
        after the no-show timer, a retirement, handing the match over when the phone dies); return
        to the list for the next match.
+     - **Buffet:** get the buffet PIN from the organiser; open the tournament and tap "Bufet" in the header (on a phone,
+       in the header's menu, DSH-012); enter the PIN and type your name (BUF-002); scan the QR code on the player's personal-link page, or find the player in
+       the list (BUF-004, BUF-009); confirm the serving in the popup (BUF-005); undo the latest serving if it was a
+       mistake, with a confirmation (BUF-006); sign out when your shift ends. It also says that a phone holds one PIN
+       role at a time: signing in to the buffet ends a referee session on it (BUF-011), so a referee using the same
+       phone finishes or hands over the match and signs out first.
+     Default: the wording of the Buffet walkthrough and of the two new steps (organiser, player).
   3. The start page `/` (DSH-008) links to `/navod`.
-  4. Default: the top of the page has one link to each of the three walkthroughs, which jumps to
-     it on the same page.
+  4. Default: the top of the page has one link to each of the four walkthroughs, which jumps to
+     it on the same page: "Organizátor", "Hráč", "Rozhodca" and "Bufet".
   5. Default: the page is laid out for a phone (390×844) first and needs no horizontal scrolling
      there.
 - **History:** 2026-12-18: added by owner's decision on #914 ("Use the defaults"): the path is
@@ -310,6 +317,9 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
   2026-12-22: item 1 names the header's session check (DSH-014, #1397); the page itself is unchanged, so the status stays.
+  2026-12-22: owner's request of 22 December 2026 (#1403, epic #1396): the Buffet walkthrough and one new step each
+  for the organiser and the player (item 2), four jump links (item 4), and the buffet PIN named beside the referee PIN
+  (item 1). The wording of the steps settled by default, 2026-12-22. Status back to accepted until #1404's build.
 
 ### DSH-012 The tournament header links to the tournament list, the manual and the sign-ins, and has a register button
 - **Status:** accepted
