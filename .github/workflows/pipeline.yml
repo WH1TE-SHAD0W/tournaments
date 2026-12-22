@@ -251,8 +251,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The runner's Ubuntu mirror is sometimes so slow that apt takes 15 minutes (#1462); normally this
+      # step takes under 70 s. So each attempt is cut off, and the second one uses the main Ubuntu archive.
+      # install-deps runs as root under `timeout`, so the cut-off can also kill apt. Packages already
+      # downloaded are kept for the second attempt.
       - name: Install Playwright Browsers
-        run: pnpm exec playwright install webkit --with-deps
+        timeout-minutes: 6
+        run: |
+          # A killed attempt's dpkg can live a little longer; the next one waits for its lock.
+          echo 'DPkg::Lock::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99-lock-wait
+          for attempt in 1 2; do
+            if sudo env "PATH=$PATH" timeout -k 10 150 node_modules/.bin/playwright install-deps webkit &&
+              timeout -k 10 60 node_modules/.bin/playwright install webkit; then
+              exit 0
+            fi
+            echo "::warning::Playwright WebKit install attempt $attempt failed or timed out"
+            sudo sed -i 's#//azure\.archive\.#//archive.#g' /etc/apt/apt-mirrors.txt || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
 
       - name: Run Playwright WebKit E2E
         run: pnpm e2e --shard=${{ matrix.shard }}/3
