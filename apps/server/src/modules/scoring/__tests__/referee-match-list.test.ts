@@ -211,7 +211,7 @@ describe('SCO-002: the referee match list', () => {
       expect(Object.keys(first).sort()).toEqual([
         'bestOf', 'calledAt', 'divisionName', 'groupName', 'id', 'lock', 'noShowAt', 'playerA', 'playerB', 'queuePosition', 'refereeName', 'round', 'score', 'stage', 'status', 'version',
       ]);
-      expect(Object.keys(first.playerA).sort()).toEqual(['id', 'name']);
+      expect(Object.keys(first.playerA).sort()).toEqual(['id', 'name', 'nickname']);
       const bad = await get(app, cookie, { 'x-device-id': 'x'.repeat(101) });
       expect(bad.status).toBe(400);
       expect(await bad.json()).toEqual({ code: 'VALIDATION_ERROR', field: 'deviceId' });

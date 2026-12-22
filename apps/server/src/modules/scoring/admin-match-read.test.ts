@@ -10,7 +10,7 @@ import { games, matches } from './schema.js';
 
 /**
  * ADM-006 (#427): `GET /api/admin/t/:tournamentId/matches/:id` gives the admin's match editor one match: its version,
- * status, best-of, players (id and full name), winner side and stored sets. Admin only; no age, sex or contact.
+ * status, best-of, players (id, full name and nickname), winner side and stored sets. Admin only; no age, sex or contact.
  */
 async function adminCookie(db: Db): Promise<string> {
   const auth = createAuth(db);
@@ -43,7 +43,7 @@ describe('ADM-006 AC1: the editor reads the match it sets the result of', () => 
       const body = (await res.json()) as { match: Record<string, unknown> };
       expect(body.match).toEqual({
         id, version: 4, stage: 'playoff', status: 'completed', bestOf: 5,
-        playerA: { id: p.a, name: expect.any(String) }, playerB: { id: p.b, name: expect.any(String) },
+        playerA: { id: p.a, name: expect.any(String), nickname: null }, playerB: { id: p.b, name: expect.any(String), nickname: null },
         winner: 'B', sets: [{ pointsA: 11, pointsB: 13 }, { pointsA: 9, pointsB: 11 }],
       });
       expect(JSON.stringify(body)).not.toMatch(/"(age|sex|phone|email)"/);

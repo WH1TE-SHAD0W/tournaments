@@ -89,7 +89,7 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
     .from(groups)
     .where(eq(groups.divisionId, divisionId));
   const members = await db
-    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status, clubPlayer: players.clubPlayer })
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, nickname: players.nickname, status: players.status, clubPlayer: players.clubPlayer })
     .from(groupMemberships)
     .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
     .innerJoin(players, eq(groupMemberships.playerId, players.id))
@@ -349,6 +349,7 @@ export interface PreviewQualifier {
   seed: number;
   playerId: string;
   name: string;
+  nickname: string | null;
   groupId: string;
   groupName: string;
 }
@@ -393,7 +394,7 @@ function previewOf(view: QualifiersView, stage: string, bracketMode: BracketMode
   if (view.status === 'confirmed') return { ...empty, blocker: 'confirmed' };
   if (!bracketCanBeConfirmed(view)) return { ...empty, blocker: 'not_settled' };
   const qualifiers: PreviewQualifier[] = view.qualifiers
-    .map((q) => ({ seed: q.seed, playerId: q.playerId, name: q.name, groupId: q.groupId, groupName: q.groupName }))
+    .map((q) => ({ seed: q.seed, playerId: q.playerId, name: q.name, nickname: q.nickname, groupId: q.groupId, groupName: q.groupName }))
     .sort((a, b) => a.seed - b.seed);
   const seeded: BracketQualifier[] = qualifiers.map((q) => ({ seed: q.seed, playerId: q.playerId, groupId: q.groupId }));
   const built = previewBracket(seeded);
@@ -539,13 +540,19 @@ export interface FinalPlacingsView {
   reason: string | null;
   canComplete: boolean;
   version: string | null;
-  placings: { place: number; playerId: string; name: string }[];
+  placings: { place: number; playerId: string; name: string; nickname: string | null }[];
 }
 
-async function namesOf(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+/** The names an admin screen shows (REG-008 item 6); exports read `name` only (item 8). */
+interface PlayerNames {
+  name: string;
+  nickname: string | null;
+}
+
+async function namesOf(db: Db, ids: readonly string[]): Promise<Map<string, PlayerNames>> {
   if (ids.length === 0) return new Map();
-  const rows = await db.select({ id: players.id, name: players.name }).from(players).where(inArray(players.id, [...ids]));
-  return new Map(rows.map((r) => [r.id, r.name]));
+  const rows = await db.select({ id: players.id, name: players.name, nickname: players.nickname }).from(players).where(inArray(players.id, [...ids]));
+  return new Map(rows.map((r) => [r.id, { name: r.name, nickname: r.nickname }]));
 }
 
 async function placingsView(db: Db, division: { id: string; stage: string }): Promise<{ view: FinalPlacingsView; outcome: PlacingsOutcome | null }> {
@@ -554,10 +561,10 @@ async function placingsView(db: Db, division: { id: string; stage: string }): Pr
   };
   if (division.stage === 'completed') {
     const stored = await db
-      .select({ playerId: players.id, place: players.finalPlacing, name: players.name })
+      .select({ playerId: players.id, place: players.finalPlacing, name: players.name, nickname: players.nickname })
       .from(players)
       .where(and(eq(players.divisionId, division.id), isNotNull(players.finalPlacing)));
-    const placings = stored.map((p) => ({ place: p.place!, playerId: p.playerId, name: p.name })).sort((a, b) => a.place - b.place);
+    const placings = stored.map((p) => ({ place: p.place!, playerId: p.playerId, name: p.name, nickname: p.nickname })).sort((a, b) => a.place - b.place);
     return { view: { ...base, status: 'completed', placings }, outcome: null };
   }
   if (division.stage === 'group_stage') {
@@ -603,7 +610,7 @@ async function fixedOrWaiting(
       status: 'fixed',
       canComplete: true,
       version: placingsVersion(division.id, division.stage, outcome),
-      placings: outcome.placings.map((p) => ({ place: p.place, playerId: p.playerId, name: names.get(p.playerId) ?? '' })),
+      placings: outcome.placings.map((p) => ({ place: p.place, playerId: p.playerId, ...(names.get(p.playerId) ?? { name: '', nickname: null }) })),
     },
     outcome,
   };

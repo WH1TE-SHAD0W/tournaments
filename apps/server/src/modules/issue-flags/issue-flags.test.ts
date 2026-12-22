@@ -340,7 +340,7 @@ describe('TAB-006 AC2: the admin lists and resolves flags', () => {
       await w.flag(m1, { kind: 'injury', refereeName: REFEREE });
       await w.flag(m2, { kind: 'dispute', refereeName: REFEREE });
       let flags = (await w.adminCall('GET', '')).body.flags as Array<Record<string, unknown>>;
-      expect(flags[0].match).toEqual({ stage: 'group', round: 1, status: 'called', divisionName: 'Muži', playerA: 'Jozef Horváth', playerB: 'Mária Kováčová', tableId: 't1', tableLabel: 'Stôl 1' });
+      expect(flags[0].match).toEqual({ stage: 'group', round: 1, status: 'called', divisionName: 'Muži', playerA: 'Jozef Horváth', playerB: 'Mária Kováčová', nicknameA: null, nicknameB: null, tableId: 't1', tableLabel: 'Stôl 1' });
       expect(flags[1].match).toMatchObject({ playerA: 'Peter Novák', playerB: 'Lucia Szabová', tableId: 't2' });
 
       // The match row goes (its flags keep their table and name; the foreign key sets matchId to null).

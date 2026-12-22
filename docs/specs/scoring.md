@@ -56,7 +56,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322
+- **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322; item 4 on the server by #1412 (`nickname` in the list; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`)
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
@@ -75,6 +75,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   next tap renews the lock (SCO-005); other devices see `expired`. Its match stays on top of the list. (settled by default, 2026-12-17)
   2026-12-22: owner's decision (#1406, epic #1405): item 4 added (the nickname beside the real name, answer 5a; the search
   matching both settled by default, 2026-12-22). Status back to accepted until the nickname build.
+  2026-12-22: item 4 implemented on the server via #1412; the screens follow in #1414.
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted

@@ -288,8 +288,8 @@ export interface AdminMatchView {
   stage: 'group' | 'playoff' | 'decider';
   status: string;
   bestOf: number;
-  playerA: { id: string; name: string } | null;
-  playerB: { id: string; name: string } | null;
+  playerA: { id: string; name: string; nickname: string | null } | null;
+  playerB: { id: string; name: string; nickname: string | null } | null;
   winner: 'A' | 'B' | null;
   sets: { pointsA: number; pointsB: number }[];
 }
@@ -301,7 +301,7 @@ export async function readMatchForEdit(db: Db, matchId: string): Promise<AdminMa
   const [row] = await db
     .select({
       id: matches.id, version: matches.version, stage: matches.stage, status: matches.status, bestOf: matches.bestOf, winnerId: matches.winnerId,
-      aId: matches.playerAId, aName: pa.name, bId: matches.playerBId, bName: pb.name,
+      aId: matches.playerAId, aName: pa.name, aNickname: pa.nickname, bId: matches.playerBId, bName: pb.name, bNickname: pb.nickname,
     })
     .from(matches)
     .leftJoin(pa, eq(pa.id, matches.playerAId))
@@ -312,8 +312,8 @@ export async function readMatchForEdit(db: Db, matchId: string): Promise<AdminMa
   const winner = row.winnerId === null ? null : row.winnerId === row.aId ? 'A' : row.winnerId === row.bId ? 'B' : null;
   return {
     id: row.id, version: row.version, stage: row.stage, status: row.status, bestOf: row.bestOf,
-    playerA: row.aId && row.aName !== null ? { id: row.aId, name: row.aName } : null,
-    playerB: row.bId && row.bName !== null ? { id: row.bId, name: row.bName } : null,
+    playerA: row.aId && row.aName !== null ? { id: row.aId, name: row.aName, nickname: row.aNickname } : null,
+    playerB: row.bId && row.bName !== null ? { id: row.bId, name: row.bName, nickname: row.bNickname } : null,
     winner, sets,
   };
 }

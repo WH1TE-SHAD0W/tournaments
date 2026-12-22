@@ -10,6 +10,7 @@ import { createAuditRoutes } from '../audit/routes.js';
 import { createAdminExportRoutes } from '../admin/routes.js';
 import { createExportsRoutes } from '../exports/routes.js';
 import { createAdminMatchRoutes } from '../scoring/routes.js';
+import { createConsolePlayRoutes } from '../public/console-reads.js';
 import { createSponsorsRoutes } from '../sponsors/routes.js';
 import { createTournamentRoutes } from './routes.js';
 import type { BlobStore } from '../../lib/blob-store.js';
@@ -41,6 +42,8 @@ export function createTournamentScopedRoutes(
       .route('/export', createAdminExportRoutes(db))
       .route('/export', createExportsRoutes(db, { store: options.blobStore }))
       .route('/matches', createAdminMatchRoutes(db))
+      // #1412: matches, standings and bracket with the real names and nicknames (REG-008 item 6).
+      .route('/play', createConsolePlayRoutes(db))
       // ADM-015, ADM-017: the tournament's diploma template (upload, preview, save, delete).
       .route('/diploma-template', createDiplomaTemplateRoutes(db, { store: options.blobStore ?? null, analyzer: options.diplomaAnalyzer ?? null }))
       // SPN-002, SPN-003: the tournament's sponsors and their logos.

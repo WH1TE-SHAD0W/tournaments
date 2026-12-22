@@ -10,6 +10,7 @@ import { staticCacheHeaders } from './lib/static-cache.js';
 import { createConsoleSessionMiddleware, requirePlatformAdmin } from './lib/admin-middleware.js';
 import { createTournamentRoutes } from './modules/tournament/routes.js';
 import { createBuffetRoutes } from './modules/buffet/routes.js';
+import { createConsolePlayRoutes } from './modules/public/console-reads.js';
 import { createTournamentScopedRoutes } from './modules/tournament/scoped-routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
@@ -118,6 +119,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/export', createAdminExportRoutes(database))
     .route('/export', createExportsRoutes(database, { store: blobStore }))
     .route('/matches', createAdminMatchRoutes(database))
+    .route('/play', createConsolePlayRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()

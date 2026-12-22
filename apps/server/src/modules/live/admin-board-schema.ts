@@ -8,12 +8,15 @@ import { publicTableMatchSchema, publicTableQueueItemSchema, publicTableSnapshot
  * only; the public snapshot, the public table routes and the live payloads keep `publicTableSnapshotSchema`, which
  * has no version.
  */
+/** REG-008 item 6: `playerA`/`playerB` are the real names here, with the nickname (null when none) beside them. */
+const nicknames = { nicknameA: z.string().nullable(), nicknameB: z.string().nullable() };
+
 // The referee's typed name is public on the TV (#971) but the board never needed it (TAB-006 item 1): it stays off,
 // and so do the TV card's set stamps (`games`, `setStartedAt`, `matchStartedAt`, #993) and its stage line (#1102).
 // The cards given and the used timeouts stay on: the board shows them on each player's side (TAB-006 item 1, #1239).
 export const adminTableMatchSchema = publicTableMatchSchema
-  .omit({ refereeName: true, games: true, setStartedAt: true, matchStartedAt: true, startLeft: true, stage: true, timeoutPlayer: true }).extend({ version: matchVersionSchema });
-export const adminTableQueueItemSchema = publicTableQueueItemSchema.omit({ stage: true }).extend({ version: matchVersionSchema });
+  .omit({ refereeName: true, games: true, setStartedAt: true, matchStartedAt: true, startLeft: true, stage: true, timeoutPlayer: true }).extend({ version: matchVersionSchema, ...nicknames });
+export const adminTableQueueItemSchema = publicTableQueueItemSchema.omit({ stage: true }).extend({ version: matchVersionSchema, ...nicknames });
 
 export const adminTableSnapshotSchema = publicTableSnapshotSchema.extend({
   current: adminTableMatchSchema.nullable(),

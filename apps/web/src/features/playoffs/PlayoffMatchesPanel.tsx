@@ -3,13 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Pencil } from 'lucide-react';
 import { adminKey } from '../admin/admin-api';
-import { fetchBracket, type PublicBracketMatch } from '../dashboard/playoffs/bracket-api';
+import { fetchConsoleBracket, type ConsoleBracketMatch } from './playoffs-api';
 import { MatchEditorDialog } from '../match-editor/MatchEditorDialog';
 
 /**
  * ADM-006 (#427): once the bracket is confirmed, its matches are listed with a button that opens the admin's match editor
- * (a result is set or changed there, with the knock-on preview). Read from the public bracket (names, statuses and set
- * results only). No v0 design lists the bracket's matches for editing: the list is composed from the playoffs screen's
+ * (a result is set or changed there, with the knock-on preview). Read from the console's bracket (real names, statuses
+ * and set results). No v0 design lists the bracket's matches for editing: the list is composed from the playoffs screen's
  * panel and data table (`admin-panel`, `admin-data-table`) and the admin buttons (ADR 0015).
  */
 export function PlayoffMatchesPanel({ divisionId, onSaved }: { divisionId: string; onSaved: (text: string) => void }) {
@@ -17,9 +17,9 @@ export function PlayoffMatchesPanel({ divisionId, onSaved }: { divisionId: strin
   const { t: tAdmin } = useTranslation('admin');
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<string | null>(null);
-  const query = useQuery({ queryKey: adminKey('playoffs', divisionId, 'matches'), queryFn: ({ signal }) => fetchBracket(signal) });
+  const query = useQuery({ queryKey: adminKey('playoffs', divisionId, 'matches'), queryFn: ({ signal }) => fetchConsoleBracket(signal) });
   const division = query.data?.divisions.find((d) => d.id === divisionId);
-  const rows: Array<{ label: string; match: PublicBracketMatch }> = division
+  const rows: Array<{ label: string; match: ConsoleBracketMatch }> = division
     ? [
         ...division.rounds.flatMap((r) => r.matches.map((match) => ({ label: t('matches.round', { round: r.round }), match }))),
         ...(division.thirdPlace ? [{ label: t('matches.thirdPlace'), match: division.thirdPlace }] : []),

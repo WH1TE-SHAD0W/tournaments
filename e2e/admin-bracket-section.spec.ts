@@ -44,7 +44,7 @@ async function fakeServer(page: Page) {
   await page.route('**/api/auth/get-session', (route) => route.fulfill(json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } })));
   await page.route('**/api/public/tournament', (route) => route.fulfill(json({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] })));
   await page.route('**/api/admin/t/*/divisions', (route) => route.fulfill(json(DIVISIONS)));
-  await page.route('**/api/public/t/t1/bracket**', (route) =>
+  await page.route('**/api/admin/t/t1/play/bracket**', (route) =>
     route.fulfill(json({
       divisions: [{
         id: 'div-m', name: 'Muži 18–35', stage: 'playoffs',
@@ -72,7 +72,7 @@ async function fakeServer(page: Page) {
   await page.route('**/api/admin/t/*/players**', (route) => route.fulfill(json({ players: [] })));
   await page.route('**/api/admin/t/*/divisions/*/group-sizes', (route) => route.fulfill(json({ playerCount: 0, groupSizes: [], smallDivisionOptions: [] })));
   await page.route('**/api/admin/t/*/divisions/*/groups', (route) => route.fulfill(json([])));
-  await page.route('**/api/public/standings**', (route) => route.fulfill(json({ divisions: [] })));
+  await page.route('**/api/admin/t/t1/play/standings**', (route) => route.fulfill(json({ divisions: [] })));
   return { asked };
 }
 
@@ -122,7 +122,7 @@ test('#1118: "Otvoriť skupiny" opens the groups board of that division', async 
 
 test('#1118 BRK-004 AC1: a confirmed bracket whose pairings cannot be read says so on its card, never an empty card', async ({ page }) => {
   await fakeServer(page);
-  await page.route('**/api/public/t/t1/bracket**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'INTERNAL_ERROR' } }) }));
+  await page.route('**/api/admin/t/t1/play/bracket**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'INTERNAL_ERROR' } }) }));
   await page.goto('/admin/t/t1/bracket');
   const men = page.locator('[data-division-id="div-m"]');
   await expect(men.getByText('Vygenerované')).toBeVisible();

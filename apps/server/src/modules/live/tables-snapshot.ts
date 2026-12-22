@@ -80,6 +80,8 @@ async function readTables<T>(
           refereeName: matches.refereeName,
           nameA: nameOf(playerA),
           nameB: nameOf(playerB),
+          nicknameA: playerA.nickname,
+          nicknameB: playerB.nickname,
           pointsA: liveMatchStates.pointsA,
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,

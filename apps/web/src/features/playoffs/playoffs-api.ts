@@ -4,8 +4,9 @@ import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
 import type { ErrorCode } from '@tournaments/server/lib/errors';
 import { adminKey, adminRequest } from '../admin/admin-api';
+import type { ConsoleBracket, ConsoleBracketMatch } from '../../../../server/src/modules/public/console-reads';
 
-export type { Bracket, BracketMode, PlayerComparison };
+export type { Bracket, BracketMode, ConsoleBracketMatch, PlayerComparison };
 export type TieDecider = 'play_in' | 'mini_round_robin' | 'draw';
 
 /*
@@ -300,4 +301,11 @@ export function forceUnplayedMatch(
   return adminRequest(queryClient, async () =>
     read<{ groupStage: GroupStageView }>(await unplayedRoutes()[':matchId'][action.kind].$post({ param }, jsonInit(body)), hasGroupStage),
   );
+}
+
+/** The console's bracket of the page's tournament (DSH-005 shape), with real names and nicknames (REG-008 item 6). */
+export async function fetchConsoleBracket(signal?: AbortSignal): Promise<ConsoleBracket> {
+  const res = await api.api.admin.play.bracket.$get({ query: {} }, { init: { signal } });
+  if (!res.ok) throw new Error('bracket');
+  return (await res.json()) as ConsoleBracket;
 }

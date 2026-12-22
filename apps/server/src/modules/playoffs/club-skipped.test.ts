@@ -13,7 +13,7 @@ const markClub = (db: Db, id: string) => db.update(players).set({ clubPlayer: tr
 type Skipped = Array<{
   groupId: string;
   groupName: string;
-  pairs: Array<{ skipped: { playerId: string; name: string }; movedUp: { playerId: string; name: string } | null }>;
+  pairs: Array<{ skipped: { playerId: string; name: string; nickname: string | null }; movedUp: { playerId: string; name: string; nickname: string | null } | null }>;
 }>;
 
 /** Two groups of three in division d1; `1` beats `2` and `3`, `2` beats `3`, so the groups are level with each other. */
@@ -38,7 +38,7 @@ describe('ADM-019 item 4 / BRK-004 item 7: the skipped club players and who move
       expect(skipped[0]!.groupId).toBe('ga');
       expect(skipped[0]!.groupName).toBe('Skupina ga');
       expect(skipped[0]!.pairs).toEqual([
-        { skipped: { playerId: p.a1, name: await nameOf(ctx.db, p.a1!) }, movedUp: { playerId: p.a3, name: await nameOf(ctx.db, p.a3!) } },
+        { skipped: { playerId: p.a1, name: await nameOf(ctx.db, p.a1!), nickname: null }, movedUp: { playerId: p.a3, name: await nameOf(ctx.db, p.a3!), nickname: null } },
       ]);
       // The real qualifiers are the ones who moved up; the skipped player is in neither list.
       expect(body.qualifiers.map((q: { playerId: string }) => q.playerId)).not.toContain(p.a1);

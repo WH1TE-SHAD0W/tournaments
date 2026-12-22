@@ -109,7 +109,7 @@ async function fakeServer(page: Page, state: { divisions: Division[]; groups: Gr
   );
   // The broad patterns come first; the exact routes are registered after them, so they win.
   await page.route('**/api/admin/t/*/divisions**', (route) => json(route, 404, { code: 'NOT_FOUND' }));
-  await page.route('**/api/public/standings**', (route) => json(route, 200, standings()));
+  await page.route(/\/api\/admin\/(t\/[^/]+\/)?play\/standings/, (route) => json(route, 200, standings()));
   await page.route('**/api/admin/t/*/divisions', (route) => json(route, 200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} }))));
   await page.route('**/api/admin/t/*/divisions/div-m/groups', (route) => json(route, 200, state.groups));
   await page.route('**/api/admin/t/*/divisions/div-m/lock', (route) => {
