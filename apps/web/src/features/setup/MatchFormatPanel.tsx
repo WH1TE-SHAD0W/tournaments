@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,8 @@ import { adminKey, adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
 import { fetchSetup, saveMatchFormats, setupKey, type SetupRecord } from './setup-api';
 import { BestOfTable } from './BestOfTable';
-import type { PinNotice } from './RefereePinPanel';
+import { PanelNotice } from './PanelNotice';
+import { useKeepFocus, usePanelNotice } from './panel-notice';
 import {
   FORMAT_KEYS,
   changedFormatKeys,
@@ -28,7 +29,6 @@ interface MatchFormatPanelProps {
   onPendingChange: (pending: boolean) => void;
   /** The saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
-  onNotice: (notice: PinNotice) => void;
 }
 
 /** The version a change is made against, and the format values the admin saw when it was pinned. */
@@ -48,9 +48,12 @@ interface Pin {
  * the version, and that alone must not refuse the format change (the version guard is for a change of the formats).
  * Saving changes only the matches created afterwards; the screen says so.
  */
-export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved, onNotice }: MatchFormatPanelProps) {
+export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved }: MatchFormatPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const [notice, setNotice] = usePanelNotice();
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useKeepFocus(pending, saveRef);
   const [typed, setTyped] = useState<Partial<Record<FormatKey, BestOf>>>({});
   const [pin, setPin] = useState<Pin | null>(null);
   const saved = tournamentFormat(record.settings);
@@ -70,14 +73,14 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
     if (patch === null) {
       setTyped({});
       setPin(null);
-      onNotice({ tone: 'status', text: t('setup.format.unchanged') });
+      setNotice({ tone: 'status', text: t('setup.format.unchanged') });
       return;
     }
     // While the formats are as the admin saw them, a version change by this page's details or PIN save is not a conflict.
     const version = pin === null || pin.formats === savedText ? record.version : pin.version;
     const sentKeys = changedFormatKeys(saved, typed);
     onPendingChange(true);
-    onNotice(null);
+    setNotice(null);
     try {
       const next = await adminRequest(queryClient, () => saveMatchFormats(patch, version));
       queryClient.setQueryData(setupKey, next);
@@ -85,13 +88,13 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
       setTyped({});
       setPin(null);
       onSaved(next);
-      onNotice({ tone: 'status', text: t('setup.format.saved') });
+      setNotice({ tone: 'status', text: t('setup.format.saved') });
     } catch (error) {
       if (error instanceof RpcError && error.code === 'STALE_VERSION') {
         // Another change came first: take the fresh record; the typed values stay, the next save uses its version.
         await queryClient.invalidateQueries({ queryKey: setupKey });
         setPin(null);
-        onNotice({ tone: 'stale', text: t('setup.format.stale') });
+        setNotice({ tone: 'stale', text: t('setup.format.stale') });
       } else if (error instanceof RpcNetworkError) {
         // The answer may be lost after a save: read the record again and compare what was sent with what is stored.
         const fresh: SetupRecord | null = await queryClient
@@ -104,13 +107,13 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
           setTyped({});
           setPin(null);
           onSaved(fresh);
-          onNotice({ tone: 'status', text: t('setup.format.saved') });
+          setNotice({ tone: 'status', text: t('setup.format.saved') });
         } else {
           // Not stored (or unknown): the pin stays, so the retry is the same change.
-          onNotice({ tone: 'error', text: t('setup.format.unknown') });
+          setNotice({ tone: 'error', text: t('setup.format.unknown') });
         }
       } else {
-        onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+        setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
       }
     } finally {
       onPendingChange(false);
@@ -131,11 +134,12 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
         />
         <p className="admin-field-hint">{t('setup.format.roundsNote')}</p>
         <div className="admin-setup-formats-actions">
-          <button className="admin-primary-button" type="submit" disabled={busy}>
+          <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
             {pending ? t('setup.format.saving') : t('setup.format.save')}
             <Check aria-hidden="true" />
           </button>
         </div>
+        <PanelNotice notice={notice} onDone={() => setNotice(null)} />
       </form>
     </section>
   );

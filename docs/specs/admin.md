@@ -43,6 +43,12 @@ and manage every tournament.
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
      settings (REG-001, REG-005, optional phone or email fields), and whether the TV card shows the
      used-timeout icon (SCO-009 item 6; on by default, the `tvTimeoutIcon` settings key).
+     Default: a save on the setup screen shows its result inside the panel that saved, by its save button
+     (for a division's own match format, in that division's row). The page does not scroll and the focus
+     stays on the button; a division's editor closes after its save, so there the focus goes to the
+     division's edit button, brought into view if needed. A confirmation is announced to screen readers and goes away after 6 seconds; an
+     error, a version conflict included, is announced and stays until the panel's next action (settled by
+     default, 2026-12-22, #1407).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
      Default: the start confirmation warns, without blocking, when the event has fewer tables than
@@ -78,6 +84,7 @@ and manage every tournament.
   2026-12-19: changed, owner's request, 2026-12-19, #1281 (screenshot): item 6 added (the hovered setup panel turns dark green like the title card). Its Default (which panels, gradient variable, keyboard focus, touch, fade) settled by default, 2026-12-19.
   2026-12-19: item 6 delivered by #1281.
   2026-12-19: item 5 delivered by #1279.
+  2026-12-22: item 1's Default (a save's result shows inside its panel, no scroll, focus stays) settled by default, 2026-12-22, #1407; delivered by #1407.
   2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors panel (SPN-006).
 
 ### ADM-003 Players list

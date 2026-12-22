@@ -9,9 +9,8 @@ import { PanelHeading } from '../admin/shared';
 import { fetchSharedPin, saveSharedPin, setupKey, type SetupRecord, type SharedPinKind } from './setup-api';
 import { checkRefereePin, generateRefereePin, sanitizeRefereePin, type PinProblem } from './setup-model';
 import { PinChangeWarning } from './PinChangeWarning';
-
-/** What the page shows after a result: the same shape as the details form's notice. */
-export type PinNotice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
+import { PanelNotice } from './PanelNotice';
+import { usePanelNotice } from './panel-notice';
 
 interface RefereePinPanelProps {
   /** The live record from the query cache (not the details form's base): its version and PIN status are the current ones. */
@@ -23,13 +22,12 @@ interface RefereePinPanelProps {
   onPendingChange: (pending: boolean) => void;
   /** A saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
-  onNotice: (notice: PinNotice) => void;
   /** Which shared PIN this panel sets: the referees' (ADM-004, the default) or the buffet's (BUF-001 item 1). */
   kind?: SharedPinKind;
 }
 
-/** Where the focus goes after a cancel or a refused or lost save: the save button, or nowhere (a result notice takes it). */
-type Restore = 'save' | null;
+/** Where the focus goes after a cancel or a save, whatever its result: the save button. `null` when no step has ended. */
+type Restore = 'cancel' | 'save' | null;
 
 /**
  * The shared referee PIN (ADM-004 item 1), ported from the prototype's "SPOLOČNÝ PIN ROZHODCOV" field. The field starts
@@ -47,9 +45,10 @@ type Restore = 'save' | null;
  * the save button reads "Zmeniť PIN", carries the warning as a popup (ADM-004 item 11, BUF-001 item 7, #1264) and asks for
  * a confirmation. The focus moves to the question when it opens and comes back to the form when it closes or a save ends.
  */
-export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange, onSaved, onNotice, kind = 'referee' }: RefereePinPanelProps) {
+export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange, onSaved, kind = 'referee' }: RefereePinPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const [notice, setNotice] = usePanelNotice();
   const [pin, setPin] = useState('');
   const [pinnedVersion, setPinnedVersion] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -59,6 +58,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   const saveRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef<Restore>(null);
+  const restoring = useRef(false);
   // The buffet panel is the same form with its own copy, ids and fields (BUF-001 items 1 and 2).
   const copy = kind === 'buffet' ? 'setup.buffetPin' : 'setup.pin';
   const ids = kind === 'buffet' ? 'setup-buffet-pin' : 'setup-pin';
@@ -97,7 +97,12 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     const element = saveRef.current;
     if (element && !element.disabled) {
       restoreFocus.current = null;
-      element.focus();
+      // Focus the admin moved elsewhere while the PIN was saving is left alone.
+      const active = document.activeElement;
+      if (active !== null && active !== document.body && active !== element) return;
+      restoring.current = target === 'save';
+      element.focus({ preventScroll: true });
+      restoring.current = false;
     }
   }, [confirming, busy]);
 
@@ -117,28 +122,26 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     setConfirming(false);
     restoreFocus.current = 'save';
     onPendingChange(true);
-    onNotice(null);
+    setNotice(null);
     try {
       const saved = await adminRequest(queryClient, () => saveSharedPin(kind, sentPin, version));
       queryClient.setQueryData(setupKey, saved);
       setPin('');
       setPinnedVersion(null);
-      // The result notice takes the focus (the screen's rule for every result), so the focus never falls to the body.
-      restoreFocus.current = null;
       onSaved(saved);
-      onNotice({ tone: 'status', text: t(wasSet ? `${copy}.savedChanged` : `${copy}.savedFirst`) });
+      setNotice({ tone: 'status', text: t(wasSet ? `${copy}.savedChanged` : `${copy}.savedFirst`) });
     } catch (error) {
       if (error instanceof RpcError && error.code === 'STALE_VERSION') {
         // Another change came first: take the fresh record, then let the next try use its version.
         await queryClient.invalidateQueries({ queryKey: setupKey });
         setPinnedVersion(null);
-        onNotice({ tone: 'stale', text: t(`${copy}.stale`) });
+        setNotice({ tone: 'stale', text: t(`${copy}.stale`) });
       } else if (error instanceof RpcNetworkError) {
         // The answer may be lost after a save: the pin stays, so the retry is the same request.
         void queryClient.invalidateQueries({ queryKey: setupKey });
-        onNotice({ tone: 'error', text: t(`${copy}.unknown`) });
+        setNotice({ tone: 'error', text: t(`${copy}.unknown`) });
       } else {
-        onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
+        setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
       }
     } finally {
       onPendingChange(false);
@@ -148,6 +151,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || confirming) return;
+    setNotice(null);
     const found = checkRefereePin(pin);
     setProblem(found);
     if (found) {
@@ -162,7 +166,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   }
 
   function cancel() {
-    restoreFocus.current = 'save';
+    restoreFocus.current = 'cancel';
     setConfirming(false);
   }
 
@@ -256,7 +260,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
               it is the last line of the centred column, under the two buttons above. */}
           {!confirming && (
             pinSet ? (
-              <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>
+              <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)} restoring={restoring}>
                 <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy} aria-describedby={`${ids}-warning`}>
                   {pending ? t(`${copy}.saving`) : t(`${copy}.change`)}
                   <Check aria-hidden="true" />
@@ -270,6 +274,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             )
           )}
         </div>
+        <PanelNotice notice={notice} onDone={() => setNotice(null)} />
         {problem && (
           <p id={`${ids}-error`} className="admin-field-error" role="alert">
             {t(`${copy}.validation.${problem}`)}

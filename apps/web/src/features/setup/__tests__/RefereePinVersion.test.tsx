@@ -100,7 +100,7 @@ describe('ADM-004 AC1-AC2: the PIN save and the details form, against one versio
     expect(stored.refereePinSet).toBe(false);
   });
 
-  it('ADM-004 AC2 (point 3): focus goes to the question when it opens, back to the save button on cancel, and to the result after a save', async () => {
+  it('ADM-004 AC2 (point 3): focus goes to the question when it opens, back to the save button on cancel and after a save', async () => {
     const stored = fresh(true);
     versionedServer(stored);
     renderScreen();
@@ -114,8 +114,9 @@ describe('ADM-004 AC1-AC2: the PIN save and the details form, against one versio
     await waitFor(() => expect(screen.getByRole('button', { name: /^Zmeniť PIN$/ })).toHaveFocus());
     savePin();
     fireEvent.click(await screen.findByRole('button', { name: 'Áno, zmeniť PIN' }));
-    // The result notice takes the focus, so it is announced and the focus does not fall to the body.
-    await waitFor(() => expect(screen.getByText(/PIN je zmenený/)).toHaveFocus());
+    // The result is announced by its live region (ADM-002 item 1 Default); the focus comes back to the button, not to the body.
+    expect((await screen.findByText(/PIN je zmenený/)).closest('[role="status"]')).not.toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Zmeniť PIN$/ })).toHaveFocus());
   });
 
   it('ADM-004 AC2 (point 4): a generated PIN is shown, so the admin sees what to pass on', async () => {
