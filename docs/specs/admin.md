@@ -616,21 +616,26 @@ and manage every tournament.
      (`/t/<id>/tv`, DSH-007) and "Bufet" (`/t/<id>/buffet`, BUF-002) for that tournament. Without a chosen tournament
      it shows none of the three.
   2. "Návod" (`/navod`, DSH-011) shows on every console screen, with or without a chosen tournament.
-  3. "Rozhodca" (the chosen tournament's referee link, with no arrow or other icon), "Odhlásiť sa" and both links back
-     to the tournament list (ADM-011) stay. There is no link to the public list `/turnaje`.
-  4. On a desktop the links stand in the console header bar itself, on the right, in the order "Verejná stránka",
-     "TV režim", "Bufet", "Návod", then the admin's name, "Rozhodca" and "Odhlásiť sa"; there is no second row under
-     the header. Default: on a phone (760 px wide or less, the console's phone layout), where they do not fit in the
-     header bar, the four links stay in a row of their own directly under the header, in the same order; at 390 px width
-     the row scrolls sideways within itself, like the console's section row, each link at least 44 px tall, and the page
-     does not overflow horizontally; the header shows neither the admin's name nor "Rozhodca", as before. Default: in a
-     window wider than a phone but short of room, the header stays one bar: the admin's name is cut off with an ellipsis
-     and, if still needed, the header's section label is hidden; the page does not overflow horizontally.
+  3. The chosen tournament's referee link reads "Rozhodca", with no arrow or other icon, and shows together with the
+     links of item 1. "Odhlásiť sa" and both links back to the tournament list (ADM-011) stay. There is no
+     link to the public list `/turnaje`.
+  4. On a desktop the links stand in the console header bar itself, on the right, in the order "Verejná stránka", "TV
+     režim", "Bufet", "Rozhodca", "Návod", then the admin's name and "Odhlásiť sa". There is no row of links under the
+     header, on any width; "Odhlásiť sa" is a plain button there, not the small sign-out menu of DSH-015 item 2. Where
+     the links do not fit, they all fold into one "Menu" button in the header that opens a stacked list in the same
+     order: the tournament header's menu (DSH-012, DSH-015), with the same look. Each entry and the button are at least
+     44 px tall and wide, the menu closes when an entry is picked or on Escape, and the page does not overflow
+     horizontally at 390 px or any other width down to 320 px. Default: the links fold at the tournament header's
+     breakpoint (below 1200 px, DSH-012 item 2); "Odhlásiť sa" is then the last entry of the menu; below 430 px the
+     button shows its icon only, its name kept for screen readers. Default: the admin's name is not an entry of the
+     menu: it shows in the header as before (hidden at 760 px and narrower), cut off with an ellipsis where room is
+     short. The console's row of sections is not changed.
   5. Default: the links open in the same tab, except "TV režim", which opens in a new one (it is put on the projector
      while the console stays open).
   6. Slovak labels come only from `apps/web/src/locales/sk/`.
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). Items 4 and 5 settled by default, 2026-12-22.
   2026-12-22: delivered by #1401; status implemented.
-  2026-12-22: owner's decision on #1469: items 3 and 4 — the links move into the header bar on the right and
-  the referee link reads "Rozhodca" without the arrow. The phone placement and the narrow-window behaviour settled by
-  default, 2026-12-22, #1469. Status back to accepted until #1469's build.
+  2026-12-22: owner's decisions on #1469 (the issue and the owner's replies in its comment): items 3 and 4 — the links
+  move into the header bar on the right, "Rozhodca" stands next to "Bufet" without the arrow, and where they do not fit
+  they fold into one "Menu" instead of a scrolling row. The breakpoint, "Odhlásiť sa" in the menu, the icon-only button
+  and the admin's name settled by default, 2026-12-22, #1469. Status back to accepted until #1469's build.
