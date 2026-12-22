@@ -93,9 +93,9 @@ async function fillAndSubmit(name: string, age: string, sex: string) {
 describe('REG-002 AC4: the form registers people on the real server', () => {
   beforeAll(async () => {
     oldDbUrl = process.env.DATABASE_URL;
-    // The limit this file proves is 10 per 10 minutes; say so, whatever the server's default is.
+    // The limit this file proves is 20 per 10 minutes, room for its own registrations; say so, whatever the server's default is.
     oldRateLimit = process.env.REGISTRATION_RATE_LIMIT;
-    process.env.REGISTRATION_RATE_LIMIT = '10';
+    process.env.REGISTRATION_RATE_LIMIT = '20';
     // The server's modules read `import.meta.url` and need plain node, so this file runs in the node
     // environment; the browser (jsdom) is set up afterwards for the form and Testing Library.
     const { createApp } = await import('../../../../../server/src/app');
@@ -331,8 +331,26 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect(retryId).toBe(firstId);
   }, 30_000);
 
+  it('REG-008 AC1, AC2: a nickname another player uses is refused at its box; a free one is stored with the real name hidden', async () => {
+    setup(['valid-token']);
+    renderForm();
+    fireEvent.click(screen.getByLabelText('showNameLabel'));
+    // "Peter Novák" is a player's real name; case and accents make no difference.
+    fireEvent.change(screen.getByLabelText(/nickname\.label/), { target: { value: 'peter novak' } });
+    await fillAndSubmit('Martin Tóth', '27', 'Muž');
+    await waitFor(() => expect(screen.getByText('errors.nicknameTaken')).toBeTruthy());
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/nickname\.label/), { target: { value: ' Maťo  7 ' } });
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    const row = (await database.db.select().from(players)).find((r) => r.name === 'Martin Tóth');
+    expect(row).toMatchObject({ showName: false, nickname: 'Maťo 7' });
+    expect((await import('@/lib/registration-handover')).getHandedOverPublicName()).toEqual({ name: 'Maťo 7', isNickname: true });
+  }, 30_000);
+
   it('REG-002 AC4: over the limit the form says to try again later with the waiting time and keeps the input', async () => {
-    // Use up what is left of the allowance of this address, however many earlier tests used (10 per
+    // Use up what is left of the allowance of this address, however many earlier tests used (20 per
     // 10 minutes, set at the top of this file); stop at the first refusal.
     let refused = false;
     for (let i = 0; i < 700 && !refused; i += 1) {
