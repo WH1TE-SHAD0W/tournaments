@@ -43,6 +43,7 @@
 .guide-steps { list-style: none; margin: 0; padding: 0; }
 .guide-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .guide-steps li:first-child { border-top: 0; }
+.guide-note { margin: 0; border-top: 1px solid var(--border); padding: 12px 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
 .guide-step-number { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 999px; background: var(--surface-2); color: var(--primary); font-size: 12px; font-weight: 700; }
 /*
  * `/` showcase (DSH-013): full-screen sections in one scroll-snapping column below the top bar, stepped

@@ -21,25 +21,37 @@ test('DSH-011 AC1: /navod needs no login and calls no endpoint beyond the app co
   await expect(page).toHaveURL(/\/navod$/);
   // No PIN or registration key on the page: neither word appears with a value, and nothing was fetched.
   await expect(page.locator('input')).toHaveCount(0);
+  // DSH-011 item 1: the steps name both PINs but no number that could be one.
+  await expect(page.locator('.guide-wrap')).not.toContainText(/\d{4,8}/);
   // DSH-014 item 3: the header asks once whether an organiser is signed in.
   expect(calls).toEqual(['/api/auth/get-session']);
   expect(errors).toEqual([]);
 });
 
-test('DSH-011 AC2: three numbered walkthroughs in order: organiser (9 steps), player (6), referee (7), in Slovak', async ({ page }) => {
+test('DSH-011 AC2: four numbered walkthroughs in order: organiser (10 steps), player (7), referee (7), buffet (7), in Slovak', async ({ page }) => {
   await page.goto('/navod');
   const titles = page.getByRole('heading', { level: 2 });
-  await expect(titles).toHaveText(['Organizátor', 'Hráč', 'Rozhodca']);
+  await expect(titles).toHaveText(['Organizátor', 'Hráč', 'Rozhodca', 'Bufet']);
   const steps = (id: string) => page.locator(`#${id} ol > li`);
-  await expect(steps('organizator')).toHaveCount(9);
-  await expect(steps('hrac')).toHaveCount(6);
+  await expect(steps('organizator')).toHaveCount(10);
+  await expect(steps('hrac')).toHaveCount(7);
   await expect(steps('rozhodca')).toHaveCount(7);
+  await expect(steps('bufet')).toHaveCount(7);
   await expect(steps('organizator').first()).toContainText('Prihláste sa do administrácie e-mailom a heslom.');
   await expect(steps('organizator').last()).toContainText('vytlačte diplomy pre prvých troch');
   await expect(steps('hrac').first()).toContainText('rodič alebo zákonný zástupca');
   await expect(steps('hrac').last()).toContainText('obráťte sa na organizátora');
   await expect(steps('rozhodca').first()).toContainText('spoločný PIN a napíšte svoje meno');
   await expect(steps('rozhodca').nth(5)).toContainText('kontumácia');
+  // The two PINs are shared one after the other; the player shows the QR code before playing.
+  await expect(steps('organizator').nth(5)).toContainText('Dajte rozhodcom spoločný PIN.');
+  await expect(steps('organizator').nth(6)).toContainText('Dajte bufetárom PIN bufetu.');
+  await expect(steps('hrac').nth(4)).toContainText('Pri bufete ukážte QR kód');
+  await expect(steps('hrac').nth(5)).toContainText('Hrajte');
+  for (const [i, text] of ['PIN bufetu', 'v hlavičke ťuknite na Bufet', 'napíšte svoje meno', 'Naskenujte QR kód', 'potvrďte, že dostal jedlo', 'zrušte posledné potvrdenie', 'odhláste sa'].entries()) {
+    await expect(steps('bufet').nth(i)).toContainText(text);
+  }
+  await expect(page.locator('#bufet')).toContainText('Prihlásenie do bufetu odhlási rozhodcu');
   await expect(steps('rozhodca').first().locator('span').first()).toHaveText('1');
 });
 
@@ -55,7 +67,7 @@ test('DSH-011 AC3: the start page links to /navod', async ({ page }) => {
 test('DSH-011 AC4: the links at the top jump to each walkthrough on the same page', async ({ page }) => {
   await page.goto('/navod');
   const nav = page.getByRole('navigation', { name: 'Prejsť na návod' });
-  for (const [name, id] of [['Rozhodca', 'rozhodca'], ['Hráč', 'hrac'], ['Organizátor', 'organizator']] as const) {
+  for (const [name, id] of [['Bufet', 'bufet'], ['Rozhodca', 'rozhodca'], ['Hráč', 'hrac'], ['Organizátor', 'organizator']] as const) {
     await nav.getByRole('link', { name }).click();
     await expect(page).toHaveURL(new RegExp(`/navod#${id}$`));
     await expect(page.locator(`#${id}`).getByRole('heading', { level: 2 })).toBeInViewport();

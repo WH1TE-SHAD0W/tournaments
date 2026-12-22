@@ -276,8 +276,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   default, 2026-12-18. 2026-12-18: the screen delivered by #1030; implemented.
 
 ### DSH-011 `/navod` walks the organiser, the player, the referee and the buffet server through the day
-- **Status:** accepted
-- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`); the 2026-12-22 changes to items 1, 2 and 4 wait for #1404
+- **Status:** implemented
+- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`); the 2026-12-22 changes to items 1, 2 and 4 by #1404; tests `e2e/navod.spec.ts`
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
      tournament data and calls no endpoint except the header's organiser session check (DSH-014 item 3). It never
@@ -325,6 +325,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: owner's request of 22 December 2026 (#1403, epic #1396): the Buffet walkthrough and one new step each
   for the organiser and the player (item 2), four jump links (item 4), and the buffet PIN named beside the referee PIN
   (item 1). The wording of the steps settled by default, 2026-12-22. Status back to accepted until #1404's build.
+  2026-12-22: the changes delivered by #1404; status implemented.
 
 ### DSH-012 The tournament header links to the tournament list, the manual and the sign-ins, and has a register button
 - **Status:** implemented

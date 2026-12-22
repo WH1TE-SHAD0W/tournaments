@@ -91,7 +91,7 @@
   "guide": {
     "eyebrow": "NÁVOD",
     "title": "Ako sa používa Choppa",
-    "lead": "Krok za krokom pre organizátora, hráča aj rozhodcu: od prípravy turnaja po finále.",
+    "lead": "Krok za krokom pre organizátora, hráča, rozhodcu aj bufetára: od prípravy turnaja po finále.",
     "back": "Späť na úvod",
     "jump": "Prejsť na návod",
     "organiser": {
@@ -103,9 +103,10 @@
         "4": "Skontrolujte spoločný zoznam hráčov, prijmite navrhnuté rozdelenie do kategórií a vyriešte duplicity.",
         "5": "Spustite každú kategóriu (vytvoria sa skupiny), upravte skupiny (zamiešanie, pripnutie, výmena hráčov) a potom začnite zápasy v skupinách.",
         "6": "Dajte rozhodcom spoločný PIN.",
-        "7": "Počas dňa riaďte turnaj z tabule stolov: rady zápasov, vyvolávanie hráčov, presuny, riešenie nahlásených problémov a opravy skóre.",
-        "8": "Keď sa skupiny dohrajú, potvrďte postupujúcich a odohrajte pavúk až po finále a zápas o 3. miesto.",
-        "9": "Exportujte výsledky, vytlačte diplomy pre prvých troch a na požiadanie vymažte údaje hráča."
+        "7": "Dajte bufetárom PIN bufetu.",
+        "8": "Počas dňa riaďte turnaj z tabule stolov: rady zápasov, vyvolávanie hráčov, presuny, riešenie nahlásených problémov a opravy skóre.",
+        "9": "Keď sa skupiny dohrajú, potvrďte postupujúcich a odohrajte pavúk až po finále a zápas o 3. miesto.",
+        "10": "Exportujte výsledky, vytlačte diplomy pre prvých troch a na požiadanie vymažte údaje hráča."
       }
     },
     "player": {
@@ -115,8 +116,9 @@
         "2": "Odložte si osobný odkaz z potvrdenia: uložte si ho medzi záložky alebo pridajte na plochu.",
         "3": "V pohľade Hráč nájdete svoju kategóriu, skupinu a ďalší zápas.",
         "4": "Sledujte, kedy vás vyvolajú: stôl a súper sa zobrazia na vašej stránke aj na televízore.",
-        "5": "Hrajte a na karte Skupiny sledujte, kto postupuje, potom na karte Play-off pavúk.",
-        "6": "Ak chcete registráciu zmeniť alebo sa odhlásiť, obráťte sa na organizátora pri stolíku."
+        "5": "Pri bufete ukážte QR kód zo stránky, ktorú otvára váš osobný odkaz.",
+        "6": "Hrajte a na karte Skupiny sledujte, kto postupuje, potom na karte Play-off pavúk.",
+        "7": "Ak chcete registráciu zmeniť alebo sa odhlásiť, obráťte sa na organizátora pri stolíku."
       }
     },
     "referee": {
@@ -130,6 +132,19 @@
         "6": "Výnimky: kontumácia po uplynutí času na príchod hráča, vzdanie alebo odovzdanie zápasu na iný telefón, keď sa ten váš vybije.",
         "7": "Vráťte sa do zoznamu a pokračujte ďalším zápasom."
       }
+    },
+    "buffet": {
+      "title": "Bufet",
+      "steps": {
+        "1": "Vypýtajte si od organizátora PIN bufetu.",
+        "2": "Otvorte turnaj a v hlavičke ťuknite na Bufet; na telefóne je v ponuke Menu.",
+        "3": "Zadajte PIN bufetu a napíšte svoje meno.",
+        "4": "Naskenujte QR kód na stránke hráča alebo hráča nájdite v zozname.",
+        "5": "V okne hráča potvrďte, že dostal jedlo.",
+        "6": "Ak ste sa pomýlili, zrušte posledné potvrdenie; aplikácia sa ešte raz spýta, či ho naozaj chcete zrušiť.",
+        "7": "Keď vám skončí služba, odhláste sa."
+      },
+      "note": "Na jednom telefóne môže byť naraz prihlásený len rozhodca alebo len bufet. Prihlásenie do bufetu odhlási rozhodcu, preto rozhodca na tom istom telefóne najprv dokončí alebo odovzdá zápas a odhlási sa."
     }
   }
 }
