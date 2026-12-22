@@ -119,7 +119,7 @@ field, a buffet report for organisers.
   2026-12-22: the nickname delivered on the screen by #1414; status to implemented.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname in the popup's answer by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`) and in the popup by #1414 (`BuffetPlayerDialog.tsx`; test `e2e/player-nickname.spec.ts`)
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name (and the nickname after it, as in BUF-004 item 1), every serving's time as
@@ -131,6 +131,9 @@ field, a buffet report for organisers.
      (idempotent, ADR 0006); two different request ids for one player make two rows.
   5. A player id that is not a player of this tournament is `404`; a confirm without a buffet session is `401`.
   6. Each successful confirm writes an audit entry with the player id, the time and the server's name (BUF-002 item 4).
+  7. A successful confirm issues `NOTIFY` on the tournament's buffet channel in the same transaction (LIV-011 item 1),
+     so the player's open page shows its thank-you at once (SPN-010). A repeated request id (item 4) sends no second
+     event.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (only once a `received_at`; reject another).
   2026-12-19: delivered by #1090.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: every confirm adds a serving with its own time, no limit;
@@ -140,9 +143,11 @@ field, a buffet report for organisers.
   Status back to accepted until the nickname build.
   2026-12-22: item 1's nickname is in the server's answer via #1412; the popup follows in #1414.
   2026-12-22: the nickname delivered in the popup by #1414; status to implemented.
+  2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): item 7 added (the confirm's event, LIV-011). The
+  repeat sending no second event settled by default, 2026-12-22. Status back to accepted until #1457.
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. A player with at least one serving shows an Undo action in the popup; it asks "are you sure" (a second explicit
@@ -154,11 +159,16 @@ field, a buffet report for organisers.
      (ADR 0006).
   4. Each undo writes an audit entry with the player id, the time the removed serving had been received and the
      server's name.
+  5. A successful undo issues `NOTIFY` on the tournament's buffet channel in the same transaction (LIV-011 item 1),
+     so an open thank-you on the player's page closes (SPN-010 item 6). A repeated request id (item 3) sends no
+     second event.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (undo with confirmation, audited).
   2026-12-19: delivered by #1090.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: undo removes only the latest serving (items 1, 2 and 4);
   item 3's idempotent repeat recorded; item 2's tie rule settled by default, 2026-12-19.
   2026-12-19: delivered by #1252.
+  2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): item 5 added (the undo's event, LIV-011). The repeat
+  sending no second event settled by default, 2026-12-22. Status back to accepted until #1457.
 
 ### BUF-007 Two routes by player id accept only a buffet session
 - **Status:** implemented
@@ -182,7 +192,7 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
   `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
   `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`); item 6 by #1395 (SPN-010)
@@ -196,13 +206,15 @@ field, a buffet report for organisers.
   4. If the id is not available (the page failed to load) no QR is drawn and the card shows an error state, never a
      code built from other data.
   5. The public pages (DSH-006) never show the QR card; only the player's own personal-link page does (PRV-001).
-  6. After a confirmed serving a thank-you replaces the card for a while: SPN-010.
+  6. After a confirmed serving a thank-you popup opens over the page and the card stays underneath: SPN-010.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Payload settled as the bare id, settled by default,
   2026-12-18. 2026-12-19: delivered by #1092; the player page's answer had no id, so `GET /api/player?token=` now
   carries the player's own (already public) id; no new column or route (item 3). Item 2's check compares the drawn
   modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
   2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the thank-you (SPN-010). Status back to accepted until its
   build. 2026-12-22: item 6 delivered by #1395.
+  2026-12-22: owner's change on #1453 (comment of 22 Dec 2026): item 6, the card is never replaced; the thank-you is
+  a popup over it (SPN-010). Status back to accepted until #1455.
 
 ### BUF-009 The buffet page scans the player's QR code
 - **Status:** implemented

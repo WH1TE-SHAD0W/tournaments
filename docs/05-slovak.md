@@ -12,6 +12,7 @@
 turnaj (tournament), skupina (group), kategória (division), zápas (match), set (set), bod (point), stôl (table), rozhodca (referee), pavúk (bracket), play-off, finále, zápas o 3. miesto (third-place match), tabuľka (standings), postupujúci (qualifier), kontumácia (walkover), vzdanie (retirement), podanie (serve), oddychový čas (timeout), späť (undo), diplom (diploma).
 
 ## Wording decided by the owner (22 Dec 2026, #1453)
-- Catering line on the thank-you (SPN-010 item 2): "Jedlo zabezpečuje <name>", for every kind of food.
+- Catering line in the thank-you popup (SPN-010 item 2): "Jedlo zabezpečuje <name>", for every kind of food.
 - Thank-you heading (SPN-010 item 7): "Ďakujeme za účasť!", replacing "Ďakujeme, že si prišiel!".
+- Hint at the bottom of the thank-you popup (SPN-010 item 7): "Ťukni kamkoľvek a okno sa zavrie."
 - Referee warning after a sign-out or an ended session discarded waiting actions (SCO-013 item 7): "Niektoré akcie sa nepodarilo odoslať, preto boli zahodené. Skontroluj skóre zápasu." The referee screens address the referee with "ty".
