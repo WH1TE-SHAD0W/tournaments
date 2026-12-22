@@ -12,7 +12,7 @@ export function BuffetShell({ tournamentId, children }: { tournamentId: string; 
   return (
     <main className="player-flow-shell profile-shell min-h-screen">
       <header className="player-flow-header">
-        <Link className="brand" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={t('buffet.brandHome')}>
+        <Link className="brand" to="/" aria-label={t('header.home')}>
           <BrandLogo className="brand-mark" />
           <span>{t('buffet.brandName')}<span className="brand-period">{t('buffet.brandPeriod')}</span></span>
         </Link>

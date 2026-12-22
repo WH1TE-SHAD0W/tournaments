@@ -61,6 +61,7 @@ export function PlayerRegistration({
   const navigate = useNavigate();
   const tournamentId = useTournamentId();
   const { t } = useTranslation("registration");
+  const { t: tc } = useTranslation("common");
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [sex, setSex] = useState("");
@@ -319,7 +320,7 @@ export function PlayerRegistration({
   return (
     <main className="player-flow-shell min-h-screen bg-background text-foreground flex flex-col justify-between p-4 md:p-8">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-8">
-        <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/t/$tournamentId/tables" params={{ tournamentId }}>
+        <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/" aria-label={tc("header.home")}>
           <BrandLogo className="brand-mark" />
           <span>{t("brandName")}<span className="brand-period text-primary">{t("brandPeriod")}</span></span>
         </Link>

@@ -18,7 +18,7 @@ export function RefereeShell({ offline = false, children }: { offline?: boolean;
   return (
     <main className="referee-app">
       <header className="ref-header">
-        <Link className="brand" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={commonT.t("app.title")}>
+        <Link className="brand" to="/" aria-label={commonT.t("app.title")}>
           <BrandLogo className="brand-mark" />
           <span>{t("pin.brand_name")}<span className="brand-period">{t("pin.period")}</span></span>
         </Link>

@@ -23,10 +23,11 @@ show the same screen (ADM-013). The old `/referee`, `/register` and `/player` go
 active tournament (a personal link's `?token=` comes along); with several tournaments or none they open the
 tournament list (PLT-014).
 
-**Sign-in links (Bufet, Rozhodca, Admin).** The header of every tournament page has three small links on the
-right: **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
-sign-in with this tournament already chosen). On a phone they are in one **Prihlásenie** menu. They are for
-everyone and stay after you sign in; each page still asks for its PIN or password (DSH-012). The buffet page
+**Header links (Turnaje, Návod, Bufet, Rozhodca, Admin).** The header of every tournament page has five small links
+on the right: **Turnaje** (the tournament list, `/turnaje`), **Návod** (the manual, `/navod`), **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
+sign-in with this tournament already chosen). On a phone or a tablet they are in one **Menu**. They are for
+everyone and stay after you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo
+opens the start page `/`. The buffet page
 is described in `buffet.md`.
 
 **Registrácia in the header.** While the tournament's registration is open, the public site's header shows a big

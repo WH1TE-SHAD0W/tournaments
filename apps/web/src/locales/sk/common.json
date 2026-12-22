@@ -19,15 +19,19 @@
       "loading": "Načítava sa profil hráča..."
     }
   },
+  "header": {
+    "home": "Domovská stránka Choppa",
+    "label": "Odkazy aplikácie a prihlásenie",
+    "menu": "Menu",
+    "tournaments": "Turnaje",
+    "guide": "Návod"
+  },
   "signIn": {
-    "label": "Prihlásenie pre bufet, rozhodcov a správcu",
-    "menu": "Prihlásenie",
     "buffet": "Bufet",
     "referee": "Rozhodca",
     "admin": "Admin"
   },
   "buffet": {
-    "brandHome": "Živý turnaj",
     "brandName": "CHOPPA",
     "brandPeriod": ".",
     "back": "Živý turnaj"
