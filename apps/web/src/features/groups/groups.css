@@ -311,11 +311,9 @@
 }
 
 .groups-member-name strong {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--foreground);
   font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .groups-member-name small {

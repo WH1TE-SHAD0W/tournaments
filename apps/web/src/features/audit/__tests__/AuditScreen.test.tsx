@@ -94,7 +94,7 @@ type Handler = (url: URL) => Response | Promise<Response>;
  * the public match list and the admin player list. Every audit request's query is kept for the checks.
  */
 function fakeServer(
-  opts: { entries?: FakeEntry[]; auditHandler?: Handler; matchesFail?: boolean } = {},
+  opts: { players?: unknown[]; entries?: FakeEntry[]; auditHandler?: Handler; matchesFail?: boolean } = {},
 ) {
   const db = opts.entries ?? makeEntries(3);
   const auditQueries: Record<string, string>[] = [];
@@ -129,7 +129,7 @@ function fakeServer(
       if (opts.matchesFail) return reply(500, { code: 'INTERNAL_ERROR' });
       return reply(200, { matches: MATCHES, total: MATCHES.length, limit: 100, offset: 0 });
     }
-    if (url.pathname === '/api/admin/players') return reply(200, { players: PLAYERS });
+    if (url.pathname === '/api/admin/players') return reply(200, { players: opts.players ?? PLAYERS });
     return reply(404, { code: 'NOT_FOUND' });
   });
   vi.stubGlobal('fetch', m);
@@ -352,5 +352,20 @@ describe('ADM-005 AC2: the audit log screen', () => {
     expect(options).toHaveLength(AUDIT_KINDS.length + 1);
     for (const option of options.slice(1))
       expect(option.textContent?.trim().length).toBeGreaterThan(0);
+  });
+});
+
+describe('REG-008 AC6: nicknames in the audit log', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('REG-008 AC6: a row and the player filter show the nickname after the real name, only for a player who has one', async () => {
+    fakeServer({ players: [{ ...PLAYERS[0], nickname: 'Lucka' }, PLAYERS[1]] });
+    renderScreen();
+    expect(await screen.findByRole('option', { name: 'Lucia Szabová · Lucka' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Ján Varga' })).toBeInTheDocument();
+    expect(screen.getByText(/Lucia Szabová · Lucka/, { selector: 'li span' })).toBeInTheDocument();
   });
 });

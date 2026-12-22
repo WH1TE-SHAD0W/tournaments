@@ -6,7 +6,7 @@ import type { Slot } from '../dashboard/playoffs/bracket-layout';
 import type { Bracket } from './playoffs-api';
 import { bracketColumns, roundName, seedLabel, sheetRounds, slotView, type RoundName, type SlotView } from './playoffs-model';
 import { PlayerName } from '@/components/PlayerName';
-import type { NamedPlayer } from '@/lib/player-name';
+import { playerNameText, type NamedPlayer } from '@/lib/player-name';
 
 type BracketMatch = Bracket['matches'][number];
 
@@ -52,7 +52,8 @@ export function BracketBoard({ bracket, playerOf }: { bracket: Bracket; playerOf
           return (
             <div className="admin-bracket-competitor sheet-box" key={name} style={{ top: frame.slotTop[name] }}>
               {slot.kind === 'seed' && <b>{seedLabel(slot.seed)}</b>}
-              <span>{slotText(slot)}</span>
+              {/* The box has a fixed height, so a long name is cut; the title still tells all of it. */}
+              <span title={slot.kind === 'seed' ? playerNameText(playerOf(slot.playerId)) : undefined}>{slotText(slot)}</span>
             </div>
           );
         })}

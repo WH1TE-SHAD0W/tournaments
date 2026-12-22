@@ -1,3 +1,4 @@
+import { playerNameText } from '@/lib/player-name';
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileUp, X } from 'lucide-react';
@@ -213,7 +214,8 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
   }
 
   function playerName(id: string): string | null {
-    return players.find((player) => player.id === id)?.name ?? null;
+    const match = players.find((player) => player.id === id);
+    return match ? playerNameText(match) : null;
   }
 
   /** The Slovak words of a row's reason code; a code this screen does not know says the row cannot be imported. */

@@ -261,8 +261,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   item 3); while the box is unticked the data-use notice says who still sees the real name and that the nickname is
   the public one (PRV-002 item 1).
   2026-12-22: **Default:** where a player's name is shown on its own (rows, cards, headings, sheets) the nickname
-  follows it in smaller, muted italics; a list of choices, which cannot hold styled text, says "Jakub Kováč · Kubo";
-  a question, a notice or a screen-reader label that names a player in a sentence keeps the real name alone. The
+  follows it in smaller, muted italics; a sentence (a question, a notice) and a list of choices, which hold plain text,
+  say "Jakub Kováč · Kubo". A screen-reader label of a button may keep the real name alone. The
   warning of item 3 is a closed line with the count, like the shared-name one, and gives the reason for each player
   (item 6 and item 3, settled by default, 2026-12-22).
   2026-12-22: items 3, 6 and 7 delivered on the signed-in screens by #1414; status to implemented.

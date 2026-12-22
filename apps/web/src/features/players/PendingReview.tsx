@@ -1,3 +1,4 @@
+import { playerNameText } from '@/lib/player-name';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -98,7 +99,7 @@ function WaitingRow({
     },
     onError: (error) => {
       refocus.current = true;
-      onRefused(player.id, refusalOf(error, player.name, activeCount));
+      onRefused(player.id, refusalOf(error, playerNameText(player), activeCount));
       onChanged();
     },
   });
@@ -228,7 +229,7 @@ export function PendingReview({
   }
 
   function acceptedNow(player: AdminPlayer, moveFocus: boolean) {
-    setAccepted((current) => ({ token: actionToken, names: [...(current.token === actionToken ? current.names : []), player.name] }));
+    setAccepted((current) => ({ token: actionToken, names: [...(current.token === actionToken ? current.names : []), playerNameText(player)] }));
     if (moveFocus) setFocusRequest((n) => n + 1);
   }
 
@@ -239,7 +240,7 @@ export function PendingReview({
   // The name of a refused player who is no longer waiting: his status now, or the refusal text.
   function keptText(id: string, refusal: Refusal): string {
     const player = everyone.find((candidate) => candidate.id === id);
-    if (player?.status === 'active') return t('review.refusal.accepted', { name: player.name });
+    if (player?.status === 'active') return t('review.refusal.accepted', { name: playerNameText(player) });
     return t('review.named', { name: refusal.name, text: refusalText(refusal, t) });
   }
 

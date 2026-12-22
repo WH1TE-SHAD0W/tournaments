@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -49,7 +50,7 @@ export function WalkoverSheet({
 
   useDialogFocus(sheet, onClose);
 
-  const advancing = absent ? (advancingSide(absent) === "A" ? match.playerA.name : match.playerB.name) : null;
+  const advancing = absent ? playerNameText(advancingSide(absent) === "A" ? match.playerA : match.playerB) : null;
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();

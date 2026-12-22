@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -51,7 +52,7 @@ export function RetireSheet({
   useDialogFocus(sheet, onClose);
 
   const winner = retiring ? advancingSide(retiring) : null;
-  const winnerName = winner ? (winner === "A" ? match.playerA.name : match.playerB.name) : null;
+  const winnerName = winner ? playerNameText(winner === "A" ? match.playerA : match.playerB) : null;
 
   const leaveWith = (text: string, tone: "status" | "alert") => {
     rememberVisitNotice(text, tone);

@@ -23,7 +23,7 @@ type Body = Record<string, unknown>;
 
 /** The players routes: a save is stored, and `odd` is worked out again on every read, as the server does. */
 function fakeServer(players: FakePlayer[], options: { refuse?: { status: number; code: string; field?: string }; loseFirstAnswer?: boolean } = {}) {
-  const writes: { method: string; body: Body }[] = [];
+  const writes: { method: string; body: Body; requestId: string | null }[] = [];
   let lose = options.loseFirstAnswer === true;
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url, 'http://localhost');
@@ -32,7 +32,7 @@ function fakeServer(players: FakePlayer[], options: { refuse?: { status: number;
     if (url.pathname === '/api/admin/players/duplicates') return reply(200, { pairs: [] });
     if (url.pathname === '/api/admin/players' && method === 'GET') return reply(200, { players: players.map(full) });
     const body = JSON.parse(String(init?.body)) as Body;
-    writes.push({ method, body });
+    writes.push({ method, body, requestId: new Headers(init?.headers).get('X-Request-ID') });
     if (lose) {
       lose = false;
       throw new TypeError('Failed to fetch');
@@ -128,7 +128,25 @@ describe('REG-008: the nickname on the console players page', () => {
     await waitFor(() => expect(screen.queryByText('Kubo')).toBeNull());
   });
 
-  it('REG-007 AC1: an edit of another field leaves the nickname out of the request', async () => {
+  it('REG-008 AC14: a nickname left behind a box ticked again is no change: the form closes without asking', async () => {
+    fakeServer([person('a', 'Jakub Kováč')]);
+    renderScreen();
+    await openEdit('Jakub Kováč');
+    fireEvent.click(box());
+    fireEvent.change(nicknameBox(), { target: { value: 'Kubo' } });
+    fireEvent.click(box());
+    fireEvent.click(within(form()).getByRole('button', { name: 'Zrušiť' }));
+    await waitFor(() => expect(form()).toBeNull());
+  });
+
+  it('REG-008 AC6: the withdraw question names the player with the nickname', async () => {
+    fakeServer([person('a', 'Jakub Kováč', 'Kubo')]);
+    renderScreen();
+    fireEvent.click(within(await screen.findByRole('table')).getByRole('button', { name: 'Odhlásiť hráča Jakub Kováč' }));
+    expect(within(await screen.findByRole('dialog')).getByRole('heading')).toHaveTextContent('Jakub Kováč · Kubo');
+  });
+
+  it('REG-007 AC5: an edit of another field leaves the nickname out of the request', async () => {
     const writes = fakeServer([person('a', 'Jakub Kováč', 'Kubo')]);
     renderScreen();
     await openEdit('Jakub Kováč');
@@ -138,7 +156,7 @@ describe('REG-008: the nickname on the console players page', () => {
     expect(writes[0]!.body).toEqual({ age: 31 });
   });
 
-  it('REG-007 AC1: a nickname saved again after a lost answer is the same request', async () => {
+  it('REG-007 AC5: a nickname saved again after a lost answer is the same request, with the same request id', async () => {
     const writes = fakeServer([person('a', 'Jakub Kováč')], { loseFirstAnswer: true });
     renderScreen();
     await openEdit('Jakub Kováč');
@@ -150,6 +168,8 @@ describe('REG-008: the nickname on the console players page', () => {
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes[0]!.body).toEqual({ showName: false, nickname: 'Kubo' });
     expect(writes[1]!.body).toEqual(writes[0]!.body);
+    expect(writes[0]!.requestId).toBeTruthy();
+    expect(writes[1]!.requestId).toBe(writes[0]!.requestId);
   });
 
   it.each([

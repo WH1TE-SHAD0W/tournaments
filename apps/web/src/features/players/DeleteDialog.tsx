@@ -1,3 +1,4 @@
+import { playerNameText } from '@/lib/player-name';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2, X } from 'lucide-react';
@@ -136,7 +137,7 @@ export function DeleteDialog({
       <section ref={dialog} tabIndex={-1} className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-text">
         <header className="admin-dialog-heading">
           <Trash2 aria-hidden="true" />
-          <h2 id="delete-title">{t('delete.dialog.title', { name: player.name })}</h2>
+          <h2 id="delete-title">{t('delete.dialog.title', { name: playerNameText(player) })}</h2>
           <button type="button" className="admin-icon-button" aria-label={t('form.close')} onClick={onCancel} disabled={busy}>
             <X aria-hidden="true" />
           </button>

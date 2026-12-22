@@ -126,10 +126,14 @@ test.describe('REG-008: nicknames on the signed-in screens, on the real server',
     await nicknamesReadable(page);
   });
 
-  for (const screen of ['groups', 'control']) {
+  for (const [screen, panels] of [
+    ['groups', ['.groups-standings-name']],
+    ['control', ['.admin-floor-card', '.admin-queue-match']],
+  ] as const) {
     test(`REG-008 AC6: the console's ${screen} screen shows the nickname after the real name, whole and smaller`, async ({ page }) => {
       await signInAdminPage(page, stack.fixture.web);
       await page.goto(`${stack.fixture.web}/admin/t/current/${screen}`);
+      for (const panel of panels) await expect(page.locator(`${panel} .player-nickname`).first()).toBeVisible();
       await nicknamesReadable(page);
     });
   }

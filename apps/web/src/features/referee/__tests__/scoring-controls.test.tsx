@@ -172,6 +172,13 @@ describe('SCO-016 items 1 to 5: cards on the phone', () => {
     expect(screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }).getAttribute('aria-label')).toContain('"points":3');
   });
 
+  it.each(['control.timeout_label', 'control.yellow_label', 'control.red_label'])('SCO-002 AC4, REG-008 AC6: the question behind %s names the player with the nickname', async (label) => {
+    renderScreen(match({ cards: CARDS_NONE, playerA: { id: 'a', name: 'Jozef Horváth', nickname: 'Jožko' } }));
+    await screen.findByRole('group', { name: /Jozef Horváth/ });
+    fireEvent.click(inRow('Jozef Horváth', label));
+    expect((await screen.findByRole('dialog')).textContent).toContain('"name":"Jozef Horváth · Jožko"');
+  });
+
   it('SCO-016 AC4: a given yellow card can be taken back after a confirmation', async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { card: { seq: 6, version: 3, status: 'in_play', cards: CARDS_NONE } }));
     renderScreen(match({ score: { currentSet: 1, pointsA: 3, pointsB: 2, setsA: 0, setsB: 0, lastTapSeq: 5, cards: { ...CARDS_NONE, B: { yellow: true, red: false } } } }));

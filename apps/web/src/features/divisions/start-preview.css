@@ -30,7 +30,7 @@
 .start-preview-rank svg { width: 12px; height: 12px; color: var(--muted-foreground); }
 .start-preview-top { border-color: color-mix(in srgb, var(--primary), transparent 45%); color: var(--accent-text); background: color-mix(in srgb, var(--primary), transparent 85%); }
 .start-preview-name { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.start-preview-name strong { overflow: hidden; color: var(--foreground); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.start-preview-name strong { overflow-wrap: anywhere; color: var(--foreground); font-weight: 500; }
 .start-preview-name small { color: var(--muted-foreground); font: 400 10px var(--font-mono); }
 .start-preview-group { flex: 0 0 auto; border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; color: var(--foreground); background: var(--background); font: 600 10px var(--font-mono); white-space: nowrap; }
 .start-preview-group-none { border-color: color-mix(in srgb, var(--warning), transparent 60%); color: color-mix(in srgb, var(--warning), var(--foreground) 35%); background: color-mix(in srgb, var(--warning), transparent 90%); }

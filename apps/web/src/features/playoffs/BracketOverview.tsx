@@ -1,3 +1,4 @@
+import { playerNameText } from '@/lib/player-name';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -82,9 +83,9 @@ export function BracketOverview({ tournamentId, onOpenBracket }: { tournamentId:
                             <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
                             <span>{t('overview.pair', { number: pair.number })}</span>
                           </div>
-                          <div className="truncate font-semibold text-foreground">{pair.playerA ? <PlayerName player={pair.playerA} /> : t('overview.unknown')}</div>
+                          <div className="truncate font-semibold text-foreground" title={pair.playerA ? playerNameText(pair.playerA) : undefined}>{pair.playerA ? <PlayerName player={pair.playerA} /> : t('overview.unknown')}</div>
                           <div className="my-0.5 text-[11px] text-muted-foreground">{t('overview.versus')}</div>
-                          <div className="truncate font-semibold text-foreground">{pair.playerB ? <PlayerName player={pair.playerB} /> : t('overview.unknown')}</div>
+                          <div className="truncate font-semibold text-foreground" title={pair.playerB ? playerNameText(pair.playerB) : undefined}>{pair.playerB ? <PlayerName player={pair.playerB} /> : t('overview.unknown')}</div>
                         </li>
                       ))}
                     </ul>

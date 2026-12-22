@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -105,8 +106,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const [control, setControl] = useState<{ kind: ControlKind; side: "A" | "B"; seq: number; version: number } | null>(null);
   // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
   const frozen = tmo.unresolved;
-  // SCO-009 item 1: every timeout view names the player whose timeout it is (full names, as on every referee screen).
-  const nameOf = (side: "A" | "B" | null): string | null => (side === null || !match ? null : side === "A" ? match.playerA.name : match.playerB.name);
+  // SCO-009 item 1: every timeout view names the player whose timeout it is (name and nickname, as on every referee screen).
+  const nameOf = (side: "A" | "B" | null): string | null => (side === null || !match ? null : playerNameText(side === "A" ? match.playerA : match.playerB));
   const subjectName = nameOf(tmo.subject);
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;

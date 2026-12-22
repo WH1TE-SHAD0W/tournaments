@@ -100,7 +100,8 @@ export function PlayerForm({
   const isMinor = age !== null && age < PARENT_AGE;
   // A nickname typed before the box was ticked again is not part of the choice (REG-008 item 14).
   const choiceChanged = values.showName !== initial.showName || (!values.showName && values.nickname.trim() !== initial.nickname);
-  const dirty = JSON.stringify(values) !== JSON.stringify(initial);
+  const withoutChoice = (all: typeof values) => JSON.stringify({ ...all, showName: true, nickname: '' });
+  const dirty = choiceChanged || withoutChoice(values) !== withoutChoice(initial);
 
   // REG-007 AC1: the form opens with the focus in it.
   useEffect(() => {
