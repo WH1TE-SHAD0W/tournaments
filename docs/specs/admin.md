@@ -629,7 +629,8 @@ and manage every tournament.
      breakpoint (below 1200 px, DSH-012 item 2); "Odhlásiť sa" is then the last entry of the menu; below 430 px the
      button shows its icon only, its name kept for screen readers. Default: the admin's name is not an entry of the
      menu: it shows in the header as before (hidden at 760 px and narrower), cut off with an ellipsis where room is
-     short. The console's row of sections is not changed.
+     short and, if still needed, the header's section label is hidden; the header stays one bar. The console's row of
+     sections is not changed.
   5. Default: the links open in the same tab, except "TV režim", which opens in a new one (it is put on the projector
      while the console stays open).
   6. Slovak labels come only from `apps/web/src/locales/sk/`.
@@ -638,4 +639,4 @@ and manage every tournament.
   2026-12-22: owner's decisions on #1469 (the issue and the owner's replies in its comment): items 3 and 4 — the links
   move into the header bar on the right, "Rozhodca" stands next to "Bufet" without the arrow, and where they do not fit
   they fold into one "Menu" instead of a scrolling row. The breakpoint, "Odhlásiť sa" in the menu, the icon-only button
-  and the admin's name settled by default, 2026-12-22, #1469. Status back to accepted until #1469's build.
+  and the narrow-window behaviour (the admin's name, the section label) settled by default, 2026-12-22, #1469. Status back to accepted until #1469's build.
