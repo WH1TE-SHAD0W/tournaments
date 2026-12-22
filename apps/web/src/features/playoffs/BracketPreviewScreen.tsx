@@ -30,6 +30,8 @@ import {
   type TieDecider,
 } from './playoffs-api';
 import { confirmBlock, countText, lastSpotTieOpen, seedLabel } from './playoffs-model';
+import { PlayerName } from '@/components/PlayerName';
+import type { NamedPlayer } from '@/lib/player-name';
 
 const MODES: readonly BracketMode[] = ['byes', 'play_in'];
 
@@ -246,8 +248,8 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
   const block = confirmBlock(view, preview);
   const activeMode = mode ?? preview.defaultMode;
   const brackets = preview.brackets;
-  const nameById = new Map(preview.qualifiers.map((q) => [q.playerId, q.name]));
-  const nameOf = (id: string) => nameById.get(id) ?? '';
+  const playerById = new Map(preview.qualifiers.map((q) => [q.playerId, q]));
+  const playerOf = (id: string): NamedPlayer => playerById.get(id) ?? { name: '' };
   const modeName = (m: BracketMode) => t(`mode.${m}`);
   const qualifierCount = view.status === 'confirmed' ? preview.qualifiers.length : view.cutLine.total;
 
@@ -362,7 +364,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
         </div>
         <p className="bracket-muted">{activeMode === 'byes' ? t('mode.byesDetail') : t('mode.play_inDetail')}</p>
 
-        {brackets ? <BracketBoard bracket={brackets[activeMode]} nameOf={nameOf} /> : <p className="bracket-muted">{t('mode.notReady')}</p>}
+        {brackets ? <BracketBoard bracket={brackets[activeMode]} playerOf={playerOf} /> : <p className="bracket-muted">{t('mode.notReady')}</p>}
 
         {preview.players.length > 0 && (
           <div className="bracket-counts">
@@ -395,7 +397,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
                         <td>
                           <span className="admin-seed-pill">{seedLabel(p.seed)}</span>
                         </td>
-                        <td>{nameOf(p.playerId)}</td>
+                        <td><PlayerName player={playerOf(p.playerId)} /></td>
                         {preview.countsSameInBothModes ? (
                           <td>{countText(p.counts.byes)}</td>
                         ) : (

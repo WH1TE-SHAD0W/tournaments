@@ -9,8 +9,8 @@ export interface EditableMatch {
   stage: 'group' | 'playoff' | 'decider';
   status: string;
   bestOf: number;
-  playerA: { id: string; name: string } | null;
-  playerB: { id: string; name: string } | null;
+  playerA: { id: string; name: string; nickname?: string | null } | null;
+  playerB: { id: string; name: string; nickname?: string | null } | null;
   winner: 'A' | 'B' | null;
   sets: SetScore[];
 }
@@ -24,7 +24,7 @@ export interface EditBody {
   confirm?: boolean;
 }
 
-type PlayerBrief = { playerId: string; name: string };
+type PlayerBrief = { playerId: string; name: string; nickname?: string | null };
 /** A later bracket match the change touches (BRK-005 item 3): which slot changes, from whom to whom. */
 export interface BracketEffect {
   matchId: string;

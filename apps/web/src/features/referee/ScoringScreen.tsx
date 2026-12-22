@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -23,6 +24,7 @@ import { RetireSheet } from "./RetireSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
 import { ControlSheet } from "./ControlSheet";
 import { NO_CARDS, type ControlKind, type MatchCards } from "./control-model";
+import { PlayerName } from "@/components/PlayerName";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -104,8 +106,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const [control, setControl] = useState<{ kind: ControlKind; side: "A" | "B"; seq: number; version: number } | null>(null);
   // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
   const frozen = tmo.unresolved;
-  // SCO-009 item 1: every timeout view names the player whose timeout it is (full names, as on every referee screen).
-  const nameOf = (side: "A" | "B" | null): string | null => (side === null || !match ? null : side === "A" ? match.playerA.name : match.playerB.name);
+  // SCO-009 item 1: every timeout view names the player whose timeout it is (name and nickname, as on every referee screen).
+  const nameOf = (side: "A" | "B" | null): string | null => (side === null || !match ? null : playerNameText(side === "A" ? match.playerA : match.playerB));
   const subjectName = nameOf(tmo.subject);
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
@@ -216,7 +218,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                           tap(side);
                         }}
                       >
-                        <strong>{name}</strong>
+                        <strong><PlayerName player={side === "A" ? match.playerA : match.playerB} /></strong>
                         <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
                         <span className="ref-game-points">
                           <span className="ref-sets-won"><b>{confirmed.sets[i]}</b><i>{t("score.sets")}</i></span>
@@ -349,7 +351,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         {s.promptOpen && s.blocker.status !== "blocked" && confirmed && match && (
           <FinishSetDialog
             set={confirmed.currentSet}
-            names={[match.playerA.name, match.playerB.name]}
+            players={[match.playerA, match.playerB]}
             points={[confirmed.points[0], confirmed.points[1]]}
             waiting={s.confirmWaiting}
             deskHint={s.deskHint}
@@ -362,7 +364,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         {/* One question at a time: the finish question waits for the set question and the leave question (SCO-007). */}
         {s.finishOpen && s.blocker.status !== "blocked" && !s.promptOpen && confirmed && match && (
           <FinishMatchDialog
-            names={[match.playerA.name, match.playerB.name]}
+            players={[match.playerA, match.playerB]}
             sets={[confirmed.sets[0], confirmed.sets[1]]}
             games={confirmed.games ?? null}
             waiting={s.finishWaiting}

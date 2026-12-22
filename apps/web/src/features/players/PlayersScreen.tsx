@@ -1,3 +1,4 @@
+import { playerNameText } from '@/lib/player-name';
 import './players.css';
 import './players-roster.css';
 import '../admin/admin-dialog.css';
@@ -18,6 +19,7 @@ import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { DeleteDialog, type DeleteOutcome } from './DeleteDialog';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
+import { OddNicknames } from './OddNicknames';
 import { SharedNames } from './SharedNames';
 import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
@@ -234,7 +236,7 @@ export function PlayersScreen() {
         return next;
       });
       // The counts are said only where they are not 0 (DIV-009 AC2): the walkovers, and a match the referee still finishes.
-      const parts = [t('withdraw.done', { name: outcome.player.name })];
+      const parts = [t('withdraw.done', { name: playerNameText(outcome.player) })];
       if (outcome.counts.walkovers > 0) parts.push(t('withdraw.walkovers', { count: outcome.counts.walkovers }));
       if (outcome.counts.matchesInPlay > 0) parts.push(t('withdraw.inPlay', { count: outcome.counts.matchesInPlay }));
       setNotice(parts.join(' '));
@@ -428,6 +430,7 @@ export function PlayersScreen() {
           editDisabled={form !== null || rowDialogOpen}
           onEdit={(player, opener) => openEdit(player, opener)}
         />
+        <OddNicknames players={everyone.data ?? []} editDisabled={form !== null || rowDialogOpen} onEdit={(player, opener) => openEdit(player, opener)} />
         {notice && (
           <p
             className="admin-players-notice"

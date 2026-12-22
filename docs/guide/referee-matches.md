@@ -13,6 +13,9 @@ come first: a called match, then the queued ones. Matches with no table are at t
   take it over from this list yet.
 - **Your match** (TVOJ ZÁPAS V HRE): the match this phone started. Tap it to carry on.
 
+A player who chose a nickname is shown as **Jakub Kováč · *Kubo***: the real name, then the nickname the public pages and the
+TV show instead. The scoring screen and its questions show both too.
+
 The list updates by itself when a match changes on another phone. If the connection drops, the badge
 "Bez pripojenia" shows and the list is fetched every 3 seconds until the connection is back.
 

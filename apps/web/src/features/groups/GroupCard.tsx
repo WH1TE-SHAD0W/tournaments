@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { GripVertical, Lock } from 'lucide-react';
 import { readDraggedPlayerId, type BoardGroup } from './groups-model';
 import type { StandingRow } from './schedule-model';
+import { PlayerName } from '@/components/PlayerName';
 
 /** The player id carried by a drag: read from the drag data, null when missing or empty. */
 function readDraggedPlayer(event: DragEvent<HTMLElement>): string | null {
@@ -155,7 +156,7 @@ export function GroupCard({
                   {String(member.position).padStart(2, '0')}
                 </span>
                 <span className="groups-member-name">
-                  <strong>{member.name}</strong>
+                  <strong><PlayerName player={member} /></strong>
                   {labels.length > 0 && <small>{labels.join(' · ')}</small>}
                 </span>
               </li>
@@ -194,7 +195,7 @@ function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly
             <td>
               <span className="admin-seed-pill">{row.position}</span>
             </td>
-            <th scope="row" className="groups-standings-name">{row.name}</th>
+            <th scope="row" className="groups-standings-name"><PlayerName player={row} /></th>
             <td>{row.played}</td>
             <td>{row.won}</td>
             <td>{row.lost}</td>

@@ -3,12 +3,14 @@ import { getDeviceId } from '@/lib/device';
 import { clearPinSession, markPinSession } from '@/lib/pin-session-marker';
 
 /**
- * One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the id, full name and the servings only.
+ * One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the id, full name, nickname and the servings only.
  * `receivedTimes` holds every serving's time, oldest first; `receivedAt` is the latest one, or null.
  */
 export interface BuffetPlayer {
   id: string;
   name: string;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
   received: boolean;
   receivedAt: string | null;
   receivedTimes: string[];

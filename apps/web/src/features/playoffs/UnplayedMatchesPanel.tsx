@@ -14,6 +14,8 @@ import {
   type GroupStageView,
   type UnplayedMatch,
 } from './playoffs-api';
+import { PlayerName } from '@/components/PlayerName';
+import { playerNameText } from '@/lib/player-name';
 
 /** One chosen action, waiting in the confirmation. */
 interface Pending {
@@ -129,9 +131,9 @@ export function UnplayedMatchesPanel({
                     <span className="bracket-muted">{t('unplayed.round', { n: m.round })}</span>
                   </td>
                   <td>
-                    <strong>{m.playerA.name}</strong>
+                    <strong><PlayerName player={m.playerA} /></strong>
                     <span className="bracket-muted"> {t('unplayed.versus')} </span>
-                    <strong>{m.playerB.name}</strong>
+                    <strong><PlayerName player={m.playerB} /></strong>
                   </td>
                   <td>
                     <span className="admin-bracket-status">{t(`unplayed.status.${m.status}`)}</span>
@@ -149,7 +151,7 @@ export function UnplayedMatchesPanel({
                             onClick={() => open(m, { kind: 'walkover', winner: side })}
                           >
                             <Flag aria-hidden="true" />
-                            {t('unplayed.walkoverFor', { name: side === 'A' ? m.playerA.name : m.playerB.name })}
+                            {t('unplayed.walkoverFor', { name: playerNameText(side === 'A' ? m.playerA : m.playerB) })}
                           </button>
                         ))}
                         <button
@@ -203,8 +205,8 @@ function ForceDialog({
   const { match, action } = pending;
   const where = { group: match.groupName ?? t('unplayed.noGroup'), round: match.round };
   if (action.kind === 'walkover') {
-    const winner = action.winner === 'A' ? match.playerA.name : match.playerB.name;
-    const loser = action.winner === 'A' ? match.playerB.name : match.playerA.name;
+    const winner = playerNameText(action.winner === 'A' ? match.playerA : match.playerB);
+    const loser = playerNameText(action.winner === 'A' ? match.playerB : match.playerA);
     return (
       <PlayoffsConfirmDialog
         titleId="unplayed-walkover-title"
@@ -236,7 +238,7 @@ function ForceDialog({
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
-      <p>{t('unplayed.cancelText', { a: match.playerA.name, b: match.playerB.name, ...where })}</p>
+      <p>{t('unplayed.cancelText', { a: playerNameText(match.playerA), b: playerNameText(match.playerB), ...where })}</p>
       <p>{t('unplayed.cancelEffect')}</p>
     </PlayoffsConfirmDialog>
   );

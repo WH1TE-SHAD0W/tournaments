@@ -28,6 +28,8 @@ import {
 } from './groups-model';
 import { fixturesOfRound, restingNames, roundsOf, scheduleOf, standingsKey, standingsOf, type GroupSchedule } from './schedule-model';
 import { LockedMovePanel } from './LockedMovePanel';
+import { PlayerName } from '@/components/PlayerName';
+import { playerNameText } from '@/lib/player-name';
 
 interface Notice {
   tone: 'ok' | 'warn' | 'error';
@@ -143,13 +145,13 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
     const from = findMember(preview, playerId);
     const target = preview.find((g) => g.id === targetGroupId);
     if (!from || !target || !canMove(preview, playerId, targetGroupId)) return;
-    stageChange({ kind: 'move', playerId, name: from.member.name, fromName: from.group.name, targetGroupId, targetName: target.name });
+    stageChange({ kind: 'move', playerId, name: playerNameText(from.member), fromName: from.group.name, targetGroupId, targetName: target.name });
   };
   const stageSwap = (player1Id: string, player2Id: string) => {
     const a = findMember(preview, player1Id);
     const b = findMember(preview, player2Id);
     if (!a || !b || !canSwap(preview, player1Id, player2Id)) return;
-    stageChange({ kind: 'swap', player1Id, name1: a.member.name, player2Id, name2: b.member.name });
+    stageChange({ kind: 'swap', player1Id, name1: playerNameText(a.member), player2Id, name2: playerNameText(b.member) });
   };
   const discardStaged = () => {
     setStaged([]);
@@ -342,7 +344,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
                       <option value="">{t('playerPlaceholder')}</option>
                       {moveOptions.map((p) => (
                         <option key={p.playerId} value={p.playerId}>
-                          {`${p.name} · ${p.groupName}`}
+                          {`${playerNameText(p)} · ${p.groupName}`}
                         </option>
                       ))}
                     </select>
@@ -379,7 +381,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
                       <option value="">{t('playerPlaceholder')}</option>
                       {moveOptions.map((p) => (
                         <option key={p.playerId} value={p.playerId}>
-                          {`${p.name} · ${p.groupName}`}
+                          {`${playerNameText(p)} · ${p.groupName}`}
                         </option>
                       ))}
                     </select>
@@ -390,7 +392,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
                       <option value="">{t('playerPlaceholder')}</option>
                       {moveOptions.map((p) => (
                         <option key={p.playerId} value={p.playerId}>
-                          {`${p.name} · ${p.groupName}`}
+                          {`${playerNameText(p)} · ${p.groupName}`}
                         </option>
                       ))}
                     </select>
@@ -526,7 +528,8 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
                             <article key={fixture.id}>
                               <span>{t(`schedule.status.${fixture.status}`)}</span>
                               <strong>
-                                {fixture.playerA?.name ?? t('schedule.noPlayer')} <i>{t('schedule.versus')}</i> {fixture.playerB?.name ?? t('schedule.noPlayer')}
+                                {fixture.playerA ? <PlayerName player={fixture.playerA} /> : t('schedule.noPlayer')} <i>{t('schedule.versus')}</i>{' '}
+                                {fixture.playerB ? <PlayerName player={fixture.playerB} /> : t('schedule.noPlayer')}
                               </strong>
                               {fixture.tableLabel && <small>{fixture.tableLabel}</small>}
                               {fixture.playerA && fixture.playerB && fixture.status !== 'cancelled' && (

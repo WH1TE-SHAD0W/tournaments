@@ -1,6 +1,7 @@
 import type { Bracket, BracketMatch, MatchCount, SlotSource } from '@tournaments/rules';
 import type { BracketPreviewView, QualifiersView } from './playoffs-api';
 import type { LayoutMatch } from '../dashboard/playoffs/bracket-layout';
+import type { NamedPlayer } from '@/lib/player-name';
 
 /**
  * Pure helpers of the admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3). They only read the
@@ -234,8 +235,8 @@ export type OverviewState = 'generated' | 'ready' | 'blocked' | 'waiting';
 export interface OverviewPair {
   id: string;
   number: number;
-  playerA: string | null;
-  playerB: string | null;
+  playerA: NamedPlayer | null;
+  playerB: NamedPlayer | null;
 }
 
 /**
@@ -260,9 +261,9 @@ export function overviewState(
 
 /** The first-round pairings of a confirmed bracket, in drawing order (the console bracket's first round). */
 export function overviewPairs(
-  rounds: ReadonlyArray<{ round: number; matches: ReadonlyArray<{ id: string; playerA: { name: string } | null; playerB: { name: string } | null }> }>,
+  rounds: ReadonlyArray<{ round: number; matches: ReadonlyArray<{ id: string; playerA: NamedPlayer | null; playerB: NamedPlayer | null }> }>,
 ): OverviewPair[] {
   const first = [...rounds].sort((a, b) => a.round - b.round)[0];
   if (!first) return [];
-  return first.matches.map((m, i) => ({ id: m.id, number: i + 1, playerA: m.playerA?.name ?? null, playerB: m.playerB?.name ?? null }));
+  return first.matches.map((m, i) => ({ id: m.id, number: i + 1, playerA: m.playerA, playerB: m.playerB }));
 }

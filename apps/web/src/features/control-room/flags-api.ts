@@ -22,6 +22,9 @@ export interface OpenFlag {
     divisionName: string | null;
     playerA: string | null;
     playerB: string | null;
+    /** REG-008 item 6: the nicknames beside the real names; null or absent when there is none. */
+    nicknameA?: string | null;
+    nicknameB?: string | null;
     tableId: string | null;
     tableLabel: string | null;
   } | null;

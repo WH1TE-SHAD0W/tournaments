@@ -77,6 +77,14 @@
       "label": "Meno a priezvisko",
       "placeholder": "napr. Martin Tóth"
     },
+    "showName": {
+      "label": "Zobraziť meno hráča verejne"
+    },
+    "nickname": {
+      "label": "Prezývka",
+      "placeholder": "napr. Kubo",
+      "hint": "2 až 30 znakov. Na webe a na TV sa zobrazí namiesto mena."
+    },
     "age": {
       "label": "Vek",
       "placeholder": "18"
@@ -98,6 +106,9 @@
     },
     "errors": {
       "name": "Zadajte meno a priezvisko (1 až 80 znakov).",
+      "nickname": "Zadajte prezývku (2 až 30 znakov).",
+      "nicknameNotAllowed": "Táto prezývka nie je povolená. Zvoľte inú.",
+      "nicknameTaken": "Táto prezývka sa už používa. Zvoľte inú.",
       "age": "Zadajte vek od 4 do 100 rokov.",
       "sex": "Vyberte možnosť.",
       "phone": "Zadajte telefón so 6 až 20 znakmi (číslice, medzery, +, - a zátvorky).",
@@ -360,10 +371,27 @@
     "editLabel": "Upraviť hráča {{name}}",
     "summary": "Hráči s rovnakým menom: {{count}} skupín"
   },
+  "oddNicknames": {
+    "summary_one": "Nezvyčajné prezývky: {{count}} hráč",
+    "summary_few": "Nezvyčajné prezývky: {{count}} hráči",
+    "summary_many": "Nezvyčajné prezývky: {{count}} hráčov",
+    "summary_other": "Nezvyčajné prezývky: {{count}} hráčov",
+    "region": "Nezvyčajné prezývky",
+    "warning": "Tieto prezývky nevyzerajú ako bežné. Skontrolujte ich a podľa potreby upravte.",
+    "reason": {
+      "repeated_character": "Jeden znak sa opakuje štyrikrát alebo viackrát za sebou",
+      "mostly_digits": "Viac číslic ako písmen",
+      "no_vowel": "Bez samohlásky",
+      "consonant_run": "Päť alebo viac spoluhlások za sebou"
+    },
+    "edit": "Upraviť",
+    "editLabel": "Upraviť hráča {{name}}",
+    "summary": "Nezvyčajné prezývky: {{count}} hráčov"
+  },
   "import": {
     "open": "Importovať hráčov",
     "title": "Importovať hráčov",
-    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Štvrtá bunka Klub je nepovinná (áno alebo nie; prázdna znamená nie). Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
+    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Štvrtá bunka Klub je nepovinná (áno alebo nie; prázdna znamená nie). Piata bunka Prezývka je tiež nepovinná: na webe a na TV sa zobrazí namiesto mena. Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
     "text": {
       "label": "Zoznam hráčov",
       "placeholder": "Mária Kováčová, 34, F"
@@ -395,6 +423,7 @@
     "columns": {
       "row": "Riadok",
       "name": "Meno",
+      "nickname": "Prezývka",
       "age": "Vek",
       "sex": "Pohlavie",
       "status": "Stav"
@@ -409,6 +438,8 @@
       "AGE_INVALID": "Vek musí byť číslo od 4 do 100.",
       "SEX_INVALID": "Pohlavie musí byť M, F alebo iné (muž, žena, iné).",
       "CLUB_INVALID": "Štvrtá bunka Klub musí byť áno alebo nie. Prázdna bunka znamená nie.",
+      "NICKNAME_INVALID": "Prezývka nie je povolená (2 až 30 znakov, bez urážlivých slov).",
+      "NICKNAME_TAKEN": "Prezývka sa už používa alebo je menom iného hráča.",
       "PARENT_CONFIRMATION_REQUIRED": "Hráč má menej ako 16 rokov. Najprv potvrďte súhlas rodiča alebo zákonného zástupcu.",
       "REGISTRATION_FULL": "Kapacita turnaja je naplnená a čakacia listina je vypnutá.",
       "INVALID_ROW": "Riadok sa nedá importovať.",

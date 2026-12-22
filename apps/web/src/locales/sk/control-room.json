@@ -65,7 +65,6 @@
       "dispute": "Spor",
       "table_problem": "Problém so stolom"
     },
-    "match": "{{a}} proti {{b}}",
     "noMatch": "Zápas už neexistuje",
     "noTable": "Bez stola",
     "status": "Otvorené",

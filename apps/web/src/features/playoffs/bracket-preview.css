@@ -81,7 +81,7 @@
 .bracket-screen .admin-seed-pill svg { width: 12px; height: 12px; color: var(--primary); }
 .bracket-screen .admin-seed-pill { display: inline-grid; min-width: 26px; height: 24px; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 11px var(--font-mono); }
 .bracket-screen .admin-group-player-name { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.bracket-screen .admin-group-player-name strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.bracket-screen .admin-group-player-name strong { overflow-wrap: anywhere; font-size: 14px; }
 .bracket-screen .admin-group-player-name small { color: var(--muted-foreground); font-size: 12px; }
 .bracket-through { border-left: 3px solid var(--success); }
 .bracket-tied { border-left: 3px solid var(--primary); }

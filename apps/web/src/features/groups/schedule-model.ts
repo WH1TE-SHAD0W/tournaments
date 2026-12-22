@@ -1,5 +1,6 @@
 import { adminKey } from '../admin/admin-api';
 import type { StandingsReply } from './api';
+import { playerNameText, type NamedPlayer } from '@/lib/player-name';
 
 /** The query key of a division's standings and fixtures: the console's standings read (DIV-008 AC1, DIV-013 item 4). */
 export const standingsKey = (divisionId: string) => adminKey('groups', divisionId, 'schedule');
@@ -35,11 +36,11 @@ export function fixturesOfRound(fixtures: readonly ScheduleFixture[], round: num
  * with a bye (RUL-004). A group that is even (or a locked group that lost a player) names whoever has no fixture in the
  * round, so an even group with a full round names nobody.
  */
-export function restingNames(members: ReadonlyArray<{ playerId: string; name: string }>, fixtures: readonly ScheduleFixture[], round: number): string[] {
+export function restingNames(members: ReadonlyArray<{ playerId: string } & NamedPlayer>, fixtures: readonly ScheduleFixture[], round: number): string[] {
   const playing = new Set(
     fixturesOfRound(fixtures, round).flatMap((fixture) => [fixture.playerA?.id, fixture.playerB?.id]).filter((id): id is string => id !== undefined),
   );
-  return members.filter((member) => !playing.has(member.playerId)).map((member) => member.name);
+  return members.filter((member) => !playing.has(member.playerId)).map(playerNameText);
 }
 
 /** One row of a group's standings, as the console's standings read answers it (RUL-007, RUL-008; no age, sex or contact). */

@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -10,6 +11,7 @@ import { advancingSide, postMatchOutcome, type OutcomeAnswer } from "./match-out
 import { rememberVisitNotice } from "./visit-notice";
 import { useDialogFocus } from "./use-dialog-focus";
 import "./referee-outcome.css";
+import { PlayerName } from "@/components/PlayerName";
 
 type Side = "A" | "B";
 type RetireReply = { retire: { seq: number; version: number; status: "retired"; winner: Side; sets: [number, number] } };
@@ -50,7 +52,7 @@ export function RetireSheet({
   useDialogFocus(sheet, onClose);
 
   const winner = retiring ? advancingSide(retiring) : null;
-  const winnerName = winner ? (winner === "A" ? match.playerA.name : match.playerB.name) : null;
+  const winnerName = winner ? playerNameText(winner === "A" ? match.playerA : match.playerB) : null;
 
   const leaveWith = (text: string, tone: "status" | "alert") => {
     rememberVisitNotice(text, tone);
@@ -119,9 +121,9 @@ export function RetireSheet({
         <form className="ref-sheet-content" onSubmit={(event) => { event.preventDefault(); void send(); }} noValidate>
           <div className="ref-outcome-alert"><TriangleAlert /><span>{t("retire.alert")}</span></div>
           <div className="ref-finish-score">
-            <span>{match.playerA.name}</span>
+            <span><PlayerName player={match.playerA} /></span>
             <strong>{t("list.versus")}</strong>
-            <span>{match.playerB.name}</span>
+            <span><PlayerName player={match.playerB} /></span>
           </div>
           <fieldset className="ref-winner-select" aria-describedby="ref-retire-hint">
             <legend>{t("retire.legend")}</legend>
@@ -135,7 +137,7 @@ export function RetireSheet({
                 disabled={sending}
                 onClick={() => { setRetiring(side); setError(""); }}
               >
-                {side === "A" ? match.playerA.name : match.playerB.name}
+                <PlayerName player={side === "A" ? match.playerA : match.playerB} />
                 {retiring === side && <Check />}
               </button>
             ))}

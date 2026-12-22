@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react';
 import { Copy, X } from 'lucide-react';
 import { recordLabel } from './duplicates-model';
 import { useTranslation } from 'react-i18next';
+import { PlayerName } from '@/components/PlayerName';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 /** One record as the card shows it: what identifies it (the registration time, source, status, division) and its name. */
 export interface RecordView {
   name: string;
+  nickname?: string | null;
   /** The registration time as text; `null` when the record has none. */
   when: string | null;
   source: string;
@@ -135,7 +137,7 @@ function RecordLines({ record }: { record: RecordView }) {
   return (
     <ul className="admin-duplicate-lines">
       <li>
-        <strong>{record.name}</strong>
+        <strong><PlayerName player={record} /></strong>
       </li>
       <li>{record.when ? t('review.registered', { when: record.when }) : t('duplicates.noTime')}</li>
       <li>{record.source}</li>

@@ -12,6 +12,7 @@ import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { fetchFlags, flagsKey, resolveFlag, type OpenFlag } from './flags-api';
+import { MatchPlayers } from './MatchPlayers';
 
 /**
  * The open issue flags with resolve (TAB-006 item 2), ported from the prototype's `IssuesView`: the open count, then
@@ -97,9 +98,6 @@ function FlagCard({ flag }: { flag: OpenFlag }) {
 
   const unknown = t('card.unknownPlayer');
   const table = flag.tableLabel ?? flag.match?.tableLabel;
-  const title = flag.match
-    ? t('flags.match', { a: flag.match.playerA ?? unknown, b: flag.match.playerB ?? unknown })
-    : t('flags.noMatch');
   return (
     <li className="admin-issue-card" aria-label={t('flags.card', { kind: t(`flags.kind.${flag.kind}`), table: table ?? unknown })}>
       <div className="admin-issue-icon issue-open">
@@ -113,7 +111,7 @@ function FlagCard({ flag }: { flag: OpenFlag }) {
             <time dateTime={flag.createdAt}>{formatTime(flag.createdAt)}</time>
           </span>
         </div>
-        <h2>{title}</h2>
+        <h2>{flag.match ? <MatchPlayers match={flag.match} /> : t('flags.noMatch')}</h2>
         {flag.match?.divisionName && <p>{flag.match.divisionName}</p>}
         <span className="admin-status-label status-open">
           <i />

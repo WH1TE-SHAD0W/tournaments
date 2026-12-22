@@ -2,12 +2,15 @@ import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
 import { adminKey } from '../admin/admin-api';
 
-/** The match in play at a table, as `GET /api/admin/tables/board` answers it (public names, the score and the match version). */
+/** The match in play at a table, as `GET /api/admin/tables/board` answers it (real names, the score and the match version). */
 export interface BoardMatch {
   matchId: string;
   status: 'in_play';
   playerA: string | null;
   playerB: string | null;
+  /** REG-008 item 6: the nicknames beside the real names; null or absent when there is none. */
+  nicknameA?: string | null;
+  nicknameB?: string | null;
   bestOf: number;
   /** Sets won by A and B. */
   sets: number[];
@@ -31,6 +34,9 @@ export interface BoardQueueItem {
   called: boolean;
   playerA: string | null;
   playerB: string | null;
+  /** REG-008 item 6: the nicknames beside the real names; null or absent when there is none. */
+  nicknameA?: string | null;
+  nicknameB?: string | null;
   /** The version a queue change sends back (TAB-004, #902); a stale one is refused with STALE_VERSION. */
   version: number;
 }

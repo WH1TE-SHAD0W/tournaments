@@ -10,7 +10,7 @@ shows the player's initials in a circle, the status as a badge (**Aktívny** pla
 red and the name struck through) and the category as a small chip. Nothing about what the list does has changed.
 
 ## Find a player
-- **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**. A nickname finds its player too; the row shows the real name.
+- **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**. A nickname finds its player too; the row shows the real name with the nickname after it (**Jakub Kováč · *Kubo***).
 - **Filtrovať podľa kategórie**: show one division, or **Všetky kategórie**.
 - An empty age or sex means not given; a dash in the division column means no division yet. Phone and email show only when you edit.
 - **Fáza**, next to the division, is the player's phase (1, 2, …). A new player is in the latest phase; **Vytvoriť ďalšiu fázu** on the divisions screen moves everyone not yet playing to the next one (see `admin-divisions.md`).
@@ -21,6 +21,17 @@ red and the name struck through) and the category as a small chip. Nothing about
 3. Under 16, tick **Mám súhlas zákonného zástupcu**; the form does not save without it.
 4. Press **Pridať hráča**. The player joins the pool without a division. If the tournament is full and the waitlist is on, the player goes to the waitlist instead, and the notice says so.
 5. A same name, age and sex as someone listed is marked as a possible duplicate; the player is saved either way. Two different people can share all three; such a pair can be left alone.
+
+## Show a nickname in public
+Both forms have the tick **Zobraziť meno hráča verejne** (REG-008), ticked for a new player. Untick it and type a
+**Prezývka** (2 to 30 characters): the public pages and the TV then show only the nickname. The referee, buffet and
+console screens show the real name with the nickname after it; exports and diplomas keep the real name. A nickname that
+another player uses, that equals another player's name, or that holds an offensive word is refused at the box. Tick it
+again and save to go back to the real name; the nickname is then deleted.
+
+A closed line, **Nezvyčajné prezývky**, counts nicknames that do not look like normal ones (no vowel, many consonants or
+the same character in a row, more digits than letters). Open it to see why, and press **Upraviť** to change one. It
+blocks nothing and goes away once the nickname changes. Withdrawn players do not count.
 
 ## Players who share a name
 A closed line, **Hráči s rovnakým menom**, counts the players who share a name, ignoring case, accents and extra spaces, whatever their age and sex. Open it to see them with age, sex, division and registration time. Press **Upraviť** and change the name, for example to `Martin Tóth ml.`; the line goes away once the names differ. Nothing is changed or blocked by itself. Withdrawn players do not count.

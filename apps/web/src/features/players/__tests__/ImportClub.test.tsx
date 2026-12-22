@@ -9,7 +9,7 @@ import { ImportDialog } from '../ImportDialog';
 // Synthetic Slovak names (docs/05-slovak.md). The fake preview answers what the server classifies for the optional
 // fourth cell "Klub" (REG-007 item 4, ADM-019 item 2): marked, not marked, and an unknown value.
 const ROWS = [
-  { rowNumber: 1, name: 'Mária Kováčová', age: 34, sex: 'F', status: 'valid', clubPlayer: true },
+  { rowNumber: 1, name: 'Mária Kováčová', age: 34, sex: 'F', status: 'valid', clubPlayer: true, nickname: 'Majka' },
   { rowNumber: 2, name: 'Peter Novák', age: 40, sex: 'M', status: 'valid', clubPlayer: false },
   { rowNumber: 3, name: 'Ján Varga', age: 23, sex: 'M', status: 'invalid', reason: 'CLUB_INVALID', clubPlayer: false },
 ];
@@ -74,5 +74,26 @@ describe('ADM-019 AC2: the import reads the optional fourth cell "Klub"', () => 
     expect(within(varga).getByText('Štvrtá bunka Klub musí byť áno alebo nie. Prázdna bunka znamená nie.')).toBeInTheDocument();
     // The other rows are still imported: two valid, one invalid.
     expect(screen.getByText('Riadkov: 3. V poriadku: 2. Možné duplicity: 0. Neplatné: 1. Pridá sa: 2.')).toBeInTheDocument();
+  });
+});
+
+describe('REG-007 AC6: the import reads the optional fifth cell, the nickname', () => {
+  it('REG-007 AC6: the dialog names the fifth cell, and the preview shows each nickname in its own column', async () => {
+    fakeServer();
+    renderDialog();
+    expect(screen.getByText(/Piata bunka Prezývka je tiež nepovinná/)).toBeInTheDocument();
+    const preview = await showPreview();
+    const column = within(preview).getAllByRole('columnheader').findIndex((head) => head.textContent === 'Prezývka');
+    const nicknames = within(preview).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[column]!.textContent);
+    expect(nicknames).toEqual(['Majka', '—', '—']);
+  });
+
+  it.each([
+    ['NICKNAME_INVALID', 'Prezývka nie je povolená (2 až 30 znakov, bez urážlivých slov).'],
+    ['NICKNAME_TAKEN', 'Prezývka sa už používa alebo je menom iného hráča.'],
+  ])('REG-007 AC6: a row refused with %s says why', async (reason, text) => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { rows: [{ rowNumber: 1, name: 'Mária Kováčová', age: 34, sex: 'F', status: 'invalid', reason, nickname: 'Majka' }] })));
+    renderDialog();
+    expect(within(await showPreview()).getByText(text)).toBeInTheDocument();
   });
 });

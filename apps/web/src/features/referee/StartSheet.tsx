@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { RefereeMatch } from "./matches-query";
 import { getRememberedRefereeName } from "./referee-name";
 import { NoShowTimer } from "./NoShowTimer";
+import { PlayerName } from "@/components/PlayerName";
 
 export type StartSheetProps = {
   match: RefereeMatch;
@@ -148,7 +149,7 @@ export function StartSheet({ match, tableLabel, onStart, onClose, onWalkover }: 
                   )}
                   <label className={server === side ? "ref-side ref-side-selected" : "ref-side"} data-side={column === 0 ? "left" : "right"}>
                     <span className="ref-side-place">{column === 0 ? t("start.side_left") : t("start.side_right")}</span>
-                    <span className="ref-side-name">{nameOf(side)}</span>
+                    <span className="ref-side-name"><PlayerName player={side === "A" ? match.playerA : match.playerB} /></span>
                     <span className="ref-side-serve" aria-hidden="true">{t("start.serve")}</span>
                     <input
                       type="radio"

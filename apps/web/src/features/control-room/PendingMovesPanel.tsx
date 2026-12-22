@@ -16,8 +16,10 @@ import {
   pendingNamesKey,
   type PendingMoves,
 } from './pending-moves-api';
+import { MatchPlayers } from './MatchPlayers';
+import { matchNamesText, type MatchNames } from './match-names';
 
-type Names = Record<string, { a: string | null; b: string | null }>;
+type Names = Record<string, MatchNames>;
 
 /** What the admin reads when confirming fails, by code only: a list changed since, no answer, or any other code. */
 function pendingFailureText(t: TFunction<'control-room'>, error: unknown): string {
@@ -126,7 +128,7 @@ export function PendingMovesPanel({ tables, pollMs }: { tables: readonly BoardTa
 interface Row {
   key: string;
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   detail: string;
 }
 
@@ -134,29 +136,33 @@ interface Row {
 function rowsOf(t: TFunction<'control-room'>, data: PendingMoves, tables: readonly BoardTable[], names: Names): Row[] {
   const unknown = t('card.unknownPlayer');
   const label = (tableId: string) => tables.find((table) => table.id === tableId)?.label ?? unknown;
-  const onBoard = (matchId: string) => {
+  const onBoard = (matchId: string): MatchNames | undefined => {
     for (const table of tables) {
       const item = table.queue.find((q) => q.matchId === matchId);
-      if (item) return { a: item.playerA, b: item.playerB };
+      if (item) return item;
     }
     return names[matchId];
   };
-  const match = (matchId: string) => {
+  const title = (matchId: string) => {
     const found = onBoard(matchId);
-    return found ? t('move.match', { a: found.a ?? unknown, b: found.b ?? unknown }) : t('pending.unknownMatch');
+    return found ? <MatchPlayers match={found} /> : t('pending.unknownMatch');
+  };
+  const text = (matchId: string) => {
+    const found = onBoard(matchId);
+    return found ? t('move.match', matchNamesText(found, unknown)) : t('pending.unknownMatch');
   };
   return [
     ...data.refills.map((refill) => ({
       key: `r-${refill.matchId}`,
       icon: <ListPlus aria-hidden="true" />,
-      title: match(refill.matchId),
+      title: title(refill.matchId),
       detail: t('pending.refill', { label: label(refill.tableId), position: refill.queuePosition }),
     })),
     ...data.swaps.map((swap) => ({
       key: `s-${swap.blockedMatchId}-${swap.readyMatchId}`,
       icon: <ArrowDownUp aria-hidden="true" />,
-      title: match(swap.readyMatchId),
-      detail: t('pending.swap', { label: label(swap.tableId), from: label(swap.fromTableId), blocked: match(swap.blockedMatchId) }),
+      title: title(swap.readyMatchId),
+      detail: t('pending.swap', { label: label(swap.tableId), from: label(swap.fromTableId), blocked: text(swap.blockedMatchId) }),
     })),
   ];
 }

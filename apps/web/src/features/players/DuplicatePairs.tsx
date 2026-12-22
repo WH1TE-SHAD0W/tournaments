@@ -7,6 +7,7 @@ import { MergeDialog, type RecordView } from './MergeDialog';
 import { duplicatesKey, fetchDuplicatePairs, mergeDuplicates, type DuplicatePair, type DuplicatePlayer } from './duplicates-api';
 import { mergeFailureText, mergeOutcomeOfError, recordLabel, registeredText, type MergeFailure, type MergeOutcome } from './duplicates-model';
 import { divisionOptionsKey, fetchDivisionOptions, playersListPrefix } from './players-api';
+import { PlayerName } from '@/components/PlayerName';
 
 /** Tries for one merge whose answer was lost: the same request id each time (REG-004 AC2, PLT-001 AC2). */
 const MERGE_ATTEMPTS = 3;
@@ -91,6 +92,7 @@ export function DuplicatePairs({ disabled, onMerged, actionToken }: { disabled: 
   function viewOf(record: DuplicatePlayer): RecordView {
     return {
       name: record.name,
+      nickname: record.nickname,
       when: registeredText(record.createdAt, language),
       source: t(`source.${record.source}`),
       status: t(`status.${record.status}`),
@@ -225,7 +227,7 @@ export function DuplicatePairs({ disabled, onMerged, actionToken }: { disabled: 
                     return (
                       <div key={record.id} className="admin-duplicate-record">
                         <span className="admin-duplicate-text">
-                          <strong>{view.name}</strong>
+                          <strong><PlayerName player={view} /></strong>
                           <span className="admin-review-meta">
                             <span className="admin-status-pill">{view.status}</span>
                             <span>{record.age === null ? t('review.ageUnknown') : t('review.age', { age: record.age })}</span>

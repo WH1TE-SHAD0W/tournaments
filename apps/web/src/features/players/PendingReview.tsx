@@ -1,3 +1,4 @@
+import { playerNameText } from '@/lib/player-name';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { acceptPlayer, type AdminPlayer } from './players-api';
+import { PlayerName } from '@/components/PlayerName';
 
 /** The refusal of one accept, kept by player id until that player is accepted or refused again (REG-005 AC2). */
 type RefusalKind = 'full' | 'gone' | 'withdrawn' | 'unknown' | 'failed';
@@ -97,7 +99,7 @@ function WaitingRow({
     },
     onError: (error) => {
       refocus.current = true;
-      onRefused(player.id, refusalOf(error, player.name, activeCount));
+      onRefused(player.id, refusalOf(error, playerNameText(player), activeCount));
       onChanged();
     },
   });
@@ -120,7 +122,7 @@ function WaitingRow({
     <li ref={row} className="admin-review-item" data-player-id={player.id}>
       <div className="admin-review-person">
         <span className="admin-player-cell">
-          <strong>{player.name}</strong>
+          <strong><PlayerName player={player} /></strong>
         </span>
         <span className="admin-review-meta">
           <span className="admin-status-pill">{t(`status.${player.status}`)}</span>
@@ -227,7 +229,7 @@ export function PendingReview({
   }
 
   function acceptedNow(player: AdminPlayer, moveFocus: boolean) {
-    setAccepted((current) => ({ token: actionToken, names: [...(current.token === actionToken ? current.names : []), player.name] }));
+    setAccepted((current) => ({ token: actionToken, names: [...(current.token === actionToken ? current.names : []), playerNameText(player)] }));
     if (moveFocus) setFocusRequest((n) => n + 1);
   }
 
@@ -238,7 +240,7 @@ export function PendingReview({
   // The name of a refused player who is no longer waiting: his status now, or the refusal text.
   function keptText(id: string, refusal: Refusal): string {
     const player = everyone.find((candidate) => candidate.id === id);
-    if (player?.status === 'active') return t('review.refusal.accepted', { name: player.name });
+    if (player?.status === 'active') return t('review.refusal.accepted', { name: playerNameText(player) });
     return t('review.named', { name: refusal.name, text: refusalText(refusal, t) });
   }
 

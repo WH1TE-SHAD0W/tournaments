@@ -10,10 +10,12 @@ import { getRememberedRefereeName, rememberRefereeName } from "./referee-name";
 import { postMatchOutcome, type OutcomeAnswer } from "./match-outcome";
 import { useDialogFocus } from "./use-dialog-focus";
 import "./referee-outcome.css";
+import { PlayerName } from "@/components/PlayerName";
+import { playerNameText } from "@/lib/player-name";
 
 type CorrectReply = { correct: { version: number; status: "completed"; winner: "A" | "B"; sets: [number, number] } };
 type SetScore = { pointsA: number; pointsB: number };
-type PlayerBrief = { playerId: string; name: string };
+type PlayerBrief = { playerId: string; name: string; nickname?: string | null };
 /** The server's knock-on preview (SCO-012 item 3, #415): only the parts the referee is shown. */
 export type KnockOn = {
   standings: Array<{ groupId: string; groupName: string; after: PlayerBrief[] }>;
@@ -191,12 +193,12 @@ export function CorrectionSheet({
           </div>
           <div className="ref-correction-pair">
             <label className="ref-label" htmlFor="ref-correction-score-a">
-              {match.playerA.name}
+              <PlayerName player={match.playerA} />
               <input id="ref-correction-score-a" type="number" inputMode="numeric" min={0} max={POINTS_MAX} value={scoreA} disabled={sending} onChange={(event) => { setScoreA(event.target.value); setFieldError(""); setKnock(null); }} />
             </label>
             <span aria-hidden="true">{t("list.versus")}</span>
             <label className="ref-label" htmlFor="ref-correction-score-b">
-              {match.playerB.name}
+              <PlayerName player={match.playerB} />
               <input id="ref-correction-score-b" type="number" inputMode="numeric" min={0} max={POINTS_MAX} value={scoreB} disabled={sending} onChange={(event) => { setScoreB(event.target.value); setFieldError(""); setKnock(null); }} />
             </label>
           </div>
@@ -236,11 +238,11 @@ function KnockOnNotice({ knock }: { knock: KnockOn }) {
     <div className="ref-knock-on" role="status">
       <div className="ref-outcome-alert"><TriangleAlert /><span><strong>{t("correction.knock_on_title")}</strong> {t("correction.knock_on_hint")}</span></div>
       <ul>
-        {added.map((p) => <li key={`in-${p.playerId}`}>{t("correction.knock_on_advances", { name: p.name })}</li>)}
-        {removed.map((p) => <li key={`out-${p.playerId}`}>{t("correction.knock_on_drops", { name: p.name })}</li>)}
+        {added.map((p) => <li key={`in-${p.playerId}`}>{t("correction.knock_on_advances", { name: playerNameText(p) })}</li>)}
+        {removed.map((p) => <li key={`out-${p.playerId}`}>{t("correction.knock_on_drops", { name: playerNameText(p) })}</li>)}
         {knock.standings.map((g) => (
           <li key={`g-${g.groupId}`}>
-            {t("correction.knock_on_group", { group: g.groupName, order: g.after.map((p, i) => `${i + 1}. ${p.name}`).join(", ") })}
+            {t("correction.knock_on_group", { group: g.groupName, order: g.after.map((p, i) => `${i + 1}. ${playerNameText(p)}`).join(", ") })}
           </li>
         ))}
         {seedsChanged && <li>{t("correction.knock_on_seeds")}</li>}

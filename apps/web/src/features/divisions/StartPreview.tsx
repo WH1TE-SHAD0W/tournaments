@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { StartPlayer } from './start-preview-api';
 import { groupLetter, moveSeed, toggleSeed } from './start-preview-model';
 import type { StartPreviewState } from './use-start-preview';
+import { PlayerName } from '@/components/PlayerName';
 
 /**
  * The start preview as the body of the start confirmation (#1113; DIV-004 item 2, DIV-006, DIV-011), ported from the
@@ -148,7 +149,7 @@ export function StartPreview({
                   <li key={id}>
                     <span className={`start-preview-rank ${index < plan.sizes.length ? 'start-preview-top' : ''}`}>{t('screen.stage.preview.rank', { rank: index + 1 })}</span>
                     <span className="start-preview-name">
-                      <strong>{player.name}</strong>
+                      <strong><PlayerName player={player} /></strong>
                       <small>{meta(player)}</small>
                     </span>
                     <span className={`start-preview-group ${group === null ? 'start-preview-group-none' : ''}`}>
@@ -196,7 +197,7 @@ export function StartPreview({
                         {t('screen.stage.preview.unseeded')}
                       </span>
                       <span className="start-preview-name" aria-hidden="true">
-                        <strong>{player.name}</strong>
+                        <strong><PlayerName player={player} /></strong>
                         <small>{meta(player)}</small>
                       </span>
                       {preview.keep && preview.keptGroupOf.has(player.id) && (
@@ -230,7 +231,7 @@ export function StartPreview({
                       <Pin />
                     </span>
                     <span className="start-preview-name">
-                      <strong>{player.name}</strong>
+                      <strong><PlayerName player={player} /></strong>
                       <small>{meta(player)}</small>
                     </span>
                     <span className="start-preview-group">{t('screen.stage.preview.group', { letter: groupLetter(preview.fixedGroupOf.get(player.id) ?? 0) })}</span>

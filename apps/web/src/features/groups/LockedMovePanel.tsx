@@ -10,6 +10,7 @@ import { fetchGroups } from './api';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 import type { BoardGroup } from './groups-model';
+import { playerNameText } from '@/lib/player-name';
 
 /** A line of the board's notice: the panel only ever says a move worked or was refused. */
 export interface LockedMoveNotice {
@@ -196,7 +197,7 @@ export function LockedMovePanel({
             <option value="">{t('lockedMove.playerPlaceholder')}</option>
             {members.map((m) => (
               <option key={m.playerId} value={m.playerId}>
-                {t('lockedMove.playerOption', { name: m.name, group: m.group.name })}
+                {t('lockedMove.playerOption', { name: playerNameText(m), group: m.group.name })}
               </option>
             ))}
           </select>
@@ -230,7 +231,7 @@ export function LockedMovePanel({
 
       {confirming && confirmMember && (
         <LockedMoveDialog
-          name={confirmMember.name}
+          name={playerNameText(confirmMember)}
           from={confirmMember.group.name}
           target={confirming.target}
           failure={failure}

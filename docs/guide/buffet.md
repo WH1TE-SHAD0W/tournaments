@@ -16,7 +16,8 @@ pages, or `/t/<id>/buffet`.
 - **Hráči a jedlo** lists every player of the tournament in alphabetical (Slovak) order with every time they got food,
   oldest first (**Dostal o 11:05, 13:40**), or **Nedostal**. Withdrawn registrations are not listed.
 - Type part of a name in **Meno hráča**: the list narrows as you type, and accents do not matter (`stefan` finds
-  `Štefan`). A nickname finds its player too; the row shows the real name.
+  `Štefan`). A nickname finds its player too; the row and the popup show the real
+  name with the nickname after it.
 
 ## Scan the player's QR code
 - Press **Skenovať QR** and point the phone's camera at the QR code on the player's page ("Tvoj QR kód"). The

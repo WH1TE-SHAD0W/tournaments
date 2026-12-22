@@ -3,6 +3,8 @@ import { CircleCheck, Scale } from 'lucide-react';
 import { PanelHeading } from '../admin/shared';
 import type { PlayerRef, QualifiersView } from './playoffs-api';
 import { lastSpotTieOpen, seedLabel } from './playoffs-model';
+import { PlayerName } from '@/components/PlayerName';
+import { playerNameText } from '@/lib/player-name';
 
 /**
  * BRK-002 item 2: the qualifiers in seed order and the cut line, in the admin preview.
@@ -17,7 +19,7 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
   const tieOpen = lastSpotTieOpen(view);
   const settledDecider = tie?.decider?.status === 'settled' ? tie.decider : null;
   const nameById = new Map<string, string>();
-  for (const p of [...view.qualifiers, ...(tie?.players ?? [])]) nameById.set(p.playerId, p.name);
+  for (const p of [...view.qualifiers, ...(tie?.players ?? [])]) nameById.set(p.playerId, playerNameText(p));
 
   const rule = view.rule.mode === 'per_group' ? t('qualifiers.rulePerGroup', { n: view.rule.count }) : t('qualifiers.ruleTotal', { n: view.rule.count });
 
@@ -33,7 +35,7 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
           <li className="admin-group-player bracket-through" key={q.playerId} data-mark="through">
             <span className="admin-seed-pill">{seedLabel(q.seed)}</span>
             <span className="admin-group-player-name">
-              <strong>{q.name}</strong>
+              <strong><PlayerName player={q} /></strong>
               <small>
                 {q.groupName}
                 {' · '}
@@ -66,7 +68,7 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
                   <Scale />
                 </span>
                 <span className="admin-group-player-name">
-                  <strong>{p.name}</strong>
+                  <strong><PlayerName player={p} /></strong>
                   <small>{p.groupName}</small>
                 </span>
                 <span className="bracket-mark bracket-mark-tie">
@@ -99,8 +101,8 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
                 pairs: group.pairs
                   .map((pair) =>
                     pair.movedUp
-                      ? t('qualifiers.skipped.pair', { skipped: pair.skipped.name, movedUp: pair.movedUp.name })
-                      : t('qualifiers.skipped.noneMovedUp', { skipped: pair.skipped.name }),
+                      ? t('qualifiers.skipped.pair', { skipped: playerNameText(pair.skipped), movedUp: playerNameText(pair.movedUp) })
+                      : t('qualifiers.skipped.noneMovedUp', { skipped: playerNameText(pair.skipped) }),
                   )
                   .join(', '),
               })}
@@ -114,7 +116,7 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
           <strong>{t('qualifiers.groupTieTitle')}</strong>
           {view.groupTies.map((g) => (
             <p key={`${g.groupId}-${g.positionFrom}`}>
-              {t('qualifiers.groupTieLine', { group: g.groupName, from: g.positionFrom, to: g.positionTo, names: g.players.map((p) => p.name).join(', ') })}
+              {t('qualifiers.groupTieLine', { group: g.groupName, from: g.positionFrom, to: g.positionTo, names: g.players.map(playerNameText).join(', ') })}
             </p>
           ))}
         </div>

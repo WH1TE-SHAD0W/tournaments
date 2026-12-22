@@ -11,6 +11,8 @@ import type { PlayerSex, PlayerSource, PlayerStatus } from './players-api';
 export interface DuplicatePlayer {
   id: string;
   name: string;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
   age: number | null;
   sex: PlayerSex | null;
   status: PlayerStatus;
@@ -42,6 +44,8 @@ export const pairKeyOf = (a: { id: string }, b: { id: string }) => `${a.id}:${b.
 interface PlayerAnswer {
   id: string;
   name: string;
+  /** REG-008 item 6: null or absent when the player has none. */
+  nickname?: string | null;
   age: number | null;
   sex: string | null;
   status: string;
@@ -54,6 +58,7 @@ function toDuplicatePlayer(player: PlayerAnswer): DuplicatePlayer {
   return {
     id: player.id,
     name: player.name,
+    nickname: player.nickname ?? null,
     age: player.age,
     sex: player.sex as PlayerSex | null,
     status: player.status as PlayerStatus,

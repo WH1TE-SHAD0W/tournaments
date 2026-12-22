@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Scale, X } from 'lucide-react';
 import type { QualifiersView, TieDecider } from './playoffs-api';
 import { canChooseDecider } from './playoffs-model';
+import { PlayerName } from '@/components/PlayerName';
 
 /**
  * The flashing notice (owner's decision of 2026-12-18, #413): shown while a tie for the last spot is open. It pulses
@@ -73,7 +74,7 @@ export const TieResolution = forwardRef<
         {tie.players.map((p) => (
           <li key={p.playerId}>
             <Scale aria-hidden="true" />
-            <strong>{p.name}</strong>
+            <strong><PlayerName player={p} /></strong>
             <small>{p.groupName}</small>
           </li>
         ))}

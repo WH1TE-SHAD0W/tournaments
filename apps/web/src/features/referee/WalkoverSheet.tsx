@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -10,6 +11,7 @@ import { getRememberedRefereeName, rememberRefereeName } from "./referee-name";
 import { advancingSide, postMatchOutcome, type OutcomeAnswer } from "./match-outcome";
 import { useDialogFocus } from "./use-dialog-focus";
 import "./referee-outcome.css";
+import { PlayerName } from "@/components/PlayerName";
 
 type WalkoverReply = { walkover: { version: number; status: "walkover"; winner: "A" | "B"; sets: [number, number] } };
 
@@ -48,7 +50,7 @@ export function WalkoverSheet({
 
   useDialogFocus(sheet, onClose);
 
-  const advancing = absent ? (advancingSide(absent) === "A" ? match.playerA.name : match.playerB.name) : null;
+  const advancing = absent ? playerNameText(advancingSide(absent) === "A" ? match.playerA : match.playerB) : null;
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -118,9 +120,9 @@ export function WalkoverSheet({
         <form className="ref-sheet-content" onSubmit={(event) => void send(event)} noValidate>
           <div className="ref-outcome-alert"><TriangleAlert /><span>{t("walkover.alert")}</span></div>
           <div className="ref-finish-score">
-            <span>{match.playerA.name}</span>
+            <span><PlayerName player={match.playerA} /></span>
             <strong>{t("list.versus")}</strong>
-            <span>{match.playerB.name}</span>
+            <span><PlayerName player={match.playerB} /></span>
           </div>
           <fieldset className="ref-winner-select" aria-describedby="ref-absent-hint">
             <legend>{t("walkover.absent_legend")}</legend>
@@ -134,7 +136,7 @@ export function WalkoverSheet({
                 disabled={sending}
                 onClick={() => { setAbsent(side); setError(""); }}
               >
-                {side === "A" ? match.playerA.name : match.playerB.name}
+                <PlayerName player={side === "A" ? match.playerA : match.playerB} />
                 {absent === side && <Check />}
               </button>
             ))}

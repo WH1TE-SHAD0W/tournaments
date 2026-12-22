@@ -1,3 +1,4 @@
+import { playerNameText } from "@/lib/player-name";
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -81,9 +82,9 @@ export function ControlSheet({
   const busy = useRef(false);
   useDialogFocus(sheet, onClose);
 
-  const name = side === "A" ? match.playerA.name : match.playerB.name;
+  const name = playerNameText(side === "A" ? match.playerA : match.playerB);
   const winner = advancingSide(side);
-  const winnerName = winner === "A" ? match.playerA.name : match.playerB.name;
+  const winnerName = playerNameText(winner === "A" ? match.playerA : match.playerB);
 
   const leaveWith = (text: string, tone: "status" | "alert") => {
     rememberVisitNotice(text, tone);

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDialogFocus } from "./use-dialog-focus";
+import { PlayerName } from "@/components/PlayerName";
+import type { NamedPlayer } from "@/lib/player-name";
 
 /**
  * How long the Confirm button stays disabled after the question opens. The tap that finished the set may still be
@@ -17,7 +19,7 @@ export const CONFIRM_GRACE_MS = 600;
  */
 export function FinishSetDialog({
   set,
-  names,
+  players,
   points,
   waiting,
   deskHint,
@@ -26,7 +28,7 @@ export function FinishSetDialog({
   fallbackFocus,
 }: {
   set: number;
-  names: [string, string];
+  players: [NamedPlayer, NamedPlayer];
   points: [number, number];
   waiting: boolean;
   /** No answer for 30 s while the confirm waits: the dialog says to call the desk, inside the dialog so it is seen. */
@@ -56,9 +58,9 @@ export function FinishSetDialog({
         <div className="ref-sheet-content">
           <p id="ref-finish-set-text">{t("score.confirm_text", { set })}</p>
           <div className="ref-finish-score" id="ref-finish-set-score">
-            <span>{names[0]}</span>
+            <span><PlayerName player={players[0]} /></span>
             <strong className="ref-finish-score-points">{t("score.confirm_score", { a: points[0], b: points[1] })}</strong>
-            <span>{names[1]}</span>
+            <span><PlayerName player={players[1]} /></span>
           </div>
           {waiting && <p className="ref-score-pending" role="status">{t("score.confirm_waiting")}</p>}
           {waiting && deskHint && <p className="ref-score-stop" role="alert">{t("score.confirm_call_desk")}</p>}

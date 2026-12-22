@@ -25,11 +25,11 @@ function json(status: number, body: unknown = null): Response {
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function renderSheet(onClose = () => undefined) {
+function renderSheet(onClose = () => undefined, shown: RefereeMatch = match) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <RetireSheet match={match} seq={5} version={7} onClose={onClose} />
+      <RetireSheet match={shown} seq={5} version={7} onClose={onClose} />
     </QueryClientProvider>,
   );
 }
@@ -111,5 +111,14 @@ describe('SCO-010 AC2: the referee records a retirement mid-match, after a confi
     fireEvent.click(screen.getByRole('button', { name: 'retire.confirm' }));
     await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
     expect(peekVisitNotice()).toEqual({ text: 'retire.not_possible', tone: 'alert' });
+  });
+});
+
+describe('REG-008 AC6: nicknames in the retirement sheet', () => {
+  it('SCO-002 AC4, REG-008 AC6: the score, the choice and the winner line show the nickname', () => {
+    const { container } = renderSheet(undefined, { ...match, playerB: { ...match.playerB, nickname: 'Majka' } } as RefereeMatch);
+    expect(container.querySelectorAll('.player-nickname')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /Jozef Horváth/ }));
+    expect(screen.getByText('retire.advances{"name":"Mária Kováčová · Majka"}')).toBeTruthy();
   });
 });
