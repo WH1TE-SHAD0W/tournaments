@@ -3,8 +3,8 @@
 For the panel **Sponzori** at the end of the setup screen, **Nastavenie** (SPN-006). It holds the tournament's sponsors:
 at most 24, each with a category, an optional text, link and logo. Everything here is public by design, so **do not enter
 players' names**. They show in the card **Partneri turnaja** at the end of
-the public tabs and of the registration page (SPN-007), at most about two minutes after a change, also on pages that are open. The TV and the buffet thank-you do
-not show them yet (#1394, #1395).
+the public tabs and of the registration page (SPN-007), at most about two minutes after a change, also on pages that are open, and on
+the TV for 20 seconds in each round (SPN-008). The buffet thank-you does not show them yet (#1395).
 
 ## Add a sponsor
 1. Open **Nastavenie**, go to **Sponzori** and press **Pridať sponzora**.

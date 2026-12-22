@@ -15,7 +15,8 @@
     "tables": "Práve pri stole",
     "standings": "Tabuľky skupín",
     "standingsDivision": "{{division}} — skupiny",
-    "bracket": "Pavúk play-off"
+    "bracket": "Pavúk play-off",
+    "sponsors": "Partneri turnaja"
   },
   "subtitle": "Živé skóre turnaja v reálnom čase",
   "page": "STRANA {{page}} / {{pages}}",

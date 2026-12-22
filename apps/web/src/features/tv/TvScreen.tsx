@@ -14,6 +14,8 @@ import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/
 import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
 import { tvBracketZoom } from './bracket-zoom';
 import { TV_STAGE, tvCycleAt, tvDivisionStandingsPages, tvSlideAt, tvTablePages, type TvView } from './rotation';
+import { usePublicSponsors } from '../sponsors/public-sponsors';
+import { TvSponsors } from './TvSponsors';
 import { useFullscreen } from './fullscreen';
 import { TvFit } from './TvFit';
 import { fetchTables, type PublicTable } from './tv-api';
@@ -53,7 +55,7 @@ function useClock(now: () => number): { elapsed: number; at: number } {
  * One card per table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the
  * shared socket (`lib/live`). More than 6 tables are split evenly over two pages that alternate every 15 s on the
  * injected clock (item 3, #359); every view with more than one page has a "STRANA x / y" pill (#1318). When a division
- * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn. While the live
+ * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn; the sponsors, when there are any, end the round for 20 s (SPN-008). While the live
  * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
  * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
  * the screen reads again every 3 s meanwhile and once on reconnect (`usePublicLive`), and the badge then goes. The
@@ -78,6 +80,8 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     queryFn: ({ signal }) => fetchBracket(signal),
     refetchInterval: retryOnError,
   });
+  // SPN-008 item 4: asked again every minute; a failed read keeps the last list.
+  const sponsors = usePublicSponsors(tournamentId).data ?? [];
   const refetchTables = tables.refetch;
   const refetchStandings = standings.refetch;
   const refetchBracket = bracket.refetch;
@@ -108,7 +112,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     ? tvDivisionStandingsPages(divisions, (d) => d.groups, (g) => g.standings.length, area)
     : [];
   const standingsCount = area ? standingsPages.length : groups.length > 0 ? 1 : 0;
-  const rotation = { standings: standingsCount, bracket: brackets.length > 0, pages: pages.length };
+  const rotation = { standings: standingsCount, bracket: brackets.length > 0, sponsors: sponsors.length > 0, pages: pages.length };
   const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
   const page = Math.min(slide.page, pages.length - 1);
@@ -188,6 +192,8 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
           )
         ) : view === 'bracket' && shownBracket ? (
           <TvBracket division={shownBracket} live={live} />
+        ) : view === 'sponsors' ? (
+          <TvSponsors sponsors={sponsors} />
         ) : (
           <TvTables query={tables} tables={pages[page] ?? []} live={live} now={serverNow} />
         )}

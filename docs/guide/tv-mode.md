@@ -7,7 +7,7 @@ screen shows no such button (DSH-007 item 1, #1310). The screen is made for 1920
 other button and no sound: nobody touches it during the day (DSH-007 items 1 and 5). Its link, **Späť na turnaj** at the bottom right, goes back to the
 dashboard's Tables tab (#1000); you can also close the tab.
 
-**Everything fits the screen.** Every page (the tables, the group standings and the brackets) fits 1920×1080 with
+**Everything fits the screen.** Every page (the tables, the group standings, the brackets and the sponsors) fits 1920×1080 with
 nothing cut off and nothing to scroll. When a page holds more than fits (6 cards with long matches and their queues,
 a large bracket), it is drawn slightly smaller as a whole rather than cut off (DSH-007 item 1).
 
@@ -76,7 +76,13 @@ its bracket for 20 seconds: the same tournament sheet as the **Play-off** tab (r
 elbow lines, the match in play marked **NAŽIVO**, the final placings and the third-place match under the final),
 scaled to fit the screen without cutting anything off. With brackets in
 several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
-item 4). Before any group is locked and with no bracket, the tables stay on screen all the time.
+item 4). Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors.
+
+**Partneri turnaja.** When the tournament has sponsors, each round ends with one page of them for 20 seconds, after the
+standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and
+long texts are drawn smaller, so keep the texts short. The TV reads the list again every minute, also while the
+connection is down; if it cannot be read, the last one stays. A new sponsor shows the next time the page comes up
+(SPN-008).
 
 **How fresh it is.** Points appear as the referees tap them. A finished set or match, a new match on a
 table or a change of the groups reads the screen's data again within about a second. If the data cannot be
@@ -85,7 +91,7 @@ by itself.
 
 **When the connection drops.** If the venue Wi-Fi or the live feed goes down, the screen keeps showing the last
 data it had (tables, standings and bracket) and the **NAŽIVO** in the top right corner becomes a small yellow
-**BEZ SPOJENIA** badge. Meanwhile it asks for fresh data every 3 seconds; when the connection is back the badge goes,
+**BEZ SPOJENIA** badge. Meanwhile it asks for fresh data every 3 seconds (the sponsors every minute, as always); when the connection is back the badge goes,
 **NAŽIVO** returns and the screen reads everything again by itself (DSH-007 item 6, LIV-006 item 3). Nothing needs
 to be pressed; if the badge stays, check the venue computer's network.
 

@@ -30,6 +30,32 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
     expect(tvCycleAt(-5, opts)).toBe(0);
   });
 
+  it('SPN-008 AC1, DSH-007 AC4: the sponsors end the round for 20 s, after the standings pages and the bracket', () => {
+    const opts = { standings: 2, bracket: true, sponsors: true };
+    expect(tvSlideAt(159 * s, opts).view).toBe('standings');
+    expect(tvSlideAt(179 * s, opts).view).toBe('bracket');
+    expect(tvSlideAt(180 * s, opts)).toEqual({ view: 'sponsors', page: 0 });
+    expect(tvSlideAt(199 * s, opts).view).toBe('sponsors');
+    expect(tvSlideAt(200 * s, opts).view).toBe('tables');
+    expect(tvCycleAt(199 * s, opts)).toBe(0);
+    expect(tvCycleAt(200 * s, opts)).toBe(1);
+    expect(tvSlideAt(380 * s, opts).view).toBe('sponsors');
+  });
+
+  it('SPN-008 AC4: the sponsors follow whichever part comes last', () => {
+    expect(tvSlideAt(140 * s, { standings: 1, bracket: false, sponsors: true }).view).toBe('sponsors');
+    expect(tvSlideAt(120 * s, { standings: 0, bracket: true, sponsors: true }).view).toBe('bracket');
+    expect(tvSlideAt(140 * s, { standings: 0, bracket: true, sponsors: true }).view).toBe('sponsors');
+    expect(tvSlideAt(120 * s, { standings: 0, bracket: false, sponsors: true }).view).toBe('sponsors');
+    expect(tvSlideAt(140 * s, { standings: 0, bracket: false, sponsors: true }).view).toBe('tables');
+  });
+
+  it('SPN-008 AC3: without sponsors the rotation is unchanged', () => {
+    const opts = { standings: 1, bracket: true };
+    for (let t = 0; t < 400; t += 1) expect(tvSlideAt(t * s, { ...opts, sponsors: false })).toEqual(tvSlideAt(t * s, opts));
+    expect(tvSlideAt(160 * s, { ...opts, sponsors: false }).view).toBe('tables');
+  });
+
   it('DSH-007 AC4: with nothing else to show the tables stay on screen', () => {
     const opts = { standings: false, bracket: false };
     for (const t of [0, 120 * s, 140 * s, 10 * 60 * s]) expect(tvSlideAt(t, opts).view).toBe('tables');
@@ -46,7 +72,7 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
   });
 
   it('DSH-007 AC4: the timings are the owner’s (#47): 2 min, 15 s pages, 20 s each', () => {
-    expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 20_000 });
+    expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 20_000, sponsorsMs: 20_000 });
     expect(tvSlideAt(-5, { standings: true, bracket: true }).view).toBe('tables');
   });
 });

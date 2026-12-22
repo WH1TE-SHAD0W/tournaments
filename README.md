@@ -182,12 +182,13 @@ full acceptance criteria.
 #### Sponsors ([`docs/specs/sponsors.md`](docs/specs/sponsors.md))
 - **Implemented:**
   - `SPN-001`: The `sponsors` table and the `sponsor_category` enum (migration 0029, `apps/server/src/modules/sponsors/schema.ts`).
-  - `SPN-002`: The tournament's organiser or a platform admin lists, adds, edits, reorders and deletes its sponsors (at most 24) through `/api/admin/t/<id>/sponsors`; each change is audited without its texts or link (#1389). The TV and the buffet thank-you do not show sponsors yet (#1394, #1395).
+  - `SPN-002`: The tournament's organiser or a platform admin lists, adds, edits, reorders and deletes its sponsors (at most 24) through `/api/admin/t/<id>/sponsors`; each change is audited without its texts or link (#1389). The buffet thank-you does not show sponsors yet (#1395).
   - `SPN-003`: One logo per sponsor (PNG, JPEG or WebP up to 2 MB, never SVG), written again without metadata at up to 1000 × 1000 pixels and kept in the private file store under `tournaments/<id>/sponsors/`; it goes with the logo's replacement, the sponsor or the tournament (`apps/server/src/modules/sponsors/logo-file.ts`, #1389).
   - `SPN-004`: `GET /api/public/t/<id>/sponsors` lists the tournament's sponsors without a login, public fields only, by category and then in the organiser's order; it may be cached for a minute (#1390).
   - `SPN-005`: `GET /api/public/t/<id>/sponsors/<sponsorId>/logo` serves the logo through our server, never from the bucket's address; the listed address changes with the image and is cached for a year, and each server keeps the logos it has read in at most 32 MB of memory (`public-routes.ts` and `logo-cache.ts` in `apps/server/src/modules/sponsors/`, #1390).
   - `SPN-006`: The panel **Sponzori** on the setup screen lists the sponsors by category with their logos, adds, edits, moves (**Vyššie**, **Nižšie**) and deletes them, and uploads, replaces and removes a logo (`apps/web/src/features/sponsors/SponsorsPanel.tsx`, #1392; guide: [`admin-sponsors.md`](docs/guide/admin-sponsors.md)).
   - `SPN-007`: The public Stoly, Zápasy, Skupiny and Play-off tabs and the registration page end with the card **Partneri turnaja**: the sponsors by category with logo, name and text, a link in a new tab when the sponsor has one; no card without sponsors (`apps/web/src/features/sponsors/SponsorsCard.tsx`, #1393).
+  - `SPN-008`: Each round of the TV rotation ends with one page **Partneri turnaja** for 20 s, all sponsors by category with logo, name and text, fitting 1920×1080; no page without sponsors (`apps/web/src/features/tv/TvSponsors.tsx`, #1394).
 - **Partially delivered (remaining items await their issues):**
   - `SPN-009` items 1 to 3: The personal-link answer (`GET /api/player?token=`) carries the time of the player's latest serving, or null, for the token's holder only (#1391). Asking more often while the QR card is in view (item 4) comes with the thank-you (#1395).
 
