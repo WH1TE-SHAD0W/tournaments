@@ -5,9 +5,9 @@ import type { Db } from '../../lib/db.js';
 import { clearAppCookie, getAppCookie, setAppCookie } from '../../lib/cookies.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
-import { searchName } from '../../lib/search.js';
 import { routeTournament } from '../../lib/tournament-scope.js';
 import { auditService } from '../audit/service.js';
+import { searchRealNameOrNickname } from '../registration/public-name.js';
 import { players } from '../registration/schema.js';
 import { refreshments } from './schema.js';
 
@@ -128,12 +128,13 @@ export async function deleteRefreshments(tx: Db, playerId: string): Promise<void
 }
 
 /**
- * One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the player's id, full name and servings only.
+ * One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the player's id, full name, nickname (null when none, REG-008) and servings only.
  * `receivedTimes` is every serving's time, oldest first (BUF-004 Default); `receivedAt` is the latest, or null.
  */
 export interface BuffetPlayer {
   id: string;
   name: string;
+  nickname: string | null;
   received: boolean;
   receivedAt: string | null;
   receivedTimes: string[];
@@ -151,23 +152,23 @@ const servingTimes = sql<string[]>`coalesce(array_agg(
 ) filter (where ${refreshments.id} is not null), '{}')`;
 const servingsJoin = and(eq(refreshments.playerId, players.id), eq(refreshments.tournamentId, players.tournamentId));
 
-function rowOf(row: { id: string; name: string; receivedTimes: string[] }): BuffetPlayer {
+function rowOf(row: { id: string; name: string; nickname: string | null; receivedTimes: string[] }): BuffetPlayer {
   const times = row.receivedTimes;
-  return { id: row.id, name: row.name, received: times.length > 0, receivedAt: times.at(-1) ?? null, receivedTimes: times };
+  return { id: row.id, name: row.name, nickname: row.nickname, received: times.length > 0, receivedAt: times.at(-1) ?? null, receivedTimes: times };
 }
 
 /**
  * BUF-004 items 1 to 3 and 5: every listed player of the tournament with all their serving times, in Slovak order
- * (`sk_sk_icu`); `query` matches the name ignoring diacritics and case (`unaccent`, I18N-006). Withdrawn
+ * (`sk_sk_icu`); `query` matches the full name or the nickname ignoring diacritics and case (`unaccent`, I18N-006). Withdrawn
  * registrations are not listed. Nothing else about a player is read.
  */
 export async function listBuffetPlayers(db: Db, tournamentId: string, query?: string): Promise<BuffetPlayer[]> {
   const term = query?.trim();
   const rows = await db
-    .select({ id: players.id, name: players.name, receivedTimes: servingTimes })
+    .select({ id: players.id, name: players.name, nickname: players.nickname, receivedTimes: servingTimes })
     .from(players)
     .leftJoin(refreshments, servingsJoin)
-    .where(and(eq(players.tournamentId, tournamentId), listedStatus, term ? searchName(players.name, term) : undefined))
+    .where(and(eq(players.tournamentId, tournamentId), listedStatus, term ? searchRealNameOrNickname(players, term) : undefined))
     .groupBy(players.id)
     .orderBy(sql`${players.name} COLLATE "sk_sk_icu" ASC`, players.id);
   return rows.map(rowOf);
@@ -176,13 +177,24 @@ export async function listBuffetPlayers(db: Db, tournamentId: string, query?: st
 /** BUF-007 item 1: one listed player of the tournament, or null (a `404` for an id of another tournament or none). */
 export async function getBuffetPlayer(db: Db, tournamentId: string, playerId: string): Promise<BuffetPlayer | null> {
   const [row] = await db
-    .select({ id: players.id, name: players.name, receivedTimes: servingTimes })
+    .select({ id: players.id, name: players.name, nickname: players.nickname, receivedTimes: servingTimes })
     .from(players)
     .leftJoin(refreshments, servingsJoin)
     .where(and(eq(players.id, playerId), eq(players.tournamentId, tournamentId), listedStatus))
     .groupBy(players.id)
     .limit(1);
   return row ? rowOf(row) : null;
+}
+
+/** SPN-009 items 1 and 3: when the player's latest serving was received, or null; for the player's own page only. */
+export async function getLatestServingAt(db: Db, tournamentId: string, playerId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ receivedAt: refreshments.receivedAt })
+    .from(refreshments)
+    .where(and(eq(refreshments.tournamentId, tournamentId), eq(refreshments.playerId, playerId)))
+    .orderBy(desc(refreshments.receivedAt))
+    .limit(1);
+  return row?.receivedAt.toISOString() ?? null;
 }
 
 /** Who did it, for the audit entry (BUF-002 item 4): the typed name and the device id, never the PIN. */

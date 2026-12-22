@@ -21,6 +21,9 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
+// The header's organiser session check (DSH-014 item 3) answers "signed out".
+vi.mock('../../admin/auth-api', () => ({ hasSession: async () => false, signOut: async () => true }));
+
 const okJson = (body: unknown) => ({ ok: true, json: async () => body }) as unknown as Response;
 
 function renderAt(path: string) {
@@ -59,7 +62,9 @@ describe('DSH-008 the start page', () => {
   it('DSH-008 AC2: it links to /turnaje and has a "Pre organizátorov" button to /admin/sign-in', async () => {
     renderAt('/');
     expect((await screen.findByRole('link', { name: 'Zoznam turnajov' })).getAttribute('href')).toBe('/turnaje');
-    expect(screen.getByRole('link', { name: 'Pre organizátorov' }).getAttribute('href')).toBe('/admin/sign-in');
+    // The page's own button, beside the header's link (DSH-014).
+    const showcase = within(screen.getByRole('region', { name: 'Čo Choppa robí' }));
+    expect(showcase.getByRole('link', { name: 'Pre organizátorov' }).getAttribute('href')).toBe('/admin/sign-in');
   });
 
   it('DSH-008 AC3: / stays on the start page and does not redirect to the Tables tab', async () => {

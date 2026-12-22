@@ -7,6 +7,15 @@ const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? 
 export const phoneValueSchema = z.string().trim().min(6).max(20).regex(/^[0-9 +()-]+$/);
 export const emailValueSchema = z.string().trim().max(254).email('Invalid email address');
 
+/**
+ * REG-008 item 1: "Zobraziť moje meno verejne" (absent means shown) and the nickname. Only the types are checked here:
+ * the rules depend on the choice (item 14: a nickname sent with a shown name is ignored), see `readNameChoice`.
+ */
+const nameChoiceFields = {
+  showName: z.boolean().optional(),
+  nickname: z.string().nullable().optional(),
+};
+
 export const addPlayerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters'),
   age: z.number().int().min(4).max(100),
@@ -15,6 +24,7 @@ export const addPlayerSchema = z.object({
   phone: z.preprocess(blankToNull, phoneValueSchema.optional().nullable()),
   email: z.preprocess(blankToNull, emailValueSchema.optional().nullable()),
   parentConsent: z.boolean().optional(),
+  ...nameChoiceFields,
 }).refine((data) => {
   if (data.age < 16 && !data.parentConsent) {
     return false;
@@ -37,6 +47,7 @@ export const editPlayerSchema = z.object({
   email: z.string().max(254).optional().nullable(),
   status: z.enum(['active', 'withdrawn', 'waitlist', 'pending']).optional(),
   divisionId: z.string().min(1).optional().nullable(),
+  ...nameChoiceFields,
 });
 
 /** ADM-018 (#1323): mark or unmark a club player. */

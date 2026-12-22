@@ -1,11 +1,18 @@
-/* DSH-012: the header's sign-in links. Quieter than the main tabs: small, muted, no fill; the theme's colours only. */
+/* DSH-012: the header's links (HeaderMenu). Quieter than the main tabs: small, muted, no fill; the theme's colours only. */
 .sign-in-link { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 7px; padding: 0 10px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
 .sign-in-link:hover, .sign-in-link:focus-visible { border-color: var(--border); color: var(--foreground); }
+button.sign-in-link { background: transparent; font-family: inherit; }
+button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
+.sign-in-link[aria-current='page'] { color: var(--foreground); }
 .sign-in-link svg { width: 14px; height: 14px; }
 
-/* Phone (below 621 px): one "Prihlásenie" menu. */
+/* A failed sign-out, right under the header (DSH-015 item 5), as in the console. */
+.header-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger); background: var(--surface); font-size: 14px; }
+
+/* Below 1200 px: one "Menu"; the row of links would not fit beside the tabs and the live badge. */
 .sign-in-links-wide { display: none; }
-.sign-in-menu { position: relative; }
+.sign-in-root { display: flex; align-items: center; }
+.sign-in-menu, .sign-out-menu { position: relative; }
 .sign-in-summary { min-width: 44px; justify-content: center; list-style: none; }
 .sign-in-summary-text, .sign-in-summary .sign-in-chevron { display: none; }
 @media (min-width: 400px) {
@@ -13,11 +20,28 @@
   .sign-in-summary .sign-in-chevron { display: inline-block; }
 }
 .sign-in-summary::-webkit-details-marker { display: none; }
-.sign-in-menu[open] .sign-in-chevron { transform: rotate(180deg); }
-.sign-in-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 160px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 4px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--background), transparent 40%); }
-.sign-in-menu-list .sign-in-link { width: 100%; }
+.sign-in-menu[open] .sign-in-chevron, .sign-out-menu[open] .sign-in-chevron { transform: rotate(180deg); }
+.sign-in-menu-list, .sign-out-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 160px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 4px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--background), transparent 40%); }
+.sign-in-menu-list .sign-in-link, .sign-out-menu-list .sign-in-link { width: 100%; }
+/* A tournament header's failed sign-out (DSH-015 item 5): a strip along the header's lower edge, over the page so that
+   nothing under a referee's finger moves, until a menu opens again. The header is what it is placed against. */
+.topbar, .ref-header, .player-flow-header { position: relative; }
+.sign-out-error { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger); background: var(--surface); font-size: 14px; }
 
-@media (min-width: 621px) {
+/* The narrowest phones (360 px): tighter gaps, so the live badge still fits beside the menu. */
+@media (max-width: 379px) {
+  .topbar .topbar-inner { gap: 6px; }
+  .topbar .top-actions { gap: 4px; }
+}
+
+/* A small tablet: the two main tabs, the menu and the badge share the row. */
+@media (min-width: 621px) and (max-width: 899px) {
+  .topbar .topbar-inner { gap: 20px; }
+  .topbar .main-nav { gap: 16px; }
+  .topbar .top-actions { gap: 8px; }
+}
+
+@media (min-width: 1200px) {
   .sign-in-links-wide { display: flex; align-items: center; gap: 2px; }
   .sign-in-menu { display: none; }
 }

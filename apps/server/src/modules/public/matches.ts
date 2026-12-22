@@ -5,6 +5,7 @@ import { getTournamentSummary } from '../tournament/service.js';
 import { divisions } from '../divisions/schema.js';
 import { groups } from '../divisions/group-schema.js';
 import { players } from '../registration/schema.js';
+import { publicNameSql } from '../registration/public-name.js';
 import { matches, games } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
 import { searchName } from '../../lib/search.js';
@@ -25,11 +26,13 @@ export function escapeLike(text: string): string {
 
 /**
  * DSH-003: the public matches list. Filters by now playing, upcoming or finished (a cancelled match is
- * only in the unfiltered list) and by division; the search text ignores diacritics and case (I18N-006).
+ * only in the unfiltered list) and by division; the search text ignores diacritics and case (I18N-006)
+ * and matches the public name only, never a nicknamed player's real name (REG-008 item 7).
  * Stable order with the Slovak collation: division, stage (group, decider, playoff), group, round, player A, match id.
+ * `orderName` is the name player A sorts by: only the console's read passes another one (`console-reads.ts`).
  * Four queries (the tournament check, the page, its total, its sets), whatever the page size.
  */
-export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId?: string): Promise<PublicMatches | null> {
+export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId?: string, orderName: typeof publicNameSql = publicNameSql): Promise<PublicMatches | null> {
   // DSH-001 item 5: the tournament's own matches only (left out: the current tournament).
   const tournament = await getTournamentSummary(db, tournamentId);
   if (!tournament) return null;
@@ -41,7 +44,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId
   if (query.divisionId) conditions.push(eq(matches.divisionId, query.divisionId));
   if (query.q) {
     const term = escapeLike(query.q);
-    conditions.push(or(searchName(playerA.name, term), searchName(playerB.name, term)) as SQL);
+    conditions.push(or(searchName(publicNameSql(playerA), term), searchName(publicNameSql(playerB), term)) as SQL);
   }
   const where = and(...conditions);
 
@@ -55,8 +58,8 @@ export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId
       playerAId: matches.playerAId,
       playerBId: matches.playerBId,
       winnerId: matches.winnerId,
-      playerAName: playerA.name,
-      playerBName: playerB.name,
+      playerAName: publicNameSql(playerA),
+      playerBName: publicNameSql(playerB),
       tableLabel: tables.label,
       divisionId: divisions.id,
       divisionName: divisions.name,
@@ -74,7 +77,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId
       sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,
       sql`${groups.name} COLLATE "sk_sk_icu" ASC NULLS FIRST`,
       asc(matches.round),
-      sql`${playerA.name} COLLATE "sk_sk_icu" ASC NULLS LAST`,
+      sql`${orderName(playerA)} COLLATE "sk_sk_icu" ASC NULLS LAST`,
       asc(matches.id),
     )
     .limit(query.limit)
@@ -132,8 +135,8 @@ export async function getPlayerFixtures(db: Db, playerId: string): Promise<Playe
       playerAId: matches.playerAId,
       playerBId: matches.playerBId,
       winnerId: matches.winnerId,
-      playerAName: playerA.name,
-      playerBName: playerB.name,
+      playerAName: publicNameSql(playerA),
+      playerBName: publicNameSql(playerB),
       tableLabel: tables.label,
       tableId: matches.tableId,
       queuePosition: matches.queuePosition,

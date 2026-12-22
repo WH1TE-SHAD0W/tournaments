@@ -16,7 +16,7 @@ pages, or `/t/<id>/buffet`.
 - **Hráči a jedlo** lists every player of the tournament in alphabetical (Slovak) order with every time they got food,
   oldest first (**Dostal o 11:05, 13:40**), or **Nedostal**. Withdrawn registrations are not listed.
 - Type part of a name in **Meno hráča**: the list narrows as you type, and accents do not matter (`stefan` finds
-  `Štefan`).
+  `Štefan`). A nickname finds its player too; the row shows the real name.
 
 ## Scan the player's QR code
 - Press **Skenovať QR** and point the phone's camera at the QR code on the player's page ("Tvoj QR kód"). The
@@ -38,5 +38,5 @@ earlier ones stay. When it was the only one, the player shows **Nedostal** again
 in the audit log with your name.
 
 ## Sign out
-**Odhlásiť sa** at the top of the table ends the buffet sign-in on this phone. Any buffet volunteer can confirm any
-player of the tournament (BUF-010); the name in the audit log says who did it.
+**Odhlásiť sa** at the top of the table, or **Odhlásiť sa (bufet)** in the header's **Menu** (on a wide screen, in its
+**Odhlásiť sa** menu), ends the buffet sign-in on this device. Any buffet volunteer can confirm any player of the tournament (BUF-010); the name in the audit log says who did it.

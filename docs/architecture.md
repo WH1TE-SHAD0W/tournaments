@@ -90,6 +90,7 @@ module copies.
 | `divisions` | divisions, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
 | `buffet` | the buffet PIN session (sign-in with the PIN and a typed name, one PIN role per browser) and the `refreshments` table (BUF-*) | `/api/buffet/t/<id>` (BUF-002) |
+| `sponsors` | the tournament's sponsors and their logos in the file store (SPN-001 to SPN-005) | `/api/admin/t/<id>/sponsors` (SPN-002), `/api/public/t/<id>/sponsors` (SPN-004) |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
@@ -107,7 +108,7 @@ module copies.
 
 | Caller | How it is checked (code) |
 |---|---|
-| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No limit in the app on the public reads (see *Rate limits as built*). |
+| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`); only the sponsors list and logos may be cached, and a logo is an image without a schema (SPN-004, SPN-005). No limit in the app on the public reads (see *Rate limits as built*). |
 | Organiser sign-up | `POST /api/auth/sign-up/email`: per-address limit in Postgres (`SIGNUP_RATE_LIMIT`, default 10 per hour, refused attempts count), zod-checked body (email, password 12–128, name, optional on-site `callbackURL`), always `{ status: true }` so it never says whether the email has an account (ADM-009, PLT-004 item 4) |
 | Registrant | no key (REG-001, #1226): the window must be open (a marker is stored in `registration_key_hash`); an old `?t=` is ignored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
@@ -131,14 +132,16 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/tournaments` | `/turnaje`: id, name, venue and date of every tournament that is not archived, newest first (DSH-009, PRV-001 item 4) |
 | `GET /api/public/tournaments/:tournamentId` | one tournament's id, name, venue and date, archived ones included; `404 NOT_FOUND` for an unknown or deleted id (DSH-010) |
 | `GET /api/public/t/:tournamentId/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` | the same reads for one tournament only (DSH-001 items 5 and 6, #1028); `404 NOT_FOUND` for an unknown id, and for a table of another tournament |
+| `GET /api/public/t/:tournamentId/sponsors` | the tournament's sponsors, sorted by category and then in the organiser's order; may be cached for 60 s (SPN-004) |
+| `GET /api/public/t/:tournamentId/sponsors/:sponsorId/logo?v=` | the logo's bytes from the file store, through a 32 MB memory cache per server; cached for a year with the current `v`, else 60 s; `404` without a logo, `503` when the store fails (SPN-005) |
 | `GET /api/public/tables` | every table with its live state and sequence number |
 | `GET /api/public/tables/:id` | one table's snapshot with its sequence number (LIV-005) |
 | `GET /api/public/standings` | group standings (query: division) |
 | `GET /api/public/matches` | matches and results (query filters) |
 | `GET /api/public/bracket?divisionId=` | one division's bracket (DSH-005) |
-| `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006) |
+| `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006), with the time of their latest serving, which no other public answer holds (`latestServingAt`, SPN-009) |
 | `GET /api/register` | whether the window is open (`open`) and which contact fields the form shows (`fields`) (REG-001, REG-002); `?t=` is ignored |
-| `POST /api/register` | register (body includes `t` and the Turnstile token); rate-limited per address (REG-002, PLT-004) |
+| `POST /api/register` | register (body includes `t` and the Turnstile token; `showName: false` with a `nickname` hides the real name, REG-008, and the answer then names the player by the nickname); rate-limited per address (REG-002, PLT-004) |
 | `GET /api/public/t/:tournamentId/player?token=` | the same page, but only for a token of that tournament; any other is `404` (REG-003 item 5) |
 | `GET`, `POST /api/public/t/:tournamentId/register` | the same as `/api/register`, for that tournament's window and key only; another tournament's key is a wrong key (`403`) and an unknown tournament `404` (REG-001 item 5) |
 
@@ -159,7 +162,7 @@ Only per tournament (BUF-002 item 6); an unknown tournament is `404`.
 | `POST /signin` | no | buffet PIN plus a typed name (1 to 60 characters): counted per device in Postgres apart from the referee's, sets `buffet_session` (12 hours) and clears a referee session (BUF-002, BUF-011) |
 | `POST /signout` | no | clears the cookie |
 | `GET /session` | yes | the tournament and the typed name |
-| `GET /players?q=` | yes | every listed player of the tournament: id, full name, received flag, the latest time and every serving's time (`receivedTimes`, oldest first) only, Slovak order; `q` ignores diacritics (BUF-004) |
+| `GET /players?q=` | yes | every listed player of the tournament: id, full name, nickname (null when none, REG-008), received flag, the latest time and every serving's time (`receivedTimes`, oldest first) only, Slovak order; `q` matches the full name or the nickname, ignoring diacritics (BUF-004) |
 | `GET /players/:playerId` | yes | one player of this tournament, the same fields; another tournament's or an unknown id is `404` (BUF-007) |
 | `POST /players/:playerId` | yes | adds a serving with the time now; no limit, never `409` (request id, idempotent: a repeat answers the first result), audited (BUF-005) |
 | `DELETE /players/:playerId` | yes | removes only the latest serving (`404` with none; request id, idempotent), audited with the time it had been received (BUF-006) |
@@ -215,6 +218,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /tables/queue-changes` | move, reorder or swap queued matches (TAB-004) |
 | `POST /tables/group-moves` | move a whole group to another table (TAB-007) |
 | `POST /matches/:id/takeover` | admin takeover of a match (SCO-004 AC3) |
+| `GET /play/matches`, `GET /play/standings`, `GET /play/bracket` | the public answers of the same name with each player's real name and `nickname` (null when none) in place of the public name, for the console's groups, bracket, pending-move and audit screens (REG-008 item 6, #1412); no name search |
 | `GET /matches/:id` | one match for the admin's editor: version, status, players, winner side, sets (ADM-006, #427) |
 | `POST /matches/:id/edit` | set any match's result: sets, status, winner; `confirm` when it changes who advances; a new bracket winner resets the later matches (BRK-005 item 3, audit `playoffs.reset`); versioned and audited (ADM-006 items 1 to 3) |
 | `POST /matches/:id/edit/preview` | what an edit would change (standings, qualifiers, bracket); writes nothing (ADM-006 item 2) |
@@ -229,6 +233,8 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `GET /export/matches.csv` | all matches as CSV (ADM-007) |
 | `GET /export/divisions/:divisionId/placings.csv`, `…/results.pdf`, `…/diplomas.pdf` | division exports and diplomas (ADM-007, ADM-008); the diplomas on the uploaded template when there is one (ADM-016) |
 | `GET /diploma-template`, `POST …/check`, `POST …/preview`, `PUT /diploma-template`, `GET …/preview.pdf`, `DELETE /diploma-template` | the tournament's diploma template: read; check and analyse the three files (multipart `place1` to `place3`, Gemini once per file) into a signed draft; preview the draft with a sample name; save it; preview the saved one; delete it and its files (ADM-015, ADM-017) |
+| `GET /sponsors`, `POST /sponsors`, `PUT …/:sponsorId`, `DELETE …/:sponsorId`, `PUT …/order` | the sponsors in the organiser's order: read, add at the end (at most 24), replace the fields, delete with the logo, reorder with all the ids (SPN-002) |
+| `PUT /sponsors/:sponsorId/logo`, `DELETE …/logo` | upload (multipart `logo`; PNG, JPEG or WebP up to 2 MB, cleaned and scaled down) or remove a sponsor's logo; the answer holds the logo's version, never its storage key (SPN-003) |
 
 A new public route needs a spec requirement that asks for it.
 

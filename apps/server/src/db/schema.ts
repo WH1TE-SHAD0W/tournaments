@@ -16,6 +16,7 @@
  * - idempotency
  * - buffet
  * - exports (diploma templates)
+ * - sponsors
  */
 export * from '../modules/idempotency/schema.js';
 export * from '../modules/audit/schema.js';
@@ -30,3 +31,4 @@ export * from '../modules/scoring/schema.js';
 export * from '../modules/scoring/live-schema.js';
 export * from '../modules/buffet/schema.js';
 export * from '../modules/exports/schema.js';
+export * from '../modules/sponsors/schema.js';

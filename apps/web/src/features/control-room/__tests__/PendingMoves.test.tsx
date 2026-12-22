@@ -72,7 +72,7 @@ function fakeServer(options: { pending: () => Response; answer?: (body: Record<s
         confirms.push({ body, requestId: new Headers(init?.headers).get('X-Request-ID') });
         return (options.answer ?? (() => reply(200, { refills: [], swaps: [], called: [], affectedTableIds: [] })))(body);
       }
-      if (url.pathname === '/api/public/matches') {
+      if (url.pathname === '/api/admin/play/matches') {
         return reply(200, {
           matches: [
             {

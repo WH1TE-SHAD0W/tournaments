@@ -16,9 +16,11 @@ import { buffetKeys, fetchBuffetSession, signOutBuffet } from './buffet-api';
  */
 export function BuffetPage({ tournamentId }: { tournamentId: string }) {
   const { t } = useTranslation('buffet');
+  const { t: tc } = useTranslation('common');
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanUnavailable, setScanUnavailable] = useState(false);
   const session = useQuery({
@@ -37,8 +39,19 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
     void queryClient.invalidateQueries({ queryKey: buffetKeys.session(tournamentId) });
   }, [queryClient, tournamentId]);
 
+  // Both sign-outs of this page end here: the table's button and the header's entry (DSH-015 item 4).
+  const signedOutHere = useCallback(async () => {
+    setOpen(null);
+    setScanning(false);
+    setEnded(false);
+    setSignOutFailed(false);
+    // The session is asked again: without one it is the PIN screen, and the table is gone before its rows are dropped.
+    await queryClient.resetQueries({ queryKey: buffetKeys.session(tournamentId) });
+    queryClient.removeQueries({ queryKey: buffetKeys.all(tournamentId), type: 'inactive' });
+  }, [queryClient, tournamentId]);
+
   return (
-    <BuffetShell tournamentId={tournamentId}>
+    <BuffetShell tournamentId={tournamentId} signedIn={session.isSuccess} onSignedOut={signedOutHere}>
       {session.isPending && <p role="status" className="text-sm text-muted-foreground">{t('session.checking')}</p>}
       {(signedOut || (session.isError && !signedOut)) && (
         <BuffetSignIn
@@ -52,6 +65,7 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
       )}
       {session.isSuccess && (
         <>
+          {signOutFailed && <p role="alert" className="text-sm text-[color:var(--danger)]">{tc('header.signOutFailed')}</p>}
           <BuffetTable
             tournamentId={tournamentId}
             serverName={session.data.name}
@@ -63,12 +77,9 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
             scanUnavailable={scanUnavailable}
             onSessionEnded={sessionEnded}
             onSignOut={() => {
-              void signOutBuffet(tournamentId).finally(() => {
-                setOpen(null);
-                setEnded(false);
-                queryClient.removeQueries({ queryKey: buffetKeys.all(tournamentId) });
-                void queryClient.invalidateQueries({ queryKey: buffetKeys.session(tournamentId) });
-              });
+              setSignOutFailed(false);
+              // A failed sign-out changes nothing: the session is still there, so the table must not look signed out.
+              signOutBuffet(tournamentId).then(signedOutHere, () => setSignOutFailed(true));
             }}
           />
           {scanning && (

@@ -3,7 +3,7 @@
 For the players. The page opens from the personal link you got when you registered (`/t/<id>/player?token=…`).
 It needs no login. Keep the link: it shows the same page on every visit (DSH-006, REG-003).
 
-**Your name and division.** The top of the page shows your name, your division and your group. If you have
+**Your name and division.** The top of the page shows your name (your nickname, if you chose to be shown under one), your division and your group. If you have
 no division yet, the page says so.
 
 **Your group.** The place in your group and the group table (DSH-006 AC1). Before the first match everybody

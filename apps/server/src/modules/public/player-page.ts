@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { findPlayerByPersonalToken } from '../registration/service.js';
+import { getLatestServingAt } from '../buffet/service.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { getPublicStandings } from './standings.js';
 import { getOpenTableQueues, getPlayerFixtures, type PlayerFixtureRow } from './matches.js';
@@ -14,7 +15,8 @@ const NEXT_RANK: Record<string, number> = { in_play: 0, called: 1, scheduled: 2 
  * no record has that token (unknown, malformed, deleted or merged away: all one answer, PRV-004 / REG-004).
  * Read in one repeatable-read transaction: the lookup, the membership, the division and its standings (the
  * same `getPublicStandings` code the dashboard uses), and the player's matches. Names and results only, plus the
- * derived `ineligible` flag of ADM-019 item 5 (a club player plays outside qualification, ADM-018).
+ * derived `ineligible` flag of ADM-019 item 5 (a club player plays outside qualification, ADM-018) and the time of the
+ * player's own latest serving (SPN-009).
  */
 export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: string): Promise<PublicPlayerPage | null> {
   return db.transaction(
@@ -68,6 +70,7 @@ export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: 
         matches: list,
         nextMatch,
         called: calledMatch ? { matchId: calledMatch.id, tableLabel: calledMatch.tableLabel, opponent: calledMatch.opponent } : null,
+        latestServingAt: await getLatestServingAt(scope, player.tournamentId, player.id),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

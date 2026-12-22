@@ -1,7 +1,7 @@
 import { adminKey } from '../admin/admin-api';
 import type { StandingsReply } from './api';
 
-/** The query key of a division's standings and fixtures: the public standings read (DIV-008 AC1, DIV-013 item 4). */
+/** The query key of a division's standings and fixtures: the console's standings read (DIV-008 AC1, DIV-013 item 4). */
 export const standingsKey = (divisionId: string) => adminKey('groups', divisionId, 'schedule');
 
 /** A locked group with its group-stage fixtures (DIV-008 AC1). Only locked groups have fixtures: before the lock there are none. */
@@ -42,7 +42,7 @@ export function restingNames(members: ReadonlyArray<{ playerId: string; name: st
   return members.filter((member) => !playing.has(member.playerId)).map((member) => member.name);
 }
 
-/** One row of a group's standings, as the public standings read answers it (RUL-007, RUL-008; public fields only). */
+/** One row of a group's standings, as the console's standings read answers it (RUL-007, RUL-008; no age, sex or contact). */
 export type StandingRow = GroupSchedule['standings'][number];
 
 /**

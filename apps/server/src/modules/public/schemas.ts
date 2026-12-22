@@ -30,7 +30,7 @@ export type PublicTournament = z.infer<typeof publicTournamentSchema>;
 
 const matchStatusSchema = z.enum(['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled']);
 
-/** A player as the public sees one: id (not a credential) and full name. Never age, sex or contact. */
+/** A player as the public sees one: id (not a credential) and public name (REG-008). Never age, sex or contact. */
 export const publicPlayerRefSchema = z.strictObject({ id: z.string(), name: z.string() });
 
 export const publicSetSchema = z.strictObject({ pointsA: z.number().int(), pointsB: z.number().int() });
@@ -189,6 +189,8 @@ export const publicPlayerPageSchema = z.strictObject({
     tableLabel: z.string().nullable(),
     opponent: publicPlayerRefSchema.nullable(),
   }).nullable(),
+  /** SPN-009 (PRV-001 item 6): when the token's holder last received food (BUF-003), or null; on no other public answer. */
+  latestServingAt: z.string().nullable(),
 });
 
 export type PublicPlayerPage = z.infer<typeof publicPlayerPageSchema>;

@@ -3,7 +3,7 @@ import './console.css';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError } from '@/lib/rpc';
 import { fetchSetup, setupKey } from '@/features/setup/setup-api';
@@ -11,6 +11,7 @@ import '@/features/tournaments/tournaments.css';
 import type { TournamentState } from '@/features/tournaments/tournaments-api';
 import { adminKey, adminRequest } from '../admin-api';
 import { getSessionUser, isPlatformAdmin, signOut } from '../auth-api';
+import { setOrganiserSession } from '../organiser-session';
 import { SectionHelp } from './SectionHelp';
 import { PLATFORM_SECTIONS, TOURNAMENT_SECTIONS, type AdminSectionId, type TournamentSectionId } from './sections';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -97,6 +98,7 @@ export function AdminConsole() {
     // report an "ended" session for a sign-out the admin chose.
     await navigate({ to: '/admin/sign-in', replace: true });
     queryClient.removeQueries({ queryKey: adminKey() });
+    setOrganiserSession(queryClient, false);
   }
 
   return (
@@ -128,6 +130,21 @@ export function AdminConsole() {
           {t('signIn.error.signOut')}
         </p>
       )}
+      {/* ADM-020: the chosen tournament's public side and the manual, in the style of the referee link; one row that
+          scrolls within itself on a phone. TV mode opens in a new tab: it goes on the projector while the console stays. */}
+      <nav className="admin-quick-links" aria-label={t('console.links.label')}>
+        {chosen && !notFound && (
+          <>
+            <Link to="/t/$tournamentId/tables" params={{ tournamentId: chosen.tournamentId }}>{t('console.links.public')}</Link>
+            <Link to="/t/$tournamentId/tv" params={{ tournamentId: chosen.tournamentId }} target="_blank" rel="noopener">
+              {t('console.links.tv')} <ExternalLink aria-hidden="true" />
+              <span className="sr-only">{t('console.links.newTab')}</span>
+            </Link>
+            <Link to="/t/$tournamentId/buffet" params={{ tournamentId: chosen.tournamentId }}>{t('console.links.buffet')}</Link>
+          </>
+        )}
+        <Link to="/navod">{t('console.links.guide')}</Link>
+      </nav>
 
       <div className="admin-frame">
         <aside className="admin-sidebar">

@@ -28,6 +28,8 @@ export const ERROR_CODES = {
   CONFLICT: 'CONFLICT',
   REQUEST_IN_PROGRESS: 'REQUEST_IN_PROGRESS',
   REGISTRATION_FULL: 'REGISTRATION_FULL',
+  /** REG-008 item 2: the nickname equals another player's nickname or real name in the tournament; never says whose. */
+  NICKNAME_TAKEN: 'NICKNAME_TAKEN',
   MATCH_ALREADY_LIVE: 'MATCH_ALREADY_LIVE',
   MATCH_LOCKED: 'MATCH_LOCKED',
   STALE_VERSION: 'STALE_VERSION',
@@ -49,6 +51,12 @@ export const ERROR_CODES = {
   DIPLOMA_SLOT_NOT_FOUND: 'DIPLOMA_SLOT_NOT_FOUND',
   /** ADM-015 item 4: Gemini timed out, failed or is not configured (503). */
   DIPLOMA_ANALYSIS_UNAVAILABLE: 'DIPLOMA_ANALYSIS_UNAVAILABLE',
+  /** SPN-002 item 6: the tournament already has the most sponsors it can have (409). */
+  SPONSOR_LIMIT_REACHED: 'SPONSOR_LIMIT_REACHED',
+  /** SPN-003 item 3: a logo that is not PNG, JPEG or WebP, does not decode, is empty or over 2 MB. */
+  SPONSOR_LOGO_INVALID: 'SPONSOR_LOGO_INVALID',
+  /** SPN-003 item 6: the server has no file storage, or it failed (503). */
+  SPONSOR_LOGO_UNAVAILABLE: 'SPONSOR_LOGO_UNAVAILABLE',
   /**
    * PLT-017 item 2: the database cannot be reached or refuses writes because it is read-only (it moved). The spelling
    * is the spec's. The web client resends a 503 with the same request id.

@@ -76,7 +76,7 @@ async function fakeServer(page: Page, opts: { entries?: FakeEntry[]; auditStatus
       body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }),
     }),
   );
-  await page.route('**/api/public/matches**', (route) =>
+  await page.route(/\/api\/admin\/(t\/[^/]+\/)?play\/matches/, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

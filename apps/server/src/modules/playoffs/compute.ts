@@ -37,7 +37,7 @@ export interface ComputeInput {
   };
   groups: ReadonlyArray<{ id: string; name: string; locked: boolean }>;
   /** `clubPlayer` (ADM-018): ranked in the group, never a qualifier; absent counts as false. */
-  members: ReadonlyArray<{ groupId: string; playerId: string; name: string; status: string; clubPlayer?: boolean }>;
+  members: ReadonlyArray<{ groupId: string; playerId: string; name: string; nickname?: string | null; status: string; clubPlayer?: boolean }>;
   matches: ReadonlyArray<MatchRow & { groupId: string | null }>;
   /** The division's decider matches (BRK-003): no group, so they never change the group ranking. */
   deciderMatches: ReadonlyArray<MatchRow & { groupId: string | null }>;
@@ -51,6 +51,8 @@ export interface ComputeInput {
 export interface PlayerRef {
   playerId: string;
   name: string;
+  /** REG-008 item 6, for the admin's screens; null when none. */
+  nickname: string | null;
   groupId: string;
   groupName: string;
   /**
@@ -83,9 +85,9 @@ export type QualifiersStatus = 'no_groups' | 'provisional' | 'ties_to_settle' | 
 
 /** One skipped club player of the bracket preview's "Preskočení" row and the eligible player who took their spot. */
 export interface SkippedPair {
-  skipped: { playerId: string; name: string };
+  skipped: { playerId: string; name: string; nickname: string | null };
   /** Null when the spot stays empty: nobody moved up (ADM-018, BRK-002 item 3). */
-  movedUp: { playerId: string; name: string } | null;
+  movedUp: { playerId: string; name: string; nickname: string | null } | null;
 }
 
 /** A group's skipped club players (ADM-019 item 4). Groups without one have no entry. */
@@ -265,7 +267,7 @@ function skippedByGroup(
   ranked: readonly RankedGroup[],
   rule: { mode: 'per_group' | 'total'; count: number },
   realQualifiers: ReadonlyArray<{ playerId: string; groupId: string }>,
-  nameOf: (playerId: string) => string,
+  namesOf: (playerId: string) => { name: string; nickname: string | null },
   groupNameOf: (groupId: string) => string,
 ): SkippedGroupView[] {
   const clubPlayers = new Set(ranked.flatMap((g) => [...(g.ineligible ?? [])]));
@@ -279,7 +281,7 @@ function skippedByGroup(
 
   const pairsByGroup = new Map<string, SkippedPair[]>();
   const add = (groupId: string, pair: SkippedPair) => pairsByGroup.set(groupId, [...(pairsByGroup.get(groupId) ?? []), pair]);
-  const named = (q: { playerId: string }) => ({ playerId: q.playerId, name: nameOf(q.playerId) });
+  const named = (q: { playerId: string }) => ({ playerId: q.playerId, ...namesOf(q.playerId) });
   if (rule.mode === 'per_group') {
     for (const g of ranked) {
       const order = (q: { playerId: string }) => g.ranking.indexOf(q.playerId);
@@ -317,7 +319,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   const memberInfo = new Map(input.members.map((m) => [m.playerId, m]));
   const refOf = (groupId: string, playerId: string): PlayerRef => {
     const m = memberInfo.get(playerId);
-    return { playerId, name: m?.name ?? '', groupId, groupName: groupName.get(groupId) ?? '', withdrawn: m?.status === 'withdrawn' };
+    return { playerId, name: m?.name ?? '', nickname: m?.nickname ?? null, groupId, groupName: groupName.get(groupId) ?? '', withdrawn: m?.status === 'withdrawn' };
   };
   const refsOf = (players: readonly TiedPlayer[]) => players.map((p) => refOf(p.groupId, p.playerId));
 
@@ -491,7 +493,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
       cutLine: { total: qualifierViews.length, groups: cutGroups },
       seedTies, groupTies, lastSpotTie,
       // ADM-019 item 4: admin only; the public cut line (public/cut-line.ts) copies named fields and never this one.
-      skipped: skippedByGroup(ranked, rule, qualifierViews, (id) => memberInfo.get(id)?.name ?? '', (id) => groupName.get(id) ?? ''),
+      skipped: skippedByGroup(ranked, rule, qualifierViews, (id) => ({ name: memberInfo.get(id)?.name ?? '', nickname: memberInfo.get(id)?.nickname ?? null }), (id) => groupName.get(id) ?? ''),
     },
   };
 }

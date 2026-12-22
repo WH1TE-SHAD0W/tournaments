@@ -69,13 +69,13 @@ export async function confirmPendingMoves(version: string): Promise<ConfirmPendi
   return (await res.json()) as ConfirmPendingAnswer;
 }
 
-/** The public matches list reads at most this many matches a page (DSH-003). */
+/** The console's matches list reads at most this many matches a page (DSH-003). */
 const NAMES_PAGE_SIZE = 100;
 /** A tournament of 100 players has well under this many waiting matches; past it the names are left out. */
 const NAMES_MAX_PAGES = 5;
 
 /**
- * The public names of the given matches, from the upcoming page of `GET /api/public/matches` (public fields only).
+ * The real names of the given matches, from the upcoming page of the console's matches list (REG-008 item 6).
  * The pending list carries ids only, and a refilled match is on no table yet, so the board does not know it. A match
  * not found keeps no name; the list then shows it without names.
  */
@@ -84,7 +84,7 @@ export async function fetchMatchNames(ids: readonly string[]): Promise<Record<st
   const names: Record<string, { a: string | null; b: string | null }> = {};
   for (let page = 0; page < NAMES_MAX_PAGES && wanted.size > 0; page += 1) {
     const query = { filter: 'upcoming', limit: String(NAMES_PAGE_SIZE), offset: String(page * NAMES_PAGE_SIZE) };
-    const res = await api.api.public.matches.$get({ query: query as never });
+    const res = await api.api.admin.play.matches.$get({ query: query as never });
     if (!res.ok) break;
     const body = (await res.json().catch(() => null)) as {
       matches?: { id: string; playerA: { name: string } | null; playerB: { name: string } | null }[];

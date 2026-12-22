@@ -1,23 +1,27 @@
 # The public dashboard and the TV
 
 **What it is for.** Letting up to 250 spectators and players follow the tournament live on their phones, and showing
-the tables and standings on the venue's projector. No login. Public screens show full names and results only,
+the tables and standings on the venue's projector. No login. Public screens show names and results only (the full name, or the nickname of a player who hides it),
 never age or sex.
 
 ## The public site
-Open `<event-address>/`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, **Play-off** and **Hráč**.
+Open the tournament from the list on `<event-address>/turnaje` (**Turnaje** in the header of the start page); its address
+is `/t/<id>/…`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, **Play-off** and **Hráč**. The other links in the headers are in
+[public-dashboard.md](public-dashboard.md).
 
 | Tab | What it shows | Page |
 |---|---|---|
-| **Stoly** | Not built yet (#326): the tab says **Pripravujeme**. The site opens on this tab, so send spectators to **Zápasy** or **Skupiny**. | |
+| **Stoly** | One card per table: free, in play with the live score, or out of service. The site opens on this tab. | [public-dashboard.md](public-dashboard.md) |
 | **Zápasy** | Every match, with filters (now playing, upcoming, finished), a division picker and a name search that ignores accents. Live points. | [public-dashboard.md](public-dashboard.md) |
 | **Skupiny** | Each locked group's table and matches, and who goes through (green, **POSTUPUJE**). | [public-dashboard.md](public-dashboard.md) |
 | **Play-off** | Each confirmed bracket as a tournament sheet: a box per player, numbered draw positions, the final placings and the third-place match under the final. | [public-dashboard.md](public-dashboard.md) |
 | **Hráč** | The player's own view on the phone that opened their personal link. | [player-page.md](player-page.md) |
 
 ## The TV on the projector
-1. On the computer connected to the projector, open `<event-address>/tv` in a plain browser.
-2. Press F11 for full screen. The screen is made for 1920×1080 and has no buttons: leave it alone for the day.
+1. On the computer connected to the projector, open the tournament's TV address, `/t/<id>/tv`, in a plain browser. A signed-in
+   organiser can use **TV režim** in the console (ADM-020).
+2. Press **Na celú obrazovku** at the bottom right, or F11, for full screen. The screen is made for 1920×1080: leave it
+   alone for the day.
 3. It shows one card per table under **Práve pri stole** (players, points, sets, the referee once the match has started, **VYHLÁSENÝ** when the
    next match is called, each finished set with its time, the running set and match time, **ODDYCHOVÝ ČAS** with a one-minute countdown during a time-out), and every 2 minutes the group tables (**Tabuľky skupín**) for 20 seconds, then, once playoffs exist, the
    bracket (**Pavúk play-off**) for 20 seconds.
@@ -43,5 +47,4 @@ match and table, and a banner **VYHLÁSENÝ** when they are called to a table ([
 - **A player's link says it is not valid.** Their registration was removed or merged; ask them to come to the desk.
 
 ## Not built yet
-- The **Stoly** tab (#326).
 - Highlighting the live match and the finalists' paths on the bracket (#440).

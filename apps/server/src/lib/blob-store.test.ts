@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -6,6 +8,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
+  S3Client,
 } from '@aws-sdk/client-s3';
 import {
   BlobStoreError,
@@ -17,6 +20,8 @@ import {
   isValidBlobKey,
   r2Endpoint,
   readR2Config,
+  sponsorLogoKey,
+  sponsorPrefix,
   type BlobStore,
   type S3Sender,
 } from './blob-store.js';
@@ -131,6 +136,19 @@ function sharedContract(label: string, make: () => BlobStore) {
       expect(await store.deletePrefix(diplomaPrefix('t1'))).toBe(0);
     });
 
+    it('SPN-003 AC2, AC5: sponsor logos have their own path, and removing it leaves the diplomas and other tournaments', async () => {
+      const store = make();
+      const id = '00000000-0000-4000-8000-000000000001';
+      expect(sponsorLogoKey('t1', id, SHA)).toBe(`tournaments/t1/sponsors/${id}-${SHA}`);
+      const kept = [diplomaFileKey('t1', 1, SHA), sponsorLogoKey('t10', id, SHA)];
+      for (const key of [...kept, sponsorLogoKey('t1', id, SHA)]) await store.put(key, bytes('x'), 'image/png');
+      expect(await store.deletePrefix(sponsorPrefix('t1'))).toBe(1);
+      for (const key of kept) expect(await store.exists(key)).toBe(true);
+      for (const run of [() => sponsorPrefix('../t1'), () => sponsorLogoKey('t1', '../x', SHA), () => sponsorLogoKey('t1', id, 'x')]) {
+        expect(await codeOf(async () => run())).toBe('BLOB_KEY_INVALID');
+      }
+    });
+
     it('ADM-017 AC4: refuses keys that could escape their prefix', async () => {
       const store = make();
       for (const key of ['', '/abs', 'a//b', 'a/../b', '..', 'a/./b', 'a b', 'a/b/', 'é']) {
@@ -162,6 +180,40 @@ describe('blob store (ADM-017)', () => {
 
   sharedContract('in-memory store', () => createMemoryBlobStore());
   sharedContract('R2 adapter over a fake S3 endpoint', () => createR2BlobStore({ bucket: 'b' }, fakeS3().sender));
+
+  it.each(['before the answer', 'in the middle of the body'])('SPN-005 AC4: aborting a call to a bucket that stalls %s closes its connection', async (when) => {
+    const open = new Set<Socket>();
+    const server = createServer((_req, res) => {
+      if (when !== 'before the answer') {
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': '1000' });
+        res.write('part');
+      }
+    });
+    server.on('connection', (socket) => {
+      open.add(socket);
+      socket.on('close', () => open.delete(socket));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const client = new S3Client({
+      region: 'auto',
+      endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      forcePathStyle: true,
+      credentials: { accessKeyId: 'example-not-a-secret', secretAccessKey: 'example-not-a-secret' },
+    });
+    try {
+      const controller = new AbortController();
+      const reading = codeOf(() => createR2BlobStore({ bucket: 'b' }, client).get('t/logo', { signal: controller.signal }));
+      await vi.waitFor(() => expect(open.size).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      controller.abort();
+      expect(await reading).toBe('BLOB_STORE_FAILED');
+      await vi.waitFor(() => expect(open.size).toBe(0));
+    } finally {
+      client.destroy();
+      for (const socket of open) socket.destroy();
+      server.close();
+    }
+  });
 
   it('ADM-017 AC4: the in-memory store keeps its own copy of the bytes', async () => {
     const store = createMemoryBlobStore();

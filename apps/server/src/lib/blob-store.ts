@@ -10,7 +10,7 @@ import {
 import type { R2Env, ServerEnv } from './env.js';
 
 /**
- * ADM-017 items 2 to 4: where the server keeps uploaded files (the diploma templates), outside Postgres.
+ * ADM-017 items 2 to 4, SPN-003: where the server keeps uploaded files (diploma templates, sponsor logos), outside Postgres.
  *
  * The browser never gets a bucket URL: the server reads and writes through this interface only. Production uses
  * a private Cloudflare R2 bucket (`createR2BlobStore`); tests, CI and development use `createMemoryBlobStore` and
@@ -21,15 +21,20 @@ export interface StoredBlob {
   contentType: string;
 }
 
+export interface BlobCallOptions {
+  /** Aborting it ends the call and frees its connection; giving up on the promise alone would keep the connection. */
+  signal?: AbortSignal;
+}
+
 export interface BlobStore {
   /** Writes (or overwrites) the object at `key`. */
-  put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  put(key: string, body: Uint8Array, contentType: string, options?: BlobCallOptions): Promise<void>;
   /** The object at `key`, or null when there is none. */
-  get(key: string): Promise<StoredBlob | null>;
+  get(key: string, options?: BlobCallOptions): Promise<StoredBlob | null>;
   /** Whether an object is at `key`, without reading it. */
   exists(key: string): Promise<boolean>;
   /** Removes the object at `key`; removing a missing object is not an error. */
-  delete(key: string): Promise<void>;
+  delete(key: string, options?: BlobCallOptions): Promise<void>;
   /** Removes every object whose key starts with `prefix` (which ends with `/`); returns how many it removed. */
   deletePrefix(prefix: string): Promise<number>;
 }
@@ -83,6 +88,20 @@ export function diplomaFileKey(tournamentId: string, place: DiplomaPlace, sha256
   if (place !== 1 && place !== 2 && place !== 3) throw new BlobStoreError('BLOB_KEY_INVALID');
   if (!SHA256_PATTERN.test(sha256)) throw new BlobStoreError('BLOB_KEY_INVALID');
   return `${diplomaPrefix(tournamentId)}${place}-${sha256}`;
+}
+
+const SPONSOR_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** SPN-003 item 2: every sponsor file of a tournament is stored under this prefix, beside `diplomas/`. */
+export function sponsorPrefix(tournamentId: string): string {
+  if (!TOURNAMENT_ID_PATTERN.test(tournamentId)) throw new BlobStoreError('BLOB_KEY_INVALID');
+  return `tournaments/${tournamentId}/sponsors/`;
+}
+
+/** SPN-003 item 4: `tournaments/<tournamentId>/sponsors/<sponsorId>-<sha256>`. */
+export function sponsorLogoKey(tournamentId: string, sponsorId: string, sha256: string): string {
+  if (!SPONSOR_ID_PATTERN.test(sponsorId) || !SHA256_PATTERN.test(sha256)) throw new BlobStoreError('BLOB_KEY_INVALID');
+  return `${sponsorPrefix(tournamentId)}${sponsorId}-${sha256}`;
 }
 
 /** ADM-017 item 4: the store of tests, CI and development; it keeps copies, so callers cannot change what is kept. */
@@ -146,7 +165,7 @@ export function readR2Config(env: R2Env): R2Config | null {
 
 /** The part of the S3 client the adapter uses, so tests can hand in a fake and never reach R2. */
 export interface S3Sender {
-  send(command: unknown): Promise<unknown>;
+  send(command: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown>;
 }
 
 /** The S3 endpoint of the account; a bucket in a jurisdiction answers only at the jurisdiction's endpoint. */
@@ -200,18 +219,19 @@ export function createR2BlobStore(config: Pick<R2Config, 'bucket'>, client: S3Se
   }
 
   return {
-    async put(key, body, contentType) {
+    async put(key, body, contentType, options) {
       assertKey(key);
       await call(() =>
         client.send(
           new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType, ContentLength: body.byteLength }),
+          { abortSignal: options?.signal },
         ),
       );
     },
-    async get(key) {
+    async get(key, options) {
       assertKey(key);
       try {
-        const out = (await client.send(new GetObjectCommand({ Bucket, Key: key }))) as {
+        const out = (await client.send(new GetObjectCommand({ Bucket, Key: key }), { abortSignal: options?.signal })) as {
           Body?: unknown;
           ContentType?: string;
         };
@@ -235,9 +255,9 @@ export function createR2BlobStore(config: Pick<R2Config, 'bucket'>, client: S3Se
         throw new BlobStoreError('BLOB_STORE_FAILED');
       }
     },
-    async delete(key) {
+    async delete(key, options) {
       assertKey(key);
-      await call(() => client.send(new DeleteObjectCommand({ Bucket, Key: key })));
+      await call(() => client.send(new DeleteObjectCommand({ Bucket, Key: key }), { abortSignal: options?.signal }));
     },
     async deletePrefix(prefix) {
       assertPrefix(prefix);

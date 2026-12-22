@@ -100,6 +100,13 @@ export {
 /** How the lock on a live match relates to the asking device. The device id itself is never returned. */
 export type RefereeLockState = 'none' | 'own' | 'other' | 'expired';
 
+/** A player as the referee sees them: the real name and the nickname, null when none (REG-008 item 6). */
+export interface RefereePlayer {
+  id: string;
+  name: string;
+  nickname: string | null;
+}
+
 export interface RefereeListMatch {
   id: string;
   version: number;
@@ -111,8 +118,8 @@ export interface RefereeListMatch {
   queuePosition: number | null;
   divisionName: string;
   groupName: string | null;
-  playerA: { id: string; name: string };
-  playerB: { id: string; name: string };
+  playerA: RefereePlayer;
+  playerB: RefereePlayer;
   /** Typed name of the referee who started the match; only on live matches. */
   refereeName: string | null;
   /** `none` unless the match is live; `expired` = the lock ran out, anyone may take it over. */
@@ -181,8 +188,8 @@ export interface RefereeCompletedMatch {
   bestOf: number;
   divisionName: string;
   groupName: string | null;
-  playerA: { id: string; name: string };
-  playerB: { id: string; name: string };
+  playerA: RefereePlayer;
+  playerB: RefereePlayer;
   winner: 'A' | 'B' | null;
   sets: { index: number; pointsA: number; pointsB: number }[];
 }
@@ -257,8 +264,10 @@ async function listRefereeMatchesIn(
       groupName: groups.name,
       playerAId: pa.id,
       playerAName: pa.name,
+      playerANickname: pa.nickname,
       playerBId: pb.id,
       playerBName: pb.name,
+      playerBNickname: pb.nickname,
       currentSet: liveMatchStates.currentSet,
       firstServer: liveMatchStates.firstServer,
       startLeft: matches.startLeft,
@@ -348,8 +357,8 @@ async function listRefereeMatchesIn(
       queuePosition: r.queuePosition,
       divisionName: r.divisionName,
       groupName: r.groupName ?? null,
-      playerA: { id: r.playerAId, name: r.playerAName },
-      playerB: { id: r.playerBId, name: r.playerBName },
+      playerA: { id: r.playerAId, name: r.playerAName, nickname: r.playerANickname },
+      playerB: { id: r.playerBId, name: r.playerBName, nickname: r.playerBNickname },
       refereeName: live ? r.refereeName : null,
       lock,
       calledAt: r.status === 'called' ? r.updatedAt.toISOString() : null,
@@ -423,8 +432,10 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
       winnerId: matches.winnerId,
       playerAId: pa.id,
       playerAName: pa.name,
+      playerANickname: pa.nickname,
       playerBId: pb.id,
       playerBName: pb.name,
+      playerBNickname: pb.nickname,
       playerIdA: matches.playerAId,
       divisionName: divisions.name,
       groupName: groups.name,
@@ -464,8 +475,8 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
     bestOf: r.bestOf,
     divisionName: r.divisionName,
     groupName: r.groupName,
-    playerA: { id: r.playerAId, name: r.playerAName },
-    playerB: { id: r.playerBId, name: r.playerBName },
+    playerA: { id: r.playerAId, name: r.playerAName, nickname: r.playerANickname },
+    playerB: { id: r.playerBId, name: r.playerBName, nickname: r.playerBNickname },
     winner: r.winnerId === null ? null : r.winnerId === r.playerIdA ? 'A' : 'B',
     sets: setsByMatch.get(r.id) ?? [],
   }));

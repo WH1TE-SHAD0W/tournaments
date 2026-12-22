@@ -10,7 +10,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 ## Requirements
 
 ### REG-001 Registration opens and closes with a window
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`); item 1's `/t/<id>/register?t=<key>` address and the form under it: #1030 (`apps/web/src/features/setup/registration-model.ts`); the keyless window of #1226 (all items: no key made, returned or checked, an old `?t=` ignored, the stable `/t/<id>/register` QR always shown and faded while closed, `registrationOpen` on the public summary) by #1238 (`apps/server/src/modules/registration/routes.ts`, `registration-key.ts`, `apps/server/src/modules/tournament/service.ts`, `apps/server/src/modules/public/service.ts`, `apps/web/src/features/setup/RegistrationPanel.tsx`)
 - **Acceptance:**
   1. Each tournament has one stable registration address, `/t/<id>/register`, with no key or other secret in it. The
@@ -27,6 +27,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      is open.
   6. The public tournament summary (`GET /api/public/t/<id>/tournament`, PLT-002) says whether the window is open, as
      a yes or no only (`registrationOpen`).
+  7. The sponsors card at the bottom of the registration page: SPN-007.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.4. Item 4 settled by default
   (a new key per window keeps a leaked link from reopening registration).
   2026-12-18: owner's decision (multi-tournament platform): item 1's URL moves under `/t/<id>/`; item 5 added (a window
@@ -38,6 +39,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (DSH-012 item 6). Turnstile, the per-address limit (REG-002 item 4, PLT-004) and the cap and waitlist (REG-005)
   are unchanged.
   2026-12-19: items 1 to 6 delivered by #1238.
+  2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors card (SPN-007). Status back to accepted
+  until its build.
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
@@ -132,7 +135,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 wait for their issues (#1408–#1414, REG-008)
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`), their screens wait for #1414
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -171,13 +174,14 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   audited, an admin-added player defaults to the real name shown) and item 6 added (the import's optional nickname
   cell, checked in the preview). Item 6's place as the fifth cell (the owner said "fourth column", but the fourth is
   "Klub", ADM-019 item 2) and its reason codes settled by default, 2026-12-22.
+  2026-12-22: items 5 and 6 implemented on the server via #1410.
   2026-12-22: owner's answer on #1415 (question 2, option a): the nickname is the fifth cell, after "Klub"
   (item 6). Status back to accepted until the
   nickname build (#1408–#1414).
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** accepted
-- **Delivered by:** waits for its issues (#1408–#1414, epic #1405)
+- **Delivered by:** item 4 by #1408 (`players.show_name` and `players.nickname`, migration 0028; test `apps/server/src/modules/registration/__tests__/nickname-schema.test.ts`); the pure checks of items 2, 3, 10, 12 and 13 by #1409 (`nicknameProblem`, `nicknameKey`, `normaliseNickname` and `oddNicknameReason` in `packages/rules/src/nickname.ts`, the word list in `nicknameBlocklist.ts`; test `nickname.test.ts`); the server side of items 1, 2, 9, 10 and 14 by #1410 (`apps/server/src/modules/registration/public-name.ts`, `delete.ts`; test `nickname.test.ts` in its `__tests__`); item 5, the public search of item 7, and items 8 and 11 for public answers by #1411 (`publicNameSql` in `public-name.ts`; tests `apps/server/src/modules/public/__tests__/public-name.test.ts`, `public-routes-walk.test.ts`); the server side of items 3, 6 and 7 by #1412 (`nickname` in the referee, buffet and console answers, `oddNickname` in the players list, `apps/server/src/modules/public/console-reads.ts`; test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`); the screens wait for their issues (#1413, #1414, epic #1405)
 - **Acceptance:**
   1. **The choice on the form.** The registration form (REG-002) has a checkbox "Zobraziť moje meno verejne", ticked
      by default. Unticking it shows a nickname box ("Prezývka"), which is then required; ticking it again hides the
@@ -216,7 +220,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      (PRV-004) removes the nickname with the rest of the record (an anonymised player has `show_name = true`, no
      nickname). A merge (REG-004 item 2) keeps the kept record's `show_name` and nickname; the removed record's
      nickname is deleted with it.
-  10. Default: a nickname is stored trimmed, with runs of spaces inside it collapsed to one. The clash check of item 2
+  10. Default: a nickname is stored trimmed, with runs of spaces inside it collapsed to one and invisible characters
+      removed. The clash check of item 2
       counts every player of the tournament that has a name or nickname, withdrawn players included (their results
       still show their public name), but not an anonymised one; the player's own real name never clashes with their
       own nickname. A later registration whose real name equals an existing nickname is not refused (real names are
@@ -230,7 +235,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   13. Default: item 3's check flags a nickname when its letters hold no vowel (`a e i o u y`, with their accented forms,
       and the syllabic `r l ŕ ĺ`), or hold five or more consonants in a row, or when one character repeats four or more
       times in a row, or when it has more digits than letters. "xkqzvw" and "aaaaa" are flagged; "Kubo", "Peťo",
-      "Vlk" and "Maťo 7" are not.
+      "Vlk" and "Maťo 7" are not. Default: `r` and `l` count as vowels everywhere in a nickname, so they also end a
+      run of consonants.
   14. When `show_name` is true, no nickname is stored: a form sent with the box ticked stores no nickname (any
       nickname sent with it is ignored), and an edit that ticks the box clears the stored nickname. A ticked box
       always means no nickname.
@@ -240,4 +246,10 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   the real name (7b), for the 29 Dec event (1a). Item 7 (search) settled by default, 2026-12-22 (the owner did not
   answer it separately). The clash code `NICKNAME_TAKEN` and items 10 to 13 settled by default, 2026-12-22.
   2026-12-22: owner's answer on #1415 (question 1, option a): item 14 added, replacing the Open line: a ticked box
-  stores no nickname and an edit that ticks it clears the nickname.
+  stores no nickname and an edit that ticks it clears the nickname. 2026-12-22: item 4 implemented via #1408.
+  2026-12-22: settled by default in #1409: invisible characters are removed (item 10), and `r` and `l` always count
+  as vowels (item 13). 2026-12-22: the server side of items 1, 2, 9, 10 and 14 implemented via #1410.
+  2026-12-22: items 5 and 8, item 7's public search and item 11's public answers implemented via #1411.
+  2026-12-22: the server side of items 3 and 6 and item 7's signed-in searches implemented via #1412. Settled by default:
+  the console reads its standings, matches and bracket under `/api/admin/t/<id>/play/`, not from the public routes, so
+  it keeps the real name. The referee's screens have no search; the list carries both names for one.

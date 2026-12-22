@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { signIn } from '../../playoffs/helpers.test-util.js';
+import type { PublicMatches, PublicPlayerPage, PublicStandings } from '../schemas.js';
+import { HIDDEN, MATCH, TOKEN, withApp } from './nickname-fixture.js';
+
+/**
+ * REG-008 items 5 to 8, server side (#1411): search and order on the public routes, and the reads that keep the real
+ * name (the control room board and the exports). The leak check over every public route is `public-routes-walk.test.ts`.
+ * Synthetic Slovak names (docs/05-slovak.md).
+ */
+
+describe('REG-008: the public name on the public routes', () => {
+  it('REG-008 AC7, DSH-003 AC2: the public search finds a nicknamed player by the nickname, without diacritics or case, never by the real name', () => withApp(async ({ get }) => {
+    const found = async (q: string) => ((await (await get(`/api/public/t/current/matches?q=${encodeURIComponent(q)}`)).json()) as PublicMatches);
+    for (const q of ['Žabka', 'zabka', 'ABK']) {
+      expect((await found(q)).matches.map((m) => m.id).sort(), q).toEqual([MATCH.hidden, MATCH.toth]);
+    }
+    for (const q of ['Mrkvička', 'mrkvicka', 'Ján']) expect(await found(q), q).toMatchObject({ matches: [], total: 0 });
+    expect((await found('novak')).matches.map((m) => m.id).sort()).toEqual([MATCH.hidden, MATCH.novak]);
+  }));
+
+  it('REG-008 AC11, DSH-004 AC1: public lists are ordered by the public name, so the place in the list does not hint at the real one', () => withApp(async ({ get }) => {
+    // By the real names it would be Ján, Martin, Peter.
+    const list = (await (await get('/api/public/matches')).json()) as PublicMatches;
+    expect(list.matches.map((m) => m.playerA?.name)).toEqual(['Martin Tóth', 'Peter Novák', 'Žabka']);
+    const standings = (await (await get('/api/public/standings')).json()) as PublicStandings;
+    const rows = standings.divisions[0]!.groups[0]!.standings;
+    expect(rows.every((r) => r.tied)).toBe(true);
+    expect(rows.map((r) => r.name)).toEqual(['Martin Tóth', 'Peter Novák', 'Žabka']);
+  }));
+
+  it('REG-008 AC5, DSH-006 AC1: the personal link shows the player their own nickname', () => withApp(async ({ get }) => {
+    const res = await get(`/api/player?token=${TOKEN}`);
+    const text = await res.text();
+    const page = JSON.parse(text) as PublicPlayerPage;
+    expect(page.player).toEqual({ id: HIDDEN.id, name: 'Žabka', withdrawn: false });
+    expect(page.group!.standings.map((r) => r.name)).toContain('Žabka');
+    expect(text).not.toContain('Mrkvička');
+  }));
+
+  it('REG-008 AC5 and AC6, DSH-002 AC1, TAB-006 AC1: the tables show the nickname to the public and the real name on the control room board', () => withApp(async ({ db, get }) => {
+    type Board = { tables: Array<{ current: { playerA: string }; queue: Array<{ playerB: string }> }> };
+    const names = (b: Board) => [b.tables[0]!.current.playerA, b.tables[0]!.queue[0]!.playerB];
+    expect(names((await (await get('/api/public/tables')).json()) as Board)).toEqual(['Žabka', 'Žabka']);
+    expect(names({ tables: [(await (await get('/api/public/tables/t1')).json()) as Board['tables'][number]] })).toEqual(['Žabka', 'Žabka']);
+    const cookie = await signIn(db, 'admin-1411@example.test', 'platform_admin');
+    const board = await get('/api/admin/tables/board', cookie);
+    expect(board.status).toBe(200);
+    expect(names((await board.json()) as Board)).toEqual(['Ján Mrkvička', 'Ján Mrkvička']);
+  }));
+
+  it('REG-008 AC8, ADM-007 AC1: the export keeps the real name', () => withApp(async ({ db, get }) => {
+    const cookie = await signIn(db, 'admin-1411@example.test', 'platform_admin');
+    const res = await get('/api/admin/export/divisions/d1/placings.csv', cookie);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('Ján Mrkvička');
+    expect(text).not.toContain('Žabka');
+  }, { stage: 'completed' }));
+});

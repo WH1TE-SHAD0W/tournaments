@@ -41,11 +41,11 @@ case "$1" in
   stop)
     [ "$last" = ${TUNNEL} ] || exit 3
     if [ -e "$FAKE_DIR/stop-fails" ]; then echo "Error response from daemon: cannot stop" >&2; exit 1; fi
-    echo false > "$FAKE_DIR/tunnel"; echo "$last" ;;
+    echo false > "$FAKE_DIR/tunnel.next" && mv "$FAKE_DIR/tunnel.next" "$FAKE_DIR/tunnel"; echo "$last" ;;
   start)
     [ "$last" = ${TUNNEL} ] || exit 3
     if [ -e "$FAKE_DIR/start-fails" ]; then echo "Error response from daemon: cannot start" >&2; exit 1; fi
-    echo true > "$FAKE_DIR/tunnel"; echo "$last" ;;
+    echo true > "$FAKE_DIR/tunnel.next" && mv "$FAKE_DIR/tunnel.next" "$FAKE_DIR/tunnel"; echo "$last" ;;
   *) echo "the watchdog only inspects, stops and starts" >&2; exit 3 ;;
 esac
 `;
@@ -232,7 +232,9 @@ describe.skipIf(process.platform === 'win32')(
         'sh',
         [
           '-c',
-          `sh "$1" & pid=$!; sleep 0.3; printf 'healthy\\n' > "$FAKE_DIR/health"; sleep 0.3; printf 'unhealthy\\n' > "$FAKE_DIR/health"; sleep 0.3; kill $pid; wait $pid`,
+          // as setHealth: written whole and renamed, so the running watchdog never reads an empty value
+          `set_health() { printf '%s\\n' "$1" > "$FAKE_DIR/health.next" && mv "$FAKE_DIR/health.next" "$FAKE_DIR/health"; }
+          sh "$1" & pid=$!; sleep 0.3; set_health healthy; sleep 0.3; set_health unhealthy; sleep 0.3; kill $pid; wait $pid`,
           'x',
           WATCHDOG,
         ],

@@ -1,6 +1,6 @@
 # Spec: admin console
 
-- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
@@ -71,6 +71,7 @@ and manage every tournament.
      green at a time and the hovered panel wins over a focused one; no effect on touch screens
      (`hover: hover` only); a fade of about 150 ms, none under reduced motion (settled by default,
      2026-12-19, #1281).
+  7. The sponsors panel on the setup screen: SPN-006.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
@@ -84,6 +85,7 @@ and manage every tournament.
   2026-12-19: item 6 delivered by #1281.
   2026-12-19: item 5 delivered by #1279.
   2026-12-22: item 1's Default (a save's result shows inside its panel, no scroll, focus stays) settled by default, 2026-12-22, #1407; delivered by #1407.
+  2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors panel (SPN-006).
 
 ### ADM-003 Players list
 - **Status:** accepted
@@ -189,15 +191,17 @@ and manage every tournament.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #248 (item 2: the screen at `/admin/audit`, filtered by match, player and kind, without the prototype's text search); #237 and #315 (item 3: no secret or hash in the audit log); item 1 remains
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #248 (item 2: the screen at `/admin/audit`, filtered by match, player and kind, without the prototype's text search); #237 and #315 (item 3: no secret or hash in the audit log); #1389 (item 4: the sponsor entries, `apps/server/src/modules/sponsors/service.ts`); item 1 remains
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,
      when.
   2. The admin can view the log, newest first, filtered by match, player or kind.
   3. The log never holds tokens or the PIN (registration has no key, REG-001).
+  4. The entries for sponsor changes: SPN-002 item 9.
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md` and `CLAUDE.md`.
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
+  2026-12-22: owner's decision (#1387, epic #1386): item 4 refers to the sponsor entries (SPN-002).
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
@@ -598,3 +602,23 @@ and manage every tournament.
   club-player warning also shows on the admin groups board after the draw, until the lock. Its board
   Default settled by default, 2026-12-21, #1342. Status back to accepted until #1342's build.
   2026-12-21: item 3 after the draw implemented via #1342; status implemented.
+
+### ADM-020 The console links to the tournament's public page, TV mode and buffet, and to the manual
+- **Status:** implemented
+- **Delivered by:** #1401 (`apps/web/src/features/admin/console/AdminConsole.tsx`; tests `AdminConsole.test.tsx`, `e2e/admin-console.spec.ts`)
+- **Acceptance:**
+  1. Once a tournament is chosen (ADM-011), the console shows "Verejná stránka" (`/t/<id>/tables`, DSH-001), "TV režim"
+     (`/t/<id>/tv`, DSH-007) and "Bufet" (`/t/<id>/buffet`, BUF-002) for that tournament. Without a chosen tournament
+     it shows none of the three.
+  2. "Návod" (`/navod`, DSH-011) shows on every console screen, with or without a chosen tournament.
+  3. "Konzola rozhodcu", "Odhlásiť sa" and both links back to the tournament list (ADM-011) stay. There is no link to
+     the public list `/turnaje`.
+  4. Default: the links stand in one row of their own directly under the console header, in the style of "Konzola
+     rozhodcu", in the order "Verejná stránka", "TV režim", "Bufet", "Návod", on a phone and on a desktop. At 390 px
+     width the row scrolls sideways within itself, like the console's section row, each link at least 44 px tall; the
+     page does not overflow horizontally.
+  5. Default: the links open in the same tab, except "TV režim", which opens in a new one (it is put on the projector
+     while the console stays open).
+  6. Slovak labels come only from `apps/web/src/locales/sk/`.
+- **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). Items 4 and 5 settled by default, 2026-12-22.
+  2026-12-22: delivered by #1401; status implemented.

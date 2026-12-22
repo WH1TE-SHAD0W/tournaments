@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserHistory, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { routeTree } from '@/routeTree.gen';
@@ -64,7 +64,8 @@ describe('DSH-010: an unknown tournament shows a not-found screen', () => {
     expect(await screen.findByRole('heading', { name: 'Turnaj sa nenašiel' })).toBeTruthy();
     // It reveals nothing else: no tabs, no tournament header, and no call to the tournament's own endpoints.
     expect(screen.queryByRole('navigation', { name: 'Pohľady prehľadu' })).toBeNull();
-    expect(requests).toEqual(['/api/public/tournaments/t-deleted']);
+    // (the header's organiser session check, DSH-014 item 3, is not about the tournament).
+    expect(requests).toEqual(['/api/public/tournaments/t-deleted', '/api/auth/get-session']);
   });
 
   it('DSH-010 AC1: the referee and registration pages of an unknown tournament show it too', async () => {
@@ -104,7 +105,8 @@ describe('ADM-013 item 4: the old routes without a tournament show the not-found
       expect(await screen.findByRole('heading', { name: 'Turnaj sa nenašiel' })).toBeTruthy();
       expect(router.state.location.href).toBe(path);
       // The old address calls no endpoint: nothing about any tournament is fetched for it.
-      expect(requests).toEqual([]);
+      // Only the header's organiser session check (DSH-014 item 3).
+      expect(requests).toEqual(['/api/auth/get-session']);
     },
   );
 
@@ -161,9 +163,9 @@ describe('PLT-014 items 1, 3 and 5: each tournament has its buffet and admin sig
   it('PLT-014 AC1, AC5: /t/<id>/buffet opens the buffet page of that tournament and shows no data', async () => {
     renderAt('/t/t-archived/buffet');
     expect(await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' })).toBeTruthy();
-    // Only the tournament's existence and the buffet session are asked; without a session no player or refreshment
+    // Only the tournament's existence, the buffet session and the header's organiser session (DSH-015) are asked; without a session no player or refreshment
     // data is read (BUF-004 item 4).
-    expect(requests).toEqual(['/api/public/tournaments/t-archived', '/api/buffet/t/t-archived/session']);
+    expect([...requests].sort()).toEqual(['/api/auth/get-session', '/api/buffet/t/t-archived/session', '/api/public/tournaments/t-archived']);
   });
 
   it('PLT-014 AC1, AC5: /t/<id>/admin is the admin sign-in with that tournament chosen', async () => {
@@ -202,25 +204,53 @@ describe('PLT-014 items 1, 3 and 5: each tournament has its buffet and admin sig
   });
 });
 
-describe('DSH-012: the header has sign-in links for the buffet, the referee and the admin', () => {
-  it('DSH-012 AC1, AC4: a tournament page shows "Bufet", "Rozhodca" and "Admin" as plain links to that tournament\'s sign-ins', async () => {
+describe('DSH-012: the tournament header links to the list, the manual and the sign-ins', () => {
+  it('DSH-012 AC1, AC4: a tournament page shows "Turnaje", "Návod", "Bufet", "Rozhodca" and "Admin" as plain links, in that order', async () => {
     renderAt('/t/t-archived/buffet');
     await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
     // The wide row and the phone menu are both in the page; CSS shows one of them (checked in e2e/sign-in-links.spec.ts).
-    for (const [name, href] of [['Bufet', '/t/t-archived/buffet'], ['Rozhodca', '/t/t-archived/referee'], ['Admin', '/t/t-archived/admin']]) {
-      const links = screen.getAllByRole('link', { name });
-      expect(links.length).toBe(2);
-      for (const link of links) expect(link.getAttribute('href')).toBe(href);
+    for (const row of ['.sign-in-links-wide', '.sign-in-menu-list']) {
+      const links = [...document.querySelectorAll(`header ${row} a`)].map((a) => [a.textContent, a.getAttribute('href')]);
+      expect(links).toEqual([
+        ['Turnaje', '/turnaje'],
+        ['Návod', '/navod'],
+        ['Bufet', '/t/t-archived/buffet'],
+        ['Rozhodca', '/t/t-archived/referee'],
+        ['Admin', '/t/t-archived/admin'],
+      ]);
     }
-    expect(document.querySelector('summary[aria-label="Prihlásenie"]')?.textContent).toContain('Prihlásenie');
   });
 
-  it.each(['/', '/turnaje'])('DSH-012 AC5: %s belongs to no tournament and shows no sign-in links', async (path) => {
+  it('DSH-012 AC2: one "Menu" replaces "Prihlásenie"; it closes when an entry is picked and on Escape', async () => {
+    renderAt('/t/t-archived/buffet');
+    await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
+    expect(document.querySelector('summary[aria-label="Prihlásenie"]')).toBeNull();
+    const menu = document.querySelector<HTMLDetailsElement>('details.sign-in-menu')!;
+    const summary = menu.querySelector<HTMLElement>('summary[aria-label="Menu"]')!;
+    menu.open = true;
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+    menu.open = true;
+    fireEvent.click(menu.querySelector('a[data-sign-in="buffet"]')!);
+    expect(menu.open).toBe(false);
+  });
+
+  it.each(['/t/t-archived/tables', '/t/t-archived/register', '/t/t-archived/register/confirmation', '/t/t-archived/referee/pin', '/t/t-archived/buffet'])(
+    'DSH-012 AC1: the logo of %s opens the start page',
+    async (path) => {
+      renderAt(path);
+      await waitFor(() => expect(document.querySelector('header .brand')).not.toBeNull());
+      expect(document.querySelector('header .brand')!.getAttribute('href')).toBe('/');
+    },
+  );
+
+  it.each(['/', '/turnaje'])('DSH-012 AC5: %s belongs to no tournament and shows no tournament sign-in links (its own header is DSH-014)', async (path) => {
     renderAt(path);
     await waitFor(() => expect(document.querySelector('main')).not.toBeNull());
     expect(screen.queryByRole('link', { name: 'Bufet' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Rozhodca' })).toBeNull();
-    expect(document.querySelector('.sign-in-menu')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 });
 

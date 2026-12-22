@@ -10,6 +10,9 @@ export const players = pgTable('players', {
   // ADM-011 item 7: every player belongs to one tournament, even in the pool without a division.
   tournamentId: text('tournament_id').notNull().references(() => tournaments.id, { onDelete: 'restrict' }),
   name: text('name').notNull(), // ICU sk collation applied at database migration level or collation property if supported
+  // REG-008 item 4: public pages show the nickname instead of the name when `show_name` is false (item 5).
+  showName: boolean('show_name').notNull().default(true),
+  nickname: text('nickname'),
   age: integer('age'), // nullable: removed after the event (PRV-003)
   sex: text('sex'), // 'M', 'F', etc. as per spec
   phone: text('phone'),
@@ -31,7 +34,16 @@ export const players = pgTable('players', {
 }, (table) => ({
   tournamentIdIdx: index('players_tournament_id_idx').on(table.tournamentId),
   finalPlacingRange: check('players_final_placing_range', sql`${table.finalPlacing} IS NULL OR ${table.finalPlacing} BETWEEN 1 AND 4`),
+  nicknameLength: check('players_nickname_length', sql`char_length(${table.nickname}) <= 30`),
+  hiddenNameHasNickname: check('players_hidden_name_has_nickname', sql`${table.showName} OR ${table.nickname} IS NOT NULL`),
 }));
+
+/**
+ * Stored in `players.personal_token_hash` of an anonymised record. It has no hash shape (a hash is 64 hex
+ * characters), so no personal link can ever match it, and it marks the record as deleted: a second
+ * delete answers 404.
+ */
+export const DELETED_TOKEN_HASH = 'deleted';
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

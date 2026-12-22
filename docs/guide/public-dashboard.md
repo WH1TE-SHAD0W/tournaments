@@ -1,6 +1,6 @@
 # Spectators and players: the public site's tabs
 
-For everyone at the venue. The public site needs no login. It shows full names only, never age or sex
+For everyone at the venue. The public site needs no login. It shows each player's full name, or only the nickname of a player who chose one (REG-008), never age or sex
 (DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
 
 **The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
@@ -15,6 +15,13 @@ date, newest first (DSH-009). Tapping a row opens that tournament's public site 
 (`/t/<id>/tables`). With no tournament the page says "Zatiaľ tu nie sú žiadne turnaje." The list is read when
 the page opens; reload it to see a new tournament.
 
+**The header of the start page, the list and the manual.** `/`, `/turnaje` and `/navod` have the links **Turnaje**,
+**Návod** and **Pre organizátorov** (the organisers' sign-in) on the right; on a phone or a tablet they are in one
+**Menu** (DSH-014). While an organiser is signed in on the device, the last one is **Konzola** (the console) and
+**Odhlásiť sa** signs the organiser out without leaving the page. If that fails, the header says "Odhlásenie sa
+nepodarilo. Skúste to znova." and the organiser is still signed in (DSH-015). Referees and the buffet sign in from
+their tournament's header, not here. The not-found screen has the same header.
+
 **Each tournament's own address.** Everything of one tournament lives under `/t/<id>/`: the tabs, the TV
 (`/t/<id>/tv`), registration, the personal link and the referee screens (DSH-001). An address whose
 tournament does not exist, or was deleted, shows "Turnaj sa nenašiel" and nothing else, with a link to
@@ -23,11 +30,18 @@ show the same screen (ADM-013). The old `/referee`, `/register` and `/player` go
 active tournament (a personal link's `?token=` comes along); with several tournaments or none they open the
 tournament list (PLT-014).
 
-**Sign-in links (Bufet, Rozhodca, Admin).** The header of every tournament page has three small links on the
-right: **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
-sign-in with this tournament already chosen). On a phone they are in one **Prihlásenie** menu. They are for
-everyone and stay after you sign in; each page still asks for its PIN or password (DSH-012). The buffet page
-is described in `buffet.md`.
+**Header links (Turnaje, Návod, Bufet, Rozhodca, Admin).** The header of every tournament page has five small links
+on the right: **Turnaje** (the tournament list, `/turnaje`), **Návod** (the manual, `/navod`), **Bufet**
+(`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin sign-in with
+this tournament already chosen). On a phone or a tablet they are in one **Menu**. They are for everyone and stay after
+you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo opens the start page `/`. The
+buffet page is described in `buffet.md`.
+
+**Signing out from the header.** While this browser holds a referee, buffet or admin session of the tournament, the
+header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
+phone or a tablet, in a small **Odhlásiť sa** menu after the links on a wide screen (DSH-015). Each ends only its own
+session on this device. If it fails, the header says "Odhlásenie sa nepodarilo. Skúste to znova." and you are still
+signed in.
 
 **Registrácia in the header.** While the tournament's registration is open, the public site's header shows a big
 orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the registration form (`/t/<id>/register`,
@@ -36,8 +50,8 @@ orange **Registrácia** button in place of the **NAŽIVO** badge; it opens the r
 tournament's personal link, a referee or buffet PIN session of this tournament, or an admin session (DSH-012
 items 6 to 9). The other pages (registration, player page, referee, buffet) do not show it.
 
-**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): three numbered
-walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
+**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): four numbered
+walkthroughs in Slovak, for the organiser, the player, the referee and the buffet server, with a link at the top to each. The page
 is the same for every tournament, needs no login and loads no data.
 
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
@@ -76,7 +90,7 @@ tournament sheet (DSH-005 item 1, #1053): the rounds are columns from left to ri
 round, then for example "Štvrťfinále", "Semifinále", "Finále"). Every player has a square box; the two boxes of a
 match are joined by a bracket line, and an elbow line runs from it into the box the winner fills in the next
 round. The draw positions are numbered 1 to N down the left. Above each pair a small line shows the table once
-the match has one and its state; each box shows the full name (or "Neurčený hráč" while a slot waits for a
+the match has one and its state; each box shows the player's public name (or "Neurčený hráč" while a slot waits for a
 winner) and the sets won, the winner in bright text. A player who skips a round on a bye is marked "VOĽNÝ ŽREB".
 Under the final, **Konečné poradie** lists "1. miesto" to "3. miesto"; each place is filled once the final or the
 third-place match is over (walkovers and retirements count), and shows "Neurčené" until then. The third-place

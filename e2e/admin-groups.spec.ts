@@ -64,8 +64,8 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
   await page.route('**/api/admin/t/*/divisions/div-a/groups', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.groups) }),
   );
-  // The schedule panel reads the public standings for its division (DIV-008 AC1); this board never opens it, so it is empty here.
-  await page.route('**/api/public/standings**', (route) =>
+  // The schedule panel reads the console's standings for its division (DIV-008 AC1); this board never opens it, so it is empty here.
+  await page.route(/\/api\/admin\/(t\/[^/]+\/)?play\/standings/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ divisions: [] }) }),
   );
   await page.route('**/api/admin/t/*/divisions/move', async (route) => {

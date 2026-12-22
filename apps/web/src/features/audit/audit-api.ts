@@ -55,14 +55,14 @@ export async function fetchAuditPage(filter: AuditFilter, offset: number): Promi
 }
 
 /**
- * The matches for the match filter. The admin has no list of matches of its own, so this reads the public matches
- * list (names and results only) page by page, up to its total.
+ * The matches for the match filter. Reads the console's matches list (real names and results, REG-008
+ * item 6) page by page, up to its total.
  */
 export async function fetchMatchOptions(): Promise<AuditMatchOption[]> {
   const options: AuditMatchOption[] = [];
   let offset = 0;
   for (;;) {
-    const res = await api.api.public.matches.$get({
+    const res = await api.api.admin.play.matches.$get({
       query: { limit: '100', offset: String(offset) },
     });
     const body = await res.json();

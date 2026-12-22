@@ -1,18 +1,20 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, ClipboardList, Table2, User } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Table2, User, Utensils } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StartShell } from './StartShell';
 
-/** The three walkthroughs in DSH-011 item 2's order, with their anchor and number of steps. */
+/** The four walkthroughs in DSH-011 item 2's order, with their anchor and number of steps. */
 const GUIDES = [
-  { key: 'organiser', id: 'organizator', icon: ClipboardList, steps: 9 },
-  { key: 'player', id: 'hrac', icon: User, steps: 6 },
+  { key: 'organiser', id: 'organizator', icon: ClipboardList, steps: 10 },
+  { key: 'player', id: 'hrac', icon: User, steps: 7 },
   { key: 'referee', id: 'rozhodca', icon: Table2, steps: 7 },
+  { key: 'buffet', id: 'bufet', icon: Utensils, steps: 7 },
 ] as const;
 
 /**
- * `/navod` (DSH-011): a static page for the whole site that walks the organiser, the player and the referee
- * through the day. No login, no tournament data, no endpoint. No v0 design exists for it, so it is composed from
+ * `/navod` (DSH-011): a static page for the whole site that walks the organiser, the player, the referee and the
+ * buffet server through the day. No login, no tournament data, no endpoint (the header checks the organiser session,
+ * DSH-014), and never a PIN. No v0 design exists for it, so it is composed from
  * the start page's parts (ADR 0015): the start shell, the event strip, the dashboard panel and the points list.
  */
 export function GuidePage() {
@@ -57,6 +59,8 @@ export function GuidePage() {
                 </li>
               ))}
             </ol>
+            {/* One PIN role per phone (BUF-011): a referee signs out before the phone goes to the buffet. */}
+            {key === 'buffet' && <p className="guide-note">{t('guide.buffet.note')}</p>}
           </section>
         ))}
       </div>

@@ -44,8 +44,8 @@ export interface UnplayedMatch {
   groupId: string | null;
   groupName: string | null;
   tableLabel: string | null;
-  playerA: { id: string; name: string };
-  playerB: { id: string; name: string };
+  playerA: { id: string; name: string; nickname: string | null };
+  playerB: { id: string; name: string; nickname: string | null };
   forceable: boolean;
 }
 
@@ -75,8 +75,10 @@ export async function listUnplayedGroupMatches(db: Db, divisionId: string): Prom
       tableLabel: tables.label,
       playerAId: pa.id,
       playerAName: pa.name,
+      playerANickname: pa.nickname,
       playerBId: pb.id,
       playerBName: pb.name,
+      playerBNickname: pb.nickname,
     })
     .from(matches)
     .innerJoin(pa, eq(pa.id, matches.playerAId))
@@ -99,8 +101,8 @@ export async function listUnplayedGroupMatches(db: Db, divisionId: string): Prom
       groupId: r.groupId,
       groupName: r.groupName,
       tableLabel: r.tableLabel,
-      playerA: { id: r.playerAId, name: r.playerAName },
-      playerB: { id: r.playerBId, name: r.playerBName },
+      playerA: { id: r.playerAId, name: r.playerAName, nickname: r.playerANickname },
+      playerB: { id: r.playerBId, name: r.playerBName, nickname: r.playerBNickname },
       forceable: open && (FORCEABLE as readonly string[]).includes(r.status),
     })),
   };

@@ -24,7 +24,7 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
   migration `0017` (#1024) was moved from `current` to such an id, and the ids made from `current` (its
   divisions, `current-kids` and so on) were kept (ADM-013). Times are `timestamptz`.
 - Several stored values are `text` columns with a Drizzle enum (checked by the app, not by Postgres);
-  only `player_status` and `player_source` are Postgres enum types (see *Stored values*).
+  only `player_status`, `player_source` and `sponsor_category` are Postgres enum types (see *Stored values*).
 
 **PD** in the tables below marks a column that holds personal data. When it is removed is said in
 *Personal data and when it is removed*.
@@ -57,7 +57,9 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 |---|---|---|---|---|
 | `id` | uuid, PK | no | random | |
 | `tournament_id` | text | no | | the tournament → `tournaments.id` (restrict); index `players_tournament_id_idx` (ADM-011) |
-| `name` | text | no | | full name, public (PRV-001) **PD** |
+| `name` | text | no | | full name (PRV-001), public only while `show_name` is true; otherwise every public answer carries `nickname` in its place (REG-008 item 5) **PD** |
+| `show_name` | boolean | no | `true` | false: the player is shown publicly under the nickname (REG-008 item 5: `publicNameOf` and `publicNameSql` in `registration/public-name.ts`); check `players_hidden_name_has_nickname` |
+| `nickname` | text | yes | | at most 30 characters (check `players_nickname_length`); null when `show_name` is true (REG-008 item 14, kept by the service) **PD** |
 | `age` | integer | yes | | age, admin-only, never public **PD** |
 | `sex` | text | yes | | `M`, `F` or `other` (from validation), admin-only **PD** |
 | `phone` | text | yes | | only when the admin enables it (REG-002) **PD** |
@@ -213,7 +215,7 @@ received. Migration 0025 dropped the unique constraint `refreshments_tournament_
 | `id` | uuid, PK | no | random | |
 | `tournament_id` | text | no | | → `tournaments.id` (cascade) |
 | `player_id` | uuid | no | | → `players.id` (cascade); also deleted when the player's data is deleted and the row stays anonymised (PRV-004) |
-| `received_at` | timestamptz | no | | when the food was confirmed |
+| `received_at` | timestamptz | no | | when the food was confirmed; the player's own page gets the latest one (SPN-009) |
 
 No name, sex, age, contact or the buffet server's name (BUF-003 item 4); the server's typed name is in the audit entry.
 
@@ -227,6 +229,28 @@ One row per tournament: its diploma template (ADM-017 items 1 and 5; owner's ans
 | `updated_at` | timestamptz | no | now | when it was last saved |
 
 No personal data: artwork only, never a player's name.
+
+### `sponsors` (module `sponsors`)
+The tournament's sponsors (SPN-001), public by design. The console writes them (`/api/admin/t/<id>/sponsors`, SPN-002,
+SPN-003) and anyone reads them (`/api/public/t/<id>/sponsors`, SPN-004). The limits on the texts, and at most 24 sponsors per tournament, are the
+server's, not database constraints.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | uuid, PK | no | random | |
+| `tournament_id` | text | no | | → `tournaments.id` (cascade) |
+| `name` | text | no | | the sponsor's name |
+| `category` | `sponsor_category` | no | `other` | `main`, `catering`, `media` or `other` |
+| `public_text` | text | yes | | a short text on the public card |
+| `website_url` | text | yes | | an `https://` link |
+| `logo_key` | text | yes | | the logo's key in the file store, `tournaments/<tournamentId>/sponsors/<sponsorId>-<sha256>` (SPN-003); never returned |
+| `logo_content_type` | text | yes | | `image/png`, `image/jpeg` or `image/webp` |
+| `catering_item` | text | yes | | what a catering sponsor supplies, e.g. "Hot dog" |
+| `thank_you_text` | text | yes | | a catering sponsor's text on the thank-you (SPN-010) |
+| `sort_order` | integer | no | | the organiser's order; equal values by `created_at`, then `id` |
+| `created_at` | timestamptz | no | | when it was added, set by the server |
+
+No player data: company names, texts and logos only (SPN-002 item 10).
 
 ### `audit_entries` (module `audit`)
 Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, so an entry outlives what it names.
@@ -287,6 +311,7 @@ Changing one is a schema change.
 | `players.sex` | `M`, `F`, `other` | text, checked by zod |
 | `players.final_placing` | 1 to 4 | integer, check constraint |
 | `players.personal_token_hash` | a SHA-256 hex, or `deleted` | text |
+| `sponsors.category` | `main`, `catering`, `media`, `other` | Postgres enum `sponsor_category` |
 | `tournaments.status` | `Draft`, `Running`, `Completed`, `Archived` | text enum (app) |
 | `divisions.sex_rule` | `any`, `male`, `female` | text enum (app) |
 | `divisions.stage` | `pool`, `started`, `group_stage`, `playoffs`, `completed` | text enum (app) |
@@ -311,6 +336,8 @@ Besides primary keys and the foreign keys listed with each table:
 | `players_tournament_id_idx` | `players.tournament_id` | btree |
 | `audit_entries_tournament_id_created_at_idx` | `audit_entries` (`tournament_id`, `created_at DESC`) | btree |
 | `players_final_placing_range` | `players.final_placing` | check: null or 1 to 4 |
+| `players_nickname_length` | `players.nickname` | check: null or at most 30 characters |
+| `players_hidden_name_has_nickname` | `players` (`show_name`, `nickname`) | check: `show_name OR nickname IS NOT NULL` |
 | `user_email_unique` | `user.email` | unique |
 | `session_token_unique` | `session.token` | unique |
 | `audit_entries_created_at_idx`, `…_match_id_idx`, `…_player_id_idx`, `…_what_idx` | `audit_entries` | btree |
@@ -323,7 +350,8 @@ No other index exists; foreign-key columns have no index of their own.
 
 | Where | What | When it is removed (as built) |
 |---|---|---|
-| `players.name` | full name (public) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
+| `players.name` | full name (public while `show_name` is true) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
+| `players.nickname` | the public name of a player who hides the full name (REG-008) | on "delete this player" (REG-008 item 9, built), from the record and every audit entry. Otherwise kept, like the name. |
 | `players.age`, `sex`, `phone`, `email` | admin-only data | on "delete this player" (built). After the event, once its divisions are final (PRV-003): **not built yet (#438)**. |
 | `players.personal_token_hash` | hash of the link | set to `deleted` on "delete this player" |
 | `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
@@ -337,6 +365,16 @@ Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 
 after a deletion do not hold the data.
 
 ## Notes per migration
+
+### Sponsors (migration 0029, #1388)
+The enum `sponsor_category` and the table `sponsors` (SPN-001), with no index and no check constraint; nothing else
+changes.
+
+### Public name or nickname (migration 0028, #1408)
+`players.show_name` (boolean, not null, default `true`) and `players.nickname` (text, nullable), with the two check
+constraints above and no index (REG-008 item 4). Existing players keep `show_name = true` and no nickname. The clash
+check of REG-008 item 2 runs in the service, under the registration lock: it compares `nicknameKey` (`packages/rules`) of
+every name and nickname of the tournament, which no index can hold.
 
 ### Phases (migration 0026, #1317)
 - `players.phase` and `divisions.phase` (integer, not null, default `1`, no index, no new table; owner's decision

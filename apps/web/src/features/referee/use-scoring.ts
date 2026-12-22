@@ -158,13 +158,14 @@ export function useScoring(matchId: string) {
   // A stored finish (SCO-007 AC3) is read here, before the list effect: the list does not report the match missing after it.
   const stored = state.stored;
 
-  // The stored taps go back with the first list (or the session end), before that list is applied (SCO-013 AC1).
+  // The stored taps go back with the first list, before that list is applied (SCO-013 AC1). A match opened without a
+  // session (Back after a sign-out) gets no list: the taps are left where they are for the next sign-in (SCO-001 item 8).
   useEffect(() => {
     if (restored.current || stored) return;
-    if (!fresh && !ended) return;
+    if (!fresh || ended) return;
     restored.current = true;
     if (!persisted) return;
-    const seed = fresh && match ? seedOf(match) : null;
+    const seed = match ? seedOf(match) : null;
     dispatch({ type: "restore", taps: persisted.taps, version: persisted.version, seed });
   }, [ended, fresh, match, persisted, stored]);
 

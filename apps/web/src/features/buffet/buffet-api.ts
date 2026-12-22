@@ -43,9 +43,12 @@ export async function signInBuffet(tournamentId: string, input: { pin: string; n
   markPinSession(tournamentId, 'buffet');
 }
 
+/** Ends this browser's buffet session. A failure throws and leaves the session and its note as they were. */
 export async function signOutBuffet(tournamentId: string): Promise<void> {
-  clearPinSession(tournamentId);
-  await route().signout.$post({ param: { tournamentId } });
+  const res = await route().signout.$post({ param: { tournamentId } });
+  // A page of the venue's Wi-Fi may answer 200 too: only the server's own answer is a sign-out (DSH-015 item 5).
+  if ((await res.json()).success !== true) throw new Error('sign-out not confirmed');
+  clearPinSession(tournamentId, 'buffet');
 }
 
 /** BUF-004: every listed player with all serving times, Slovak order; `q` is matched ignoring diacritics on the server. */

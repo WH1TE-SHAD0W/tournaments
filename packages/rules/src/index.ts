@@ -37,3 +37,4 @@ export * from './tableLimits.js';
 export * from './matchFormat.js';
 export * from './clubPlayer.js';
 export * from './cutLine.js';
+export * from './nickname.js';

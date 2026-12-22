@@ -6,6 +6,7 @@ import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
+import { publicNameSql } from '../registration/public-name.js';
 import { groups } from '../divisions/group-schema.js';
 import type { PublicMatchStage, PublicTableSnapshot } from './snapshot-schema.js';
 import type { AdminTableSnapshot } from './admin-board-schema.js';
@@ -49,8 +50,8 @@ export async function readTableSnapshot(
           position: matches.queuePosition,
           bestOf: matches.bestOf,
           refereeName: matches.refereeName,
-          nameA: playerA.name,
-          nameB: playerB.name,
+          nameA: publicNameSql(playerA),
+          nameB: publicNameSql(playerB),
           pointsA: liveMatchStates.pointsA,
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,
@@ -164,6 +165,9 @@ export interface TableMatchRow {
   refereeName?: string | null;
   nameA: string | null;
   nameB: string | null;
+  /** REG-008 item 6: read for the admin board only (`buildAdminTableSnapshot`), never copied into the public shape. */
+  nicknameA?: string | null;
+  nicknameB?: string | null;
   pointsA: number | null;
   pointsB: number | null;
   currentSet: number | null;
@@ -277,7 +281,7 @@ export function buildTableSnapshot(
 }
 
 /**
- * One table on the admin board (#902): the public shape with each match's `version` added, for the queue change
+ * One table on the admin board (#902): the public shape with each match's `version` and the players' nicknames added, for the queue change
  * route's optimistic lock (TAB-004). The public shape is built first and left as it is, so both stay in step.
  */
 export function buildAdminTableSnapshot(
@@ -286,11 +290,15 @@ export function buildAdminTableSnapshot(
   sets: readonly SetRow[],
 ): AdminTableSnapshot {
   const base = buildTableSnapshot(table, rows, sets);
-  const versionOf = new Map(rows.map((r) => [r.id, r.version ?? 1]));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const added = (matchId: string) => {
+    const row = byId.get(matchId);
+    return { version: row?.version ?? 1, nicknameA: row?.nicknameA ?? null, nicknameB: row?.nicknameB ?? null };
+  };
   return {
     ...base,
-    current: base.current ? adminMatch({ ...base.current, version: versionOf.get(base.current.matchId) ?? 1 }) : null,
-    queue: base.queue.map(({ stage: _stage, ...item }) => ({ ...item, version: versionOf.get(item.matchId) ?? 1 })),
+    current: base.current ? adminMatch({ ...base.current, ...added(base.current.matchId) }) : null,
+    queue: base.queue.map(({ stage: _stage, ...item }) => ({ ...item, ...added(item.matchId) })),
   };
 }
 

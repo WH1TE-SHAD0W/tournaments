@@ -90,7 +90,7 @@ field, a buffet report for organisers.
 
 ### BUF-004 The buffet page lists the tournament's players with all their serving times
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252 (`BuffetTable.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252 (`BuffetTable.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname of items 1 and 3 on the server by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`)
 - **Acceptance:**
   1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
      full name and the player's servings only: every serving's time as `hh:mm`, or "not received" when there is none
@@ -115,10 +115,11 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
   2026-12-22: owner's decision (#1406, epic #1405): items 1 and 3: the nickname beside the full name, and the search matches
   both (REG-008 items 6 and 7). Status back to accepted until the nickname build.
+  2026-12-22: items 1 and 3 implemented on the server via #1412; the screen follows in #1414.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`)
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252 (`service.ts`, `BuffetPlayerDialog.tsx`; tests `buffet-page.test.ts`, `BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); the nickname in the popup's answer by #1412 (test `apps/server/src/modules/public/__tests__/signed-in-names.test.ts`)
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name (and the nickname after it, as in BUF-004 item 1), every serving's time as
      `hh:mm` (in BUF-004's order, or "not received") and one Confirm button, shown whether or not the player already had food.
@@ -136,6 +137,7 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
   2026-12-22: owner's decision (#1406, epic #1405): item 1's popup shows the nickname after the full name (REG-008 item 6).
   Status back to accepted until the nickname build.
+  2026-12-22: item 1's nickname is in the server's answer via #1412; the popup follows in #1414.
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
 - **Status:** implemented
@@ -178,7 +180,7 @@ field, a buffet report for organisers.
   2026-12-19: delivered by #1252.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
   `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
   `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`)
@@ -192,10 +194,13 @@ field, a buffet report for organisers.
   4. If the id is not available (the page failed to load) no QR is drawn and the card shows an error state, never a
      code built from other data.
   5. The public pages (DSH-006) never show the QR card; only the player's own personal-link page does (PRV-001).
+  6. After a confirmed serving a thank-you replaces the card for a while: SPN-010.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Payload settled as the bare id, settled by default,
   2026-12-18. 2026-12-19: delivered by #1092; the player page's answer had no id, so `GET /api/player?token=` now
   carries the player's own (already public) id; no new column or route (item 3). Item 2's check compares the drawn
   modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
+  2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the thank-you (SPN-010). Status back to accepted until its
+  build.
 
 ### BUF-009 The buffet page scans the player's QR code
 - **Status:** implemented

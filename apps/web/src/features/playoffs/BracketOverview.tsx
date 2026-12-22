@@ -2,19 +2,10 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Trophy, Users } from 'lucide-react';
-import { api } from '@/lib/api';
 import { adminKey } from '../admin/admin-api';
 import { fetchDivisions } from '../groups/api';
-import type { PublicBracket } from '../dashboard/playoffs/bracket-api';
-import { fetchBracketPreview, previewKey } from './playoffs-api';
+import { fetchBracketPreview, fetchConsoleBracket, previewKey } from './playoffs-api';
 import { overviewPairs, overviewState, type OverviewState } from './playoffs-model';
-
-/** The chosen tournament's public bracket (DSH-005 shape: names and results only), for the cards' pairings. */
-async function fetchTournamentBracket(tournamentId: string, signal?: AbortSignal): Promise<PublicBracket> {
-  const res = await api.api.public.t[':tournamentId'].bracket.$get({ param: { tournamentId } }, { init: { signal } });
-  if (!res.ok) throw new Error('bracket');
-  return (await res.json()) as PublicBracket;
-}
 
 const overviewBracketKey = (tournamentId: string) => adminKey('playoffs', 'overview', tournamentId);
 
@@ -39,7 +30,7 @@ export function BracketOverview({ tournamentId, onOpenBracket }: { tournamentId:
   const divisions = divisionsQuery.data ?? [];
   const bracketQuery = useQuery({
     queryKey: overviewBracketKey(tournamentId),
-    queryFn: ({ signal }) => fetchTournamentBracket(tournamentId, signal),
+    queryFn: ({ signal }) => fetchConsoleBracket(signal),
   });
   // The preview tells whether the group stage is complete; it is the same read (and cache entry) as the preview below.
   const previews = useQueries({

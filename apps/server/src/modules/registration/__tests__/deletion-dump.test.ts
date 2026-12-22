@@ -48,14 +48,14 @@ const REFEREE = 'Ján Varga';
  * and a final in play (live state row, an issue flag), each with a referee's typed name, audit entries that
  * hold her data, and stored request replies that carry it.
  */
-async function seed(db: TestDb, who: { name: string; phone: string; email: string }) {
+async function seed(db: TestDb, who: { name: string; nickname: string; phone: string; email: string }) {
   await getOrCreateTournament(db);
   const [division] = await db.select().from(divisions).limit(1);
   await db.insert(tables).values([
     { id: 't1', tournamentId: theTournamentId, label: '1' },
     { id: 't2', tournamentId: theTournamentId, label: '2' },
   ]);
-  const her = await addPlayerByHand(db, { name: who.name, age: 15, sex: 'F', phone: who.phone, email: who.email, parentConsent: true });
+  const her = await addPlayerByHand(db, { name: who.name, age: 15, sex: 'F', phone: who.phone, email: who.email, parentConsent: true, showName: false, nickname: who.nickname });
   const maria = await addPlayerByHand(db, { name: 'Mária Kováčová', age: 16, sex: 'F', email: 'maria.kovacova@example.test' });
   const lucia = await addPlayerByHand(db, { name: 'Lucia Szabová', age: 17, sex: 'F' });
   const katarina = await addPlayerByHand(db, { name: 'Katarína Molnárová', age: 15, sex: 'F', parentConsent: true });
@@ -112,6 +112,7 @@ describe('PRV-004: a backup taken after a deletion', () => {
       const surname = 'Balážová';
       const who = {
         name: `Zuzana ${surname} ${mark}`,
+        nickname: `Zuzka ${marker()}`, // its own marker, so finding it proves the nickname itself was stored
         phone: `+421 9${randomInt(10)}${randomInt(10)} ${randomInt(100, 1000)} ${randomInt(100, 1000)}`,
         email: `zuzana.${mark.toLowerCase()}@example.test`,
       };
@@ -119,6 +120,7 @@ describe('PRV-004: a backup taken after a deletion', () => {
       const tokenHash = hashPersonalToken(her.personalToken);
       const needles: Record<string, string> = {
         name: who.name,
+        nickname: who.nickname,
         surname: `${surname} ${mark}`,
         marker: mark,
         markerLowerCase: mark.toLowerCase(),

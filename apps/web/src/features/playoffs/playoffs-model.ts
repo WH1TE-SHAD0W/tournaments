@@ -258,7 +258,7 @@ export function overviewState(
   return preview.status === 'settled' || preview.status === 'ties_to_settle' || preview.status === 'seed_draw_pending' ? 'ready' : 'waiting';
 }
 
-/** The first-round pairings of a confirmed bracket, in drawing order (the public bracket's first round). */
+/** The first-round pairings of a confirmed bracket, in drawing order (the console bracket's first round). */
 export function overviewPairs(
   rounds: ReadonlyArray<{ round: number; matches: ReadonlyArray<{ id: string; playerA: { name: string } | null; playerB: { name: string } | null }> }>,
 ): OverviewPair[] {

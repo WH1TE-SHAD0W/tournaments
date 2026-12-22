@@ -4,6 +4,7 @@ import type { Db } from '../../lib/db.js';
 import { getTournamentSummary } from '../tournament/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { players } from '../registration/schema.js';
+import { publicNameSql } from '../registration/public-name.js';
 import { matches, games } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
@@ -48,7 +49,7 @@ export function bracketOrder<T extends Linked>(rows: readonly T[]): T[] {
  * order (play-in round 0 first, the final last), each round's matches in drawing order (`bracketOrder`), and the
  * third-place match on its own. Each match is the public fixture (names, scores, status, table label) plus its links:
  * where the winner goes (match and slot) and, from a semi-final, where the loser goes. A division without a confirmed
- * bracket has no rounds. Public fields only (PRV-001): full names and results, never age, sex, contact details,
+ * bracket has no rounds. Public fields only (PRV-001): public names (REG-008) and results, never age, sex, contact details,
  * tokens or the referee's device. Five queries in all (tournament, divisions, matches, sets), none per match.
  */
 export async function getPublicBracket(db: Db, query: BracketQuery, tournamentId?: string): Promise<PublicBracket | null> {
@@ -73,8 +74,8 @@ export async function getPublicBracket(db: Db, query: BracketQuery, tournamentId
       playerAId: matches.playerAId,
       playerBId: matches.playerBId,
       winnerId: matches.winnerId,
-      playerAName: playerA.name,
-      playerBName: playerB.name,
+      playerAName: publicNameSql(playerA),
+      playerBName: publicNameSql(playerB),
       tableLabel: tables.label,
       nextMatchId: matches.nextMatchId,
       nextMatchSlot: matches.nextMatchSlot,

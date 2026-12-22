@@ -1,8 +1,7 @@
 import { type Db } from '../../lib/db.js';
-import { players } from './schema.js';
+import { DELETED_TOKEN_HASH, players } from './schema.js';
 import { eq, sql, inArray, and } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
-import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
 import { createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
@@ -13,6 +12,8 @@ import { lockTableQueues } from '../tables/service.js';
 import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalWalkovers, type WithdrawalWalkoverCounts } from '../scoring/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
+import { assertNicknameFree, publicNameSql, readNameChoice, searchRealNameOrNickname, takenNameKeys } from './public-name.js';
+import { nicknameKey, nicknameProblem, normaliseNickname, oddNicknameReason } from '@tournaments/rules';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { tournaments, type Tournament } from '../tournament/schema.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -48,6 +49,8 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
   return {
     id: p.id,
     name: p.name,
+    showName: p.showName,
+    nickname: p.nickname,
     age: p.age,
     sex: p.sex,
     phone: p.phone,
@@ -233,6 +236,7 @@ export async function findPossibleDuplicates(
 export interface DuplicatePairPlayer {
   id: string;
   name: string;
+  nickname: string | null;
   age: number | null;
   sex: string | null;
   status: string;
@@ -258,9 +262,9 @@ export async function listDuplicatePairs(db: Db, tournamentId?: string): Promise
   const tid = await scopeTournamentId(db, tournamentId);
   const rows = await db.execute(sql`
     SELECT
-      a.id AS a_id, a.name AS a_name, a.age AS a_age, a.sex AS a_sex, a.status AS a_status,
+      a.id AS a_id, a.name AS a_name, a.nickname AS a_nickname, a.age AS a_age, a.sex AS a_sex, a.status AS a_status,
       a.source AS a_source, a.division_id AS a_division_id, a.created_at AS a_created_at,
-      b.id AS b_id, b.name AS b_name, b.age AS b_age, b.sex AS b_sex, b.status AS b_status,
+      b.id AS b_id, b.name AS b_name, b.nickname AS b_nickname, b.age AS b_age, b.sex AS b_sex, b.status AS b_status,
       b.source AS b_source, b.division_id AS b_division_id, b.created_at AS b_created_at
     FROM players a
     JOIN players b
@@ -277,6 +281,7 @@ export async function listDuplicatePairs(db: Db, tournamentId?: string): Promise
   const pick = (r: Row, k: string): DuplicatePairPlayer => ({
     id: r[`${k}_id`] as string,
     name: r[`${k}_name`] as string,
+    nickname: (r[`${k}_nickname`] as string | null) ?? null,
     age: r[`${k}_age`] === null || r[`${k}_age`] === undefined ? null : Number(r[`${k}_age`]),
     sex: (r[`${k}_sex`] as string | null) ?? null,
     status: r[`${k}_status`] as string,
@@ -292,6 +297,7 @@ async function createPlayerInPool(
   input: AddPlayerInput,
   options: CreatePlayerOptions,
 ) {
+  const nameChoice = readNameChoice(input); // REG-008 items 1, 2 and 14
   return await db.transaction(async (tx) => {
     // Lock first, then read: the registration lock comes before the player-cap count and the
     // duplicate check, so an import or another registration cannot slip in between.
@@ -323,6 +329,9 @@ async function createPlayerInPool(
       currentActiveCount,
     });
 
+    // REG-008 item 2: under the registration lock, so two players cannot take one nickname at the same moment.
+    await assertNicknameFree(tx as unknown as Db, tournament.id, nameChoice.nickname);
+
     // REG-003 AC2: 128-bit random token; only its SHA-256 hash is stored.
     const rawToken = randomBytes(16).toString('hex');
     const personalTokenHash = hashPersonalToken(rawToken);
@@ -332,6 +341,7 @@ async function createPlayerInPool(
 
     const [inserted] = await (tx as unknown as Db).insert(players).values({
       name: input.name.trim(),
+      ...nameChoice,
       age: input.age,
       sex: input.sex,
       phone: input.phone ?? null,
@@ -346,6 +356,8 @@ async function createPlayerInPool(
     }).returning({
       id: players.id,
       name: players.name,
+      showName: players.showName,
+      nickname: players.nickname,
       age: players.age,
       sex: players.sex,
       phone: players.phone,
@@ -370,6 +382,8 @@ async function createPlayerInPool(
       player: {
         id: inserted.id,
         name: inserted.name,
+        showName: inserted.showName,
+        nickname: inserted.nickname,
         age: inserted.age,
         sex: inserted.sex,
         phone: inserted.phone,
@@ -409,11 +423,15 @@ const EDIT_SEX_VALUES: readonly string[] = ['M', 'F', 'other'];
 
 export async function editPlayer(db: Db, playerId: string, input: EditPlayerInput, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
   return await db.transaction(async (tx) => {
+    const changesNameChoice = input.showName !== undefined || input.nickname !== undefined;
+    // REG-008 item 2: the clash check needs the registration lock, which comes before any row (the one lock order).
+    if (changesNameChoice) await lockRegistrations(tx as unknown as Db);
     const tid = await scopeTournamentId(tx as unknown as Db, tournamentId);
     // REG-005: lock the row first, so an edit read before a withdrawal or an accept made at the same moment cannot
     // write its stale view over them; it waits for them and then checks the status they left.
     const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
-    if (!existing) {
+    // PRV-004: a deleted player is not found, so an edit from an older screen cannot put personal data back.
+    if (!existing || existing.personalTokenHash === DELETED_TOKEN_HASH) {
       return null;
     }
 
@@ -459,7 +477,15 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
       if (place) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
     }
 
-    const updateData: Record<string, unknown> = {};
+    // REG-008 items 2 and 14: a field left out keeps its stored value; a shown name clears the nickname. A nickname equal
+    // to the stored one is unchanged and, like a phone or email, not checked again.
+    const sentNickname = input.nickname === undefined ? existing.nickname : normaliseNickname(input.nickname ?? '');
+    const hidden = (input.showName ?? existing.showName) === false;
+    const nicknameUnchanged = hidden && !existing.showName && sentNickname === existing.nickname;
+    const nameChoice = changesNameChoice && !nicknameUnchanged ? readNameChoice({ showName: !hidden, nickname: sentNickname }) : null;
+    if (nameChoice) await assertNicknameFree(tx as unknown as Db, tid, nameChoice.nickname, playerId);
+
+    const updateData: Record<string, unknown> = { ...nameChoice };
     if (input.name !== undefined) updateData.name = input.name;
     if (age !== undefined) updateData.age = age;
     if (sex !== undefined) updateData.sex = sex;
@@ -529,6 +555,10 @@ export type ImportRowReason =
   | 'SEX_INVALID'
   /** ADM-019 item 2: the optional fourth cell "Klub" holds something other than `áno`/`ano`/`nie` or nothing. */
   | 'CLUB_INVALID'
+  /** REG-007 item 6: the optional fifth cell breaks the length limits or holds a word of the blocklist (REG-008). */
+  | 'NICKNAME_INVALID'
+  /** REG-007 item 6: the nickname is a player's nickname or real name, or that of an earlier row of the same file. */
+  | 'NICKNAME_TAKEN'
   | 'PARENT_CONFIRMATION_REQUIRED'
   | 'SAME_NAME_AGE_AS_EXISTING_PLAYER'
   | 'SAME_NAME_AGE_AS_EARLIER_ROW';
@@ -543,6 +573,8 @@ export interface ImportPreviewRow {
   sex: string | null;
   /** ADM-019 item 2: the mark the fourth cell "Klub" sets (ADM-018); an empty or missing cell is false. */
   clubPlayer: boolean;
+  /** REG-007 item 6: the nickname of the fifth cell (the player's real name is then hidden), or null for none. */
+  nickname: string | null;
   status: ImportRowStatus;
   reason?: ImportRowReason;
   /** Possible duplicate of this existing player (id only, no contact details). */
@@ -664,6 +696,8 @@ interface ParsedImportRow {
   sex: string | null;
   /** ADM-019 item 2: the fourth cell "Klub"; false when the cell is empty or missing. */
   clubPlayer: boolean;
+  /** REG-007 item 6: the fifth cell, in its stored form; null when the cell is empty or missing. */
+  nickname: string | null;
   invalidReason?: ImportRowReason;
 }
 
@@ -696,6 +730,8 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
     const sexText = cells[2] ?? '';
     // ADM-019 item 2: the optional fourth cell "Klub"; missing is the same as empty, so a three-cell file reads as before.
     const clubText = cells[3] ?? '';
+    // REG-007 item 6: the optional fifth cell, the nickname; missing is the same as empty.
+    const nickname = (cells[4] ?? '') === '' ? null : normaliseNickname(cells[4]);
     const age = /^\d{1,3}$/.test(ageText) ? Number(ageText) : null;
     const sex = mapImportSex(sexText);
     const club = mapImportClub(clubText);
@@ -706,6 +742,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
     else if (age === null || age < 4 || age > 100) invalidReason = 'AGE_INVALID';
     else if (sex === null) invalidReason = 'SEX_INVALID';
     else if (club === null) invalidReason = 'CLUB_INVALID';
+    else if (nickname !== null && nicknameProblem(nickname) !== null) invalidReason = 'NICKNAME_INVALID';
     else if (age < 16 && !options.parentConfirmed) invalidReason = 'PARENT_CONFIRMATION_REQUIRED';
 
     rows.push({
@@ -715,10 +752,30 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
       ...(age === null || age < 4 || age > 100 ? { ageText: ageText.slice(0, 20) } : {}),
       sex: sex ?? (sexText || null),
       clubPlayer: club === true,
+      nickname,
       invalidReason,
     });
   }
   return rows;
+}
+
+/**
+ * REG-007 item 6: a row whose nickname is a player's nickname or real name, or that of an earlier row, is invalid
+ * (`NICKNAME_TAKEN`). Only earlier rows that would be saved count. A row's own real name never clashes with its
+ * nickname, and a real name is never refused (REG-008 item 10).
+ */
+async function markTakenNicknames(db: Db, tournamentId: string, rows: ParsedImportRow[]): Promise<void> {
+  if (!rows.some((r) => r.nickname !== null)) return;
+  const taken = await takenNameKeys(db, tournamentId);
+  for (const row of rows) {
+    if (row.invalidReason) continue;
+    if (row.nickname !== null && taken.has(nicknameKey(row.nickname))) {
+      row.invalidReason = 'NICKNAME_TAKEN';
+      continue;
+    }
+    taken.add(nicknameKey(row.name));
+    if (row.nickname !== null) taken.add(nicknameKey(row.nickname));
+  }
 }
 
 /**
@@ -730,6 +787,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
 export async function previewBulkImport(db: Db, content: string, options: ImportOptions = {}): Promise<ImportPreviewRow[]> {
   const tid = await scopeTournamentId(db, options.tournamentId);
   const parsed = parseImportContent(content, options);
+  await markTakenNicknames(db, tid, parsed);
   const candidates = parsed.filter((r) => !r.invalidReason);
 
   const matches = new Map<number, { existingId: string | null; earlierRow: number | null }>();
@@ -758,7 +816,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
   }
 
   return parsed.map((r): ImportPreviewRow => {
-    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.clubPlayer };
+    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.clubPlayer, nickname: r.nickname };
     if (r.invalidReason) {
       return { ...base, status: 'invalid', reason: r.invalidReason };
     }
@@ -858,6 +916,9 @@ export async function executeBulkImport(
           isDuplicate: row.status === 'possible_duplicate',
           // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
           clubPlayer: row.clubPlayer,
+          // REG-007 item 6: a nickname hides the real name; without one the real name is shown.
+          showName: row.nickname === null,
+          nickname: row.nickname,
         });
         if (status === 'active') activeCount++;
         if (status === 'waitlist') waitlistedCount++;
@@ -1019,7 +1080,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   }
 
   if (query.q) {
-    conditions.push(searchName(players.name, query.q));
+    conditions.push(searchRealNameOrNickname(players, query.q));
   }
 
   // ADM-019 item 1: the admin-only "Klub" filter on `players.club_player` (ADM-018 item 2).
@@ -1031,7 +1092,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
 
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
   const result = await db.execute(sql`
-    SELECT id, name, age, sex, phone, email, status, source, division_id as "divisionId", 
+    SELECT id, name, show_name as "showName", nickname, age, sex, phone, email, status, source, division_id as "divisionId", 
            division_manual as "divisionManual", phase,
            EXISTS (SELECT 1 FROM ${groupMemberships} gm WHERE gm.player_id = ${players}.id) AS "inGroup",
            personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer",
@@ -1044,6 +1105,10 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   return result.rows.map((row: Record<string, unknown>) => ({
     id: String(row.id),
     name: String(row.name),
+    showName: Boolean(row.showName),
+    nickname: row.nickname === null || row.nickname === undefined ? null : String(row.nickname),
+    // REG-008 item 3: why the nickname does not look like one, or null; computed on read. Withdrawn players do not count.
+    oddNickname: typeof row.nickname === 'string' && row.status !== 'withdrawn' ? oddNicknameReason(row.nickname) : null,
     age: row.age === null || row.age === undefined ? null : Number(row.age),
     sex: row.sex === null || row.sex === undefined ? null : String(row.sex),
     phone: row.phone ? String(row.phone) : null,
@@ -1074,7 +1139,8 @@ export async function findPlayerByPersonalToken(db: Db, token: string, tournamen
   const [row] = await db
     // `clubPlayer` is read for the player's own page only (DSH-006, ADM-019 item 5): it leaves the server as the
     // derived `ineligible` flag, never as the mark itself (PRV-001 item 5).
-    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId, clubPlayer: players.clubPlayer })
+    // `name` is the public name, on the player's own page too (REG-008 item 5).
+    .select({ id: players.id, name: publicNameSql(players), status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId, clubPlayer: players.clubPlayer })
     .from(players)
     .where(tournamentId === undefined ? byToken : and(byToken, eq(players.tournamentId, tournamentId)))
     .limit(1);

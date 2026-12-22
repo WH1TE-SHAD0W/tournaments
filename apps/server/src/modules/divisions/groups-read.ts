@@ -9,6 +9,8 @@ import { players } from '../registration/schema.js';
 export interface AdminGroupMember {
   playerId: string;
   name: string;
+  /** REG-008 item 6: null when none. */
+  nickname: string | null;
   position: number;
   pinned: boolean;
   preAssigned: boolean;
@@ -44,6 +46,7 @@ export async function listDivisionGroupsWithMembers(db: Db, divisionId: string):
       memberPinned: groupMemberships.pinned,
       preAssigned: groupMemberships.preAssigned,
       playerName: players.name,
+      nickname: players.nickname,
       clubPlayer: players.clubPlayer,
     })
     .from(groups)
@@ -63,6 +66,7 @@ export async function listDivisionGroupsWithMembers(db: Db, divisionId: string):
       group.members.push({
         playerId: row.playerId,
         name: row.playerName,
+        nickname: row.nickname,
         position: row.position,
         pinned: row.memberPinned ?? false,
         preAssigned: row.preAssigned ?? false,

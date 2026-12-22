@@ -10,6 +10,7 @@ import { makeLiveClient } from './live-client';
 const mockGet = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ preloadRoute: async () => undefined, navigate: vi.fn() }),
   useBlocker: () => ({ status: 'idle' }),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));

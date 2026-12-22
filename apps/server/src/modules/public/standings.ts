@@ -7,6 +7,7 @@ import { divisionsService } from '../divisions/service.js';
 import { groups } from '../divisions/group-schema.js';
 import { groupMemberships } from '../divisions/group-schema.js';
 import { players } from '../registration/schema.js';
+import { publicNameSql } from '../registration/public-name.js';
 import { matches, games } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
@@ -55,7 +56,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   const groupIds = groupRows.map((g) => g.id);
 
   const memberRows = groupIds.length === 0 ? [] : await db
-    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status, clubPlayer: players.clubPlayer })
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: publicNameSql(players), status: players.status, clubPlayer: players.clubPlayer })
     .from(groupMemberships)
     .innerJoin(players, eq(groupMemberships.playerId, players.id))
     .where(inArray(groupMemberships.groupId, groupIds));
@@ -73,8 +74,8 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       playerAId: matches.playerAId,
       playerBId: matches.playerBId,
       winnerId: matches.winnerId,
-      playerAName: playerA.name,
-      playerBName: playerB.name,
+      playerAName: publicNameSql(playerA),
+      playerBName: publicNameSql(playerB),
       tableLabel: tables.label,
     })
     .from(matches)
