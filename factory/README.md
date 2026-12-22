@@ -36,7 +36,7 @@ generated:
 | `shell` | guard mode: `gh-readonly`, `readonly`, `docs-writer`, `pr-writer`, `pr-review` | `bash-guard.mjs <mode>` hook | shell permission rules | `bash-guard.mjs <mode>` in the agent's hooks file |
 | `edit-guard` | `design` (never write `design/`) or `temp-only` | `design-guard` / `tmp-write-guard` hook | edit permission rules | the same guard in the agent's hooks file |
 | `verify-on-stop` | typecheck and test before finishing | Stop hook | an instruction in the prompt | Stop hook (`decision: continue`) |
-| `model` | `inherit` or `fast` | `inherit` / `sonnet` | the session's model | `inherit` / `flash` |
+| `model` | `inherit`, `fast` or `opus` | `inherit` / `sonnet` / `opus` | the session's model | `inherit` / `flash` / `inherit` |
 
 ## Enforcement per tool
 

@@ -40,7 +40,7 @@ Never re-read `AGENTS.md`. Use `node factory/scripts/gather-ticket.mjs <N>` & li
 
 ## 2. One issue → one branch → one PR → the owner merges
 - Branch `<type>/<N>-<slug>` (`feat|fix|refactor|docs|test|ci|chore`) from `main`; Conventional Commits (`Refs #N`); stage only changed files; PR title `<type>(<scope>): <what>` (`rules|server|web|db|i18n|infra|docs|agents`); PR body: `Problem`, `Approach`, `Tests`, `Risk`, `Exclusions`, `Questions`, `Lessons`, `Closes #<N>` (`Refs #<N>` only on a `docs/<N>-…` branch whose issue stays open). Full `gh`/PR steps: `docs/workflow.md`.
-- **Batching & routing:** Cap parallel PR batches at 4–6 non-overlapping issues (never >1 PR adding deps or editing `app.ts`/`factory.md` in parallel); route mechanical tasks (conflicts, docs, templates, small utilities) to `fast`/`flash` (reserve `inherit` for planning, rules/schema, complex features, reviews).
+- **Batching & routing:** Cap parallel PR batches at 4–6 non-overlapping issues (never >1 PR adding deps or editing `app.ts`/`factory.md` in parallel); route mechanical tasks (conflicts, docs, templates, small utilities) to `fast`/`flash` (reserve `inherit` for planning, rules/schema, complex features; the reviewer runs on Opus).
 
 ## 3. Hard rules
 - **Never merge**, push to `main`, force-push, or rewrite history. One issue = one PR (split if too big).

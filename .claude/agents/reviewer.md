@@ -3,7 +3,7 @@
 name: reviewer
 description: "Read-only security, privacy, architecture and compliance auditor for the tournament app. Use when asked to review a git diff or PR, check PR readiness against a GitHub issue's requirements, audit security/privacy (personal data, public fields, auth, validation), or verify repository guardrails. Never edits."
 tools: Read, Glob, Grep, Bash, WebFetch
-model: inherit
+model: opus
 color: red
 hooks:
   PreToolUse:

@@ -80,7 +80,7 @@ const EDIT = "Write|Edit";
 
 // ---------- Claude Code ----------
 const CLAUDE_TOOLS = { read: ["Read", "Glob", "Grep"], write: ["Write"], edit: ["Edit"], shell: ["Bash"], web: ["WebFetch"], skills: ["Skill"] };
-const CLAUDE_MODEL = { inherit: "inherit", fast: "sonnet" };
+const CLAUDE_MODEL = { inherit: "inherit", fast: "sonnet", opus: "opus" };
 const hookYaml = (matcher, command, timeout) =>
   [
     ...(matcher ? [`    - matcher: ${q(matcher)}`, "      hooks:"] : ["    - hooks:"]),
@@ -280,7 +280,7 @@ put(
 // The hooks run the same guard scripts, which answer in Antigravity's JSON when the input has its
 // shape. Only tool names Antigravity documents are used: an unknown name can hang a subagent.
 const AG_TOOLS = { read: ["read_file"], write: ["write_file"], edit: ["edit_file"], shell: ["run_command"], web: ["search_web"], skills: [] };
-const AG_MODEL = { inherit: "inherit", fast: "flash" };
+const AG_MODEL = { inherit: "inherit", fast: "flash", opus: "inherit" };
 const AG_SHELL = "run_command";
 const AG_EDIT = "write_file|edit_file";
 const agCmd = (name, arg = "") => `node factory/guards/${name}.mjs${arg ? " " + arg : ""}`;

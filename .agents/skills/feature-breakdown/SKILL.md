@@ -15,6 +15,11 @@ Follow it step by step. The owner sets the defaults and vetoes by exception (AGE
 - **A feature is an epic. A task is an issue.** A feature is a screen, a module and a fully working
   data flow. Foundation work that belongs to no module (scaffold, CI, Compose, auth plumbing) goes in
   a foundation epic, and factory work in a factory epic.
+- **Size a task big, up to the cap.** Each issue waits for CI before the next one in its sequence
+  can start, so bundle tightly coupled work into one issue: the schema, server and UI of one small
+  feature, or several polish fixes on one screen. Never split one privacy or security change so
+  that `main` has a gap between the PRs. Cap each PR at about 25 files or 600 changed lines,
+  excluding generated and vendored files; split work that would exceed it. One issue = one PR.
 - **Every issue belongs to an epic.** If no epic fits, make a new one.
 - **Breaking down an original ticket makes a new epic.** The original is closed as superseded
   (reason "not planned"), with a comment that maps it to the new epic and its tasks.
@@ -51,8 +56,8 @@ Follow it step by step. The owner sets the defaults and vetoes by exception (AGE
    - every unsettled item as an **Open:** line.
 
    The owner merges it, or tells you to.
-4. **Draft the task list** from the merged spec, and show it to the owner before filing. The usual
-   shape of a module:
+4. **Draft the task list** from the merged spec, and show it to the owner before filing. These are
+   the layers of a module; bundle coupled ones into one task, within the size cap (*Conventions*):
    - pure functions in `packages/rules` with their worked-example tests (ADR 0005)
    - schema and migration (ADR 0010; every unsettled schema choice is asked)
    - one service task per behaviour group, with its audit entries
