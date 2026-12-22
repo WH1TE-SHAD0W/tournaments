@@ -19,6 +19,13 @@
   "nameRequiredBadge": "POVINNÉ",
   "namePlaceholder": "napr. Jakub Kováč",
   "nameHint": "Meno a priezvisko",
+  "showNameLabel": "Zobraziť moje meno verejne",
+  "nickname": {
+    "label": "Prezývka",
+    "requiredBadge": "POVINNÉ",
+    "placeholder": "napr. Kubo",
+    "hint": "2 až 30 znakov. Na webe a na TV sa zobrazí namiesto mena."
+  },
   "ageLabel": "Vek",
   "ageRequiredBadge": "POVINNÉ",
   "agePlaceholder": "18",
@@ -37,6 +44,8 @@
   "optionalBadge": "NEPOVINNÉ",
   "dataUseTitle": "Ako použijeme tvoje údaje",
   "purposeName": "Meno a priezvisko: zobrazí sa na webe a na TV, aby hráči vedeli, kto hrá.",
+  "purposeNameHidden": "Meno a priezvisko: na webe ani na TV sa nezobrazí. Potrebujeme ho na organizáciu turnaja, výsledky na stiahnutie a diplomy. Vidí ho administrátor, rozhodcovia a obsluha bufetu.",
+  "purposeNickname": "Prezývka: zobrazí sa na webe a na TV namiesto mena a ostane v histórii turnajov, kým o jej vymazanie nepožiadaš.",
   "purposeAge": "Vek: zaradí ťa do kategórie turnaja. Vek sa verejne nikde nezobrazuje.",
   "purposeSex": "Pohlavie: zaradí ťa do kategórie turnaja. Vidí ho iba administrátor.",
   "purposePhone": "Telefón: len na kontakt s tebou v súvislosti s turnajom. Vidí ho iba administrátor.",
@@ -52,6 +61,9 @@
   "emailHint": "Nepovinné, vidí ho iba administrátor",
   "errors": {
     "nameRequired": "Zadajte meno a priezvisko (1 až 80 znakov).",
+    "nicknameLength": "Zadajte prezývku (2 až 30 znakov).",
+    "nicknameNotAllowed": "Táto prezývka nie je povolená. Zvoľte inú.",
+    "nicknameTaken": "Táto prezývka sa už používa. Zvoľte inú.",
     "ageRequired": "Zadajte vek od 4 do 100 rokov.",
     "sexRequired": "Vyberte možnosť.",
     "parentConsentRequired": "Pre hráčov do 16 rokov je potrebný súhlas zákonného zástupcu.",
