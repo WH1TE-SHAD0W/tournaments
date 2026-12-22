@@ -45,13 +45,13 @@ test('DSH-011 AC2: four numbered walkthroughs in order: organiser (10 steps), pl
   await expect(steps('rozhodca').nth(5)).toContainText('kontumácia');
   // The two PINs are shared one after the other; the player shows the QR code before playing.
   await expect(steps('organizator').nth(5)).toContainText('Dajte rozhodcom spoločný PIN.');
-  await expect(steps('organizator').nth(6)).toContainText('Dajte bufetárom PIN bufetu.');
+  await expect(steps('organizator').nth(6)).toContainText('Dajte obsluhe bufetu PIN bufetu.');
   await expect(steps('hrac').nth(4)).toContainText('Pri bufete ukážte QR kód');
   await expect(steps('hrac').nth(5)).toContainText('Hrajte');
   for (const [i, text] of ['PIN bufetu', 'v hlavičke ťuknite na Bufet', 'napíšte svoje meno', 'Naskenujte QR kód', 'potvrďte, že dostal jedlo', 'zrušte posledné potvrdenie', 'odhláste sa'].entries()) {
     await expect(steps('bufet').nth(i)).toContainText(text);
   }
-  await expect(page.locator('#bufet')).toContainText('Prihlásenie do bufetu odhlási rozhodcu');
+  await expect(page.locator('#bufet')).toContainText('Prihlásenie do bufetu odhlási rozhodcu, preto rozhodca na tom istom telefóne najprv dokončí alebo odovzdá zápas a odhlási sa.');
   await expect(steps('rozhodca').first().locator('span').first()).toHaveText('1');
 });
 

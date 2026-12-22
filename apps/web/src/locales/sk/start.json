@@ -91,7 +91,7 @@
   "guide": {
     "eyebrow": "NÁVOD",
     "title": "Ako sa používa Choppa",
-    "lead": "Krok za krokom pre organizátora, hráča, rozhodcu aj bufetára: od prípravy turnaja po finále.",
+    "lead": "Krok za krokom pre organizátora, hráča, rozhodcu aj obsluhu bufetu: od prípravy turnaja po finále.",
     "back": "Späť na úvod",
     "jump": "Prejsť na návod",
     "organiser": {
@@ -103,7 +103,7 @@
         "4": "Skontrolujte spoločný zoznam hráčov, prijmite navrhnuté rozdelenie do kategórií a vyriešte duplicity.",
         "5": "Spustite každú kategóriu (vytvoria sa skupiny), upravte skupiny (zamiešanie, pripnutie, výmena hráčov) a potom začnite zápasy v skupinách.",
         "6": "Dajte rozhodcom spoločný PIN.",
-        "7": "Dajte bufetárom PIN bufetu.",
+        "7": "Dajte obsluhe bufetu PIN bufetu.",
         "8": "Počas dňa riaďte turnaj z tabule stolov: rady zápasov, vyvolávanie hráčov, presuny, riešenie nahlásených problémov a opravy skóre.",
         "9": "Keď sa skupiny dohrajú, potvrďte postupujúcich a odohrajte pavúk až po finále a zápas o 3. miesto.",
         "10": "Exportujte výsledky, vytlačte diplomy pre prvých troch a na požiadanie vymažte údaje hráča."
@@ -137,9 +137,9 @@
       "title": "Bufet",
       "steps": {
         "1": "Vypýtajte si od organizátora PIN bufetu.",
-        "2": "Otvorte turnaj a v hlavičke ťuknite na Bufet; na telefóne je v ponuke Menu.",
+        "2": "Otvorte turnaj a v hlavičke ťuknite na Bufet; na telefóne je v ponuke Menu (tri čiarky).",
         "3": "Zadajte PIN bufetu a napíšte svoje meno.",
-        "4": "Naskenujte QR kód na stránke hráča alebo hráča nájdite v zozname.",
+        "4": "Naskenujte QR kód na osobnej stránke hráča alebo hráča nájdite v zozname.",
         "5": "V okne hráča potvrďte, že dostal jedlo.",
         "6": "Ak ste sa pomýlili, zrušte posledné potvrdenie; aplikácia sa ešte raz spýta, či ho naozaj chcete zrušiť.",
         "7": "Keď vám skončí služba, odhláste sa."
