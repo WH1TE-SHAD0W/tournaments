@@ -13,6 +13,8 @@
 # - Asks first which stack the file is for and writes it as STACK=...; deploy.sh refuses
 #   a file made for the other stack.
 # - IMAGE_TAG is not stored: compose/deploy.sh sets it on every deploy.
+# - Optional: R2 uploads (diploma templates, sponsor logos), Gemini, and backups (PLT-007). Given backups,
+#   it also writes backup_rclone.conf next to the file (mode 600), which compose/backup.sh reads.
 #
 # Settings that Compose does not pass to the app yet (ADMIN_*, until #697) are still
 # written, so the file is complete when they are.
@@ -38,6 +40,12 @@ TARGET="$TARGET_DIR/$(basename -- "$TARGET")"
 
 if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
   die "$TARGET already exists. Nothing was changed. Move it away yourself if you really want a new one. Note: a new file does not work with an existing database, because the database password is fixed when the data is first created."
+fi
+
+# The backup bucket's token goes in its own file next to the .env (PLT-007, compose/backup.sh).
+RCLONE_FILE="$TARGET_DIR/backup_rclone.conf"
+if [ -e "$RCLONE_FILE" ] || [ -L "$RCLONE_FILE" ]; then
+  die "$RCLONE_FILE already exists. Nothing was changed. Move it away yourself if you really want a new one."
 fi
 
 if command -v git >/dev/null 2>&1 && git -C "$TARGET_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -126,6 +134,54 @@ is_email() {
   warn 'This is not an email address (for example name@example.test).'
   return 1
 }
+is_https_url() {
+  case $1 in
+    https://*' '* | https://*/*) warn 'Write only https://<host>, with no / and no spaces.'; return 1 ;;
+    https://?*) return 0 ;;
+  esac
+  warn 'The address must start with https://'
+  return 1
+}
+is_bucket() {
+  case $1 in
+    *[!a-z0-9-]* | -* | *-) warn 'A bucket name has only lower-case letters, digits and dashes, not at the start or end.'; return 1 ;;
+  esac
+  [ "${#1}" -ge 3 ] && [ "${#1}" -le 63 ] && return 0
+  warn 'A bucket name has 3 to 63 characters.'
+  return 1
+}
+is_age() {
+  case $1 in
+    *[!a-z0-9]*) warn 'An age public key has only lower-case letters and digits.'; return 1 ;;
+    age1?*) return 0 ;;
+  esac
+  warn 'An age public key starts with age1. Give the public key only, never the private one.'
+  return 1
+}
+is_hex32() {
+  case $1 in
+    *[!0-9a-f]*) warn 'Use 32 lower-case hex characters (0-9, a-f).'; return 1 ;;
+  esac
+  [ "${#1}" -eq 32 ] && return 0
+  warn 'An R2 account ID has exactly 32 lower-case hex characters.'
+  return 1
+}
+is_r2_jurisdiction() {
+  case $1 in
+    eu) return 0 ;;
+  esac
+  warn 'Type exactly eu, or press Enter for the default endpoint.'
+  return 1
+}
+# The server refuses any other model name at start (gemini-analyzer.ts): ^[a-z0-9][a-z0-9.-]{0,63}$.
+is_gemini_model() {
+  case $1 in
+    *[!a-z0-9.-]* | [.-]*) warn 'A model name has only lower-case letters, digits, dots and dashes, like gemini-3.5-flash.'; return 1 ;;
+  esac
+  [ "${#1}" -le 64 ] && return 0
+  warn 'A model name has at most 64 characters.'
+  return 1
+}
 any() { return 0; }
 
 # ask NAME PROMPT SECRET REQUIRED CHECK [DEFAULT]: sets the variable named NAME.
@@ -203,6 +259,8 @@ ask SMTP_HOST 'SMTP host for admin emails:' 0 0 any
 SMTP_PORT=''
 # Registration attempts per address per 10 minutes; empty means the default (600). Not asked.
 REGISTRATION_RATE_LIMIT=''
+# Organiser sign-ups per address per hour (PLT-004 item 4); empty means the default (10). Not asked.
+SIGNUP_RATE_LIMIT=''
 SMTP_USER=''
 SMTP_PASS=''
 SMTP_FROM=''
@@ -218,6 +276,38 @@ ask ADMIN_1_NAME 'Admin 1 name:' 0 0 any 'Admin One'
 ask ADMIN_2_EMAIL 'Admin 2 email:' 0 1 is_email
 ask_password ADMIN_2_PASSWORD 'Admin 2 password'
 ask ADMIN_2_NAME 'Admin 2 name:' 0 0 any 'Admin Two'
+# R2 (ADM-015, ADM-017, SPN-003): diploma templates and sponsor logos. All four or none: a partial set stops the app.
+ask R2_ACCOUNT_ID 'Cloudflare R2 account ID for uploads: diploma templates and sponsor logos (32 hex chars):' 0 0 is_hex32
+R2_ACCESS_KEY_ID=''
+R2_SECRET_ACCESS_KEY=''
+R2_BUCKET=''
+R2_JURISDICTION=''
+if [ -n "$R2_ACCOUNT_ID" ]; then
+  ask R2_ACCESS_KEY_ID 'R2 uploads access key ID:' 1 1 any
+  ask R2_SECRET_ACCESS_KEY 'R2 uploads secret access key:' 1 1 any
+  ask R2_BUCKET 'R2 uploads bucket name:' 0 1 is_bucket
+  ask R2_JURISDICTION 'R2 uploads jurisdiction (eu, or Enter for default):' 0 0 is_r2_jurisdiction
+fi
+ask GEMINI_API_KEY 'Gemini API key for diploma template analysis:' 1 0 any
+GEMINI_MODEL=''
+if [ -n "$GEMINI_API_KEY" ]; then
+  ask GEMINI_MODEL 'Gemini model (Enter for gemini-3.5-flash):' 0 0 is_gemini_model
+fi
+# Backups (PLT-007, compose/backup.sh): optional on a single VM; without them the dumps stay on the VM only.
+ask BACKUP_ENDPOINT 'Backup bucket endpoint, https://<account>.eu.r2.cloudflarestorage.com:' 0 0 is_https_url
+BACKUP_BUCKET_NAME=''
+BACKUP_KEY_ID=''
+BACKUP_KEY_SECRET=''
+BACKUP_AGE_RECIPIENT=''
+BACKUP_BUCKET=''
+if [ -n "$BACKUP_ENDPOINT" ]; then
+  ask BACKUP_BUCKET_NAME 'Backup bucket name (private, EU, not the uploads bucket):' 0 1 is_bucket
+  ask BACKUP_KEY_ID 'Backup token key id (Object Read & Write, scoped to that one bucket):' 1 1 any
+  ask BACKUP_KEY_SECRET 'Backup token secret:' 1 1 any
+  ask BACKUP_AGE_RECIPIENT 'age public key the backups are encrypted to (age1...):' 0 1 is_age
+  # <rclone remote>:<bucket>; the remote is in backup_rclone.conf next to the .env.
+  BACKUP_BUCKET="r2:$BACKUP_BUCKET_NAME"
+fi
 
 # ---------------------------------------------------------------- secrets
 
@@ -258,6 +348,7 @@ CONTENT=$(
   line TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
   line SENTRY_DSN "$SENTRY_DSN"
   line REGISTRATION_RATE_LIMIT "$REGISTRATION_RATE_LIMIT"
+  line SIGNUP_RATE_LIMIT "$SIGNUP_RATE_LIMIT"
   line SMTP_HOST "$SMTP_HOST"
   line SMTP_PORT "$SMTP_PORT"
   line SMTP_USER "$SMTP_USER"
@@ -269,6 +360,28 @@ CONTENT=$(
   line ADMIN_2_EMAIL "$ADMIN_2_EMAIL"
   line ADMIN_2_PASSWORD "$ADMIN_2_PASSWORD"
   line ADMIN_2_NAME "$ADMIN_2_NAME"
+  line R2_ACCOUNT_ID "$R2_ACCOUNT_ID"
+  line R2_ACCESS_KEY_ID "$R2_ACCESS_KEY_ID"
+  line R2_SECRET_ACCESS_KEY "$R2_SECRET_ACCESS_KEY"
+  line R2_BUCKET "$R2_BUCKET"
+  line R2_JURISDICTION "$R2_JURISDICTION"
+  line GEMINI_API_KEY "$GEMINI_API_KEY"
+  line GEMINI_MODEL "$GEMINI_MODEL"
+  line BACKUP_AGE_RECIPIENT "$BACKUP_AGE_RECIPIENT"
+  line BACKUP_BUCKET "$BACKUP_BUCKET"
+)
+
+# rclone's config for the backup bucket: only the remote `r2`, with the token scoped to the one bucket.
+RCLONE_CONTENT=$(
+  printf '# Created by compose/init-env.sh: the backup bucket token. Keep it with the .env, mode 600.\n'
+  printf '[r2]\n'
+  printf 'type = s3\n'
+  printf 'provider = Cloudflare\n'
+  printf 'access_key_id = %s\n' "$BACKUP_KEY_ID"
+  printf 'secret_access_key = %s\n' "$BACKUP_KEY_SECRET"
+  printf 'endpoint = %s\n' "$BACKUP_ENDPOINT"
+  printf 'acl = private\n'
+  printf 'no_check_bucket = true\n'
 )
 
 umask 077
@@ -278,10 +391,24 @@ if ! (set -C && : >"$TARGET") 2>/dev/null; then
 fi
 chmod 600 "$TARGET"
 printf '%s\n' "$CONTENT" >"$TARGET"
-
-printf '\nWritten: %s (mode 600), for the %s stack\n' "$TARGET" "$STACK" >&2
+if [ -n "$BACKUP_ENDPOINT" ]; then
+  if ! (set -C && : >"$RCLONE_FILE") 2>/dev/null; then
+    die "$RCLONE_FILE appeared while the questions were answered. The .env was written; backup_rclone.conf was not."
+  fi
+  chmod 600 "$RCLONE_FILE"
+  printf '%s\n' "$RCLONE_CONTENT" >"$RCLONE_FILE"
+  printf '\nWritten: %s and %s (mode 600), for the %s stack\n' "$TARGET" "$RCLONE_FILE" "$STACK" >&2
+else
+  printf '\nWritten: %s (mode 600), for the %s stack\n' "$TARGET" "$STACK" >&2
+fi
 printf 'Generated: POSTGRES_PASSWORD, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET, PIN_ENCRYPTION_KEY (values are not shown).\n' >&2
-printf 'Keep a copy of this file in a password manager. Nothing else holds the secrets.\n' >&2
+printf 'Keep a copy of the written files in a password manager. Nothing else holds the secrets.\n' >&2
+if [ -z "$R2_ACCOUNT_ID" ]; then
+  printf 'Note: no R2 bucket. Diploma template and sponsor logo uploads are off.\n' >&2
+fi
+if [ -z "$BACKUP_ENDPOINT" ]; then
+  printf 'Note: no backup bucket. Backups stay on this VM only.\n' >&2
+fi
 if [ -z "$TURNSTILE_SECRET_KEY" ] || [ -z "$TURNSTILE_SITE_KEY" ]; then
   printf 'Warning: Turnstile is not complete. Without both keys every registration is refused.\n' >&2
 fi

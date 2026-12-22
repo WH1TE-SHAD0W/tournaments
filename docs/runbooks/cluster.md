@@ -580,9 +580,10 @@ section 9. It is the one-VM stack staging also runs: [server-setup.md](server-se
 - **The tunnel.** It can reuse the production tunnel and its token. Its public hostname must then point at
   `http://app:3000`, the single-node service, instead of `http://localhost:3000`. Never run both stacks' tunnels at
   once: stop the cluster's `cloudflared` and watchdogs first (5.5 on each node that still runs).
-- **Backups.** `init-env.sh` does not ask for them: add `BACKUP_AGE_RECIPIENT` and `BACKUP_BUCKET` (the same values as
-  in `prod.env`) to the `.env` in an editor, copy `backup_rclone.conf` next to it (mode 600, the deploy user's), install
-  `age` and `rclone`, and turn on the 5-minute cron line
+- **Backups.** `init-env.sh` asks for them (#1466): give the same bucket, token and age key as for `prod.env`; it writes
+  `BACKUP_AGE_RECIPIENT` and `BACKUP_BUCKET` to the `.env` and the token to `backup_rclone.conf` next to it (mode 600).
+  An older `.env`: add the two lines in an editor and copy `backup_rclone.conf` next to it (mode 600, the deploy
+  user's). Then install `age` and `rclone`, and turn on the 5-minute cron line
   ([backup-and-monitoring.md](backup-and-monitoring.md#3-turn-the-5-minute-dumps-on)).
 - **Restore.** Name the dump `production-<stamp>.dump`, mode 600, put it in `/srv/tournaments/backups/periodic/`,
   and run `compose/restore.sh production <file>`

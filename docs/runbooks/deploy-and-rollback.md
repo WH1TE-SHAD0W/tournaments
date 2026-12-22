@@ -186,7 +186,7 @@ dc ps -a
 ### 2.4 The two admin accounts (#251, ADM-001 item 3)
 
 The six `.env` lines are `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME` and the same with `ADMIN_2_`.
-`init-env.sh` asks for them (`compose/init-env.sh:215-220`). Each pair is optional.
+`init-env.sh` asks for them (`compose/init-env.sh:273-278`). Each pair is optional.
 
 **They are created by the app, not by `deploy.sh`,** at each start (`apps/server/src/index.ts:31`). Check:
 
