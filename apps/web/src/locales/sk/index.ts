@@ -15,6 +15,7 @@ import players from './players.json' assert { type: 'json' };
 import playoffs from './playoffs.json' assert { type: 'json' };
 import referee from './referee.json' assert { type: 'json' };
 import registration from './registration.json' assert { type: 'json' };
+import sponsors from './sponsors.json' assert { type: 'json' };
 import start from './start.json' assert { type: 'json' };
 import tournaments from './tournaments.json' assert { type: 'json' };
 import tv from './tv.json' assert { type: 'json' };
@@ -39,6 +40,7 @@ export const skResources = {
   playoffs,
   dashboard,
   tv,
+  sponsors,
   start,
   tournaments,
   'exports-screen': exportsScreen,

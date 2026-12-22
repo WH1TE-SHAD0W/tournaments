@@ -1,0 +1,39 @@
+/* The setup screen's sponsors panel (SPN-006), composed from the setup screen's panel, field, list-row and button classes
+   (setup.css, players.css). Here are only the logo plate, the row's text, and the parts those files scope elsewhere. */
+.admin-setup .admin-sponsors { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.admin-setup .admin-sponsors > .admin-field-hint { margin: 0; }
+.admin-setup .admin-sponsors > .admin-secondary-button { align-self: flex-start; }
+.admin-setup .admin-sponsor-group { min-width: 0; }
+.admin-setup .admin-sponsor-group h3 { margin: 6px 0 0; color: var(--foreground); font: 700 14px 'Geist', sans-serif; }
+.admin-setup .admin-sponsor-group .admin-division-format-list { margin-top: 8px; }
+.admin-setup .admin-sponsor-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.admin-setup .admin-sponsor-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.admin-setup .admin-sponsor-text strong { color: var(--foreground); font: 700 16px 'Geist', sans-serif; }
+.admin-setup .admin-sponsor-text span { color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
+/* The panel's own gap is enough above a result (panel-notice.css adds a margin). */
+.admin-setup .admin-panel.admin-sponsors > .setup-panel-status:not(:empty),
+.admin-setup .admin-panel.admin-sponsors > .admin-notice-error { margin-top: 0; }
+/* A name may be 80 characters without a space. */
+.admin-setup .admin-sponsors .admin-notice,
+.admin-setup .admin-sponsors .admin-dialog-text { overflow-wrap: anywhere; }
+/* White in both themes: most logos are drawn for white paper. */
+.admin-setup .admin-sponsor-logo { flex: none; width: 72px; height: 48px; object-fit: contain; border: 1px solid var(--border); border-radius: 4px; padding: 4px; background: #fff; }
+.admin-setup .admin-sponsor-logo-none { display: grid; place-items: center; color: var(--muted-foreground); background: var(--background); }
+.admin-setup .admin-sponsor-logo-none svg { width: 18px; height: 18px; }
+.admin-setup .admin-sponsors .admin-field label { color: inherit; }
+.admin-setup .admin-sponsors .admin-secondary-button[aria-disabled='true'],
+.admin-setup .admin-sponsors .admin-sponsor-file .admin-secondary-button[data-off] { cursor: not-allowed; opacity: .5; }
+.admin-setup .admin-sponsors .admin-danger-button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--danger); border-radius: 4px;
+  padding: 0 14px; color: var(--danger); background: var(--background); font-size: 14px; font-weight: 700; white-space: nowrap;
+}
+.admin-setup .admin-sponsors .admin-danger-button:hover:not(:disabled) { background: color-mix(in srgb, var(--danger), transparent 90%); }
+.admin-setup .admin-sponsors .admin-danger-button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-setup .admin-sponsors .admin-danger-button svg { width: 14px; height: 14px; }
+/* The file picker: the label is the button, the input inside it is there for the keyboard and screen readers. */
+.admin-setup .admin-sponsor-file { display: inline-flex; }
+.admin-setup .admin-sponsor-file .admin-secondary-button { position: relative; cursor: pointer; }
+.admin-setup .admin-sponsor-file .admin-secondary-button:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-setup .admin-sponsor-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* The buttons are inside the row, whose rule aligns a lone button (setup.css); in the tools row they stand in line. */
+.admin-setup .admin-sponsors .admin-pin-tools .admin-secondary-button { align-self: center; }

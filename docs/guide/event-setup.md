@@ -28,14 +28,16 @@ Do these in order the day before the event or earlier. Each step links the page 
    start: a match keeps the format it was created with.
 7. **Divisions.** The five default divisions exist from the start; check their age ranges and sex rules on
    **Kategórie** ([divisions-and-groups.md](divisions-and-groups.md)).
-8. **Open registration** in **Registrácia hráčov** and print the QR code ([registration.md](registration.md)).
-9. **Start the tournament** with **Spustiť turnaj** when play begins. The dialog warns about anything missing (fewer
+8. **Sponsors** (optional). In **Sponzori**, add the sponsors with their category and logo
+   ([admin-sponsors.md](admin-sponsors.md)).
+9. **Open registration** in **Registrácia hráčov** and print the QR code ([registration.md](registration.md)).
+10. **Start the tournament** with **Spustiť turnaj** when play begins. The dialog warns about anything missing (fewer
    than 2 tables, no PIN, no division started) but lets you go on ([admin-lifecycle.md](admin-lifecycle.md)).
 
 ## What the screen shows
 From top to bottom: the tournament's status (**Koncept**, **Prebieha** or **Ukončený**) with the start or
 complete button, the details form, the tables panel, the referee PIN, the tournament's match format, the
-registration window, the registration settings, the points and tiebreak order, and each division's own match format.
+registration window, the registration settings, the points and tiebreak order, each division's own match format, and the sponsors.
 
 ## When something goes wrong
 - **Údaje medzitým zmenil iný správca.** The other admin saved first. Your typed values stay: check them and save

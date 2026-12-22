@@ -182,10 +182,11 @@ full acceptance criteria.
 #### Sponsors ([`docs/specs/sponsors.md`](docs/specs/sponsors.md))
 - **Implemented:**
   - `SPN-001`: The `sponsors` table and the `sponsor_category` enum (migration 0029, `apps/server/src/modules/sponsors/schema.ts`).
-  - `SPN-002`: The tournament's organiser or a platform admin lists, adds, edits, reorders and deletes its sponsors (at most 24) through `/api/admin/t/<id>/sponsors`; each change is audited without its texts or link (#1389). The console panel comes with #1392; no public page shows sponsors yet (#1393 to #1395).
+  - `SPN-002`: The tournament's organiser or a platform admin lists, adds, edits, reorders and deletes its sponsors (at most 24) through `/api/admin/t/<id>/sponsors`; each change is audited without its texts or link (#1389). No public page shows sponsors yet (#1393 to #1395).
   - `SPN-003`: One logo per sponsor (PNG, JPEG or WebP up to 2 MB, never SVG), written again without metadata at up to 1000 × 1000 pixels and kept in the private file store under `tournaments/<id>/sponsors/`; it goes with the logo's replacement, the sponsor or the tournament (`apps/server/src/modules/sponsors/logo-file.ts`, #1389).
   - `SPN-004`: `GET /api/public/t/<id>/sponsors` lists the tournament's sponsors without a login, public fields only, by category and then in the organiser's order; it may be cached for a minute (#1390).
   - `SPN-005`: `GET /api/public/t/<id>/sponsors/<sponsorId>/logo` serves the logo through our server, never from the bucket's address; the listed address changes with the image and is cached for a year, and each server keeps the logos it has read in at most 32 MB of memory (`public-routes.ts` and `logo-cache.ts` in `apps/server/src/modules/sponsors/`, #1390).
+  - `SPN-006`: The panel **Sponzori** on the setup screen lists the sponsors by category with their logos, adds, edits, moves (**Vyššie**, **Nižšie**) and deletes them, and uploads, replaces and removes a logo (`apps/web/src/features/sponsors/SponsorsPanel.tsx`, #1392; guide: [`admin-sponsors.md`](docs/guide/admin-sponsors.md)).
 - **Partially delivered (remaining items await their issues):**
   - `SPN-009` items 1 to 3: The personal-link answer (`GET /api/player?token=`) carries the time of the player's latest serving, or null, for the token's holder only (#1391). Asking more often while the QR card is in view (item 4) comes with the thank-you (#1395).
 

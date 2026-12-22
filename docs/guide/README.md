@@ -10,7 +10,7 @@ when something goes wrong, and what is not built yet (with its issue). It links 
 
 | Module | Page | Detailed pages |
 |---|---|---|
-| Setting up the event (ADM-002, ADM-004, TAB-001, DIV-010) | [event-setup.md](event-setup.md) | [admin-tournament.md](admin-tournament.md), [admin-tables.md](admin-tables.md), [admin-match-formats.md](admin-match-formats.md), [admin-lifecycle.md](admin-lifecycle.md) |
+| Setting up the event (ADM-002, ADM-004, TAB-001, DIV-010, SPN-006) | [event-setup.md](event-setup.md) | [admin-tournament.md](admin-tournament.md), [admin-tables.md](admin-tables.md), [admin-match-formats.md](admin-match-formats.md), [admin-sponsors.md](admin-sponsors.md), [admin-lifecycle.md](admin-lifecycle.md) |
 | Registration (REG) | [registration.md](registration.md) | [admin-registration.md](admin-registration.md), [player-registration.md](player-registration.md), [admin-players.md](admin-players.md), [admin-import.md](admin-import.md), [admin-review-waiting.md](admin-review-waiting.md), [admin-duplicates.md](admin-duplicates.md), [admin-withdraw-player.md](admin-withdraw-player.md) |
 | Divisions and groups (DIV) | [divisions-and-groups.md](divisions-and-groups.md) | [admin-divisions.md](admin-divisions.md), [admin-division-stages.md](admin-division-stages.md), [admin-groups.md](admin-groups.md) |
 | Tables and the control room (TAB) | [tables-and-control-room.md](tables-and-control-room.md) | [admin-control-room.md](admin-control-room.md), [admin-tables.md](admin-tables.md) |
@@ -44,6 +44,7 @@ Pages:
 - `buffet.md`: the buffet page: signing in with the buffet PIN and your name, the player table and search, scanning a player's QR code, confirming each serving of a player's food and undoing the latest (BUF-002, BUF-004 to BUF-006, BUF-009).
 - `admin-tournament.md`: the setup screen: the tournament's name, venue and date (ADM-002 AC1), the referee PIN (ADM-004) and the buffet PIN (BUF-001).
 - `admin-tables.md`: the tables panel on the setup screen: numbered buttons to add and remove tables, the 2 to 10 limit, why a button is off (TAB-001 item 1).
+- `admin-sponsors.md`: the sponsors panel on the setup screen: adding, editing, ordering and deleting sponsors, and their logos (SPN-006).
 - `admin-registration.md`: the registration window on the setup screen: open and close, the QR code and address, print, projected view (REG-001 item 1).
 - `admin-lifecycle.md`: starting and completing the tournament on the setup screen, with the confirmation and the warnings (ADM-002 item 2).
 - `admin-match-formats.md`: the sets of a match, per stage and per playoff row counted from the final, and per division (DIV-010).
