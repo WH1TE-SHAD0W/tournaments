@@ -1,9 +1,9 @@
 import './sponsors-card.css';
-import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTournamentId } from '@/lib/tournament-path';
 import { usePublicSponsors, type PublicSponsor } from './public-sponsors';
+import { SponsorCategoryName, SponsorMark } from './SponsorParts';
 import { groupByCategory } from './sponsors-model';
 
 /**
@@ -20,7 +20,7 @@ export function SponsorsCard() {
       <h2 id="sponsors-card-title">{t('card.title')}</h2>
       {groupByCategory(data).map(({ category, sponsors }) => (
         <div className="sponsors-card-group" key={category}>
-          <h3 id={`sponsors-card-${category}`}>{sponsors.length > 1 ? t(`categoryPlural.${category}`) : t(`category.${category}`)}</h3>
+          <h3 id={`sponsors-card-${category}`}><SponsorCategoryName category={category} count={sponsors.length} /></h3>
           <ul aria-labelledby={`sponsors-card-${category}`}>
             {sponsors.map((sponsor) => (
               <li key={sponsor.id}>
@@ -54,11 +54,4 @@ function SponsorTile({ sponsor }: { sponsor: PublicSponsor }) {
       <ExternalLink aria-hidden="true" />
     </a>
   );
-}
-
-/** The logo beside the name, so it needs no text of its own; one that does not load leaves the name (item 5). */
-function SponsorMark({ address }: { address: string | null }) {
-  const [broken, setBroken] = useState<string | null>(null);
-  if (address === null || broken === address) return null;
-  return <img src={address} alt="" loading="lazy" onError={() => setBroken(address)} />;
 }

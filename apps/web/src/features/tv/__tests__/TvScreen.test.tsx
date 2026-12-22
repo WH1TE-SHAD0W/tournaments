@@ -12,6 +12,7 @@ const tablesGet = vi.fn();
 const standingsGet = vi.fn();
 const tournamentGet = vi.fn();
 const bracketGet = vi.fn();
+const sponsorsGet = vi.fn();
 
 /** No router here: the exit link is drawn as a plain anchor; its navigation is checked in TvExit.test.tsx (#1000). */
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -29,6 +30,7 @@ vi.mock('@/lib/api', () => ({
         standings: { $get: (...args: unknown[]) => standingsGet(...args) },
         tournament: { $get: (...args: unknown[]) => tournamentGet(...args) },
         bracket: { $get: (...args: unknown[]) => bracketGet(...args) },
+        t: { ':tournamentId': { sponsors: { $get: (...args: unknown[]) => sponsorsGet(...args) } } },
       },
     },
   },
@@ -150,6 +152,7 @@ function brackets(divisions: Array<'zeny' | 'muzi' | 'groups'> = ['zeny']) {
 
 beforeEach(() => {
   bracketGet.mockReset().mockResolvedValue(okJson({ divisions: [] }));
+  sponsorsGet.mockReset().mockResolvedValue(okJson({ sponsors: [] }));
   tablesGet.mockReset().mockResolvedValue(tables());
   standingsGet.mockReset().mockResolvedValue(standings());
   tournamentGet.mockReset().mockResolvedValue(
@@ -683,5 +686,77 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     await screen.findByText('BEZ SPOJENIA');
     expect(container.textContent).toContain('Mária Kováčová');
     expect(container.textContent ?? '').not.toMatch(/\bF\b|\b15\b|2011|pohlavie|vek\b/i);
+  });
+});
+
+describe('SPN-008: the sponsors page ends each round', () => {
+  // Synthetic sponsors, in the shape of GET /api/public/t/<id>/sponsors (SPN-004).
+  const sponsor = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+    id, name, category: 'other', publicText: null, websiteUrl: null, logoUrl: null, cateringItem: null, thankYouText: null, ...over,
+  });
+
+  async function openWith(sponsors: unknown[]) {
+    sponsorsGet.mockResolvedValue(okJson({ sponsors }));
+    window.history.replaceState(null, '', '/t/t1/tv');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    const view = renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(sponsorsGet).toHaveBeenCalled());
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    const tick = async (ms: number, timers = TV_TICK_MS) => {
+      clock += ms;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(timers);
+      });
+    };
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+    return { ...view, tick, title };
+  }
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('SPN-008 AC1, AC2, AC4: after the standings, "Partneri turnaja" for 20 s: by category, with logo and text, no links; then the tables', async () => {
+    const { tick, title, container } = await openWith([
+      sponsor('m', 'Kováčska dielňa', { category: 'main', logoUrl: '/api/public/t/t1/sponsors/m/logo?v=abc', publicText: 'Kujeme od roku 1990', websiteUrl: 'https://kovacska-dielna.example/' }),
+      sponsor('c1', 'Pekáreň Kováč', { category: 'catering' }),
+      sponsor('c2', 'Mäsiarstvo Horný', { category: 'catering' }),
+    ]);
+    await tick(139_000);
+    expect(title()).toBe('Ženy — skupiny');
+    await tick(1_000);
+    expect(title()).toBe('Partneri turnaja');
+    const page = within(container.querySelector('.tv-sponsors') as HTMLElement);
+    expect(page.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Hlavný partner', 'Partneri občerstvenia']);
+    expect(page.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Kováčska dielňaKujeme od roku 1990', 'Pekáreň Kováč', 'Mäsiarstvo Horný']);
+    expect(page.getAllByRole('presentation').map((img) => img.getAttribute('src'))).toEqual(['/api/public/t/t1/sponsors/m/logo?v=abc']);
+    expect(page.queryByRole('link')).toBeNull();
+    await tick(19_000);
+    expect(title()).toBe('Partneri turnaja');
+    await tick(1_000);
+    expect(title()).toBe('Práve pri stole');
+  });
+
+  it('SPN-008 AC3: a tournament without sponsors goes from the standings straight to the tables', async () => {
+    const { tick, title, container } = await openWith([]);
+    await tick(140_000);
+    expect(title()).toBe('Práve pri stole');
+    expect(container.querySelector('.tv-sponsors')).toBeNull();
+    await tick(120_000);
+    expect(title()).toBe('Ženy — skupiny');
+  });
+
+  it('SPN-008 AC4: the sponsors are read again every minute, and a failed read keeps the last list', async () => {
+    const { tick, title } = await openWith([sponsor('o', 'Pekáreň Kováč')]);
+    await tick(140_000);
+    expect(screen.getByText('Pekáreň Kováč')).toBeTruthy();
+    sponsorsGet.mockResolvedValue(okJson({ sponsors: [sponsor('o', 'Pekáreň Nová')] }));
+    await tick(0, 60_000);
+    await waitFor(() => expect(screen.getByText('Pekáreň Nová')).toBeTruthy());
+    const reads = sponsorsGet.mock.calls.length;
+    sponsorsGet.mockResolvedValue({ ok: false, json: async () => ({}) });
+    await tick(0, 60_000);
+    expect(sponsorsGet.mock.calls.length).toBeGreaterThan(reads);
+    expect(title()).toBe('Partneri turnaja');
+    expect(screen.getByText('Pekáreň Nová')).toBeTruthy();
   });
 });

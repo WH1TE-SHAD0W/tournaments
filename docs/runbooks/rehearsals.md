@@ -363,7 +363,7 @@ a big screen with the TV page, and a phone.
 
 - [ ] Auto-play ran without stopping on an error until the bracket was played.
 - [ ] Every point appeared on the TV and the phone, by eye within about 2 seconds.
-- [ ] The TV rotated: tables, then **Tabuľky skupín**, then **Pavúk play-off** once a bracket exists.
+- [ ] The TV rotated: tables, then **Tabuľky skupín**, then **Pavúk play-off** once a bracket exists, then **Partneri turnaja** when the tournament has sponsors.
 - [ ] The hand-scored match (takeover, undo, time-out) finished and counted once.
 - [ ] Each division reached **Dokončená**; places 1 to 4 are right for the scores played.
 - [ ] The CSV opens in Excel with diacritics; the results PDF and three diplomas print on A4.

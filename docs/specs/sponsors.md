@@ -153,8 +153,9 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 5 settled by default, 2026-12-22. 2026-12-22: delivered by #1393.
 
 ### SPN-008 The TV rotation has a sponsors page
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1394 (`apps/web/src/features/tv/TvSponsors.tsx`, `TvScreen.tsx`, `rotation.ts`; tests
+  `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-sponsors.spec.ts`)
 - **Acceptance:**
   1. The TV rotation (DSH-007 item 4) shows one sponsors page for 20 s in each round, after the group standings and the
      brackets, then returns to the tables.
@@ -164,7 +165,7 @@ organiser-defined categories.
   3. A tournament without sponsors has no such page and its rotation is unchanged.
   4. Default: when there are no standings or no bracket, the page follows whichever part comes last. Links are not
      shown. The TV asks for the sponsors again every minute; when that fails it keeps the last list (DSH-007 item 6).
-- **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22.
+- **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
 - **Status:** accepted
