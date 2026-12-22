@@ -62,12 +62,18 @@ In PowerShell: `$env:LOAD_BASE_URL = 'http://localhost:3000'; $env:REFEREE_PIN =
 ## 3. Run it on staging (the owner, #407)
 1. Prepare a tournament on staging in the admin console and set the referee PIN on the setup screen, or seed a fresh
    staging database (`DATABASE_URL` pointing at it, for example through an SSH tunnel). How the staging database is
-   made fresh is the owner's call; the seed never deletes anything.
+   made fresh is the owner's call; the seed never deletes anything. Note the tournament's id: the part after
+   `/admin/t/` in the console's address.
 2. From a machine outside the venue network:
 
    ```bash
-   LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --label staging-<date> --out load/results/staging-<date>.md
+   ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --smoke
+   ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> REFEREE_PIN=<pin> pnpm load run --tournament <tournament-id> --label staging-<date> --out load/results/staging-<date>.md
    ```
+
+   With more than one tournament on the server, always give `--tournament`: every call then goes to that
+   tournament's addresses (`/api/public/t/<id>/…`, `/api/referee/t/<id>/…`, `/ws?tournament=<id>`, #1328). Without
+   it the load test uses the unscoped addresses, which serve the server's default tournament.
 
 3. Commit the `.md` and `.json` it writes in `load/results/` (LIV-010 item 2: the last result is kept here). They hold
    counts and timings only. Never commit the host, the PIN or `.env`.
@@ -87,6 +93,7 @@ printed. A target that names production (or `NODE_ENV=production`) is refused, w
 | `--hide-every <s>` | 180 | a phone hides its tab about once in this time; `0` never |
 | `--grace-ms <ms>` | 10000 | wait for the last events after the referees stop |
 | `--label <text>` | `LIV-010` | the run's name in the report |
+| `--tournament <id>` | – | load this tournament (the id in `/admin/t/<id>`); without it, the unscoped addresses |
 | `--out <file.md>` | – | also write the report there, and the same name with `.json` |
 | `--smoke` | – | 20 viewers, 2 referees, 60 s, 5 s ramp-up |
 
