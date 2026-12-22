@@ -2,7 +2,9 @@
 
 For the panel **Sponzori** at the end of the setup screen, **Nastavenie** (SPN-006). It holds the tournament's sponsors:
 at most 24, each with a category, an optional text, link and logo. Everything here is public by design, so **do not enter
-players' names**. The public pages, the TV and the buffet thank-you do not show the sponsors yet (#1393 to #1395).
+players' names**. They show in the card **Partneri turnaja** at the end of
+the public tabs and of the registration page (SPN-007), at most about two minutes after a change, also on pages that are open. The TV and the buffet thank-you do
+not show them yet (#1394, #1395).
 
 ## Add a sponsor
 1. Open **Nastavenie**, go to **Sponzori** and press **Pridať sponzora**.
@@ -21,7 +23,7 @@ it away. When an image is refused, the earlier logo stays.
 
 ## Change, order and delete
 - **Upraviť** opens the same form with the saved values. While a form is open, the other buttons of the panel are off.
-- The sponsors stand in groups by category, in the order the public card will use. **Vyššie** and **Nižšie** move a sponsor
+- The sponsors stand in groups by category, in the order of the public card. **Vyššie** and **Nižšie** move a sponsor
   within its category; to move it to another one, edit its category.
 - **Zmazať** asks first and names the sponsor. Its logo goes with it, and it cannot be undone.
 

@@ -12,7 +12,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-001 One public site per tournament, with tabs
 - **Status:** accepted
-- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`)
+- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007)
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
@@ -29,7 +29,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
   2026-12-22: owner's decision (#1406, epic #1405): item 3 shows the public name (REG-008) instead of the full name.
   2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors card (SPN-007).
-  2026-12-22: item 3's public name implemented via #1411.
+  2026-12-22: item 3's public name implemented via #1411. 2026-12-22: item 7 delivered by #1393.
 
 ### DSH-002 Tables tab
 - **Status:** implemented

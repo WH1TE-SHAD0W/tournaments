@@ -1,0 +1,25 @@
+/* The public card "Partneri turnaja" (SPN-007), composed from the prototype's .dashboard-panel and .group-card
+   (dashboard.css). It also stands on the registration page, which does not load that file, so its rules are here. */
+.sponsors-card { margin-top: 14px; border: 1px solid var(--border); border-radius: 9px; padding: 14px; color: var(--foreground); background: var(--surface); }
+.sponsors-card h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+.sponsors-card-group h3 { margin: 14px 0 7px; color: var(--accent-text); font: 650 11px 'Geist Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+.sponsors-card-group ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.sponsors-card-group li { min-width: 0; }
+.sponsors-card-tile { position: relative; min-height: 64px; height: 100%; display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 7px; padding: 8px 11px; color: inherit; background: var(--background); text-decoration: none; }
+a.sponsors-card-tile:hover { border-color: var(--primary); }
+a.sponsors-card-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* White in both themes: most logos are drawn for white paper. */
+.sponsors-card-tile img { flex: none; width: 84px; height: 56px; object-fit: contain; border: 1px solid var(--border); border-radius: 4px; padding: 4px; background: #fff; }
+.sponsors-card-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.sponsors-card-text strong { font-size: 14px; font-weight: 700; }
+.sponsors-card-text span { color: var(--muted-foreground); font-size: 12px; }
+.sponsors-card-tile > svg { flex: none; width: 14px; height: 14px; color: var(--muted-foreground); }
+/* The registration page: the card stands under the page's own frame, on its background and at its width. */
+.sponsors-card-page { padding: 0 14px 24px; background: var(--background); }
+.sponsors-card-page:empty { display: none; }
+.sponsors-card-page .sponsors-card { max-width: 1160px; margin: 0 auto; }
+
+@media (min-width: 621px) {
+  .sponsors-card { padding: 18px; }
+  .sponsors-card-group ul { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+}

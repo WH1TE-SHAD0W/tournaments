@@ -39,6 +39,9 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   // The Tables tab (DSH-002) reads every table at start-up; with no tables there is nothing more to load.
   await page.route(/\/api\/public\/t\/e2e\/tables(\?|$)/, (route) => route.fulfill({ json: { tables: [] } }));
 
+  // Every tab but Hráč ends with the sponsors card (SPN-007), which reads the sponsors at start-up; none here.
+  await page.route('**/api/public/t/e2e/sponsors', (route) => route.fulfill({ json: { sponsors: [] } }));
+
   const response = await page.goto('/t/e2e/tables');
   expect(response?.ok()).toBe(true);
 

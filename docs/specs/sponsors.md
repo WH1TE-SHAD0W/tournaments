@@ -135,8 +135,10 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decisions 2 to 5 on #1387. Item 3 settled by default, 2026-12-22. 2026-12-22: delivered by #1392.
 
 ### SPN-007 The public pages end with a "Partneri turnaja" card
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1393 (`apps/web/src/features/sponsors/SponsorsCard.tsx`, on the tabs in `PublicShell.tsx` and on the
+  registration pages in `routes/t.$tournamentId.register.tsx`; tests `__tests__/SponsorsCard.test.tsx`,
+  `e2e/public-sponsors.spec.ts`)
 - **Acceptance:**
   1. A card **Partneri turnaja** stands at the bottom of the public tabs Tables, Matches, Groups and Playoffs of
      `/t/<id>` (DSH-001) and of `/t/<id>/register` (REG-001).
@@ -148,7 +150,7 @@ organiser-defined categories.
      občerstvenia, Mediálni partneri, Partneri). A logo that does not load leaves the name. While the sponsors load, or
      when they cannot be read, there is no card and no error. On the registration page the card shows in every state of
      the page (open, closed, after submitting). The Player view tab and the personal-link page have no card.
-- **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 5 settled by default, 2026-12-22.
+- **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 5 settled by default, 2026-12-22. 2026-12-22: delivered by #1393.
 
 ### SPN-008 The TV rotation has a sponsors page
 - **Status:** accepted
