@@ -14,9 +14,10 @@
 #      two runs never overlap. While compose/deploy.sh holds its lock the run is skipped: the deploy takes its own
 #      backup.
 #      A missing age or rclone, or missing bucket settings, do not stop the local dump (step 5 ends with exit 2).
-#   2. cluster only: reads `patronictl list -f json` inside this node's `patroni` container and goes on only if this
-#      node is the one that backs up: the first streaming standby in BACKUP_NODE_ORDER, or the leader if no standby
-#      streams (PLT-007 Default). Roles and states are Patroni 3's ("streaming" standbys, a "running" Leader).
+#   2. cluster only: reads `patronictl -c /etc/patroni/patroni.yml list -f json` inside this node's `patroni`
+#      container and goes on only if this node is the one that backs up: the first streaming standby in
+#      BACKUP_NODE_ORDER, or the leader if no standby streams (PLT-007 Default). Roles and states are Patroni 3's
+#      ("streaming" standbys, a "running" Leader).
 #      Each node decides from its own view at nearly the same moment: during a failover a run may upload twice or
 #      not at all; the next run, 5 minutes later, is decided afresh. Every node needs the same BACKUP_NODE_ORDER. Any other node stops here, silently, with exit code 3.
 #   3. dumps the database (pg_dump, custom format) to backups/periodic/<stack>-<UTC time>.dump next to the .env,
@@ -225,7 +226,10 @@ printf '%s\n' "$running" | grep -qx "$SERVICE" || die "the database of $STACK is
 # ------------------------------------------------------------ 2. cluster: is this the node that backs up?
 
 if [ "$MODE" = cluster ]; then
-  members=$(dc exec -T "$SERVICE" patronictl list -f json 2>/dev/null) || die 'patronictl list gave an error. Nothing was dumped.'
+  # patronictl needs Patroni's config to find the cluster (as cluster_patronictl in the Ansible group_vars); its
+  # error text is not shown, since it can name the members' addresses.
+  members=$(dc exec -T "$SERVICE" patronictl -c /etc/patroni/patroni.yml list -f json 2>/dev/null) ||
+    die 'patronictl list gave an error (check: pctl list). Nothing was dumped.'
   # Prints the member name that backs up this run, or nothing. Reads only names, roles and states.
   chosen=$(printf '%s' "$members" | python3 -c '
 import json, sys
