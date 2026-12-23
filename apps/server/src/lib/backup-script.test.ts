@@ -54,6 +54,8 @@ case "$sub" in
     case "$*" in
       *patronictl*)
         if flag patronictl-fails; then echo "patronictl: error" >&2; exit 1; fi
+        # The real patronictl cannot find the cluster without Patroni's config file (#1473).
+        case "$*" in *"patronictl -c /etc/patroni/patroni.yml list -f json"*) ;; *) echo "patronictl: no config" >&2; exit 1 ;; esac
         cat "$FAKE_DIR/members.json"; exit 0 ;;
       *pg_dump*)
         if flag dump-fails; then echo "pg_dump: error: connection failed" >&2; exit 1; fi
@@ -492,7 +494,9 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
       expect(decryptAndList(lab, object)).toContain('TABLE public backup_probe');
       expect(dumps(lab.local, 'production')).toHaveLength(1);
       const calls = readFileSync(join(lab.fakeDir, 'calls.log'), 'utf8');
-      expect(calls).toContain('exec -T patroni patronictl list -f json');
+      expect(calls).toContain(
+        'exec -T patroni patronictl -c /etc/patroni/patroni.yml list -f json',
+      );
       expect(calls).toMatch(
         /exec -T -u postgres patroni pg_dump --format=custom --no-password -d tournaments/,
       );
