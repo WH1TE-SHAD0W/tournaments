@@ -20,8 +20,11 @@ const TABS = [
   { to: '/t/$tournamentId/player-view', key: 'player' },
 ] as const;
 
+/** SPN-012, DSH-001 item 8: the one more tab while support is on; always the last. */
+const SUPPORT_TAB = { to: '/t/$tournamentId/support', key: 'support' } as const;
+
 /**
- * The public site (DSH-001): header, event strip and the five tabs, one route each so the back button
+ * The public site (DSH-001): header, event strip and the tabs, one route each so the back button
  * works. Ported from `TournamentDashboard` of the prototype; no login. Full names and no age or sex
  * appear in the tabs (PRV-001).
  */
@@ -31,9 +34,9 @@ export function PublicShell() {
   const tournament = useTournament();
   const tournamentId = useTournamentId();
   const info = tournament.data;
-  // SPN-007 items 1 and 5: every tab but the player's own view ends with the sponsors card. The tab on screen decides,
+  // SPN-007 items 1 and 5: every tab but the player's own view (and the support page, SPN-012) ends with the sponsors card. The tab on screen decides,
   // not the address, which already names the next page while that one still loads.
-  const sponsors = useChildMatches({ select: (tabs) => tabs.some((tab) => !tab.routeId.endsWith('/player-view')) });
+  const sponsors = useChildMatches({ select: (tabs) => tabs.some((tab) => !tab.routeId.endsWith('/player-view') && !tab.routeId.endsWith('/support')) });
   // DSH-012 items 6-8 (#1226): open -> the register button in place of the live badge; closed -> the badge and a quiet
   // note; signed in (or not known yet) -> the badge only, nothing about registration.
   const signedIn = useSignedIn(tournamentId);
@@ -111,7 +114,7 @@ export function PublicShell() {
       <div className="content-wrap">
         <div className="dashboard-panel">
           <nav className="tabs-row" aria-label={t('tabs.label')}>
-            {TABS.map((tab) => (
+            {(info?.support ? [...TABS, SUPPORT_TAB] : TABS).map((tab) => (
               <Link
                 key={tab.to}
                 to={tab.to}

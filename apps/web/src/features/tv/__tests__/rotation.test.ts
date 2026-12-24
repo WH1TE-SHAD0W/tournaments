@@ -14,38 +14,39 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
     expect(tvSlideAt(260 * s, opts).view).toBe('standings');
   });
 
-  it('DSH-007 AC4: when playoffs exist the bracket follows the standings for 20 s', () => {
+  it('DSH-007 AC4: when playoffs exist the bracket follows the standings for 40 s, twice a standings page', () => {
     const opts = { standings: true, bracket: true };
     expect(tvSlideAt(140 * s, opts).view).toBe('bracket');
-    expect(tvSlideAt(159 * s, opts).view).toBe('bracket');
-    expect(tvSlideAt(160 * s, opts).view).toBe('tables');
+    expect(tvSlideAt(179 * s, opts).view).toBe('bracket');
+    expect(tvSlideAt(180 * s, opts).view).toBe('tables');
   });
 
   it('DSH-007 AC4: the round counts whole rotations, so each round can show the next division’s bracket', () => {
     const opts = { standings: true, bracket: true };
     expect(tvCycleAt(0, opts)).toBe(0);
-    expect(tvCycleAt(159 * s, opts)).toBe(0);
-    expect(tvCycleAt(160 * s, opts)).toBe(1);
-    expect(tvCycleAt(320 * s, opts)).toBe(2);
+    expect(tvCycleAt(179 * s, opts)).toBe(0);
+    expect(tvCycleAt(180 * s, opts)).toBe(1);
+    expect(tvCycleAt(360 * s, opts)).toBe(2);
     expect(tvCycleAt(-5, opts)).toBe(0);
   });
 
   it('SPN-008 AC1, DSH-007 AC4: the sponsors end the round for 20 s, after the standings pages and the bracket', () => {
     const opts = { standings: 2, bracket: true, sponsors: true };
     expect(tvSlideAt(159 * s, opts).view).toBe('standings');
-    expect(tvSlideAt(179 * s, opts).view).toBe('bracket');
-    expect(tvSlideAt(180 * s, opts)).toEqual({ view: 'sponsors', page: 0 });
-    expect(tvSlideAt(199 * s, opts).view).toBe('sponsors');
-    expect(tvSlideAt(200 * s, opts).view).toBe('tables');
-    expect(tvCycleAt(199 * s, opts)).toBe(0);
-    expect(tvCycleAt(200 * s, opts)).toBe(1);
-    expect(tvSlideAt(380 * s, opts).view).toBe('sponsors');
+    expect(tvSlideAt(199 * s, opts).view).toBe('bracket');
+    expect(tvSlideAt(200 * s, opts)).toEqual({ view: 'sponsors', page: 0 });
+    expect(tvSlideAt(219 * s, opts).view).toBe('sponsors');
+    expect(tvSlideAt(220 * s, opts).view).toBe('tables');
+    expect(tvCycleAt(219 * s, opts)).toBe(0);
+    expect(tvCycleAt(220 * s, opts)).toBe(1);
+    expect(tvSlideAt(420 * s, opts).view).toBe('sponsors');
   });
 
   it('SPN-008 AC4: the sponsors follow whichever part comes last', () => {
     expect(tvSlideAt(140 * s, { standings: 1, bracket: false, sponsors: true }).view).toBe('sponsors');
     expect(tvSlideAt(120 * s, { standings: 0, bracket: true, sponsors: true }).view).toBe('bracket');
-    expect(tvSlideAt(140 * s, { standings: 0, bracket: true, sponsors: true }).view).toBe('sponsors');
+    expect(tvSlideAt(140 * s, { standings: 0, bracket: true, sponsors: true }).view).toBe('bracket');
+    expect(tvSlideAt(160 * s, { standings: 0, bracket: true, sponsors: true }).view).toBe('sponsors');
     expect(tvSlideAt(120 * s, { standings: 0, bracket: false, sponsors: true }).view).toBe('sponsors');
     expect(tvSlideAt(140 * s, { standings: 0, bracket: false, sponsors: true }).view).toBe('tables');
   });
@@ -53,7 +54,7 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
   it('SPN-008 AC3: without sponsors the rotation is unchanged', () => {
     const opts = { standings: 1, bracket: true };
     for (let t = 0; t < 400; t += 1) expect(tvSlideAt(t * s, { ...opts, sponsors: false })).toEqual(tvSlideAt(t * s, opts));
-    expect(tvSlideAt(160 * s, { ...opts, sponsors: false }).view).toBe('tables');
+    expect(tvSlideAt(180 * s, { ...opts, sponsors: false }).view).toBe('tables');
   });
 
   it('DSH-007 AC4: with nothing else to show the tables stay on screen', () => {
@@ -71,8 +72,8 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
     expect(tvSlideAt(45 * s, { standings: false, bracket: false }).page).toBe(0);
   });
 
-  it('DSH-007 AC4: the timings are the owner’s (#47): 2 min, 15 s pages, 20 s each', () => {
-    expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 20_000, sponsorsMs: 20_000 });
+  it('DSH-007 AC4: the timings are the owner’s (#47, #1503): 2 min, 15 s pages, 20 s each, the bracket 40 s', () => {
+    expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 40_000, sponsorsMs: 20_000 });
     expect(tvSlideAt(-5, { standings: true, bracket: true }).view).toBe('tables');
   });
 });
@@ -154,6 +155,7 @@ describe('DSH-007 AC4 (#1310): the group standings split into pages of whole gro
     expect(tvSlideAt(179 * s, opts)).toEqual({ view: 'standings', page: 2 });
     expect(tvSlideAt(180 * s, opts)).toEqual({ view: 'bracket', page: 0 });
     expect(tvSlideAt(199 * s, opts).view).toBe('bracket');
+    expect(tvSlideAt(219 * s, opts).view).toBe('bracket');
     expect(tvSlideAt(cycle, opts)).toEqual({ view: 'tables', page: 0 });
     // The next round shows every page again, from the first.
     expect([0, 1, 2].map((p) => tvSlideAt(cycle + 120 * s + p * 20 * s, opts).page)).toEqual([0, 1, 2]);
@@ -162,7 +164,8 @@ describe('DSH-007 AC4 (#1310): the group standings split into pages of whole gro
   it('DSH-007 AC4 (#1318): the round lasts 2 min + 20 s per standings page + the bracket slot', () => {
     expect(tvCycleAt(2 * 60 * s + 5 * 20 * s - 1, { standings: 5, bracket: false })).toBe(0);
     expect(tvCycleAt(2 * 60 * s + 5 * 20 * s, { standings: 5, bracket: false })).toBe(1);
-    expect(tvCycleAt(2 * 60 * s + 2 * 20 * s + 20 * s, { standings: 2, bracket: true })).toBe(1);
+    expect(tvCycleAt(2 * 60 * s + 2 * 20 * s + 40 * s - 1, { standings: 2, bracket: true })).toBe(0);
+    expect(tvCycleAt(2 * 60 * s + 2 * 20 * s + 40 * s, { standings: 2, bracket: true })).toBe(1);
     // One page and `true` are the same rotation; no pages and `false` skip the standings.
     expect(tvSlideAt(130 * s, { standings: 1, bracket: true })).toEqual(tvSlideAt(130 * s, { standings: true, bracket: true }));
     expect(tvSlideAt(125 * s, { standings: 0, bracket: true }).view).toBe('bracket');

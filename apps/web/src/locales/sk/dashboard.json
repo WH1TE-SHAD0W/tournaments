@@ -15,7 +15,8 @@
     "matches": "Zápasy",
     "groups": "Skupiny",
     "playoffs": "Play-off",
-    "player": "Hráč"
+    "player": "Hráč",
+    "support": "Podpora"
   },
   "theme": {
     "toLight": "Prepnúť na svetlý vzhľad",

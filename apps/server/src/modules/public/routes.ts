@@ -5,9 +5,10 @@ import { getPublicTournament } from './service.js';
 import { getPublicStandings } from './standings.js';
 import { getPublicMatches } from './matches.js';
 import { getPublicBracket } from './bracket.js';
+import { getPublicProgress } from './progress.js';
 import { createPublicRouter, publicRoute } from './respond.js';
 import { bracketQuerySchema, matchesQuerySchema, standingsQuerySchema } from './queries.js';
-import { publicBracketSchema, publicMatchesSchema, publicStandingsSchema, publicTablesSchema, publicTournamentSchema } from './schemas.js';
+import { publicBracketSchema, publicMatchesSchema, publicProgressSchema, publicStandingsSchema, publicTablesSchema, publicTournamentSchema } from './schemas.js';
 import { validateRequest, validQuery } from '../../lib/validator.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { tournamentOf } from '../../lib/tournament-scope.js';
@@ -47,6 +48,7 @@ function createTournamentPublicRoutes(db: Db, store: BlobStore | null, logger?: 
   return createPublicRouter()
     .use('*', validateRequest({ param: publicTournamentParamSchema }), requirePublicTournament(db))
     .get('/tournament', publicRoute(publicTournamentSchema, (c) => getPublicTournament(db, tournamentParam(c)), logger))
+    .get('/progress', publicRoute(publicProgressSchema, (c) => getPublicProgress(db, tournamentParam(c)), logger))
     .get(
       '/standings',
       validateRequest({ query: standingsQuerySchema }),
