@@ -170,6 +170,27 @@ describe('ADM-021: the organiser marks who has arrived', () => {
     expect((await list('?status=deleted')).status).toBe(400);
   });
 
+  it('ADM-003 AC6: the search and the category, "Klub", attendance and status filters all apply at once', async () => {
+    const [mine, other] = (await t.db.insert(divisions).values([
+      { id: randomUUID(), tournamentId: tid, name: 'Muži 18–35' },
+      { id: randomUUID(), tournamentId: tid, name: 'Ženy' },
+    ]).returning())!;
+    const time = new Date('2026-12-29T07:30:00Z');
+    // Each near miss fails exactly one of the five conditions.
+    const seed = async (name: string, over: Partial<typeof players.$inferInsert> = {}) => {
+      const p = await seedPlayer(name, 'active', time);
+      await t.db.update(players).set({ divisionId: mine!.id, clubPlayer: true, ...over }).where(eq(players.id, p.id));
+    };
+    await seed('Mária Kováčová');
+    await seed('Peter Novák');
+    await seed('Jana Kováčová', { divisionId: other!.id });
+    await seed('Zuzana Kováčová', { clubPlayer: false });
+    await seed('Lucia Kováčová', { arrivedAt: null });
+    await seed('Eva Kováčová', { status: 'withdrawn' });
+    const rows = (await list(`?q=kovac&divisionId=${mine!.id}&clubPlayer=true&arrived=true&status=active`)).rows;
+    expect(rows.map((r) => r.name)).toEqual(['Mária Kováčová']);
+  });
+
   it('ADM-021 Default: merging duplicates keeps the earlier arrival time of the two', async () => {
     const early = new Date('2026-12-29T07:10:00Z');
     const late = new Date('2026-12-29T08:20:00Z');

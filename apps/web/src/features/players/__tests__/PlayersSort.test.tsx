@@ -20,7 +20,7 @@ function fakeServer() {
   const gets: URL[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
-    if (url.pathname === '/api/public/tournament') return reply({ name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: [] });
+    if (url.pathname === '/api/public/tournament') return reply({ name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: [{ id: 'd1', name: 'Muži 18–35', stage: 'groups' }] });
     if (url.pathname === '/api/admin/players/duplicates') return reply({ pairs: [] });
     if (url.pathname !== '/api/admin/players') throw new Error(`unexpected ${url.pathname}`);
     gets.push(url);
@@ -94,6 +94,35 @@ describe('ADM-003 AC6 and AC7: the status filter and the sortable headers', () =
     pick('Filtrovať podľa stavu', '');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     await waitFor(() => expect(shown()).toEqual(['Dana Nováková', 'Boris Kučera', 'Adam Bielik', 'Cyril Varga']));
+  });
+
+  it('ADM-003 AC7: ticked rows stay ticked after sorting, both ways', async () => {
+    fakeServer();
+    renderScreen();
+    await screen.findByRole('table');
+    const box = (name: string) => screen.getByRole('checkbox', { name: `Vybrať hráča ${name}` });
+    fireEvent.click(box('Cyril Varga'));
+    for (const direction of ['ascending', 'descending']) {
+      tap('VEK');
+      expect(header('VEK')).toHaveAttribute('aria-sort', direction);
+      expect(box('Cyril Varga')).toBeChecked();
+      expect(box('Adam Bielik')).not.toBeChecked();
+      expect(box('Boris Kučera')).not.toBeChecked();
+    }
+  });
+
+  it('ADM-003 AC6: the search and all four filters go out together', async () => {
+    const gets = fakeServer();
+    renderScreen();
+    await screen.findByRole('table');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ri' } });
+    pick('Filtrovať podľa kategórie', 'd1');
+    pick('Filtrovať hráčov klubu', 'club');
+    pick('Filtrovať podľa prítomnosti', 'present');
+    pick('Filtrovať podľa stavu', 'active');
+    await waitFor(() =>
+      expect(gets.map((url) => Object.fromEntries(url.searchParams))).toContainEqual({ q: 'ri', divisionId: 'd1', clubPlayer: 'true', arrived: 'true', status: 'active' }),
+    );
   });
 
   it('ADM-003 AC6: the status filter offers all and the four statuses', async () => {
