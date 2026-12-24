@@ -14,7 +14,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Status:** accepted
 - **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007)
 - **Acceptance:**
-  1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
+  1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view,
+     and a Winners tab once a division is completed (DSH-017).
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
   3. It shows each player's public name (REG-008 item 5: the nickname when the player chose one, otherwise the full
      name) and never age or sex (PRV-001).
@@ -30,6 +31,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: owner's decision (#1406, epic #1405): item 3 shows the public name (REG-008) instead of the full name.
   2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors card (SPN-007).
   2026-12-22: item 3's public name implemented via #1411. 2026-12-22: item 7 delivered by #1393.
+  2026-12-24: owner's decision (#1505): item 1 names the Winners tab (DSH-017).
 
 ### DSH-002 Tables tab
 - **Status:** implemented
@@ -470,3 +472,24 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). The Defaults of items 2 to 6 settled by
   default, 2026-12-22. 2026-12-22: implemented by #1399 and #1400.
   2026-12-22: item 5's "an answer that is not a success" applied to the organiser sign-out by #1443 (it counted any `2xx` before).
+
+### DSH-017 A Winners tab shows the winners of each completed division
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. The public site (DSH-001) has a tab **Víťazi** at `/t/<id>/winners`, right after Play-off, once at least one division
+     is `completed` (BRK-006). Until then there is no such tab and the address leads to the Tables tab.
+  2. The tab has one card per completed division, headed with its name, in the order of the divisions screen (DIV-001
+     item 9), with the players in places 1 to 3 of its final placings (BRK-006), the winner most prominent. Divisions still
+     being played are not shown.
+  3. A division that took its placings from its one group (BRK-006 item 4) has its card too. Players who share a place
+     are all shown, and a place nobody took is left out.
+  4. The tab and a new card appear on open pages without a reload when the admin completes a division.
+  5. Names are the public names (REG-008 item 5); no public response gives a division's `placings` before it is completed.
+- **Default:** "completed" is the admin's step in BRK-006 item 1, not the last point of the final, so a wrong score can be
+  corrected before the winners are announced; the podium in the Play-off tab (DSH-005) stays and fills in at once as before.
+  Open pages catch up within a minute at the latest. The card is composed from that podium and the group cards. When all
+  tabs do not fit a phone, the tab bar scrolls sideways with the current tab in view, and the page itself does not. The
+  sponsors card (SPN-007) is on this tab. The TV has no winners page. No new route: the public standings carry the places
+  and the public tournament says whether a division is completed (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1505): a winners tab per category, shown only once a category is done.
