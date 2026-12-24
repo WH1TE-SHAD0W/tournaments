@@ -201,7 +201,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-20: item 4 implemented via #1323; status implemented.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
@@ -230,6 +230,15 @@ server is the authority; the phone uses the same functions for prompts and offli
      leaves level is ordered by a random draw, with no extra matches. Each such tie gets its own seed, made by the server, and each draw is recorded
      (`drawTie`). The admin's choice of decider stays for the last spot only. The seed is a whole number from
      0 to 2^32 - 1, and a draw never chooses more spots than there are players.
+     Seed order inside one group (owner's decision, #1525): in a division of one group with a bracket where every eligible
+     player advances (BRK-002 item 4), players of that group whom the group ranking (RUL-008) and then the division's criterion leave
+     level are ordered the same way: a random draw, with no extra matches, one seed made by the server for each such tie,
+     recorded in `divisions.tie_draw`. Until the admin has it drawn the qualifiers are `seed_draw_pending`, not
+     `ties_to_settle`; after it the bracket can be confirmed, in the drawn order. A recorded draw is not made again for the
+     same tie. It decides the seeds only: the group table still shows the players level.
+     Default: the same holds when the organiser sends a smaller number on and every player of the tie is above the cut, because only their
+     seeds are open there too. A tie across the cut is still a tie for the last spot, for the admin's decider. In a division of several groups a
+     tie inside a group stays as it was (settled first, #353).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
@@ -237,6 +246,10 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-17: items 1 to 3 implemented via #374, #375 and #376; Default under items 2 and 3: the mini round-robin and the draw as described under item 4. (settled by default, 2026-12-17)
   2026-12-17: Default: when everyone in a tie qualifies and only the seed order between players of different groups is open, the division's criterion is tried first, and what it leaves level is ordered by one random draw that is recorded; no extra matches. The admin's choice of decider stays for the last spot only. (settled by default, 2026-12-17)
   2026-12-17: Default (#353): a tie inside a group is settled first, also one above the last spot, because it decides the seeds; level players of different groups who all qualify are ordered by one recorded draw per tie, made by the server and stored in `divisions.tie_draw` (several draws, each keyed by the finishing position and the exact players and groups of the tie, so a draw is never used for a tie with other players and is never drawn again for the same tie). (settled by default, 2026-12-17)
+  2026-12-24: owner's answer (#1525): in a one-group playoff where everyone advances, players the criterion leaves level are
+  ordered by a recorded random draw, one seed per tie; the admin's decider stays for the last spot only. Until now
+  nothing settled such a tie and the bracket could not be confirmed. A tie wholly above a smaller cut is treated the
+  same (settled by default, 2026-12-24, #1525). Status back to accepted until #1525's build.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented
