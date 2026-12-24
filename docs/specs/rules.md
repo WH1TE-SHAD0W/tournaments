@@ -81,11 +81,13 @@ server is the authority; the phone uses the same functions for prompts and offli
      sizes differ by at most one: 14 players with target 4 give 4, 4, 3, 3.
   2. No group has fewer than 3 players unless the whole division has fewer than 3.
   3. A division with fewer than 6 players gets one group; there is no choice and no straight
-     bracket (DIV-005 item 3).
+     bracket. Whether a bracket follows is DIV-005 item 5.
   4. Sizes are recalculated from the current player count each time they are asked for.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-15: implemented via #112; items 2-3 refined via #134.
   2026-12-21: item 3's "no groups (straight to a bracket)" option retired per the owner's answer on #1321, 2026-12-20, in favour of DIV-005 item 3 (one group, skips the bracket).
   2026-12-21: item 3 as changed implemented via #1338 (`getSmallDivisionOptions` offers `one_group` only).
+  2026-12-24: owner's decision (#1497, epic #1496): item 3 points to the choice of DIV-005 item 5;
+  the group sizes do not change, so the status stays implemented.
 
 ### RUL-006 The group draw fills the places that are not pinned
 - **Status:** implemented
