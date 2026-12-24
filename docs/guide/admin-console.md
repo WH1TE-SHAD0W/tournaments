@@ -87,8 +87,8 @@ výsledok** on the match; for the playoffs, the **Zápasy pavúka** list under a
 - Every edit is in the audit log with the old and new values.
 
 ## When something goes wrong
-- **Relácia skončila. Prihláste sa znova.** or you land on the sign-in screen: the session ended. Sign in; you come back to
-  the same page.
+- **Relácia skončila. Prihláste sa znova.** or you land on the sign-in screen: the session ended. Sign in; you land on your
+  tournament list.
 - **A wrong e-mail or password** gives the same message on purpose. After too many tries the screen says how long to wait.
 - **No password reset mail.** The server's mail sending may not be set up; see
   [server-setup](../runbooks/server-setup.md).

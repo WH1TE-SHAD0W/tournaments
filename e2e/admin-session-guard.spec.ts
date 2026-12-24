@@ -71,7 +71,41 @@ test('ADM-001 AC2: a session that ends while the screen is open sends the visito
   await expect(page.getByRole('heading', { level: 1, name: 'Turnaje' })).toBeVisible();
   server.signedIn = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
-  // The page the visitor was on comes back as the return address, and the message says why they are here.
-  await expect(page).toHaveURL(/\/admin\/sign-in\?.*next=%2Fadmin/);
+  // No page is kept (ADM-011 item 9), and the message says why they are here.
+  await expect(page).toHaveURL(/\/admin\/sign-in\?ended=true$/);
   await expect(page.getByRole('status')).toContainText('Vaše prihlásenie vypršalo');
+});
+
+test('ADM-011 AC1 AC9: a fresh sign-in opens the tournament list', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/sign-in');
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Turnaje' })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
+test('ADM-011 AC9: sign-in after a session ended on a setup page opens the tournament list', async ({ page }) => {
+  const server = await fakeServer(page, { signedIn: true });
+  await page.goto('/admin/t/t1/setup');
+  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Overuje' })).toHaveCount(0);
+  server.signedIn = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await expect(page.getByRole('status')).toContainText('Vaše prihlásenie vypršalo');
+  await expect(page).toHaveURL(/\/admin\/sign-in\?ended=true$/);
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Turnaje' })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
+test('PLT-014 AC2: a signed-out /admin signs in to the tournament list, also with one active tournament', async ({ page }) => {
+  await fakeServer(page);
+  await page.route('**/api/public/tournaments', (route) =>
+    route.fulfill({ json: { tournaments: [{ id: 't1', name: 'Vianočný turnaj', venue: 'Bratislava', date: '2026-12-29' }] } }),
+  );
+  await page.goto('/admin');
+  await expect(page).toHaveURL(/\/admin\/sign-in\?next=%2Fadmin$/);
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Turnaje' })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
 });

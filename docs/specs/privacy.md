@@ -61,8 +61,10 @@ everything else is kept to the minimum and removed when no longer needed.
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
   `apps/web/src/features/exports/EventDataCard.tsx`, tests `apps/web/src/features/exports/__tests__/EventData.test.tsx` and
-  `e2e/admin-event-data.spec.ts`); item 3's test and item 4 wait for their issue
-  (item 4's stored replies are removed since #705)
+  `e2e/admin-event-data.spec.ts`); item 3's table list and item 4 by #1580 (`startExpiredRowCleanup`
+  in `apps/server/src/lib/expired-rows.ts`, tests `apps/server/src/lib/expired-rows.test.ts` and `apps/server/src/db/schema-tables.test.ts`;
+  item 4's stored replies are removed since #705, test `apps/server/src/modules/idempotency/stored-replies.test.ts`); item 3's
+  look for an error in every table waits for PLT-006 item 4's test (#1581)
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
@@ -149,8 +151,8 @@ everything else is kept to the minimum and removed when no longer needed.
      (the player page and the dashboard's player tab: `GET /api/player` and `GET /api/public/t/<id>/player`) sends the
      token in a request header, never in the address. Checked by a browser test (no API request from either screen has
      the token in its address) and by a server test (the header alone opens the page, and an unknown token still answers
-     `404`, REG-003 item 4). The personal link itself (REG-003 item 1), the confirmation page and the admins' emailed
-     links keep the token in their addresses until item 9 is built, so item 6 stays for those page loads.
+     `404`, REG-003 item 4). The personal link itself (REG-003 item 1) and the admins' emailed links keep the token in
+     their addresses until item 9 is built, so item 6 stays for those page loads.
   8. What Sentry and Cloudflare keep outside our servers is written down in one runbook page: for each kind of record,
      what it holds, how long it is kept on the plan in use, which part is personal data and who can read it. It covers
      at least Sentry's error reports (and that Sentry stores no visitor's IP address), Cloudflare's traffic and security
@@ -164,14 +166,15 @@ everything else is kept to the minimum and removed when no longer needed.
      protection on; inbound filters on for browser extensions and localhost, but not for old browsers, whose errors are
      real here; a rate limit on each project's key; and an e-mail when most of the quota is used. Each one only if the plan offers it, which is not confirmed.
      Exception for the first event: the address of a request in Cloudflare's records can hold the token of a link, for up to
-     31 days. In the path: the confirmation page (REG-003) and an admin's emailed password-reset link. After the `?`: the
+     31 days. In the path: an old confirmation link, if somebody opens one (not the confirmation page of today), and an
+     admin's emailed password-reset link. After the `?`: the
      personal link and an admin's emailed verification link (whether Cloudflare stores that part is not confirmed). A
      personal token opens one player's page, which shows public fields only; a reset token lets its reader set that admin's
      password until it is used or expires.
   9. After the first event (not before 30 December 2026): no link or page that the app makes from then on puts a token
      in the address of a request, so Cloudflare and `cloudflared` record none for them. Links handed out before still
-     can. This covers the personal link, the confirmation page and the admins' two emailed links; item 7 covers the
-     repeated reads. Checked by a browser test that opens each of the four links, newly made, and finds the token in the
+     can, old confirmation links among them. This covers the personal link and the admins' two emailed links; item 7 covers the
+     repeated reads. Checked by a browser test that opens each of the three links, newly made, and finds the token in the
      address of no request. How each link carries its token then, and what happens to links that were already handed
      out, is settled in the specs of those links first (REG-003, ADM-001).
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
@@ -206,6 +209,8 @@ everything else is kept to the minimum and removed when no longer needed.
   for the first event (item 8, named in item 3), and come out of the addresses afterwards (item 9 added).
   2026-12-24: owner asked, 2026-12-24, that Sentry fits its free plan: the dashboard steps added to item 8.
   2026-12-24: item 8's runbook page written by #1585.
+  2026-12-24: corrected to match the code, 2026-12-24 (#1594): the confirmation page's address holds no token; only an
+  old confirmation link, if somebody opens one, puts it in a request's address (items 7, 8 and 9). No behaviour change.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted

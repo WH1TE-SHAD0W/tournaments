@@ -116,7 +116,7 @@ describe('ADM-001 AC2: admin route session guard', () => {
     expect(await screen.findByText('Server neodpovedá')).toBeInTheDocument();
   });
 
-  it('ADM-001 AC2: a session that ends while a screen is open sends the visitor to sign-in with a message flag', async () => {
+  it('ADM-011 AC9: a session that ends while a screen is open sends the visitor to sign-in with a message and no page to return to', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, SESSION)));
     const client = renderGuard();
     expect(await screen.findByText('Obsah správy')).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe('ADM-001 AC2: admin route session guard', () => {
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith({
         to: '/admin/sign-in',
-        search: { next: '/admin/players?division=kids', ended: true },
+        search: { next: undefined, ended: true },
         replace: true,
       }),
     );
@@ -140,6 +140,31 @@ describe('ADM-001 AC2: admin route session guard', () => {
     });
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ search: expect.objectContaining({ ended: true }) })));
   });
+
+  it.each(['/admin', '/admin/t/t1/setup'])(
+    'ADM-011 AC9: a session that ends on %s reads no tournament list and names no page, so sign-in opens the list',
+    async (path) => {
+      window.history.replaceState(null, '', path);
+      mockLocation = { href: path };
+      const fetched: string[] = [];
+      let signedIn = true;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          fetched.push(url);
+          return reply(200, signedIn ? SESSION : null);
+        }),
+      );
+      const client = renderGuard();
+      expect(await screen.findByText('Obsah správy')).toBeInTheDocument();
+      signedIn = false;
+      act(() => reportUnauthorized(client));
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith({ to: '/admin/sign-in', search: { next: undefined, ended: true }, replace: true }),
+      );
+      expect(fetched.filter((url) => url !== '/api/auth/get-session')).toEqual([]);
+    },
+  );
 
   it('ADM-001 AC2: after sign-in the visitor returns to the page asked for, never to another site', async () => {
     const state = { signedIn: false };
