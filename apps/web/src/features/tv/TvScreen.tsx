@@ -8,6 +8,7 @@ import { Link } from '@tanstack/react-router';
 import { Maximize, Minimize, X } from 'lucide-react';
 import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
+import { useProgress } from '../dashboard/progress';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
@@ -19,6 +20,7 @@ import { TvSponsors } from './TvSponsors';
 import { TvSupport } from './TvSupport';
 import { useFullscreen } from './fullscreen';
 import { TvFit } from './TvFit';
+import { TvProgress } from './TvProgress';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 import { tvClockOffset } from './tv-clock';
@@ -88,10 +90,13 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const refetchTables = tables.refetch;
   const refetchStandings = standings.refetch;
   const refetchBracket = bracket.refetch;
+  // DSH-007 item 7: the progress on every view (the last numbers stay while offline).
+  const { data: progress, refetch: refetchProgress } = useProgress();
   const live = usePublicLive(() => {
     void refetchTables({ cancelRefetch: false });
     void refetchStandings({ cancelRefetch: false });
     void refetchBracket({ cancelRefetch: false });
+    void refetchProgress({ cancelRefetch: false });
   });
 
   // DSH-007 item 4 (#1318): the divisions in the divisions screen's order (DIV-001 item 9), as the server ranks them.
@@ -189,6 +194,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
           // standings pages and the length of a round, never changes when the pill comes or goes (#1318).
           <span className="tv-game-pill tv-page-pill-slot" aria-hidden="true">{'\u00a0'}</span>
         )}
+        <TvProgress progress={progress} />
       </section>
 
       <TvFit onArea={onArea}>

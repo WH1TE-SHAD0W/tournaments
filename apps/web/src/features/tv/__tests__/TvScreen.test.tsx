@@ -13,6 +13,7 @@ const standingsGet = vi.fn();
 const tournamentGet = vi.fn();
 const bracketGet = vi.fn();
 const sponsorsGet = vi.fn();
+const progressGet = vi.fn();
 
 /** No router here: the exit link is drawn as a plain anchor; its navigation is checked in TvExit.test.tsx (#1000). */
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -30,7 +31,12 @@ vi.mock('@/lib/api', () => ({
         standings: { $get: (...args: unknown[]) => standingsGet(...args) },
         tournament: { $get: (...args: unknown[]) => tournamentGet(...args) },
         bracket: { $get: (...args: unknown[]) => bracketGet(...args) },
-        t: { ':tournamentId': { sponsors: { $get: (...args: unknown[]) => sponsorsGet(...args) } } },
+        t: {
+          ':tournamentId': {
+            sponsors: { $get: (...args: unknown[]) => sponsorsGet(...args) },
+            progress: { $get: (...args: unknown[]) => progressGet(...args) },
+          },
+        },
       },
     },
   },
@@ -175,6 +181,9 @@ function brackets(divisions: Array<'zeny' | 'muzi' | 'groups'> = ['zeny']) {
 }
 
 beforeEach(() => {
+  progressGet
+    .mockReset()
+    .mockResolvedValue(okJson({ presentPlayers: 70, playingPlayers: 64, playedMatches: 45, totalMatches: 120, playoffsPending: false }));
   bracketGet.mockReset().mockResolvedValue(okJson({ divisions: [] }));
   sponsorsGet.mockReset().mockResolvedValue(okJson({ sponsors: [] }));
   tablesGet.mockReset().mockResolvedValue(tables());
@@ -717,6 +726,17 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     expect(screen.queryByText('NAŽIVO')).toBeNull();
     expect(container.querySelectorAll('button, [role="button"]')).toHaveLength(0);
     expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Späť na turnaj']);
+  });
+
+  it('DSH-007 AC6, AC7: while offline the progress block keeps the last numbers, even when the reads fail', async () => {
+    const { live, tick } = await openOnline();
+    expect(await screen.findByText('45 / 120 zápasov')).toBeTruthy();
+    progressGet.mockResolvedValue(failed);
+    const reads = progressGet.mock.calls.length;
+    act(() => live.setConnection(down));
+    await tick(TV_RETRY_MS);
+    await waitFor(() => expect(progressGet.mock.calls.length).toBeGreaterThan(reads));
+    expect(screen.getByText('45 / 120 zápasov')).toBeTruthy();
   });
 
   it('LIV-006 AC3: DSH-007 AC6: while offline the cards keep the last data, even when the 3 s reads fail', async () => {

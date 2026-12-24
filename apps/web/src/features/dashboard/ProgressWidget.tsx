@@ -2,6 +2,7 @@ import { Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useProgress } from './progress';
 import { ProgressBar } from './ProgressBar';
+import { usePublicLive } from './usePublicLive';
 
 /**
  * DSH-016: how far the tournament is, above the tabs. The prototype's "PRIEBEH TURNAJA" card; nothing until the
@@ -9,7 +10,9 @@ import { ProgressBar } from './ProgressBar';
  */
 export function ProgressWidget() {
   const { t } = useTranslation('dashboard');
-  const progress = useProgress();
+  const { data: progress, refetch } = useProgress();
+  // DSH-016 item 6: live with the tabs (DSH-001 item 2).
+  usePublicLive(() => void refetch({ cancelRefetch: false }));
   if (!progress) return null;
   const numbers = [
     ['present', progress.presentPlayers],
