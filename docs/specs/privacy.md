@@ -28,7 +28,8 @@ everything else is kept to the minimum and removed when no longer needed.
      the public-fields test covers it.
   6. The personal-link endpoint also gives the token's holder the time of their latest serving: SPN-009.
   7. Whether and when a player arrived (ADM-021) is for the organiser's console only: no public page, TV mode, public or
-     personal-link endpoint, referee or buffet answer returns it, and the public-fields test covers it.
+     personal-link endpoint, referee or buffet answer returns it, and the public-fields test covers it. The one exception
+     is the number of present players on the public page and the TV (DSH-016), with no name and no number of missing players.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
   2026-12-18: owner's decision (multi-tournament platform): item 4 added (organiser accounts are never public; `/turnaje`
   shows public fields only).
@@ -43,6 +44,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-22: item 6 delivered by #1391, the last one open; status implemented.
   2026-12-24: owner's decision (#1476, epic #1475): item 7 added. Status back to accepted until
   #1477's build.
+  2026-12-24: owner's decision (#1483, epic #1482): item 7 allows the number of present players to be public.
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented

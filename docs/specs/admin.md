@@ -670,8 +670,8 @@ and manage every tournament.
      mark them.
   5. Above the list the counter "Prítomní X / Y" shows the present and all active players of the tournament, whatever the
      search and the filters show.
-  6. Only the organiser's console shows attendance (PRV-001 item 7). The referee and buffet screens and their answers do
-     not carry it.
+  6. Only the organiser's console shows who is present (PRV-001 item 7). The referee and buffet screens and their answers
+     do not carry it. The public page and the TV show the number of present players only (DSH-016).
   7. Every change of the mark writes an audit entry with the player's id and no name (ADM-005).
   8. A player who is not present counts in no category and is not drawn into groups: DIV-001 item 7, DIV-004 items 3
      and 6, DIV-012 item 2.
@@ -683,4 +683,5 @@ and manage every tournament.
   changes no group, match or standing; leaving the tournament is a withdrawal (DIV-009) (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1476, epic #1475): the tick at the desk, the arrival-time column (an
   approved schema change, merged before the 27 December freeze), a player added by hand is present at once, attendance
-  visible to organisers only, players who are not present left out of the categories.
+  visible to organisers only, players who are not present left out of the categories. 2026-12-24: owner's decision (#1483,
+  epic #1482): the number of present players is public (item 6).
