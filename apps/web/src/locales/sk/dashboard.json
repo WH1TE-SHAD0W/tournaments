@@ -196,6 +196,7 @@
     "playing": "Hrajú",
     "played": "Odohrané zápasy",
     "total": "Zápasy spolu",
+    "percentSign": "%",
     "notStarted": "Zápasy ešte nezačali",
     "playoffsPending": "Play-off zápasy pribudnú po skupinách",
     "bar": "Priebeh turnaja",

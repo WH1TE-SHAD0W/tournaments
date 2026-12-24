@@ -8,7 +8,7 @@ export function ProgressBar({ played, total }: { played: number; total: number }
   const percent = progressPercent(played, total);
   return (
     <div className="progress-line">
-      <strong aria-hidden="true">{percent}<span>%</span></strong>
+      <strong aria-hidden="true">{percent}<span>{t('progress.percentSign')}</span></strong>
       <div
         className="progress-track"
         role="progressbar"
