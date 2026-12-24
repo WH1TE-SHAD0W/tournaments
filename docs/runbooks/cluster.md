@@ -324,7 +324,9 @@ ap -i <inventory> cluster-deploy.yml -e image_tag=<full-sha> --ask-become-pass
 ```
 
 It refuses a short SHA, a branch or `latest`, and a cluster that is not whole (no leader, or a node missing from
-Patroni). First one dump goes to the bucket (no app is updated unless one node uploaded it). Then one node at a time,
+Patroni). It moves every node's clone (`/srv/tournaments/repo`) to the commit and stops if a clone has local
+changes; the dump then uses that commit's backup script, so a fixed script counts at once (#1617). First one dump
+goes to the bucket (no app is updated unless one node uploaded it). Then one node at a time,
 **replicas first and the leader last**, and only while the two other nodes serve: the watchdog and `cloudflared`
 stop, the migrations run with the new image, the app is recreated, and once it is healthy the tunnel and the watchdog
 start again. Postgres, Patroni and etcd are never restarted. It ends with the summary line.
@@ -339,7 +341,8 @@ ap -i <inventory> cluster-deploy.yml -e image_tag=previous --ask-become-pass
 ```
 
 `previous` needs every node on the same image, with the same image before it recorded; otherwise it stops and lists
-what each node runs: give that older full SHA instead. `-e skip_backup=true` is accepted only with `previous`, or when the running commit has no backup script yet.
+what each node runs: give that older full SHA instead. `-e skip_backup=true` is accepted only with `previous`, or when the running commit has no backup script yet; with it the
+clones are moved only as each node is updated.
 
 ### 5.4 Planned leader move (switchover)
 Before maintenance on the leader's VM. On any node:

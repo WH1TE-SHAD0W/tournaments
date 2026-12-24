@@ -71,11 +71,13 @@ the repository. The steps: [cluster.md, 5.7](../runbooks/cluster.md#57-read-the-
 
 ## Error reports (Sentry)
 When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
-error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds
+error that answered `500` (one report each, next to its log line), also one inside sign-in. Without it nothing is sent. A server report holds
 the error's class, its database code (for example `42P01`), the stack frames, the method and the path with tokens
 masked. A public answer that does not match its own rules is not sent; its report names the wrong fields (`issues`),
 never their values. While the database is away or too busy (no free connection, or a query longer than 5 seconds),
-requests answer `503` and are only logged (`database not available for a request`), not reported. A report never holds
+requests answer `503`. Each has its log line (`database not available for a request`), and Sentry gets at most one report
+a minute from each server, all of them in one issue (fingerprint `database-outage`). A sign-in that fails for the same
+reason belongs to it too. A report never holds
 the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
 the server's log.
 
@@ -99,7 +101,7 @@ Sentry is therefore not how often something happened; the server's log has a lin
   same place (failed API calls with a different status or code count apart). Errors from another site's script show as one issue, "Script error.", tagged `cross_origin`; it is
   sent once a day and is one of the 3. A browser that cannot store its count sends nothing.
 - **Each server** sends at most 10 reports in an hour and 20 in 24 hours, crashes included. Of one kind (the same class,
-  code and route, or for a crash the same place) it sends at most 3 in an hour and 6 in 24 hours. The count is the file
+  code and route, or for a crash the same place; all database outages are one kind) it sends at most 3 in an hour and 6 in 24 hours. The count is the file
   `tournaments-sentry-reports.json` in the container's temporary folder: it survives a restart, and a deploy starts it
   again.
 

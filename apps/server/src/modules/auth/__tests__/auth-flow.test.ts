@@ -8,7 +8,7 @@ import { createApp } from '../../../app.js';
 import { createDb, type Db } from '../../../lib/db.js';
 import { parseEnv } from '../../../lib/env.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
-import { createAuth } from '../auth.js';
+import { createAuth, handleAuthRequest } from '../auth.js';
 import { HASHED_PASSWORD_SQL_PATTERN } from '../credentials.js';
 import { LOGIN_FAILURES_MAX, MAIL_PER_ACCOUNT_MAX } from '../routes.js';
 import { account, session, user, verification } from '../schema.js';
@@ -562,7 +562,8 @@ describe('Admin sign-in through the app (ADM-001)', () => {
       return true;
     }) as typeof process.stdout.write;
     try {
-      const answer = await createAuth(broken, { appOrigin: ORIGIN }).handler(
+      const { response: answer } = await handleAuthRequest(
+        createAuth(broken, { appOrigin: ORIGIN }),
         new Request(`${ORIGIN}/api/auth/sign-in/email`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', origin: ORIGIN },
