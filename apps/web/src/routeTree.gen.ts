@@ -52,6 +52,7 @@ import { Route as TTournamentIdPublicGroupsRouteImport } from './routes/t.$tourn
 import { Route as TTournamentIdPublicMatchesRouteImport } from './routes/t.$tournamentId._public.matches'
 import { Route as TTournamentIdPublicPlayerViewRouteImport } from './routes/t.$tournamentId._public.player-view'
 import { Route as TTournamentIdPublicPlayoffsRouteImport } from './routes/t.$tournamentId._public.playoffs'
+import { Route as TTournamentIdPublicSupportRouteImport } from './routes/t.$tournamentId._public.support'
 import { Route as TTournamentIdPublicTablesRouteImport } from './routes/t.$tournamentId._public.tables'
 import { Route as TTournamentIdRefereeIndexRouteImport } from './routes/t.$tournamentId.referee.index'
 import { Route as TTournamentIdRefereePinRouteImport } from './routes/t.$tournamentId.referee.pin'
@@ -288,6 +289,12 @@ const TTournamentIdPublicPlayoffsRoute =
     path: '/playoffs',
     getParentRoute: () => TTournamentIdPublicRoute,
   } as any)
+const TTournamentIdPublicSupportRoute =
+  TTournamentIdPublicSupportRouteImport.update({
+    id: '/support',
+    path: '/support',
+    getParentRoute: () => TTournamentIdPublicRoute,
+  } as any)
 const TTournamentIdPublicTablesRoute =
   TTournamentIdPublicTablesRouteImport.update({
     id: '/tables',
@@ -372,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/t/$tournamentId/matches': typeof TTournamentIdPublicMatchesRoute
   '/t/$tournamentId/player-view': typeof TTournamentIdPublicPlayerViewRoute
   '/t/$tournamentId/playoffs': typeof TTournamentIdPublicPlayoffsRoute
+  '/t/$tournamentId/support': typeof TTournamentIdPublicSupportRoute
   '/t/$tournamentId/tables': typeof TTournamentIdPublicTablesRoute
   '/t/$tournamentId/referee/pin': typeof TTournamentIdRefereePinRoute
   '/admin/t/$tournamentId/': typeof AdminTTournamentIdIndexRoute
@@ -418,6 +426,7 @@ export interface FileRoutesByTo {
   '/t/$tournamentId/matches': typeof TTournamentIdPublicMatchesRoute
   '/t/$tournamentId/player-view': typeof TTournamentIdPublicPlayerViewRoute
   '/t/$tournamentId/playoffs': typeof TTournamentIdPublicPlayoffsRoute
+  '/t/$tournamentId/support': typeof TTournamentIdPublicSupportRoute
   '/t/$tournamentId/tables': typeof TTournamentIdPublicTablesRoute
   '/t/$tournamentId/referee/pin': typeof TTournamentIdRefereePinRoute
   '/admin/t/$tournamentId': typeof AdminTTournamentIdIndexRoute
@@ -471,6 +480,7 @@ export interface FileRoutesById {
   '/t/$tournamentId/_public/matches': typeof TTournamentIdPublicMatchesRoute
   '/t/$tournamentId/_public/player-view': typeof TTournamentIdPublicPlayerViewRoute
   '/t/$tournamentId/_public/playoffs': typeof TTournamentIdPublicPlayoffsRoute
+  '/t/$tournamentId/_public/support': typeof TTournamentIdPublicSupportRoute
   '/t/$tournamentId/_public/tables': typeof TTournamentIdPublicTablesRoute
   '/t/$tournamentId/referee/pin': typeof TTournamentIdRefereePinRoute
   '/admin/t/$tournamentId/': typeof AdminTTournamentIdIndexRoute
@@ -524,6 +534,7 @@ export interface FileRouteTypes {
     | '/t/$tournamentId/matches'
     | '/t/$tournamentId/player-view'
     | '/t/$tournamentId/playoffs'
+    | '/t/$tournamentId/support'
     | '/t/$tournamentId/tables'
     | '/t/$tournamentId/referee/pin'
     | '/admin/t/$tournamentId/'
@@ -570,6 +581,7 @@ export interface FileRouteTypes {
     | '/t/$tournamentId/matches'
     | '/t/$tournamentId/player-view'
     | '/t/$tournamentId/playoffs'
+    | '/t/$tournamentId/support'
     | '/t/$tournamentId/tables'
     | '/t/$tournamentId/referee/pin'
     | '/admin/t/$tournamentId'
@@ -622,6 +634,7 @@ export interface FileRouteTypes {
     | '/t/$tournamentId/_public/matches'
     | '/t/$tournamentId/_public/player-view'
     | '/t/$tournamentId/_public/playoffs'
+    | '/t/$tournamentId/_public/support'
     | '/t/$tournamentId/_public/tables'
     | '/t/$tournamentId/referee/pin'
     | '/admin/t/$tournamentId/'
@@ -952,6 +965,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TTournamentIdPublicPlayoffsRouteImport
       parentRoute: typeof TTournamentIdPublicRoute
     }
+    '/t/$tournamentId/_public/support': {
+      id: '/t/$tournamentId/_public/support'
+      path: '/support'
+      fullPath: '/t/$tournamentId/support'
+      preLoaderRoute: typeof TTournamentIdPublicSupportRouteImport
+      parentRoute: typeof TTournamentIdPublicRoute
+    }
     '/t/$tournamentId/_public/tables': {
       id: '/t/$tournamentId/_public/tables'
       path: '/tables'
@@ -1060,6 +1080,7 @@ interface TTournamentIdPublicRouteChildren {
   TTournamentIdPublicMatchesRoute: typeof TTournamentIdPublicMatchesRoute
   TTournamentIdPublicPlayerViewRoute: typeof TTournamentIdPublicPlayerViewRoute
   TTournamentIdPublicPlayoffsRoute: typeof TTournamentIdPublicPlayoffsRoute
+  TTournamentIdPublicSupportRoute: typeof TTournamentIdPublicSupportRoute
   TTournamentIdPublicTablesRoute: typeof TTournamentIdPublicTablesRoute
 }
 
@@ -1068,6 +1089,7 @@ const TTournamentIdPublicRouteChildren: TTournamentIdPublicRouteChildren = {
   TTournamentIdPublicMatchesRoute: TTournamentIdPublicMatchesRoute,
   TTournamentIdPublicPlayerViewRoute: TTournamentIdPublicPlayerViewRoute,
   TTournamentIdPublicPlayoffsRoute: TTournamentIdPublicPlayoffsRoute,
+  TTournamentIdPublicSupportRoute: TTournamentIdPublicSupportRoute,
   TTournamentIdPublicTablesRoute: TTournamentIdPublicTablesRoute,
 }
 
