@@ -42,6 +42,11 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   // Every tab but Hráč ends with the sponsors card (SPN-007), which reads the sponsors at start-up; none here.
   await page.route('**/api/public/t/e2e/sponsors', (route) => route.fulfill({ json: { sponsors: [] } }));
 
+  // The progress card above the tabs (DSH-016) reads its numbers at start-up.
+  await page.route('**/api/public/t/e2e/progress', (route) =>
+    route.fulfill({ json: { presentPlayers: 0, playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false } }),
+  );
+
   const response = await page.goto('/t/e2e/tables');
   expect(response?.ok()).toBe(true);
 

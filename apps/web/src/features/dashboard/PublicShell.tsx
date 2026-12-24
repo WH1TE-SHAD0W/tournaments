@@ -4,6 +4,7 @@ import { Expand, MapPin, Moon, Sun, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format';
 import { ConnectionBadge } from './ConnectionBadge';
+import { ProgressWidget } from './ProgressWidget';
 import { useTheme } from './theme';
 import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
@@ -112,6 +113,7 @@ export function PublicShell() {
       </section>
 
       <div className="content-wrap">
+        <ProgressWidget />
         <div className="dashboard-panel">
           <nav className="tabs-row" aria-label={t('tabs.label')}>
             {(info?.support ? [...TABS, SUPPORT_TAB] : TABS).map((tab) => (

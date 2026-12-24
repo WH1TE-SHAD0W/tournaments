@@ -505,8 +505,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 5's "an answer that is not a success" applied to the organiser sign-out by #1443 (it counted any `2xx` before).
 
 ### DSH-016 The public page shows how far the tournament is
-- **Status:** accepted
-- **Delivered by:** the server part (item 2, the counting of items 1 and 3, and the note's condition of item 4) by #1484 (`GET /api/public/t/<id>/progress`, `apps/server/src/modules/public/progress.ts`, `__tests__/public-progress.test.ts`)
+- **Status:** implemented
+- **Delivered by:** the server part (item 2, the counting of items 1 and 3, and the note's condition of item 4) by #1484 (`GET /api/public/t/<id>/progress`, `apps/server/src/modules/public/progress.ts`, `__tests__/public-progress.test.ts`); items 1 and 3 to 6 on the public page by #1485 (`ProgressWidget.tsx` above the tabs in `PublicShell.tsx`, with the query in `progress.ts` and `ProgressBar.tsx`; `__tests__/ProgressWidget.test.tsx`, `e2e/public-live-scores.spec.ts`)
 - **Acceptance:**
   1. A widget above the tabs, on every tab of the public site (DSH-001), shows four numbers and a progress bar:
      **Prítomní** (active players marked present, ADM-021), **Hrajú** (active players in a started division, any stage
@@ -532,6 +532,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   and the tabs work either way (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decisions (#1483, epic #1482): the public sees the number of present players only;
   "playing" is players in a started division, not only those at a table; the total may change when playoffs start.
+  2026-12-24: the server read implemented by #1484 and the public page's widget by #1485; status implemented.
 
 ### DSH-017 A Winners tab shows the winners of each completed division
 - **Status:** accepted

@@ -189,5 +189,21 @@
     "yellow": "Žltá karta",
     "red": "Červená karta",
     "timeout": "Oddychový čas využitý"
+  },
+  "progress": {
+    "title": "PRIEBEH TURNAJA",
+    "present": "Prítomní",
+    "playing": "Hrajú",
+    "played": "Odohrané zápasy",
+    "total": "Zápasy spolu",
+    "percentSign": "%",
+    "notStarted": "Zápasy ešte nezačali",
+    "playoffsPending": "Play-off zápasy pribudnú po skupinách",
+    "bar": "Priebeh turnaja",
+    "value": "{{played}} z {{count}} zápasov, {{percent}} %",
+    "value_one": "{{played}} z {{count}} zápasu, {{percent}} %",
+    "value_few": "{{played}} z {{count}} zápasov, {{percent}} %",
+    "value_many": "{{played}} z {{count}} zápasov, {{percent}} %",
+    "value_other": "{{played}} z {{count}} zápasov, {{percent}} %"
   }
 }
