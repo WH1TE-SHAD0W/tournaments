@@ -17,8 +17,8 @@ confirmed, with the first-round pairings (**Zápas 1**, **Zápas 2**, …; a slo
 
 ## How many go through
 A division of **one group** with a bracket (DIV-005, BRK-002 item 4) has one list instead: **Všetci** (the default)
-or a number from 4. With **Všetci** everyone who can advance does, and no cut line is drawn. **Všetci** chosen again
-after a number counts the players active at that moment: after moving another player into the group, choose it again.
+or a number from 4. With **Všetci** everyone who can advance does, and no cut line is drawn. A player you place
+into the group later is covered by **Všetci** too; a number you chose stays as it is.
 Several groups work as follows.
 
 - **Koľko hráčov postupuje** sets the division's rule. Under **POSTUPUJÚ** choose **Z každej skupiny** (the default, 2

@@ -44,7 +44,7 @@ const json = (status: number, body: unknown = {}) => new Response(JSON.stringify
 function fakeServer(
   options: {
     groups?: BoardGroup[];
-    divisions?: Array<{ id: string; name: string }>;
+    divisions?: Array<{ id: string; name: string; stage?: string }>;
     others?: Record<string, BoardGroup[]>;
     moveAnswers?: Array<() => Response>;
     groupsFail?: boolean;
@@ -170,6 +170,50 @@ describe('DIV-003 AC2: a player who has not played moves out of a locked group',
     expect(movePosts(calls)[0].body).toEqual({ playerIds: ['p-peter'], targetDivisionId: 'div-b' });
   });
 
+  it('DIV-014 AC3: a division whose matches have not begun offers its groups, never the division alone, and promises no matches yet', async () => {
+    const { calls } = fakeServer({
+      divisions: [
+        { id: 'div-a', name: 'Muži', stage: 'group_stage' },
+        { id: 'div-b', name: 'Ženy', stage: 'started' },
+      ],
+      others: { 'div-b': womenLocked().map((g) => ({ ...g, locked: false })) },
+    });
+    renderScreen();
+    const target = within(await lockedPanel()).getByLabelText('Cieľ presunu');
+    await waitFor(() => expect(within(target).getByRole('option', { name: 'Skupina D' })).toBeInTheDocument());
+    expect(within(target).queryByRole('option', { name: 'Bez skupiny' })).not.toBeInTheDocument();
+    const dialog = await pickAndOpen('p-peter', 'g:g-9');
+    expect(dialog).toHaveTextContent('Zápasy v kategórii Ženy ešte nezačali; nové vzniknú, keď ich spustíte.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Presunúť hráča' }));
+    await waitFor(() => expect(movePosts(calls)).toHaveLength(1));
+    expect(movePosts(calls)[0].body).toEqual({ playerIds: ['p-peter'], targetDivisionId: 'div-b', targetGroupId: 'g-9' });
+    expect(await screen.findByText('Hráč je presunutý.')).toBeInTheDocument();
+  });
+
+  it('DIV-014 AC3: a division that started meanwhile refuses the move, and the panel then offers its groups', async () => {
+    const divisions = [
+      { id: 'div-a', name: 'Muži', stage: 'group_stage' },
+      { id: 'div-b', name: 'Ženy', stage: 'pool' },
+    ];
+    const others: Record<string, BoardGroup[]> = { 'div-b': [] };
+    fakeServer({
+      divisions,
+      others,
+      moveAnswers: [() => json(400, { code: 'VALIDATION_ERROR', field: 'targetGroupId' })],
+    });
+    renderScreen();
+    const target = within(await lockedPanel()).getByLabelText('Cieľ presunu');
+    await waitFor(() => expect(within(target).getByRole('option', { name: 'Bez skupiny' })).toBeInTheDocument());
+    const dialog = await pickAndOpen('p-peter', 'd:div-b');
+    // The other organiser starts the division now.
+    divisions[1].stage = 'started';
+    others['div-b'].push(...womenLocked().map((g) => ({ ...g, locked: false })));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Presunúť hráča' }));
+    expect(await screen.findByText('Vybraný cieľ sa medzitým zmenil. Vyberte cieľ znova.')).toBeInTheDocument();
+    await waitFor(() => expect(within(target).getByRole('option', { name: 'Skupina D' })).toBeInTheDocument());
+    expect(within(target).queryByRole('option', { name: 'Bez skupiny' })).not.toBeInTheDocument();
+  });
+
   it('DIV-003 AC2: when the groups of another division fail to load, its targets are left out and a hint says so', async () => {
     fakeServer({
       divisions: [
@@ -216,7 +260,7 @@ describe('DIV-003 AC2: a player who has not played moves out of a locked group',
     ['the player is not present', 409, 'INVALID_STATE', 'arrived', 'Hráč nie je prítomný, preto sa nedá presunúť do začatej kategórie. Najprv ho označte ako prítomného v zozname hráčov.'],
     ['the player is not active', 400, 'VALIDATION_ERROR', 'playerId', 'Presunúť sa dá iba aktívny hráč.'],
     ['the target division has left the group stage', 409, 'MATCH_LOCKED', 'targetGroupId', 'Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť.'],
-    ['the target group is not locked', 400, 'VALIDATION_ERROR', 'targetGroupId', 'Cieľová skupina musí byť zamknutá.'],
+    ['the target group is not locked', 400, 'VALIDATION_ERROR', 'targetGroupId', 'Vybraný cieľ sa medzitým zmenil. Vyberte cieľ znova.'],
   ])('DIV-003 AC2: a refusal because %s shows its translated reason', async (_name, status, code, field, text) => {
     fakeServer({ moveAnswers: [() => json(status, { code, field })] });
     renderScreen();

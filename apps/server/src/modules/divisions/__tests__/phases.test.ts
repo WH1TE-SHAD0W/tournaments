@@ -151,7 +151,8 @@ describe('DIV-012 (#1317): phases and "Vytvoriť ďalšiu fázu"', () => {
       const after = await addPlayerByHand(db, { name: 'Ján Vlček', age: 30, sex: 'M' }, 'admin@example.test', false, T);
       expect((await row(db, after.player.id)).phase).toBe(2);
 
-      await service.movePlayersDivision(db, { playerIds: [after.player.id], targetDivisionId: 'old' } as never);
+      await db.insert(groups).values({ id: 'old-a', divisionId: 'old', name: 'Skupina A' });
+      await service.movePlayersDivision(db, { playerIds: [after.player.id], targetDivisionId: 'old', targetGroupId: 'old-a' });
       expect((await row(db, after.player.id)).phase).toBe(1);
     } finally {
       await cleanup();

@@ -53,6 +53,9 @@ async function divisionOf(db: Db, playerId: string) {
   return p.divisionId;
 }
 
+/** The first group of a started division: a move into it names one (DIV-014 item 3). */
+const groupIn = async (db: Db, divisionId: string) => (await db.select().from(groups).where(eq(groups.divisionId, divisionId)))[0]!.id;
+
 describe('DIV-003 AC1: a bulk move is allowed until the groups lock', () => {
   it('DIV-003 AC1: a bulk move in stage pool moves every selected player', async () => {
     const { db, cleanup, app, ids } = await setup('pool');
@@ -72,7 +75,7 @@ describe('DIV-003 AC1: a bulk move is allowed until the groups lock', () => {
     const { db, cleanup, app, ids } = await setup('started');
     try {
       const chosen = [ids['div-a'][0], ids['div-a'][1]];
-      const res = await postMove(app, { playerIds: chosen, targetDivisionId: 'div-b' });
+      const res = await postMove(app, { playerIds: chosen, targetDivisionId: 'div-b', targetGroupId: await groupIn(db, 'div-b') });
       expect(res.status).toBe(200);
       expect(res.json.movedCount).toBe(2);
       for (const id of chosen) {
@@ -94,7 +97,7 @@ describe('DIV-003 AC1: a bulk move is allowed until the groups lock', () => {
     const { db, cleanup, app, ids } = await setup('started');
     try {
       const chosen = [ids['div-b'][0], ids['div-b'][1]];
-      const res = await postMove(app, { playerIds: chosen, targetDivisionId: 'div-a' });
+      const res = await postMove(app, { playerIds: chosen, targetDivisionId: 'div-a', targetGroupId: await groupIn(db, 'div-a') });
       expect(res.status).toBe(200);
       for (const id of chosen) expect(await divisionOf(db, id)).toBe('div-a');
     } finally {

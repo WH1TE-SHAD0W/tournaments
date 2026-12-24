@@ -178,7 +178,7 @@
         "gone": "Kategória už neexistuje. Zoznam sa obnovil.",
         "notDrawn": "Skupiny ešte nie sú vytvorené, preto sa zápasy v skupinách nedajú začať. Najprv kategóriu spustite.",
         "empty": "V kategórii nie sú žiadni hráči, preto sa nedá spustiť. Najprv do nej pridajte hráčov.",
-        "playerGroup": "Nie každý aktívny hráč má skupinu, alebo je v skupine odhlásený hráč. Priraďte hráčov v obrazovke Skupiny a skúste to znova.",
+        "playerGroup": "Nie každý aktívny hráč má skupinu, alebo je v skupine odhlásený hráč. Hráčov bez skupiny nájdete v obrazovke Hráči cez filter „Bez skupiny“; presuňte ich do skupiny a skúste to znova.",
         "session": "Relácia správcu skončila. Prihláste sa znova.",
         "noAnswer": "Odpoveď servera nedorazila, takže nie je isté, či krok prebehol. Skúste to znova: krok sa odošle s rovnakou požiadavkou a server ho nevykoná dvakrát.",
         "retry": "Krok sa nepodarilo dokončiť, pretože iná akcia ešte prebieha. Zoznam sa obnovil; skontrolujte fázu a skúste znova.",

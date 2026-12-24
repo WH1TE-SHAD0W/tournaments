@@ -40,9 +40,9 @@ Above the division cards, the **Časová os veku** shows every division as a blo
 **What the numbers count (#1296).** A block and its card show, for a division that has not started, the active,
 present players of its phase whose age and sex fit its range, in no division or in another division that has not started.
 Before the players arrive the numbers are therefore 0 while the bars already show everyone registered. A player who fits two divisions counts once, in the narrower range (tie: first by
-name). A started division shows the players it holds, and they are not counted anywhere else. A player without an age
-or sex, a player you moved by hand, and a placed player who fits no division of the phase count in the division they are
-in. This is exactly who the division takes when it starts (#1317). A player who is not present counts in no division
+name). A started division shows the players it holds, and they are not counted anywhere else. A player whose
+sex is **Neuvádzať** fits only a division for any sex (#1527). A player with no age or sex on record, a player you moved
+by hand, and a placed player who fits no division of the phase count in the division they are in. This is exactly who the division takes when it starts (#1317). A player who is not present counts in no division
 that has not started, even when you moved or placed them there by hand (#1478). The **V kategórii je málo hráčov.** warning and the
 share use the same number. Saving a timeline edit does not place players who are in no division yet; the start does.
 While you drag an edge, the blocks, the cards'

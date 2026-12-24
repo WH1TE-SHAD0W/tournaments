@@ -19,7 +19,7 @@ const UNPLAYED_STATUSES = ['scheduled', 'called'] as const;
 export interface RelocateRequest {
   playerId: string;
   targetDivisionId: string;
-  /** Required when the target division's groups are locked. */
+  /** Required when the target division has started (DIV-003 Default, DIV-014 item 3). */
   targetGroupId?: string;
 }
 
@@ -143,7 +143,8 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   // his remaining matches are a withdrawal matter (DIV-009 AC2), not a move.
   if (srcLocked && player.status !== 'active') throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
 
-  // Target group: required, and used, whenever the target division's groups are locked.
+  // Target group: required, and used, whenever the target division has started. In stage `started` its groups are not
+  // locked yet, so the player only gets a place there and no match (DIV-014 item 3).
   const targetGroups = await tx.select().from(groups).where(eq(groups.divisionId, tdiv.id));
   let tgroup: (typeof targetGroups)[number] | undefined;
   if (req.targetGroupId !== undefined) {
@@ -152,9 +153,9 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
       const [other] = await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, req.targetGroupId)).limit(1);
       throw other ? new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId') : new AppError(404, ERROR_CODES.NOT_FOUND, 'targetGroupId');
     }
-    if (!tgroup.locked) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
-    if (tdiv.stage !== 'group_stage') throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'targetGroupId');
-  } else if (targetGroups.some((g) => g.locked)) {
+    if (!tgroup.locked && tdiv.stage !== 'started') throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+    if (tgroup.locked && tdiv.stage !== 'group_stage') throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'targetGroupId');
+  } else if (tdiv.stage === 'started' || targetGroups.some((g) => g.locked)) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
   }
   if (src && tgroup && src.grp.id === tgroup.id) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
@@ -228,7 +229,7 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   // each is the lowest round in which neither of the two has a match, otherwise a new round after the
   // last one (in an odd group these are the byes).
   let created = 0;
-  if (tgroup) {
+  if (tgroup?.locked) {
     const others = (await tx.select({ playerId: groupMemberships.playerId }).from(groupMemberships).where(eq(groupMemberships.groupId, tgroup.id))).map((r) => r.playerId).filter((id) => id !== player.id);
     // A member already withdrawn keeps his place in the locked group: the match against him is given to the moved
     // player as a walkover at once (DIV-009 AC2, RUL-014), not scheduled.

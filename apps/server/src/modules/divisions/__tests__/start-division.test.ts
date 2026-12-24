@@ -338,12 +338,14 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
       expect(lateManDb.divisionId).toBeNull();
 
       // REG-006 AC3: Only the admin places the late registrant into a started/grouped division by hand
+      const [menGroup] = await db.select().from(groups).where(eq(groups.divisionId, menDivId));
       const manualMoveRes = await adminApp.request('/api/divisions/move-players', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-manual-move-late' },
         body: JSON.stringify({
           playerId: lateManBody.player.id,
           targetDivisionId: menDivId,
+          targetGroupId: menGroup!.id, // DIV-014 item 3: a started division needs the group
         }),
       });
       expect(manualMoveRes.status).toBe(200);

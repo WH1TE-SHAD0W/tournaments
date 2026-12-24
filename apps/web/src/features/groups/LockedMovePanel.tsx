@@ -22,18 +22,22 @@ export interface LockedMoveNotice {
 export interface PanelDivision {
   id: string;
   name: string;
+  /** In `started` its groups are drawn and not locked: the move names one of them (DIV-014 item 3). */
+  stage?: string;
 }
 
 /**
- * One target the picker offers (DIV-003 AC2): a locked group of any division (`g:`), or a division whose groups are not
- * locked, joined without a group (`d:`). `divisionId` is always the division the move names.
+ * One target the picker offers (DIV-003 AC2, DIV-014 Default): a group of any started division (`g:`), or a division that
+ * has not started, joined without a group (`d:`). `divisionId` is always the division the move names.
  */
 interface Target {
   value: string;
   divisionId: string;
   divisionName: string;
-  /** The locked group, or null for a division joined without a group. */
+  /** The group, or null for a division joined without a group. */
   groupId: string | null;
+  /** The target's group matches exist, so the move creates the player's new ones. */
+  matches: boolean;
   label: string;
 }
 
@@ -47,8 +51,8 @@ const NO_PICK: Pick = { playerId: '', target: '' };
 
 /**
  * The control for DIV-003 AC2: a player who has not played moves out of a locked group, into a locked group of any division
- * (the same one included) or into a division whose groups are not locked. It is a separate, confirmed and immediate action,
- * outside the staged preview (DIV-007 AC3). The server decides every refusal; the panel shows its reason and keeps the
+ * (the same one included), into a drawn group of a division whose matches have not begun (DIV-014), or into a division
+ * not started. It is a separate, confirmed and immediate action, outside the staged preview (DIV-007 AC3). The server decides every refusal; the panel shows its reason and keeps the
  * choices. A lost answer keeps the dialog open, and the retry sends the same request again (the RPC client keeps the
  * request id for the same body).
  */
@@ -86,8 +90,9 @@ export function LockedMovePanel({
   const members = locked.flatMap((g) => g.members.map((m) => ({ ...m, group: g })));
   const chosen = members.find((m) => m.playerId === pick.playerId);
 
-  // The targets: a locked group (not the one the player is in) of each division that has one; a division with no locked
-  // group is offered once, to be joined without a group. A division whose groups are not read yet is not offered.
+  // The targets: a locked group (not the one the player is in) of each division that has one; the drawn groups of a
+  // division in stage `started`; a division that has not started is offered once, to be joined without a group. A
+  // division whose groups are not read yet is not offered.
   const targets: Target[] = [];
   const sections: Array<{ divisionId: string; divisionName: string; targets: Target[] }> = [];
   divisions.forEach((d, i) => {
@@ -95,10 +100,12 @@ export function LockedMovePanel({
     if (list === undefined) return;
     const lockedHere = list.filter((g) => g.locked && !(chosen !== undefined && chosen.group.id === g.id));
     const own: Target[] = list.some((g) => g.locked)
-      ? lockedHere.map((g) => ({ value: `g:${g.id}`, divisionId: d.id, divisionName: d.name, groupId: g.id, label: g.name }))
+      ? lockedHere.map((g) => ({ value: `g:${g.id}`, divisionId: d.id, divisionName: d.name, groupId: g.id, matches: true, label: g.name }))
       : d.id === divisionId
         ? []
-        : [{ value: `d:${d.id}`, divisionId: d.id, divisionName: d.name, groupId: null, label: t('lockedMove.noGroup') }];
+        : d.stage === 'started'
+          ? list.map((g) => ({ value: `g:${g.id}`, divisionId: d.id, divisionName: d.name, groupId: g.id, matches: false, label: g.name }))
+          : [{ value: `d:${d.id}`, divisionId: d.id, divisionName: d.name, groupId: null, matches: false, label: t('lockedMove.noGroup') }];
     if (own.length === 0) return;
     sections.push({ divisionId: d.id, divisionName: d.name, targets: own });
     targets.push(...own);
@@ -113,7 +120,7 @@ export function LockedMovePanel({
           ? { playerIds: [input.playerId], targetDivisionId: input.target.divisionId }
           : { playerIds: [input.playerId], targetDivisionId: input.target.divisionId, targetGroupId: input.target.groupId },
       ),
-    onSuccess: (answer) => {
+    onSuccess: (answer, input) => {
       // A move can change the groups of both divisions, so every group read is made again.
       void queryClient.invalidateQueries({ queryKey: ['admin', 'groups'] });
       // The players of both divisions change: the placement list and the players list are read again.
@@ -122,10 +129,12 @@ export function LockedMovePanel({
       setConfirming(null);
       setFailure(null);
       setPick(NO_PICK);
-      onNotice(answer.unevenWarning ? { tone: 'ok', text: t('unevenWarning') } : { tone: 'ok', text: t('lockedMove.done') });
+      onNotice(answer.unevenWarning ? { tone: 'ok', text: t('unevenWarning') } : { tone: 'ok', text: t(input.target.matches ? 'lockedMove.done' : 'lockedMove.doneNoMatches') });
     },
     onError: (error) => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'groups'] });
+      // A division that started meanwhile now takes the player into a group only: its stage is read again too.
+      void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
       // A lost answer keeps the dialog open: the same request is sent again from there. A refusal closes it and is shown here.
       if (isUnanswered(error)) {
         setFailure(refusalText(error));
@@ -324,7 +333,11 @@ function LockedMoveDialog({
           {toGroup ? (
             <>
               <p>{t('lockedMove.dialogLine', { name, from, to: target.label, division: target.divisionName })}</p>
-              <p>{t('lockedMove.dialogDeletes', { from, to: target.label })}</p>
+              <p>
+                {target.matches
+                  ? t('lockedMove.dialogDeletes', { from, to: target.label })
+                  : t('lockedMove.dialogDeletesDrawn', { from, division: target.divisionName })}
+              </p>
             </>
           ) : (
             <>

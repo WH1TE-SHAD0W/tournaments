@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { adminKey, adminRequest } from '../admin/admin-api';
-import { divisionsKey } from '../divisions/divisions-api';
+import { divisionsKey, fetchDivisions } from '../divisions/divisions-api';
 import { EmptyState } from '../admin/shared';
 import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
@@ -24,6 +24,7 @@ import { SharedNames } from './SharedNames';
 import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
+import { unplacedPlayers, type PlacementFilter } from './placement-filter';
 import { DEFAULT_SORT, nextSort, sortPlayers, type PlayersSort } from './players-sort';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, playersKey, playersListPrefix, type AdminPlayer, type PlayerStatus, type PlayersFilter } from './players-api';
 
@@ -64,6 +65,8 @@ export function PlayersScreen() {
   const [arrivedFilter, setArrivedFilter] = useState<'' | 'present' | 'missing'>('');
   /** ADM-003 item 6: the status filter, empty for every status. */
   const [statusFilter, setStatusFilter] = useState<'' | PlayerStatus>('');
+  /** ADM-003 item 8: who is in no category or group yet; worked out here from the whole list, not sent to the server. */
+  const [placementFilter, setPlacementFilter] = useState<PlacementFilter>('');
   /** ADM-003 item 7: kept here, not in the table, so it survives an empty answer; leaving the screen drops it. */
   const [sort, setSort] = useState<PlayersSort>(DEFAULT_SORT);
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
@@ -99,7 +102,7 @@ export function PlayersScreen() {
     ...(arrivedFilter ? { arrived: arrivedFilter === 'present' } : {}),
     ...(statusFilter ? { status: statusFilter } : {}),
   };
-  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined || filter.arrived !== undefined || filter.status);
+  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined || filter.arrived !== undefined || filter.status || placementFilter);
 
   const divisions = useQuery({
     queryKey: divisionOptionsKey(),
@@ -123,6 +126,14 @@ export function PlayersScreen() {
     retry: false,
     refetchInterval: 30_000,
   });
+  // ADM-003 item 8: the categories with their ranges and stages, read again like the list, since a start changes both.
+  const categories = useQuery({
+    queryKey: divisionsKey,
+    queryFn: () => adminRequest(queryClient, fetchDivisions),
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const unplaced = everyone.data && categories.data ? unplacedPlayers(categories.data, everyone.data) : null;
   // The review of the waiting players reads the whole list, not the search or the division filter.
   const waiting = waitingOldestFirst(everyone.data ?? []);
   const activeCount = (everyone.data ?? []).filter((player) => player.status === 'active').length;
@@ -135,7 +146,7 @@ export function PlayersScreen() {
   const withdrawingNow = withdrawing ? (everyone.data?.find((player) => player.id === withdrawing.player.id) ?? withdrawing.player) : null;
   // The delete dialog sends the version the list has now: after a stale-version refusal the refreshed record is used.
   const deletingNow = deleting ? (everyone.data?.find((player) => player.id === deleting.player.id) ?? deleting.player) : null;
-  const rows = players.data ?? [];
+  const rows = placementFilter === '' ? (players.data ?? []) : (players.data ?? []).filter((player) => unplaced?.[placementFilter].has(player.id));
   const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
   // A selected player stays while the unfiltered list or the rows on screen still have him. A player who registered
@@ -192,7 +203,6 @@ export function PlayersScreen() {
     refreshAfterChange();
     setSelected(new Set());
     const parts = [t('bulk.moved', { count: outcome.count, division: outcome.divisionName })];
-    if (outcome.noGroupYet) parts.push(t('bulk.noGroupYet'));
     if (outcome.uneven) parts.push(t('bulk.unevenWarning'));
     focusNoticeNext.current = true;
     setNotice(parts.join(' '));
@@ -346,7 +356,17 @@ export function PlayersScreen() {
         </button>
       </div>
     );
-  } else if (players.isPending) {
+  } else if (placementFilter !== '' && unplaced === null && (categories.isError || everyone.isError)) {
+    // Without the categories nobody can be called unplaced: say so instead of an empty list.
+    body = (
+      <div className="admin-players-error" role="alert">
+        <p>{t('placement.failed')}</p>
+        <button type="button" className="admin-secondary-button" onClick={() => void Promise.all([categories.refetch(), everyone.refetch()])}>
+          {t('states.error.retry')}
+        </button>
+      </div>
+    );
+  } else if (players.isPending || (placementFilter !== '' && unplaced === null)) {
     body = (
       <div className="admin-players-status" role="status">
         {t('states.loading')}
@@ -438,6 +458,16 @@ export function PlayersScreen() {
                   {t(`status.${status}`)}
                 </option>
               ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
+          {/* ADM-003 item 8: who still needs a category or a group, with how many there are; from here they are ticked and moved. */}
+          <label className="admin-select-wrap">
+            <span className="sr-only">{t('placement.label')}</span>
+            <select value={placementFilter} onChange={(event) => setPlacementFilter(event.target.value as PlacementFilter)}>
+              <option value="">{t('placement.all')}</option>
+              <option value="noDivision">{unplaced ? t('placement.noDivisionCount', { n: unplaced.noDivision.size }) : t('placement.noDivision')}</option>
+              <option value="noGroup">{unplaced ? t('placement.noGroupCount', { n: unplaced.noGroup.size }) : t('placement.noGroup')}</option>
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
@@ -548,7 +578,7 @@ export function PlayersScreen() {
         )}
         {body}
         {/* The count only once an answer is shown: never "0" while the list is loading or after a failed answer. */}
-        {players.data !== undefined && !players.isError && (
+        {players.data !== undefined && !players.isError && (placementFilter === '' || unplaced !== null) && (
           <div className="admin-table-footer">
             <span>{t('footer.shown', { count: rows.length })}</span>
             {/* ADM-019 item 1: the count of the marked players, next to the shown count; admin-only. */}

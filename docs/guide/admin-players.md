@@ -13,6 +13,7 @@ red and the name struck through) and the category as a small chip. Nothing about
 - **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**. A nickname finds its player too; the row shows the real name with the nickname after it (**Jakub Kováč · *Kubo***).
 - **Filtrovať podľa kategórie**: show one division, or **Všetky kategórie**.
 - **Filtrovať podľa stavu**: **Všetky stavy**, or only **Aktívny**, **Čaká na schválenie**, **Na čakacej listine** or **Odhlásený** players. The search and all the filters work together.
+- **Filtrovať podľa zaradenia**: **Bez kategórie** lists the present players who count in no category (the **Nepriradení** of the Kategórie screen); **Bez skupiny** lists the active players of a started category who have no group. Each shows its number for the whole tournament, whatever the other filters show.
 - **Sort**: tap a column heading (**Prítomnosť**, **Hráč**, **Vek**, **Pohlavie**, **Stav**, **Zdroj**, **Kategória**, **Fáza**) for ascending order, tap it again for descending (the list opens sorted by **Hráč**, so the first tap on that one gives descending); an arrow shows the sorted column. Equal values follow by name and empty values are always last; **Prítomnosť** sorts by the time of arrival. The order stays while you search or filter, ticked players stay ticked, and leaving the screen returns to the order by name.
 - An empty age or sex means not given; a dash in the division column means no division yet. Phone and email show only when you edit.
 - **Fáza**, next to the division, is the player's phase (1, 2, …). A new player is in the latest phase; **Vytvoriť ďalšiu fázu** on the divisions screen moves everyone not yet playing to the next one (see `admin-divisions.md`).
@@ -27,7 +28,7 @@ Registering is not enough: a player must also turn up (ADM-021). At the desk the
    people to call before a category starts.
 
 Only present players count in a category and start in it ([starting a category](admin-division-stages.md)). Someone who
-comes after the start is ticked here, then taken into the next phase or, once the group matches have started, moved by hand into a group
+comes after the start is ticked here, then taken into the next phase or [placed by hand](#place-a-left-out-player-by-hand) into a group
 ([late arrivals](divisions-and-groups.md#when-something-goes-wrong)).
 
 - Two organisers can tick at the same time; the first time of arrival stays.
@@ -90,4 +91,18 @@ registration form.
 
 ## Move several players
 1. Tick players, or **Vybrať všetkých zobrazených hráčov**; the selection survives search and filter, and the bar counts all of it. Only active players have a tick box: a waiting player is accepted first ([review](admin-review-waiting.md)).
-2. Pick **Presunúť do kategórie…** and press **Presunúť vybraných**. A locked division asks for a group. A player with a played or running match cannot move; a refusal says that nobody moved.
+2. Pick **Presunúť do kategórie…** and press **Presunúť vybraných**. A category that has started (**Začatá**, or its group matches running) asks for a group. A player with a played or running match cannot move; a refusal says that nobody moved.
+
+## Place a left-out player by hand
+For a player who is here but was not drawn: they came late, fit no category, or were missed (DIV-014). The normal way for
+several late players is still **Vytvoriť ďalšiu fázu**; this is the way past the draw. The app never does it by itself.
+1. Tick the player as **Prítomný**, if they are not yet.
+2. Set **Filtrovať podľa zaradenia** to **Bez kategórie** (or **Bez skupiny**) and tick the player's box.
+3. Pick the category. If it has started, pick one of its groups too; press **Presunúť vybraných**.
+
+What happens then:
+- A category that has not started keeps the player as moved by hand and draws them at its start.
+- In a started category the player becomes the last one of the group. Nobody else changes place. Before **Začať zápasy** no
+  match is made yet; after it, the player's matches against the group are created at once.
+- The age range and the sex rule do not stop a move by hand, and the groups may become uneven.
+- A category in its play-off or finished takes nobody. If one ticked player is refused, none is moved.

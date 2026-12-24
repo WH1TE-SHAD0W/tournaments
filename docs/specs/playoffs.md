@@ -64,7 +64,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      a number above the eligible players counts as everyone too. When everyone advances there is no cut line and no tie for
      the last spot (settled by default, 2026-12-24).
      Default: choosing "Všetci" after a smaller number stores the number of the division's active players. A player
-     moved into the locked group afterwards is not covered by it until "Všetci" is chosen again (settled by default,
+     placed by hand into the group afterwards is covered too: everyone still advances (DIV-014 item 9; settled by default,
      2026-12-24).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
@@ -75,6 +75,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   now it sent the usual 2.
   2026-12-24: item 4 implemented on the server and the public Groups tab via #1498.
   2026-12-24: item 4's admin screen implemented via #1499.
+  2026-12-24: item 4's last Default follows DIV-014 item 9 (#1527): "Všetci" covers a player placed later.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted

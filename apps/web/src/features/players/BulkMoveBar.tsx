@@ -13,8 +13,6 @@ export interface MoveOutcome {
   divisionName: string;
   /** The server's uneven-size warning (DIV-007 AC2). */
   uneven: boolean;
-  /** The target has generated groups, none locked: the players have no group there yet. */
-  noGroupYet: boolean;
 }
 
 /**
@@ -39,7 +37,7 @@ function refusalKey(code: string, field: string | undefined): RefusalKey {
   if (code === 'MATCH_LOCKED' && field === 'playerId') return 'matchLocked';
   if (code === 'MATCH_LOCKED' && field === 'targetGroupId') return 'targetStage';
   if (code === 'VALIDATION_ERROR' && field === 'playerId') return 'notActive';
-  // Relocate refuses a target group that is not locked, or that a player already belongs to (both VALIDATION_ERROR).
+  // No group for a category that has started meanwhile, or one a player already belongs to (both VALIDATION_ERROR).
   if (code === 'VALIDATION_ERROR' && field === 'targetGroupId') return 'targetGroup';
   if (code === 'NOT_FOUND' && (field === 'playerIds' || field === 'playerId')) return 'gone';
   if (code === 'NOT_FOUND' && field === 'targetDivisionId') return 'targetGone';
@@ -51,7 +49,7 @@ function refusalKey(code: string, field: string | undefined): RefusalKey {
 
 /**
  * The bulk move (DIV-003 AC1 and AC2), in the prototype's `admin-bulk-bar`: the count of the selection, the target
- * division and, when the target has locked groups, the group the server requires. It sits in the flow above the table,
+ * division and, when the target has started, the group the server requires (DIV-014). It sits in the flow above the table,
  * so it never covers a row. A save sends the selection sorted by id and the target; a retry after a lost answer is the
  * same body, so the RPC client sends the same request id and the server saves the move once.
  */
@@ -91,8 +89,10 @@ export function BulkMoveBar({
     retry: false,
   });
   const targetGroups = groups.data ?? [];
-  const lockedGroups = targetGroups.filter((group) => group.locked);
-  const groupRequired = lockedGroups.length > 0;
+  // DIV-014 item 3: a category between its draw and its group matches has groups that are not locked yet.
+  const started = divisions.find((division) => division.id === targetId)?.stage === 'started';
+  const choices = started ? targetGroups : targetGroups.filter((group) => group.locked);
+  const groupRequired = started || choices.length > 0;
   const groupReady = targetId === '' || (groups.isSuccess && (!groupRequired || groupId !== ''));
   const count = selectedIds.length;
   const targetName = divisions.find((division) => division.id === targetId)?.name ?? '';
@@ -101,10 +101,9 @@ export function BulkMoveBar({
     mutationFn: (body: BulkMoveInput) => adminRequest(queryClient, () => movePlayersToDivision(body)),
     onSuccess: (answer) => {
       setRefusal(null);
-      const noGroupYet = targetGroups.length > 0 && !groupRequired;
       setTargetId('');
       setGroupId('');
-      onMoved({ count: answer.movedCount, divisionName: targetName, uneven: answer.unevenWarning !== undefined, noGroupYet });
+      onMoved({ count: answer.movedCount, divisionName: targetName, uneven: answer.unevenWarning !== undefined });
     },
     onError: (error) => {
       if (isNoAnswer(error)) {
@@ -116,10 +115,10 @@ export function BulkMoveBar({
         const key = refusalKey(error.code, error.field);
         const text = t(REFUSAL_KEYS[key]);
         setRefusal(key === 'generic' ? `${text} ${translateErrorCode(error.code)}` : text);
-        // The target's groups changed under the screen (locked, or a player already there): read them again.
+        // The target changed under the screen (started, locked, or a player already there): read it again.
         if (key === 'targetGroup' || key === 'targetStage') void groups.refetch();
-        if (key === 'targetGone') void queryClient.invalidateQueries({ queryKey: divisionOptionsKey() });
-        if (key === 'gone' || key === 'targetGone') onRefreshList();
+        if (key === 'targetGone' || key === 'targetGroup' || key === 'targetStage') void queryClient.invalidateQueries({ queryKey: divisionOptionsKey() });
+        if (key === 'gone' || key === 'targetGone' || key === 'targetGroup' || key === 'targetStage') onRefreshList();
         return;
       }
       setRefusal(t(REFUSAL_KEYS.generic));
@@ -189,7 +188,7 @@ export function BulkMoveBar({
             <span className="sr-only">{t('bulk.group')}</span>
             <select value={groupId} onChange={(event) => { setGroupId(event.target.value); setRefusal(null); }} disabled={move.isPending}>
               <option value="">{t('bulk.groupPlaceholder')}</option>
-              {lockedGroups.map((group) => (
+              {choices.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
                 </option>

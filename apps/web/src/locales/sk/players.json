@@ -155,7 +155,7 @@
     "targetPlaceholder": "Presunúť do kategórie…",
     "group": "Cieľová skupina",
     "groupPlaceholder": "Vyberte skupinu…",
-    "groupNeeded": "Kategória má uzamknuté skupiny. Vyberte skupinu, do ktorej sa hráči presunú.",
+    "groupNeeded": "Kategória už začala. Vyberte skupinu, do ktorej sa hráči presunú.",
     "groupsLoading": "Načítavajú sa skupiny kategórie…",
     "groupsFailed": "Skupiny kategórie sa nepodarilo načítať. Presun nie je možné odoslať.",
     "submit": "Presunúť vybraných",
@@ -171,7 +171,7 @@
       "matchLocked": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich už má odohraný alebo spustený zápas.",
       "notActive": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich nie je aktívny, a preto sa nedá presunúť do skupiny.",
       "targetStage": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Cieľová kategória už nie je vo fáze skupín.",
-      "targetGroup": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná skupina nie je uzamknutá, alebo je v nej už niektorý z vybraných hráčov. Vyberte inú skupinu.",
+      "targetGroup": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Kategória už začala a treba vybrať skupinu, alebo je vo vybranej skupine už niektorý z vybraných hráčov. Vyberte skupinu znova.",
       "gone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z vybraných hráčov už v turnaji nie je; zoznam sa obnovuje.",
       "targetGone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná kategória už neexistuje; zoznam sa obnovuje.",
       "groupSize": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Skupina by zostala s menej ako dvoma hráčmi.",
@@ -182,8 +182,7 @@
     "hidden_one": "{{count}} hráč je skrytý filtrom",
     "hidden_few": "{{count}} hráči sú skrytí filtrom",
     "hidden_many": "{{count}} hráčov je skrytých filtrom",
-    "hidden_other": "{{count}} hráčov je skrytých filtrom",
-    "noGroupYet": "Hráči v tejto kategórii zatiaľ nemajú skupinu, skupiny ešte nie sú zamknuté."
+    "hidden_other": "{{count}} hráčov je skrytých filtrom"
   },
   "withdraw": {
     "row": "Odhlásiť",
@@ -524,5 +523,14 @@
     "toggleLabel": "Registrovaný hráč klubu: {{name}}",
     "locked": "Po potvrdení pavúka sa to už zmeniť nedá.",
     "failed": "Zmena sa nepodarila. Skúste to znova."
+  },
+  "placement": {
+    "label": "Filtrovať podľa zaradenia",
+    "all": "Zaradení aj nezaradení",
+    "noDivision": "Bez kategórie",
+    "noDivisionCount": "Bez kategórie ({{n}})",
+    "noGroup": "Bez skupiny",
+    "noGroupCount": "Bez skupiny ({{n}})",
+    "failed": "Nepodarilo sa zistiť, kto nemá kategóriu alebo skupinu."
   }
 }
