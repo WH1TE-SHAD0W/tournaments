@@ -123,7 +123,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   into it. The same command works for a stack on one VM. The order between two nodes is only as exact as their clocks.
   What the script prints for `cloudflared` or Postgres is private like the log itself (PRV-005 item 6 and its Default for
   item 5), and the script says so when one of them is named.
-  **Later:** a central store for the logs (Loki or another stack) is decided after the first event. It would move log
+  **Later:** a central store for the logs (Loki or another stack) is decided after the first event (#1569). It would move log
   lines off the VMs, so PRV-005 is looked at first.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
@@ -135,7 +135,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted; item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run; item 4's test and items 5 to 7 wait for their issues (the request id on the server's side: #1540)
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted. One request id by #1540: `apps/server/src/lib/request-id.ts` (test `apps/server/src/lib/request-id.test.ts`) and, in the web app's reports, `requestIdOf` in `apps/web/src/lib/sentry-scrub.ts` (test `apps/web/src/lib/sentry.test.tsx`); item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run; item 4's test, items 6 and 7 and the rest of item 5 (sign-in errors, a `500` raised on purpose, the outage report) wait for their issues
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -217,13 +217,17 @@ The conventions every module follows, and what it takes to run the app reliably 
   A failure that no screen shows (the Turnstile check, a reply that cannot be saved, storing and removing sponsor files,
   removing diploma files, diploma analysis) writes one log line with a fixed message and a code; a Turnstile outage is a warning, a refused
   token is not. The server also logs when live updates reconnect and, once a minute, how many sockets are open.
+  Every request has one id: the client's `X-Request-ID` if it is a UUID, otherwise a new one. Every log line about the
+  request holds it, and so do its Sentry report (tag `request_id`) and the answer's `X-Request-ID` header; the browser's
+  report of a failed API call holds the same id. Other text sent as an id is never logged or reported. Record ids
+  (UUIDs) stay readable in reports from both sides; personal tokens are masked.
   Item 3: the stack passes its image tag to the app container, and the browser learns it from
   `GET /api/config` (PLT-002 item 3). A page therefore reports the version of the server it asked, which can differ
   from its own files around a deploy or rollback (the answer is cached for up to a minute, cluster nodes change one at a
   time, and an installed app may still run the previous files); a browser error from that time may belong to the version
   before or after. Without a tag (development, tests), or with one that
   is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
-  that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
+  that the SPA's stack traces are readable, waits until after the event (#1571): it needs a Sentry token.
   Items 4 and 5: some failures are only logged and not reported to Sentry: a failure that no screen shows (for example
   the Turnstile check, an e-mail that could not be sent, live updates, a clean-up run), a failed migration, and a start
   that the server ends itself, after its settings check or when it cannot create the admin accounts. The deploy's health
@@ -243,6 +247,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   3's check there is done.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default. 2026-12-24: log lines for silent failures settled by default; 2026-12-24: diploma files added (#1558).
+  2026-12-24: one request id on log lines, reports and answers settled by default (#1540).
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
   its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: item 3 built by #1545;
   status stays accepted until its check on staging has run. 2026-12-24: owner asked

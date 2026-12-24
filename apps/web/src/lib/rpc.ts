@@ -24,13 +24,15 @@ export class RpcError extends AppError {
   readonly matchIds?: string[];
   /** A refusal whose reason is an object of codes and ids (a queue change, TAB-004 AC2): never prose. */
   readonly refusal?: Readonly<Record<string, string>>;
+  /** The id the server's log has for this request, for the error report (PLT-006, #1540). */
+  readonly requestId?: string;
 
   constructor(
     status: number,
     code: ErrorCode,
     field?: string,
     retryAfter?: number,
-    details?: { reason?: string; matchIds?: string[]; refusal?: Record<string, string> },
+    details?: { reason?: string; matchIds?: string[]; refusal?: Record<string, string>; requestId?: string },
   ) {
     super(status as ConstructorParameters<typeof AppError>[0], code, field);
     this.name = 'RpcError';
@@ -40,12 +42,14 @@ export class RpcError extends AppError {
     if (details?.reason !== undefined) this.reason = details.reason;
     if (details?.matchIds !== undefined) this.matchIds = details.matchIds;
     if (details?.refusal !== undefined) this.refusal = details.refusal;
+    if (details?.requestId !== undefined) this.requestId = details.requestId;
   }
 }
 
 /** Thrown when no answer arrived (connection lost or timeout); the attempt may be repeated. */
 export class RpcNetworkError extends Error {
-  constructor(readonly timedOut: boolean) {
+  /** `requestId`: the id sent with a change; a read sends none (#1540). */
+  constructor(readonly timedOut: boolean, readonly requestId?: string) {
     super(timedOut ? 'TIMEOUT' : 'NETWORK');
     this.name = 'RpcNetworkError';
   }
@@ -201,7 +205,7 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
       if (outer?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
       }
-      throw new RpcNetworkError(timedOut);
+      throw new RpcNetworkError(timedOut, headers.get('X-Request-ID') ?? undefined);
     } finally {
       clearTimeout(timer);
       outer?.removeEventListener('abort', onAbort);
@@ -224,7 +228,12 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
       const matchIds = Array.isArray(errorData.matchIds) ? errorData.matchIds.filter((id): id is string => typeof id === 'string') : undefined;
       const reason = typeof errorData.reason === 'string' ? errorData.reason : undefined;
       const refusal = readRefusal(errorData.reason);
-      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData), { reason, matchIds, refusal });
+      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData), {
+        reason,
+        matchIds,
+        refusal,
+        requestId: response.headers.get('X-Request-ID') ?? headers.get('X-Request-ID') ?? undefined,
+      });
     }
     if (fingerprint !== undefined) {
       unanswered.delete(fingerprint);

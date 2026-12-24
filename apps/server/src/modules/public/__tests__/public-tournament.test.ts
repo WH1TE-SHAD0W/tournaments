@@ -167,13 +167,15 @@ describe('PLT-002 public tournament summary', () => {
     expect(ok.headers.get('cache-control')).toBe('no-store');
 
     expect(reported).toHaveLength(3);
-    const entry = { ts: expect.any(String), level: 'error', msg: 'unexpected error', method: 'GET' };
+    // `at` is a place in the code (#1540): a file, a line and a column, whose digits are no leak.
+    const at = expect.stringMatching(/^\/[\w./-]+\.ts:\d+:\d+$/) as unknown;
+    const entry = { ts: expect.any(String), at, level: 'error', msg: 'unexpected error', method: 'GET' };
     expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([
       { ...entry, path: '/bad', error: 'PublicAnswerError', issues: [{ code: 'unrecognized_keys', path: '' }] },
       { ...entry, path: '/boom', error: 'TypeError' },
       { ...entry, path: '/zod', error: 'PublicAnswerError', issues: [{ code: 'invalid_type', path: 'name' }] },
     ]);
-    const logged = lines.join('\n').replace(/"ts":"[^"]*"/g, '');
+    const logged = lines.join('\n').replace(/"(?:ts|at)":"[^"]*"/g, '');
     for (const leak of ['Ján', 'Mrkvička', 'Žofia', 'zofia', 'example.test', '31', 'age', 'test-token-not-real']) {
       expect(logged).not.toContain(leak);
     }

@@ -114,7 +114,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6 waits for #1544's build, item 7 for its own issue after the event; item 8 waits for its issue (the runbook page), item 9 for its own issue after the event
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8 waits for its issue (the runbook page)
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -200,6 +200,7 @@ everything else is kept to the minimum and removed when no longer needed.
   stripped from logs; it is human-owned and the owner updates it. Rejected:
   option (b), `cloudflared` at log level `fatal`, because it also hides tunnel errors on event day, which
   `docs/runbooks/server-setup.md` uses to find faults. The Default for items 5 and 7 settled by default, 2026-12-24.
+  2026-12-24: item 6's runbook notes written by #1544.
   2026-12-24: owner asked (#1559, 2026-12-24) what Cloudflare logs and for how long; item 8 added, its Default settled by
   default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: tokens in Cloudflare's own records are accepted
   for the first event (item 8, named in item 3), and come out of the addresses afterwards (item 9 added).

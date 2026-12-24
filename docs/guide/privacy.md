@@ -13,6 +13,11 @@ This page says what the app already does by itself, what the admin does on reque
   has no key: its QR code is the tournament's plain address, and only the open window lets anyone register. The referee PIN is the one exception (PRV-005 item 1): besides its hash it has an encrypted copy, whose
   key is only in the server's `.env`, so the setup screen can show it on **Zobraziť aktuálny PIN** ([admin-tournament.md](admin-tournament.md)).
   The audit log never holds any of them.
+- **The log of `cloudflared`**, the tunnel to the internet, can hold the token of a personal link or of an admin's emailed
+  link (PRV-005 item 6): it notes the full address of a request that failed or was cancelled. The output of a failed
+  deploy repeats its last lines. Both are private: never paste them anywhere. After the first event the app's repeated
+  reads will send the token outside the address (item 7); opening a link still has it in the address, so the log stays
+  private.
 - **The database's own log** names the error when it refuses a row, but not the row's values (PRV-005 item 5).
   Two rare errors can still show a value, so that log is private: never paste its lines anywhere. A cluster that was
   already running gets this only with [cluster.md, 5.6](../runbooks/cluster.md).

@@ -1,5 +1,6 @@
 import { errorClass, errorCode, stackPositions } from './error-info.js';
 import type { Logger } from './logger.js';
+import { outsideRequests } from './request-id.js';
 
 /** The two ways Node ends the process over an error nobody caught. */
 export type CrashOrigin = 'uncaughtException' | 'unhandledRejection';
@@ -67,7 +68,9 @@ export function installCrashHandlers(options: CrashHandlerOptions): () => void {
     }
   }
 
-  const onException = (err: unknown) => crash(err, 'uncaughtException');
+  // A rejection belongs to the request whose work failed, and carries its id (#1540). An exception may come from a pooled
+  // database connection, which keeps the context of the request that opened it long ago: no id is better than a wrong one.
+  const onException = (err: unknown) => outsideRequests(() => crash(err, 'uncaughtException'));
   const onRejection = (reason: unknown) => crash(reason, 'unhandledRejection');
   target.on('uncaughtException', onException);
   target.on('unhandledRejection', onRejection);

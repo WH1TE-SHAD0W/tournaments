@@ -72,7 +72,15 @@ masked. A public answer that does not match its own rules is not sent; its repor
 never their values. While the database is away or too busy (no free connection, or a query longer than 5 seconds),
 requests answer `503` and are only logged (`database not available for a request`), not reported. A report never holds
 the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
-the server's log by the time and the path.
+the server's log.
+
+**From a report to the log.** Every request has an id. A report about a request has it in the tag `request_id`, the
+server's log has it as `requestId` on each line about that request, and the browser shows it in the answer's
+`X-Request-ID` header. Search the log for the id to find all lines of one failure; the line `unexpected error` also names
+the place in the code (`at`). When a phone sends the same change again after no answer came, it uses the same id, so
+one id can have several requests. An error in the browser that no API call caused has no such tag; a read that got no
+answer at all has none either. The settings (`/api/config`) and the sponsors may come from a cache: there the header can
+show the id of an earlier request. `server crashed` holds the id only when it is sure which request it was.
 
 Every report carries the version that was running, as its **release** in Sentry: the full commit SHA of the deployed
 image (PLT-006 item 3). Filter by it to see whether an error came with a deploy or went away after a rollback. A browser

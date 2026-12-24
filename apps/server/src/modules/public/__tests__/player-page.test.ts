@@ -185,14 +185,17 @@ describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal lin
       for (const url of urls) {
         const res = await app.request(url);
         const text = await res.text();
-        const headers = [...res.headers.entries()].filter(([k]) => k !== 'date');
-        answers.push({ url, status: res.status, text, headers });
+        // The request id is a new random one for each answer (#1540), so it says nothing about the token.
+        const headers = [...res.headers.entries()].filter(([k]) => k !== 'date' && k !== 'x-request-id');
+        answers.push({ url, status: res.status, text, headers, requestId: res.headers.get('x-request-id') });
       }
+      expect(new Set(answers.map((a) => a.requestId)).size).toBe(urls.length);
       for (const a of answers) {
         expect(a.status, a.url).toBe(404);
         expect(a.text, a.url).toBe('{"code":"NOT_FOUND"}');
         expect(a.headers, a.url).toEqual(answers[0]!.headers);
         expect(a.text).not.toContain('test-token-not-real');
+        expect(a.requestId, a.url).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
       }
     } finally {
       await cleanup();
