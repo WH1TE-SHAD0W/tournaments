@@ -25,6 +25,7 @@ export const dashboardKeys = {
   matchesAll: ['public', 'matches'] as const,
   tableIds: ['public', 'tables', 'ids'] as const,
   tables: ['public', 'tables', 'list'] as const,
+  progress: (tournamentId: string) => ['public', 'progress', tournamentId] as const,
 };
 
 /** Matches per page of the list (the server allows up to 100). */

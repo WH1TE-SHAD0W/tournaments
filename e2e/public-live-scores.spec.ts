@@ -482,6 +482,39 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
     }
   });
 
+  test('DSH-016 AC1, AC5, AC6: the progress card above the tabs is at most 160 px tall, nothing scrolls sideways, and it follows the match that ends', async ({
+    context,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+    test.setTimeout(240_000);
+    const s = await startStack();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${s.web}/t/current/matches`);
+      const card = page.getByRole('region', { name: 'PRIEBEH TURNAJA' });
+      await expect(card).toContainText('Zápasy ešte nezačali', { timeout: 30_000 });
+      const scorer = await startFirstMatch(context.request, s);
+      const played = card.locator('dt', { hasText: 'Odohrané zápasy' }).locator('+ dd');
+      await page.reload();
+      await expect(card.getByRole('progressbar', { name: 'Priebeh turnaja' })).toHaveAttribute('aria-valuenow', '0', { timeout: 30_000 });
+      await expect(played).toHaveText('0');
+
+      let won = false;
+      while (!won) {
+        await scorer.winSetToNil('A');
+        won = await scorer.confirmSet();
+      }
+      await scorer.finish();
+      // No reload of the page: the live event of the ended match reads the numbers again.
+      await expect(played).toHaveText('1', { timeout: LIVE_MS * 2 });
+
+      expect((await card.boundingBox())!.height).toBeLessThanOrEqual(160);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    } finally {
+      await s.stop();
+    }
+  });
+
   test('DSH-001 AC2, LIV-006 AC1: with the WebSocket blocked in the page, Tables, Matches and Groups still follow the score by reading again every 3 seconds', async ({
     context,
   }, testInfo) => {
