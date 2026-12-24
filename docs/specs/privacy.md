@@ -56,28 +56,45 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### PRV-003 Age and sex are removed after the event
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
   `apps/web/src/features/exports/EventDataCard.tsx`, tests `apps/web/src/features/exports/__tests__/EventData.test.tsx` and
-  `e2e/admin-event-data.spec.ts`)
+  `e2e/admin-event-data.spec.ts`); item 3's test and item 4 wait for their issue
+  (item 4's stored replies are removed since #705)
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
   2. Names and results stay until a player asks for deletion (PRV-004).
+  3. Postgres holds only business data, sign-in data, the audit log, two technical tables that a running server needs
+     (stored request replies, PLT-001 item 2, and rate-limit counters, PLT-004 item 1) and the list of applied migrations.
+     It never holds an application or error log, a stack trace, a request log or a browser's error report. The audit log
+     is a required business record (ADM-005): it is not removed on a schedule, and item 1 and PRV-004 clean players' data
+     out of it. Checked by a test that names every table with its kind and fails when a table is missing from that list,
+     and by the test of PLT-006 item 4, which looks for an error in every table.
+  4. The server removes rows that are no longer needed by itself, on a timer, also when nobody uses the app: stored replies
+     48 hours after they were stored; rate-limit counters, some of which hold an IP address, 24 hours after their window
+     started; sessions, which hold an organiser's IP address and browser, and verification codes once they have expired.
+     Each goes within 10 minutes of that time while a server runs. Checked by a test for each table: an old row goes without
+     any request being sent, and a row that is still valid stays.
 - **Default:** the action is offered for a Completed tournament and for an Archived one (archiving only follows
   Completed); a tournament with no divisions counts as having all of them completed. It removes the four fields for
   every player of that tournament, whatever their status, together with their copies in audit entries and stored
   request replies; other tournaments are untouched. Before that it is refused (`409`, `INVALID_STATE`). Running it again
   removes nothing more. The action is a card on the admin Export screen; its confirmation dialog says what goes, what
   stays and that it cannot be undone, with the focus on Cancel.
+  Item 4: the timer runs shortly after the server starts and then every 10 minutes, on every running server. A failed run
+  writes one log line with a code and is tried again at the next one. Dumps taken before a row was removed still hold it
+  until they are deleted (PLT-007 Default).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. Phone and email added to item 1 by
   default (they have no use after the event); an admin action rather than an automatic job settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 8 (#46, option a): age is removed with
   sex, phone and email, as written. 2026-12-18: settled by default (#438): offered for Completed and Archived
   tournaments, per tournament, for every player whatever their status; audit copies and stored replies cleared too. 2026-12-18: settled by default (#443): the action sits on the admin
-  Export screen, the screen used after the event.
+  Export screen, the screen used after the event. 2026-12-24: owner asked (#1559, 2026-12-24) that Postgres holds business
+  data only and no logs; items 3 and 4 added, item 4's times settled by default, 2026-12-24. Status back to accepted until
+  they are built.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** implemented
@@ -97,7 +114,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 waits for #1543's build, item 6 for #1544's, item 7 for its own issue after the event
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 waits for #1543's build, item 6 for #1544's, item 7 for its own issue after the event; item 8 waits for its issue (the runbook page)
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -134,6 +151,14 @@ everything else is kept to the minimum and removed when no longer needed.
      the token in its address) and by a server test (the header alone opens the page, and an unknown token still answers
      `404`, REG-003 item 4). The personal link itself (REG-003 item 1), the confirmation page and the admins' emailed
      links keep the token in their addresses, so item 6 stays for those page loads.
+  8. What Sentry and Cloudflare keep outside our servers is written down in one runbook page: for each kind of record, what
+     it holds, how long it is kept on the plan in use, which part is personal data and who can read it. It covers at least
+     Sentry's error reports (and that Sentry stores no visitor's IP address), Cloudflare's traffic and security analytics
+     and its security events, Turnstile's analytics, the live view of `cloudflared`'s log and the Cloudflare account's audit
+     log. Cloudflare's records hold visitors' IP addresses, browsers and the addresses of requests. All of it is private like
+     item 6's log: only people to whom the owner gave access to the Sentry or Cloudflare account can read it, and it is
+     never pasted anywhere. Full request logs (Logpush, Observability request logs) are switched off. Checked by reading the
+     page, and by the owner in both dashboards before real registrations open.
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
   type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
   hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
@@ -141,6 +166,14 @@ everything else is kept to the minimum and removed when no longer needed.
   item 3. Item 6: an admin whose reset link failed to open asks for a new one and finishes the reset. Item 7: the header
   is `X-Player-Token`, which the server never logs. The server still accepts the token in the address, so a page opened
   before the change keeps working.
+  Item 8: Cloudflare's documentation, as of December 2026, gives up to 31 days for traffic and security analytics and for
+  security events on Free, Pro and Business; 7 days for Turnstile's analytics on Free; 18 months for the account's audit
+  log. These figures were read through search summaries only, so where the dashboard says something else, the page follows
+  the dashboard. The app cannot shorten these times. How long Sentry keeps reports is in the Default of PLT-006.
+  The page also says which links carry a token in their address, as Cloudflare's records can hold it: in the path the
+  confirmation page and an admin's emailed password-reset link; after the `?` the personal link and an admin's
+  verification link (whether Cloudflare stores that part is not confirmed). The owner is asked in the spec PR of #1559 whether this is
+  accepted for the first event; until then item 3 names no such exception.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision on #1067:
   the PIN also gets an encrypted copy; item 1 changed, item 4 added. Back to `accepted` if it was
   delivered. `context.md` §6 still says the PIN is stored only as a hash; it is human-owned and the
@@ -155,6 +188,8 @@ everything else is kept to the minimum and removed when no longer needed.
   stripped from logs; it is human-owned and the owner updates it. Rejected:
   option (b), `cloudflared` at log level `fatal`, because it also hides tunnel errors on event day, which
   `docs/runbooks/server-setup.md` uses to find faults. The Default for items 5 and 7 settled by default, 2026-12-24.
+  2026-12-24: owner asked (#1559, 2026-12-24) what Cloudflare logs and for how long; item 8 added, its Default settled by
+  default, 2026-12-24.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted

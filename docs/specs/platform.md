@@ -84,7 +84,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 waits for #1545's build
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 waits for #1545's build; item 4 waits for its issue
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
@@ -94,6 +94,11 @@ The conventions every module follows, and what it takes to run the app reliably 
      10 MB each, the same as Docker's own configuration written by Ansible. Checked by a test that reads each Compose
      file, and on staging and every cluster node: `docker inspect -f '{{json .HostConfig.LogConfig}}'` shows
      `json-file`, `max-size` `10m` and `max-file` `3` for every container of the stack.
+  4. The two log files that a deploy and a backup write next to the `.env` do not grow without end either: `deploy-logs/`
+     keeps the output of the newest 5 deploys, and a single-node VM's `backup.log` is at most 2 files of 1 MB. Checked by a
+     test of what writes them (more than 5 deploy outputs and a `backup.log` over 1 MB leave only that much), and on
+     staging by listing the files after a deploy. The cluster's backup and watchdog write to the systemd journal, which has
+     its own size limit.
 - **Default:** The `/health` migration check passes when the database has applied at least as many
   migrations as the running image lists, so a rollback to an older image on a newer database stays
   healthy; fewer applied than listed is `503`. The database check uses its own connection with one
@@ -102,13 +107,17 @@ The conventions every module follows, and what it takes to run the app reliably 
   container is created again, and a normal cluster deploy recreates only `migrate`, `app` and `cloudflared`. So on a
   cluster that already runs, the limit (and PRV-005 item 5) is applied to the other services one node at a time,
   standbys first and the leader last, before the freeze or after the event, never during play.
+  Items 3 and 4 limit logs by size, not by time, so a quiet server can hold a line for weeks. Creating a container again,
+  as a deploy does for the app, deletes its lines. What was only logged and not sent to Sentry (PLT-006 Default) is
+  then gone, and this is accepted.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
-  default, 2026-12-24.
+  default, 2026-12-24. 2026-12-24: owner asked (#1559, 2026-12-24) that no log grows without end; item 4 added, its
+  numbers and what a deploy deletes settled by default, 2026-12-24.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`; item 3 waits for #1545's build
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`; item 3 waits for #1545's build; item 4's test and item 5 wait for their issues (the request id on the server's side: #1540)
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -118,6 +127,28 @@ The conventions every module follows, and what it takes to run the app reliably 
      items 1 and 7), exactly as it is: the filter of item 2 does not mask or shorten it, also when it holds a long run of
      digits. Checked by a test on each side with a synthetic SHA that holds ten digits in a row, and on staging: a
      synthetic error from the browser and one from the server show the deployed tag as their release.
+  4. The app keeps no log of its own. The server writes its log lines to standard output and standard error only. They are
+     kept in Docker's rolling files (PLT-005 item 3) and, after a failed deploy, in that deploy's saved output (PLT-005
+     item 4). The server writes no log file, and no log line, error message or stack trace goes to Postgres (PRV-003 item
+     3). Checked by a test: after an unexpected error whose class name holds a known marker, the marker is in the output and
+     in no row of any table, and the server wrote no file.
+  5. One error can be followed from the browser to the server's log:
+     - **What is reported:** every server error answered with `500` and every crash sends one report to Sentry, within the
+       limits of the Default. This includes two kinds that are only logged today: an error inside sign-in (Better Auth
+       answers it itself) and a `500` that our own code raises on purpose.
+     - **What a report holds:** the release (item 3), the error's class, its database code if it has one and the stack; for
+       an error in a request also the request id, the method and the path. Item 2's filter applies.
+     - **Request id:** the same id is in the answer's `X-Request-ID` header, on every server log line about that request and
+       in the report. An incoming id is used for this only if it is a UUID; otherwise the server makes a new one, and the
+       text that was sent is never logged, reported or returned. Recognising a repeated request (PLT-001 item 2) still
+       uses the id as it was sent. A resend carries the same id, so its lines are told apart by their time.
+     - **Browser:** a `500` is reported by the server only. When the browser does report an error that an answer of our API
+       caused, the report carries that answer's request id as a tag.
+
+     Checked by tests: for one failing request, one Turnstile failure and one `503`, the header and every log line hold the
+     same id; a failing query, a failing query during sign-in and a `500` raised on purpose each send one report with that
+     id; an incoming id that is not a UUID appears in no log line, report or answer; a browser report caused by an API
+     answer holds its id.
 - **Default:** So that one repeating error cannot use up the Sentry quota, reports are limited. The web app
   sends at most 10 per page load, and at most 2 with the same error class and first stack position. A
   browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
@@ -133,10 +164,24 @@ The conventions every module follows, and what it takes to run the app reliably 
   before or after. Without a tag (development, tests), or with one that
   is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
   that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
+  Items 4 and 5: some failures are only logged and not reported to Sentry: an answer of `503` because the database is away
+  or too busy (PLT-017 Default), a failure that no screen shows (for example the Turnstile check, an e-mail that could not
+  be sent, live updates, a clean-up run), a failed migration, and a start that the server ends itself, after its settings
+  check or when it cannot create the admin accounts. The deploy's health check shows a start that failed; on the cluster a
+  single node that cannot start later on shows only in its own log and in Docker's status. Any other crash while the
+  server starts, also one caused by a setting that is only read later (such as the sign-up limit), is reported like every
+  crash, again at each restart; this is accepted.
+  Postgres's own log holds no request id: its line is found by comparing the times. The app's error already holds the
+  database code and the place in our code.
+  Sentry keeps the reports for as long as its plan says, and the app copies them nowhere else. Sentry's documentation, as
+  of December 2026 and read through search summaries only, gives 30 days on the free Developer plan and 90 days on Team
+  and Business; a later upgrade does not lengthen what is already stored. The owner chooses the plan.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default. 2026-12-24: log lines for silent failures settled by default.
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
-  its Default settled by default, 2026-12-24. Status back to accepted until it is built.
+  its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: owner asked
+  (#1559, 2026-12-24) for full tracing of errors in Sentry with no log kept in the app; items 4 and 5 added, their
+  Default settled by default, 2026-12-24.
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
