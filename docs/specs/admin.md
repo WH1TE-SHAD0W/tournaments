@@ -263,6 +263,7 @@ and manage every tournament.
   the later matches on confirm; only a change that would need the bracket drawn again is refused.
   2026-12-24: Default under item 5 (#1597): what a changed decider result does to another decider that rests on it.
   (settled by default, 2026-12-24)
+  2026-12-24: fix (#1609): the editor's text of a refused change no longer blames the bracket; it holds for every reason of the refusal (item 5).
 
 ### ADM-007 Exports
 - **Status:** accepted

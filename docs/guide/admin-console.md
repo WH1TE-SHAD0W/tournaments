@@ -82,7 +82,9 @@ výsledok** on the match; for the playoffs, the **Zápasy pavúka** list under a
 - **Táto zmena mení, kto postupuje.** The change moves a qualifier, a group's order, a seed or a bracket slot. The list
   shows each change; a bracket match marked *(zápas sa odohrá znova)* has already started or finished. Check it, then
   press **Potvrdiť zmenu**. Changing a value first asks again.
-- **Túto zmenu nie je možné urobiť: pavúk by sa musel vyžrebovať znova.** The change would need a new bracket draw.
+- **Túto zmenu nie je možné urobiť: od výsledku závisia ďalšie zápasy (rozhodujúce zápasy o postup alebo pavúk).** Other
+  matches already rest on this result: the bracket would have to be drawn again, or a decider for a qualifying spot was
+  already chosen or has started.
 - **Zápas sa medzitým zmenil.** Someone else changed the match: it is read again; check it and save once more.
 - Every edit is in the audit log with the old and new values.
 

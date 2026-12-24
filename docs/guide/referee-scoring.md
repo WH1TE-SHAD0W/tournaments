@@ -60,9 +60,11 @@ to hand to the referees.
 - **Táto oprava mení, kto postupuje.** The correction changes who goes on to the playoffs (or a seed or a bracket
   placing). The sheet lists who advances, who no longer does and the group's new order. Check it with the players, then
   tap **Potvrdiť opravu**; changing a score first asks again.
-- **Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.** Later matches already rest on this
-  result (a tie decider, or a bracket match that has started or finished). Send the players to the desk: the admin
-  makes the change, and a started bracket match is played again.
+- **Túto opravu nie je možné uložiť, lebo od výsledku zápasu závisia ďalšie zápasy.** Later matches already rest on this
+  result (a tie decider, or a bracket match that has started or finished). Send the players to the desk: the admin can
+  still change a bracket match, and a started one is then played again. The
+  admin is refused too when a group or decider result would change who advances, the seeds or the group order and the
+  bracket is drawn or a decider already rests on that result.
 - **Zápas sa medzitým zmenil.** The match was changed elsewhere; the waiting taps are dropped. Check the score on screen
   and carry on.
 - **The session ended** (the admin changed the PIN): tap **Rozumiem** and sign in with the new PIN.

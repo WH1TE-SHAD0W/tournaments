@@ -202,7 +202,7 @@
     "stale": "Zápas sa medzitým zmenil. Skontroluj skóre a ulož opravu znova.",
     "invalid_score": "Skóre nie je platný výsledok zápasu. Skontroluj sety a počet víťazných setov.",
     "not_possible": "Opravu teraz nie je možné uložiť: etapa sa skončila alebo zápas už nie je dokončený. Zoznam sa obnovil.",
-    "winner_blocked": "Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.",
+    "winner_blocked": "Túto opravu nie je možné uložiť, lebo od výsledku zápasu závisia ďalšie zápasy.",
     "other": "Opravu sa nepodarilo uložiť. Skús to znova.",
     "done": "Oprava je uložená. Set {{n}} je {{a}}–{{b}}.",
     "knock_on_title": "Táto oprava mení, kto postupuje",
