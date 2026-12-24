@@ -21,7 +21,7 @@ For a player (or a parent) who asks for their data to be deleted.
 2. Press **Vymazať** in their row. The dialog names the player and says the deletion cannot be undone.
 3. Press **Vymazať údaje**.
    - A player with no results is removed completely.
-   - A player with results is kept as **Anonymný hráč**, without age, sex, phone or e-mail, so the other players'
+   - A player with results is kept as **Anonymný hráč**, without age, sex, phone, e-mail or arrival time, so the other players'
      results do not change. Their personal link stops working.
    - Every audit entry about them is anonymised, and one entry records the deletion without their name.
    - A name a referee typed on a match or an issue flag is the referee's own, not linked to any player, and stays.

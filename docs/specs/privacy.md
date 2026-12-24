@@ -10,8 +10,8 @@ everything else is kept to the minimum and removed when no longer needed.
 ## Requirements
 
 ### PRV-001 Public screens and endpoints show names and results only
-- **Status:** accepted
-- **Delivered by:** item 1's public name by #1411 (`publicNameSql` in `apps/server/src/modules/registration/public-name.ts`; `public-routes-walk.test.ts`, `public-name.test.ts`); #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check); item 6 by #1391 (SPN-009; the walk checks that no other public answer holds a serving time)
+- **Status:** implemented
+- **Delivered by:** item 1's public name by #1411 (`publicNameSql` in `apps/server/src/modules/registration/public-name.ts`; `public-routes-walk.test.ts`, `public-name.test.ts`); #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check); item 6 by #1391 (SPN-009; the walk checks that no other public answer holds a serving time); item 7 by #1477 (the attendance words in `public-fields.ts`; `public-routes-walk.test.ts` also walks the referee and buffet GET routes)
 - **Acceptance:**
   1. Public pages, TV mode and public read endpoints show each player's public name (REG-008 item 5: the nickname
      when `show_name` is false, otherwise the full name) and results. The public-fields test checks that a nicknamed
@@ -45,6 +45,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-24: owner's decision (#1476, epic #1475): item 7 added. Status back to accepted until
   #1477's build.
   2026-12-24: owner's decision (#1483, epic #1482): item 7 allows the number of present players to be public.
+  2026-12-24: item 7 delivered by #1477, the last one open; status implemented.
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented

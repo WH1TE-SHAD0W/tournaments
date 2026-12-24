@@ -55,6 +55,11 @@ export const clubPlayerSchema = z.strictObject({
   clubPlayer: z.boolean(),
 });
 
+/** ADM-021 (#1477): mark a player as present (true) or take the mark back (false). */
+export const arrivedSchema = z.strictObject({
+  arrived: z.boolean(),
+});
+
 export const importPreviewSchema = z.object({
   content: z.string().min(1, 'Content is required').max(100_000, 'Content is too large'),
   parentConfirmed: z.boolean().optional(),
@@ -91,6 +96,11 @@ export const adminPlayersQuerySchema = z.object({
    * `false` only the unmarked ones; absent or empty means no filter. Admin routes only (PRV-001 item 5).
    */
   clubPlayer: z.union([z.enum(['true', 'false']), z.literal('')]).optional(),
+  /**
+   * ADM-003 item 6: the attendance filter (ADM-021). `true` keeps the active players marked present, `false` the
+   * active ones who are not; absent or empty means no filter. Admin routes only (PRV-001 item 7).
+   */
+  arrived: z.union([z.enum(['true', 'false']), z.literal('')]).optional(),
 });
 
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;

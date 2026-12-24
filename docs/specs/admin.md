@@ -96,7 +96,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1)
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 wait for #1480
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted by name with Slovak collation (I18N-005) until another order is
@@ -124,6 +124,8 @@ and manage every tournament.
   2026-12-24: owner's decision (#1476, epic #1475): item 1 names the attendance button, items 6
   (attendance and status filters) and 7 (sorting) added; the search (item 2) stays as it is. The details of item 7
   settled by default, 2026-12-24.
+  2026-12-24: item 1's attendance button and item 6's attendance filter delivered by #1477; status stays accepted
+  (item 6's status filter and item 7, #1480).
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
@@ -657,7 +659,7 @@ and manage every tournament.
 
 ### ADM-021 The organiser marks who has arrived
 - **Status:** accepted
-- **Delivered by:** —
+- **Delivered by:** items 1 to 7 by #1477 (`players.arrived_at`; `setArrived` in `apps/server/src/modules/registration/service.ts`, `merge.ts`; `PUT /api/admin/players/:id/arrived`; `apps/web/src/features/players/ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `arrived.test.ts`, `ArrivedToggle.test.tsx`, `e2e/admin-attendance.spec.ts`); the public number of item 6 by DSH-016's issue; item 8 waits for #1478
 - **Acceptance:**
   1. A registered player must also turn up: at the desk they say their name and the organiser ticks **"Prítomný"** in the
      players list (ADM-003). One tap marks the player, another tap takes the mark back; neither asks for confirmation.
@@ -682,8 +684,13 @@ and manage every tournament.
   minutes) once ticked. Marking a player who is already present changes nothing and keeps the first time, so two
   organisers can tick at once. Merging duplicates (REG-004) keeps the earlier arrival time of the two. A player who is
   withdrawn keeps the stored time but counts nowhere. Taking the mark back after the player's category has started
-  changes no group, match or standing; leaving the tournament is a withdrawal (DIV-009) (settled by default, 2026-12-24).
+  changes no group, match or standing; leaving the tournament is a withdrawal (DIV-009). The button is a column of its own
+  before the name; on a phone the decorative initials are left out so the name fits beside it. Deleting a player who keeps
+  results (PRV-004) clears the arrival time, and the anonymous row has no button and is in no count. A merge gives a kept
+  record that is not active no arrival time (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1476, epic #1475): the tick at the desk, the arrival-time column (an
   approved schema change, merged before the 27 December freeze), a player added by hand is present at once, attendance
   visible to organisers only, players who are not present left out of the categories. 2026-12-24: owner's decision (#1483,
   epic #1482): the number of present players is public (item 6).
+  2026-12-24: items 1 to 7 delivered by #1477; status stays accepted (item 8, #1478). The Default's
+  last four sentences (the button's place, deleted players, merges) settled by default, 2026-12-24.
