@@ -137,7 +137,7 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/t/:tournamentId/sponsors/:sponsorId/logo?v=` | the logo's bytes from the file store, through a 32 MB memory cache per server; cached for a year with the current `v`, else 60 s; `404` without a logo, `503` when the store fails (SPN-005) |
 | `GET /api/public/tables` | every table with its live state and sequence number |
 | `GET /api/public/tables/:id` | one table's snapshot with its sequence number (LIV-005) |
-| `GET /api/public/standings` | group standings (query: division) |
+| `GET /api/public/standings` | group standings, and places 1 to 3 of completed divisions (query: division) |
 | `GET /api/public/matches` | matches and results (query filters) |
 | `GET /api/public/bracket?divisionId=` | one division's bracket (DSH-005) |
 | `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006), with the time of their latest serving, which no other public answer holds (`latestServingAt`, SPN-009) |

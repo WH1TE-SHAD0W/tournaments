@@ -56,6 +56,7 @@ describe('PLT-002 public tournament summary', () => {
         tvTimeoutIcon: true,
         registrationOpen: true,
         support: null,
+        anyCompleted: false,
       });
       expect(res.headers.get('cache-control')).toBe('no-store');
     } finally {
@@ -117,14 +118,14 @@ describe('PLT-002 public tournament summary', () => {
       for (const secret of ['reg-hash-secret', 'pin-hash-secret', 'secretSetting', 'pinVersion', 'minAge', 'sexRule', 'status']) {
         expect(text).not.toContain(secret);
       }
-      expect(Object.keys(body as object).sort()).toEqual(['date', 'divisions', 'name', 'registrationOpen', 'support', 'tvTimeoutIcon', 'venue']);
+      expect(Object.keys(body as object).sort()).toEqual(['anyCompleted', 'date', 'divisions', 'name', 'registrationOpen', 'support', 'tvTimeoutIcon', 'venue']);
     } finally {
       await cleanup();
     }
   });
 
   it('PRV-001 AC2: the field check fails on an unknown field and on a private-looking key', () => {
-    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true, registrationOpen: false, support: null };
+    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true, registrationOpen: false, support: null, anyCompleted: false };
     expect(() => expectPublicResponse({ ...ok, settings: {} }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse({ ...ok, divisions: [{ id: 'x', name: 'y', stage: 'pool', age: 3 }] }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();

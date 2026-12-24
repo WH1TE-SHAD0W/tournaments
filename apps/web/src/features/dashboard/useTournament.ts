@@ -14,6 +14,8 @@ export interface PublicTournamentInfo {
   tvTimeoutIcon: boolean;
   /** REG-001 item 6: whether the registration window is open (DSH-012 items 6-8, DSH-006 item 3); off when absent. */
   registrationOpen: boolean;
+  /** DSH-017 item 1: whether any division is completed, so the site has a Winners tab; off when absent. */
+  anyCompleted: boolean;
   /** SPN-011 item 5: the bank details while support is on, otherwise null. */
   support: { iban: string; recipient: string; text: string } | null;
 }
@@ -27,8 +29,8 @@ export function useTournament() {
     queryFn: async () => {
       const res = await api.api.public.tournament.$get();
       if (!res.ok) throw new Error('tournament');
-      const { name, date, venue, tvTimeoutIcon, registrationOpen, support } = (await res.json()) as PublicTournamentInfo;
-      return { name, date, venue, tvTimeoutIcon: tvTimeoutIcon !== false, registrationOpen: registrationOpen === true, support: support ?? null };
+      const { name, date, venue, tvTimeoutIcon, registrationOpen, anyCompleted, support } = (await res.json()) as PublicTournamentInfo;
+      return { name, date, venue, tvTimeoutIcon: tvTimeoutIcon !== false, registrationOpen: registrationOpen === true, anyCompleted: anyCompleted === true, support: support ?? null };
     },
     staleTime: 60_000,
     // DSH-012 item 9: the registration state shown in the header is at most a minute old (only while the tab is shown).

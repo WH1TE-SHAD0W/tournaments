@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, between, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { groupTable, playerMatchResult, rankGroup, type FinishedMatch, type GroupPlayerStats } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
@@ -25,8 +25,8 @@ type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][n
  * package. Only groups the admin has locked are shown (a draw that is not final, or matches that are not
  * dealt yet, stay hidden). A tie the criteria cannot break is returned as a tie (same position, `tied`),
  * never separated by list order; tied players are listed by name only to keep the output deterministic.
- * Eight queries in all (tournament, settings, divisions, groups, members, group matches, the divisions' decider and
- * playoff matches, sets), none per division, group or match. The cut line (DSH-004 AC2) is computed from the same rows.
+ * Nine queries in all (tournament, settings, divisions, groups, members, group matches, the divisions' decider and
+ * playoff matches, sets, the completed divisions' places), none per division, group or match. The cut line (DSH-004 AC2) is computed from the same rows.
  */
 export async function getPublicStandings(db: Db, query: StandingsQuery, tournamentId?: string): Promise<PublicStandings | null> {
   // DSH-001 item 5: tournament `tournamentId` (left out: the current one) and its own settings.
@@ -116,6 +116,18 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
     matchesByGroup.set(m.groupId, list);
   }
 
+  // DSH-017 items 2 and 5: the stored places of the completed divisions only, so no answer names a winner earlier.
+  const completedIds = divisionRows.filter((d) => d.stage === 'completed').map((d) => d.id);
+  const placedRows = completedIds.length === 0 ? [] : await db
+    .select({ divisionId: players.divisionId, playerId: players.id, place: players.finalPlacing, name: publicNameSql(players) })
+    .from(players)
+    .where(and(inArray(players.divisionId, completedIds), between(players.finalPlacing, 1, 3)));
+  const placingsOf = (divisionId: string) =>
+    placedRows
+      .filter((p) => p.divisionId === divisionId)
+      .map((p) => ({ place: p.place!, playerId: p.playerId, name: p.name }))
+      .sort((a, b) => a.place - b.place || collator.compare(a.name, b.name) || collator.compare(a.playerId, b.playerId));
+
   const qualifiersOf = (d: (typeof divisionRows)[number]) => {
     const inDivision = (groupId: string | null) => groupId !== null && groupDivision.get(groupId) === d.id;
     const bracketPlayers = new Set<string>();
@@ -146,6 +158,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       stage: d.stage,
       order: screenOrder.get(d.id) ?? 0,
       qualifiers: qualifiersOf(d),
+      placings: placingsOf(d.id),
       groups: groupRows
         .filter((g) => g.divisionId === d.id)
         .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id))
