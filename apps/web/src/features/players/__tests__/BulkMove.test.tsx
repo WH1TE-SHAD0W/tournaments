@@ -337,13 +337,14 @@ describe('DIV-003 AC2: moving the selection to a division', () => {
     expect(keys).toContain(JSON.stringify(['admin', 'players', 'target-groups']));
   });
 
-  it('DIV-003 AC2: a target whose generated groups are not locked says that the players have no group there yet', async () => {
-    fakeServer({ groups: () => [{ id: 'g1', name: 'A', locked: false }] });
+  it('DIV-014 AC2: a category that has not started takes the players without asking for a group', async () => {
+    const { moves } = fakeServer({ groups: () => [{ id: 'g1', name: 'A', locked: false }] });
     renderScreen();
     fireEvent.click(await boxOf('Peter Novák'));
     chooseTarget('Deti do 18');
     fireEvent.click(await enabledMove());
-    expect(await screen.findByText(/Presunutý 1 hráč do kategórie Deti do 18\. Hráči v tejto kategórii zatiaľ nemajú skupinu/)).toBeInTheDocument();
+    expect(await screen.findByText('Presunutý 1 hráč do kategórie Deti do 18.')).toBeInTheDocument();
+    expect(moves[0]!.body).toEqual({ playerIds: ['p2'], targetDivisionId: 'd2' });
   });
 });
 
@@ -366,7 +367,7 @@ describe('DIV-003 AC2: the target changes under the screen', () => {
     fireEvent.click(await boxOf('Peter Novák'));
     chooseTarget('Deti do 18');
     fireEvent.click(await enabledMove());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Vyberte inú skupinu');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vyberte skupinu znova');
     expect(await within(bar()).findByRole('combobox', { name: 'Cieľová skupina' })).toBeInTheDocument();
   });
 
@@ -447,7 +448,7 @@ describe('DIV-003 AC2: each refusal code has its own text', () => {
     ['MATCH_LOCKED', 'playerId', 'odohraný alebo spustený'],
     ['VALIDATION_ERROR', 'playerId', 'nie je aktívny'],
     ['MATCH_LOCKED', 'targetGroupId', 'už nie je vo fáze skupín'],
-    ['VALIDATION_ERROR', 'targetGroupId', 'Vyberte inú skupinu'],
+    ['VALIDATION_ERROR', 'targetGroupId', 'Vyberte skupinu znova'],
     ['NOT_FOUND', 'playerIds', 'už v turnaji nie je'],
     ['NOT_FOUND', 'targetDivisionId', 'už neexistuje'],
     ['INVALID_STATE', 'groupSize', 'menej ako dvoma'],
