@@ -76,6 +76,7 @@ let widgetDrawn = 0;
         return 'widget-1';
       },
       reset: vi.fn(),
+      remove: () => {},
     };
   });
 

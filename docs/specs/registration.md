@@ -45,7 +45,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
-- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309; item 3, the Turnstile widget following the form when it is left and reopened (`PlayerRegistration.tsx`, tests `turnstile-widget.test.tsx`): #1529, #1530
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.

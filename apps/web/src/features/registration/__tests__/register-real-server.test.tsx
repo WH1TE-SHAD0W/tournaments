@@ -51,6 +51,7 @@ function installTurnstile() {
       options.callback(tokensToIssue.shift() ?? 'valid-token');
       return 'widget-1';
     },
+    remove: () => {},
     reset: (...args: unknown[]) => {
       resetSpy(...args);
       // A real widget hands out a fresh token on reset.
