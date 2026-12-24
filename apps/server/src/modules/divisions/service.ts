@@ -13,7 +13,7 @@ import { listDivisionGroupsWithMembers, type AdminGroupWithMembers } from './gro
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
-import { lockTableQueues, refillTableQueues } from '../tables/service.js';
+import { lockQueuesForDeciders, lockTableQueues, refillTableQueues } from '../tables/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { needsRelocation, relocatePlayerAfterLock, relocatePlayersAfterLock } from './relocate.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -880,6 +880,8 @@ export function createDivisionsService(): DivisionsService {
           await applyOneGroupPlayoff(tx as unknown as Db, id, actorWho);
         }
         if (reassigns) await reassignByAge(tx as unknown as Db, afterState.tournamentId, actorWho, afterState.phase);
+        // The bracket choice and the criterion decide whether a tie is open: deciders of a closed one leave the queues (BRK-003, #1557).
+        if (await lockQueuesForDeciders(tx, afterState.tournamentId, id)) await refillTableQueues(tx, { tournamentId: afterState.tournamentId, actorWho });
 
         return afterState;
       });
@@ -1172,6 +1174,9 @@ export function createDivisionsService(): DivisionsService {
           before: current as unknown as Record<string, unknown>,
           after: { ...(afterState as unknown as Record<string, unknown>), ...(taken ?? {}) },
         });
+
+        // A completed division plays nothing more: deciders left over leave the queues (BRK-003, #1557).
+        if (input.stage === 'completed' && (await lockQueuesForDeciders(tx, current.tournamentId, id))) await refillTableQueues(tx, { tournamentId: current.tournamentId, actorWho });
 
         // DIV-004 AC2: confirmation / listing what will be locked
         const lockedSummary = {

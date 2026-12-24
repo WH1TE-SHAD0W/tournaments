@@ -14,8 +14,8 @@ own. Everything is on the console section **Pavúk** (`/admin/t/<id>/bracket`), 
    player ([admin-players.md](admin-players.md#club-players)) keeps their place in the group but never goes through:
    the next player takes the spot, and a group with too few other players leaves the spot empty.
 4. **Settle a tie for the last spot**, if the flashing orange notice **Zhoda o posledné miesto čaká na rozhodnutie**
-   shows: choose a match, a mini round-robin or a draw, and press **Potvrdiť rozhodnutie**. Decider matches are played
-   like any match. A tie inside one group (**Zhoda v skupine čaká na rozhodnutie**) is settled the same way.
+   shows: choose a match, a mini round-robin or a draw, and press **Potvrdiť rozhodnutie**. Decider matches go into
+   the table queues at once and are played like any match. A tie inside one group (**Zhoda v skupine čaká na rozhodnutie**) is settled the same way.
 5. **Draw the seeds**, if **Hráči majú rovnaké poradie** shows: press **Vylosovať nasadenie**.
 6. **Pick the mode.** **Voľné žreby** (the best seeds skip the first round) or **Predkolo** (the lowest seeds play a
    preliminary round). **Zobraziť počet zápasov** shows how many matches each player would play.

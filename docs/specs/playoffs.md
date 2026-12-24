@@ -78,8 +78,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: item 4's last Default follows DIV-014 item 9 (#1527): "Všetci" covers a player placed later.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
-- **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue; item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533
+- **Status:** implemented
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) by #1557 (`chooseTieDecider` in `apps/server/src/modules/playoffs/service.ts`, through `refillTableQueues`); item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1). A tie
@@ -92,6 +92,9 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      The tied players carry the orange mark of BRK-002 item 2 until their tie is settled (settled by default, 2026-12-24).
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
+     Default: the matches are dealt as RUL-012 item 7 says, ahead of the bracket matches and group matches still
+     waiting for a queue, lower rounds first; a match already in a queue keeps its place. When the tie changes (a withdrawal, a club
+     player, a corrected result, another decider), the matches of the old tie that have not started leave the queues.
   3. A random draw is shown with its result and written to the audit log.
   4. The tie and its decider are among eligible players only; a club player (ADM-018) is never in it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
@@ -101,6 +104,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: owner asked for the fix (#1533): item 1 also covers a tie inside a group that crosses the cut (RUL-010
   item 5), with a Default for how several ties are shown.
   2026-12-24: that part of item 1 implemented via #1533.
+  2026-12-24: item 2's dealing implemented via #1557. Default under item 2: decider matches are dealt ahead of the bracket
+  and group matches still waiting, because their division's bracket waits for them, and leave the queues when their tie is no longer open. (settled by default, 2026-12-24)
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
