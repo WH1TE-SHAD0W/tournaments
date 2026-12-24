@@ -431,6 +431,30 @@ describe('PLT-006 AC1: a repeating browser error cannot use up the Sentry quota 
   });
 });
 
+describe('PLT-006 AC1: API failures are counted by their status and code (#1563)', () => {
+  /** Every one thrown at this one place, as the API client does. */
+  const answer = (status: number, code: string) => new RpcError(status, code as ConstructorParameters<typeof RpcError>[1]);
+  const send = async (errors: RpcError[]) => {
+    start();
+    for (const error of errors) Sentry.captureException(error);
+    await Sentry.flush(2000);
+    return sentEvents().length;
+  };
+
+  it('PLT-006 AC1: two answers with a different status or code are each reported, after another kind used its 2', async () => {
+    const notFound = () => answer(404, 'NOT_FOUND');
+    expect(await send([notFound(), notFound(), notFound(), answer(500, 'INTERNAL_ERROR'), answer(500, 'DB_UNAVAILABLE')])).toBe(4);
+  });
+
+  it('PLT-006 AC1: 30 answers with the same status and code send 2', async () => {
+    expect(await send(Array.from({ length: 30 }, () => answer(500, 'INTERNAL_ERROR')))).toBe(2);
+  });
+
+  it('PLT-006 AC1: 30 different answers in one page load send at most 10', async () => {
+    expect(await send(Array.from({ length: 30 }, (_, i) => answer(500, `CODE_${i}`)))).toBe(10);
+  });
+});
+
 describe('PLT-006 AC3: browser reports carry the running version (#1545)', () => {
   /** A made-up commit SHA with ten digits in a row. */
   const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';

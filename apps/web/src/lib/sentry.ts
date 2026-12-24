@@ -70,7 +70,7 @@ export function initSentry(
     tracesSampleRate: 0,
     sendClientReports: false,
     attachStacktrace: true,
-    beforeSend: (event, hint) => limit(scrubEvent(event, hint.originalException)),
+    beforeSend: (event, hint) => limit(scrubEvent(event, hint.originalException), hint.originalException),
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
     ...(options.transport ? { transport: options.transport } : {}),
   });
