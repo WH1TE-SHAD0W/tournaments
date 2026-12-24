@@ -10,7 +10,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 ## Requirements
 
 ### BRK-001 Advancing to the playoffs
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); item 1 server side by #406 (`groupStageState` in `packages/rules/src/groupStage.ts`; `GET /api/admin/playoffs/:divisionId/group-stage`, the bracket preview closed (blocker `group_stage_incomplete`) and the confirmation refused (409 `INVALID_STATE`, field `group_stage_incomplete`) in `apps/server/src/modules/playoffs/groupStage.ts`); forcing (item 1's other half, item 2) server side by #416 (`GET /api/admin/playoffs/:divisionId/unplayed-matches`, `POST …/unplayed-matches/:matchId/walkover` and `…/cancel` in `apps/server/src/modules/playoffs/forceGroupStage.ts`); its admin screen by #428 (`apps/web/src/features/playoffs/UnplayedMatchesPanel.tsx` in the bracket preview); the preview and the confirmation screen by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`, `ConfirmBracketDialog.tsx`); item 4 by #1321 (`skipsBracketOf` and the blocker `small_division` in `apps/server/src/modules/playoffs/service.ts`, the stage route's refusal in the divisions service, the notice in `BracketPreviewScreen.tsx`)
 - **Acceptance:**
   1. When all group matches of a division are complete, or the admin forces completion, the admin can
@@ -22,14 +22,15 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      or an admin takeover first. A walkover is the flagged one (RUL-014); a cancelled match counts for neither player.
      Nothing can be forced once the bracket is confirmed.
   3. Confirming the bracket moves the division to `playoffs` (DIV-004).
-  4. A division whose groups hold fewer than 6 players has no bracket (DIV-005 item 4): its bracket
-     preview stays closed and confirming a bracket is refused (409 `INVALID_STATE`); it completes
-     from its group standings (BRK-006 item 4).
+  4. A division of one group that has no bracket (DIV-005 items 4 to 6) keeps its bracket preview closed and confirming a
+     bracket is refused (409 `INVALID_STATE`); it completes from its group standings (BRK-006 item 4).
      Default: the preview answers with the blocker `small_division`; the stage route refuses
      `playoffs` for it (409 `INVALID_STATE`, field `stage`). (settled by default, 2026-12-20, #1321)
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4a. Item 2 settled by default.
   2026-12-18: Default under item 2: only a match that has not started is forced, one at a time; a match in play is ended first. (settled by default, 2026-12-18)
   2026-12-20: item 4 added on the owner's decision on #1321, 2026-12-20: a division under 6 players skips the bracket. Its blocker and refusal settled by default, 2026-12-20, #1321. Status back to accepted. 2026-12-20: item 4 implemented via #1321; status implemented.
+  2026-12-24: owner's decision (#1497, epic #1496): item 4 follows the organiser's choice (DIV-005 item 5)
+  instead of the number of players alone. Status back to accepted until #1498's build.
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
@@ -55,11 +56,19 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      Default: players who go through are marked green (`--success`) with a green cut line after the last of them;
      players tied for the last spot are marked orange (`--primary`) below it, a block waiting for the admin (BRK-003).
      Colour is never the only signal: the line and each mark also carry a text label or icon.
+  4. In a division of **one group** with a bracket (DIV-005 item 5) every eligible player advances, unless the organiser
+     sets a smaller number, which is at least 4 (a smaller one is `400` `VALIDATION_ERROR`, field `count`). So such a bracket
+     always has semi-finals and a third-place match.
+     Default: a stored number under 4, the usual 2 per group included, counts as everyone; the screen shows it as "Všetci";
+     a number above the eligible players counts as everyone too. When everyone advances there is no cut line and no tie for
+     the last spot (settled by default, 2026-12-24).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
   2026-12-18: Default under item 2: green for those who go through and the cut line, orange for a tie for the last spot, each with a text label or icon. (owner's answer, 2026-12-18 (#413))
   2026-12-18: Default under item 1: a power-of-two total is suggested, not required. (owner's answer, 2026-12-18 (#899))
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added; empty spots stay empty settled by default, 2026-12-20, #1323.
+  2026-12-24: owner's decision (#1497, epic #1496): item 4 added: one group sends everyone on, at least 4. Until
+  now it sent the usual 2.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
@@ -95,7 +104,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      empty and waits in the pool. The matches whose two players are known are dealt into the table queues at once,
      ahead of the group matches other divisions still wait for, lower rounds first.
   4. Retired: no division goes straight to the bracket. A division with fewer than 6 players always
-     plays one group and skips the bracket (DIV-005 items 3 and 4), so every bracket is seeded from
+     plays one group first (DIV-005 item 3), also when a bracket follows (DIV-005 item 5), so every bracket is seeded from
      group results (RUL-010, RUL-011).
   5. Retired: a bracket is seeded from group results only and has no manual change (item 2 stays
      retired); there is no route to move or swap its players.
@@ -115,6 +124,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-21: items 4 and 6 retired, per the owner's answer on #1321, 2026-12-20 (a division under 6 players plays one group and skips the bracket; going straight to the bracket is no longer offered). The **Open:** line on resetting a started match is dropped with item 6.
   2026-12-21: item 5 retired: with no drawn bracket there is no manual change, so no refusing route is kept; a bracket seeded from group results stays unchangeable because nothing can change it (settled by default, 2026-12-21). The nullable column `divisions.bracket_draw` stays in the database, unused (no migration).
   2026-12-21: the retirement of items 4 to 6 delivered by #1338: the straight bracket's draw and swap routes, `straight.ts`, `bracketDraw` in the rules package and the web preview are removed; `divisions.bracket_draw` stays, unused.
+  2026-12-24: owner's decision (#1497, epic #1496): the retired item 4 names the choice of
+  DIV-005 item 5; no change to the retirement.
 
 ### BRK-005 Winners advance
 - **Status:** accepted
@@ -158,3 +169,5 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: owner's choice on PR #909 (Questions item 1), delivered by #936: the divisions stage route (`PATCH /api/admin/divisions/:id/stage`) also refuses `completed` (409 `INVALID_STATE`, field `placings`) until the placings are fixed, through `placingsFixed` in the playoffs service.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added; the one-group case settled by default, 2026-12-20, #1323.
   2026-12-20: item 4 added on the owner's decision on #1321, 2026-12-20: a small division's group standings are its final placings. Places 1 to 4, shared places and correction settled by default, 2026-12-20, #1321. 2026-12-20: item 4 implemented via #1321, with item 3's one-group case (club players take no place).
+  2026-12-24: owner's decision (#1497, epic #1496): item 4 applies to a division of one group whose
+  organiser chose no bracket, of any size; with a bracket its places come from item 1. No change to the item's text.
