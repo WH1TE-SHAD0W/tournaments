@@ -302,7 +302,7 @@ function EditorForm({
 /** What the edit would change (ADM-006 item 2, SCO-012 item 3, BRK-005 item 3). */
 function KnockOnNotice({ knock }: { knock: KnockOnPreview }) {
   const { t } = useTranslation('admin');
-  const { added, removed, seedsChanged } = knock.qualifiers;
+  const { added, removed, seedsChanged, tieChanged } = knock.qualifiers;
   const slotLines = (list: KnockOnPreview['bracket']['notStarted'], key: 'slotChange' | 'slotReplay') =>
     list.flatMap((m) =>
       m.changes.map((c) => (
@@ -327,7 +327,7 @@ function KnockOnNotice({ knock }: { knock: KnockOnPreview }) {
         {seedsChanged && <li>{t('matchEditor.seeds')}</li>}
         {slotLines(knock.bracket.notStarted, 'slotChange')}
         {slotLines(knock.bracket.started, 'slotReplay')}
-        {nothingListed && <li>{t('matchEditor.placing')}</li>}
+        {nothingListed && <li>{t(tieChanged ? 'matchEditor.tie' : 'matchEditor.placing')}</li>}
       </ul>
     </div>
   );

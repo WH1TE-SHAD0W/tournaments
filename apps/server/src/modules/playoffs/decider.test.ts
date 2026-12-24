@@ -352,6 +352,24 @@ describe('RUL-010 AC1, AC2, AC4: players a mini round-robin places clear are dec
     });
   });
 
+  it('ADM-006 AC2, AC5: a correction that changes only who is still tied says so and needs a confirm, and is refused once the next decider has started', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await levelRunnersUp(db, 8, ['a', 'b', 'c', 'd', 'e']); // five level for three spots
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // b2 and d2 are clear; a2, c2 and e2 are level for the last spot
+      const trio = [p.a2!, p.c2!, p.e2!];
+      await playMini(db, {
+        [p.b2!]: [p.d2!, ...trio], [p.d2!]: trio, [p.a2!]: [p.c2!], [p.c2!]: [p.e2!], [p.e2!]: [p.a2!],
+      });
+      const { change } = await changed(db, p.b2!, p.a2!, p.b2!, 3); // the same winner; a2 falls behind c2 and e2
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const only = { added: [], removed: [], seedsChanged: false, tieChanged: true };
+      expect(await previewResultChange(db, change)).toMatchObject({ advancesChange: true, needsReset: false, qualifiers: only });
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, body.matchIds[0]));
+      expect(await previewResultChange(db, change)).toMatchObject({ advancesChange: true, needsReset: true, qualifiers: only });
+    });
+  });
+
   it('ADM-006 AC5: a correction of the first decider that moves nobody is applied although the next one was played', async () => {
     await withApp(async ({ db, send }) => {
       const p = await partlySeparated({ db, send });

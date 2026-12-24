@@ -115,6 +115,19 @@ describe('ADM-006 AC1: the admin sets any match result from the editor', () => {
 });
 
 describe('ADM-006 AC2 / SCO-012 AC3: a change that alters who advances shows its knock-on effect first', () => {
+  it('ADM-006 AC2: when only the tie the admin decides changes, the editor says so and names no bracket place', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { match }));
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
+    const tieOnly = { ...preview, qualifiers: { ...preview.qualifiers, tieChanged: true }, bracket: { notStarted: [], started: [] } };
+    fetchMock.mockResolvedValueOnce(json(200, { preview: tieOnly }));
+    renderEditor();
+    await screen.findByText('Jozef Horváth');
+    fireEvent.change(pointsInput(1, 'Mária Kováčová'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'matchEditor.save' }));
+    expect(await screen.findByText('matchEditor.tie')).toBeTruthy();
+    expect(screen.queryByText('matchEditor.placing')).toBeNull();
+  });
+
   it('ADM-006 AC2: KNOCK_ON_CONFIRM_REQUIRED reads the preview, lists the bracket change, and the confirm button sends confirm', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { match }));
     fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
