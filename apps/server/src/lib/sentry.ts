@@ -13,7 +13,7 @@ import {
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
-import { errorCode, safeError } from './error-info.js';
+import { errorCode, PublicAnswerError, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 
@@ -40,7 +40,7 @@ const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tags the reporter sets; anything else on an event is dropped. */
-const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin']);
+const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues']);
 
 /** A request path for an error report: no query string or fragment, no tokens, emails or phone numbers. */
 export function scrubPath(path: string): string {
@@ -221,6 +221,10 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
         method: c.req.method,
         path: scrubPath(c.req.path),
         ...(code ? { code } : {}),
+        // Sentry takes tags of up to 200 characters.
+        ...(err instanceof PublicAnswerError
+          ? { issues: err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200) }
+          : {}),
       });
       scope.captureException(safeError(err));
     },

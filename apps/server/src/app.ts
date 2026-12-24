@@ -134,10 +134,10 @@ export function createApp(options: CreateAppOptions = {}) {
     // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store
     // (the sponsors may be cached, SPN-004).
     // DSH-009, DSH-010: the `/turnaje` list and one tournament's public header.
-    .route('/public/tournaments', createPublicTournamentsRoutes(database, options.logger))
+    .route('/public/tournaments', createPublicTournamentsRoutes(database))
     .route('/public', createPublicRoutes(database, { blobStore }))
     // REG-003 items 3-4 (DSH-006): the player's own page by personal link; the same public rules as /public.
-    .route('/player', createPlayerPageRoutes(database, options.logger))
+    .route('/player', createPlayerPageRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()

@@ -148,6 +148,34 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
+  it('PLT-017 AC2 (Default): with the database away a public read answers 503 DB_UNAVAILABLE too, and is logged by its code but not reported', async () => {
+    const hop = await startHop(new URL(ctx.connectionString));
+    const pool = createPool(hop.url, quiet);
+    const reported: unknown[] = [];
+    const lines: string[] = [];
+    const app = createApp({ db: createDb(pool), reportError: (err) => reported.push(err), logger: createLogger((line) => lines.push(line)) });
+    try {
+      expect((await app.request('/api/public/tournaments')).status).toBe(200);
+      hop.set('down');
+      // The list goes first: it meets the cut connection without a transaction. Drizzle never gives a connection back when
+      // `begin` fails on it, and `pool.end()` below would wait for it for ever.
+      for (const path of ['/api/public/tournaments', '/api/player?token=test-token-not-real', '/api/public/tables', '/api/public/t/abc/standings']) {
+        lines.length = 0;
+        const res = await app.request(path);
+        expect(res.status, path).toBe(503);
+        expect(await res.json()).toEqual({ code: 'DB_UNAVAILABLE' });
+        expect(res.headers.get('retry-after')).toBe('1');
+        expect(res.headers.get('cache-control')).toBe('no-store');
+        expect(lines.filter((line) => line.includes('database not available for a request'))).toHaveLength(1);
+        expect(lines.join()).not.toContain('test-token-not-real');
+      }
+      expect(reported).toEqual([]);
+    } finally {
+      await pool.end().catch(() => undefined);
+      await hop.close();
+    }
+  });
+
   it('PLT-017 AC2: a database that turned read-only (25006) answers a mutation 503 DB_UNAVAILABLE', async () => {
     const pool = createPool(ctx.connectionString, quiet);
     const app = createApp({ db: createDb(pool), reportError: () => undefined });
