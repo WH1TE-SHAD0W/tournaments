@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../../app.js';
+import { divisions } from '../../divisions/schema.js';
+import { players } from '../../registration/schema.js';
+import { matches } from '../../scoring/schema.js';
+import { tournaments } from '../../tournament/schema.js';
+import { addGroup, addPlayers, seedBase, symmetricGroup, withApp, type Ctx, type Db } from '../../playoffs/helpers.test-util.js';
+import { publicProgressSchema } from '../schemas.js';
+import { expectPublicResponse } from './public-fields.js';
+
+async function progress(db: Db, tournamentId = 'current') {
+  const res = await createApp({ db }).request(`/api/public/t/${tournamentId}/progress`);
+  return { res, body: (await res.json()) as Record<string, unknown> };
+}
+
+async function match(db: Db, status: typeof matches.$inferInsert.status, stage: 'group' | 'decider' | 'playoff' = 'group', divisionId = 'd1') {
+  await db.insert(matches).values({ id: randomUUID(), divisionId, stage, round: 1, status });
+}
+
+const NINE = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3'];
+
+/** Three groups of three, all played (nine matches), top 2 advance: ready for the bracket. */
+async function groupsPlayed(ctx: Ctx) {
+  await seedBase(ctx.db, { mode: 'per_group', count: 2 });
+  const p = await addPlayers(ctx.db, NINE);
+  await symmetricGroup(ctx.db, 'ga', [p.a1!, p.a2!, p.a3!]);
+  await symmetricGroup(ctx.db, 'gb', [p.b1!, p.b2!, p.b3!]);
+  await symmetricGroup(ctx.db, 'gc', [p.c1!, p.c2!, p.c3!]);
+}
+
+describe('DSH-016: the public progress read', () => {
+  it('DSH-016 AC3: completed, walkover and retired are played; scheduled, called and in play only in the total; cancelled in neither; a decider counts', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      for (const status of ['completed', 'walkover', 'retired', 'scheduled', 'called', 'in_play', 'cancelled'] as const) await match(ctx.db, status);
+      await match(ctx.db, 'completed', 'decider');
+      await match(ctx.db, 'scheduled', 'decider');
+      const { res, body } = await progress(ctx.db);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(body).toMatchObject({ playedMatches: 4, totalMatches: 8 });
+    });
+  });
+
+  it('DSH-016 AC1: playing counts the active players of a started division, in any stage after pool, and nobody else (DIV-012 item 2)', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      await addPlayers(ctx.db, ['a1', 'a2', 'a3']);
+      await addPlayers(ctx.db, ['w1'], 'withdrawn');
+      const rest = await addPlayers(ctx.db, ['p1', 'n1']);
+      await ctx.db.insert(divisions).values({ id: 'pool', tournamentId: 'current', name: 'Ženy', stage: 'pool' });
+      await ctx.db.update(players).set({ divisionId: 'pool' }).where(eq(players.id, rest.p1!));
+      await ctx.db.update(players).set({ divisionId: null }).where(eq(players.id, rest.n1!));
+      for (const stage of ['started', 'group_stage', 'playoffs', 'completed'] as const) {
+        await ctx.db.update(divisions).set({ stage }).where(eq(divisions.id, 'd1'));
+        expect((await progress(ctx.db)).body.playingPlayers, stage).toBe(3);
+      }
+    });
+  });
+
+  it('DSH-016 AC4: confirming a bracket raises the total, leaves the played count and ends "still to come"', async () => {
+    await withApp(async (ctx) => {
+      await groupsPlayed(ctx);
+      const before = (await progress(ctx.db)).body;
+      expect(before).toMatchObject({ playedMatches: 9, totalMatches: 9, playoffsPending: true });
+      expect((await ctx.send('POST', 'd1/seed-draw')).res.status).toBe(200);
+      const preview = await ctx.get('d1/bracket-preview');
+      expect((await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: preview.body.version })).res.status).toBe(201);
+      const after = (await progress(ctx.db)).body;
+      expect(after).toMatchObject({ playedMatches: 9, playoffsPending: false });
+      // Six qualifiers in a bracket of eight: two quarter-finals, two semi-finals, the final and the third place; no bye.
+      expect(after.totalMatches).toBe(15);
+    });
+  });
+
+  it('DSH-016 AC4: a division that skips the bracket (DIV-005 item 4) never says playoff matches are still to come', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3']);
+      for (const stage of ['started', 'group_stage'] as const) {
+        await ctx.db.update(divisions).set({ stage }).where(eq(divisions.id, 'd1'));
+        expect((await progress(ctx.db)).body.playoffsPending, `${stage}, no groups`).toBe(false);
+      }
+      await addGroup(ctx.db, 'ga', [p.a1!, p.a2!, p.a3!]);
+      await match(ctx.db, 'completed');
+      expect((await progress(ctx.db)).body.playoffsPending).toBe(false);
+    });
+  });
+
+  it('DSH-016 AC4: a started division of six or more says so before its groups exist; a pool and a completed one do not', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      await addPlayers(ctx.db, ['a1', 'a2', 'a3', 'b1', 'b2', 'b3']);
+      const at = async (stage: 'pool' | 'started' | 'completed') => {
+        await ctx.db.update(divisions).set({ stage }).where(eq(divisions.id, 'd1'));
+        return (await progress(ctx.db)).body.playoffsPending;
+      };
+      expect(await at('started')).toBe(true);
+      expect(await at('pool')).toBe(false);
+      expect(await at('completed')).toBe(false);
+    });
+  });
+
+  it('DSH-016 AC2: each tournament sees its own numbers and nothing but them; an unknown tournament is 404', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      await addPlayers(ctx.db, ['a1', 'a2']);
+      await match(ctx.db, 'completed');
+      await ctx.db.insert(tournaments).values({ id: 'other', name: 'Druhý', date: '2026-12-30', venue: 'Košice', status: 'Running', settings: '{}', registrationKeyHash: 'h2', refereePinHash: 'h', pinVersion: 1 });
+      const own = await progress(ctx.db);
+      const other = await progress(ctx.db, 'other');
+      expectPublicResponse(own.body, publicProgressSchema);
+      expect(own.body).toEqual({ playingPlayers: 2, playedMatches: 1, totalMatches: 1, playoffsPending: false });
+      expect(other.body).toEqual({ playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false });
+      const unknown = await progress(ctx.db, 'nope000000');
+      expect(unknown.res.status).toBe(404);
+      expect(unknown.body).toEqual({ code: 'NOT_FOUND' });
+    });
+  });
+});
