@@ -106,6 +106,26 @@ describe('mini round-robin result (RUL-010 items 1, 2)', () => {
     expect(r.stillTied?.players.map((x) => x.playerId).sort()).toEqual(['juraj', 'martina', 'peter']);
   });
 
+  it('RUL-010 AC2: a clear winner settles the only spot although the losers are level (docs/01-rules.md)', () => {
+    const four: OpenTie = { players: [p('jana', 'A'), p('peter', 'B'), p('martina', 'C'), p('juraj', 'D')], spots: 1 };
+    const r = okOf(settleMiniRoundRobin(four, [
+      win('jana', 'peter'), win('jana', 'martina'), win('jana', 'juraj'),
+      win('peter', 'martina'), win('martina', 'juraj'), win('juraj', 'peter'),
+    ]));
+    expect(r).toMatchObject({ status: 'order_open', settled: [[p('jana', 'A')]], stillTied: null });
+    expect(r.eliminated.map((rank) => rank.length)).toEqual([3]); // one level rank, all out
+  });
+
+  it('RUL-010 AC2: level winners who all fit in the spots leave no spot open, only their order', () => {
+    const four: OpenTie = { players: [p('jana', 'A'), p('peter', 'B'), p('martina', 'C'), p('juraj', 'D')], spots: 3 };
+    const r = okOf(settleMiniRoundRobin(four, [
+      win('jana', 'juraj'), win('peter', 'juraj'), win('martina', 'juraj'),
+      win('jana', 'peter'), win('peter', 'martina'), win('martina', 'jana'),
+    ]));
+    expect(r).toMatchObject({ status: 'order_open', stillTied: null, eliminated: [[p('juraj', 'D')]] });
+    expect(r.settled.map((rank) => rank.length)).toEqual([3]);
+  });
+
   it('RUL-010 AC2: a walkover counts as a result, so a withdrawn player loses his remaining matches by walkover', () => {
     const walkover = (winner: string, loser: string): FinishedMatch => ({
       player1Id: winner, player2Id: loser, winnerId: winner, isWalkover: true,

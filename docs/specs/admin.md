@@ -139,7 +139,7 @@ and manage every tournament.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen); item 11 by #1264 (`apps/web/src/features/setup/PinChangeWarning.tsx`, `RefereePinPanel.tsx`, `SetupScreen.tsx`, `setup.css`; tests `apps/web/src/features/setup/__tests__/PinPanels.test.tsx`, `e2e/admin-pin-panels.spec.ts`); item 11 f by #1276 (the `admin-setup-pin-actions` group in `RefereePinPanel.tsx`, `setup.css`; test `e2e/admin-pin-panels.spec.ts`); item 11 f as one centred column by #1285 (`setup.css`, a comment in `RefereePinPanel.tsx`; test `e2e/admin-pin-panels.spec.ts`)
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen); item 11 by #1264 (`apps/web/src/features/setup/PinChangeWarning.tsx`, `RefereePinPanel.tsx`, `SetupScreen.tsx`, `setup.css`; tests `apps/web/src/features/setup/__tests__/PinPanels.test.tsx`, `e2e/admin-pin-panels.spec.ts`); item 11 f by #1276 (the `admin-setup-pin-actions` group in `RefereePinPanel.tsx`, `setup.css`; test `e2e/admin-pin-panels.spec.ts`); item 11 f as one centred column by #1285 (`setup.css`, a comment in `RefereePinPanel.tsx`; test `e2e/admin-pin-panels.spec.ts`); item 5 while a save runs by #1222 (`RefereePinPanel.tsx`; tests `apps/web/src/features/setup/__tests__/RevealWhileSaving.test.tsx`, `e2e/admin-pin-panels.spec.ts`)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
@@ -198,7 +198,9 @@ and manage every tournament.
   field shows no popup; the confirmation question still asks first. The side-by-side breakpoint is the
   builder's choice, as long as item 11 a holds at both viewports. (item 11 f) Each button keeps its own
   natural width (they are not stretched to one shared width), and the gap between buttons stays the
-  group's 8 px.
+  group's 8 px. (item 5) While a save that changes the tournament version (details, a PIN, settings, registration window,
+  status) is running, "Zobraziť aktuálny PIN" is disabled. A read overtaken by such a save, by a refetch of the record
+  or by a newer version is dropped and read again afterwards; each read is audited (item 7). The same for the buffet PIN.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
   2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
@@ -219,6 +221,8 @@ and manage every tournament.
   buttons in one centred column, one per line (was one group that wraps as needed). Its Default (natural
   widths, 8 px gap) settled by default, 2026-12-20. Back to `accepted` until the build delivers it.
   2026-12-20: item 11 f (one centred column) delivered by #1285.
+  2026-12-24: item 5 while a save is running (#1222): the button waits and an overtaken read is repeated; settled by
+  default, 2026-12-24.
 
 ### ADM-005 Audit log
 - **Status:** accepted

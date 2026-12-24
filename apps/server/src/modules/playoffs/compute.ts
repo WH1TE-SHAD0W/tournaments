@@ -309,36 +309,38 @@ function groupTieOutcome(
 /**
  * BRK-003: what a stored decider says about a tie for the last spot. Pure. A draw is drawn again from its seed
  * (a record that does not reproduce is not used, as for the seed draws); a play-in or mini round-robin is
- * settled from its finished matches, and waits while one of them is unfinished.
+ * settled from its finished matches, and waits while one of them is unfinished. Only the spots matter: level players who
+ * are all in or all out (`order_open`) leave none open. `winners` are ranks, best first: a rank of several level players
+ * takes its spots together, and their seeds wait for the recorded draw (RUL-010 item 4).
  */
 function lastSpotOutcome(
   entry: StoredDraw,
   open: OpenTie,
   finishedOf: (matchId: string) => FinishedMatch | null,
   criteria: RankingCriterion[],
-): { decider: LastSpotDecider; winners: TiedPlayer[] } | null {
+): { decider: LastSpotDecider; winners: TiedPlayer[][] } | null {
   const byId = new Map(open.players.map((p) => [p.playerId, p]));
   if (entry.decider === 'draw') {
     if (entry.seed === undefined) return null;
     const again = drawTie(open, entry.seed);
     if (!again.ok || again.draw.chosen.length !== entry.chosen.length || again.draw.chosen.some((id, i) => id !== entry.chosen[i])) return null;
-    const winners = entry.chosen.map((id) => byId.get(id)).filter((p): p is TiedPlayer => p !== undefined);
+    const winners = entry.chosen.map((id) => byId.get(id)).filter((p): p is TiedPlayer => p !== undefined).map((p) => [p]);
     return { decider: { kind: 'draw', status: 'settled', matchIds: [], seed: entry.seed, chosen: [...entry.chosen] }, winners };
   }
   const kind: LastSpotDecider['kind'] = entry.decider === 'play_in' ? 'play_in' : 'mini_round_robin';
   const ids = entry.matchIds ?? [];
-  const waiting = { decider: { kind, status: 'waiting' as const, matchIds: ids, seed: null, chosen: null }, winners: [] as TiedPlayer[] };
+  const waiting = { decider: { kind, status: 'waiting' as const, matchIds: ids, seed: null, chosen: null }, winners: [] as TiedPlayer[][] };
   const results = ids.map(finishedOf);
   if (ids.length === 0 || results.some((r) => r === null)) return waiting;
   const finished = results as FinishedMatch[];
   const settlement = kind === 'play_in' ? settlePlayIn(open, finished[0]!) : settleMiniRoundRobin(open, finished, criteria);
   if (!settlement.ok) return waiting;
-  if (settlement.status !== 'settled') {
-    // Still level (or the order is open): the spot is not taken, and the admin may choose another decider.
+  if (settlement.stillTied !== null) {
+    // Level players do not all fit: a spot is still open, and the admin may choose another decider.
     return { decider: { kind, status: 'still_tied', matchIds: ids, seed: null, chosen: null }, winners: [] };
   }
-  const winners = settlement.settled.flat().slice(0, open.spots).map((p) => byId.get(p.playerId)).filter((p): p is TiedPlayer => p !== undefined);
-  return { decider: { kind, status: 'settled', matchIds: ids, seed: null, chosen: winners.map((p) => p.playerId) }, winners };
+  const winners = settlement.settled.map((rank) => [...rank]);
+  return { decider: { kind, status: 'settled', matchIds: ids, seed: null, chosen: winners.flat().map((p) => p.playerId) }, winners };
 }
 
 /**
@@ -580,7 +582,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
 
   let lastSpotTie: QualifiersView['lastSpotTie'] = null;
   // BRK-003: the players a decider has settled for the open spots (empty until it does, and while a tie is held back).
-  let decidedWinners: TiedPlayer[] = [];
+  let decidedWinners: TiedPlayer[][] = [];
   if (picked.status === 'ties_to_settle' && picked.lastSpotTie) {
     const t = picked.lastSpotTie;
     const r = applyTieCriterion({ players: t.players, spots: t.spots, position: t.position }, ranked, division.tieDecider);
@@ -607,12 +609,21 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
       }
     }
     lastSpotTie = { position: t.position, spots: t.spots, players: refsOf(t.players), criterion, decider };
-    if (decidedWinners.length > 0 && decidedWinners.length === t.spots) {
-      // The winners take the open spots, after the qualifiers already in; their seeds follow theirs.
-      const base = qualifierViews.length;
-      decidedWinners.forEach((p, i) => {
-        qualifierViews.push({ ...refOf(p.groupId, p.playerId), seed: base + i + 1, seedTo: base + i + 1, seedFinal: true, position: t.position });
-      });
+    if (decidedWinners.length > 0 && decidedWinners.flat().length === t.spots) {
+      // The winners take the open spots, after the qualifiers already in; their seeds follow theirs. Level winners share
+      // the range of their seeds until the recorded draw orders them (RUL-010 item 4).
+      const before = qualifierViews.length;
+      for (const rank of decidedWinners) {
+        const from = qualifierViews.length + 1;
+        const order = rank.length === 1 ? [rank[0]!.playerId] : drawnOrder(draws, t.position, rank);
+        if (!order && canDrawSeeds) pending.push({ position: t.position, players: rank });
+        const inOrder = order ? order.map((id) => rank.find((p) => p.playerId === id)!) : rank;
+        inOrder.forEach((p, i) => {
+          const seeds = order ? { seed: from + i, seedTo: from + i } : { seed: from, seedTo: from + rank.length - 1 };
+          qualifierViews.push({ ...refOf(p.groupId, p.playerId), ...seeds, seedFinal: order !== null, position: t.position });
+        });
+      }
+      if (decider) lastSpotTie.decider = { ...decider, chosen: qualifierViews.slice(before).map((q) => q.playerId) }; // in seed order
     } else {
       decidedWinners = [];
     }
