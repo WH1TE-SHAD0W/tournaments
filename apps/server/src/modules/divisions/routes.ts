@@ -79,7 +79,7 @@ export function createDivisionsRoutes(db: Db) {
         stage: div.stage,
         phase: div.phase,
         startTime: div.startTime,
-        smallDivisionChoice: div.smallDivisionChoice,
+        oneGroupPlayoff: div.oneGroupPlayoff,
       }))
     );
   })
@@ -130,7 +130,7 @@ export function createDivisionsRoutes(db: Db) {
         tieDecider: updated.tieDecider,
         bestOfOverrides: JSON.parse(updated.bestOfOverrides),
         stage: updated.stage,
-        smallDivisionChoice: updated.smallDivisionChoice,
+        oneGroupPlayoff: updated.oneGroupPlayoff,
       });
     }
   )
@@ -214,7 +214,7 @@ export function createDivisionsRoutes(db: Db) {
     }
   )
 
-  // Admin get division group sizes and small division options (DIV-005)
+  // Admin get division group sizes (DIV-005)
     .get(
     '/:id/group-sizes',
     ownDivision,

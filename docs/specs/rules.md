@@ -88,6 +88,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-21: item 3 as changed implemented via #1338 (`getSmallDivisionOptions` offers `one_group` only).
   2026-12-24: owner's decision (#1497, epic #1496): item 3 points to the choice of DIV-005 item 5;
   the group sizes do not change, so the status stays implemented.
+  2026-12-24: `getSmallDivisionOptions`, which nothing used any more, removed via #1498.
 
 ### RUL-006 The group draw fills the places that are not pinned
 - **Status:** implemented

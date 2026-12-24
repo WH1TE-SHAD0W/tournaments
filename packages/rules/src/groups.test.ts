@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupSizes, getSmallDivisionOptions } from './groups';
+import { groupSizes } from './groups';
 
 describe('Balanced group sizes (RUL-005 AC1, AC2, AC4)', () => {
   it('RUL-005 AC1: group sizes differ by at most one, e.g. 14 players with target 4 give [4, 4, 3, 3]', () => {
@@ -30,17 +30,10 @@ describe('Balanced group sizes (RUL-005 AC1, AC2, AC4)', () => {
     expect(groupSizes(0)).toEqual([]);
   });
 
-  it('RUL-005 AC3: a division with fewer than 6 players gets one group; there is no straight-to-bracket option', () => {
-    // Under 6 players (e.g. 3, 4, 5 players) the only layout is one group (DIV-005 item 3, #1321).
-    expect(getSmallDivisionOptions(3)).toEqual(['one_group']);
-    expect(getSmallDivisionOptions(4)).toEqual(['one_group']);
-    expect(getSmallDivisionOptions(5)).toEqual(['one_group']);
-
-    // 6 or more players or fewer than 3 players return no small division options
-    expect(getSmallDivisionOptions(6)).toEqual([]);
-    expect(getSmallDivisionOptions(10)).toEqual([]);
-    expect(getSmallDivisionOptions(2)).toEqual([]);
-    expect(getSmallDivisionOptions(1)).toEqual([]);
+  it('RUL-005 AC3: a division with fewer than 6 players is one group', () => {
+    for (const players of [3, 4, 5]) {
+      expect(groupSizes(players)).toEqual([players]);
+    }
   });
   it('RUL-005 AC4: sizes are recalculated from current player count each time', () => {
     expect(groupSizes(10, { targetSize: 4 })).toEqual([4, 3, 3]);

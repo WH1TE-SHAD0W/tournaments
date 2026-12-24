@@ -664,11 +664,9 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       const data = (await res.json()) as {
         playerCount: number;
         groupSizes: number[];
-        smallDivisionOptions: string[];
       };
       expect(data.playerCount).toBe(5);
       expect(data.groupSizes).toEqual([5]); // fewer than 6 players or group size handling
-      expect(data.smallDivisionOptions).toContain('one_group');
 
       // Add a 6th player and verify recalculation
       await db.insert(players).values({ tournamentId: 'current',

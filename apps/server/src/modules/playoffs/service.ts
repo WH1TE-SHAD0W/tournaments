@@ -13,8 +13,8 @@ import {
   type BracketQualifier,
   type OpenTie,
   type PlayerComparison,
+  ONE_GROUP_BRACKET_MIN,
   groupPlacings,
-  skipsBracket,
 } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -31,6 +31,7 @@ import { getStandingsSettings } from '../tournament/service.js';
 import {
   bracketCanBeConfirmed,
   computeQualifiers,
+  skipsBracketOf,
   type ComputeInput,
   type PendingDraw,
   type QualifiersStatus,
@@ -52,15 +53,6 @@ const DEFAULT_ACTOR = 'admin@tournaments.sk';
 export const SMALL_DIVISION = 'small_division' as const;
 
 /**
- * DIV-005 item 4, BRK-001 item 4 (#1321): the division's groups hold fewer than 6 players who are not withdrawn, so it
- * has no bracket and completes from its group standings. Counted when asked, so a division that shrank after its start
- * also skips the bracket. Pure, on the division's one read (`load`).
- */
-function skipsBracketOf(input: Pick<ComputeInput, 'groups' | 'members'>): boolean {
-  return skipsBracket(input.groups.length, input.members.filter((m) => m.status !== 'withdrawn').length);
-}
-
-/**
  * The playoff has begun: the stage says so, or a playoff match exists. With `anyDecider` (the rule) a
  * decider match counts too: changing how many advance would orphan it. The seed draw does not need that:
  * a division can hold a decider match for a tie for the last spot and still have a seed tie to draw.
@@ -76,7 +68,7 @@ async function playoffBegun(db: Db, division: { id: string; stage: string }, any
 }
 
 /**
- * Reads a division's group stage in a fixed number of queries (six, whatever the number of groups,
+ * Reads a division's group stage and its bracket's players in a fixed number of queries (whatever the number of groups,
  * players and matches) and hands it to the pure computation. A division that does not exist is a 404.
  */
 async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; tournamentId: string; bracketMode: BracketMode }> {
@@ -108,6 +100,10 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
     })
     .from(matches)
     .where(and(eq(matches.divisionId, divisionId), eq(matches.stage, 'decider')));
+  const bracketRows = await db
+    .select({ playerAId: matches.playerAId, playerBId: matches.playerBId })
+    .from(matches)
+    .where(and(eq(matches.divisionId, divisionId), eq(matches.stage, 'playoff')));
   const gameRows = await db
     .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
     .from(games)
@@ -120,8 +116,10 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
       division: {
         id: division.id, name: division.name, stage: division.stage, qualifiersMode: division.qualifiersMode,
         qualifiersCount: division.qualifiersCount, tieDecider: division.tieDecider, tieDraw: division.tieDraw,
+        oneGroupPlayoff: division.oneGroupPlayoff,
       },
       groups: groupRows, members, matches: matchRows, deciderMatches: deciderRows, games: gameRows, settings,
+      bracketPlayers: new Set(bracketRows.flatMap((m) => [m.playerAId, m.playerBId]).filter((id): id is string => id !== null)),
     },
   };
 }
@@ -148,7 +146,8 @@ export async function getQualifiers(db: Db, divisionId: string): Promise<Qualifi
 
 /**
  * BRK-002 AC1, PLT-001: how many advance, per group or as a total for the division. Refuses a count that
- * cannot work (more than the largest group, or than the division's active players) and any change once the
+ * cannot work (more than the largest group, or than the division's active players; under 4 for one group with a
+ * bracket, BRK-002 item 4) and any change once the
  * playoff has begun. Lock order: the division lock first, then reads.
  */
 export async function setQualifiersRule(
@@ -179,6 +178,11 @@ export async function setQualifiersRule(
     const largestGroup = sizes.reduce((m, s) => Math.max(m, s.n), 0);
     const limit = input.mode === 'per_group' && largestGroup > 0 ? largestGroup : activePlayers;
     if (input.count > limit) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'count');
+    // BRK-002 item 4: one group with a bracket sends at least 4 on, so that it has semi-finals and a third-place match.
+    if (input.count < ONE_GROUP_BRACKET_MIN) {
+      const { input: state } = await load(t, divisionId);
+      if (state.groups.length === 1 && !skipsBracketOf(state)) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'count');
+    }
 
     await t.update(divisions).set({ qualifiersMode: input.mode, qualifiersCount: input.count }).where(eq(divisions.id, divisionId));
     await auditService.record(t, {
@@ -421,9 +425,9 @@ export async function getBracketPreview(db: Db, divisionId: string): Promise<Bra
     divisionId: view.divisionId, status: view.status, canConfirm: false, blocker, defaultMode: bracketMode,
     version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null,
   });
-  // BRK-001 item 4 (#1321): fewer than 6 players in the groups: no bracket at all; the division completes from its
-  // group standings (BRK-006 item 4).
-  // A completed small division still has no bracket (it never entered `playoffs`), so it keeps the same answer.
+  // BRK-001 item 4 (#1498): one group without a bracket (DIV-005 items 4 to 6): the division completes from its group
+  // standings (BRK-006 item 4).
+  // Completed, such a division still has no bracket (it never entered `playoffs`), so it keeps the same answer.
   if (skipsBracketOf(input) && input.division.stage !== 'playoffs' && (input.division.stage !== 'completed' || (await loadDivisionBracket(db, divisionId)).length === 0)) {
     return closed(SMALL_DIVISION);
   }
@@ -475,7 +479,7 @@ export async function confirmBracket(
     const { input: state, tournamentId, bracketMode } = await load(t, divisionId);
     const stageBefore = state.division.stage;
     if (await playoffBegun(t, { id: divisionId, stage: stageBefore }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
-    // BRK-001 item 4 (#1321): a division whose groups hold fewer than 6 players never enters a bracket.
+    // BRK-001 item 4 (#1498): one group without a bracket never enters one.
     if (skipsBracketOf(state)) throw new AppError(409, ERROR_CODES.INVALID_STATE, SMALL_DIVISION);
     assertBracketOpen(state); // BRK-001 item 1: never while a group match is unfinished
     const preview = previewOf(computeQualifiers(state).view, stageBefore, bracketMode);
@@ -698,9 +702,20 @@ export async function placingsFixed(db: Db, divisionId: string): Promise<boolean
   return placingsOf(await loadDivisionBracket(db, divisionId)).ok;
 }
 
-/** BRK-001 item 4 (#1321): whether the division's groups hold fewer than 6 players, so it never enters a bracket. */
+/** BRK-001 item 4: whether the division has no bracket (DIV-005 items 4 to 6), so it never enters `playoffs`. */
 export async function skipsBracketDivision(db: Db, divisionId: string): Promise<boolean> {
   return skipsBracketOf((await load(db, divisionId)).input);
+}
+
+/**
+ * DIV-005 item 5: what follows a changed choice, in the transaction that stored it (the divisions service holds the
+ * division lock). With a bracket the placings fixed from the group standings no longer stand, so they are cleared; the
+ * public standings refresh, since the cut line follows the choice.
+ */
+export async function applyOneGroupPlayoff(tx: Db, divisionId: string, actor: string): Promise<void> {
+  const { input, tournamentId } = await load(tx, divisionId);
+  if (!skipsBracketOf(input)) await writePlacings(tx, divisionId, [], actor);
+  await emitStandingsChanged(tx, { tournamentId });
 }
 
 export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';
@@ -718,4 +733,4 @@ export const playoffsService = {
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
-export { computeQualifiers, type ComputeInput, type QualifiersView } from './compute.js';
+export { computeQualifiers, skipsBracketOf, type ComputeInput, type QualifiersView } from './compute.js';

@@ -100,4 +100,22 @@ describe('ADM-019 AC6: the public cut line is drawn under the last eligible qual
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.className.includes('standings-cut'))).toEqual([false, true, false]);
   });
+
+  it('BRK-002 AC4: when everyone advances from one group there is no line, also with a club player ranked last', async () => {
+    standingsGet.mockReset().mockResolvedValue(okJson({
+      divisions: [{
+        id: 'd1', name: 'Ženy', stage: 'group_stage',
+        qualifiers: { mode: 'per_group', count: 2, everyone: true, status: 'final', qualified: ['p1', 'p2'], tied: [] },
+        groups: [{
+          id: 'g1', name: 'Skupina A', fixtures: [],
+          standings: [row(1, 'p1', 'Mária Kováčová'), row(2, 'p2', 'Zuzana Balážová'), row(3, 'p3', 'Lucia Szabová', true)],
+        }],
+      }],
+    }));
+    renderTab(<GroupsTab />);
+    const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.some((r) => r.className.includes('standings-cut'))).toBe(false);
+    expect(within(table).getAllByText('POSTUPUJE')).toHaveLength(2);
+  });
 });

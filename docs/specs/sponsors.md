@@ -157,9 +157,9 @@ much.
 - **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 5 settled by default, 2026-12-22. 2026-12-22: delivered by #1393.
 
 ### SPN-008 The TV rotation has a sponsors page
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1394 (`apps/web/src/features/tv/TvSponsors.tsx`, `TvScreen.tsx`, `rotation.ts`; tests
-  `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-sponsors.spec.ts`)
+  `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-sponsors.spec.ts`); item 1's support page by #1493 (`e2e/tv-support.spec.ts`)
 - **Acceptance:**
   1. The TV rotation (DSH-007 item 4) shows one sponsors page for 20 s in each round, after the group standings and the
      brackets, then shows the support page when it is on (SPN-013) and returns to the tables.
@@ -171,7 +171,7 @@ much.
      shown. The TV asks for the sponsors again every minute; when that fails it keeps the last list (DSH-007 item 6).
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
   2026-12-24: owner's decision (#1490, epic #1489): item 1 names the support page after this one.
-  Status back to accepted until #1493's build.
+  Status back to accepted until #1493's build. 2026-12-24: item 1 delivered by #1493.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
 - **Status:** implemented
@@ -319,8 +319,9 @@ much.
   2026-12-24: implemented (#1492).
 
 ### SPN-013 The TV rotation has a support page with a large QR code
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** #1493 (`apps/web/src/features/tv/TvSupport.tsx`, `TvScreen.tsx`, `rotation.ts`; tests
+  `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-support.spec.ts`)
 - **Acceptance:**
   1. While support is on, each round of the TV rotation (DSH-007 item 4) ends with one support page for 20 s, after the
      sponsors page. While it is off, the rotation is as before.
@@ -332,5 +333,7 @@ much.
 - **Default:** when the round has no sponsors page, the support page follows whichever part comes last. The organiser's text
   is shown above the code on at most two lines and is left out when it does not fit; the code never gets smaller for it.
   Switching support on or off reaches the TV within a minute without a reload; when a read fails the TV keeps the last
-  details (DSH-007 item 6) (settled by default, 2026-12-24).
-- **History:** 2026-12-24: new, owner's decision (#1490, epic #1489): on the TV too, centred, with a big enough QR.
+  details (DSH-007 item 6) (settled by default, 2026-12-24). On the support page the title has no subtitle line, so the
+  code and the lines around it have their room at 1920×1080 (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1490, epic #1489): on the TV too, centred, with a big enough QR. 2026-12-24: delivered by #1493; the title without its subtitle settled by default,
+  2026-12-24.

@@ -59,7 +59,7 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: [] }) }),
   );
   await page.route('**/api/admin/t/*/divisions/div-a/group-sizes', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ playerCount: 3, groupSizes: [3], smallDivisionOptions: [] }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ playerCount: 3, groupSizes: [3] }) }),
   );
   await page.route('**/api/admin/t/*/divisions/div-a/groups', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.groups) }),

@@ -25,7 +25,7 @@ interface Division {
   tieDecider: string;
   bestOfOverrides: Record<string, unknown>;
   startTime: null;
-  smallDivisionChoice: null;
+  oneGroupPlayoff: null;
 }
 
 interface Fake {
@@ -51,7 +51,7 @@ function freshFake(overrides: Partial<Division> = {}): Fake {
       // Another stored override that a group best-of change must keep.
       bestOfOverrides: { playoffRows: { final: 7 } },
       startTime: null,
-      smallDivisionChoice: null,
+      oneGroupPlayoff: null,
       ...overrides,
     },
     patches: [],

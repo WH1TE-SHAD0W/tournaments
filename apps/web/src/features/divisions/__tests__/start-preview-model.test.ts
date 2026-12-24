@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixedPlaces, groupLetter, groupPlan, isDrawn, keepsEveryPlace, moveSeed, redrawsGroups, seedGroups, seedsRefused, toggleSeed } from '../start-preview-model';
 
-const base = { groupSize: 4, groupCount: null, qualifiersCount: 2, qualifiersMode: 'per_group' as const, smallDivisionChoice: null };
+const base = { groupSize: 4, groupCount: null, qualifiersCount: 2, qualifiersMode: 'per_group' as const };
 
 describe('start preview model (#1113)', () => {
   it('DIV-004 AC2: the plan shows the groups, round-robin matches and qualifiers the start will make', () => {
@@ -15,14 +15,14 @@ describe('start preview model (#1113)', () => {
     expect(groupPlan({ ...base, groupCount: 2 }, 10).sizes).toEqual([5, 5]);
   });
 
-  it('DIV-004 AC2: a small division that chose one group is one group; an empty one makes nothing', () => {
-    expect(groupPlan({ ...base, smallDivisionChoice: 'one_group' }, 5).sizes).toEqual([5]);
+  it('DIV-004 AC2: a division under 6 players is one group; an empty one makes nothing', () => {
+    expect(groupPlan(base, 5).sizes).toEqual([5]);
     expect(groupPlan(base, 0)).toMatchObject({ sizes: [], matches: 0 });
   });
 
-  it('DIV-005 AC3: under 6 players the plan is one group whatever the group count or stored choice, as the server starts it', () => {
+  it('DIV-005 AC3: under 6 players the plan is one group whatever the group count, as the server starts it', () => {
     expect(groupPlan({ ...base, groupCount: 2 }, 5).sizes).toEqual([5]);
-    expect(groupPlan({ ...base, groupCount: 2, smallDivisionChoice: 'straight_to_bracket' }, 4).sizes).toEqual([4]);
+    expect(groupPlan({ ...base, groupCount: 2 }, 4).sizes).toEqual([4]);
     // From 6 players the group count decides again.
     expect(groupPlan({ ...base, groupCount: 2 }, 6).sizes).toEqual([3, 3]);
   });

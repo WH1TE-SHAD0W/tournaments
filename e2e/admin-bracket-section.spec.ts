@@ -70,7 +70,7 @@ async function fakeServer(page: Page) {
   await page.route('**/api/admin/t/*/playoffs/*/placings', (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'INVALID_STATE' } }) }));
   // The groups board of a chosen division (DIV-007): one empty, unlocked group is enough to see which division it is.
   await page.route('**/api/admin/t/*/players**', (route) => route.fulfill(json({ players: [] })));
-  await page.route('**/api/admin/t/*/divisions/*/group-sizes', (route) => route.fulfill(json({ playerCount: 0, groupSizes: [], smallDivisionOptions: [] })));
+  await page.route('**/api/admin/t/*/divisions/*/group-sizes', (route) => route.fulfill(json({ playerCount: 0, groupSizes: [] })));
   await page.route('**/api/admin/t/*/divisions/*/groups', (route) => route.fulfill(json([])));
   await page.route('**/api/admin/t/t1/play/standings**', (route) => route.fulfill(json({ divisions: [] })));
   return { asked };
