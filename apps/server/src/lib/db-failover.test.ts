@@ -159,9 +159,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     try {
       expect((await app.request('/api/public/tournaments')).status).toBe(200);
       hop.set('down');
-      // The list goes first: it meets the cut connection without a transaction. Drizzle never gives a connection back when
-      // `begin` fails on it, and `pool.end()` below would wait for it for ever.
-      for (const path of ['/api/public/tournaments', '/api/player?token=test-token-not-real', '/api/public/tables', '/api/public/t/abc/standings']) {
+      for (const path of ['/api/player?token=test-token-not-real', '/api/public/tournaments', '/api/public/tables', '/api/public/t/abc/standings']) {
         lines.length = 0;
         const res = await app.request(path);
         expect(res.status, path).toBe(503);
@@ -273,6 +271,82 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ code: 'SERVER_BUSY' });
     expect(reported).toEqual([]);
+  });
+
+  it('PLT-017 AC1: connections cut while transactions start are given back, and the server works again as soon as the database is back (#1553)', async () => {
+    const hop = await startHop(new URL(ctx.connectionString));
+    const pool = createPool(hop.url, quiet);
+    const db = createDb(pool);
+    const counts = () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount });
+    try {
+      // Every connection of the pool is open and idle, as on a busy evening.
+      await Promise.all(Array.from({ length: 10 }, () => db.execute(sql`select pg_sleep(0.1)`)));
+      expect(counts()).toEqual({ total: 10, idle: 10, waiting: 0 });
+
+      hop.set('down');
+      const cut = await Promise.allSettled(Array.from({ length: 10 }, () => db.transaction((tx) => tx.execute(sql`select 1`))));
+      expect(cut.map((result) => result.status)).toEqual(Array.from({ length: 10 }, () => 'rejected'));
+      for (const result of cut) expect(isDbUnavailableError((result as PromiseRejectedResult).reason)).toBe(true);
+      expect(counts()).toEqual({ total: 0, idle: 0, waiting: 0 });
+
+      hop.set('up');
+      const back = await elapsed(db.execute(sql`select 1`));
+      expect(back.error).toBeUndefined();
+      expect(back.ms).toBeLessThan(1000);
+      const ten = await Promise.all(Array.from({ length: 10 }, () => db.transaction((tx) => tx.execute<{ n: number }>(sql`select 1 as n`))));
+      expect(ten.map((result) => result.rows)).toEqual(Array.from({ length: 10 }, () => [{ n: 1 }]));
+    } finally {
+      await pool.end();
+      await hop.close();
+    }
+  });
+
+  it('PLT-017 AC1: a connection cut inside a transaction is closed, and a transaction that commits or is refused keeps its connection (#1553)', async () => {
+    const pool = createPool(ctx.connectionString, quiet);
+    const db = createDb(pool);
+    const pid = async (tx: { execute: typeof db.execute }) => (await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)).rows[0]!.pid;
+    try {
+      await db.execute(sql`create table if not exists tx_check (n int primary key deferrable initially deferred)`);
+      const first = await db.transaction(async (tx) => {
+        await tx.execute(sql`insert into tx_check values (1)`);
+        return pid(tx);
+      });
+
+      // Refused by the work itself: rolled back, the same error, the same connection.
+      const refusal = new Error('refused');
+      await expect(
+        db.transaction(async (tx) => {
+          await tx.execute(sql`insert into tx_check values (2)`);
+          throw refusal;
+        }),
+      ).rejects.toBe(refusal);
+      expect((await db.execute(sql`select n from tx_check`)).rows).toEqual([{ n: 1 }]);
+      expect(await db.transaction(pid, { isolationLevel: 'serializable' })).toBe(first);
+      expect(
+        await db.transaction(async (tx) => (await tx.execute(sql`show transaction_isolation`)).rows[0], { isolationLevel: 'serializable' }),
+      ).toEqual({ transaction_isolation: 'serializable' });
+
+      // Refused by `commit`: rolled back too, and nothing is kept.
+      await expect(db.transaction((tx) => tx.execute(sql`insert into tx_check values (1)`))).rejects.toThrow();
+      expect((await db.execute(sql`select n from tx_check`)).rows).toEqual([{ n: 1 }]);
+
+      // `begin` itself fails while the connection is alive: its state is unknown, so it is closed, not given back.
+      await expect(db.transaction(async () => 1, { isolationLevel: 'bogus' as never })).rejects.toThrow();
+      expect(pool.totalCount).toBe(0);
+
+      // Cut in the middle: the connection does not go back to the pool.
+      await expect(
+        db.transaction(async (tx) => {
+          const cut = await pid(tx);
+          await ctx.db.execute(sql`select pg_terminate_backend(${cut})`);
+          await tx.execute(sql`select 1`);
+        }),
+      ).rejects.toThrow();
+      expect(pool.idleCount).toBe(pool.totalCount);
+      expect(await db.transaction(async (tx) => (await tx.execute(sql`select 1 as n`)).rows)).toEqual([{ n: 1 }]);
+    } finally {
+      await pool.end();
+    }
   });
 
   it('PLT-017 AC2: SQLSTATE class 08, 57P01, 57P02, 57P03, 53300 and 25006 are DB_UNAVAILABLE; other database errors are not', () => {
