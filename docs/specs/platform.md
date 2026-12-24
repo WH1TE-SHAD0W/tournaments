@@ -105,7 +105,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
   issue, at most 2 per page load, outside the 10. The server sends at most 5 a minute with the same error
   class, database code and route (a different id in the path is the same route), for each running server; its log line is
-  always written. A failure that no screen shows (the Turnstile check, a reply that cannot be saved, sponsor file storage,
+  always written. A failure that no screen shows (the Turnstile check, a reply that cannot be saved, storing and removing sponsor files,
   diploma analysis) writes one log line with a fixed message and a code; a Turnstile outage is a warning, a refused
   token is not. The server also logs when live updates reconnect and, once a minute, how many sockets are open.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
