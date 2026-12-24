@@ -15,7 +15,8 @@ const ROOT = resolve(__dirname, '..');
 const DIVISION = 'e2e-poradie';
 const GROUP = 'e2e-poradie-a';
 // In seed order: a, b, c, d.
-const NAMES = ['Jozef Hruška', 'Martin Tomčík', 'Ján Vlček', 'Peter Novák'];
+// The first and the last name are long, so the table's columns are checked against wrapping names (DSH-004 AC5).
+const NAMES = ['Maximilián Šimkovič-Balážovský', 'Martin Tomčík', 'Ján Vlček', 'Kristián Kováčik-Horváth'];
 
 /** The part of Vite's API this spec uses (Vite is a dependency of apps/web, not of e2e/). */
 interface ViteModule {
@@ -133,7 +134,7 @@ function seedRows() {
     divisions: [{ id: DIVISION, tournamentId: 'current', name: 'Muži 18–35', groupSize: 4, qualifiersCount: 2, stage: 'group_stage' }],
     players: NAMES.map((name, i) => ({
       id: ids[i], tournamentId: 'current', name, age: 25 + i, sex: 'M',
-      personalTokenHash: `e2e-token-hash-not-real-${i}`, divisionId: DIVISION, status: 'active', source: 'admin',
+      personalTokenHash: `e2e-token-hash-not-real-${i}`, divisionId: DIVISION, status: 'active', source: 'admin', clubPlayer: i === 3,
     })),
     groups: [{ id: GROUP, divisionId: DIVISION, name: 'Skupina A', locked: true }],
     memberships: ids.map((playerId, i) => ({ id: `${GROUP}-m${i}`, groupId: GROUP, playerId, position: i + 1 })),
@@ -276,21 +277,6 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
 
   test('DSH-004 AC5: at 390 px and at 320 px long names wrap beside the marks, no column is cut off and nothing scrolls sideways', async ({ page }) => {
     test.setTimeout(90_000);
-    // The server's own answer with longer synthetic names and a club player, so both marks stand beside a long name.
-    await page.route(/\/api\/public\/(.*\/)?standings/, async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as {
-        divisions: Array<{ groups: Array<{ standings: Array<{ name: string; ineligible?: boolean; setsFor: number; setsAgainst: number }> }> }>;
-      };
-      const rows = body.divisions[0]!.groups[0]!.standings;
-      rows[0]!.name = 'Katarína Kováčová-Horváthová';
-      rows[3]!.name = 'Maximilián Šimkovič-Balážovský';
-      rows[3]!.ineligible = true;
-      // Two-digit set totals on both sides, the widest the column has to hold.
-      rows[0]!.setsFor = 12;
-      rows[0]!.setsAgainst = 10;
-      await route.fulfill({ response, json: body });
-    });
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${stack!.web}/t/current/groups`);
@@ -298,6 +284,10 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
       await expect(card.locator('.standings-row')).toHaveCount(4, { timeout: 30_000 });
       await expect(card.getByText('POSTUPUJE').first()).toBeVisible();
       await expect(card.getByText('MIMO POSTUPU')).toBeVisible();
+      // Two-digit set totals on both sides, the widest the column has to hold.
+      await card.locator('.standings-row').first().locator('[role="cell"]').nth(4).evaluate((cell) => {
+        cell.textContent = '12–10';
+      });
       for (const name of ['Odohrané zápasy', 'Prehry', 'Výhry']) await expect(card.getByRole('columnheader', { name })).toBeVisible();
       const cut = await card.evaluate((el) => {
         const edge = el.getBoundingClientRect().right;
