@@ -46,7 +46,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 3 added for #699:
   the browser learns its public settings from the server at run time instead of at build time.
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 adds the running version, which PLT-006 item 3 needs in the
-  browser. Status back to accepted until it is built.
+  browser. Status back to accepted until it is built, which needs the owner's go-ahead on the issue.
 
 ### PLT-003 Security headers
 - **Status:** accepted
@@ -98,7 +98,10 @@ The conventions every module follows, and what it takes to run the app reliably 
   migrations as the running image lists, so a rollback to an older image on a newer database stays
   healthy; fewer applied than listed is `503`. The database check uses its own connection with one
   2-second limit, so a hanging database cannot use up the app's connections. Item 3: Ansible's limit in
-  Docker's configuration stays, for containers started outside a Compose file.
+  Docker's configuration stays, for containers started outside a Compose file. A limit takes effect only when a
+  container is created again, and a normal cluster deploy recreates only `migrate`, `app` and `cloudflared`. So on a
+  cluster that already runs, the limit (and PRV-005 item 5) is applied to the other services one node at a time,
+  standbys first and the leader last, before the freeze or after the event, never during play.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
   default, 2026-12-24.
@@ -112,12 +115,14 @@ The conventions every module follows, and what it takes to run the app reliably 
      (PRV-005).
   3. Every event from the SPA and from the server carries the running version in Sentry's `release` field, so an error
      can be tied to a deploy or a rollback. The value is the image tag, the full 40-character commit SHA (PLT-008
-     item 1), exactly as it is: the filter of item 2 does not mask or shorten it, also when it holds a long run of
+     items 1 and 7), exactly as it is: the filter of item 2 does not mask or shorten it, also when it holds a long run of
      digits. Checked by a test on each side with a synthetic SHA that holds ten digits in a row, and on staging: a
      synthetic error from the browser and one from the server show the deployed tag as their release.
 - **Default:** item 3: the stack passes its image tag to the app container, and the browser learns it from
-  `GET /api/config` (PLT-002 item 3). A page therefore reports the version the server had when the page loaded, which
-  can differ from its own files for a short time after a deploy. Without a tag (development, tests), or with one that
+  `GET /api/config` (PLT-002 item 3). A page therefore reports the version of the server it asked, which can differ
+  from its own files around a deploy or rollback (the answer is cached for up to a minute, cluster nodes change one at a
+  time, and an installed app may still run the previous files); a browser error from that time may belong to the version
+  before or after. Without a tag (development, tests), or with one that
   is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
   that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,

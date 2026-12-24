@@ -114,34 +114,45 @@ everything else is kept to the minimum and removed when no longer needed.
   5. When Postgres refuses a row, its log keeps the error and the statement with its placeholders (`$1`), but none of
      the row's values, so removing event data (PRV-003) and deleting a player (PRV-004) leave no copy there. Every stack
      that can hold real data (the single-node Compose files and the cluster) runs Postgres with
-     `log_error_verbosity = terse`. Checked on staging and on every cluster node: `SHOW log_error_verbosity` answers
-     `terse`, and after a synthetic row is refused, once by a check and once as a duplicate, a search of the
-     Postgres container's log finds both errors and none of the row's values.
-  6. Exception for the first event: `cloudflared` may write a personal link's token to its own log when a
-     request fails or the phone cancels it, because it logs the request's full address. That log is private: only
-     people with access to the VM can read it, it goes to no other service, and no line of it is ever pasted into an
-     issue, a chat, a document or a support request. Every runbook step that shows this log says so next to the
-     command. `cloudflared` keeps its default log level, so tunnel errors stay visible; the log is limited by PLT-005
-     item 3. Checked by reading the runbooks, and with `docker inspect`: no `cloudflared` container sets a log level.
-  7. After the first event (not before 30 December 2026): the player page's repeated reads (`GET /api/player` and
-     `GET /api/public/t/<id>/player`) send the token in a request header, never in the address. Checked by a
-     browser test (no such request from the player page has the token in its address) and by a server test (the header
-     alone opens the page, and an unknown token still answers `404`, REG-003 item 4). The personal link itself (REG-003 item 1) and the
-     confirmation page keep the token in their addresses, so item 6 stays for those page loads.
+     `log_error_verbosity = terse`. Checked by a test that reads the setting in each single-node Compose file and in the
+     cluster's Patroni configuration; on staging and on every cluster node, `SHOW log_error_verbosity` answers `terse`;
+     and on staging and on the cluster's current leader (standbys refuse every write), after a synthetic row is refused,
+     once by a check and once as a duplicate, a search of the Postgres container's log finds both errors and none of the
+     row's values.
+  6. Exception for the first event: `cloudflared` logs the full address of a request that fails or that the phone
+     cancels, so its own log may hold the token of a personal link, or of an admin's emailed password-reset or
+     verification link. That log and every copy of its lines (`compose/deploy.sh` prints the last ones when a deploy
+     fails, and the staging runner keeps that output in `deploy-logs/` on the VM) are private: only people with access to
+     the VM or to the owner's Cloudflare account can read them, they are sent to no log service, and no line is ever
+     pasted into an issue, a chat, a document or a support request. Every runbook step that shows this log or the output
+     of a failed deploy says so next to the command. `cloudflared` keeps its default log level, so tunnel errors stay
+     visible; the container's log is limited by PLT-005 item 3. Checked by reading the runbooks, and with
+     `docker inspect`: no `cloudflared` container sets a log level.
+  7. After the first event (not before 30 December 2026): every repeated read of the player's own data by the web app
+     (the player page and the dashboard's player tab: `GET /api/player` and `GET /api/public/t/<id>/player`) sends the
+     token in a request header, never in the address. Checked by a browser test (no API request from either screen has
+     the token in its address) and by a server test (the header alone opens the page, and an unknown token still answers
+     `404`, REG-003 item 4). The personal link itself (REG-003 item 1), the confirmation page and the admins' emailed
+     links keep the token in their addresses, so item 6 stays for those page loads.
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
   type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
   hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
-  default, as it holds synthetic data only. Item 7: the header is `X-Player-Token`; the server logs no request header.
-  The server still accepts the token in the address, so a page opened before the change keeps working.
+  default, as it holds synthetic data only. On a running cluster the setting is applied as in the Default of PLT-005
+  item 3. Item 6: an admin whose reset link failed to open asks for a new one and finishes the reset. Item 7: the header
+  is `X-Player-Token`, which the server never logs. The server still accepts the token in the address, so a page opened
+  before the change keeps working.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision on #1067:
   the PIN also gets an encrypted copy; item 1 changed, item 4 added. Back to `accepted` if it was
   delivered. `context.md` §6 still says the PIN is stored only as a hash; it is human-owned and the
   owner updates it. 2026-12-18: item 4 says `403` for everyone with a session who may not see the PIN (owner's
   answer on #1067).
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
-  2026-12-24: owner asked (#1543, 2026-12-24): item 5 added (Postgres logs no row values).
+  2026-12-24: owner asked (#1543, 2026-12-24): item 5 added (Postgres logs no row values). The owner asked for the spec;
+  building it still needs their go-ahead on the issue.
   2026-12-24: owner asked (#1544, 2026-12-24): items 6 and 7 added and item 3 names the exceptions. This is the recommended
-  option (a), accept it for the event and send the token in a header afterwards; the owner can still veto it. Rejected:
+  option (a), accept it for the event and send the token in a header afterwards; the owner has not chosen yet and can veto
+  it. Item 6 also names the admins' emailed links, which #1544 does not mention. `context.md` §6 still says tokens are
+  stripped from logs; it is human-owned and the owner updates it. Rejected:
   option (b), `cloudflared` at log level `fatal`, because it also hides tunnel errors on event day, which
   `docs/runbooks/server-setup.md` uses to find faults. The Default for items 5 and 7 settled by default, 2026-12-24.
 
