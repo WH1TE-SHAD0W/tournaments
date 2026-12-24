@@ -612,6 +612,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
     if (decidedWinners.length > 0 && decidedWinners.flat().length === t.spots) {
       // The winners take the open spots, after the qualifiers already in; their seeds follow theirs. Level winners share
       // the range of their seeds until the recorded draw orders them (RUL-010 item 4).
+      const before = qualifierViews.length;
       for (const rank of decidedWinners) {
         const from = qualifierViews.length + 1;
         const order = rank.length === 1 ? [rank[0]!.playerId] : drawnOrder(draws, t.position, rank);
@@ -622,6 +623,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
           qualifierViews.push({ ...refOf(p.groupId, p.playerId), ...seeds, seedFinal: order !== null, position: t.position });
         });
       }
+      if (decider) lastSpotTie.decider = { ...decider, chosen: qualifierViews.slice(before).map((q) => q.playerId) }; // in seed order
     } else {
       decidedWinners = [];
     }

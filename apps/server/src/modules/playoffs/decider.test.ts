@@ -157,10 +157,9 @@ describe('BRK-003 AC2: a play-in or mini round-robin is dealt as matches, and th
   });
 });
 
-/** Four alike groups: the 2nd places a2, b2, c2 and d2 are level for the `count - 4` spots the winners leave. */
-async function fourWayScenario(db: Db, count: number) {
+/** Alike groups (four: a to d): their 2nd places a2, b2, c2, … are level for the spots the group winners leave. */
+async function levelRunnersUp(db: Db, count: number, names = ['a', 'b', 'c', 'd']) {
   await seedBase(db, { mode: 'total', count });
-  const names = ['a', 'b', 'c', 'd'];
   const p = await addPlayers(db, names.flatMap((g) => [1, 2, 3].map((n) => `${g}${n}`)));
   for (const g of names) await symmetricGroup(db, `g${g}`, [p[`${g}1`]!, p[`${g}2`]!, p[`${g}3`]!]);
   return p;
@@ -176,7 +175,7 @@ async function playMini(db: Db, beats: Record<string, string[]>) {
 describe('RUL-010 AC2, BRK-003 AC2: only the spot matters, so level players all out or all in do not reopen the tie', () => {
   it('RUL-010 AC2, BRK-003 AC2: a clear winner takes the only spot although the losers are level', async () => {
     await withApp(async ({ db, get, send }) => {
-      const p = await fourWayScenario(db, 5);
+      const p = await levelRunnersUp(db, 5);
       await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
       // c2 wins every match; a2, b2 and d2 beat each other in a circle with equal scores
       await playMini(db, { [p.c2!]: [p.a2!, p.b2!, p.d2!], [p.a2!]: [p.b2!], [p.b2!]: [p.d2!], [p.d2!]: [p.a2!] });
@@ -193,7 +192,7 @@ describe('RUL-010 AC2, BRK-003 AC2: only the spot matters, so level players all 
 
   it('RUL-010 AC2, AC4: level winners all take the spots, and only their seeds wait for the recorded draw', async () => {
     await withApp(async ({ db, get, send }) => {
-      const p = await fourWayScenario(db, 7);
+      const p = await levelRunnersUp(db, 7);
       await send('POST', 'd1/seed-draw'); // the level group winners, drawn while the last spots are still open
       await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
       // d2 loses every match; a2, b2 and c2 beat each other in a circle with equal scores
@@ -215,7 +214,30 @@ describe('RUL-010 AC2, BRK-003 AC2: only the spot matters, so level players all 
       const stored = readStoredDraws(row!.tieDraw);
       const drawn = stored.ok ? stored.draws.filter((d) => d.kind === 'seed_order' && d.position === 2) : [];
       expect(drawn.map((d) => d.chosen)).toEqual([ids(settled.qualifiers.slice(4))]); // the seeds follow the recorded draw
+      expect(settled.lastSpotTie.decider.chosen).toEqual(ids(settled.qualifiers.slice(4)));
       expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: true, blocker: null });
+    });
+  });
+
+  it('RUL-010 AC2, AC4: a clear first keeps the first open seed and the level winners behind share the next ones', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await levelRunnersUp(db, 9, ['a', 'b', 'c', 'd', 'e']);
+      await send('POST', 'd1/seed-draw');
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // e2 wins every match, a2 loses every match; b2, c2 and d2 beat each other in a circle with equal scores
+      await playMini(db, {
+        [p.e2!]: [p.a2!, p.b2!, p.c2!, p.d2!], [p.b2!]: [p.c2!, p.a2!], [p.c2!]: [p.d2!, p.a2!], [p.d2!]: [p.b2!, p.a2!],
+      });
+      const { body: open } = await get('d1/qualifiers');
+      expect(open.status).toBe('seed_draw_pending');
+      expect(open.qualifiers[5]).toMatchObject({ playerId: p.e2, seed: 6, seedTo: 6, seedFinal: true });
+      expect(open.qualifiers.slice(6)).toMatchObject([1, 2, 3].map(() => ({ seed: 7, seedTo: 9, seedFinal: false })));
+      await send('POST', 'd1/seed-draw');
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(settled.qualifiers.map((q: { seed: number }) => q.seed)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      expect(settled.qualifiers[5].playerId).toBe(p.e2);
+      expect(ids(settled.qualifiers.slice(6)).sort()).toEqual([p.b2, p.c2, p.d2].sort());
     });
   });
 });
