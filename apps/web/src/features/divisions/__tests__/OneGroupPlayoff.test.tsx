@@ -21,6 +21,8 @@ interface Options {
   /** Drawn groups after the start. */
   groups?: number;
   refuse?: boolean;
+  /** Registrants not stored in any category yet: they count where their age and sex fit (DIV-001 item 7). */
+  unstored?: boolean;
 }
 
 function fakeServer(options: Options = {}) {
@@ -34,7 +36,7 @@ function fakeServer(options: Options = {}) {
     if (method === 'GET' && path === '/api/admin/divisions') return reply(200, [division]);
     if (method === 'GET' && path === '/api/admin/players') {
       return reply(200, {
-        players: NAMES.slice(0, players).map((name, i) => ({ id: `p-${i}`, name, age: 30, sex: 'F', status: 'active', divisionId: 'd-zeny', clubPlayer: i < clubs })),
+        players: NAMES.slice(0, players).map((name, i) => ({ id: `p-${i}`, name, age: 30, sex: 'F', status: 'active', divisionId: options.unstored ? null : 'd-zeny', clubPlayer: i < clubs })),
       });
     }
     if (method === 'GET' && path.endsWith('/groups')) {
@@ -80,6 +82,13 @@ describe('DIV-005 AC5: the one-group playoff switch', () => {
     expect(patches).toEqual([]);
   });
 
+  it('DIV-005 AC5: before the start it counts the players the start will take, also those not stored in the category yet', async () => {
+    fakeServer({ players: 7, unstored: true });
+    const dialog = await openRules();
+    await waitFor(() => expect(theSwitch(dialog)).toBeChecked());
+    expect(theSwitch(dialog)).toBeEnabled();
+  });
+
   it('DIV-005 AC5: untouched it is on from 6 players', async () => {
     fakeServer({ players: 6 });
     const dialog = await openRules();
@@ -110,6 +119,7 @@ describe('DIV-005 AC5: the one-group playoff switch', () => {
     fakeServer({ players: 7, groupCount: 2 });
     const dialog = await openRules();
     await waitFor(() => expect(described(dialog)).toBe('Prepínač platí len pre jednu skupinu. Pri dvoch a viacerých skupinách sa play-off hrá vždy.'));
+    expect(theSwitch(dialog)).toBeDisabled();
   });
 
   it.each(['started', 'group_stage'])('DIV-005 AC5: in stage %s the window opens with only this switch editable, and saves only it', async (stage) => {
@@ -120,7 +130,7 @@ describe('DIV-005 AC5: the one-group playoff switch', () => {
     const others = [...within(dialog).queryAllByRole('spinbutton'), ...within(dialog).queryAllByRole('combobox'), within(dialog).getByRole('button', { name: 'Počet skupín' })];
     expect(others.length).toBeGreaterThan(2);
     for (const field of others) expect(field).toBeDisabled();
-    expect(theSwitch(dialog)).toHaveFocus();
+    await waitFor(() => expect(theSwitch(dialog)).toHaveFocus());
     fireEvent.click(theSwitch(dialog));
     save(dialog);
     await waitFor(() => expect(patches).toEqual([{ oneGroupPlayoff: 'off' }]));
@@ -155,6 +165,24 @@ describe('DIV-005 AC5: the start confirmation', () => {
     const preview = await openStart();
     expect(within(preview).getByText('Play-off sa nehrá: konečné poradie bude poradie skupiny.')).toBeInTheDocument();
     expect(within(preview).getByText('Postupujúci').previousElementSibling).toHaveTextContent('0');
+  });
+
+  it('DIV-005 AC5: the stored choice decides: on under 6 players, off from 6', async () => {
+    fakeServer({ players: 5, oneGroupPlayoff: 'on' });
+    expect(within(await openStart()).getByText('Po skupinovej fáze nasleduje play-off. Postupujúci: 5.')).toBeInTheDocument();
+    cleanup();
+    vi.unstubAllGlobals();
+    fakeServer({ players: 7, oneGroupPlayoff: 'off' });
+    expect(within(await openStart()).getByText('Play-off sa nehrá: konečné poradie bude poradie skupiny.')).toBeInTheDocument();
+  });
+
+  it('DIV-005 AC6: club players do not advance, and with fewer than 4 others no playoff follows', async () => {
+    fakeServer({ players: 7, clubs: 2 });
+    expect(within(await openStart()).getByText('Po skupinovej fáze nasleduje play-off. Postupujúci: 5.')).toBeInTheDocument();
+    cleanup();
+    vi.unstubAllGlobals();
+    fakeServer({ players: 7, clubs: 4 });
+    expect(within(await openStart()).getByText('Play-off sa nehrá: konečné poradie bude poradie skupiny.')).toBeInTheDocument();
   });
 
   it('DIV-005 AC5, BRK-002 AC4: with a playoff after one group it says so and counts everyone, not the usual 2', async () => {

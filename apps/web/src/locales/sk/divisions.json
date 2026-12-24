@@ -260,6 +260,7 @@
         "on": "Po skupine sa bude hrať play-off.",
         "off": "Play-off sa nehrá: konečné poradie bude poradie skupiny.",
         "automatic": "Nastavené automaticky: pri menej ako 6 hráčoch vypnuté, od 6 zapnuté.",
+        "groupsError": "Skupiny sa nepodarilo načítať, preto sa play-off teraz nedá zmeniť.",
         "tooFew": "Play-off potrebuje aspoň 4 hráčov, ktorí môžu postúpiť. Konečné poradie bude poradie skupiny.",
         "severalGroups": "Prepínač platí len pre jednu skupinu. Pri dvoch a viacerých skupinách sa play-off hrá vždy."
       },

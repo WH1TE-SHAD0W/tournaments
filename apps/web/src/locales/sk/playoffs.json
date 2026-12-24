@@ -170,6 +170,8 @@
     },
     "countLabel": "POČET POSTUPUJÚCICH",
     "everyone": "Všetci",
+    "playersError": "Hráčov sa nepodarilo načítať, preto sa počet postupujúcich nedá zmeniť.",
+    "retry": "Skúsiť znova",
     "hintOneGroup": "Z jednej skupiny postupujú všetci, alebo menší počet, najmenej 4.",
     "hintPerGroup": "Celé číslo od 1 do {{max}} (najväčšia skupina).",
     "hintTotal": "Celé číslo od 1 do {{max}} (hráči v skupinách). Najprv postupujú rovnaké miesta zo všetkých skupín, zvyšok najlepší z ďalšieho miesta.",

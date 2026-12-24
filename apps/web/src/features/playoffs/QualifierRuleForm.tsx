@@ -174,7 +174,7 @@ function failureText(t: (key: RuleErrorKey) => string, error: unknown): string {
  * smaller number from 4. No v0 design (ADR 0015): the rule panel with one select. `players` and `eligible` are the
  * division's active players and, of those, the ones who may advance; undefined while they load.
  */
-export function OneGroupRuleForm({ view, players, eligible, onSaved }: { view: QualifiersView; players: number | undefined; eligible: number | undefined; onSaved: () => void }) {
+export function OneGroupRuleForm({ view, players, eligible, playersFailed, onRetry, onSaved }: { view: QualifiersView; players: number | undefined; eligible: number | undefined; playersFailed: boolean; onRetry: () => void; onSaved: () => void }) {
   const { t } = useTranslation('playoffs');
   const queryClient = useQueryClient();
   const id = useId();
@@ -246,6 +246,16 @@ export function OneGroupRuleForm({ view, players, eligible, onSaved }: { view: Q
           <p className="bracket-muted" id={hintId}>
             {t('rule.hintOneGroup')}
           </p>
+          {playersFailed && (
+            <div className="bracket-rule-suggestion">
+              <p className="bracket-rule-error" role="alert">
+                {t('rule.playersError')}
+              </p>
+              <button type="button" className="admin-secondary-button" onClick={onRetry}>
+                {t('rule.retry')}
+              </button>
+            </div>
+          )}
           {mutation.isError && (
             <p className="bracket-rule-error" role="alert">
               {failureText(t, mutation.error)}

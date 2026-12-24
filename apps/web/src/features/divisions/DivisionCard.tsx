@@ -54,6 +54,8 @@ interface CardProps {
    * (the share is passed ready). The merge form and the rules pop-up keep the stored placement (`members`).
    */
   rangeCount?: number;
+  /** Of `rangeCount`, those who may advance to a bracket (no club player). */
+  rangeEligible?: number;
   membersFailed: boolean;
   /** Names of the other divisions: a rename or split may not repeat them (case is ignored). */
   otherNames: string[];
@@ -84,7 +86,7 @@ interface CardProps {
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
  * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, rangeCount, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
+export function DivisionCard({ division, members, rangeCount, rangeEligible, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
@@ -199,8 +201,8 @@ export function DivisionCard({ division, members, rangeCount, membersFailed, oth
           <RulesDialog
             division={division}
             caption={caption}
-            activeCount={members?.active}
-            eligibleCount={members?.eligible}
+            activeCount={shownCount}
+            eligibleCount={rangeEligible ?? members?.eligible}
             busy={busy}
             failure={ruleFailure}
             onSubmit={onRule}

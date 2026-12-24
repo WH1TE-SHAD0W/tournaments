@@ -12,7 +12,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
-import { countByRange, divisionColour, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent } from './timeline-model';
+import { countByRange, divisionColour, eligibleByRange, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent } from './timeline-model';
 import { OPEN_END_AGE } from './divisions-model';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PhaseStatsBlock } from './PhaseStatsBlock';
@@ -322,6 +322,7 @@ export function DivisionsScreen() {
   // the stored placement; the rule works per phase (DIV-012 item 4), like the server's start set.
   const rangeCounts = useMemo(() => countByRange(shownDivisions, membership), [shownDivisions, membership]);
   const countOf = (id: string) => (countKnown(id) ? rangeCounts.get(id) ?? 0 : undefined);
+  const rangeEligible = useMemo(() => eligibleByRange(shownDivisions, membership), [shownDivisions, membership]);
   // DIV-012 items 2 and 3: the stats block and what the next phase would move, from the saved ranges.
   const stats = useMemo(() => phaseStats(divisions, membership), [divisions, membership]);
   const moves = useMemo(() => nextPhaseMoves(divisions, membership), [divisions, membership]);
@@ -561,6 +562,7 @@ export function DivisionsScreen() {
                           division={division}
                           members={countKnown(division.id) ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
                           rangeCount={countOf(division.id)}
+                          rangeEligible={countKnown(division.id) ? rangeEligible.get(division.id) ?? 0 : undefined}
                           membersFailed={membershipQuery.isError && (!membersLoaded || settlingNow(division.id))}
                           otherNames={others.map((other) => other.name)}
                           targets={others.filter((other) => !isDivisionClosed(other) && phaseOf(other) === phase)}

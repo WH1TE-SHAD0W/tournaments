@@ -63,6 +63,9 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      Default: a stored number under 4, the usual 2 per group included, counts as everyone; the screen shows it as "Všetci";
      a number above the eligible players counts as everyone too. When everyone advances there is no cut line and no tie for
      the last spot (settled by default, 2026-12-24).
+     Default: choosing "Všetci" after a smaller number stores the number of the division's active players. A player
+     moved into the locked group afterwards is not covered by it until "Všetci" is chosen again (settled by default,
+     2026-12-24).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
   2026-12-18: Default under item 2: green for those who go through and the cut line, orange for a tie for the last spot, each with a text label or icon. (owner's answer, 2026-12-18 (#413))

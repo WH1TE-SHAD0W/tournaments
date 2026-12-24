@@ -325,6 +325,8 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
           view={view}
           players={members?.active}
           eligible={members?.eligible}
+          playersFailed={membershipQuery.isError && !membershipQuery.data}
+          onRetry={() => void membershipQuery.refetch()}
           onSaved={() => {
             setNotice({ tone: 'ok', text: t('rule.saved') });
             refresh();

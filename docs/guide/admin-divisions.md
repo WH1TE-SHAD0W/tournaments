@@ -93,6 +93,9 @@ mode is only a view setting; nothing about it is saved. Switching back to **Prep
   final (**Finále a zápas o 3. miesto**, **Semifinále a štvrťfinále**, **Osemfinále a šestnásťfinále**, **1/32 a 1/64
   finále**). **Ako turnaj** uses the tournament's setting from the setup screen; its button shows that value. See
   [admin-match-formats.md](admin-match-formats.md).
+- **Play-off aj pri jednej skupine** (DIV-005 items 5 and 6), under **Play-off fáza**: whether one group is followed
+  by a bracket ([playoffs.md](playoffs.md#a-division-of-one-group-with-or-without-a-bracket)). After the start it is the
+  only thing the pop-up changes.
 - **Uložiť pravidlá** saves only what you changed; **Zrušiť** closes without saving.
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
   new rule; the cards count by the new rule, and the start takes the players it fits.

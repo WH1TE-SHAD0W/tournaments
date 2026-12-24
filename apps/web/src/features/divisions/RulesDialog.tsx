@@ -112,13 +112,22 @@ export function RulesDialog({ division, caption, activeCount, eligibleCount, bus
 
   // DIV-005 items 5 and 6: how many groups it plays (drawn ones after the start, else the plan above).
   const groupCount = playoffOnly ? (drawn.data as unknown[] | undefined)?.length : plan?.sizes.length;
+  // After the start the switch waits for the drawn groups: without them it could not say whether it applies.
+  const groupsUnread = playoffOnly && drawn.data === undefined;
   const several = (groupCount ?? 1) > 1;
   const [typedPlayoff, setTypedPlayoff] = useState<boolean | null>(null);
   const counted = activeCount !== undefined && eligibleCount !== undefined;
   const choice = typedPlayoff === null ? (division.oneGroupPlayoff ?? null) : typedPlayoff ? 'on' : 'off';
-  const playoff = counted ? playoffSwitch(activeCount, eligibleCount, choice) : null;
-  // Several groups always have a bracket, so their player count does not switch anything off.
-  const playoffOff = playoff === null || (playoff.unavailable && !several);
+  const playoff = counted && !groupsUnread ? playoffSwitch(activeCount, eligibleCount, choice) : null;
+  // Several groups always have a bracket, so the switch does not apply to them.
+  const playoffOff = playoff === null || several || playoff.unavailable;
+
+  // After the start the switch is the only field: it takes the focus once it can be used, the pop-up itself till then.
+  useEffect(() => {
+    if (!playoffOnly) return;
+    if (playoffOff) dialog.current?.focus();
+    else first.current?.focus();
+  }, [playoffOnly, playoffOff]);
 
   const ids = {
     title: `rules-${division.id}-title`,
@@ -310,7 +319,7 @@ export function RulesDialog({ division, caption, activeCount, eligibleCount, bus
                   id={ids.playoff}
                   type="checkbox"
                   role="switch"
-                  checked={playoff !== null && playoff.on && !(playoff.unavailable && !several)}
+                  checked={playoff !== null && (several || (playoff.on && !playoff.unavailable))}
                   disabled={busy || playoffOff}
                   aria-describedby={ids.playoffHint}
                   onChange={(event) => setTypedPlayoff(event.target.checked)}
@@ -319,13 +328,20 @@ export function RulesDialog({ division, caption, activeCount, eligibleCount, bus
               </label>
               <p id={ids.playoffHint} className="admin-field-hint m-0">
                 {playoff === null
-                  ? t('screen.members.loading')
+                  ? groupsUnread && drawn.isError
+                    ? t('screen.rules.playoff.groupsError')
+                    : t('screen.members.loading')
                   : several
                     ? t('screen.rules.playoff.severalGroups')
                     : playoff.unavailable
                       ? t('screen.rules.playoff.tooFew')
                       : `${t(playoff.on ? 'screen.rules.playoff.on' : 'screen.rules.playoff.off')}${playoff.automatic ? ` ${t('screen.rules.playoff.automatic')}` : ''}`}
               </p>
+              {groupsUnread && drawn.isError && (
+                <button type="button" className="admin-text-button self-start" onClick={() => void drawn.refetch()}>
+                  {t('screen.rules.format.retry')}
+                </button>
+              )}
             </div>
             {inherited ? (
               <>

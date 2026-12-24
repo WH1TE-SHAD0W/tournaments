@@ -16,6 +16,11 @@ confirmed, with the first-round pairings (**Zápas 1**, **Zápas 2**, …; a slo
   in the preview, never from a card.
 
 ## How many go through
+A division of **one group** with a bracket (DIV-005, BRK-002 item 4) has one list instead: **Všetci** (the default)
+or a number from 4. With **Všetci** everyone who can advance does, and no cut line is drawn. **Všetci** chosen again
+after a number counts the players active at that moment: after moving another player into the group, choose it again.
+Several groups work as follows.
+
 - **Koľko hráčov postupuje** sets the division's rule. Under **POSTUPUJÚ** choose **Z každej skupiny** (the default, 2
   per group) or **Spolu za kategóriu**, type the number under **POČET POSTUPUJÚCICH** and press **Uložiť pravidlo**.
 - Per group, the number goes up to the size of the largest group; a total goes up to the players in the groups. The
@@ -37,7 +42,7 @@ confirmed, with the first-round pairings (**Zápas 1**, **Zápas 2**, …; a slo
 ## The qualifiers and the cut line
 - **Postupujúci a hranica postupu** lists the players who go through, in seed order (**Nasadenie 1** first). Each is
   marked green with **Postupuje**.
-- A green line, **Hranica postupu**, follows the last of them, with how many go through.
+- A green line, **Hranica postupu**, follows the last of them, with how many go through (no line when everyone advances).
 - **Preskočení** (ADM-019 item 4): for each group with a club player who would have gone through, a row lists that
   player and the one who moved up in their place (`Peter Horváth → Tomáš Novák`). When the group has too few other
   players, the row says **miesto zostáva prázdne** and the spot stays empty. With a total for the division the
