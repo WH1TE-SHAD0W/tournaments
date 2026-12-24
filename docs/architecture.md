@@ -132,6 +132,7 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/tournaments` | `/turnaje`: id, name, venue and date of every tournament that is not archived, newest first (DSH-009, PRV-001 item 4) |
 | `GET /api/public/tournaments/:tournamentId` | one tournament's id, name, venue and date, archived ones included; `404 NOT_FOUND` for an unknown or deleted id (DSH-010) |
 | `GET /api/public/t/:tournamentId/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` | the same reads for one tournament only (DSH-001 items 5 and 6, #1028); `404 NOT_FOUND` for an unknown id, and for a table of another tournament |
+| `GET /api/public/t/:tournamentId/progress` | counts only: present and playing players, played and total matches, and whether playoff matches are still to come; `404 NOT_FOUND` for an unknown id (DSH-016 item 2, PRV-001 item 7) |
 | `GET /api/public/t/:tournamentId/sponsors` | the tournament's sponsors, sorted by category and then in the organiser's order; may be cached for 60 s (SPN-004) |
 | `GET /api/public/t/:tournamentId/sponsors/:sponsorId/logo?v=` | the logo's bytes from the file store, through a 32 MB memory cache per server; cached for a year with the current `v`, else 60 s; `404` without a logo, `503` when the store fails (SPN-005) |
 | `GET /api/public/tables` | every table with its live state and sequence number |
