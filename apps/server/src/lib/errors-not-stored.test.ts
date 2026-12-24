@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -21,8 +21,9 @@ const COUNTER_FILE = 'tournaments-sentry-reports.json';
 const WRITE_LINE = 'test-saw-a-file-write ';
 
 /**
- * Loaded into the server before its own code. Every transaction fails with the marked error (a plain query would wrap
- * it in Drizzle's own class), SIGUSR2 throws it where nobody catches it, and each write to a file is printed.
+ * Loaded into the server before its own code. The registration's transaction fails with the marked error (a plain query
+ * would wrap it in Drizzle's own class); every other one works, so an error stored through one is found. SIGUSR2 throws
+ * the error where nobody catches it. Each write through `node:fs` in the main thread is printed.
  */
 const PRELOAD = `
 import { createRequire, syncBuiltinESMExports } from 'node:module';
@@ -32,10 +33,22 @@ class ${MARKER} extends Error {}
 const { Pool } = require('pg');
 const connect = Pool.prototype.connect;
 Pool.prototype.connect = function (callback) {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 50;
+  // Without this script's own frames: their file name is its whole text, the name searched for below included.
+  const callers = new Error().stack.split('\\n').filter((line) => !line.includes('data:text')).join();
+  Error.stackTraceLimit = limit;
   // With a callback it is the pool's own call for a plain query.
-  return callback ? connect.call(this, callback) : Promise.reject(new ${MARKER}('${MARKER} in a request'));
+  if (callback || !/modules.registration.routes/.test(callers)) return connect.call(this, callback);
+  return Promise.reject(new ${MARKER}('${MARKER} in a request'));
 };
-process.on('SIGUSR2', () => { throw new ${MARKER}('${MARKER} nobody caught'); });
+process.on('SIGUSR2', async () => {
+  // A transaction outside the registration must work, or an error stored through one would not be found.
+  const client = await new Pool({ connectionString: process.env.DATABASE_URL }).connect();
+  client.release();
+  process.stdout.write('test-other-transactions-work\\n');
+  setImmediate(() => { throw new ${MARKER}('${MARKER} nobody caught'); });
+});
 
 const fs = require('node:fs');
 const say = (file) => process.stderr.write(${JSON.stringify(WRITE_LINE)} + (typeof file === 'number' ? 'fd' : resolve(String(file?.pathname ?? file))) + '\\n');
@@ -65,6 +78,7 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
   /** The server's own temporary folder, empty at the start. */
   let temp: string;
 
+  let child: ChildProcess | undefined;
   let out = '';
   let answer: { status: number; body: unknown };
   let exitCode: number | null;
@@ -100,7 +114,7 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
     const port = await freePort();
     const isBuiltJs = import.meta.url.endsWith('.js');
     const index = fileURLToPath(new URL(`../index${isBuiltJs ? '.js' : '.ts'}`, import.meta.url));
-    const child = spawn(
+    const server = spawn(
       process.execPath,
       [...(isBuiltJs ? [] : ['--import', 'tsx']), '--import', `data:text/javascript,${encodeURIComponent(PRELOAD)}`, index],
       {
@@ -116,36 +130,37 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
         },
       },
     );
-    try {
-      const closed = new Promise<number | null>((done) => child.on('close', done));
-      const listening = new Promise<void>((done) => {
-        const read = (chunk: Buffer) => {
-          out += chunk.toString();
-          if (out.includes('server listening')) done();
-        };
-        child.stdout.on('data', read);
-        child.stderr.on('data', read);
-      });
-      await Promise.race([
-        listening,
-        closed.then(() => {
-          throw new Error(`the server ended before it listened:\n${out}`);
-        }),
-      ]);
-      const res = await fetch(`http://127.0.0.1:${port}/api/register`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-request-id': crypto.randomUUID() },
-        body: JSON.stringify({ name: 'Mária Kováčová', age: 30, sex: 'F', cfTurnstileToken: 'valid-token' }),
-      });
-      answer = { status: res.status, body: await res.json() };
-      child.kill('SIGUSR2');
-      exitCode = await closed;
-    } finally {
-      child.kill('SIGKILL');
-    }
+    child = server;
+    const closed = new Promise<number | null>((done) => server.on('close', done));
+    const listening = new Promise<void>((done) => {
+      const read = (chunk: Buffer) => {
+        out += chunk.toString();
+        if (out.includes('server listening')) done();
+      };
+      server.stdout.on('data', read);
+      server.stderr.on('data', read);
+    });
+    await Promise.race([
+      listening,
+      closed.then(() => {
+        throw new Error(`the server ended before it listened:\n${out}`);
+      }),
+    ]);
+    const res = await fetch(`http://127.0.0.1:${port}/api/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-request-id': crypto.randomUUID() },
+      body: JSON.stringify({ name: 'Mária Kováčová', age: 30, sex: 'F', cfTurnstileToken: 'valid-token' }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    answer = { status: res.status, body: await res.json() };
+    // Time for a write that comes a little after the answer.
+    await new Promise((done) => setTimeout(done, 1500));
+    server.kill('SIGUSR2');
+    exitCode = await closed;
   }, 60_000);
 
   afterAll(async () => {
+    child?.kill('SIGKILL'); // still running only when the start or the request hung
     if (sentry) await new Promise((done) => sentry.close(done));
     if (temp) rmSync(temp, { recursive: true });
     await database?.cleanup();
@@ -176,6 +191,7 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
       expect.objectContaining({ msg: 'server crashed', error: MARKER }),
     ]);
     expect(reports).toBeGreaterThan(0);
+    expect(out).toContain('test-other-transactions-work');
   });
 
   it('PLT-006 item 4, PRV-003 item 3: the error is in no row of any table', async () => {
@@ -198,13 +214,13 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
     for (const name of left) expect(readFileSync(join(temp, name), 'utf8')).not.toContain(MARKER);
   });
 
-  it('PLT-006 item 4: the check of the files sees each way of writing one', async () => {
+  it('PLT-006 item 4: the check of the files sees a write through node:fs, also a copy and a rename', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'errors-not-stored-probe-'));
     const file = join(folder, 'probe');
     const script = join(folder, 'probe.mjs');
     writeFileSync(
       script,
-      `import { appendFileSync, createWriteStream, openSync, readFileSync, writeFile } from 'node:fs';
+      `import { appendFileSync, copyFileSync, createWriteStream, openSync, readFileSync, renameSync, writeFile } from 'node:fs';
        import * as promises from 'node:fs/promises';
        readFileSync(${JSON.stringify(script)});
        openSync(${JSON.stringify(script)}, 'r');
@@ -213,14 +229,16 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
        createWriteStream(${JSON.stringify(file)} + 3).end('x');
        openSync(${JSON.stringify(file)} + 4, 'a');
        await promises.writeFile(${JSON.stringify(file)} + 5, 'x');
-       await (await promises.open(${JSON.stringify(file)} + 6, 'w')).close();`,
+       await (await promises.open(${JSON.stringify(file)} + 6, 'w')).close();
+       copyFileSync(${JSON.stringify(script)}, ${JSON.stringify(file)} + 7);
+       renameSync(${JSON.stringify(file)} + 7, ${JSON.stringify(file)} + 8);`,
     );
-    const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(PRELOAD)}`, script]);
+    const probe = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(PRELOAD)}`, script]);
     let seen = '';
-    child.stderr.on('data', (chunk: Buffer) => (seen += chunk.toString()));
-    await new Promise((done) => child.on('close', done));
+    probe.stderr.on('data', (chunk: Buffer) => (seen += chunk.toString()));
+    await new Promise((done) => probe.on('close', done));
     rmSync(folder, { recursive: true });
     const files = new Set(seen.split('\n').filter((line) => line.startsWith(WRITE_LINE)));
-    expect([...files].sort()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `${WRITE_LINE}${file}${n}`));
+    expect([...files].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${WRITE_LINE}${file}${n}`));
   });
 });

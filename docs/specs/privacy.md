@@ -56,7 +56,7 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### PRV-003 Age and sex are removed after the event
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
@@ -64,7 +64,7 @@ everything else is kept to the minimum and removed when no longer needed.
   `e2e/admin-event-data.spec.ts`); item 3's table list and item 4 by #1580 (`startExpiredRowCleanup`
   in `apps/server/src/lib/expired-rows.ts`, tests `apps/server/src/lib/expired-rows.test.ts` and `apps/server/src/db/schema-tables.test.ts`;
   item 4's stored replies are removed since #705, test `apps/server/src/modules/idempotency/stored-replies.test.ts`); item 3's
-  look for an error in every table waits for PLT-006 item 4's test (#1581)
+  look for an error in every table by #1581 (PLT-006 item 4), test `apps/server/src/lib/errors-not-stored.test.ts`
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
