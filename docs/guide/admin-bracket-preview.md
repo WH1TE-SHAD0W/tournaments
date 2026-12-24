@@ -57,6 +57,8 @@ confirmed, with the first-round pairings (**Zápas 1**, **Zápas 2**, …; a slo
 - Match deciders go into the table queues like any match. Until they are played the panel says so, and the bracket
   cannot be confirmed.
 - If the tie waits on a tie inside a group first, the panel says so and offers no choice yet.
+- A tie across the line **inside one group** has no panel yet: the bracket says **Najprv treba rozhodnúť zhodu v skupine.**
+  Change how many go through, so that all the tied players are above the line or all below it. It is rare.
 
 ## The seed draw
 When players of different groups are level on everything, **Hráči majú rovnaké poradie** appears. The same happens in a

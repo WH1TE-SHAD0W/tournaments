@@ -420,7 +420,8 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   if (!picked.ok) throw new AppError(500, ERROR_CODES.INTERNAL_ERROR);
 
   // Seeds between level players: the criterion first (between groups it cannot separate players who have not met, they
-  // are already level on sets and points), then the recorded draw, never list order. In one group it was tried above.
+  // are already level on sets and points), then the recorded draw, never list order. In one group
+  // it was tried above on the whole tie; a club or withdrawn player who left the tie since can let it separate the rest.
   const stored = complete && picked.status === 'seed_ties' ? readStoredDraws(division.tieDraw) : null;
   const draws = stored?.ok ? stored.draws : [];
   const seedOf = new Map<string, { seed: number; seedTo: number; final: boolean }>();
@@ -428,8 +429,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   const seedTies: QualifiersView['seedTies'] = [];
   for (const tie of picked.ties) {
     const tied = applyTieCriterion({ players: tie.players, spots: tie.players.length, position: tie.position }, ranked, division.tieDecider);
-    const inOneGroup = tie.players.every((p) => p.groupId === tie.players[0]!.groupId);
-    const ranks = tied.ok && !inOneGroup ? [...tied.settled, ...tied.eliminated] : [tie.players];
+    const ranks = tied.ok ? [...tied.settled, ...tied.eliminated] : [tie.players];
     let next = tie.seedFrom;
     const viewRanks: QualifiersView['seedTies'][number]['ranks'] = [];
     for (const rank of ranks) {

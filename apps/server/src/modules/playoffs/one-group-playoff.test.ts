@@ -357,6 +357,38 @@ describe('RUL-010 item 4: an exact tie in a one-group playoff (#1525)', () => {
     });
   });
 
+  it('RUL-010 AC4: a tie the criterion separates needs no draw: with the club player out of a circle, head-to-head orders the other two', async () => {
+    await withApp(async (ctx) => {
+      const { top } = await twoLevelTrios(ctx);
+      const [x, y, z] = top as [string, string, string];
+      // x beat y; z, who beat x and lost to y, takes no place.
+      await ctx.db.update(players).set({ clubPlayer: true }).where(eq(players.id, z));
+      const view = (await ctx.get('d1/qualifiers')).body;
+      expect(view.qualifiers.slice(0, 2).map((q: { playerId: string; seed: number; seedFinal: boolean }) => [q.playerId, q.seed, q.seedFinal]))
+        .toEqual([[x, 1, true], [y, 2, true]]);
+      // Only the second trio is left to draw.
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 1 });
+      expect((await drawsOf(ctx.db)).map((d) => d.players.length)).toEqual([3]);
+    });
+  });
+
+  it('RUL-010 AC4: a correction that changes one tie keeps the recorded draw of the other', async () => {
+    await withApp(async (ctx) => {
+      const { top, bottom } = await twoLevelTrios(ctx);
+      await choose(ctx.db, 'on'); // five players are left below, too few for the automatic playoff
+      await ctx.send('POST', 'd1/seed-draw');
+      const [first, second] = await drawsOf(ctx.db);
+      // u leaves: v and w are separated by their own match, and the first trio is level as before.
+      await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, bottom[0]!));
+      const view = (await ctx.get('d1/qualifiers')).body;
+      expect(view.status).toBe('settled');
+      expect(idsOf(view.qualifiers)).toEqual([...first!.chosen, bottom[1], bottom[2]]);
+      expect([...first!.chosen].sort()).toEqual([...top].sort());
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 0 });
+      expect(await drawsOf(ctx.db)).toEqual([first, second]);
+    });
+  });
+
   it('RUL-010 AC4 Default: with a smaller number the draw is only for a tie above the cut; a tie across it is not drawn', async () => {
     await withApp(async (ctx) => {
       const { bottom } = await twoLevelTrios(ctx, 5);
