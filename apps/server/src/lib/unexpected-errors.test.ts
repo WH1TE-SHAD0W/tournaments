@@ -360,6 +360,25 @@ describe('#1579 PLT-006 AC5: outages, sign-in errors and deliberate 500s reach S
     }
   });
 
+  it('PLT-006 AC7: the routes of sign-in are counted apart, the token of an emailed link not', async () => {
+    const { options, events } = sentry();
+    const app = createApp({ db: ready.db, staticDir: '__nonexistent_static_dir__', ...options });
+    const database = breakDatabase();
+    try {
+      database.with('42P01');
+      for (let i = 0; i < 5; i += 1) {
+        expect((await post(app, '/api/auth/request-password-reset', { email: `apart${i}@example.test` })).status).toBe(500);
+      }
+      expect(await events()).toHaveLength(3);
+      for (let i = 0; i < 5; i += 1) expect((await app.request(`/api/auth/reset-password/made-up-${i}?callbackURL=/x`)).status).toBe(500);
+      expect(await events()).toHaveLength(6);
+      expect((await post(app, '/api/auth/reset-password', { newPassword: PASSWORD, token: 'made-up' })).status).toBe(500);
+      expect(await events()).toHaveLength(7);
+    } finally {
+      database.restore();
+    }
+  });
+
   it('PLT-006 AC5: a 500 raised on purpose sends one report with the request id; other refusals send none', async () => {
     const { logger, reporter, events, logged } = sentry();
     const app = registerErrorHandlers(

@@ -475,6 +475,18 @@ describe('PLT-006 AC7: a server sends at most 10 reports an hour and 20 a day (#
     expect(held().reduce((sum, line) => sum + Number(line.count), 0)).toBe(174);
   });
 
+  it('PLT-006 AC5: after the clock was set back an outage is still reported', async () => {
+    const { outage, sent } = server();
+    const start = Date.now();
+    outage('ECONNREFUSED');
+    vi.setSystemTime(start - 30_000);
+    outage('ECONNREFUSED');
+    expect(await sent()).toBe(1);
+    vi.setSystemTime(start - 2 * HOUR);
+    outage('ECONNREFUSED');
+    expect(await sent()).toBe(2);
+  });
+
   it('PLT-006 AC7: a crash at another place is another kind, and the count is in the file before the report is sent', async () => {
     const { crash, sent, countFile } = server();
     const at = (line: number) => {

@@ -4,7 +4,7 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import { createDeviceLimiter } from '../../lib/device-limit.js';
 import type { Db } from '../../lib/db.js';
-import { AppError, classifyDbError, ERROR_CODES, errorResponse, type ErrorHandlerOptions, reportFailure } from '../../lib/errors.js';
+import { AppError, classifyDbError, ERROR_CODES, errorResponse, type ErrorHandlerOptions, REPORT_ROUTE, reportFailure } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH, EnvValidationError, signUpRateLimitSchema } from '../../lib/env.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
@@ -184,7 +184,7 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
     return errorResponse(c, status, status === 400 ? ERROR_CODES.VALIDATION_ERROR : ERROR_CODES.INTERNAL_ERROR);
   }
 
-  return new Hono()
+  return new Hono<{ Variables: { [REPORT_ROUTE]: string } }>()
     .use('*', async (c, next) => {
       await next();
       c.header('Cache-Control', 'no-store');
@@ -194,6 +194,8 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
       if (!ALLOWED_ROUTES.some((r) => r.method === c.req.method && r.test(path))) {
         return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
       }
+      // The token of an emailed link is no part of the route.
+      c.set(REPORT_ROUTE, `/api/auth${path.replace(/^\/reset-password\/.+/, '/reset-password/:token')}`);
 
       if (c.req.method === 'POST') {
         const origin = c.req.header('origin');

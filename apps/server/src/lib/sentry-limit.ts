@@ -122,7 +122,7 @@ export function createReportLimit({ file, logger, now = Date.now }: ReportLimitO
       same.length < MAX_SAME_PER_DAY &&
       lastHour(sent) < MAX_PER_HOUR &&
       lastHour(same) < MAX_SAME_PER_HOUR &&
-      (kind !== OUTAGE_KIND || same.every(([time]) => at - time >= OUTAGE_GAP_MS));
+      (kind !== OUTAGE_KIND || same.every(([time]) => Math.abs(at - time) >= OUTAGE_GAP_MS));
 
     if (allowed) {
       const next: State = { ...state, sent: [...sent, [at, hash]] };

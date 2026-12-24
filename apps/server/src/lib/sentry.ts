@@ -14,7 +14,7 @@ import {
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
 import { errorClass, errorCode, PublicAnswerError, safeError, stackPositions } from './error-info.js';
-import { classifyDbError, type ErrorReporter } from './errors.js';
+import { classifyDbError, REPORT_ROUTE, type ErrorReporter } from './errors.js';
 import type { Logger } from './logger.js';
 import { redact } from './redact.js';
 import { releaseOf } from './release.js';
@@ -27,8 +27,8 @@ import { createReportLimit, OUTAGE_KIND } from './sentry-limit.js';
  * Off unless `SENTRY_DSN` is set: with no address nothing is created and nothing is sent. The client is
  * built from `@sentry/core` alone (`ServerRuntimeClient`, no `@sentry/node`), so no OpenTelemetry, module
  * hooks, HTTP instrumentation, process handlers, console capture, context lines or local variables run:
- * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports and the
- * error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
+ * the only events are the unexpected errors and database outages that `reportFailure` (`lib/errors.ts`) passes on and
+ * the error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
  *
  * Sentry never gets the error itself, only a copy without its message (`safeError`, #1539), and every event
  * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
@@ -184,6 +184,12 @@ export interface SentryReporter {
   flush(timeoutMs?: number): Promise<boolean>;
 }
 
+/** The route's pattern, not the path; behind a `/*` the name the router gave it. */
+function routeOf(c: Context): string {
+  const named: unknown = c.get(REPORT_ROUTE);
+  return typeof named === 'string' ? named : routePath(c);
+}
+
 /** Send envelopes with Node's `fetch`; a failed send is dropped (the log line is the record). */
 function makeFetchTransport(options: BaseTransportOptions): Transport {
   return createTransport(options, async (request) => {
@@ -254,14 +260,14 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       const kind = errorClass(err);
       // The route's pattern, not the path: a tournament's or record's id (or junk sent in its place) does not
       // make another kind of failure.
-      if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
+      if (!mayReport(`${kind}|${code ?? ''}|${routeOf(c)}`)) return;
       const scope = requestScope(c, code);
       if (err instanceof PublicAnswerError) {
         // Sentry takes tags of up to 200 characters.
         const issues = err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200);
         scope.setTag('issues', issues);
         // All of them are thrown from one line, so Sentry would group different faults together by the stack.
-        scope.setFingerprint(['PublicAnswerError', routePath(c), issues]);
+        scope.setFingerprint(['PublicAnswerError', routeOf(c), issues]);
       }
       scope.captureException(safeError(err));
     },

@@ -181,10 +181,14 @@ export function errorResponse<S extends ErrorHttpStatus>(
   return c.json(buildErrorBody(code, field), status);
 }
 
+export const REPORT_ROUTE = 'reportRoute';
+
 /**
  * Receives each unexpected error (one that answers 500) exactly once, for reporting (PLT-006 item 1).
  * It gets the error object itself; what it sends on must hold no personal data (PRV-005): never the
  * error's message, the request body, the query string or cookies.
+ * A router that serves several routes behind one `/*` names the route in `c.get(REPORT_ROUTE)`, so that each is counted
+ * apart (PLT-006 item 7).
  */
 export type ErrorReporter = (err: unknown, c: Context) => void;
 
