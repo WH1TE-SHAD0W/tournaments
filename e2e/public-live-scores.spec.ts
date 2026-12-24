@@ -522,6 +522,14 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
       // No reload of the page: the live event of the ended match reads the numbers again.
       await expect(played).toHaveText('1', { timeout: LIVE_MS * 2 });
 
+      // The tallest card: three-digit numbers and the play-off note, which this small division does not cause.
+      await card.evaluate((el) => {
+        el.querySelectorAll('dd').forEach((dd) => (dd.textContent = '128'));
+        const note = document.createElement('p');
+        note.className = 'progress-note';
+        note.textContent = 'Play-off zápasy pribudnú po skupinách';
+        el.append(note);
+      });
       expect((await card.boundingBox())!.height).toBeLessThanOrEqual(160);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     } finally {

@@ -22,6 +22,14 @@ the page opens; reload it to see a new tournament.
 nepodarilo. Skúste to znova." and the organiser is still signed in (DSH-015). Referees and the buffet sign in from
 their tournament's header, not here. The not-found screen has the same header.
 
+**How far the tournament is.** Above the tabs, on every tab, the card **PRIEBEH TURNAJA** shows how many
+matches are played with a bar and a percentage (rounded down, so 100 % means every match is played), and four
+numbers: **Prítomní** (players marked present), **Hrajú** (players in a started division), **Odohrané zápasy**
+and **Zápasy spolu** (DSH-016). Before the first match exists it says "Zápasy ešte nezačali" with the player
+numbers. The total grows during the day, when groups are locked and brackets confirmed, so the bar can move
+back; while play-off matches are still to come the card says "Play-off zápasy pribudnú po skupinách". It
+updates by itself; the player numbers can be up to a minute old. Cancelled matches and byes are not counted.
+
 **Each tournament's own address.** Everything of one tournament lives under `/t/<id>/`: the tabs, the TV
 (`/t/<id>/tv`), registration, the personal link and the referee screens (DSH-001). An address whose
 tournament does not exist, or was deleted, shows "Turnaj sa nenašiel" and nothing else, with a link to
@@ -119,4 +127,5 @@ item 3).
 
 **How fresh it is.** The tabs follow the live feed: points appear as they are tapped, and a finished match,
 a call or a change of the queues updates the tab within about a second. While the live connection is down
-the tabs ask again every 3 seconds (LIV-006).
+the tabs ask again every 3 seconds (LIV-006). The card **PRIEBEH TURNAJA** follows the same events; its player
+numbers can be up to a minute old.
