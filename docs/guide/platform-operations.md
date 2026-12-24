@@ -64,6 +64,11 @@ fill a VM's disk; the oldest lines go first. To check a VM:
 `docker inspect -f '{{.Name}} {{json .HostConfig.LogConfig}}' $(docker ps -aq)`. A container gets the limit when it is
 created again.
 
+**The logs of all nodes together** (PLT-005 item 5): `compose/logs.sh`, run on the owner's machine, reads one service's
+log on each node over SSH and prints the lines in order of time, each with its node's name. `--grep` keeps the lines with
+a text such as a request id, `--since` those since a time. It only reads. The nodes' addresses come from a file outside
+the repository. The steps: [cluster.md, 5.7](../runbooks/cluster.md#57-read-the-logs-of-all-nodes-together-plt-005-item-5).
+
 ## Error reports (Sentry)
 When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
 error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds
