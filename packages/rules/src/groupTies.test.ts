@@ -54,6 +54,16 @@ describe('RUL-010 item 5: the decided order inside a group', () => {
   });
 });
 
+describe('RUL-010 item 5: the criterion among the eligible players', () => {
+  it('RUL-010 AC5: it is repeated for the players it leaves level, until it separates no one more', () => {
+    // Five level players, each beats the next two; without c, d and e are level at the top and a and b below them.
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    const matches = ids.flatMap((id, i) => [beat(id, ids[(i + 1) % 5]!), beat(id, ids[(i + 2) % 5]!)]);
+    const g = eligibleTiesOnly({ ...group('A', ids, [ids], matches), ineligible: ['c'] }, 'head_to_head');
+    expect(g).toMatchObject({ ranking: ['d', 'e', 'a', 'b', 'c'], unresolvedTies: [] }); // d beat e, a beat b
+  });
+});
+
 describe('RUL-010 item 5: which side of the cut a tie is on', () => {
   const groups = [group('A', numbered('a', 5)), group('B', numbered('b', 5)), group('C', numbered('c', 3))];
 

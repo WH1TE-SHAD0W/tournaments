@@ -6,7 +6,7 @@ import { divisions } from '../divisions/schema.js';
 import { getPublicStandings } from '../public/service.js';
 import { players } from '../registration/schema.js';
 import { games, matches } from '../scoring/schema.js';
-import { addGroup, addPlayers, beat, seedBase, withApp, type Ctx, type Db } from './helpers.test-util.js';
+import { addGroup, addPlayers, beat, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 /** RUL-010 item 5, BRK-003 item 1 (#1533): players of one group level on everything, some of whom go through. */
 
@@ -291,6 +291,103 @@ describe('RUL-010 item 5: a tie inside a group that crosses the cut', () => {
       const after = await view(ctx);
       expect(after).toMatchObject({ groupTies: [], settledGroupTies: [], status: 'settled' });
       expect(idsOf(after.qualifiers)).toContain(a);
+    });
+  });
+
+  it('RUL-010 AC5, AC1: two level players play one match, and its winner takes the better place', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db, { count: 1 });
+      // a and b are level on everything, because their own match was cancelled.
+      const p = await addPlayers(ctx.db, keysOf('a', 3));
+      const [a, b, c] = keysOf('a', 3).map((k) => p[k]!) as [string, string, string];
+      await addGroup(ctx.db, 'ga', [a, b, c]);
+      await beat(ctx.db, 'ga', a, c);
+      await beat(ctx.db, 'ga', b, c);
+      await orderedGroup(ctx, 'b', 3);
+      expect((await view(ctx)).groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 2, spots: 1 });
+      expect((await choose(ctx, 'mini_round_robin', 'ga')).res.status).toBe(409);
+      const { body } = await choose(ctx, 'play_in', 'ga');
+      expect(body.matchIds).toHaveLength(1);
+      await playDecider(ctx.db, body.matchIds, inOrder([b, a]));
+      const after = await view(ctx);
+      expect(after).toMatchObject({ status: 'settled', settledGroupTies: [{ decider: { kind: 'play_in', chosen: [b] } }] });
+      expect(idsOf(await groupTable(ctx.db, 'ga'))).toEqual([b, a, c]);
+    });
+  });
+
+  it('RUL-010 AC5: a corrected group result that changes who is level leaves the old decider unused', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db, { count: 1 });
+      const [x, y, z] = await circleGroup(ctx, 'a', 4) as [string, string, string, string];
+      await orderedGroup(ctx, 'b', 3);
+      const { body } = await choose(ctx, 'mini_round_robin', 'ga');
+      await playDecider(ctx.db, body.matchIds, inOrder([z, y, x]));
+      expect(idsOf((await view(ctx)).qualifiers)).toContain(z);
+      const [m] = await ctx.db.select().from(matches).where(and(eq(matches.groupId, 'ga'), eq(matches.playerAId, z), eq(matches.playerBId, x)));
+      await ctx.db.update(matches).set({ winnerId: x }).where(eq(matches.id, m!.id));
+      await ctx.db.update(games).set({ pointsA: 5, pointsB: 11 }).where(eq(games.matchId, m!.id));
+      const after = await view(ctx);
+      expect(after).toMatchObject({ status: 'settled', groupTies: [], settledGroupTies: [] });
+      expect(idsOf(after.qualifiers)).toContain(x);
+      expect(idsOf(await groupTable(ctx.db, 'ga')).slice(0, 3)).toEqual([x, y, z]);
+    });
+  });
+
+  it('RUL-010 AC5: a new choice replaces the old one also when the tie has moved up a place', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      const p = await addPlayers(ctx.db, keysOf('a', 4));
+      const [top, x, y, z] = keysOf('a', 4).map((k) => p[k]!) as [string, string, string, string];
+      await addGroup(ctx.db, 'ga', [top, x, y, z]);
+      for (const id of [x, y, z]) await beat(ctx.db, 'ga', top, id);
+      await beat(ctx.db, 'ga', x, y); await beat(ctx.db, 'ga', y, z); await beat(ctx.db, 'ga', z, x);
+      await orderedGroup(ctx, 'b', 3);
+      const { body } = await choose(ctx, 'mini_round_robin', 'ga');
+      await playDecider(ctx.db, body.matchIds, circle([x, y, z]));
+      await ctx.db.update(players).set({ clubPlayer: true }).where(eq(players.id, top));
+      expect((await view(ctx)).groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 3, decider: { status: 'still_tied' } });
+      const draw = await choose(ctx, 'draw', 'ga');
+      expect(draw.res.status).toBe(200);
+      const after = await view(ctx);
+      expect(after.status).toBe('settled');
+      expect(idsOf(after.qualifiers.filter((q: { groupId: string }) => q.groupId === 'ga'))).toEqual(draw.body.chosen.slice(0, 2));
+    });
+  });
+
+  it('RUL-010 AC5, BRK-002 AC2: the line falls between level players also for a recorded draw the cut moved into, and after a late withdrawal', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db, { count: 3 });
+      const tied = (await circleGroup(ctx, 'a', 4)).slice(0, 3);
+      await orderedGroup(ctx, 'b', 4);
+      const byName = idsOf(await groupTable(ctx.db, 'ga'));
+      await ctx.send('POST', 'd1/seed-draw');
+      expect(idsOf(await groupTable(ctx.db, 'ga'))).toEqual(byName); // above the cut a draw decides seeds only
+      await ctx.send('PUT', 'd1/qualifiers-rule', { mode: 'per_group', count: 1 });
+      const [first] = (await view(ctx)).qualifiers.filter((q: { groupId: string }) => q.groupId === 'ga').map((q: { playerId: string }) => q.playerId);
+      expect(tied).toContain(first);
+      expect(idsOf(await groupTable(ctx.db, 'ga'))[0]).toBe(first);
+      const shown = await preview(ctx);
+      expect((await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: shown.version })).res.status).toBe(201);
+      const other = tied.find((id) => id !== first)!;
+      await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, other));
+      expect(idsOf(await groupTable(ctx.db, 'ga'))[0]).toBe(first);
+    });
+  });
+
+  it('RUL-010 AC4: level group winners get their seed draw also when the last spot had a decider, and the bracket is confirmed', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db, { mode: 'total', count: 3 });
+      for (const letter of ['a', 'b']) {
+        const p = await addPlayers(ctx.db, keysOf(letter, 3));
+        await symmetricGroup(ctx.db, `g${letter}`, keysOf(letter, 3).map((k) => p[k]!));
+      }
+      expect((await choose(ctx, 'draw')).res.status).toBe(200);
+      expect(await view(ctx)).toMatchObject({ status: 'seed_draw_pending', drawPending: true, qualifiersFinal: true });
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 1 });
+      const after = await view(ctx);
+      expect(after.status).toBe('settled');
+      expect(after.qualifiers.map((q: { seed: number }) => q.seed)).toEqual([1, 2, 3]);
+      expect(await preview(ctx)).toMatchObject({ canConfirm: true, blocker: null });
     });
   });
 });

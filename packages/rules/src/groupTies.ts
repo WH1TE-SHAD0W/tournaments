@@ -27,6 +27,14 @@ export function orderGroupTie(group: RankedGroup, tie: readonly string[], ranks:
   };
 }
 
+/** The criterion on these players alone, and again on those it leaves level, until it separates no one more (as RUL-008 item 3). */
+function separate(group: RankedGroup, ids: readonly string[], criterion: TieCriterion): Ranks {
+  if (ids.length < 2) return [ids];
+  const tried = applyTieCriterion({ players: ids.map((playerId) => ({ playerId, groupId: group.groupId })), spots: ids.length }, [group], criterion);
+  if (!tried.ok || tried.settled.length < 2) return [ids];
+  return tried.settled.flatMap((rank) => separate(group, rank.map((p) => p.playerId), criterion));
+}
+
 /**
  * RUL-010 item 5, last Default: only eligible players are in a tie. When a club or withdrawn player is level with the
  * others, those others are tried on the criterion again on their own, and the players who take no place stand after them.
@@ -38,11 +46,7 @@ export function eligibleTiesOnly(group: RankedGroup, criterion: TieCriterion): R
     const others = tie.filter((id) => out.has(id));
     if (others.length === 0) continue;
     const eligible = tie.filter((id) => !out.has(id));
-    let ranks: Ranks = eligible.length > 0 ? [eligible] : [];
-    if (eligible.length > 1) {
-      const tried = applyTieCriterion({ players: eligible.map((playerId) => ({ playerId, groupId: group.groupId })), spots: eligible.length }, [group], criterion);
-      if (tried.ok) ranks = tried.settled.map((r) => r.map((p) => p.playerId));
-    }
+    const ranks = eligible.length > 0 ? separate(group, eligible, criterion) : [];
     // One by one: they take no place, so their order among themselves decides nothing and is no tie to settle.
     result = orderGroupTie(result, tie, [...ranks, ...others.map((id) => [id])]);
   }

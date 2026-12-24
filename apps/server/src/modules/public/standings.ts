@@ -13,7 +13,7 @@ import { tables } from '../tables/schema.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
 import { toFinishedMatch } from './results.js';
 import { publicQualifiers } from './cut-line.js';
-import { decidedRanks, type ComputeInput } from '../playoffs/service.js';
+import { recordedOrder, type ComputeInput } from '../playoffs/service.js';
 import type { PublicStandings } from './schemas.js';
 import type { StandingsQuery } from './queries.js';
 
@@ -156,13 +156,14 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   return {
     divisions: divisionRows.map((d) => {
       const input = computeInputOf(d);
-      const decided = decidedRanks(input);
+      const qualifiers = publicQualifiers(input);
+      const order: TableOrder = { ...recordedOrder(input), through: new Set(qualifiers.qualified), tied: new Set(qualifiers.tied) };
       return {
       id: d.id,
       name: d.name,
       stage: d.stage,
       order: screenOrder.get(d.id) ?? 0,
-      qualifiers: publicQualifiers(input),
+      qualifiers,
       placings: placingsOf(d.id),
       groups: groupRows
         .filter((g) => g.divisionId === d.id)
@@ -179,7 +180,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
           return {
             id: g.id,
             name: g.name,
-            standings: standingsFor(members, finished, settings, decided),
+            standings: standingsFor(members, finished, settings, order),
             fixtures: groupMatches.map((m) => buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? [])),
           };
         }),
@@ -188,12 +189,14 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   };
 }
 
+/** What decides the order of players who share a position in the group table. */
+type TableOrder = ReturnType<typeof recordedOrder> & { through: ReadonlySet<string>; tied: ReadonlySet<string> };
+
 function standingsFor(
   members: ReadonlyArray<{ playerId: string; name: string; clubPlayer: boolean }>,
   finished: readonly FinishedMatch[],
   settings: Awaited<ReturnType<typeof getStandingsSettings>>,
-  /** RUL-010 item 5: the rank a decider gave players who share a position. */
-  decided: ReadonlyMap<string, number>,
+  order: TableOrder,
 ): Row[] {
   const nameById = new Map(members.map((m) => [m.playerId, m.name]));
   // DSH-004 item 3, PRV-001 item 5: only the derived "mimo postupu" mark leaves the server, never the club flag itself.
@@ -232,15 +235,21 @@ function standingsFor(
 
   const ranked = rankGroup(stats, settings.criteria);
   const tiedBlocks = ranked.tiedGroups.map((g) => new Set(g));
-  // A tie no decider has ordered has no rank here and stays in name order. Players who take no place stand after the others.
-  const rankOf = (id: string) => decided.get(id) ?? Number.MAX_SAFE_INTEGER;
+  // RUL-010 item 5: when the cut falls between players who share a position, those who go through stand first, then those
+  // still tied, so the line falls between them. That, or a decider, also puts them in the recorded order; else by name.
+  const sideOf = (id: string) => (order.through.has(id) ? 0 : order.tied.has(id) ? 1 : 2);
+  const listed = (ids: readonly string[]) => {
+    const recorded = new Set(ids.map(sideOf)).size > 1 || ids.some((id) => order.decided.has(id));
+    const rankOf = (id: string) => (recorded ? (order.rankOf.get(id) ?? 0) : 0);
+    return [...ids].sort((a, b) => sideOf(a) - sideOf(b) || rankOf(a) - rankOf(b) || collator.compare(nameById.get(a) ?? '', nameById.get(b) ?? ''));
+  };
   const out: Row[] = [];
   let i = 0;
   while (i < ranked.ranking.length) {
     const id = ranked.ranking[i]!;
     const block = tiedBlocks.find((b) => b.has(id));
     const blockIds = block ? ranked.ranking.slice(i, i + block.size) : [id];
-    const ordered = block ? [...blockIds].sort((a, b) => rankOf(a) - rankOf(b) || collator.compare(nameById.get(a) ?? '', nameById.get(b) ?? '')) : blockIds;
+    const ordered = block ? listed(blockIds) : blockIds;
     for (const pid of ordered) {
       const r = rowById.get(pid)!;
       out.push({

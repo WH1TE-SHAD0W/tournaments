@@ -42,7 +42,7 @@ import { advanceDecidedMatches } from './advance.js';
 import { previewResultChange as previewKnockOn, type KnockOnPreview, type ResultChange } from './knock-on.js';
 import { resetAfterWinnerChange } from './reset.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
-import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
+import { groupTieEntry, readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, writePlacings, type PlacingsOutcome } from './placings.js';
 // BRK-001 item 2: forcing the group stage complete (list, walkover, cancel); the logic lives in forceGroupStage.ts.
 export { forceCancel, forceWalkover, listUnplayedGroupMatches, type CancelResult, type UnplayedMatch, type UnplayedMatchesView } from './forceGroupStage.js';
@@ -290,7 +290,9 @@ export async function chooseTieDecider(
       entry = { kind: 'tie_decider', key, position: position, players: [...open.players], decider: input.decider, matchIds, chosen: [], spots: open.spots };
     }
 
-    const after = [...before.draws.filter((d) => !(d.kind === 'tie_decider' && d.key === key)), entry];
+    // A tie inside a group is found by its players alone, so its older record is replaced also from another position.
+    const older = input.groupId === undefined ? undefined : groupTieEntry(before.draws, 'tie_decider', open.players);
+    const after = [...before.draws.filter((d) => d !== older && !(d.kind === 'tie_decider' && d.key === key)), entry];
     await t.update(divisions).set({ tieDraw: serializeDraws(before, after) }).where(eq(divisions.id, divisionId));
     for (const p of open.players) {
       // One entry per player of the tie, so that the audit filter by player (ADM-005) finds the decider.
@@ -753,4 +755,4 @@ export const playoffsService = {
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
-export { computeQualifiers, decidedRanks, skipsBracketOf, type ComputeInput, type QualifiersView } from './compute.js';
+export { computeQualifiers, recordedOrder, skipsBracketOf, type ComputeInput, type QualifiersView } from './compute.js';

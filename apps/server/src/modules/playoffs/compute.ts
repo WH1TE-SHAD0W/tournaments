@@ -429,31 +429,48 @@ function rankGroups(input: ComputeInput, gamesByMatch: ReadonlyMap<string, GameR
   return ranked;
 }
 
-/**
- * RUL-010 item 5: for the players of a tie the admin's decider has ordered, their rank in the group (players it left level
- * share one). The group table lists them in this order while they still share their position. Empty without a decider.
- */
-export function decidedRanks(input: ComputeInput): Map<string, number> {
-  const out = new Map<string, number>();
-  const stored = readStoredDraws(input.division.tieDraw);
-  const deciders = stored.ok ? stored.draws.filter((d) => d.kind === 'tie_decider') : [];
-  if (deciders.length === 0) return out;
-  const gamesByMatch = gamesOf(input);
+/** The recorded orders of the ties inside groups, written into the ranking (RUL-010 item 5), and what each decider settled. */
+function applyRecords(input: ComputeInput, gamesByMatch: ReadonlyMap<string, GameRow[]>, groups: readonly RankedGroup[]) {
+  const read = readStoredDraws(input.division.tieDraw);
+  const draws = read.ok ? read.draws : [];
   const finishedOf = finishedDeciders(input, gamesByMatch);
-  for (const group of rankGroups(input, gamesByMatch)) {
-    const tied = new Set<string>();
-    const ordered = applyDecidedOrders(group, (players) => {
-      const entry = groupTieEntry(deciders, 'tie_decider', players);
-      const ranks = entry ? (groupTieOutcome(entry, players, finishedOf, input.settings.criteria)?.ranks ?? null) : null;
-      if (ranks && ranks.length > 1) for (const p of players) tied.add(p.playerId);
-      return ranks;
-    });
-    for (const id of tied) {
-      const level = ordered.unresolvedTies.find((t) => t.includes(id)) ?? [id];
-      out.set(id, Math.min(...level.map((x) => ordered.ranking.indexOf(x))));
+  // A record is looked up by its players, so it stays valid when only the cut moves.
+  const outcomeOf = (kind: StoredDraw['kind'], players: readonly TiedPlayer[]) => {
+    const entry = groupTieEntry(draws, kind, players);
+    return entry ? groupTieOutcome(entry, players, finishedOf, input.settings.criteria) : null;
+  };
+  const decided: Array<{ players: readonly TiedPlayer[]; decider: LastSpotDecider }> = [];
+  const ranked = groups.map((group) =>
+    applyDecidedOrders(group, (players) => {
+      const byAdmin = outcomeOf('tie_decider', players);
+      if (byAdmin?.decider.status === 'settled') {
+        decided.push({ players, decider: byAdmin.decider });
+        return byAdmin.ranks;
+      }
+      return outcomeOf('seed_order', players)?.ranks ?? null;
+    }),
+  );
+  return { draws, finishedOf, outcomeOf, decided, ranked };
+}
+
+/**
+ * RUL-010 item 5: how the group table lists players who share a position. `rankOf` is every player's rank once the recorded
+ * orders are applied (players still level share one); `decided` holds the players a decider ordered. Both are empty while
+ * the division has no record.
+ */
+export function recordedOrder(input: ComputeInput): { rankOf: ReadonlyMap<string, number>; decided: ReadonlySet<string> } {
+  const rankOf = new Map<string, number>();
+  const read = readStoredDraws(input.division.tieDraw);
+  if (!read.ok || read.draws.length === 0) return { rankOf, decided: new Set() };
+  const gamesByMatch = gamesOf(input);
+  const { ranked, decided } = applyRecords(input, gamesByMatch, rankGroups(input, gamesByMatch));
+  for (const group of ranked) {
+    for (const id of group.ranking) {
+      const level = group.unresolvedTies.find((t) => t.includes(id)) ?? [id];
+      rankOf.set(id, Math.min(...level.map((x) => group.ranking.indexOf(x))));
     }
   }
-  return out;
+  return { rankOf, decided: new Set(decided.flatMap((d) => d.players.map((p) => p.playerId))) };
 }
 
 /**
@@ -490,26 +507,9 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
     // After the confirmation the result is the bracket's: a recomputed list would let a withdrawn player's place move.
     return { pending: [], view: emptyView('confirmed') };
   }
-  const deciderRead = readStoredDraws(division.tieDraw);
-  const storedDeciders = deciderRead.ok ? deciderRead.draws : [];
-  const finishedOf = finishedDeciders(input, gamesByMatch);
   // RUL-010 item 5: a recorded order of a tie inside a group is written into its ranking first, so the qualifiers below
-  // are computed from it. A record is looked up by its players, so it stays valid when only the cut moves.
-  const outcomeOf = (kind: StoredDraw['kind'], players: readonly TiedPlayer[]) => {
-    const entry = groupTieEntry(storedDeciders, kind, players);
-    return entry ? groupTieOutcome(entry, players, finishedOf, settings.criteria) : null;
-  };
-  const decided: Array<{ players: readonly TiedPlayer[]; decider: LastSpotDecider }> = [];
-  const ranked = rankGroups(input, gamesByMatch).map((group) =>
-    applyDecidedOrders(group, (players) => {
-      const byAdmin = outcomeOf('tie_decider', players);
-      if (byAdmin?.decider.status === 'settled') {
-        decided.push({ players, decider: byAdmin.decider });
-        return byAdmin.ranks;
-      }
-      return outcomeOf('seed_order', players)?.ranks ?? null;
-    }),
-  );
+  // are computed from it.
+  const { draws: storedDraws, finishedOf, outcomeOf, decided, ranked } = applyRecords(input, gamesByMatch, rankGroups(input, gamesByMatch));
 
   const complete = ranked.length > 0 && unfinishedMatches === 0;
   if (ranked.length === 0) return { pending: [], view: emptyView('no_groups') };
@@ -527,8 +527,10 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   // Seeds between level players: the criterion first (between groups it cannot separate players who have not met, they
   // are already level on sets and points), then the recorded draw, never list order. In one group
   // it was tried above on the whole tie; a club or withdrawn player who left the tie since can let it separate the rest.
-  const stored = complete && picked.status === 'seed_ties' ? readStoredDraws(division.tieDraw) : null;
-  const draws = stored?.ok ? stored.draws : [];
+  // They wait only for the ties inside groups, which change who is compared; the last spot comes after them in the seeds,
+  // so a tie for it, open or decided, does not hold them up.
+  const canDrawSeeds = complete && (openGroupTies.length === 0 || ranked.length === 1);
+  const draws = canDrawSeeds ? storedDraws : [];
   const seedOf = new Map<string, { seed: number; seedTo: number; final: boolean }>();
   // RUL-010 item 5: level group-mates who all go through, or whose order below the cut the comparison needs, are drawn
   // first; ties between groups wait for them, because the order inside a group changes who is compared.
@@ -554,7 +556,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
         } else {
           for (const p of rank) seedOf.set(p.playerId, { seed: next, seedTo: next + rank.length - 1, final: false });
           viewRanks.push({ players: refsOf(rank), drawn: false });
-          if (complete && (picked.status === 'seed_ties' || ranked.length === 1)) pending.push({ position: tie.position, players: [...rank] });
+          if (canDrawSeeds) pending.push({ position: tie.position, players: [...rank] });
         }
       }
       next += rank.length;
@@ -596,7 +598,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
       // A decider is for the players the criterion left level, and only while every other tie is held (RUL-010 item 1).
       if (r.status === 'still_tied' && r.stillTied && r.stillTied.players.length === t.players.length && picked.groupTies.length === 0) {
         const open: OpenTie = { players: r.stillTied.players, spots: r.stillTied.spots, position: t.position };
-        const entry = deciderEntry(storedDeciders, t.position, r.stillTied.players);
+        const entry = deciderEntry(storedDraws, t.position, r.stillTied.players);
         const outcome = entry ? lastSpotOutcome(entry, open, finishedOf, settings.criteria) : null;
         if (outcome) {
           decider = outcome.decider;
