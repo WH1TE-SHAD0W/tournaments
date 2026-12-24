@@ -51,10 +51,14 @@ export function createLogger(sink: LogSink = defaultSink): Logger {
   };
 }
 
+/** From this many milliseconds a good read is worth a log line too (#1537). */
+export const SLOW_REQUEST_MS = 1000;
+
 /**
  * Hono request-logging middleware that emits only safe metadata (`ts`, `level`,
  * `method`, redacted `path` without query string, `status`, `durationMs`,
- * `requestId`) and omits query strings, cookies, and bodies.
+ * `requestId`) and omits query strings, cookies, and bodies. One line per change, per answer of 400 or more and per
+ * request of `SLOW_REQUEST_MS` or more; a good and faster `GET` or `HEAD` writes none (#1537).
  */
 export function requestLogger(logger: Logger = createLogger()): MiddlewareHandler {
   return async (c, next) => {
@@ -73,10 +77,11 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
       const level: LogLevel = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
       const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
       const path = redact(pathWithoutQuery);
-      // Monitors probe /health often: a successful probe is not worth a log line (failures are).
-      const quietProbe = path === '/health' && status < 400;
+      // Good, fast reads are about 97 % of all requests and would push everything else out of the log within minutes.
+      const routineRead =
+        (c.req.method === 'GET' || c.req.method === 'HEAD') && status < 400 && durationMs < SLOW_REQUEST_MS;
 
-      if (!quietProbe) {
+      if (!routineRead) {
         logger.log(level, {
           method: c.req.method,
           path,

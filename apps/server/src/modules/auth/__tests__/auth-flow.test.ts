@@ -476,6 +476,8 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     logLines.length = 0;
     const token = 'test-token-not-real';
     await app.request(`${ORIGIN}/api/auth/reset-password/${token}?callbackURL=%2F`, { headers: { origin: ORIGIN } });
+    // The opened link is a good, fast GET and writes no line (#1537); a refused request to the same path does.
+    await app.request(`${ORIGIN}/api/auth/reset-password/${token}`, { method: 'DELETE', headers: { origin: ORIGIN } });
     const logged = logLines.join('\n');
     expect(logged).toContain('/api/auth/reset-password/');
     expect(logged).not.toContain(token);

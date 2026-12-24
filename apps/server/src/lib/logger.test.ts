@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { createApp } from '../app.js';
-import { createLogger, requestLogger } from './logger.js';
+import { createLogger, requestLogger, SLOW_REQUEST_MS } from './logger.js';
 import { redact, redactObject } from './redact.js';
+import { createTestDatabase } from './test-db.js';
 
 describe('redact and structured request logger (PRV-005)', () => {
   it('PRV-005 AC3: redact masks emails, phone numbers, query tokens and path tokens while keeping Slovak diacritics intact', () => {
@@ -143,8 +147,9 @@ describe('redact and structured request logger (PRV-005)', () => {
         await c.req.json();
         return c.json({ ok: true }, 201);
       })
-      .get('/p/:token', (c) => c.json({ ok: true }))
-      .get('/r/:key', (c) => c.json({ ok: true }));
+      // Refused, so that they are logged: a good, fast GET writes no line (#1537).
+      .get('/p/:token', (c) => c.json({ ok: false }, 404))
+      .get('/r/:key', (c) => c.json({ ok: false }, 404));
 
     await app.request(
       'http://localhost/api/register?t=win-key-111&token=personal-tok-222&key=reg-key-333&pin=4321&name=J%C3%A1n+Nov%C3%A1k',
@@ -254,5 +259,97 @@ describe('redact and structured request logger (PRV-005)', () => {
     assert.equal(lines[0]!.includes('secret-tok-123'), false);
     assert.equal(lines[0]!.includes('secret-cookie'), false);
     assert.equal(lines[0]!.includes('Ján Novák'), false);
+  });
+});
+
+describe('the request log keeps what explains a problem (#1537, PLT-006, LIV-010)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** An app that answers with the status in the path, and the lines it logged. */
+  function app() {
+    const lines: string[] = [];
+    const hono = new Hono().use('*', requestLogger(createLogger((line) => lines.push(line)))).all('/:status', (c) => {
+      return c.body(null, Number(c.req.param('status')) as 200);
+    });
+    const logged = () => lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    return { hono, logged };
+  }
+
+  /** The next request takes this long by the logger's own clock. */
+  function takes(ms: number) {
+    vi.spyOn(performance, 'now').mockReturnValueOnce(5000).mockReturnValueOnce(5000 + ms);
+  }
+
+  it('PLT-006: a good GET or HEAD in under a second writes no line', async () => {
+    const { hono, logged } = app();
+    for (const method of ['GET', 'HEAD']) {
+      for (const status of [200, 204, 302, 304]) {
+        takes(SLOW_REQUEST_MS - 1);
+        assert.equal((await hono.request(`/${status}`, { method })).status, status);
+      }
+    }
+    assert.deepEqual(logged(), []);
+  });
+
+  it('PLT-006: a change, a 4xx, a 5xx and a GET of a second or more each write exactly one line', async () => {
+    const { hono, logged } = app();
+    const cases: Array<[string, number, number, string]> = [
+      ['POST', 200, 5, 'info'],
+      ['PUT', 200, 5, 'info'],
+      ['PATCH', 200, 5, 'info'],
+      ['DELETE', 204, 5, 'info'],
+      ['GET', 400, 5, 'warn'],
+      ['GET', 404, 5, 'warn'],
+      ['HEAD', 404, 5, 'warn'],
+      ['GET', 500, 5, 'error'],
+      ['GET', 503, 5, 'error'],
+      ['GET', 200, SLOW_REQUEST_MS, 'info'],
+      ['GET', 304, 4200, 'info'],
+    ];
+    for (const [method, status, ms] of cases) {
+      takes(ms);
+      await hono.request(`/${status}`, { method });
+    }
+    assert.deepEqual(
+      logged().map((line) => [line.method, line.status, line.durationMs, line.level]),
+      cases,
+    );
+  });
+
+  it('LIV-010: in the real app the pages, files, health checks and API reads of a quiet minute write nothing, and a refused read and a change one line each', async () => {
+    const staticDir = mkdtempSync(join(tmpdir(), 'tournaments-log-'));
+    const ctx = await createTestDatabase();
+    try {
+      writeFileSync(join(staticDir, 'index.html'), '<!doctype html><html></html>');
+      mkdirSync(join(staticDir, 'assets'));
+      writeFileSync(join(staticDir, 'assets', 'index-abc123.js'), "console.log('ok');");
+      const lines: string[] = [];
+      const real = createApp({ staticDir, db: ctx.db, logger: createLogger((line) => lines.push(line)) });
+      for (const path of ['/', '/turnaje', '/assets/index-abc123.js', '/api/config', '/api/public/tournaments']) {
+        assert.equal((await real.request(path)).status, 200, path);
+      }
+      assert.deepEqual(lines, []);
+
+      assert.equal((await real.request('/api/player?token=test-token-not-real')).status, 404);
+      const signIn = await real.request('/api/referee/signin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pin: '1234' }),
+      });
+      const logged = lines.map((line) => JSON.parse(line) as Record<string, unknown>).filter((line) => 'durationMs' in line);
+      assert.deepEqual(
+        logged.map((line) => [line.method, line.path, line.status]),
+        [
+          ['GET', '/api/player', 404],
+          ['POST', '/api/referee/signin', signIn.status],
+        ],
+      );
+      assert.equal(lines.join().includes('test-token-not-real'), false);
+    } finally {
+      await ctx.cleanup();
+      rmSync(staticDir, { recursive: true, force: true });
+    }
   });
 });

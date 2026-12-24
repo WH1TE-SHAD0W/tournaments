@@ -93,6 +93,12 @@ starts the browser's count again. Errors from another site's script show as one 
 code and the places in the code (`stack`), never the message or any player's data. With `SENTRY_DSN` set, Sentry has the
 same error, marked `fatal`. Docker starts the server again by itself.
 
+## What the server's log holds
+One JSON line for every change (`POST`, `PUT`, `PATCH`, `DELETE`), every answer of `400` or more, and every request that
+took 1 second or longer, next to the lines about errors and connections. A page, file or read that was answered well and
+faster than that writes nothing: those are about 97 % of all requests, and would leave only the last 20 minutes in the
+log on event day. So a missing line for a page does not mean that the server was not reached; `/health` tells that.
+
 ## Rehearse with fake players
 - `pnpm seed` fills a development database with synthetic Slovak players ([quick-start.md](quick-start.md)).
 - `pnpm auto-play` plays the called matches through the real referee pages so the TV, standings and bracket move
