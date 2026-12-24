@@ -264,6 +264,7 @@ and manage every tournament.
   2026-12-24: Default under item 5 (#1597): what a changed decider result does to another decider that rests on it.
   (settled by default, 2026-12-24)
   2026-12-24: fix (#1609): the editor's text of a refused change no longer blames the bracket; it holds for every reason of the refusal (item 5).
+  2026-12-24: fix (#1610): the audit entry of a confirmed change also says when it changed who is still tied (item 3).
 
 ### ADM-007 Exports
 - **Status:** accepted

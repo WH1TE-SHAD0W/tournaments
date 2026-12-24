@@ -54,6 +54,7 @@ export function knockOnAudit(preview: KnockOnPreview) {
     added: preview.qualifiers.added.map((p) => p.playerId),
     removed: preview.qualifiers.removed.map((p) => p.playerId),
     seedsChanged: preview.qualifiers.seedsChanged,
+    tieChanged: preview.qualifiers.tieChanged,
     reset: [...preview.bracket.notStarted, ...preview.bracket.started].map((b) => b.matchId),
   };
 }
