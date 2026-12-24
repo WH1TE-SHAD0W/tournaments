@@ -337,6 +337,8 @@ async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number
  *   (swapPlayers) takes every division lock for the same reason. Moving one player between groups (movePlayer)
  *   needs only the target group's division: a group never changes division, and the move changes groups and memberships
  *   nowhere else (the queues only under the queue lock).
+ *   Marking a club player (setClubPlayer, registration/service.ts, #1602) takes every division lock in this order, then the
+ *   queue lock when deciders are still to play, then the player row.
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
  * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
  */
