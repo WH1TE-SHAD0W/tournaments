@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
+import { routePath } from 'hono/route';
 import {
   Scope,
   createStackParser,
   createTransport,
-  dedupeIntegration,
   linkedErrorsIntegration,
   type Breadcrumb,
   type ErrorEvent,
@@ -13,7 +13,7 @@ import {
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
-import { errorCode, safeError } from './error-info.js';
+import { errorClass, errorCode, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 
@@ -35,6 +35,11 @@ import { redact } from './redact.js';
  */
 
 const REDACTED = '[redacted]';
+/** At most this many reports of one kind of failure (class, code, path) in one window (#1541). */
+export const MAX_SAME_REPORTS = 5;
+export const REPORT_WINDOW_MS = 60_000;
+/** Above this many remembered kinds, the ones whose window has ended are forgotten. */
+const LIMIT_KEYS_BEFORE_PRUNE = 200;
 /** A path segment as long as a personal token (32 hex) or longer: masked wherever it appears. */
 const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
@@ -154,6 +159,8 @@ export interface SentryReporterOptions {
   environment?: string;
   /** Test seam: replace the network transport. */
   transport?: (options: BaseTransportOptions) => Transport;
+  /** Test seam: the clock of the report limit. */
+  now?: () => number;
 }
 
 export interface SentryReporter {
@@ -178,6 +185,27 @@ function makeFetchTransport(options: BaseTransportOptions): Transport {
   });
 }
 
+/** Whether one more report of this kind may go out: a fixed window per kind, in this process only. */
+function createReportLimit(now: () => number): (key: string) => boolean {
+  const windows = new Map<string, { start: number; sent: number }>();
+  return (key) => {
+    const at = now();
+    const current = windows.get(key);
+    if (current && at - current.start < REPORT_WINDOW_MS) {
+      if (current.sent >= MAX_SAME_REPORTS) return false;
+      current.sent += 1;
+      return true;
+    }
+    if (windows.size >= LIMIT_KEYS_BEFORE_PRUNE) {
+      for (const [old, window] of windows) {
+        if (at - window.start >= REPORT_WINDOW_MS) windows.delete(old);
+      }
+    }
+    windows.set(key, { start: at, sent: 1 });
+    return true;
+  };
+}
+
 /**
  * Build the Sentry reporter, or `null` when `dsn` is empty (Sentry stays completely off). The DSN comes
  * from the server's `.env` (`SENTRY_DSN`, the same address the web app gets from `GET /api/config`).
@@ -200,7 +228,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       databaseQueryData: false,
       queues: false,
     },
-    integrations: [dedupeIntegration(), linkedErrorsIntegration()],
+    integrations: [linkedErrorsIntegration()],
     stackParser: createStackParser(nodeStackLineParser()),
     transport: options.transport ?? makeFetchTransport,
     // No tracesSampleRate: setting it at all (even 0) turns span handling on.
@@ -211,15 +239,22 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
     beforeBreadcrumb: dropBreadcrumb,
   });
   client.init();
+  // The log reporter has its own call, so every failure is still logged.
+  const mayReport = createReportLimit(options.now ?? Date.now);
 
   return {
     report(err: unknown, c: Context) {
+      const code = errorCode(err);
+      const path = scrubPath(c.req.path);
+      const kind = errorClass(err);
+      // The route's pattern, not the path: a tournament's or record's id (or junk sent in its place) does not
+      // make another kind of failure.
+      if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
       const scope = new Scope();
       scope.setClient(client);
-      const code = errorCode(err);
       scope.setTags({
         method: c.req.method,
-        path: scrubPath(c.req.path),
+        path,
         ...(code ? { code } : {}),
       });
       scope.captureException(safeError(err));

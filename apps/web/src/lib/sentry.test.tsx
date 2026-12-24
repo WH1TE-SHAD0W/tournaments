@@ -91,7 +91,7 @@ describe('PLT-006 AC1: SPA Sentry set-up (SPA half)', () => {
       .getOptions()
       .integrations.map((i) => i.name)
       .sort();
-    expect(names).toEqual(['Breadcrumbs', 'Dedupe', 'GlobalHandlers', 'HttpContext', 'LinkedErrors']);
+    expect(names).toEqual(['Breadcrumbs', 'GlobalHandlers', 'HttpContext', 'LinkedErrors']);
     const options = Sentry.getClient()!.getOptions();
     expect(options.tracesSampleRate).toBe(0);
   });
@@ -334,5 +334,54 @@ describe('PLT-002 AC3, PLT-006 AC1: Sentry starts after the first picture (#699)
     flushEarlyReports();
     await Sentry.flush(1000);
     expect(JSON.stringify(sentEvents())).not.toContain('dropped-error');
+  });
+});
+
+describe('PLT-006 AC1: a repeating browser error cannot use up the Sentry quota (#1541)', () => {
+  const thrown = (name: string) => Object.assign(new Error('boom'), { name });
+  /** The browser's event for an error thrown by another site's script. */
+  const scriptError = () => window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.' }));
+
+  it('PLT-006 AC1: 30 different errors in one page load send 10 reports', async () => {
+    start();
+    for (let i = 0; i < 30; i += 1) Sentry.captureException(thrown(`Failure${i}`));
+    await Sentry.flush(2000);
+    expect(sentEvents()).toHaveLength(10);
+  });
+
+  it('PLT-006 AC1: 30 errors of one class thrown at one place send 2 reports, whatever their messages', async () => {
+    start();
+    for (let i = 0; i < 30; i += 1) Sentry.captureException(new TypeError(i < 15 ? 'same' : `no ${i}`));
+    await Sentry.flush(2000);
+    expect(sentEvents()).toHaveLength(2);
+  });
+
+  it('PLT-006 AC1: a "Script error." report is sent, tagged and grouped, and leaves our own errors their places', async () => {
+    start();
+    for (let i = 0; i < 30; i += 1) scriptError();
+    for (let i = 0; i < 30; i += 1) Sentry.captureException(thrown(`Failure${i}`));
+    await Sentry.flush(2000);
+    const events = sentEvents();
+    // (the other events name it in their breadcrumbs, so the exception itself is read)
+    const foreign = events.filter((e) => JSON.stringify(e.exception).includes('Script error.'));
+    expect(foreign).toHaveLength(2);
+    for (const event of foreign) {
+      expect(event.tags).toEqual({ cross_origin: 'yes' });
+      expect(event.fingerprint).toEqual(['cross-origin-script-error']);
+    }
+    expect(events).toHaveLength(12);
+  });
+
+  it('PLT-006 AC1: a "Script error." after our limit is used up is still sent, and one kept from before Sentry started is tagged too', async () => {
+    startEarlyCapture();
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.' }));
+    start();
+    for (let i = 0; i < 30; i += 1) Sentry.captureException(thrown(`Failure${i}`));
+    flushEarlyReports();
+    scriptError();
+    await Sentry.flush(2000);
+    const tagged = sentEvents().filter((e) => (e.tags as { cross_origin?: string } | undefined)?.cross_origin === 'yes');
+    expect(tagged).toHaveLength(2);
+    expect(sentEvents()).toHaveLength(12);
   });
 });
