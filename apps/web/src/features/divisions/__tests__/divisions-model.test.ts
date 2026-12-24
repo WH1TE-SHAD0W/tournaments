@@ -73,7 +73,7 @@ describe('DIV-003 AC1: counts use active players, the split may move the others'
       { id: 'p3', divisionId: 'd1', status: 'pending' },
       { id: 'p4', divisionId: null, status: 'active' },
     ]);
-    expect(map.get('d1')).toEqual({ active: 1, movable: ['p1', 'p3'], everyone: 3 });
+    expect(map.get('d1')).toEqual({ active: 1, eligible: 1, movable: ['p1', 'p3'], everyone: 3 });
     expect(map.has('null')).toBe(false);
   });
 

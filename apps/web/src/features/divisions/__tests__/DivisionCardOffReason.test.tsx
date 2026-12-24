@@ -57,7 +57,7 @@ afterEach(cleanup);
 
 describe('#1211 the reason a division quick action is off', () => {
   it('DIV-003 AC1: an off "Zlúčiť M+Ž" and an off delete each carry their reason as a tooltip and do nothing when clicked', () => {
-    const quick = renderCard({ members: { active: 3, movable: [], everyone: 3 }, canDelete: false });
+    const quick = renderCard({ members: { active: 3, eligible: 3, movable: [], everyone: 3 }, canDelete: false });
     const tips = screen.getAllByRole('tooltip', { hidden: true });
     expect(tips.map((tip) => tip.textContent)).toEqual([NO_PARTNER, HAS_PLAYERS]);
 
@@ -77,7 +77,7 @@ describe('#1211 the reason a division quick action is off', () => {
   });
 
   it('DIV-003 AC1: enabled buttons show no tooltip and act on a click', () => {
-    const quick = renderCard({ members: { active: 0, movable: [], everyone: 0 }, partner: 'Muži 36+', canDelete: true });
+    const quick = renderCard({ members: { active: 0, eligible: 0, movable: [], everyone: 0 }, partner: 'Muži 36+', canDelete: true });
     expect(screen.queryAllByRole('tooltip', { hidden: true })).toHaveLength(0);
     expect(merge()).not.toHaveAttribute('aria-disabled');
     expect(bin()).not.toHaveAttribute('aria-disabled');
@@ -96,7 +96,7 @@ describe('#1211 the reason a division quick action is off', () => {
   });
 
   it('DIV-003 AC1: the bubble opens on mouse hover, keyboard focus and a tap; Escape, a second tap or a tap outside closes it', () => {
-    renderCard({ members: { active: 1, movable: [], everyone: 1 }, partner: 'Muži 36+', canDelete: false });
+    renderCard({ members: { active: 1, eligible: 1, movable: [], everyone: 1 }, partner: 'Muži 36+', canDelete: false });
     const tip = screen.getByRole('tooltip', { hidden: true });
     const wrapper = bin().parentElement as HTMLElement;
     expect(tip).not.toBeVisible();
@@ -128,7 +128,7 @@ describe('#1211 the reason a division quick action is off', () => {
   it('DIV-003 AC1: the delete reason follows the player count', () => {
     expect(deleteBlockReason(undefined, false)).toBe('loading');
     expect(deleteBlockReason(undefined, true)).toBe('failed');
-    expect(deleteBlockReason({ active: 0, movable: [], everyone: 1 }, false)).toBe('players');
-    expect(deleteBlockReason({ active: 0, movable: [], everyone: 0 }, false)).toBeNull();
+    expect(deleteBlockReason({ active: 0, eligible: 0, movable: [], everyone: 1 }, false)).toBe('players');
+    expect(deleteBlockReason({ active: 0, eligible: 0, movable: [], everyone: 0 }, false)).toBeNull();
   });
 });

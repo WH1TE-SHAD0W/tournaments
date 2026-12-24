@@ -1,4 +1,4 @@
-import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page, type Locator } from '@playwright/test';
 
 // The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
 const expect = baseExpect.configure({ timeout: 15000 });
@@ -330,7 +330,7 @@ test('DIV-001 AC2: focus returns to the opener after a save and after a cancel',
   await expect(page.getByRole('region', { name: 'Deti', exact: true }).getByRole('button', { name: 'Upraviť pravidlá' })).toBeFocused();
 });
 
-test('DIV-001 AC2: when the server closes the division while the form is open, the form closes and focus goes to the list', async ({ page }) => {
+test('DIV-001 AC2: when the server closes the division while the form is open, the form closes and focus goes back to the card', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
   await page.goto('/admin/t/t1/divisions');
@@ -341,25 +341,33 @@ test('DIV-001 AC2: when the server closes the division while the form is open, t
   await deti.getByRole('button', { name: 'Uložiť pravidlá' }).click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'Kategória sa medzitým uzavrela: skupiny sú zamknuté alebo kategória už začala. Pravidlá sa už nedajú upraviť.' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Deti', exact: true }).getByRole('button', { name: 'Upraviť pravidlá' })).toHaveCount(0);
-  await expect(page.locator('#divisions-list')).toBeFocused();
+  // The window is closed; the card's rules button now opens the one-group playoff alone (DIV-005 item 5).
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Deti', exact: true }).getByRole('button', { name: 'Upraviť pravidlá' })).toBeFocused();
   expect(fake.state.divisions.find((d) => d.id === 'd-deti')!.maxAge).toBe(17);
 });
+
+/** DIV-005 item 5: after the start the rules window opens, with the age and sex rule shown but not editable. */
+async function expectRuleClosed(card: Locator) {
+  await card.getByRole('button', { name: 'Upraviť pravidlá' }).click();
+  await expect(card.getByText('Kategória už začala. Zmeniť možno len play-off pri jednej skupine.')).toBeVisible();
+  for (const label of ['OD VEKU', 'Pohlavie']) await expect(card.getByLabel(label)).toBeDisabled();
+}
 
 test('DIV-001 AC2: a division that has started offers no rule edit and says it has started', async ({ page }) => {
   await fakeAdmin(page, freshFake());
   await page.goto('/admin/t/t1/divisions');
   const started = page.getByRole('region', { name: 'Začiatočníci', exact: true });
   await expect(started.getByText('Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť')).toBeVisible();
-  await expect(started.getByRole('button', { name: 'Upraviť pravidlá' })).toHaveCount(0);
+  await expectRuleClosed(started);
 });
 
 test('DIV-001 AC2: a division whose groups are locked offers no rule edit', async ({ page }) => {
   await fakeAdmin(page, freshFake());
   await page.goto('/admin/t/t1/divisions');
   const zeny = page.getByRole('region', { name: 'Ženy', exact: true });
-  await expect(zeny.getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.')).toBeVisible();
-  await expect(zeny.getByRole('button', { name: 'Upraviť pravidlá' })).toHaveCount(0);
+  await expect(zeny.getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť.')).toBeVisible();
+  await expectRuleClosed(zeny);
 });
 
 test('DIV-001 AC2: the rule edit controls are at least 44 px and the screen does not scroll sideways', async ({ page }) => {

@@ -1,6 +1,6 @@
 import './start-preview.css';
 
-import { AlertTriangle, ChevronDown, ChevronUp, Lock, Pin, Plus, UserMinus, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Lock, Pin, Plus, Trophy, UserMinus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LeftOutPlayer, StartPlayer } from './start-preview-api';
 import { groupLetter, moveSeed, toggleSeed } from './start-preview-model';
@@ -112,6 +112,12 @@ export function StartPreview({
           <dt>{t('screen.stage.preview.qualifiers')}</dt>
         </div>
       </dl>
+
+      {/* DIV-005 item 5: whether a bracket follows, and how many advance. */}
+      <p className="start-preview-notice">
+        <Trophy aria-hidden="true" />
+        <span>{plan.playoff ? t('screen.stage.preview.playoff', { count: plan.qualifiers }) : t('screen.stage.preview.noPlayoff')}</span>
+      </p>
 
       <p className="start-preview-notice">
         <Lock aria-hidden="true" />
