@@ -56,9 +56,47 @@ export function createPool(connectionString: string, logger: Logger = createLogg
 
 /**
  * Wrap a `pg.Pool` with Drizzle ORM using the combined module schema.
+ *
+ * Transactions borrow and return their connection here, not in Drizzle (#1553, PLT-017): drizzle-orm 0.45 sends `begin`
+ * before its own `try`/`finally`, so a connection cut at that moment (a failover) was never given back, and ten of them
+ * left the pool empty until a restart. On one client Drizzle only sends `begin`, `commit` and `rollback`.
  */
 export function createDb(pool: pg.Pool): Db {
-  return drizzle(pool, { schema });
+  const db: Db = drizzle(pool, { schema });
+  /** Drizzle on each pooled connection, made once per connection: the pool uses a connection many times. */
+  const onClient = new WeakMap<pg.PoolClient, NodePgDatabase<typeof schema>>();
+
+  db.transaction = async (work, config) => {
+    const client = await pool.connect();
+    let clientDb = onClient.get(client);
+    if (!clientDb) {
+      clientDb = drizzle(client, { schema });
+      onClient.set(client, clientDb);
+    }
+
+    // When anything but the work itself fails (`begin`, `commit`, `rollback`), the connection's state is not known, so it
+    // is closed and the pool opens a new one. After a refused piece of work and a clean rollback it goes back to the pool.
+    let reusable = false;
+    let workFailure: { err: unknown } | undefined;
+    try {
+      const result = await clientDb.transaction(async (tx) => {
+        try {
+          return await work(tx);
+        } catch (err) {
+          workFailure = { err };
+          throw err;
+        }
+      }, config);
+      reusable = true;
+      return result;
+    } catch (err) {
+      reusable = workFailure !== undefined && workFailure.err === err;
+      throw err;
+    } finally {
+      client.release(!reusable);
+    }
+  };
+  return db;
 }
 
 /**
