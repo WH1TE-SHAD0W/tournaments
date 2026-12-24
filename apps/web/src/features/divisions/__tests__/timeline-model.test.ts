@@ -12,6 +12,7 @@ import {
   phaseStats,
   placeByRange,
   playersOfPhase,
+  sharePool,
   coveringDivisions,
   densityPaths,
   divisionColour,
@@ -185,7 +186,7 @@ describe('age timeline model (#1111)', () => {
 });
 
 describe('countByRange: a division counts the players its age range shows', () => {
-  const player = (id: string, age: number | null, sex: string | null, divisionId: string | null = null, status = 'active') => ({ id, age, sex, divisionId, status });
+  const player = (id: string, age: number | null, sex: string | null, divisionId: string | null = null, status = 'active') => ({ id, age, sex, divisionId, status, arrived: true });
 
   it('DIV-001 AC7: counts active players by age and sex, whatever division they are stored in', () => {
     const divisions = [division('boys', 0, 9, 'male'), division('girls', 0, 9, 'female'), division('kids', 10, 23, 'any')];
@@ -225,8 +226,8 @@ describe('countByRange: a division counts the players its age range shows', () =
 });
 
 describe('DIV-001 AC7 and DIV-012 (#1317): the count is the start set, per phase', () => {
-  type P = { id: string; age: number | null; sex: string | null; divisionId: string | null; status: string; phase?: number; divisionManual?: boolean; inGroup?: boolean };
-  const player = (id: string, age: number | null, sex: string | null, divisionId: string | null = null, extra: Partial<P> = {}): P => ({ id, age, sex, divisionId, status: 'active', ...extra });
+  type P = { id: string; age: number | null; sex: string | null; divisionId: string | null; status: string; phase?: number; divisionManual?: boolean; inGroup?: boolean; arrived: boolean };
+  const player = (id: string, age: number | null, sex: string | null, divisionId: string | null = null, extra: Partial<P> = {}): P => ({ id, age, sex, divisionId, status: 'active', arrived: true, ...extra });
   const inPhase = (d: AdminDivision, phase: number) => ({ ...d, phase });
 
   it('DIV-001 AC7: a player the admin moved by hand counts in the division they are in, not the one they fit', () => {
@@ -256,7 +257,7 @@ describe('DIV-001 AC7 and DIV-012 (#1317): the count is the start set, per phase
     expect(placeByRange(divisions, [player('p', 5, 'M', 'a-1', { phase: 1 })]).get('p')).toBe('a-1');
   });
 
-  it('DIV-012 AC2: the four counts: Priradení in a pool division by the rule, Hrajú in a started one, Nepriradení nowhere; they sum to Registrovaní', () => {
+  it('DIV-012 AC2: the counts: Priradení in a pool division by the rule, Hrajú in a started one, Nepriradení nowhere; they sum to Registrovaní', () => {
     const divisions = [division('kids', 0, 17, 'any'), division('men', 18, 120, 'male', 'group_stage')];
     const players = [
       player('a', 10, 'M', null),
@@ -267,8 +268,36 @@ describe('DIV-001 AC7 and DIV-012 (#1317): the count is the start set, per phase
       player('w', 10, 'M', null, { status: 'withdrawn' }),
     ];
     const stats = phaseStats(divisions, players);
-    expect(stats).toEqual({ registered: 5, assigned: 2, playing: 1, unassigned: 2 });
+    expect(stats).toEqual({ registered: 5, assigned: 2, playing: 1, unassigned: 2, absent: 0 });
     expect(stats.assigned + stats.playing + stats.unassigned).toBe(stats.registered);
+  });
+
+  it('DIV-012 AC2 (#1478): Neprítomní is a count of its own and the five numbers add up', () => {
+    const divisions = [division('kids', 0, 17, 'any'), division('men', 18, 120, 'male', 'started')];
+    const away = { arrived: false };
+    const players = [
+      player('a', 10, 'M', null),
+      player('b', 10, 'M', null, away), // would fit kids
+      player('c', 12, 'F', 'kids', { ...away, divisionManual: true }),
+      player('d', 12, 'F', 'kids', { ...away, inGroup: true }),
+      player('e', 40, 'F', null),
+      player('f', 40, 'F', null, away), // fits nothing
+      player('g', 30, 'M', 'men'),
+      player('h', 30, 'M', 'men', away), // the mark was taken back after the start: still playing
+      player('w', 10, 'M', null, { ...away, status: 'withdrawn' }),
+    ];
+    const stats = phaseStats(divisions, players);
+    expect(stats).toEqual({ registered: 8, assigned: 1, playing: 2, unassigned: 1, absent: 4 });
+    expect(stats.assigned + stats.playing + stats.unassigned + stats.absent).toBe(stats.registered);
+    expect(Object.fromEntries(countByRange(divisions, players))).toEqual({ kids: 1, men: 2 });
+    // The share of a card is of the same players: present, or already playing.
+    expect(sharePool(divisions, players)).toBe(4);
+    // DIV-012 item 3 is unchanged: players who are not present move to the next phase too.
+    expect(nextPhaseMoves(divisions, players)).toEqual({ players: 6, divisions: 1 });
+  });
+
+  it('DIV-001 Default (#1476): the density line keeps every active player, present or not', () => {
+    expect(buildHistogram([player('a', 10, 'M'), player('b', 10, 'M', null, { arrived: false })], 60).total).toBe(2);
   });
 
   it('DIV-012 AC3: the next phase moves every active player in no division or a pool division, and every pool division', () => {
@@ -304,10 +333,10 @@ describe('countByRange: a club kid counts in an adult division (ADM-018)', () =>
   it('DIV-001 AC7: a club player under 18 counts in the narrowest adult range of their sex, never 0–18; a club adult by age', () => {
     const divisions = [division('kids', 0, 17, 'any'), division('men', 18, 35, 'male'), division('men-mid', 36, 65, 'male'), division('women', 18, 120, 'female')];
     const players = [
-      { id: 'a', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: true },
-      { id: 'b', age: 15, sex: 'F', divisionId: 'kids', status: 'active', clubPlayer: true },
-      { id: 'c', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: false },
-      { id: 'd', age: 40, sex: 'M', divisionId: null, status: 'active', clubPlayer: true },
+      { id: 'a', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: true, arrived: true },
+      { id: 'b', age: 15, sex: 'F', divisionId: 'kids', status: 'active', clubPlayer: true, arrived: true },
+      { id: 'c', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: false, arrived: true },
+      { id: 'd', age: 40, sex: 'M', divisionId: null, status: 'active', clubPlayer: true, arrived: true },
     ];
     expect(Object.fromEntries(countByRange(divisions, players))).toEqual({ kids: 1, men: 1, 'men-mid': 1, women: 1 });
   });
@@ -315,9 +344,9 @@ describe('countByRange: a club kid counts in an adult division (ADM-018)', () =>
   it('DIV-001 AC7: with the default 0–18 next to adult ranges from 19, a club kid counts in 19–35, never in 0–18', () => {
     const divisions = [division('deti', 0, 18, 'any'), division('men', 19, 35, 'male'), division('women', 19, 120, 'female')];
     const players = [
-      { id: 'a', age: 12, sex: 'M', divisionId: 'deti', status: 'active', clubPlayer: true },
-      { id: 'b', age: 17, sex: 'F', divisionId: null, status: 'active', clubPlayer: true },
-      { id: 'c', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: false },
+      { id: 'a', age: 12, sex: 'M', divisionId: 'deti', status: 'active', clubPlayer: true, arrived: true },
+      { id: 'b', age: 17, sex: 'F', divisionId: null, status: 'active', clubPlayer: true, arrived: true },
+      { id: 'c', age: 12, sex: 'M', divisionId: null, status: 'active', clubPlayer: false, arrived: true },
     ];
     expect(Object.fromEntries(countByRange(divisions, players))).toEqual({ deti: 1, men: 1, women: 1 });
   });

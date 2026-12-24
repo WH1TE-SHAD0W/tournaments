@@ -32,7 +32,7 @@ async function setup() {
     for (let i = 0; i < 8; i++) {
       const id = randomUUID();
       ids[div].push(id);
-      await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i], age: 25, sex: 'male', divisionId: div, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
+      await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i], age: 25, sex: 'male', divisionId: div, status: 'active', source: 'admin', personalTokenHash: `hash-${id}`, arrivedAt: new Date() });
     }
     await service.runDivisionDraw(db, div, { seed: 1 });
     await service.lockDivisionGroupsAndGenerateFixtures(db, div);

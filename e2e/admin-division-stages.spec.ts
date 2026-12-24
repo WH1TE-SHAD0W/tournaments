@@ -25,7 +25,7 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
   await page.route('**/api/admin/t/*/players', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: state.players.map((p) => ({ ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: state.players.map((p) => ({ arrivedAt: '2026-12-29T07:30:00.000Z', ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) }) }),
   );
   await page.route('**/api/admin/t/*/divisions**', async (route) => {
     const req = route.request();

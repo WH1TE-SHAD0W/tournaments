@@ -213,6 +213,7 @@ describe('DIV-003 AC2: a player who has not played moves out of a locked group',
 
   it.each([
     ['the source group would drop below two', 409, 'INVALID_STATE', 'groupSize', 'Skupina, z ktorej by hráč odišiel, by mala menej ako dvoch hráčov.'],
+    ['the player is not present', 409, 'INVALID_STATE', 'arrived', 'Hráč nie je prítomný, preto sa nedá presunúť do začatej kategórie. Najprv ho označte ako prítomného v zozname hráčov.'],
     ['the player is not active', 400, 'VALIDATION_ERROR', 'playerId', 'Presunúť sa dá iba aktívny hráč.'],
     ['the target division has left the group stage', 409, 'MATCH_LOCKED', 'targetGroupId', 'Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť.'],
     ['the target group is not locked', 400, 'VALIDATION_ERROR', 'targetGroupId', 'Cieľová skupina musí byť zamknutá.'],

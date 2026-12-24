@@ -30,6 +30,7 @@ const REFUSAL_KEYS = {
   gone: 'bulk.refused.gone',
   targetGone: 'bulk.refused.targetGone',
   groupSize: 'bulk.refused.groupSize',
+  notPresent: 'bulk.refused.notPresent',
   generic: 'bulk.refused.generic',
 } as const;
 type RefusalKey = keyof typeof REFUSAL_KEYS;
@@ -44,6 +45,7 @@ function refusalKey(code: string, field: string | undefined): RefusalKey {
   if (code === 'NOT_FOUND' && field === 'targetDivisionId') return 'targetGone';
   if (code === 'NOT_FOUND' && field === 'targetGroupId') return 'targetGroup';
   if (code === 'INVALID_STATE' && field === 'groupSize') return 'groupSize';
+  if (code === 'INVALID_STATE' && field === 'arrived') return 'notPresent';
   return 'generic';
 }
 

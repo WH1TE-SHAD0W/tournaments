@@ -150,6 +150,7 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
             age: division.age,
             sex: division.sex,
             divisionId: division.id,
+            arrivedAt: new Date(), // playing, so present (ADM-021)
             // Nobody opens these players' personal links; a random value that is no hash of any token.
             personalTokenHash: `load-test-${randomUUID()}`,
           });

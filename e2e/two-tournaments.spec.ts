@@ -149,6 +149,7 @@ try {
     if (tm.players.length) {
       await t.db.insert(players).values(tm.players.map((p, i) => ({
         ...p,
+        arrivedAt: new Date(), // present (ADM-021): only they start
         personalTokenHash: hashPersonalToken(i === 0 && s.token ? s.token : 'e2e-unused-' + tm.id + '-' + i),
       })));
     }

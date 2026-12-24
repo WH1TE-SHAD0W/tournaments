@@ -146,6 +146,7 @@ export function LockedMovePanel({
     if (error.code === 'MATCH_LOCKED' && field === 'playerId') return t('lockedMove.refused.played');
     if (error.code === 'MATCH_LOCKED' && field === 'targetGroupId') return t('lockedMove.refused.targetLocked');
     if (error.code === 'INVALID_STATE' && field === 'groupSize') return t('lockedMove.refused.groupSize');
+    if (error.code === 'INVALID_STATE' && field === 'arrived') return t('lockedMove.refused.notPresent');
     if (error.code === 'VALIDATION_ERROR' && field === 'playerId') return t('lockedMove.refused.notActive');
     if (error.code === 'VALIDATION_ERROR' && field === 'targetGroupId') return t('lockedMove.refused.targetNotLocked');
     if (error.code === 'CONFLICT') return t('resultUnknown');

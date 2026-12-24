@@ -33,7 +33,7 @@ async function setUp(db: Db) {
   for (let i = 1; i <= 6; i++) {
     const id = randomUUID();
     playerIds.push(id);
-    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 20 + i, sex: 'M', status: 'active', source: 'admin', divisionId: divId, personalTokenHash: `token-758-${i}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 20 + i, sex: 'M', status: 'active', source: 'admin', divisionId: divId, personalTokenHash: `token-758-${i}`, arrivedAt: new Date() });
   }
   const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(answerLostAfterCommit(db))));
   return { app, divId, playerIds };

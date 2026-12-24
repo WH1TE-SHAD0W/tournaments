@@ -334,6 +334,7 @@ try {
   await t.db.insert(divisions).values(seed.divisions);
   await t.db.insert(players).values(seed.players.map((p, i) => ({
     ...p,
+    arrivedAt: new Date(), // only present players start (DIV-004 item 6); playInto takes the marks back
     personalTokenHash: hashPersonalToken(i === 0 ? process.env.E2E_PLAYER_TOKEN : 'sweep-unused-token-' + i),
   })));
   await t.db.insert(tables).values(seed.tables);
@@ -424,6 +425,12 @@ async function playInto(web: string): Promise<string> {
         data: {},
       });
       expect(res.status(), `division ${step}`).toBeLessThan(300);
+    }
+    // The attendance specs start from nobody ticked; taking a mark back changes nothing in a started category (ADM-021).
+    const roster = (await (await api.get('/api/admin/players')).json()) as { players: { id: string }[] };
+    for (const { id } of roster.players) {
+      const res = await api.put(`/api/admin/players/${id}/arrived`, { headers: { 'x-request-id': randomUUID() }, data: { arrived: false } });
+      expect(res.status(), 'mark taken back').toBe(200);
     }
     const pin = await api.post('/api/referee/signin', {
       headers: { 'x-device-id': SWEEP_DEVICE },

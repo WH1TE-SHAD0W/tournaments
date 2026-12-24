@@ -33,6 +33,11 @@ interface StageState {
   failGroups?: boolean;
   /** DIV-004 item 3: the count `group-sizes` answers for a start (the server's start set). */
   startCount?: number;
+  /** DIV-004 item 6: the players `group-sizes` says the start leaves out. */
+  /** The `group-sizes` read fails; the dialog then goes by the players list. */
+  failSizes?: boolean;
+  players?: Array<Record<string, unknown>>;
+  absent?: Array<{ id: string; name: string; nickname: string | null }>;
 }
 
 const division = (id: string, name: string, stage: string): FakeDivision => ({ id, name, minAge: 18, maxAge: 35, sexRule: 'any', stage });
@@ -50,10 +55,11 @@ function fakeServer(state: StageState) {
       state.listReads += 1;
       return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
     }
-    if (method === 'GET' && url.pathname === '/api/admin/players') return reply(200, { players: [] });
+    if (method === 'GET' && url.pathname === '/api/admin/players') return reply(200, { players: state.players ?? [] });
 
     const sizesRead = /^\/api\/admin\/divisions\/([^/]+)\/group-sizes$/.exec(url.pathname);
-    if (method === 'GET' && sizesRead) return reply(200, { playerCount: state.startCount ?? 4, groupCount: 1, sizes: [state.startCount ?? 4] });
+    if (method === 'GET' && sizesRead && state.failSizes) return reply(500, { code: 'INTERNAL_ERROR' });
+    if (method === 'GET' && sizesRead) return reply(200, { playerCount: state.startCount ?? 4, groupCount: 1, sizes: [state.startCount ?? 4], absent: state.absent ?? [] });
 
     const groupsRead = /^\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url.pathname);
     if (method === 'GET' && groupsRead) {
@@ -198,6 +204,46 @@ describe('DIV-004 AC2: each move opens a confirmation that lists what it locks, 
     expect(await within(dialog).findByText('Spustenie rozdelí 18 hráčov do skupín.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Spustiť kategóriu' })).toBeEnabled();
     expect(dialog).not.toHaveTextContent(/uzavrie prihlasovanie/);
+  });
+
+  it('DIV-004 AC6 (#1478): the start dialog says how many start and names who is left out; the start stays possible', async () => {
+    const absent = [
+      { id: 'p-1', name: 'Milan Hudák', nickname: null },
+      { id: 'p-2', name: 'Igor Šimko', nickname: null },
+    ];
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'pool')], calls: [], listReads: 0, startCount: 9, absent };
+    fakeServer(state);
+    renderScreen();
+    fireEvent.click(within(await region('Deti')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Spustenie rozdelí 9 hráčov do skupín.')).toBeInTheDocument();
+    const list = within(dialog).getByRole('list', { name: 'Neprítomní, ktorí sa vynechajú (2)' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Milan Hudák', 'Igor Šimko']);
+    expect(within(dialog).getByRole('button', { name: 'Spustiť kategóriu' })).toBeEnabled();
+  });
+
+  it('DIV-004 AC6 (#1478): when the count cannot be read, the dialog names who is left out from the players list', async () => {
+    const person = (id: string, name: string, arrivedAt: string | null) => ({ id, name, age: 20, sex: 'M', status: 'active', divisionId: null, arrivedAt });
+    const players = [person('p-1', 'Peter Novák', '2026-12-29T07:30:00.000Z'), person('p-2', 'Milan Hudák', null)];
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'pool')], calls: [], listReads: 0, failSizes: true, players };
+    fakeServer(state);
+    renderScreen();
+    fireEvent.click(within(await region('Deti')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    const dialog = await screen.findByRole('dialog');
+    const list = await within(dialog).findByRole('list', { name: 'Neprítomní, ktorí sa vynechajú (1)' });
+    expect(list).toHaveTextContent('Milan Hudák');
+    expect(within(dialog).getByText('Spustenie rozdelí 1 hráča do skupín.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Spustiť kategóriu' })).toBeEnabled();
+  });
+
+  it('DIV-004 AC6 (#1478): with nobody present the dialog says why and Confirm stays off', async () => {
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'pool')], calls: [], listReads: 0, startCount: 0, absent: [{ id: 'p-1', name: 'Milan Hudák', nickname: null }] };
+    fakeServer(state);
+    renderScreen();
+    fireEvent.click(within(await region('Deti')).getByRole('button', { name: 'Spustiť kategóriu' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/Nikto z hráčov tejto kategórie nie je prítomný/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Spustiť kategóriu' })).toBeDisabled();
   });
 
   it('DIV-004 AC2: Escape closes the dialog without a move', async () => {

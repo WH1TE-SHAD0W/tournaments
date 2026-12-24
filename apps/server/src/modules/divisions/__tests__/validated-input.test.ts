@@ -35,7 +35,7 @@ async function seed(db: Db): Promise<string[]> {
   const rows = await db.insert(players).values(
     ['Jozef Horváth', 'Mária Kováčová', 'Peter Novák'].map((name, i) => ({
       tournamentId: 'current', name, age: 20 + i, sex: 'M', status: 'active' as const, source: 'admin' as const, divisionId: 'd1',
-      personalTokenHash: `test-token-not-real-${randomUUID()}`,
+      personalTokenHash: `test-token-not-real-${randomUUID()}`, arrivedAt: new Date(),
     })),
   ).returning({ id: players.id });
   return rows.map((r) => r.id);

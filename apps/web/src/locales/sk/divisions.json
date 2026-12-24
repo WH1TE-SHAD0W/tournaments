@@ -180,6 +180,7 @@
         "session": "Relácia správcu skončila. Prihláste sa znova.",
         "noAnswer": "Odpoveď servera nedorazila, takže nie je isté, či krok prebehol. Skúste to znova: krok sa odošle s rovnakou požiadavkou a server ho nevykoná dvakrát.",
         "retry": "Krok sa nepodarilo dokončiť, pretože iná akcia ešte prebieha. Zoznam sa obnovil; skontrolujte fázu a skúste znova.",
+        "notPresent": "Nikto z hráčov tejto kategórie nie je prítomný, preto sa nedá spustiť. Označte prítomných hráčov v zozname hráčov a skúste to znova.",
         "placedNoRoom": "Ručne zaradení hráči sa nezmestia do nového počtu skupín. Upravte ich miesta v obrazovke Skupiny.",
         "smallGroup": "Niektorá skupina má menej ako dvoch hráčov, preto sa zápasy v skupinách nedajú začať. Presuňte hráčov v obrazovke Skupiny a skúste to znova.",
         "seeds": "Vybraných nasadených hráčov nebolo možné použiť (niektorý je pripnutý, už nie je v kategórii alebo je vybraný dvakrát). Skontrolujte výber a spustite znova."
@@ -206,6 +207,8 @@
         "randomTitle": "Náhodný žreb ({{count}})",
         "fixedTitle": "Pripnutí a ručne zaradení ({{count}})",
         "fixedHint": "Zostanú vo svojej skupine; nasadiť ich nie je možné.",
+        "leftOutTitle": "Neprítomní, ktorí sa vynechajú ({{count}})",
+        "leftOutHint": "Nezaradia sa do žiadnej skupiny a zostanú bez kategórie. Kto príde neskôr, toho označte ako prítomného a zaraďte do ďalšej fázy, alebo po začatí zápasov ručne do skupiny.",
         "group": "Sk. {{letter}}",
         "noPlace": "Bez miesta",
         "seed": "Nasadiť",
@@ -391,7 +394,9 @@
       "playing": "Hrajú",
       "playingMeta": "V spustených kategóriách",
       "unassigned": "Nepriradení",
-      "unassignedMeta": "Nepatria do žiadnej kategórie"
+      "unassignedMeta": "Prítomní, ale v žiadnej kategórii",
+      "absent": "Neprítomní",
+      "absentMeta": "Ešte neprišli a nehrajú"
     },
     "confirm": {
       "title": "Vytvoriť fázu {{phase}}?",

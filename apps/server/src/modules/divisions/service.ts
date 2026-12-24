@@ -58,6 +58,8 @@ export interface DivisionsService {
   getDivisionGroupSizes(db: Db, divisionId: string): Promise<{
     playerCount: number;
     groupSizes: readonly number[];
+    /** DIV-004 item 6: the players the start leaves out because they are not present; empty once started. */
+    absent: LeftOutPlayer[];
   }>;
   runDivisionDraw(db: Db, divisionId: string, input?: RunDrawInput, actorWho?: string): Promise<{
     groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
@@ -221,14 +223,26 @@ async function reassignByAge(tx: Db, tournamentId: string, actorWho: string, pha
   return moved.length;
 }
 
+/** DIV-004 item 6: a player a start leaves out because they are not present, as the start confirmation names them. */
+export interface LeftOutPlayer {
+  id: string;
+  name: string;
+  nickname: string | null;
+}
+
 /**
  * DIV-001 item 7 and DIV-004 item 3 (#1317): the players a division in stage `pool` counts, and so takes when it starts.
  * Within the division's phase: every active player in no division or in another division in stage `pool` whose age and
  * sex fit it (narrowest range, tie by name: `suggestSplit`), plus the players it holds that count nowhere else (moved by
  * hand, placed in a group, without an age or sex, or fitting no division in stage `pool` of the phase).
  * `incoming` are the fitting players stored elsewhere; `outgoing` are its own players who now fit another pool division.
+ * Only present players (ADM-021) are in these three. DIV-004 item 6: `absent` are the players who are not present and
+ * would count here if they were (the names the confirmation lists), `absentHeld` every player it holds who is not present.
  */
-async function startSet(tx: Db, div: Division): Promise<{ playerIds: string[]; incoming: string[]; outgoing: Array<{ id: string; to: string }> }> {
+async function startSet(
+  tx: Db,
+  div: Division
+): Promise<{ playerIds: string[]; incoming: string[]; outgoing: Array<{ id: string; to: string }>; absent: LeftOutPlayer[]; absentHeld: string[] }> {
   const phaseDivisions = (await tx.select().from(divisions).where(eq(divisions.tournamentId, div.tournamentId))).filter(
     (d) => d.phase === div.phase && d.stage === 'pool'
   );
@@ -256,8 +270,16 @@ async function startSet(tx: Db, div: Division): Promise<{ playerIds: string[]; i
   const playerIds: string[] = [];
   const incoming: string[] = [];
   const outgoing: Array<{ id: string; to: string }> = [];
+  const absent: LeftOutPlayer[] = [];
+  const absentHeld: string[] = [];
   for (const p of active) {
     const target = fixed(p) ? undefined : assignments.get(p.id);
+    if (p.arrivedAt === null) {
+      const held = p.divisionId === div.id;
+      if (held) absentHeld.push(p.id);
+      if (target === div.id || (held && target === undefined)) absent.push({ id: p.id, name: p.name, nickname: p.nickname });
+      continue;
+    }
     if (p.divisionId === div.id) {
       if (target !== undefined && target !== div.id) outgoing.push({ id: p.id, to: target });
       else playerIds.push(p.id);
@@ -266,20 +288,32 @@ async function startSet(tx: Db, div: Division): Promise<{ playerIds: string[]; i
       incoming.push(p.id);
     }
   }
-  return { playerIds, incoming, outgoing };
+  return { playerIds, incoming, outgoing, absent, absentHeld };
 }
 
 /**
  * DIV-004 item 3 (#1317): at the start, the division stores the players `startSet` counts for it. The caller holds every
  * division lock of the tournament. Answers the counts for the start's audit entry (no names).
+ * DIV-004 item 6 (#1478): a player it holds who is not present is released to no division, without the manual mark and
+ * without a place in its groups (they count as released; `absentCount` is who the confirmation names); with no present player the start is refused, whichever way it runs.
  */
-async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number; releasedCount: number }> {
-  const { incoming, outgoing } = await startSet(tx, div);
+async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number; releasedCount: number; absentCount: number }> {
+  const { playerIds, incoming, outgoing, absent, absentHeld } = await startSet(tx, div);
+  if (playerIds.length === 0) {
+    // Nobody at all is the refusal a start of an empty division always had; players who are only not present are named.
+    if (absent.length + absentHeld.length === 0) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'divisionId');
+    throw new AppError(409, ERROR_CODES.INVALID_STATE, 'arrived');
+  }
+  if (absentHeld.length > 0) {
+    const own = tx.select({ id: groups.id }).from(groups).where(eq(groups.divisionId, div.id));
+    await tx.delete(groupMemberships).where(and(inArray(groupMemberships.playerId, absentHeld), inArray(groupMemberships.groupId, own)));
+    await updatePlayersDivision(tx, absentHeld, null);
+  }
   await updatePlayersDivision(tx, incoming, div.id, { manual: false });
   const byTarget = new Map<string, string[]>();
   for (const { id, to } of outgoing) byTarget.set(to, [...(byTarget.get(to) ?? []), id]);
   for (const [to, ids] of byTarget) await updatePlayersDivision(tx, ids, to, { manual: false });
-  return { takenCount: incoming.length, releasedCount: outgoing.length };
+  return { takenCount: incoming.length, releasedCount: outgoing.length + absentHeld.length, absentCount: absent.length };
 }
 
 /**
@@ -364,7 +398,8 @@ async function generateDivisionGroupsAndDraw(
   tx: Db,
   div: Division,
   input: { seed?: number; seedPlayerIds?: readonly string[] } = {},
-  mode: DrawMode = 'redraw'
+  mode: DrawMode = 'redraw',
+  presentOnly = false
 ): Promise<{
   groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
   memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
@@ -380,10 +415,15 @@ async function generateDivisionGroupsAndDraw(
   }
 
   const playersList = await getAdminPlayers(tx, { status: 'active' }, div.tournamentId);
-  const divisionPlayers = playersList.filter((p) => p.divisionId === div.id);
+  const held = playersList.filter((p) => p.divisionId === div.id);
+  // ADM-021 item 8 (#1478): `presentOnly` is a draw before the start. A start has already released who is not present
+  // (`takeStartSet`), so it draws everyone the division holds and never reads the mark a second time: a mark taken back
+  // while the start runs cannot leave a player in the started division without a group.
+  const divisionPlayers = presentOnly ? held.filter((p) => p.arrivedAt !== null) : held;
   const playerIds = divisionPlayers.map((p) => p.id);
 
   if (playerIds.length === 0) {
+    if (held.length > 0) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'arrived');
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'divisionId');
   }
 
@@ -1075,12 +1115,8 @@ export function createDivisionsService(): DivisionsService {
 
         const taken = isStarting ? await takeStartSet(tx as unknown as Db, current) : undefined;
         if (isStarting) {
-          const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' }, current.tournamentId);
-          const divisionPlayers = playersList.filter((p) => p.divisionId === id);
-          if (divisionPlayers.length > 0) {
-            // Keep every existing place; only players without one are drawn in.
-            await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {}, ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw');
-          }
+          // Keep every existing place; only players without one are drawn in. `takeStartSet` refused an empty start.
+          await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {}, ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw');
         }
 
         const updateData: Record<string, unknown> = {
@@ -1193,9 +1229,10 @@ export function createDivisionsService(): DivisionsService {
       }
 
       // DIV-004 item 3 (#1317): before the start, the confirmation shows the real count the start takes (DIV-001 item 7).
+      const start = div.stage === 'pool' ? await startSet(db, div) : null;
       const playerCount =
-        div.stage === 'pool'
-          ? (await startSet(db, div)).playerIds.length
+        start !== null
+          ? start.playerIds.length
           : (await getAdminPlayers(db, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === divisionId).length;
 
       const groupSizesResult = rules.groupSizes(playerCount, {
@@ -1206,6 +1243,7 @@ export function createDivisionsService(): DivisionsService {
       return {
         playerCount,
         groupSizes: groupSizesResult,
+        absent: start?.absent ?? [], // DIV-004 item 6: who the start leaves out, by name (admin only)
       };
     },
     async runDivisionDraw(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {
@@ -1217,7 +1255,7 @@ export function createDivisionsService(): DivisionsService {
         }
 
         // Seeds are picked only at the start (DIV-011 AC1); a re-shuffle takes just the random seed.
-        const drawResult = await generateDivisionGroupsAndDraw(tx as unknown as Db, div, { seed: input.seed });
+        const drawResult = await generateDivisionGroupsAndDraw(tx as unknown as Db, div, { seed: input.seed }, 'redraw', div.stage === 'pool');
 
         // Record audit entry
         await auditService.record(tx as unknown as Db, {
@@ -1278,6 +1316,12 @@ export function createDivisionsService(): DivisionsService {
         if (input.targetGroupId === undefined && withdrawn.length > 0) {
           if (withdrawn.some((p) => relocated.has(p.id))) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
           throw new AppError(409, ERROR_CODES.INVALID_STATE, 'playerIds');
+        }
+        // DIV-004 item 6 (#1478): nobody who is not present joins a started division until they are ticked. A move inside
+        // the division the player is in already stays allowed; the relocation answers for a player who is not active.
+        const mustArrive = (p: (typeof playerRecords)[number]) => p.divisionId !== targetDiv.id && (p.status === 'active' || !relocated.has(p.id));
+        if (targetDiv.stage !== 'pool' && playerRecords.some((p) => p.arrivedAt === null && mustArrive(p))) {
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'arrived');
         }
         // Neither division is locked for these players, so a target group has no meaning: refuse instead of ignoring it.
         if (input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
