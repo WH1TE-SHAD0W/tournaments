@@ -3,8 +3,10 @@ import net from 'node:net';
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
+import { z } from 'zod';
 import { createApp } from '../app.js';
 import { createLiveListener, LISTENER_MAX_DELAY_MS } from '../modules/live/listener.js';
+import { publicRoute } from '../modules/public/respond.js';
 import { hashPin, updateTournamentDetails } from '../modules/tournament/service.js';
 import { createDb, createPool, DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS } from './db.js';
 import { classifyDbError, ERROR_CODES, isDbUnavailableError, registerErrorHandlers } from './errors.js';
@@ -252,6 +254,25 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       for (const client of held) client.release();
       await pool.end();
     }
+  });
+
+  it('PLT-017 AC1 (Default): a public read whose statement is cancelled (57014) answers 503 SERVER_BUSY and is not reported', async () => {
+    const reported: unknown[] = [];
+    const db = createDb(ctx.pool);
+    const app = registerErrorHandlers(
+      new Hono().get('/slow', publicRoute(z.strictObject({}), async () => {
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`set local statement_timeout = 50`);
+          await tx.execute(sql`select pg_sleep(5)`);
+        });
+        return {};
+      })),
+      { report: (err) => reported.push(err), logger: quiet },
+    );
+    const res = await app.request('/slow');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ code: 'SERVER_BUSY' });
+    expect(reported).toEqual([]);
   });
 
   it('PLT-017 AC2: SQLSTATE class 08, 57P01, 57P02, 57P03, 53300 and 25006 are DB_UNAVAILABLE; other database errors are not', () => {

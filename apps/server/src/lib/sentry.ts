@@ -30,7 +30,8 @@ import { redact } from './redact.js';
  * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
  * The error's message is never sent (like the log reporter): a database error quotes the values that
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
- * stack frames' file, function and line go out, with the request's method and its path without a query
+ * stack frames' file, function and line go out, for a public answer that fails its schema the issue
+ * codes and field paths, with the request's method and its path without a query
  * string (token paths masked by `redact`).
  */
 
@@ -110,6 +111,9 @@ export function scrubServerEvent(event: ErrorEvent): ErrorEvent {
       ...(url ? { url } : {}),
     };
   }
+
+  // Set by the reporter from the scrubbed path and issue codes only.
+  if (event.fingerprint) out.fingerprint = event.fingerprint.map((part) => redact(part));
 
   if (event.tags) {
     const tags: Record<string, string> = {};
@@ -217,15 +221,15 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       const scope = new Scope();
       scope.setClient(client);
       const code = errorCode(err);
-      scope.setTags({
-        method: c.req.method,
-        path: scrubPath(c.req.path),
-        ...(code ? { code } : {}),
+      const path = scrubPath(c.req.path);
+      scope.setTags({ method: c.req.method, path, ...(code ? { code } : {}) });
+      if (err instanceof PublicAnswerError) {
         // Sentry takes tags of up to 200 characters.
-        ...(err instanceof PublicAnswerError
-          ? { issues: err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200) }
-          : {}),
-      });
+        const issues = err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200);
+        scope.setTag('issues', issues);
+        // All of them are thrown from one line: without this, Sentry's duplicate filter drops a second, different fault.
+        scope.setFingerprint(['PublicAnswerError', path, issues]);
+      }
       scope.captureException(safeError(err));
     },
     reportCrash(err: unknown, origin: CrashOrigin) {

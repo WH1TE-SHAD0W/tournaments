@@ -374,8 +374,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   3. The live listener's reconnect delay is capped at 2 s, so live updates resume within 2 s of a new leader taking
      connections.
 - **Default:** item 2's answer also covers the public reads: with the database away or read-only they answer
-  `503 DB_UNAVAILABLE` with `Retry-After: 1` instead of `500`, are logged by the error's code and are not reported to
-  Sentry (#1538).
+  `503 DB_UNAVAILABLE`, and with a full pool or a statement past 5 s `503 SERVER_BUSY`, both with `Retry-After: 1`
+  instead of `500`; they are logged by the error's code and are not reported to Sentry (#1538).
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353. 2026-12-21: item 2 also counts `57P02` (crash
   shutdown) and `53300` (too many connections), and the code is spelled `DB_UNAVAILABLE` like the rest of the error
   catalogue; settled by default, 2026-12-21 (#1349). 2026-12-21: that wording delivered by #1368. 2026-12-24: public reads answer the same `503`;

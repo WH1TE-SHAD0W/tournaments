@@ -247,6 +247,25 @@ describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once
     expectNoPersonalData(bodies.join('\n'));
   });
 
+  it('PLT-006 AC1: two different public answers that fail their schemas in a row are two reports; the same one again is not a third (#1538)', async () => {
+    const { reporter, bodies } = captured();
+    const app = registerErrorHandlers(
+      new Hono()
+        .get('/matches', publicRoute(z.strictObject({ round: z.number() }), async () => ({ round: NAME }) as never))
+        .get('/standings', publicRoute(z.strictObject({ place: z.number() }), async () => ({ place: NAME }) as never)),
+      { report: reporter.report },
+    );
+    for (const path of ['/matches', '/standings', '/standings']) expect((await app.request(path)).status).toBe(500);
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events.map((event) => (event.tags as { path: string }).path)).toEqual(['/matches', '/standings']);
+    expect(events.map((event) => event.fingerprint)).toEqual([
+      ['PublicAnswerError', '/matches', 'invalid_type round'],
+      ['PublicAnswerError', '/standings', 'invalid_type place'],
+    ]);
+    expectNoPersonalData(bodies.join('\n'));
+  });
+
   it('PLT-006 AC1: a real database failure while adding a player is reported with its SQLSTATE, not the name, phone or SQL', async () => {
     const { reporter, bodies } = captured();
     const app = registerErrorHandlers(new Hono().route('/api/admin/players', createRegistrationRoutes(failing.db)), {
