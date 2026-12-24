@@ -38,7 +38,7 @@ export interface KnockOnPreview {
   advancesChange: boolean;
   needsReset: boolean;
   standings: Array<{ groupId: string; groupName: string; before: PlayerBrief[]; after: PlayerBrief[] }>;
-  qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean };
+  qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean; tieChanged?: boolean };
   bracket: { notStarted: BracketEffect[]; started: BracketEffect[] };
 }
 

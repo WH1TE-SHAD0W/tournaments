@@ -4,7 +4,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { players } from '../registration/schema.js';
 import { matches } from '../scoring/schema.js';
-import { computeQualifiers, groupRanking, type ComputeInput, type QualifiersView } from './compute.js';
+import { computeQualifiers, groupRanking, type ComputeInput, type LastSpotDecider, type QualifiersView } from './compute.js';
 
 /** A result the caller would store on a match: its status, its winner and its sets (in order). */
 export interface ResultChange {
@@ -34,12 +34,13 @@ export interface BracketEffect {
  * The knock-on effect of a result change (SCO-012 item 3, ADM-006 item 2, #415), read before anything is written.
  * - `standings`: the match's group when its order changes (before and after, best first).
  * - `qualifiers`: who would advance that does not now (`added`), who would no longer (`removed`), and whether the seed
- *   order changes (`seedsChanged`). Computed as before the bracket's confirmation, so it is shown after it too.
+ *   order changes (`seedsChanged`), or who is still in a tie the admin decides (`tieChanged`). Computed as before the bracket's confirmation, so it is shown after it too.
  * - `bracket`: the later bracket matches a new winner of a bracket match changes (BRK-005 item 3, `knockOn`):
  *   `notStarted` would be reset, `started` (in play or decided) would be played again.
  * - `advancesChange`: the change alters who advances, so it is applied only once confirmed.
  * - `needsReset`: applying it would need the decider or bracket matches built on the group stage made again (a group
- *   or decider change once a later match exists that moves the qualifiers, their seeds or the group order). The app
+ *   or decider change once a later match exists that moves the qualifiers, their seeds or the group order; a decider
+ *   change that leaves another decider without its tie once a match of that one has started). The app
  *   cannot do that, so the change is refused. A new winner of a bracket match is not this: its later matches are reset
  *   on confirm (`bracket`, BRK-005 item 3, #429).
  * - `replaysStarted`: confirming a new bracket winner replays later matches that have started or are decided
@@ -50,7 +51,7 @@ export interface KnockOnPreview {
   needsReset: boolean;
   replaysStarted: boolean;
   standings: Array<{ groupId: string; groupName: string; before: PlayerBrief[]; after: PlayerBrief[] }>;
-  qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean };
+  qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean; tieChanged: boolean };
   bracket: { notStarted: BracketEffect[]; started: BracketEffect[] };
 }
 
@@ -59,7 +60,7 @@ const NONE: KnockOnPreview = {
   needsReset: false,
   replaysStarted: false,
   standings: [],
-  qualifiers: { added: [], removed: [], seedsChanged: false },
+  qualifiers: { added: [], removed: [], seedsChanged: false, tieChanged: false },
   bracket: { notStarted: [], started: [] },
 };
 
@@ -77,6 +78,18 @@ function withChange(input: ComputeInput, change: ResultChange): ComputeInput {
 
 /** Who advances and in which seed order: two answers with the same signature advance the same players the same way. */
 const signature = (v: QualifiersView) => `${v.status}|${v.qualifiers.map((q) => `${q.playerId}:${q.seed}-${q.seedTo}`).join(',')}`;
+
+/** Who is still in a tie the admin decides: a change can move this alone, with the same qualifiers and seeds. */
+const openTie = (v: QualifiersView) =>
+  v.status !== 'ties_to_settle'
+    ? ''
+    : [v.lastSpotTie, ...v.groupTies.filter((t) => t.heldBack)].map((t) => (t?.players ?? []).map((p) => p.playerId).sort().join()).join('|');
+
+/** One decider: its matches, or its seed for a draw. */
+const deciderKey = (d: LastSpotDecider) => (d.kind === 'draw' ? `draw:${d.seed}` : d.matchIds.join());
+
+/** A match nobody has begun: it can leave the queues with its tie (BRK-003 item 2). */
+const NOT_STARTED: readonly string[] = ['scheduled', 'called', 'cancelled'];
 
 const NO_NAMES = { name: '', nickname: null };
 
@@ -141,8 +154,8 @@ export async function previewResultChange(
   const { input } = await load(db, m.divisionId);
   const before: ComputeInput = { ...input, division: { ...input.division, stage: 'group_stage' } };
   const after = withChange(before, change);
-  const qBefore = computeQualifiers(before).view;
-  const qAfter = computeQualifiers(after).view;
+  const { view: qBefore, deciders: decidersBefore } = computeQualifiers(before);
+  const { view: qAfter, deciders: decidersAfter } = computeQualifiers(after);
   const namesById = new Map(input.members.map((p) => [p.playerId, { name: p.name, nickname: p.nickname ?? null }]));
   const brief = (id: string): PlayerBrief => ({ playerId: id, ...(namesById.get(id) ?? NO_NAMES) });
 
@@ -171,14 +184,25 @@ export async function previewResultChange(
     .where(and(eq(matches.divisionId, m.divisionId), m.stage === 'group' ? ne(matches.stage, 'group') : eq(matches.stage, 'playoff')))
     .limit(1);
 
+  // Another decider may rest on this one's result: the players it left level, or a tie that depends on it (ADM-006
+  // item 5 Default). The change drops it when its tie is gone. That needs a confirm while none of its matches has
+  // started; once one has, the change is refused. A change that moves nobody is applied as it is.
+  const others = m.stage === 'decider' ? decidersBefore.filter((d) => !d.matchIds.includes(m.id)) : [];
+  const kept = new Set(decidersAfter.map(deciderKey));
+  const dropped = others.filter((d) => !kept.has(deciderKey(d)));
+  const tieChanged = openTie(qBefore) !== openTie(qAfter);
+  const moved = setChanged || orderChanged || tieChanged;
+  const startedIds = new Set(input.deciderMatches.filter((d) => !NOT_STARTED.includes(d.status)).map((d) => d.id));
+  const dropsStarted = moved && dropped.some((d) => d.matchIds.some((id) => startedIds.has(id)));
+
   return {
-    advancesChange: setChanged || (!!later && orderChanged),
+    advancesChange: setChanged || (!!later && orderChanged) || (others.length > 0 && moved),
     replaysStarted: false,
     // A changed group order may also change a decider (which tie it settles, who plays it), so it counts too; so does a
     // new winner of a group match in no group, whose standing cannot be read.
-    needsReset: !!later && (setChanged || orderChanged || standings.length > 0 || (!m.groupId && m.stage === 'group' && change.winnerId !== m.winnerId)),
+    needsReset: dropsStarted || (!!later && (setChanged || orderChanged || standings.length > 0 || (!m.groupId && m.stage === 'group' && change.winnerId !== m.winnerId))),
     standings,
-    qualifiers: { added, removed, seedsChanged: orderChanged && !setChanged },
+    qualifiers: { added, removed, seedsChanged: orderChanged && !setChanged, tieChanged },
     bracket: { notStarted: [], started: [] },
   };
 }

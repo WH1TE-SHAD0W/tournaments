@@ -211,6 +211,7 @@
     "knock_on_drops": "Nepostupuje {{name}}.",
     "knock_on_seeds": "Mení sa nasadenie do pavúka.",
     "knock_on_group": "Nové poradie – {{group}}: {{order}}",
+    "knock_on_tie": "Mení sa, kto je v zhode o postup. O zhode treba rozhodnúť znova.",
     "knock_on_placing": "Mení sa víťaz zápasu pavúka a umiestnenie.",
     "knock_on_confirm": "Potvrdiť opravu",
     "knock_on_failed": "Dôsledky opravy sa nepodarilo načítať. Skús to znova."

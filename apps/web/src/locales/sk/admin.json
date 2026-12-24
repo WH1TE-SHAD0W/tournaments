@@ -745,6 +745,7 @@
     "seeds": "Mení sa poradie nasadenia v pavúku.",
     "slotChange": "{{round}}. kolo pavúka: {{before}} → {{after}}",
     "slotReplay": "{{round}}. kolo pavúka: {{before}} → {{after}} (zápas sa odohrá znova)",
+    "tie": "Mení sa, kto je v zhode o postup. O zhode treba rozhodnúť znova.",
     "placing": "Mení sa umiestnenie v pavúku.",
     "setSeparator": ":"
   }

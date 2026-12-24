@@ -142,6 +142,16 @@ describe('SCO-012 AC3: a correction that changes who advances shows its knock-on
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it('SCO-012 AC3: when only the tie the admin decides changes, the sheet says so and names no bracket place', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
+    fetchMock.mockResolvedValueOnce(json(200, { preview: { ...preview, standings: [], qualifiers: { added: [], removed: [], seedsChanged: false, tieChanged: true } } }));
+    renderWithClient(<CorrectionSheet match={completed} onDone={() => undefined} onClose={() => undefined} />);
+    fireEvent.change(scoreA(), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
+    expect(await screen.findByText('correction.knock_on_tie')).toBeTruthy();
+    expect(screen.queryByText('correction.knock_on_placing')).toBeNull();
+  });
+
   it('SCO-012 AC3: confirming sends the same correction with confirm and a new request id; the sheet closes with the result', async () => {
     fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
     fetchMock.mockResolvedValueOnce(json(200, { preview }));

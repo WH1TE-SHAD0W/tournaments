@@ -59,6 +59,10 @@ Several groups work as follows.
   - **Zápas o postup**: the tied players play a match; the winner goes through.
   - **Minikolo každý s každým**: the tied players play each other; the best goes through. If only the players
     who miss out are level at the end, the tie is decided. If the level players all go through, the seed draw orders them.
+    If a spot is still open, those already placed clear keep their place, and you choose again only for the players still level.
+    Check the scores of the first round before you choose again: once a match of the next decider has started, a
+    correction that would change who plays in it is refused. Before that you only confirm it, and the next decider stops
+    counting.
   - **Žreb**: the server draws at once who goes through. The result is shown under the list and written to the audit log.
 - Match deciders go into the table queues at once, each to the table that will be free soonest when both players
   are free, ahead of the bracket and
@@ -66,8 +70,8 @@ Several groups work as follows.
   decider gets the next free place. With tap-to-confirm on, it waits in the list you confirm.
 - You can move a decider to another table like any match. Until the deciders are played the panel says so, and the
   bracket cannot be confirmed.
-- If the tie changes before they are played (a player is withdrawn or marked as a club player, or a group result is
-  corrected), the old deciders leave the queues by themselves. Choose a decider for the new tie.
+- If the tie changes before they are played (a player is withdrawn or marked as a club player, or a result of the
+  group or of an earlier decider is corrected), the old deciders leave the queues by themselves. Choose a decider for the new tie.
 - If the tie waits on a tie inside a group first, the panel says so and offers no choice yet.
 
 ### A tie inside one group

@@ -19,7 +19,7 @@ type PlayerBrief = { playerId: string; name: string; nickname?: string | null };
 /** The server's knock-on preview (SCO-012 item 3, #415): only the parts the referee is shown. */
 export type KnockOn = {
   standings: Array<{ groupId: string; groupName: string; after: PlayerBrief[] }>;
-  qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean };
+  qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean; tieChanged?: boolean };
 };
 
 /** A point count is a whole number from 0 to 30 (the prototype's range); the server checks the set rules (RUL-001). */
@@ -232,7 +232,7 @@ export function CorrectionSheet({
 /** What a correction would change (SCO-012 item 3): who advances instead of whom, a group's new order, a moved seed order. */
 function KnockOnNotice({ knock }: { knock: KnockOn }) {
   const { t } = useTranslation("referee");
-  const { added, removed, seedsChanged } = knock.qualifiers;
+  const { added, removed, seedsChanged, tieChanged } = knock.qualifiers;
   const groupsOnly = added.length === 0 && removed.length === 0 && !seedsChanged && knock.standings.length === 0;
   return (
     <div className="ref-knock-on" role="status">
@@ -246,7 +246,7 @@ function KnockOnNotice({ knock }: { knock: KnockOn }) {
           </li>
         ))}
         {seedsChanged && <li>{t("correction.knock_on_seeds")}</li>}
-        {groupsOnly && <li>{t("correction.knock_on_placing")}</li>}
+        {groupsOnly && <li>{t(tieChanged ? "correction.knock_on_tie" : "correction.knock_on_placing")}</li>}
       </ul>
     </div>
   );

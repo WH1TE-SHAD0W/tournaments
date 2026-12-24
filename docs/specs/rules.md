@@ -203,7 +203,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** implemented
-- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`)
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577; when only some are placed clear: #1597 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -212,6 +212,9 @@ server is the authority; the phone uses the same functions for prompts and offli
      Default: only the spots matter. When the players still level after a mini round-robin are all out, the tie is settled;
      when they are all in, they take their spots and a recorded random draw orders their seeds (item 4), with no extra
      matches (settled by default, 2026-12-24).
+     Default: when a spot is still open, the players it placed clear within the spots keep them and their seeds, those
+     below the level ones are out, and only the players still level go to the next decider, for the spots left. A withdrawal or a changed
+     club mark still changes the tie (BRK-003 item 2), and the new tie gets its own decider (settled by default, 2026-12-24).
   3. A random draw with the same seed gives the same result.
   4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
      point difference. Head-to-head applies only when the tied players have all played each other; the
@@ -290,6 +293,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-24: item 5 implemented via #1533; status implemented.
   2026-12-24: fix (#1577): a mini round-robin for the last spot with a clear winner but level losers asked for another
   decider. Default under item 2: level players who are all out or all in leave no spot open. (settled by default, 2026-12-24)
+  2026-12-24: fix (#1597): the next decider was among all the tied players, also those already placed clear. Default under
+  item 2, as item 4 already reports it: only the players still level go on. (settled by default, 2026-12-24)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented

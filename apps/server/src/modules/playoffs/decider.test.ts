@@ -5,9 +5,11 @@ import { drawTie } from '@tournaments/rules';
 import { auditEntries } from '../audit/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { games, matches } from '../scoring/schema.js';
+import { createApp } from '../../app.js';
 import { bracketCanBeConfirmed } from './compute.js';
 import { readStoredDraws } from './drawStore.js';
-import { addPlayers, seedBase, symmetricGroup, withApp, type Db } from './helpers.test-util.js';
+import { previewResultChange } from './service.js';
+import { addPlayers, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 const T = new Date('2026-12-29T10:00:00Z');
 const ids = (qs: Array<{ playerId: string }>) => qs.map((q) => q.playerId);
@@ -238,6 +240,206 @@ describe('RUL-010 AC2, BRK-003 AC2: only the spot matters, so level players all 
       expect(settled.qualifiers.map((q: { seed: number }) => q.seed)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
       expect(settled.qualifiers[5].playerId).toBe(p.e2);
       expect(ids(settled.qualifiers.slice(6)).sort()).toEqual([p.b2, p.c2, p.d2].sort());
+    });
+  });
+});
+
+describe('RUL-010 AC1, AC2, AC4: players a mini round-robin places clear are decided; only the level ones go on', () => {
+  /** Five 2nd places for two spots: e2 wins every match, a2 loses every match, b2, c2 and d2 are level in a circle. */
+  async function partlySeparated({ db, send }: Pick<Ctx, 'db' | 'send'>) {
+    const p = await levelRunnersUp(db, 7, ['a', 'b', 'c', 'd', 'e']);
+    await send('POST', 'd1/seed-draw'); // the level group winners
+    await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+    await playMini(db, {
+      [p.e2!]: [p.a2!, p.b2!, p.c2!, p.d2!], [p.b2!]: [p.c2!, p.a2!], [p.c2!]: [p.d2!, p.a2!], [p.d2!]: [p.b2!, p.a2!],
+    });
+    return p;
+  }
+
+  it('RUL-010 AC2, AC4, BRK-003 AC1: the clear first has a spot, and the tie is the level players and the spot left', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await partlySeparated({ db, send });
+      const { body } = await get('d1/qualifiers');
+      expect(body).toMatchObject({ status: 'ties_to_settle', qualifiersFinal: false, drawPending: false });
+      expect(body.qualifiers).toHaveLength(6);
+      expect(body.qualifiers[5]).toMatchObject({ playerId: p.e2, seed: 6, seedTo: 6, seedFinal: true });
+      expect(body.lastSpotTie).toMatchObject({
+        spots: 1, decider: { kind: 'mini_round_robin', status: 'still_tied' }, criterion: { status: 'still_tied', stillTied: { spots: 1 } },
+      });
+      expect(ids(body.lastSpotTie.players).sort()).toEqual([p.b2, p.c2, p.d2].sort());
+      const undecided = Object.fromEntries(body.cutLine.groups.map((g: { groupId: string; undecided: number }) => [g.groupId, g.undecided]));
+      expect(undecided).toEqual({ ga: 0, gb: 1, gc: 1, gd: 1, ge: 0 });
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: false, blocker: 'not_settled' });
+      // BRK-002 AC2: the public cut line marks the clear first as through and only the level players as tied
+      const res = await createApp({ db }).request('/api/public/standings');
+      const line = ((await res.json()) as { divisions: Array<{ qualifiers: { status: string; qualified: string[]; tied: string[] } }> }).divisions[0]!.qualifiers;
+      expect(line.status).toBe('tie');
+      expect(line.qualified).toContain(p.e2);
+      expect(line.tied).toEqual([p.b2, p.c2, p.d2].sort());
+    });
+  });
+
+  it('RUL-010 AC2, AC4: level players placed clear have their seeds drawn while the tie behind them is still open', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await levelRunnersUp(db, 10, ['a', 'b', 'c', 'd', 'e', 'f']); // six level for four spots
+      await send('POST', 'd1/seed-draw');
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // a2, b2 and c2 beat d2, e2 and f2; each three beat each other in a circle
+      const low = [p.d2!, p.e2!, p.f2!];
+      await playMini(db, {
+        [p.a2!]: [p.b2!, ...low], [p.b2!]: [p.c2!, ...low], [p.c2!]: [p.a2!, ...low],
+        [p.d2!]: [p.e2!], [p.e2!]: [p.f2!], [p.f2!]: [p.d2!],
+      });
+      const { body: open } = await get('d1/qualifiers');
+      expect(open).toMatchObject({ status: 'ties_to_settle', drawPending: true, lastSpotTie: { spots: 1 } });
+      expect(ids(open.lastSpotTie.players).sort()).toEqual([...low].sort());
+      expect(open.qualifiers.slice(6)).toMatchObject([1, 2, 3].map(() => ({ seed: 7, seedTo: 9, seedFinal: false })));
+      expect((await send('POST', 'd1/seed-draw')).body).toMatchObject({ drawn: 1 });
+      const drawn = ids((await get('d1/qualifiers')).body.qualifiers.slice(6));
+      expect([...drawn].sort()).toEqual([p.a2, p.b2, p.c2].sort());
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(ids(settled.qualifiers.slice(6))).toEqual([...drawn, body.chosen[0]]);
+    });
+  });
+
+  /** The first-round match of `x` and `y`, and its result changed to a 2-0 of `winner` with the given points for the loser. */
+  async function changed(db: Db, x: string, y: string, winner: string, loserPoints = 5) {
+    const m = (await deciderMatches(db)).find((r) => [r.playerAId, r.playerBId].includes(x) && [r.playerAId, r.playerBId].includes(y))!;
+    const aWins = m.playerAId === winner;
+    const sets = [1, 2].map(() => ({ pointsA: aWins ? 11 : loserPoints, pointsB: aWins ? loserPoints : 11 }));
+    return { match: m, sets, change: { matchId: m.id, status: 'completed', winnerId: winner, games: sets.map((g, i) => ({ index: i + 1, ...g })) } };
+  }
+
+  it('ADM-006 AC5, BRK-003 AC2: a corrected first decider that takes the tie from the next one needs a confirm, and is refused once that one has started', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await partlySeparated({ db, send });
+      const { match, sets } = await changed(db, p.e2!, p.b2!, p.b2!); // b2 and e2 are then first and second
+      const edit = (confirm?: boolean) =>
+        send('POST', `../t/current/matches/${match.id}/edit`, { version: match.version, status: 'completed', sets, ...(confirm ? { confirm } : {}) });
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const second = async () => (await deciderMatches(db)).filter((m) => body.matchIds.includes(m.id));
+      const called = (await second()).find((m) => m.status === 'called')!;
+      expect(called.tableId).not.toBeNull();
+
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, called.id));
+      const refused = await edit(true);
+      expect([refused.res.status, refused.body.code]).toEqual([409, 'CORRECTION_WINNER_BLOCKED']);
+
+      await db.update(matches).set({ status: 'called' }).where(eq(matches.id, called.id));
+      const asked = await edit();
+      expect([asked.res.status, asked.body.code]).toEqual([409, 'KNOCK_ON_CONFIRM_REQUIRED']);
+      expect((await edit(true)).res.status).toBe(200);
+      const { body: after } = await get('d1/qualifiers');
+      expect(after.status).toBe('settled');
+      expect(ids(after.qualifiers.slice(5))).toEqual([p.b2, p.e2]);
+      expect((await second()).map((m) => m.tableId)).toEqual([null, null, null]); // out of the queues
+    });
+  });
+
+  it('ADM-006 AC5: a correction that swaps the seeds of two clear players under a later decider needs a confirm', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await levelRunnersUp(db, 8, ['a', 'b', 'c', 'd', 'e']); // five level for three spots
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const trio = [p.c2!, p.d2!, p.e2!];
+      await playMini(db, {
+        [p.a2!]: [p.b2!, ...trio], [p.b2!]: trio, [p.c2!]: [p.d2!], [p.d2!]: [p.e2!], [p.e2!]: [p.c2!],
+      });
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const preview = await previewResultChange(db, (await changed(db, p.a2!, p.b2!, p.b2!)).change);
+      expect(preview).toMatchObject({ advancesChange: true, needsReset: false, qualifiers: { added: [], removed: [], seedsChanged: true } });
+    });
+  });
+
+  it('ADM-006 AC2, AC5: a correction that changes only who is still tied says so and needs a confirm, and is refused once the next decider has started', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await levelRunnersUp(db, 8, ['a', 'b', 'c', 'd', 'e']); // five level for three spots
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // b2 and d2 are clear; a2, c2 and e2 are level for the last spot
+      const trio = [p.a2!, p.c2!, p.e2!];
+      await playMini(db, {
+        [p.b2!]: [p.d2!, ...trio], [p.d2!]: trio, [p.a2!]: [p.c2!], [p.c2!]: [p.e2!], [p.e2!]: [p.a2!],
+      });
+      const { change } = await changed(db, p.b2!, p.a2!, p.b2!, 3); // the same winner; a2 falls behind c2 and e2
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const only = { added: [], removed: [], seedsChanged: false, tieChanged: true };
+      expect(await previewResultChange(db, change)).toMatchObject({ advancesChange: true, needsReset: false, qualifiers: only });
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, body.matchIds[0]));
+      expect(await previewResultChange(db, change)).toMatchObject({ advancesChange: true, needsReset: true, qualifiers: only });
+    });
+  });
+
+  it('ADM-006 AC5: a correction of the first decider that moves nobody is applied although the next one was played', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await partlySeparated({ db, send });
+      const typo = await changed(db, p.c2!, p.d2!, p.c2!, 3); // c2 is now clear second, as the next decider says too
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const beats: Record<string, string[]> = { [p.c2!]: [p.b2!, p.d2!], [p.b2!]: [p.d2!] };
+      for (const m of (await deciderMatches(db)).filter((x) => body.matchIds.includes(x.id))) {
+        await finishMatch(db, m.id, beats[m.playerAId!]?.includes(m.playerBId!) ? m.playerAId! : m.playerBId!);
+      }
+      expect(await previewResultChange(db, typo.change)).toMatchObject({ advancesChange: false, needsReset: false });
+    });
+  });
+
+  it('ADM-006 AC5: a played decider in the middle still refuses the correction when a draw settled the last spot', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await levelRunnersUp(db, 9, ['a', 'b', 'c', 'd', 'e', 'f']); // six level for three spots
+      const five = [p.b2!, p.c2!, p.d2!, p.e2!, p.f2!];
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // a2 wins every match; the other five each beat the next two in a circle
+      await playMini(db, { [p.a2!]: five, ...Object.fromEntries(five.map((id, i) => [id, [five[(i + 1) % 5]!, five[(i + 2) % 5]!]])) });
+      const first = await changed(db, p.a2!, p.b2!, p.b2!);
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      expect(body.matchIds).toHaveLength(10);
+      // b2 wins every match, f2 loses every match; c2, d2 and e2 beat each other in a circle for the last spot
+      const beats: Record<string, string[]> = {
+        [p.b2!]: five, [p.c2!]: [p.d2!, p.f2!], [p.d2!]: [p.e2!, p.f2!], [p.e2!]: [p.c2!, p.f2!],
+      };
+      for (const m of (await deciderMatches(db)).filter((x) => body.matchIds.includes(x.id))) {
+        await finishMatch(db, m.id, beats[m.playerAId!]?.includes(m.playerBId!) ? m.playerAId! : m.playerBId!);
+      }
+      const { body: drawn } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      const { body: view } = await get('d1/qualifiers');
+      expect(ids(view.qualifiers.slice(6))).toEqual([p.a2, p.b2, drawn.chosen[0]]);
+      expect(await previewResultChange(db, first.change)).toMatchObject({ needsReset: true });
+    });
+  });
+
+  it('RUL-010 AC1, AC2, BRK-003 AC2: a draw among the level players settles the spot left and nobody else moves', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await partlySeparated({ db, send });
+      const { res, body } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      expect(res.status).toBe(200);
+      expect(body.chosen).toHaveLength(1);
+      expect([p.b2, p.c2, p.d2]).toContain(body.chosen[0]);
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(ids(settled.qualifiers.slice(5))).toEqual([p.e2, body.chosen[0]]);
+      expect(settled.lastSpotTie.decider).toMatchObject({ kind: 'draw', status: 'settled', chosen: body.chosen });
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: true, blocker: null });
+      expect((await send('POST', 'd1/tie-decider', { decider: 'draw' })).res.status).toBe(409);
+    });
+  });
+
+  it('RUL-010 AC2, BRK-003 AC2: a second mini round-robin is played by the level players only; the clear first keeps the better seed', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await partlySeparated({ db, send });
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      expect(body.matchIds).toHaveLength(3);
+      const { body: waiting } = await get('d1/qualifiers');
+      expect(waiting.lastSpotTie.decider).toMatchObject({ status: 'waiting', matchIds: body.matchIds });
+      expect(waiting.qualifiers[5]).toMatchObject({ playerId: p.e2, seed: 6 });
+      expect((await send('POST', 'd1/tie-decider', { decider: 'draw' })).res.status).toBe(409); // its matches are not played
+      const beats: Record<string, string[]> = { [p.c2!]: [p.b2!, p.d2!], [p.b2!]: [p.d2!] };
+      for (const m of (await deciderMatches(db)).filter((x) => body.matchIds.includes(x.id))) {
+        await finishMatch(db, m.id, beats[m.playerAId!]?.includes(m.playerBId!) ? m.playerAId! : m.playerBId!);
+      }
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(ids(settled.qualifiers.slice(5))).toEqual([p.e2, p.c2]);
+      expect(settled.qualifiers.map((q: { seed: number }) => q.seed)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     });
   });
 });

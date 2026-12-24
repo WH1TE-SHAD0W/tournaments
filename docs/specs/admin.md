@@ -252,11 +252,17 @@ and manage every tournament.
      bracket winner resets the later matches on confirm (BRK-005 item 3). A group or decider change that
      moves the qualifiers, their seeds or the group's order once a decider or bracket match exists would
      need the bracket drawn again and is refused even when confirmed (409 `CORRECTION_WINNER_BLOCKED`).
+     Default: when the division has another decider but no bracket yet, a changed decider result needs `confirm`
+     if it moves the qualifiers, their seeds or who is still tied. It is refused only if it would also leave a decider
+     of which a match has started without its tie. A draw, and matches that have not started, just stop counting
+     (BRK-003 item 2) (settled by default, 2026-12-24).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10. Items 4 and 5 settled by default,
   2026-12-18 (#197); item 5 lapses when item 2 lands (#415). Item 5 changed by default with item 2's
   server part, 2026-12-18 (#415): confirm instead of a refusal, a refusal only where a reset is needed.
   Item 5 changed by default with BRK-005 item 3's reset, 2026-12-18 (#429): a new bracket winner resets
   the later matches on confirm; only a change that would need the bracket drawn again is refused.
+  2026-12-24: Default under item 5 (#1597): what a changed decider result does to another decider that rests on it.
+  (settled by default, 2026-12-24)
 
 ### ADM-007 Exports
 - **Status:** accepted
