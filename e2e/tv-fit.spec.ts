@@ -117,7 +117,7 @@ process.exit(0);
  * One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. The divisions carry
  * their sex rules: since #1317 a start takes every fitting player of other pool divisions (DIV-004 item 3).
  */
-function seedRows() {
+function seedRows(tableIds: readonly string[] = TABLES) {
   const player = (divisionId: string, sex: 'M' | 'F') => (name: string, i: number) => ({
     tournamentId: 'current',
     name,
@@ -143,15 +143,15 @@ function seedRows() {
       { id: WOMEN, tournamentId: 'current', name: 'Ženy', sexRule: 'female', groupSize: 6, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
     ],
     players: [...MEN_NAMES.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
-    tables: TABLES.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),
+    tables: tableIds.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),
   };
 }
 
 /** Starts the database child and resolves with its connection string once the seed is in. */
-async function startDatabase(): Promise<{ url: string; child: ChildProcess }> {
+async function startDatabase(tableIds?: readonly string[]): Promise<{ url: string; child: ChildProcess }> {
   const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', DATABASE_SCRIPT], {
     cwd: resolve(ROOT, 'apps/server'),
-    env: { ...process.env, E2E_SEED: JSON.stringify(seedRows()), E2E_PIN: PIN },
+    env: { ...process.env, E2E_SEED: JSON.stringify(seedRows(tableIds)), E2E_PIN: PIN },
     stdio: ['pipe', 'pipe', 'inherit'],
   });
   const url = await new Promise<string>((done, fail) => {
@@ -167,13 +167,13 @@ async function startDatabase(): Promise<{ url: string; child: ChildProcess }> {
 }
 
 /** A fresh migrated database, the real server on a free port and a Vite dev server that proxies /api and /ws to it. */
-async function startStack(): Promise<Stack> {
+async function startStack(tableIds?: readonly string[]): Promise<Stack> {
   const stops: Array<() => Promise<void>> = [];
   const stop = async () => {
     for (const s of stops.reverse()) await s().catch(() => undefined);
   };
   try {
-    const database = await startDatabase();
+    const database = await startDatabase(tableIds);
     stops.push(
       () =>
         new Promise<void>((done) => {
@@ -405,6 +405,42 @@ async function overflows(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * DSH-007 AC7: what is wrong with the progress block of the view on screen: it must show inside the screen, meet
+ * neither the title's text nor the pill, and take no room: the cards, and the room the standings pages are split
+ * for, have the same size and place with the block taken away.
+ */
+async function progressProblems(page: Page): Promise<string[]> {
+  await expect(page.locator('.tv-progress')).toBeVisible();
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const block = document.querySelector<HTMLElement>('.tv-progress')!;
+    const meets = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const own = block.getBoundingClientRect();
+    if (own.right > window.innerWidth + 1 || own.bottom > window.innerHeight + 1) out.push('the block is off the screen');
+    if (block.scrollWidth > block.clientWidth + 1) out.push('the block clips its text');
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('.tv-title h1')!);
+    if ([...range.getClientRects()].some((r) => meets(r, own))) out.push('the block meets the title');
+    const pill = document.querySelector('.tv-page-pill');
+    if (pill && meets(pill.getBoundingClientRect(), own)) out.push('the block meets the page pill');
+    const sub = document.createRange();
+    sub.selectNodeContents(document.querySelector('.tv-title p')!);
+    if (meets(sub.getBoundingClientRect(), own)) out.push('the block meets the subtitle');
+    const places = () =>
+      [...document.querySelectorAll('.tv-fit, .tv-fit-inner .tv-court-card')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map(Math.round).join(',');
+      });
+    const withBlock = places();
+    block.style.display = 'none';
+    const without = places();
+    block.style.display = '';
+    if (withBlock.join(';') !== without.join(';')) out.push('the block moves or shrinks the cards');
+    return out;
+  });
+}
+
 test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
   test.describe.configure({ mode: 'serial' });
   let stack: Stack | null = null;
@@ -458,11 +494,13 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     await expect(page.locator('.tv-row-set-live').first()).toBeVisible();
     await expect(page.locator('.tv-page-pill')).toHaveText('STRANA 1 / 2');
     expect(await overflows(page), 'table page 1').toEqual([]);
+    expect(await progressProblems(page), 'progress on table page 1').toEqual([]);
     await testInfo.attach('tv-tables-page-1', { body: await page.screenshot(), contentType: 'image/png' });
     await page.clock.fastForward(15_000);
     await expect(page.locator('.tv-page-pill')).toHaveText('STRANA 2 / 2');
     await expect(page.locator('article.tv-court-card[data-state="in_play"]')).toHaveCount(6);
     expect(await overflows(page), 'table page 2').toEqual([]);
+    expect(await progressProblems(page), 'progress on table page 2').toEqual([]);
     await testInfo.attach('tv-tables-page-2', { body: await page.screenshot(), contentType: 'image/png' });
 
     // DSH-007 AC1 (#1310): the footer's two controls; the fullscreen toggle only where the browser supports it.
@@ -499,6 +537,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
         pill: (await pill.textContent()) ?? '',
       });
       expect(await overflows(page), `standings page ${i + 1}`).toEqual([]);
+      expect(await progressProblems(page), `progress on standings page ${i + 1}`).toEqual([]);
       await testInfo.attach(`tv-standings-page-${i + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
       await page.clock.fastForward(20_000);
     }
@@ -549,10 +588,45 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
       expect(Math.abs((await page.locator('.tv-fit').evaluate((el) => el.getBoundingClientRect().height)) - roomHeight)).toBeLessThan(1);
       bracketDivisions.push((await bracket.getAttribute('data-division-id')) ?? '');
       expect(await overflows(page), `bracket round ${r + 1}`).toEqual([]);
+      expect(await progressProblems(page), `progress on bracket round ${r + 1}`).toEqual([]);
       await testInfo.attach(`tv-bracket-round-${r + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
       await page.clock.fastForward(round);
     }
     expect(bracketDivisions.slice(0, 2).sort()).toEqual([MEN, WOMEN].sort());
     expect(bracketDivisions[2]).toBe(bracketDivisions[0]);
   });
+});
+
+test.describe('DSH-007 AC7: the progress block takes no room from the table cards', () => {
+  for (const count of [1, 6, 7, 12]) {
+    test(`DSH-007 AC7: with ${count} tables every card keeps its size and place, and the longest title does not meet the block`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
+      test.setTimeout(180_000);
+      const s = await startStack(TABLES.slice(0, count));
+      const check = async (shows: string) => {
+        await page.goto(`${s.web}/t/current/tv`);
+        await expect(page.locator('article.tv-court-card').first()).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('.tv-progress')).toContainText(shows);
+        expect(await progressProblems(page), shows).toEqual([]);
+        expect(await overflows(page), shows).toEqual([]);
+        await page.locator('.tv-title h1').evaluate((h1) => {
+          h1.textContent = 'Ženy od 65 rokov a staršie, začiatočníčky a mierne pokročilé — skupiny';
+        });
+        expect(await progressProblems(page), `${shows}, the longest title`).toEqual([]);
+      };
+      try {
+        await check('Zápasy ešte nezačali');
+        // With matches the block shows its bar, and the cards their queues.
+        const request = page.context().request;
+        await signInAdmin(request, s);
+        for (const division of [MEN, WOMEN]) {
+          await admin(request, s, 'POST', `/divisions/${division}/start`, {});
+          await admin(request, s, 'POST', `/divisions/${division}/lock`, {});
+        }
+        await check('0 / 81 zápasov');
+      } finally {
+        await s.stop();
+      }
+    });
+  }
 });

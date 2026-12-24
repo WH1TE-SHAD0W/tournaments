@@ -29,6 +29,7 @@ export async function getPublicTournament(db: Db, tournamentId?: string): Promis
     support: resolveSupport(row.settings),
     // REG-001 item 6, DSH-012 items 6-8: whether the registration window is open, a yes or no only.
     registrationOpen: row.registrationOpen,
+    anyCompleted: divisionRows.some((d) => d.stage === 'completed'),
   };
 }
 

@@ -276,7 +276,8 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
       const sent = readFileSync(join(lab.bucket, object));
       expect(sent.subarray(0, 21).toString()).toBe('age-encryption.org/v1');
       expect(sent.includes(Buffer.from('backup_probe'))).toBe(false);
-      expect(sent.includes(Buffer.from('Kov'))).toBe(false);
+      // The full stored name, not a few letters: ciphertext is random and holds any short text by chance (#1495).
+      expect(sent.includes(Buffer.from('Kováčová'))).toBe(false);
       expect(sent.includes(Buffer.from('PGDMP'))).toBe(false);
 
       const calls = readFileSync(join(lab.fakeDir, 'rclone.log'), 'utf8').trim().split('\n');

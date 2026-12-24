@@ -131,12 +131,30 @@ test.describe('SPN-013: the support page on the TV', () => {
     return main;
   }
 
+  /** DSH-007 item 7: the progress block stands on the support page too, clear of the header, the title and the code. */
+  async function progressMeets(page: Page): Promise<string[]> {
+    await expect(page.locator('.tv-progress')).toBeVisible();
+    return page.evaluate(() => {
+      const own = document.querySelector('.tv-progress')!.getBoundingClientRect();
+      const title = document.createRange();
+      title.selectNodeContents(document.querySelector('.tv-title h1')!);
+      const others: [string, DOMRect[]][] = [
+        ['the header', [document.querySelector('.tv-header')!.getBoundingClientRect()]],
+        ['the title', [...title.getClientRects()]],
+        ['the support page', [...document.querySelectorAll('.tv-support > *')].filter((el) => getComputedStyle(el).visibility !== 'hidden').map((el) => el.getBoundingClientRect())],
+      ];
+      return others
+        .filter(([, boxes]) => boxes.some((r) => r.left < own.right && own.left < r.right && r.top < own.bottom && own.top < r.bottom))
+        .map(([name]) => name);
+    });
+  }
+
   test('SPN-013 AC1: while support is off the tables follow the standings', async ({ page }) => {
     const main = await openAfterStandings(page);
     await expect(main).toHaveAttribute('data-view', 'tables');
   });
 
-  test('SPN-013 AC1-AC3, SPN-008 AC1, DSH-007 AC4: a large centred code that decodes, for 20 s, then the tables', async ({ page }, info) => {
+  test('SPN-013 AC1-AC3, SPN-008 AC1, DSH-007 AC4, DSH-007 item 7: a large centred code that decodes, for 20 s, then the tables', async ({ page }, info) => {
     await setSupport(page, { enabled: true, iban: IBAN, recipient: 'Klub Príklad', text: 'Ďakujeme za podporu nášho turnaja.' });
     const main = await openAfterStandings(page);
     await expect(main).toHaveAttribute('data-view', 'support');
@@ -151,6 +169,7 @@ test.describe('SPN-013: the support page on the TV', () => {
     expect(code.side).toBeGreaterThanOrEqual(480);
     expect(code.square).toBeLessThan(1);
     expect(code.offCentre).toBeLessThan(2);
+    expect(await progressMeets(page), 'the progress block meets').toEqual([]);
     await page.screenshot({ path: info.outputPath('tv-support.png') });
     expect(await scanned(page)).toEqual({ iban: IBAN, recipient: 'Klub Priklad' });
     await page.clock.fastForward(20_000);

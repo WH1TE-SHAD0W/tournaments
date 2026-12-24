@@ -146,7 +146,7 @@ describe('SPN-007: the pages with the card (the real route tree)', () => {
     return router;
   };
 
-  it.each(['tables', 'matches', 'groups', 'playoffs', 'register', 'register/confirmation'])('SPN-007 AC1, AC5: /t/<id>/%s ends with the card', async (page) => {
+  it.each(['tables', 'matches', 'groups', 'playoffs', 'winners', 'register', 'register/confirmation'])('SPN-007 AC1, AC5: /t/<id>/%s ends with the card', async (page) => {
     open(`/t/t1/${page}`);
     const region = await card();
     // Last on the page: after everything else in the page's main part.

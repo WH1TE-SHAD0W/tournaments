@@ -24,6 +24,8 @@ export const publicTournamentSchema = z.strictObject({
   tvTimeoutIcon: z.boolean(),
   /** REG-001 item 6: whether the registration window is open (DSH-012 items 6-8, DSH-006 item 3); never a key or hash. */
   registrationOpen: z.boolean(),
+  /** DSH-017 item 1: whether any division is completed, so the site has a Winners tab. */
+  anyCompleted: z.boolean(),
   /** SPN-011 item 5: the organiser's bank details while support is on, otherwise null (public by the organiser's choice). */
   support: z.strictObject({ iban: z.string(), recipient: z.string(), text: z.string() }).nullable(),
 });
@@ -116,6 +118,8 @@ export const publicStandingsSchema = z.strictObject({
       tied: z.array(z.string()),
     }),
     groups: z.array(publicGroupSchema),
+    /** DSH-017 items 2 and 5: places 1 to 3 of a completed division (BRK-006); empty before it is completed. */
+    placings: z.array(z.strictObject({ place: z.number().int().min(1).max(3), playerId: z.string(), name: z.string() })),
   })),
 });
 
