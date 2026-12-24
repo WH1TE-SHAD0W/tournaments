@@ -65,6 +65,10 @@ error's class, its database code (for example `42P01`), the stack frames, the me
 It never holds the error's message, the request body, the query string, cookies, headers or the host name, so look up
 the details in the server's log by the time and the path.
 
+**The server restarted by itself.** Look for the line `server crashed` in the app's log: it holds the error's class, its
+code and the places in the code (`stack`), never the message or any player's data. With `SENTRY_DSN` set, Sentry has the
+same error, marked `fatal`. Docker starts the server again by itself.
+
 ## Rehearse with fake players
 - `pnpm seed` fills a development database with synthetic Slovak players ([quick-start.md](quick-start.md)).
 - `pnpm auto-play` plays the called matches through the real referee pages so the TV, standings and bracket move
