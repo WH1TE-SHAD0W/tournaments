@@ -169,9 +169,9 @@ describe('DSH-004 AC5: the matches the group table counts', () => {
       await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: c!, winner: c!, sets: [[5, 11], [5, 11]] });
       const { rows } = await standingsOf(db);
       const counts = Object.fromEntries(
-        (rows as unknown as Array<{ name: string; played: number; lost: number; won: number }>).map((r) => [r.name, [r.played, r.lost, r.won]]),
+        (rows as unknown as Array<{ name: string; played: number; lost: number; won: number }>).map((r) => [r.name, [r.played, r.won, r.lost]]),
       );
-      expect(counts).toEqual({ 'Jozef Hruška': [1, 0, 1], 'Martin Tomčík': [2, 2, 0], 'Ján Vlček': [1, 0, 1] });
+      expect(counts).toEqual({ 'Jozef Hruška': [1, 1, 0], 'Martin Tomčík': [2, 0, 2], 'Ján Vlček': [1, 1, 0] });
     } finally {
       await cleanup();
     }

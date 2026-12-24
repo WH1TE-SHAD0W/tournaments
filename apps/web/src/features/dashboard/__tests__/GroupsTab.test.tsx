@@ -116,6 +116,7 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     const headers = within(table).getAllByRole('columnheader');
     expect(headers.map((h) => h.textContent)).toEqual(['HRÁČ', 'Z', 'V', 'P', 'SETY', 'BODY']);
+    expect(headers.slice(1, 4).map((h) => h.getAttribute('aria-label'))).toEqual(['Odohrané zápasy', 'Výhry', 'Prehry']);
     for (const full of ['Odohrané zápasy', 'Výhry', 'Prehry']) {
       expect(within(table).getByRole('columnheader', { name: full }).getAttribute('title')).toBe(full);
     }

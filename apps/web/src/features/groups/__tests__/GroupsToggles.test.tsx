@@ -175,6 +175,8 @@ describe('DIV-013 item 4: live standings per group during group_stage', () => {
     standingsRows = [row('p-peter', 'Peter Novák', 1, 3, 2, 5), row('p-jozef', 'Jozef Horváth', 2, 3, 1, 4)];
     renderScreen();
     const table = await screen.findByRole('table', { name: 'Tabuľka skupiny Skupina A' });
+    const headers = within(table).getAllByRole('columnheader').slice(2, 5);
+    expect(headers.map((h) => h.getAttribute('aria-label'))).toEqual(['Odohrané zápasy', 'Výhry', 'Prehry']);
     for (const full of ['Odohrané zápasy', 'Výhry', 'Prehry']) {
       expect(within(table).getByRole('columnheader', { name: full })).toHaveAttribute('title', full);
     }
