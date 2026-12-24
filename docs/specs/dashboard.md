@@ -479,17 +479,21 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Acceptance:**
   1. The public site (DSH-001) has a tab **Víťazi** at `/t/<id>/winners`, right after Play-off, once at least one division
      is `completed` (BRK-006). Until then there is no such tab and the address leads to the Tables tab.
-  2. The tab has one card per completed division, headed with its name, in the order of the divisions screen (DIV-001
-     item 9), with the players in places 1 to 3 of its final placings (BRK-006), the winner most prominent. Divisions still
-     being played are not shown.
-  3. A division that took its placings from its one group (BRK-006 item 4) has its card too. Players who share a place
-     are all shown, and a place nobody took is left out.
-  4. The tab and a new card appear on open pages without a reload when the admin completes a division.
+  2. The tab has one winners' podium per completed division, headed with its name, in the order of the divisions screen
+     (DIV-001 item 9). It is drawn as a real podium, not as a table or a list: three steps side by side, the winner in the
+     middle on the highest one, 2nd place on the left on a lower one and 3rd place on the right on the lowest, each step
+     with its place number and the player's name above it (places from BRK-006). Divisions still being played are not shown.
+  3. A division that took its placings from its one group (BRK-006 item 4) has its podium too. Players who share a
+     place stand together on its step, and the step of a place nobody took is left out.
+  4. The tab and a new podium appear on open pages without a reload when the admin completes a division.
   5. Names are the public names (REG-008 item 5); no public response gives a division's `placings` before it is completed.
 - **Default:** "completed" is the admin's step in BRK-006 item 1, not the last point of the final, so a wrong score can be
   corrected before the winners are announced; the podium in the Play-off tab (DSH-005) stays and fills in at once as before.
-  Open pages catch up within a minute at the latest. The card is composed from that podium and the group cards. When all
+  Open pages catch up within a minute at the latest. The steps use the
+  app's colours, the winner's step in the orange accent, in both themes. At 390 px and at 320 px the three steps stay side by
+  side, one podium per row, and long names wrap. A screen reader hears the places in the order 1, 2, 3. When all
   tabs do not fit a phone, the tab bar scrolls sideways with the current tab in view, and the page itself does not. The
   sponsors card (SPN-007) is on this tab. The TV has no winners page. No new route: the public standings carry the places
   and the public tournament says whether a division is completed (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1505): a winners tab per category, shown only once a category is done.
+  2026-12-24: owner's decision (#1505): item 2 is a winners' podium with steps, not a table.
