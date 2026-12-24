@@ -78,6 +78,12 @@ function withChange(input: ComputeInput, change: ResultChange): ComputeInput {
 /** Who advances and in which seed order: two answers with the same signature advance the same players the same way. */
 const signature = (v: QualifiersView) => `${v.status}|${v.qualifiers.map((q) => `${q.playerId}:${q.seed}-${q.seedTo}`).join(',')}`;
 
+/** The deciders with matches that count now, each as its match ids: for the last spot the latest one (RUL-010 item 2). */
+const decidersInUse = (v: QualifiersView): string[][] =>
+  [v.lastSpotTie?.decider, ...v.groupTies.map((t) => t.decider), ...v.settledGroupTies.map((t) => t.decider)]
+    .map((d) => d?.matchIds ?? [])
+    .filter((ids) => ids.length > 0);
+
 const NO_NAMES = { name: '', nickname: null };
 
 async function namesOf(db: Db, ids: ReadonlyArray<string | null>): Promise<Map<string, Omit<PlayerBrief, 'playerId'>>> {
@@ -171,12 +177,17 @@ export async function previewResultChange(
     .where(and(eq(matches.divisionId, m.divisionId), m.stage === 'group' ? ne(matches.stage, 'group') : eq(matches.stage, 'playoff')))
     .limit(1);
 
+  // A decider for the players this one left level, or for a tie that depends on it, rests on this result: a change that
+  // leaves its matches without a tie is refused like one under a bracket (ADM-006 item 5).
+  const kept = new Set(decidersInUse(qAfter).flat());
+  const dropsDecider = m.stage === 'decider' && decidersInUse(qBefore).some((ids) => !ids.includes(m.id) && ids.some((id) => !kept.has(id)));
+
   return {
-    advancesChange: setChanged || (!!later && orderChanged),
+    advancesChange: setChanged || dropsDecider || (!!later && orderChanged),
     replaysStarted: false,
     // A changed group order may also change a decider (which tie it settles, who plays it), so it counts too; so does a
     // new winner of a group match in no group, whose standing cannot be read.
-    needsReset: !!later && (setChanged || orderChanged || standings.length > 0 || (!m.groupId && m.stage === 'group' && change.winnerId !== m.winnerId)),
+    needsReset: dropsDecider || (!!later && (setChanged || orderChanged || standings.length > 0 || (!m.groupId && m.stage === 'group' && change.winnerId !== m.winnerId))),
     standings,
     qualifiers: { added, removed, seedsChanged: orderChanged && !setChanged },
     bracket: { notStarted: [], started: [] },

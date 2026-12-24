@@ -5,8 +5,10 @@ import { drawTie } from '@tournaments/rules';
 import { auditEntries } from '../audit/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { games, matches } from '../scoring/schema.js';
+import { createApp } from '../../app.js';
 import { bracketCanBeConfirmed } from './compute.js';
 import { readStoredDraws } from './drawStore.js';
+import { previewResultChange } from './service.js';
 import { addPlayers, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 const T = new Date('2026-12-29T10:00:00Z');
@@ -268,6 +270,54 @@ describe('RUL-010 AC1, AC2, AC4: players a mini round-robin places clear are dec
       const undecided = Object.fromEntries(body.cutLine.groups.map((g: { groupId: string; undecided: number }) => [g.groupId, g.undecided]));
       expect(undecided).toEqual({ ga: 0, gb: 1, gc: 1, gd: 1, ge: 0 });
       expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: false, blocker: 'not_settled' });
+      // BRK-002 AC2: the public cut line marks the clear first as through and only the level players as tied
+      const res = await createApp({ db }).request('/api/public/standings');
+      const line = ((await res.json()) as { divisions: Array<{ qualifiers: { status: string; qualified: string[]; tied: string[] } }> }).divisions[0]!.qualifiers;
+      expect(line.status).toBe('tie');
+      expect(line.qualified).toContain(p.e2);
+      expect(line.tied).toEqual([p.b2, p.c2, p.d2].sort());
+    });
+  });
+
+  it('RUL-010 AC2, AC4: level players placed clear have their seeds drawn while the tie behind them is still open', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await levelRunnersUp(db, 10, ['a', 'b', 'c', 'd', 'e', 'f']); // six level for four spots
+      await send('POST', 'd1/seed-draw');
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // a2, b2 and c2 beat d2, e2 and f2; each three beat each other in a circle
+      const low = [p.d2!, p.e2!, p.f2!];
+      await playMini(db, {
+        [p.a2!]: [p.b2!, ...low], [p.b2!]: [p.c2!, ...low], [p.c2!]: [p.a2!, ...low],
+        [p.d2!]: [p.e2!], [p.e2!]: [p.f2!], [p.f2!]: [p.d2!],
+      });
+      const { body: open } = await get('d1/qualifiers');
+      expect(open).toMatchObject({ status: 'ties_to_settle', drawPending: true, lastSpotTie: { spots: 1 } });
+      expect(ids(open.lastSpotTie.players).sort()).toEqual([...low].sort());
+      expect(open.qualifiers.slice(6)).toMatchObject([1, 2, 3].map(() => ({ seed: 7, seedTo: 9, seedFinal: false })));
+      expect((await send('POST', 'd1/seed-draw')).body).toMatchObject({ drawn: 1 });
+      const drawn = ids((await get('d1/qualifiers')).body.qualifiers.slice(6));
+      expect([...drawn].sort()).toEqual([p.a2, p.b2, p.c2].sort());
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(ids(settled.qualifiers.slice(6))).toEqual([...drawn, body.chosen[0]]);
+    });
+  });
+
+  it('ADM-006 AC5: a corrected first decider is refused when it would leave the second one without its tie', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await partlySeparated({ db, send });
+      const first = (await deciderMatches(db)).find((m) => [m.playerAId, m.playerBId].includes(p.e2!) && [m.playerAId, m.playerBId].includes(p.b2!))!;
+      const result = (winner: string, loserPoints: number) => ({
+        matchId: first.id, status: 'completed', winnerId: winner,
+        games: [1, 2].map((index) => ({ index, pointsA: first.playerAId === winner ? 11 : loserPoints, pointsB: first.playerAId === winner ? loserPoints : 11 })),
+      });
+      // Before a second decider exists the correction only needs a confirm.
+      expect(await previewResultChange(db, result(p.b2!, 5))).toMatchObject({ advancesChange: true, needsReset: false });
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      expect(await previewResultChange(db, result(p.b2!, 5))).toMatchObject({ advancesChange: true, needsReset: true });
+      // The same correction again with nothing moved: the clear first stays first and the same three stay level.
+      expect(await previewResultChange(db, result(p.e2!, 5))).toMatchObject({ advancesChange: false, needsReset: false });
     });
   });
 

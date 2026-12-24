@@ -253,6 +253,7 @@ and manage every tournament.
   server part, 2026-12-18 (#415): confirm instead of a refusal, a refusal only where a reset is needed.
   Item 5 changed by default with BRK-005 item 3's reset, 2026-12-18 (#429): a new bracket winner resets
   the later matches on confirm; only a change that would need the bracket drawn again is refused.
+  2026-12-24: item 5 also refuses a changed decider result that would leave a later decider without its tie (#1597).
 
 ### ADM-007 Exports
 - **Status:** accepted

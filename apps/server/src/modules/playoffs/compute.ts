@@ -210,8 +210,8 @@ export interface QualifiersView {
 
 /**
  * The admin's decider for a tie for the last spot (BRK-003). `waiting`: its matches are not all finished;
- * `still_tied`: the decider did not separate them, so the admin chooses another one; `settled`: the spot is
- * taken (`chosen` for a draw, with its `seed`).
+ * `still_tied`: the decider left the players of the tie level, so the admin chooses another one (players it placed clear are
+ * no longer in the tie); `settled`: the spots of the tie are taken (`chosen`, and for a draw its `seed`).
  */
 export interface LastSpotDecider {
   kind: 'play_in' | 'mini_round_robin' | 'draw';

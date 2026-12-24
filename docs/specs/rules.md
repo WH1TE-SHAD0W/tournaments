@@ -213,8 +213,8 @@ server is the authority; the phone uses the same functions for prompts and offli
      when they are all in, they take their spots and a recorded random draw orders their seeds (item 4), with no extra
      matches (settled by default, 2026-12-24).
      Default: when a spot is still open, the players it placed clear within the spots keep them and their seeds, those
-     below the level ones are out, and only the players still level go to the next decider, for the spots left (settled by
-     default, 2026-12-24).
+     below the level ones are out, and only the players still level go to the next decider, for the spots left. A withdrawal or a changed
+     club mark still changes the tie (BRK-003 item 2), and the new tie gets its own decider (settled by default, 2026-12-24).
   3. A random draw with the same seed gives the same result.
   4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
      point difference. Head-to-head applies only when the tied players have all played each other; the
