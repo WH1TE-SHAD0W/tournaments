@@ -108,9 +108,9 @@ export async function refillTableQueues(
     const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
     if (resolveTapToConfirm(tournament?.settings)) {
       // Giving a group its table is not a refill (TAB-007 item 1): it is done at once, the queues wait.
-      await dealIntoQueues(tx, { ...options, assignOnly: true });
+      const { affectedTableIds } = await dealIntoQueues(tx, { ...options, assignOnly: true });
       const { called } = await callCurrentMatches(tx, { tournamentId, actorWho: options.actorWho });
-      return { assigned: [], affectedTableIds: [], called, swapped: [], blocked: [], held: true };
+      return { assigned: [], affectedTableIds, called, swapped: [], blocked: [], held: true };
     }
   }
   // Both steps stay silent; the refill sends ONE `queue` event per table that was dealt into or swapped.
@@ -569,11 +569,12 @@ async function releaseClosedDeciders(tx: DbTransaction, tournamentId: string, ac
 }
 
 /**
- * For a change that can open or close a tie of a division (a corrected result, a club player, a withdrawal): takes the
- * queue lock when the division has deciders not started yet, and says so. Call it where the queue lock belongs in the
- * lock order (after the division lock, before match rows), then `refillTableQueues` after the change (BRK-003, #1557).
+ * For a change that can open or close a tie of a division (a corrected result, a club player, a withdrawal), or of any
+ * division of the tournament (the standings settings, no `divisionId`): takes the queue lock when there are deciders not
+ * started yet, and says so. Call it where the queue lock belongs in the lock order (after the division lock, before
+ * match rows), then `refillTableQueues` after the change (BRK-003, #1557).
  */
-export async function lockQueuesForDeciders(tx: DbTransaction, tournamentId: string, divisionId: string): Promise<boolean> {
+export async function lockQueuesForDeciders(tx: DbTransaction, tournamentId: string, divisionId?: string): Promise<boolean> {
   if ((await waitingDeciders(tx, tournamentId, divisionId)).length === 0) return false;
   await lockTableQueues(tx, tournamentId);
   return true;

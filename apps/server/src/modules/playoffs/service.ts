@@ -362,7 +362,8 @@ export async function chooseTieDecider(
  */
 export async function openDeciderMatchIds(db: Db, divisionId: string): Promise<Set<string>> {
   const { input } = await load(db, divisionId);
-  if (input.division.stage !== 'group_stage') return new Set();
+  // No cut, no tie to decide: the bracket is confirmed, or one group plays without a bracket (DIV-005 items 4 to 6).
+  if (input.division.stage !== 'group_stage' || skipsBracketOf(input)) return new Set();
   const { view } = computeQualifiers(input);
   return new Set([view.lastSpotTie?.decider, ...view.groupTies.map((t) => t.decider)].flatMap((d) => d?.matchIds ?? []));
 }

@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { auditEntries } from '../audit/schema.js';
 import { groupMemberships, groups } from '../divisions/group-schema.js';
 import { divisions } from '../divisions/schema.js';
+import { divisionsService } from '../divisions/service.js';
 import { setClubPlayer, withdrawPlayer } from '../registration/service.js';
 import { editMatchAsAdmin } from '../scoring/admin-edit.js';
 import { correctMatch } from '../scoring/correct.js';
@@ -79,6 +80,8 @@ describe('BRK-003 AC2 (#1557): decider matches are dealt into the table queues l
       await beat(ctx.db, 'ga', p.b!, p.c!);
       await beat(ctx.db, 'ga', p.c!, p.a!);
       for (const k of ['a', 'b', 'c']) await beat(ctx.db, 'ga', p[k]!, p.d!);
+      const q = await addPlayers(ctx.db, ['e', 'f', 'g']); // a second group: one group of four plays no bracket
+      await symmetricGroup(ctx.db, 'gb', [q.e!, q.f!, q.g!]);
       const ids = await choose(ctx, 'mini_round_robin', 'ga');
       expect(ids).toHaveLength(3);
       expect((await queueOf(ctx.db, 'tbl-1')).sort()).toEqual([...ids].sort());
@@ -209,6 +212,26 @@ describe('BRK-003 AC2 (#1557): decider matches are dealt into the table queues l
       // Settled by a draw, the bracket can open and the old deciders stay out of the queues.
       await choose(ctx, 'draw');
       expect(await onTables(ctx)).toEqual([]);
+    });
+  });
+
+  it.each(['off', 'withdrawal'] as const)('BRK-003 AC2 & DIV-005 AC5: a group that ends up without a bracket (%s) keeps no decider on a table', async (how) => {
+    await withApp(async (ctx) => {
+      // One group of six: a wins all, b beats all but a; c, d and e are a circle above f and share places 3 to 5 across the cut.
+      await seedBase(ctx.db, { mode: 'per_group', count: 4 });
+      if (how === 'off') await ctx.db.update(divisions).set({ oneGroupPlayoff: 'on' }).where(eq(divisions.id, 'd1'));
+      const keys = ['a', 'b', 'c', 'd', 'e', 'f'];
+      const p = await addPlayers(ctx.db, keys);
+      await addGroup(ctx.db, 'ga', keys.map((k) => p[k]!));
+      for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
+        const [w, l] = keys[i] === 'c' && keys[j] === 'e' ? [j, i] : [i, j];
+        await beat(ctx.db, 'ga', p[keys[w]!]!, p[keys[l]!]!);
+      }
+      expect(await choose(ctx, 'mini_round_robin', 'ga')).toHaveLength(3);
+      expect((await queueOf(ctx.db, 'tbl-1')).length).toBeGreaterThan(0);
+      if (how === 'off') await divisionsService.updateDivision(ctx.db, 'd1', { oneGroupPlayoff: 'off' });
+      else await withdrawPlayer(ctx.db, p.a!, 'admin@example.test', 'current'); // five left: no bracket
+      expect(await queueOf(ctx.db, 'tbl-1')).toEqual([]);
     });
   });
 });
