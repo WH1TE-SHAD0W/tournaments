@@ -11,6 +11,8 @@ const MUST_REFUSE = [
   'refereeDeviceId', 'lock_device_id', 'lockExpiry', 'settings', 'password', 'secret',
   // ADM-019 items 1 and 5 (PRV-001 item 5): no public endpoint returns the club-player mark.
   'clubPlayer', 'club_player', 'clubPlayers', 'club',
+  // PRV-001 item 7: attendance is for the organiser's console only.
+  'arrivedAt', 'arrived_at', 'arrived', 'arrivals', 'arrivalTime', 'arrivedat',
 ];
 
 describe('PRV-001 AC2: the public field check', () => {

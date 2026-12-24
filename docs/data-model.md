@@ -40,7 +40,7 @@ work on the single stored tournament (the first by id, `lib/current-tournament.t
 | `id` | text, PK | no | | 10 characters `a-z0-9`, made by the server (ADM-002, ADM-013) |
 | `name`, `date`, `venue` | text | no | | event details; `date` is `YYYY-MM-DD` |
 | `status` | text | no | `'Draft'` | lifecycle: `Draft`, `Running`, `Completed`, `Archived` (ADM-002, ADM-012) |
-| `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount` (`modules/tournament/validation.ts`) |
+| `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount`, `tvTimeoutIcon`, `support` (SPN-011) (`modules/tournament/validation.ts`) |
 | `registration_key_hash` | text | yes | | not null = registration open (REG-001). Since #1226 it holds a random marker, never shown, sent or compared (the name is kept: no migration) |
 | `referee_pin_hash` | text | no | | hash of the shared referee PIN (SCO-001, ADM-004) |
 | `referee_pin_encrypted` | text | yes | | AES-256-GCM copy of the current PIN, key `PIN_ENCRYPTION_KEY` in `.env`; written with the hash and version; null when the PIN was set before the copy existed (ADM-004 item 4, PLT-013, PRV-005) |
@@ -72,6 +72,7 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
 | `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
 | `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark |
+| `arrived_at` | timestamptz | yes | | when the organiser ticked the player as present (ADM-021, #1477); null means not present; organiser's console only, never public (PRV-001 item 7) |
 | `final_placing` | integer | yes | | 1 to 4 once the division is final (BRK-006); check `players_final_placing_range` |
 | `created_at`, `updated_at` | timestamptz | no | now | `updated_at` is also the edit version the admin screens send back |
 
@@ -418,3 +419,11 @@ name), refused once the player's division is in `playoffs` or `completed` (409 `
 A club player under 18 is counted and started only in an adult division, one whose whole range is 18 or over, never in 0–18 (DIV-001 items 6 and 7, DIV-004 item 3, ADM-018 Default); at qualification
 they are passed to the rules as `ineligible` (RUL-009 item 4). Public standings rows carry `ineligible` only
 (DSH-004 item 3, PRV-001 item 5); the column itself is never public or exported.
+
+### Attendance (migration 0030, #1477)
+`players.arrived_at` (timestamptz, nullable, no default, no index, no backfill): ADM-021, owner's approved schema change.
+Set and cleared through `PUT /api/admin/players/:id/arrived` with `{ "arrived": true | false }` (request id; audited as
+`player.arrived` with the flag only, no name); a player who is not `active` is refused (409 `INVALID_STATE`, field
+`arrived`). A repeated tick keeps the first time. A player added by hand gets it at once unless they land on the waitlist; QR
+registration and import leave it empty. Merging keeps the earlier time of the two; a withdrawal keeps it; a delete that
+keeps the row clears it. `GET /api/admin/players?arrived=true|false` filters the active players by it.

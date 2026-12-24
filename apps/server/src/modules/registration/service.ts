@@ -1,6 +1,6 @@
 import { type Db } from '../../lib/db.js';
 import { DELETED_TOKEN_HASH, players } from './schema.js';
-import { eq, sql, inArray, and } from 'drizzle-orm';
+import { eq, sql, inArray, and, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
@@ -61,6 +61,7 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
     divisionManual: p.divisionManual,
     isDuplicate: p.isDuplicate,
     clubPlayer: p.clubPlayer,
+    arrivedAt: p.arrivedAt,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };
@@ -339,6 +340,9 @@ async function createPlayerInPool(
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
     const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age, sex: input.sex ?? null }, tournament.id);
 
+    // ADM-021 item 4: a player added by hand stands at the desk, so they are present at once, except on the waitlist.
+    const arrivedAt = options.source === 'admin' && assignedStatus === 'active' ? new Date() : null;
+
     const [inserted] = await (tx as unknown as Db).insert(players).values({
       name: input.name.trim(),
       ...nameChoice,
@@ -353,6 +357,7 @@ async function createPlayerInPool(
       phase: await latestPhase(tx as unknown as Db, tournament.id), // REG-006 item 1, DIV-012 item 1: the latest phase
       personalTokenHash,
       isDuplicate: possibleDuplicates.length > 0,
+      arrivedAt,
     }).returning({
       id: players.id,
       name: players.name,
@@ -366,6 +371,7 @@ async function createPlayerInPool(
       source: players.source,
       divisionId: players.divisionId,
       isDuplicate: players.isDuplicate,
+      arrivedAt: players.arrivedAt,
       createdAt: players.createdAt,
       updatedAt: players.updatedAt,
     });
@@ -378,6 +384,7 @@ async function createPlayerInPool(
       playerId: inserted.id,
     });
 
+    // No arrival time here: the public registration answers with this object too (PRV-001 item 7).
     return {
       player: {
         id: inserted.id,
@@ -541,6 +548,35 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
       what: 'player.club_player',
       before: { clubPlayer: existing.clubPlayer },
       after: { clubPlayer },
+      playerId,
+    });
+    return sanitizePlayerRecord(updated);
+  });
+}
+
+/**
+ * ADM-021 (#1477): marks a player as present, or takes the mark back. Only an active player has the mark (409
+ * `INVALID_STATE`, field `arrived`). Marking a player who is already present changes nothing and keeps the first time,
+ * so two organisers can tick at once: the row lock makes the second one read what the first one stored. The audit
+ * entry holds the flag only, never the name. Returns null for an unknown player.
+ */
+export async function setArrived(db: Db, playerId: string, arrived: boolean, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
+  return await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    const tid = await scopeTournamentId(t, tournamentId);
+    const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
+    // PRV-004: a deleted player is not found, so a tick from an older screen cannot store a time about them again.
+    if (!existing || existing.personalTokenHash === DELETED_TOKEN_HASH) return null;
+    if (existing.status !== 'active') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'arrived');
+    const wasArrived = existing.arrivedAt !== null;
+    if (wasArrived === arrived) return sanitizePlayerRecord(existing);
+    const now = new Date();
+    const [updated] = await tx.update(players).set({ arrivedAt: arrived ? now : null, updatedAt: now }).where(eq(players.id, playerId)).returning();
+    await auditService.record(t, {
+      who: actorWho,
+      what: 'player.arrived',
+      before: { arrived: wasArrived },
+      after: { arrived },
       playerId,
     });
     return sanitizePlayerRecord(updated);
@@ -1016,6 +1052,8 @@ export interface GetPlayersQuery {
   q?: string;
   /** ADM-019 item 1: only the marked club players (true) or only the unmarked ones (false); absent means every player. */
   clubPlayer?: boolean;
+  /** ADM-003 item 6: only the active players marked present (true) or only the active ones who are not (false). */
+  arrived?: boolean;
 }
 
 /**
@@ -1088,6 +1126,12 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     conditions.push(eq(players.clubPlayer, query.clubPlayer));
   }
 
+  // ADM-003 item 6, ADM-021 item 3: attendance counts active players only; a withdrawn one keeps the stored time.
+  if (query.arrived !== undefined) {
+    // A deleted player's anonymous row (PRV-004) is nobody who could come.
+    conditions.push(eq(players.status, 'active'), ne(players.personalTokenHash, DELETED_TOKEN_HASH), query.arrived ? isNotNull(players.arrivedAt) : isNull(players.arrivedAt));
+  }
+
   const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`;
 
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
@@ -1096,7 +1140,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
            division_manual as "divisionManual", phase,
            EXISTS (SELECT 1 FROM ${groupMemberships} gm WHERE gm.player_id = ${players}.id) AS "inGroup",
            personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer",
-           created_at as "createdAt", updated_at as "updatedAt"
+           arrived_at as "arrivedAt", created_at as "createdAt", updated_at as "updatedAt"
     FROM ${players}
     ${whereClause}
     ORDER BY name COLLATE "sk_sk_icu" ASC
@@ -1123,6 +1167,9 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
     clubPlayer: Boolean(row.clubPlayer),
+    arrivedAt: isoTime(row.arrivedAt),
+    // PRV-004: the anonymous row of a deleted player who has results; it has no attendance (ADM-021).
+    deleted: row.personalTokenHash === DELETED_TOKEN_HASH,
     createdAt: isoTime(row.createdAt),
     updatedAt: isoTime(row.updatedAt),
   }));

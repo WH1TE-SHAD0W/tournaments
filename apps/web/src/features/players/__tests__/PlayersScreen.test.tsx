@@ -179,12 +179,12 @@ describe('ADM-003 AC1: the admin players list', () => {
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     const cells = within(row).getAllByRole('cell');
-    expect(cells[1]).toHaveTextContent('Mária Kováčová');
-    expect(cells[2]).toHaveTextContent('34');
-    expect(cells[3]).toHaveTextContent('Žena');
-    expect(cells[4]).toHaveTextContent('Aktívny');
-    expect(cells[5]).toHaveTextContent('QR kód');
-    expect(cells[6]).toHaveTextContent('Muži 18–35');
+    expect(cells[2]).toHaveTextContent('Mária Kováčová');
+    expect(cells[3]).toHaveTextContent('34');
+    expect(cells[4]).toHaveTextContent('Žena');
+    expect(cells[5]).toHaveTextContent('Aktívny');
+    expect(cells[6]).toHaveTextContent('QR kód');
+    expect(cells[7]).toHaveTextContent('Muži 18–35');
   });
 
   it('ADM-003 AC1, DIV-012 item 1: the "Fáza" column next to the division shows each player\'s phase (1 when the answer has none)', async () => {
@@ -192,8 +192,8 @@ describe('ADM-003 AC1: the admin players list', () => {
     renderScreen();
     const heads = (await screen.findAllByRole('columnheader')).map((h) => h.textContent);
     expect(heads.indexOf('FÁZA')).toBe(heads.indexOf('KATEGÓRIA') + 1);
-    expect(within(await rowOf('Mária Kováčová')).getAllByRole('cell')[7]).toHaveTextContent(/^1$/);
-    expect(within(await rowOf('Ján Varga')).getAllByRole('cell')[7]).toHaveTextContent(/^2$/);
+    expect(within(await rowOf('Mária Kováčová')).getAllByRole('cell')[8]).toHaveTextContent(/^1$/);
+    expect(within(await rowOf('Ján Varga')).getAllByRole('cell')[8]).toHaveTextContent(/^2$/);
   });
 
   it('ADM-003 AC1: the column headings are the ones the spec names, and the last one is the actions column', async () => {
@@ -201,7 +201,7 @@ describe('ADM-003 AC1: the admin players list', () => {
     renderScreen();
     await rowOf('Mária Kováčová');
     const headings = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headings).toEqual(['', 'HRÁČ', 'VEK', 'POHLAVIE', 'STAV', 'ZDROJ', 'KATEGÓRIA', 'FÁZA', 'Akcie']);
+    expect(headings).toEqual(['', 'PRÍTOMNOSŤ', 'HRÁČ', 'VEK', 'POHLAVIE', 'STAV', 'ZDROJ', 'KATEGÓRIA', 'FÁZA', 'Akcie']);
   });
 
   it('ADM-003 AC1: missing age and sex show an empty value, never 0 or null', async () => {
@@ -209,18 +209,18 @@ describe('ADM-003 AC1: the admin players list', () => {
     renderScreen();
     const row = await rowOf('Peter Novák');
     const cells = within(row).getAllByRole('cell');
-    expect(cells[2]).not.toHaveTextContent(/^0$/);
-    expect(cells[2]).not.toHaveTextContent(/null/i);
+    expect(cells[3]).not.toHaveTextContent(/^0$/);
     expect(cells[3]).not.toHaveTextContent(/null/i);
-    expect(within(cells[2]).getByText('—')).toBeInTheDocument();
+    expect(cells[4]).not.toHaveTextContent(/null/i);
     expect(within(cells[3]).getByText('—')).toBeInTheDocument();
+    expect(within(cells[4]).getByText('—')).toBeInTheDocument();
   });
 
   it('ADM-003 AC1: a player without a division shows an empty value in the division column', async () => {
     fakeServer();
     renderScreen();
     const row = await rowOf('Peter Novák');
-    expect(within(within(row).getAllByRole('cell')[6]).getByText('—')).toBeInTheDocument();
+    expect(within(within(row).getAllByRole('cell')[7]).getByText('—')).toBeInTheDocument();
     expect(within(row).getByText('Pridal admin')).toBeInTheDocument();
     expect(within(row).getByText('Čaká na schválenie')).toBeInTheDocument();
   });
@@ -240,16 +240,16 @@ describe('ADM-003 AC1: the admin players list', () => {
     fakeServer();
     renderScreen();
     await rowOf('Mária Kováčová');
-    const names = screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1].querySelector('strong')?.textContent);
+    const names = screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[2].querySelector('strong')?.textContent);
     expect(names).toEqual(['Mária Kováčová', 'Peter Novák', 'Ján Varga']);
   });
 
-  it('ADM-003 AC1 / ADM-003 AC4: edit, the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
+  it('ADM-003 AC1 / ADM-003 AC4: the attendance tick (ADM-021), edit, the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
     fakeServer();
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     const buttons = within(row).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Upraviť hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Prítomný: Mária Kováčová', 'Upraviť hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
     expect(screen.queryByRole('button', { name: /zlúčiť|presunúť|exportovať/i })).toBeNull();
   });
 
@@ -415,11 +415,11 @@ describe('ADM-003 AC1: division, sex and count details', () => {
     renderScreen();
     expect(await screen.findByText('Kategórie sa nepodarilo načítať.')).toBeInTheDocument();
     const row = await rowOf('Mária Kováčová');
-    const cell = within(row).getAllByRole('cell')[6];
+    const cell = within(row).getAllByRole('cell')[7];
     expect(cell).toHaveTextContent('Nepodarilo sa načítať');
     expect(cell).not.toHaveTextContent('—');
     // A player with no division still shows the empty value.
-    const noDivision = within(await rowOf('Peter Novák')).getAllByRole('cell')[6];
+    const noDivision = within(await rowOf('Peter Novák')).getAllByRole('cell')[7];
     expect(within(noDivision).getByText('—')).toBeInTheDocument();
   });
 
@@ -427,7 +427,7 @@ describe('ADM-003 AC1: division, sex and count details', () => {
     fakeServer({ players: [{ ...PLAYERS[0], divisionId: 'd9' }] });
     renderScreen();
     const row = await rowOf('Mária Kováčová');
-    const cell = within(row).getAllByRole('cell')[6];
+    const cell = within(row).getAllByRole('cell')[7];
     expect(cell).toHaveTextContent('Neznáma kategória');
     expect(cell).not.toHaveTextContent('—');
   });
@@ -436,7 +436,7 @@ describe('ADM-003 AC1: division, sex and count details', () => {
     fakeServer({ players: [{ ...PLAYERS[0], sex: 'other' }] });
     renderScreen();
     const row = await rowOf('Mária Kováčová');
-    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('Neuvedené');
+    expect(within(row).getAllByRole('cell')[4]).toHaveTextContent('Neuvedené');
   });
 
   it('ADM-003 AC1: the count is shown after the answer, not while the list loads', async () => {

@@ -11,6 +11,7 @@
     "caption": "Zoznam hráčov turnaja"
   },
   "columns": {
+    "arrived": "PRÍTOMNOSŤ",
     "name": "HRÁČ",
     "age": "VEK",
     "sex": "POHLAVIE",
@@ -489,6 +490,20 @@
       "stay": "Zostať",
       "leave": "Zatvoriť bez importu",
       "unknown": "Odpoveď servera nedorazila, takže import mohol byť uložený. Skontrolujte zoznam hráčov. Zatvorením sa text zahodí."
+    }
+  },
+  "arrived": {
+    "button": "Prítomný",
+    "toggleLabel": "Prítomný: {{name}}",
+    "toggleLabelOn": "Prítomný od {{time}}: {{name}}",
+    "count": "Prítomní {{present}} / {{total}}",
+    "notActive": "Hráč už nie je aktívny.",
+    "failed": "Zmena sa nepodarila. Skúste to znova.",
+    "filter": {
+      "label": "Filtrovať podľa prítomnosti",
+      "all": "Prítomní aj neprítomní",
+      "present": "Len prítomní",
+      "missing": "Len neprítomní"
     }
   },
   "club": {
