@@ -13,7 +13,7 @@ import { registerErrorHandlers } from './errors.js';
 import { createLogger, createLogReporter, requestLogger } from './logger.js';
 import { createPool } from './db.js';
 import { currentRequestId, withRequestId } from './request-id.js';
-import { combineReporters, createSentryReporter } from './sentry.js';
+import { combineReporters, createSentryReporter, scrubServerEvent } from './sentry.js';
 import { verifyTurnstileToken } from '../modules/registration/turnstile.js';
 
 const folder = mkdtempSync(join(tmpdir(), 'request-id-'));
@@ -144,6 +144,94 @@ describe('#1540 PLT-006: one id per request', () => {
     const rules = '/app/apps/server/node_modules/@tournaments/rules/bracket.js:3:1';
     expect(ownPosition(at(...packages, `    at draw (${rules})`))).toBe(rules);
     expect(ownPosition(NAME)).toBeUndefined();
+  });
+});
+
+describe("#1582 PLT-006: Cloudflare's Ray ID", () => {
+  // Ten digits in a row, which the phone number rule would garble.
+  const RAY = '8f12345678901abc';
+
+  /** An app that writes a line of its own and then fails, as a query, an outage or a crash behind a request does. */
+  async function failWith(ray: string | undefined, error: unknown = new TypeError('x')) {
+    const log = recorder();
+    const reports = sentry();
+    const app = registerErrorHandlers(new Hono().use('*', requestLogger(log.logger)), {
+      logger: log.logger,
+      report: combineReporters(createLogReporter(log.logger), reports.reporter.report),
+      reportOutage: reports.reporter.reportOutage,
+    });
+    app.post('/x', () => {
+      log.logger.warn('module line');
+      throw error;
+    });
+    const res = await app.request('/x', { method: 'POST', headers: { 'x-request-id': SENT, ...(ray === undefined ? {} : { 'cf-ray': ray }) } });
+    return { res, log, reports, tags: await reports.tags() };
+  }
+
+  it('PLT-006 AC6: the Ray ID is on every log line about the request and in the report, beside the request id, unchanged with ten digits in a row', async () => {
+    for (const ray of [RAY, `${RAY}-VIE`]) {
+      const { log, tags } = await failWith(ray);
+      expect(log.lines().map((line) => [line.msg ?? 'request', line.requestId, line.rayId])).toEqual([
+        ['module line', SENT, ray],
+        ['unexpected error', SENT, ray],
+        ['request', SENT, ray],
+      ]);
+      expect(tags.map((tag) => [tag.request_id, tag.ray_id])).toEqual([[SENT, ray]]);
+    }
+  });
+
+  it('PLT-006 AC6: the report of a database outage and of a crash holds the Ray ID too', async () => {
+    const outage = await failWith(RAY, Object.assign(new Error('down'), { code: '57P01' }));
+    expect(outage.res.status).toBe(503);
+    expect(outage.log.lines().map((line) => line.rayId)).toEqual([RAY, RAY, RAY]);
+    expect(outage.tags.map((tag) => tag.ray_id)).toEqual([RAY]);
+
+    const { reporter, tags } = sentry();
+    withRequestId(SENT, () => reporter.reportCrash(new Error('x'), 'unhandledRejection'), RAY);
+    expect((await tags()).map((tag) => [tag.request_id, tag.ray_id])).toEqual([[SENT, RAY]]);
+  });
+
+  it('PLT-006 AC6, PRV-005 AC3: a malformed Ray ID is in no log line, report or answer', async () => {
+    const malformed = [
+      encodeURIComponent(NAME),
+      'maria.kovacova@example.test',
+      RAY.slice(1),
+      `${RAY}0`,
+      `${RAY.slice(1)}g`,
+      `${RAY}-`,
+      `${RAY}-VI`,
+      `${RAY}-VIEN`,
+      `${RAY}-V1E`,
+      `${RAY}VIE`,
+      `${RAY} ${RAY}`,
+      `${RAY}-VIE, ${RAY}-PRG`,
+    ];
+    for (const sent of malformed) {
+      const { res, log, reports, tags } = await failWith(sent);
+      expect(log.lines(), sent).toHaveLength(3);
+      expect(tags, sent).toHaveLength(1);
+      const everything = [...log.raw, ...reports.bodies, JSON.stringify([...res.headers]), await res.text()].join();
+      expect(everything, sent).toContain(SENT);
+      expect(everything).not.toContain(sent);
+      expect(everything, sent).not.toMatch(/ray/i);
+    }
+  });
+
+  it('PLT-006 AC6: a request without the header, and a line outside a request, have no Ray ID', async () => {
+    const { log, tags } = await failWith(undefined);
+    expect(log.lines()).toHaveLength(3);
+    for (const line of log.lines()) expect(line).not.toHaveProperty('rayId');
+    expect(tags[0]).not.toHaveProperty('ray_id');
+
+    const after = await failWith(RAY);
+    after.log.logger.info('outside a request');
+    expect(after.log.lines().at(-1)).not.toHaveProperty('rayId');
+  });
+
+  it('PLT-006 AC6: the filter keeps only a Ray ID in the tag, whoever set it', () => {
+    const scrubbed = (ray_id: string) => scrubServerEvent({ type: undefined, tags: { ray_id } }).tags;
+    expect(scrubbed(`${RAY}-VIE`)).toEqual({ ray_id: `${RAY}-VIE` });
+    expect(scrubbed(NAME)).toEqual({});
   });
 });
 
