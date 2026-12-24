@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Pencil, Trash2, UserMinus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Trash2, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { hasAttendance, type AdminPlayer } from './players-api';
 import { ArrivedToggle } from './ArrivedToggle';
 import { ClubToggle } from './ClubToggle';
+import type { PlayersSort, SortKey } from './players-sort';
 import { PlayerName } from "@/components/PlayerName";
 
 /**
@@ -63,6 +64,21 @@ function SelectAllBox({ label, checked, mixed, onChange, disabled }: { label: st
     <span className="admin-check">
       <input ref={box} type="checkbox" aria-label={label} checked={checked} onChange={onChange} disabled={disabled} />
     </span>
+  );
+}
+
+/** ADM-003 item 7: a column header that sorts; `aria-sort` only on the sorted column. */
+function SortHeader({ column, sort, onSort }: { column: SortKey; sort: PlayersSort; onSort: (key: SortKey) => void }) {
+  const { t } = useTranslation('players');
+  const sorted = sort.key === column;
+  const Arrow = sort.dir === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <th scope="col" aria-sort={sorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" className="admin-sort" onClick={() => onSort(column)}>
+        {t(`columns.${column}`)}
+        {sorted && <Arrow aria-hidden="true" />}
+      </button>
+    </th>
   );
 }
 
@@ -160,6 +176,8 @@ function PlayerRow({
 
 export function PlayersTable({
   players,
+  sort,
+  onSort,
   divisions,
   onEdit,
   editDisabled,
@@ -170,7 +188,10 @@ export function PlayersTable({
   onToggleAll,
   selectionDisabled,
 }: {
+  /** Already in the order of `sort`. */
   players: readonly AdminPlayer[];
+  sort: PlayersSort;
+  onSort: (key: SortKey) => void;
   divisions: DivisionLookup;
   onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
   /** While a form is open the row buttons are off, so typed data cannot be lost by opening another player. */
@@ -206,14 +227,14 @@ export function PlayersTable({
                 disabled={selectionDisabled || selectable.length === 0}
               />
             </th>
-            <th scope="col">{t('columns.arrived')}</th>
-            <th scope="col">{t('columns.name')}</th>
-            <th scope="col">{t('columns.age')}</th>
-            <th scope="col">{t('columns.sex')}</th>
-            <th scope="col">{t('columns.status')}</th>
-            <th scope="col">{t('columns.source')}</th>
-            <th scope="col">{t('columns.division')}</th>
-            <th scope="col">{t('columns.phase')}</th>
+            <SortHeader column="arrived" sort={sort} onSort={onSort} />
+            <SortHeader column="name" sort={sort} onSort={onSort} />
+            <SortHeader column="age" sort={sort} onSort={onSort} />
+            <SortHeader column="sex" sort={sort} onSort={onSort} />
+            <SortHeader column="status" sort={sort} onSort={onSort} />
+            <SortHeader column="source" sort={sort} onSort={onSort} />
+            <SortHeader column="division" sort={sort} onSort={onSort} />
+            <SortHeader column="phase" sort={sort} onSort={onSort} />
             <th scope="col">
               <span className="sr-only">{t('columns.actions')}</span>
             </th>

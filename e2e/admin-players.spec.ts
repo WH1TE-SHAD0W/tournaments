@@ -333,3 +333,24 @@ test('DIV-003 AC2 and phone layout: with the bulk bar open the controls are 44 p
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('ADM-003 AC7: a column header sorts the list, both ways, and is a 44 px target', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/t/t1/players');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
+  const age = table.getByRole('columnheader', { name: 'VEK' });
+  const button = age.getByRole('button', { name: 'VEK' });
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const first = table.locator('tbody tr').first();
+  await button.click();
+  await expect(age).toHaveAttribute('aria-sort', 'ascending');
+  await expect(first).toContainText('Ján Varga');
+  await button.press('Enter');
+  await expect(age).toHaveAttribute('aria-sort', 'descending');
+  await expect(first).toContainText('Mária Kováčová');
+  // The player with no age stays last in both directions.
+  await expect(table.locator('tbody tr').last()).toContainText('Peter Novák');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

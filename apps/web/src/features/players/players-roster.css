@@ -192,3 +192,10 @@
 .admin-players .admin-arrived-time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .admin-players .admin-arrived-toggle .admin-form-error { max-width: 140px; font-size: 12px; }
 .admin-players .admin-arrived-count { color: var(--foreground); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ADM-003 item 7: the sortable headers look like the head's own text and are 44 px tall (composed: the table head). */
+.admin-players .admin-data-table th .admin-sort { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; margin: 0 -5px; border: 0; border-radius: 4px; padding: 0 5px; color: inherit; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.admin-players .admin-data-table th .admin-sort:hover { color: var(--foreground); }
+.admin-players .admin-data-table th .admin-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.admin-players .admin-data-table th[aria-sort] { color: var(--foreground); }
+.admin-players .admin-data-table th .admin-sort svg { width: 12px; height: 12px; flex: 0 0 auto; }
