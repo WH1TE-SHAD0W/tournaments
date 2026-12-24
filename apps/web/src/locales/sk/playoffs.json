@@ -94,7 +94,7 @@
     "close": "Zavrieť"
   },
   "seedDraw": {
-    "title": "Hráči z rôznych skupín majú rovnaké poradie",
+    "title": "Hráči majú rovnaké poradie",
     "detail": "O ich nasadení rozhodne los. Los sa zapíše do záznamu zmien.",
     "button": "Vylosovať nasadenie",
     "done": "Nasadenie je vylosované."

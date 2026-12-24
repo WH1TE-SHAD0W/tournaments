@@ -84,6 +84,8 @@ export interface TiedPlayer {
 /**
  * Players of one finishing position who are equal on win percentage, set difference and point
  * difference. The order of `players` is by `groupId` for a stable output only; it is NOT a ranking.
+ * With `oneGroupBracket` (see `qualifiers`) the players of a tie are of one group and share its best place,
+ * `position`; they are listed by id.
  */
 export interface SamePositionTie {
   readonly position: number;
@@ -142,8 +144,8 @@ export interface SettledQualifiers extends QualifiersBase {
 }
 
 /**
- * The qualifiers are final but some seeds are not: players of different groups are level on every
- * criterion (`ties`), and until they are ordered their seeds follow `groupId` order, which can decide a
+ * The qualifiers are final but some seeds are not: players of different groups (or of the only group,
+ * with `oneGroupBracket`) are level on every criterion (`ties`), and until they are ordered their seeds follow `groupId` order, which can decide a
  * bye. Order them as the Default (seed order) under RUL-010 says: try the division's criterion, then one
  * recorded `drawTie` per tie, each with its own seed made by the server (the bracket seeding, #353).
  */
@@ -248,10 +250,16 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * who is last-placed, and the results against him stand (see `RankedGroup.withdrawn`). A player in `ineligible` (a club
  * player, RUL-009 item 4) is treated the same way. The result does not depend on the order
  * of `groups` or of their matches.
+ *
+ * `oneGroupBracket`: the division is one group followed by a bracket (BRK-002 item 4). A tie inside the group
+ * whose players all qualify then decides only their seeds, so it is reported in `ties` for the recorded draw and
+ * not in `groupTies` (RUL-010 item 4, owner's decision #1525). A tie across the last spot stays a group tie. It
+ * has no effect with more than one group.
  */
 export function qualifiers(
   groups: readonly RankedGroup[],
   rule: QualifierRule,
+  options: { readonly oneGroupBracket?: boolean } = {},
 ): QualifiersResult | QualifiersError {
   const count = rule.perGroup !== undefined ? rule.perGroup : rule.total;
   if (count === undefined || !Number.isInteger(count) || count < 0) {
@@ -316,6 +324,9 @@ export function qualifiers(
   const leftOutFrom = (position: number) => leftOutAt(ordered, position).smallest;
   const provisional = new Set(out.map((q) => q.playerId));
   const groupTies: GroupTie[] = [];
+  const drawInGroup = options.oneGroupBracket === true && groups.length === 1;
+  /** The place the players of a drawn tie of the only group share. */
+  const sharedPosition = new Map<string, number>();
   for (const g of ordered) {
     const elig = eligible.get(g.groupId) as readonly string[];
     const withdrawn = notEligible(g);
@@ -336,6 +347,11 @@ export function qualifiers(
       }
       if (from > lastCompared && !crossesLine) continue;
       const qualified = tie.filter((id) => provisional.has(id)).length;
+      if (drawInGroup && qualified === tie.length) {
+        for (const id of tie) sharedPosition.set(id, from);
+        ties.push({ position: from, players: [...tie].sort(byText).map((playerId) => ({ playerId, groupId: g.groupId })), seedFrom: from, seedTo: to });
+        continue;
+      }
       groupTies.push({
         groupId: g.groupId,
         players: [...tie].sort((x, y) => elig.indexOf(x) - elig.indexOf(y)),
@@ -351,7 +367,7 @@ export function qualifiers(
 
   // Players of a tie that decides who qualifies are held back, like the last-spot tie.
   const held = new Set(groupTies.filter((t) => t.heldBack).flatMap((t) => t.players));
-  const kept = out.filter((q) => !held.has(q.playerId)).map((q, i) => ({ ...q, seed: i + 1 }));
+  const kept = out.filter((q) => !held.has(q.playerId)).map((q, i) => ({ ...q, seed: i + 1, position: sharedPosition.get(q.playerId) ?? q.position }));
   const seedOf = new Map(kept.map((q) => [q.playerId, q.seed]));
   const keptTies = ties
     .map((t) => ({ ...t, players: t.players.filter((p) => seedOf.has(p.playerId)) }))
@@ -359,7 +375,8 @@ export function qualifiers(
     .map((t) => {
       const seeds = t.players.map((p) => seedOf.get(p.playerId) as number);
       return { ...t, seedFrom: Math.min(...seeds), seedTo: Math.max(...seeds) };
-    });
+    })
+    .sort((x, y) => x.seedFrom - y.seedFrom);
 
   if (groupTies.length === 0 && lastSpotTie === null) {
     if (keptTies.length === 0) return { ok: true, status: 'settled', qualifiers: kept, ties: [], lastSpotTie: null, groupTies: [] };

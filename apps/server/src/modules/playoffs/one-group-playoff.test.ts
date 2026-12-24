@@ -1,3 +1,4 @@
+import { drawTie } from '@tournaments/rules';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { divisions } from '../divisions/schema.js';
@@ -277,6 +278,116 @@ describe('BRK-006 item 4: one group of any size without a bracket', () => {
       await ctx.db.update(players).set({ finalPlacing: 1 }).where(eq(players.id, ids[0]!));
       await choose(ctx.db, 'on');
       expect(await stored(ctx.db)).toEqual({ [ids[0]!]: 1 });
+    });
+  });
+});
+
+/**
+ * One group of six in two level trios: x, y and z beat each other in a circle, u, v and w too, all by the same score,
+ * and the first trio wins every match against the second. Nothing in the ranking separates the players of a trio.
+ */
+async function twoLevelTrios(ctx: Ctx, count?: number) {
+  await seedBase(ctx.db, count === undefined ? {} : { count });
+  const p = await addPlayers(ctx.db, ['x', 'y', 'z', 'u', 'v', 'w']);
+  const top = [p.x!, p.y!, p.z!];
+  const bottom = [p.u!, p.v!, p.w!];
+  await addGroup(ctx.db, 'ga', [...top, ...bottom]);
+  for (const trio of [top, bottom]) for (let i = 0; i < 3; i++) await beat(ctx.db, 'ga', trio[i]!, trio[(i + 1) % 3]!);
+  for (const a of top) for (const b of bottom) await beat(ctx.db, 'ga', a, b);
+  return { top, bottom };
+}
+interface Draw { kind: string; position: number; seed: number; chosen: string[]; players: Array<{ playerId: string; groupId: string }> }
+const drawsOf = async (db: Db) =>
+  ((await db.select().from(divisions).where(eq(divisions.id, 'd1')))[0]!.tieDraw as { draws: Draw[] } | null)?.draws ?? [];
+const idsOf = (rows: Array<{ playerId: string }>) => rows.map((r) => r.playerId);
+
+describe('RUL-010 item 4: an exact tie in a one-group playoff (#1525)', () => {
+  it('RUL-010 AC4: level players who all advance wait for a draw, one seed per tie, then the bracket is confirmed in the drawn order', async () => {
+    await withApp(async (ctx) => {
+      const { top, bottom } = await twoLevelTrios(ctx);
+      const before = (await ctx.get('d1/qualifiers')).body;
+      expect(before).toMatchObject({ status: 'seed_draw_pending', everyone: true, qualifiersFinal: true, seedsFinal: false, groupTies: [], lastSpotTie: null });
+      expect(before.seedTies.map((t: { position: number; seedFrom: number; seedTo: number }) => [t.position, t.seedFrom, t.seedTo])).toEqual([[1, 1, 3], [4, 4, 6]]);
+      expect(before.qualifiers.map((q: { position: number }) => q.position)).toEqual([1, 1, 1, 4, 4, 4]);
+      expect(await preview(ctx)).toMatchObject({ canConfirm: false, blocker: 'not_settled', status: 'seed_draw_pending' });
+      expect(await publicCut(ctx.db)).toMatchObject({ status: 'final', everyone: true, tied: [] });
+
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 2 });
+      const draws = await drawsOf(ctx.db);
+      expect(draws.map((d) => [d.kind, d.position])).toEqual([['seed_order', 1], ['seed_order', 4]]);
+      for (const [i, trio] of [top, bottom].entries()) {
+        const d = draws[i]!;
+        expect([...d.chosen].sort()).toEqual([...trio].sort());
+        // The stored seed gives the stored order again.
+        const again = drawTie({ players: d.players, spots: 3, position: d.position }, d.seed);
+        expect(again.ok && again.draw.chosen).toEqual(d.chosen);
+      }
+      // No extra matches for the tie.
+      expect(await ctx.db.select().from(matches).where(eq(matches.stage, 'decider'))).toEqual([]);
+
+      const drawnOrder = draws.flatMap((d) => d.chosen);
+      const view = await preview(ctx);
+      expect(view).toMatchObject({ canConfirm: true, blocker: null });
+      expect(idsOf(view.qualifiers)).toEqual(drawnOrder);
+      const confirm = await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: view.version });
+      expect(confirm.res.status).toBe(201);
+      expect(await stageOf(ctx.db)).toBe('playoffs');
+      // Seeds 1 and 2 have the byes: the first round is played by seeds 3 to 6.
+      const firstRound = (await ctx.db.select().from(matches).where(and(eq(matches.divisionId, 'd1'), eq(matches.stage, 'playoff'))))
+        .filter((m) => m.playerAId && m.playerBId).flatMap((m) => [m.playerAId!, m.playerBId!]);
+      expect(firstRound.sort()).toEqual(drawnOrder.slice(2).sort());
+    });
+  });
+
+  it('RUL-010 AC4: the same tie is never drawn again', async () => {
+    await withApp(async (ctx) => {
+      await twoLevelTrios(ctx);
+      await ctx.send('POST', 'd1/seed-draw');
+      const first = await drawsOf(ctx.db);
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 0 });
+      expect(await drawsOf(ctx.db)).toEqual(first);
+    });
+  });
+
+  it('RUL-010 AC4: players the ranking separates need no draw', async () => {
+    await withApp(async (ctx) => {
+      await playedGroup(ctx, 6);
+      expect((await ctx.get('d1/qualifiers')).body).toMatchObject({ status: 'settled', seedTies: [] });
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 0 });
+    });
+  });
+
+  it('RUL-010 AC4 Default: with a smaller number the draw is only for a tie above the cut; a tie across it is not drawn', async () => {
+    await withApp(async (ctx) => {
+      const { bottom } = await twoLevelTrios(ctx, 5);
+      const view = (await ctx.get('d1/qualifiers')).body;
+      expect(view).toMatchObject({ status: 'ties_to_settle', everyone: false });
+      expect(view.groupTies).toHaveLength(1);
+      expect(view.groupTies[0]).toMatchObject({ positionFrom: 4, positionTo: 6, heldBack: true });
+      expect(idsOf(view.groupTies[0].players).sort()).toEqual([...bottom].sort());
+      expect((await ctx.send('POST', 'd1/seed-draw')).res.status).toBe(409);
+      expect(await drawsOf(ctx.db)).toEqual([]);
+    });
+    await withApp(async (ctx) => {
+      // Four players go through and only x, y and z are level.
+      await seedBase(ctx.db, { count: 4 });
+      const p = await addPlayers(ctx.db, ['x', 'y', 'z', 'u', 'v', 'w']);
+      const all = [p.x!, p.y!, p.z!, p.u!, p.v!, p.w!];
+      await addGroup(ctx.db, 'ga', all);
+      for (let i = 0; i < 3; i++) await beat(ctx.db, 'ga', all[i]!, all[(i + 1) % 3]!);
+      for (let i = 0; i < 6; i++) for (let j = Math.max(3, i + 1); j < 6; j++) await beat(ctx.db, 'ga', all[i]!, all[j]!);
+      expect((await ctx.get('d1/qualifiers')).body).toMatchObject({ status: 'seed_draw_pending', everyone: false });
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 1 });
+      expect(await preview(ctx)).toMatchObject({ canConfirm: true, blocker: null });
+    });
+  });
+
+  it('RUL-010 AC4: without a bracket there is nothing to draw', async () => {
+    await withApp(async (ctx) => {
+      await twoLevelTrios(ctx);
+      await choose(ctx.db, 'off');
+      expect((await ctx.send('POST', 'd1/seed-draw')).res.status).toBe(409);
+      expect(await drawsOf(ctx.db)).toEqual([]);
     });
   });
 });
