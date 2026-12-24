@@ -114,7 +114,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8 waits for its issue (the runbook page)
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8's page by #1585 (`docs/runbooks/external-records.md`; checked by reading it; the owner's check in both dashboards is still to run)
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -205,6 +205,7 @@ everything else is kept to the minimum and removed when no longer needed.
   default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: tokens in Cloudflare's own records are accepted
   for the first event (item 8, named in item 3), and come out of the addresses afterwards (item 9 added).
   2026-12-24: owner asked, 2026-12-24, that Sentry fits its free plan: the dashboard steps added to item 8.
+  2026-12-24: item 8's runbook page written by #1585.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
