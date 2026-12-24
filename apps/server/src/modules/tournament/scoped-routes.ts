@@ -1,3 +1,4 @@
+import type { ErrorHandlerOptions } from '../../lib/errors.js';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsRoutes } from '../divisions/routes.js';
@@ -27,7 +28,7 @@ import { createDiplomaTemplateRoutes } from '../exports/diploma-templates/routes
  */
 export function createTournamentScopedRoutes(
   db: Db,
-  options: { blobStore?: BlobStore | null; diplomaAnalyzer?: DiplomaAnalyzer | null } = {},
+  options: { blobStore?: BlobStore | null; diplomaAnalyzer?: DiplomaAnalyzer | null; errors?: ErrorHandlerOptions } = {},
 ) {
   return (
     new Hono<TournamentEnv>()
@@ -49,6 +50,6 @@ export function createTournamentScopedRoutes(
       // SPN-002, SPN-003: the tournament's sponsors and their logos.
       .route('/sponsors', createSponsorsRoutes(db, { store: options.blobStore ?? null }))
       // #1029: the details, settings, registration window and referee PIN of this tournament (ADM-002, ADM-004).
-      .route('/tournament', createTournamentRoutes(db))
+      .route('/tournament', createTournamentRoutes(db, options.errors))
   );
 }

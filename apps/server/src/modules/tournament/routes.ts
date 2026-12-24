@@ -17,7 +17,7 @@ import type { tournaments } from './schema.js';
 import { updateTournamentSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest, validBody } from '../../lib/validator.js';
-import { ERROR_CODES, registerErrorHandlers } from '../../lib/errors.js';
+import { ERROR_CODES, type ErrorHandlerOptions, registerErrorHandlers } from '../../lib/errors.js';
 import { routeTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 
 /** The admin who made the request (the admin middleware puts the signed-in user on the context). */
@@ -54,7 +54,7 @@ function view(row: typeof tournaments.$inferSelect) {
  * tournament, #1029), which guard every route, reads included (the settings are not public: the public details are
  * `/api/public/tournament`).
  */
-export function createTournamentRoutes(db: Db) {
+export function createTournamentRoutes(db: Db, errors?: ErrorHandlerOptions) {
   const idempotency = createIdempotencyMiddleware(db);
 
   const app = new Hono()
@@ -107,6 +107,7 @@ export function createTournamentRoutes(db: Db) {
       return c.json({ ...view(updated), changes: updated.changes });
     });
 
-  registerErrorHandlers(app);
+  // This router's own handler answers before the app's does, so it needs the app's reporter too (#1542).
+  registerErrorHandlers(app, errors);
   return app;
 }

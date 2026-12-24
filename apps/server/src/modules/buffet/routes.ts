@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
 import { createDeviceLimiter, Gate } from '../../lib/device-limit.js';
-import { ERROR_CODES, errorResponse, registerErrorHandlers } from '../../lib/errors.js';
+import { ERROR_CODES, type ErrorHandlerOptions, errorResponse, registerErrorHandlers } from '../../lib/errors.js';
 import { createLogger } from '../../lib/logger.js';
 import { routeTournament, scopePublicToTournament, TOURNAMENT_PARAM } from '../../lib/tournament-scope.js';
 import { validateRequest, validBody } from '../../lib/validator.js';
@@ -36,7 +36,7 @@ const buffetCheckGate = new Gate(2, 50);
  * count against referees. A tournament with no buffet PIN refuses every sign-in with `401` (BUF-001 item 6). A
  * successful sign-in replaces a referee session in this browser (BUF-011); a wrong PIN leaves every cookie as it was.
  */
-export function createBuffetRoutes(db: Db, options: { slowDownMs?: number } = {}) {
+export function createBuffetRoutes(db: Db, options: { slowDownMs?: number; errors?: ErrorHandlerOptions } = {}) {
   const limiter = createDeviceLimiter({
     db,
     scope: 'buffet',
@@ -140,6 +140,7 @@ export function createBuffetRoutes(db: Db, options: { slowDownMs?: number } = {}
     `/t/:${TOURNAMENT_PARAM}`,
     new Hono().use('*', scopePublicToTournament(db)).route('/', tournamentRoutes),
   );
-  registerErrorHandlers(router);
+  // This router's own handler answers before the app's does, so it needs the app's reporter too (#1542).
+  registerErrorHandlers(router, options.errors);
   return router;
 }
