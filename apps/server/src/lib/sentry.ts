@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
+import { routePath } from 'hono/route';
 import {
   Scope,
   createStackParser,
   createTransport,
-  dedupeIntegration,
   linkedErrorsIntegration,
   type Breadcrumb,
   type ErrorEvent,
@@ -12,6 +12,8 @@ import {
   type BaseTransportOptions,
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
+import type { CrashOrigin } from './crash.js';
+import { errorClass, errorCode, PublicAnswerError, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 
@@ -21,23 +23,30 @@ import { redact } from './redact.js';
  * Off unless `SENTRY_DSN` is set: with no address nothing is created and nothing is sent. The client is
  * built from `@sentry/core` alone (`ServerRuntimeClient`, no `@sentry/node`), so no OpenTelemetry, module
  * hooks, HTTP instrumentation, process handlers, console capture, context lines or local variables run:
- * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports, sent
- * with Node's own `fetch`.
+ * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports and the
+ * error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
  *
- * Every event passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
+ * Sentry never gets the error itself, only a copy without its message (`safeError`, #1539), and every event
+ * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
  * The error's message is never sent (like the log reporter): a database error quotes the values that
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
- * stack frames' file, function and line go out, with the request's method and its path without a query
+ * stack frames' file, function and line go out, for a public answer that fails its schema the issue
+ * codes and field paths, with the request's method and its path without a query
  * string (token paths masked by `redact`).
  */
 
 const REDACTED = '[redacted]';
+/** At most this many reports of one kind of failure (class, code, path) in one window (#1541). */
+export const MAX_SAME_REPORTS = 5;
+export const REPORT_WINDOW_MS = 60_000;
+/** Above this many remembered kinds, the ones whose window has ended are forgotten. */
+const LIMIT_KEYS_BEFORE_PRUNE = 200;
 /** A path segment as long as a personal token (32 hex) or longer: masked wherever it appears. */
 const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tags the reporter sets; anything else on an event is dropped. */
-const ALLOWED_TAGS = new Set(['method', 'path', 'code']);
+const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues']);
 
 /** A request path for an error report: no query string or fragment, no tokens, emails or phone numbers. */
 export function scrubPath(path: string): string {
@@ -108,6 +117,9 @@ export function scrubServerEvent(event: ErrorEvent): ErrorEvent {
     };
   }
 
+  // Set by the reporter from the route's pattern and issue codes only.
+  if (event.fingerprint) out.fingerprint = event.fingerprint.map((part) => redact(part));
+
   if (event.tags) {
     const tags: Record<string, string> = {};
     for (const [key, value] of Object.entries(event.tags)) {
@@ -151,10 +163,14 @@ export interface SentryReporterOptions {
   environment?: string;
   /** Test seam: replace the network transport. */
   transport?: (options: BaseTransportOptions) => Transport;
+  /** Test seam: the clock of the report limit. */
+  now?: () => number;
 }
 
 export interface SentryReporter {
   report: ErrorReporter;
+  /** The error that ends the process: no request, so only its class, code, stack and which way it escaped. */
+  reportCrash(err: unknown, origin: CrashOrigin): void;
   /** Send what is queued (tests and shutdown). */
   flush(timeoutMs?: number): Promise<boolean>;
 }
@@ -173,12 +189,25 @@ function makeFetchTransport(options: BaseTransportOptions): Transport {
   });
 }
 
-/** The SQLSTATE of a database error (on the error, or on the cause Drizzle wraps). */
-function sqlStateOf(err: unknown): string | undefined {
-  const own = (err as { code?: unknown } | null)?.code;
-  if (typeof own === 'string') return own;
-  const cause = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
-  return typeof cause === 'string' ? cause : undefined;
+/** Whether one more report of this kind may go out: a fixed window per kind, in this process only. */
+function createReportLimit(now: () => number): (key: string) => boolean {
+  const windows = new Map<string, { start: number; sent: number }>();
+  return (key) => {
+    const at = now();
+    const current = windows.get(key);
+    if (current && at - current.start < REPORT_WINDOW_MS) {
+      if (current.sent >= MAX_SAME_REPORTS) return false;
+      current.sent += 1;
+      return true;
+    }
+    if (windows.size >= LIMIT_KEYS_BEFORE_PRUNE) {
+      for (const [old, window] of windows) {
+        if (at - window.start >= REPORT_WINDOW_MS) windows.delete(old);
+      }
+    }
+    windows.set(key, { start: at, sent: 1 });
+    return true;
+  };
 }
 
 /**
@@ -203,7 +232,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       databaseQueryData: false,
       queues: false,
     },
-    integrations: [dedupeIntegration(), linkedErrorsIntegration()],
+    integrations: [linkedErrorsIntegration()],
     stackParser: createStackParser(nodeStackLineParser()),
     transport: options.transport ?? makeFetchTransport,
     // No tracesSampleRate: setting it at all (even 0) turns span handling on.
@@ -214,18 +243,36 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
     beforeBreadcrumb: dropBreadcrumb,
   });
   client.init();
+  // The log reporter has its own call, so every failure is still logged.
+  const mayReport = createReportLimit(options.now ?? Date.now);
 
   return {
     report(err: unknown, c: Context) {
+      const code = errorCode(err);
+      const path = scrubPath(c.req.path);
+      const kind = errorClass(err);
+      // The route's pattern, not the path: a tournament's or record's id (or junk sent in its place) does not
+      // make another kind of failure.
+      if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
       const scope = new Scope();
       scope.setClient(client);
-      const code = sqlStateOf(err);
-      scope.setTags({
-        method: c.req.method,
-        path: scrubPath(c.req.path),
-        ...(code ? { code } : {}),
-      });
-      scope.captureException(err);
+      scope.setTags({ method: c.req.method, path, ...(code ? { code } : {}) });
+      if (err instanceof PublicAnswerError) {
+        // Sentry takes tags of up to 200 characters.
+        const issues = err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200);
+        scope.setTag('issues', issues);
+        // All of them are thrown from one line, so Sentry would group different faults together by the stack.
+        scope.setFingerprint(['PublicAnswerError', routePath(c), issues]);
+      }
+      scope.captureException(safeError(err));
+    },
+    reportCrash(err: unknown, origin: CrashOrigin) {
+      const scope = new Scope();
+      scope.setClient(client);
+      scope.setLevel('fatal');
+      const code = errorCode(err);
+      scope.setTags({ origin, ...(code ? { code } : {}) });
+      scope.captureException(safeError(err), { mechanism: { type: origin, handled: false } });
     },
     async flush(timeoutMs = 2000) {
       return client.flush(timeoutMs);

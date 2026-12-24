@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { CircleCheck, Scale } from 'lucide-react';
 import { PanelHeading } from '../admin/shared';
 import type { PlayerRef, QualifiersView } from './playoffs-api';
-import { lastSpotTieOpen, seedLabel } from './playoffs-model';
+import { openTies, seedLabel } from './playoffs-model';
 import { PlayerName } from '@/components/PlayerName';
 import { playerNameText } from '@/lib/player-name';
 
@@ -16,7 +16,8 @@ import { playerNameText } from '@/lib/player-name';
 export function QualifiersPanel({ view }: { view: QualifiersView }) {
   const { t } = useTranslation('playoffs');
   const tie = view.lastSpotTie;
-  const tieOpen = lastSpotTieOpen(view);
+  const ties = openTies(view);
+  const drawnTies = view.groupTies.filter((g) => !g.heldBack);
   const settledDecider = tie?.decider?.status === 'settled' ? tie.decider : null;
   const nameById = new Map<string, string>();
   for (const p of [...view.qualifiers, ...(tie?.players ?? [])]) nameById.set(p.playerId, playerNameText(p));
@@ -28,7 +29,7 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
       <PanelHeading eyebrow={t('qualifiers.eyebrow')} title={t('qualifiers.title')} />
       <p className="bracket-rule">{rule}</p>
 
-      {view.qualifiers.length === 0 && !tie && <p className="bracket-muted">{t('qualifiers.empty')}</p>}
+      {view.qualifiers.length === 0 && !tie && ties.length === 0 && <p className="bracket-muted">{t('qualifiers.empty')}</p>}
 
       <ol className="bracket-qualifier-list" aria-label={t('qualifiers.title')}>
         {view.qualifiers.map((q) => (
@@ -58,14 +59,17 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
         </div>
       )}
 
-      {tie && tieOpen && (
-        <div className="bracket-tie-block">
+      {ties.map((open) => {
+        const label = open.groupId === null ? t('qualifiers.tieLabel') : t('qualifiers.groupTieLabel');
+        return (
+        <div className="bracket-tie-block" key={open.key}>
           <p className="bracket-tie-heading">
             <Scale aria-hidden="true" />
-            {t('qualifiers.tieBlock', { spots: tie.spots })}
+            {open.groupName === null ? '' : `${open.groupName} · `}
+            {open.spots === null ? t('qualifiers.tieBlockOpen') : t('qualifiers.tieBlock', { spots: open.spots })}
           </p>
-          <ul className="bracket-qualifier-list" aria-label={t('qualifiers.tieLabel')}>
-            {tie.players.map((p: PlayerRef) => (
+          <ul className="bracket-qualifier-list" aria-label={open.groupName === null ? label : `${label}: ${open.groupName}`}>
+            {open.players.map((p: PlayerRef) => (
               <li className="admin-group-player bracket-tied" key={p.playerId} data-mark="tie">
                 <span className="admin-seed-pill" aria-hidden="true">
                   <Scale />
@@ -76,13 +80,14 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
                 </span>
                 <span className="bracket-mark bracket-mark-tie">
                   <Scale aria-hidden="true" />
-                  {t('qualifiers.tieLabel')}
+                  {label}
                 </span>
               </li>
             ))}
           </ul>
         </div>
-      )}
+        );
+      })}
 
       {settledDecider && (
         <p className="bracket-muted" role="status">
@@ -91,6 +96,16 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
           })}
         </p>
       )}
+
+      {/* RUL-010 item 5, BRK-003 item 3: how a tie inside a group was decided, and who of it goes through. */}
+      {(view.settledGroupTies ?? []).map((g) => {
+        const names = g.players.filter((p) => g.decider.chosen?.includes(p.playerId)).map(playerNameText).join(', ');
+        return names === '' ? null : (
+          <p className="bracket-muted" role="status" key={`${g.groupId}-${g.players.map((p) => p.playerId).join()}`}>
+            {t(`qualifiers.groupDeciderResult.${g.decider.kind}`, { group: g.groupName, names })}
+          </p>
+        );
+      })}
 
       {/* BRK-004 item 7 (ADM-019 item 4): one row per group with a skipped club player and who moved up in their
           place. The club mark itself is never named here, only the skip (PRV-001 item 5). */}
@@ -114,10 +129,10 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
         </div>
       )}
 
-      {view.groupTies.length > 0 && (
+      {drawnTies.length > 0 && (
         <div className="bracket-group-ties">
           <strong>{t('qualifiers.groupTieTitle')}</strong>
-          {view.groupTies.map((g) => (
+          {drawnTies.map((g) => (
             <p key={`${g.groupId}-${g.positionFrom}`}>
               {t('qualifiers.groupTieLine', { group: g.groupName, from: g.positionFrom, to: g.positionTo, names: g.players.map(playerNameText).join(', ') })}
             </p>

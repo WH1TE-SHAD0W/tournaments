@@ -45,7 +45,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
-- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309; item 3, the Turnstile widget following the form when it is left and reopened (`PlayerRegistration.tsx`, tests `turnstile-widget.test.tsx`): #1529, #1530
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309; item 3, the Turnstile widget following the form when it is left and reopened (`PlayerRegistration.tsx`, tests `turnstile-widget.test.tsx`): #1529, #1530; item 3, the message when the Turnstile script cannot load (tests `turnstile-widget.test.tsx`, `e2e/registration-states.spec.ts`): #1531
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -62,11 +62,15 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 - **Default:** phone and email are used only to contact the player about the tournament, are visible to
   the admin only and are removed after the event (PRV-003). Limits: phone 6 to 20 characters (digits,
   spaces, `+`, `-` and brackets), email at most 254 characters; a blank value counts as absent.
+- **Default:** when the Turnstile script cannot load (item 3), the form shows its "could not load" message
+  ("Registrácia ešte nie je pripravená…") with "Skúsiť znova" in place of the check, sending is off, and trying
+  again loads the script without a page reload, keeping what was typed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
   2026-12-17: contact fields settled by default (#713, #308): their purpose and limits as above, off unless the
   admin turns them on, and a field that is off is refused with its name.
   2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
+  2026-12-24: the form's answer to a Turnstile script that cannot load, settled by default, 2026-12-24 (#1531).
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented

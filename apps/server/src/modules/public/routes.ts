@@ -16,7 +16,6 @@ import { getTournamentSummary } from '../tournament/service.js';
 import { getTableSnapshot, getTablesSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
 import type { BlobStore } from '../../lib/blob-store.js';
 import type { Db } from '../../lib/db.js';
-import type { Logger } from '../../lib/logger.js';
 import { createPlayerPageRoutes } from './player-routes.js';
 import { createPublicRegistrationRoutes } from '../registration/routes.js';
 import { createPublicSponsorRoutes } from '../sponsors/public-routes.js';
@@ -44,27 +43,27 @@ function requirePublicTournament(db: Db) {
  * The public reads of one tournament under `/api/public/t/:tournamentId/…` (DSH-001 items 5 and 6): each shows that
  * tournament's data only. A table of another tournament is `404`, as an unknown one.
  */
-function createTournamentPublicRoutes(db: Db, store: BlobStore | null, logger?: Logger) {
+function createTournamentPublicRoutes(db: Db, store: BlobStore | null) {
   return createPublicRouter()
     .use('*', validateRequest({ param: publicTournamentParamSchema }), requirePublicTournament(db))
-    .get('/tournament', publicRoute(publicTournamentSchema, (c) => getPublicTournament(db, tournamentParam(c)), logger))
-    .get('/progress', publicRoute(publicProgressSchema, (c) => getPublicProgress(db, tournamentParam(c)), logger))
+    .get('/tournament', publicRoute(publicTournamentSchema, (c) => getPublicTournament(db, tournamentParam(c))))
+    .get('/progress', publicRoute(publicProgressSchema, (c) => getPublicProgress(db, tournamentParam(c))))
     .get(
       '/standings',
       validateRequest({ query: standingsQuerySchema }),
-      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, validQuery(c, standingsQuerySchema), tournamentParam(c)), logger),
+      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, validQuery(c, standingsQuerySchema), tournamentParam(c))),
     )
     .get(
       '/matches',
       validateRequest({ query: matchesQuerySchema }),
-      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, validQuery(c, matchesQuerySchema), tournamentParam(c)), logger),
+      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, validQuery(c, matchesQuerySchema), tournamentParam(c))),
     )
     .get(
       '/bracket',
       validateRequest({ query: bracketQuerySchema }),
-      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, validQuery(c, bracketQuerySchema), tournamentParam(c)), logger),
+      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, validQuery(c, bracketQuerySchema), tournamentParam(c))),
     )
-    .get('/tables', publicRoute(publicTablesSchema, (c) => getTablesSnapshot(db, undefined, tournamentParam(c)), logger))
+    .get('/tables', publicRoute(publicTablesSchema, (c) => getTablesSnapshot(db, undefined, tournamentParam(c))))
     .get(
       '/tables/:id',
       validateRequest({ param: tableIdParamSchema }),
@@ -72,10 +71,10 @@ function createTournamentPublicRoutes(db: Db, store: BlobStore | null, logger?: 
         const tableId = c.req.param('id') ?? '';
         if ((await tournamentOf(db, 'table', tableId)) !== tournamentParam(c)) return null;
         return getTableSnapshot(db, tableId);
-      }, logger),
+      }),
     )
     // SPN-004, SPN-005: the sponsors and their logos; the only public reads here that may be cached.
-    .route('/sponsors', createPublicSponsorRoutes(db, { store, logger }));
+    .route('/sponsors', createPublicSponsorRoutes(db, { store }));
 }
 
 /**
@@ -84,29 +83,29 @@ function createTournamentPublicRoutes(db: Db, store: BlobStore | null, logger?: 
  * Input is validated first (`validateRequest`), then the shared wrapper builds, re-validates and sends the answer.
  * The tournament-less reads act on the current tournament until the web moves under `/t/<id>` (#1030).
  */
-export function createPublicRoutes(db: Db, options: { blobStore?: BlobStore | null; logger?: Logger } = {}) {
-  const { blobStore = null, logger } = options;
+export function createPublicRoutes(db: Db, options: { blobStore?: BlobStore | null } = {}) {
+  const { blobStore = null } = options;
   return createPublicRouter()
-    .route('/t/:tournamentId', createTournamentPublicRoutes(db, blobStore, logger))
-    .get('/tournament', publicRoute(publicTournamentSchema, () => getPublicTournament(db), logger))
+    .route('/t/:tournamentId', createTournamentPublicRoutes(db, blobStore))
+    .get('/tournament', publicRoute(publicTournamentSchema, () => getPublicTournament(db)))
     .get(
       '/standings',
       validateRequest({ query: standingsQuerySchema }),
-      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, validQuery(c, standingsQuerySchema)), logger),
+      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, validQuery(c, standingsQuerySchema))),
     )
     .get(
       '/matches',
       validateRequest({ query: matchesQuerySchema }),
-      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, validQuery(c, matchesQuerySchema)), logger),
+      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, validQuery(c, matchesQuerySchema))),
     )
     .get(
       '/bracket',
       validateRequest({ query: bracketQuerySchema }),
-      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, validQuery(c, bracketQuerySchema)), logger),
+      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, validQuery(c, bracketQuerySchema))),
     )
-    .get('/tables', publicRoute(publicTablesSchema, () => getTablesSnapshot(db), logger))
-    .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? ''), logger))
+    .get('/tables', publicRoute(publicTablesSchema, () => getTablesSnapshot(db)))
+    .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? '')))
     // REG-001 item 5, REG-003 item 5 (#1027): one tournament's registration form and personal link (DSH-001 item 6).
     .route('/t/:tournamentId/register', createPublicRegistrationRoutes(db))
-    .route('/t/:tournamentId/player', createPlayerPageRoutes(db, logger));
+    .route('/t/:tournamentId/player', createPlayerPageRoutes(db));
 }

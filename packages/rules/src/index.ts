@@ -28,6 +28,7 @@ export * from './matchResult.js';
 export * from './tieDecider.js';
 export * from './tieRoundRobin.js';
 export * from './tieDraw.js';
+export * from './groupTies.js';
 export * from './bracketPreview.js';
 export * from './groupStage.js';
 export * from './sides.js';

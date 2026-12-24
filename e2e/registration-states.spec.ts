@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 // REG-001 AC3, REG-005 AC1 and AC3: the closed, full and status states.
 async function stubPage(page: Page, formState: { open: boolean }) {
@@ -90,3 +90,24 @@ for (const [status, text] of [['active', 'Prihláška potvrdená'], ['waitlist',
     await expect(checkIn).toHaveCount(0);
   });
 }
+
+test('REG-002 AC3: #1531 a Turnstile script that cannot load is said, and trying again loads it with the input kept', async ({ page }) => {
+  await stubPage(page, { open: true });
+  const script = 'https://challenges.cloudflare.com/turnstile/**';
+  // The newest route wins: the script is blocked until this one is taken away.
+  const block = (route: Route) => route.abort();
+  await page.route(script, block);
+  await page.goto('/t/e2e/register');
+  const message = page.getByText('Registrácia ešte nie je pripravená. Skontrolujte pripojenie a skúste to znova.');
+  await expect(message).toBeVisible();
+  await expect(page.locator('button[type="submit"]')).toBeDisabled();
+  await page.getByLabel(/Meno a priezvisko/).fill('Jakub Kováč');
+  await noOverflow(page);
+  await page.unroute(script, block);
+  await page.getByRole('button', { name: 'Skúsiť znova' }).click();
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  await expect(message).toBeHidden();
+  // The script was really asked for again: only its arrival defines `window.turnstile`.
+  await page.waitForFunction(() => 'turnstile' in window);
+  await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Jakub Kováč');
+});

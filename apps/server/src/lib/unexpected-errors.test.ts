@@ -150,4 +150,33 @@ describe('#756 PLT-006 AC1: unexpected errors reach the shared handler and are r
     await expectInternalError(await app.request(`/api/register?t=${KEY}`));
     expect(reported).toHaveLength(1);
   });
+
+  it('PLT-006 AC1: a public read that fails in the database is logged with its class, code and path and reported once, without the token (#1538)', async () => {
+    const lines: string[] = [];
+    const reported: unknown[] = [];
+    const logger = createLogger((line) => lines.push(line));
+    const app = createApp({
+      db: failing.db,
+      staticDir: '__nonexistent_static_dir__',
+      logger,
+      reportError: (err, c) => {
+        reported.push(err);
+        createLogReporter(logger)(err, c);
+      },
+    });
+
+    for (const path of ['/api/player', '/api/public/tournaments', '/api/public/tournament', '/api/public/tables', '/api/public/t/abc/tournament']) {
+      lines.length = 0;
+      reported.length = 0;
+      const res = await app.request(`${path}?token=${KEY}`);
+      await expectInternalError(res);
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(reported, path).toHaveLength(1);
+      const errors = lines.map((line) => JSON.parse(line) as { msg?: string }).filter((line) => line.msg !== undefined);
+      expect(errors).toEqual([
+        expect.objectContaining({ msg: 'unexpected error', error: 'DrizzleQueryError', code: '42P01', method: 'GET', path }),
+      ]);
+      expectNoPersonalData(lines);
+    }
+  });
 });

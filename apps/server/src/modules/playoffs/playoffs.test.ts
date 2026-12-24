@@ -252,7 +252,7 @@ describe('BRK-002 AC1 / RUL-010: ties', () => {
       expect(body.qualifiersFinal).toBe(false);
       expect(body.qualifiers).toEqual([]); // none of the three is let in until the tie is settled
       expect(body.groupTies).toHaveLength(1);
-      expect(body.groupTies[0]).toMatchObject({ groupId: 'ga', positionFrom: 1, positionTo: 3, qualified: 2, heldBack: true });
+      expect(body.groupTies[0]).toMatchObject({ groupId: 'ga', positionFrom: 1, positionTo: 3, spots: 2, heldBack: true });
       expect(ids(body.groupTies[0].players).sort()).toEqual([p.x, p.y, p.z].sort());
       expect(body.cutLine.groups[0]).toMatchObject({ qualifying: 0, undecided: 3 });
     });
@@ -267,8 +267,8 @@ describe('BRK-002 AC1 / RUL-010: ties', () => {
       for (const k of ['x', 'y', 'z']) { await beat(db, 'ga', p[k]!, p.v!); await beat(db, 'ga', p[k]!, p.w!); }
       await beat(db, 'ga', p.v!, p.w!);
       const { body } = await get('d1/qualifiers');
-      expect(body.status).toBe('ties_to_settle');
-      expect(body.groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 3, qualified: 3, heldBack: false });
+      expect(body).toMatchObject({ status: 'seed_draw_pending', drawPending: true }); // RUL-010 item 5: a draw settles it
+      expect(body.groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 3, spots: 3, heldBack: false });
       expect(body.qualifiers.map((q: { position: number }) => q.position).sort()).toEqual([1, 2, 3, 4]);
     });
   });

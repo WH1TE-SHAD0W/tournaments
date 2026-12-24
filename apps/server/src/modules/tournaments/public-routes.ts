@@ -1,5 +1,4 @@
 import type { Db } from '../../lib/db.js';
-import type { Logger } from '../../lib/logger.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createPublicRouter, publicRoute } from '../public/respond.js';
 import { getPublicTournamentById, listPublicTournaments } from './service.js';
@@ -10,15 +9,15 @@ import { publicTournamentItemSchema, publicTournamentListSchema, tournamentIdPar
  * checked against its strict public schema. The list holds the tournaments that are not archived; one
  * tournament by id answers for an archived one too and `404 NOT_FOUND` for an unknown or deleted id.
  */
-export function createPublicTournamentsRoutes(db: Db, logger?: Logger) {
+export function createPublicTournamentsRoutes(db: Db) {
   return createPublicRouter()
-    .get('/', publicRoute(publicTournamentListSchema, async () => ({ tournaments: await listPublicTournaments(db) }), logger))
+    .get('/', publicRoute(publicTournamentListSchema, async () => ({ tournaments: await listPublicTournaments(db) })))
     .get(
       '/:tournamentId',
       validateRequest({ param: tournamentIdParamSchema }),
       publicRoute(publicTournamentItemSchema, async (c) => {
         const row = await getPublicTournamentById(db, c.req.param('tournamentId') ?? '');
         return row ? { tournament: row } : null;
-      }, logger),
+      }),
     );
 }

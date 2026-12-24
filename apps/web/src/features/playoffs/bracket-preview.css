@@ -92,6 +92,7 @@
 .bracket-cut-line { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--success); font: 650 11px var(--font-mono); letter-spacing: .06em; }
 .bracket-cut-line::before, .bracket-cut-line::after { content: ''; flex: 1; border-top: 2px solid var(--success); }
 .bracket-tie-block { border: 1px dashed var(--primary); border-radius: 6px; padding: 6px 8px; }
+.bracket-tie-block + .bracket-tie-block { margin-top: 8px; }
 .bracket-tie-heading { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--primary); font-size: 13px; font-weight: 650; }
 .bracket-tie-heading svg { width: 14px; height: 14px; }
 .bracket-group-ties { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: 13px; }
@@ -103,6 +104,8 @@
 .bracket-tie-resolution h2:focus { outline: none; }
 .bracket-tie-resolution h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .bracket-icon-button { padding: 0; width: 44px; }
+.bracket-tie-choice + .bracket-tie-choice { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+.bracket-tie-choice h3 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
 .bracket-tie-names { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; padding: 0; list-style: none; }
 .bracket-tie-names li { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .bracket-tie-names svg { width: 14px; height: 14px; color: var(--primary); }

@@ -122,9 +122,12 @@ describe('BRK-003 AC2: a play-in or mini round-robin is dealt as matches, and th
       const { body: waiting } = await get('d1/qualifiers');
       expect(bracketCanBeConfirmed(waiting)).toBe(false);
       await finishMatch(db, body.matchIds[0], p.b2!);
+      expect(bracketCanBeConfirmed((await get('d1/qualifiers')).body)).toBe(false);
+      await send('POST', 'd1/seed-draw'); // the level group winners also need their seed order (RUL-010 item 4)
       const { body: settled } = await get('d1/qualifiers');
       expect(settled.status).toBe('settled');
       expect(bracketCanBeConfirmed(settled)).toBe(true);
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: true, blocker: null });
       expect(ids(settled.qualifiers).sort()).toEqual([p.a1, p.b1, p.b2].sort());
       expect(settled.lastSpotTie.decider).toMatchObject({ kind: 'play_in', status: 'settled', chosen: [p.b2] });
     });
@@ -146,6 +149,7 @@ describe('BRK-003 AC2: a play-in or mini round-robin is dealt as matches, and th
       expect(refused.res.status).toBe(409); // three players level: a play-in is for two
       const { res } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
       expect(res.status).toBe(200);
+      await send('POST', 'd1/seed-draw'); // the level group winners also need their seed order (RUL-010 item 4)
       const { body: drawn } = await get('d1/qualifiers');
       expect(drawn.status).toBe('settled');
       expect(drawn.lastSpotTie.decider).toMatchObject({ kind: 'draw', status: 'settled' });
@@ -161,14 +165,16 @@ describe('BRK-003 AC3: a random draw is made with a server seed, shown with its 
       expect(res.status).toBe(200);
       expect(body.chosen).toHaveLength(1);
       expect([p.a2, p.b2]).toContain(body.chosen[0]);
+      await send('POST', 'd1/seed-draw'); // the level group winners also need their seed order (RUL-010 item 4)
       const { body: shown } = await get('d1/qualifiers');
       expect(shown.status).toBe('settled');
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: true, blocker: null });
       expect(shown.lastSpotTie.decider).toMatchObject({ kind: 'draw', status: 'settled', seed: body.seed, chosen: body.chosen });
       const again = drawTie({ players: [{ playerId: p.a2!, groupId: 'ga' }, { playerId: p.b2!, groupId: 'gb' }], spots: 1, position: 2 }, body.seed);
       expect(again.ok && again.draw.chosen).toEqual(body.chosen);
       const [row] = await db.select().from(divisions).where(eq(divisions.id, 'd1'));
       const stored = readStoredDraws(row!.tieDraw);
-      expect(stored.ok && stored.draws.map((d) => d.decider)).toEqual(['draw']);
+      expect(stored.ok && stored.draws.filter((d) => d.kind === 'tie_decider').map((d) => d.decider)).toEqual(['draw']);
       const audit = await db.select().from(auditEntries).where(eq(auditEntries.what, 'playoffs.tie_decider'));
       expect(audit.map((a) => a.playerId).sort()).toEqual([p.a2, p.b2].sort());
     });

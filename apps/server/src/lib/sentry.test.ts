@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { createTransport, type ErrorEvent } from '@sentry/core';
 import { createTestDatabase, type TestDatabase } from './test-db.js';
 import { ERROR_CODES, registerErrorHandlers } from './errors.js';
+import { createLogReporter, createLogger } from './logger.js';
 import { combineReporters, createSentryReporter, dropBreadcrumb, scrubPath, scrubServerEvent } from './sentry.js';
+import { publicRoute } from '../modules/public/respond.js';
 import { createRegistrationRoutes } from '../modules/registration/routes.js';
 
 /**
@@ -23,11 +26,12 @@ const PIN = '482915';
 const KEY = `key-${crypto.randomUUID()}`;
 
 /** A Sentry reporter whose transport keeps every envelope body. */
-function captured() {
+function captured(now?: () => number) {
   const bodies: string[] = [];
   const reporter = createSentryReporter({
     dsn: DSN,
     environment: 'test',
+    now,
     transport: (options) =>
       createTransport(options, async (request) => {
         bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
@@ -207,6 +211,63 @@ describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once
     expect(bodies.join('\n')).not.toContain('lookup failed');
   });
 
+  it('PRV-005 AC3: a message whose lines look like stack lines sends no part of it, for a request and for a crash', async () => {
+    const { reporter, bodies } = captured();
+    const make = () => new Error(`Failed query\nparams: Donat Kováč,31\n    at Donat Kováč (/x/Kováč.js:1:2)`);
+    const app = registerErrorHandlers(
+      new Hono().get('/boom', () => {
+        throw make();
+      }),
+      { report: reporter.report },
+    );
+    expect((await app.request('/boom')).status).toBe(500);
+    reporter.reportCrash(make(), 'uncaughtException');
+    await reporter.flush();
+
+    const events = sentEvents(bodies) as unknown as ErrorEvent[];
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toMatch(/Kováč|Donat|Failed query/);
+    for (const event of events) {
+      const frames = event.exception!.values![0]!.stacktrace!.frames!;
+      expect(frames.length).toBeGreaterThan(0);
+      for (const frame of frames) expect(frame.filename).toMatch(/^(\/|node:|[A-Z]:)/);
+    }
+  });
+
+  it('PLT-006 AC1: a public answer that fails its schema is reported once with issue codes and paths only (#1538)', async () => {
+    const { reporter, bodies } = captured();
+    const schema = z.strictObject({ players: z.array(z.strictObject({ name: z.string() })) });
+    const app = registerErrorHandlers(
+      new Hono().get('/bad', publicRoute(schema, async () => ({ players: [{ name: NAME, 'Kováčová': EMAIL }, { name: 7 }] }) as never)),
+      { report: reporter.report },
+    );
+    expect((await app.request(`/bad?token=${TOKEN}`)).status).toBe(500);
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.tags).toEqual({ method: 'GET', path: '/bad', issues: 'unrecognized_keys players.0, invalid_type players.1.name' });
+    expectNoPersonalData(bodies.join('\n'));
+  });
+
+  it('PLT-006 AC1: two different public answers that fail their schemas in a row are both reported and grouped apart (#1538)', async () => {
+    const { reporter, bodies } = captured();
+    const app = registerErrorHandlers(
+      new Hono()
+        .get('/matches', publicRoute(z.strictObject({ round: z.number() }), async () => ({ round: NAME }) as never))
+        .get('/standings', publicRoute(z.strictObject({ place: z.number() }), async () => ({ place: NAME }) as never)),
+      { report: reporter.report },
+    );
+    for (const path of ['/matches', '/standings']) expect((await app.request(path)).status).toBe(500);
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events.map((event) => (event.tags as { path: string }).path)).toEqual(['/matches', '/standings']);
+    expect(events.map((event) => event.fingerprint)).toEqual([
+      ['PublicAnswerError', '/matches', 'invalid_type round'],
+      ['PublicAnswerError', '/standings', 'invalid_type place'],
+    ]);
+    expectNoPersonalData(bodies.join('\n'));
+  });
+
   it('PLT-006 AC1: a real database failure while adding a player is reported with its SQLSTATE, not the name, phone or SQL', async () => {
     const { reporter, bodies } = captured();
     const app = registerErrorHandlers(new Hono().route('/api/admin/players', createRegistrationRoutes(failing.db)), {
@@ -228,5 +289,76 @@ describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once
     expectNoPersonalData(text);
     expect(text).not.toContain('does not exist');
     expect(text.toLowerCase()).not.toContain('insert into');
+  });
+});
+
+describe('PLT-006 AC1: one repeating server failure cannot use up the Sentry quota (#1541)', () => {
+  const FIRST = '1b4e28ba-2fa1-4d3b-8e5a-6c1f0d9a7b32';
+  const SECOND = '9c858901-8a57-4791-81fe-4c455b099bc9';
+
+  function failingApp() {
+    let at = 0;
+    const lines: string[] = [];
+    const { reporter, bodies } = captured(() => at);
+    const app = registerErrorHandlers(
+      new Hono()
+        .get('/api/matches/:id', (c) => {
+          if (c.req.query('kind') === 'type') throw new TypeError('boom');
+          throw Object.assign(new Error('boom'), c.req.query('code') ? { code: c.req.query('code') } : {});
+        })
+        .get('/api/public/tournaments/:id', () => {
+          throw new Error('boom');
+        })
+        .get('/api/other', () => {
+          throw new Error('boom');
+        }),
+      { report: combineReporters(createLogReporter(createLogger((line) => lines.push(line))), reporter.report) },
+    );
+    const sent = async () => {
+      await reporter.flush();
+      return sentEvents(bodies).length;
+    };
+    return {
+      lines,
+      sent,
+      call: (path: string) => app.request(path),
+      later: (ms: number) => {
+        at += ms;
+      },
+    };
+  }
+
+  it('PLT-006 AC1: 100 equal failures in a minute send 5 reports and write 100 log lines', async () => {
+    const { call, later, sent, lines } = failingApp();
+    for (let i = 0; i < 100; i += 1) {
+      // Another record's id is the same failure.
+      expect((await call(`/api/matches/${i % 2 ? FIRST : SECOND}`)).status).toBe(500);
+      later(500);
+    }
+    expect(await sent()).toBe(5);
+    expect(lines).toHaveLength(100);
+  });
+
+  it('PLT-006 AC1: a different id in the same route is the same failure, whatever its form', async () => {
+    const { call, sent, lines } = failingApp();
+    for (let i = 0; i < 30; i += 1) await call(`/api/public/tournaments/abc${i}%00`);
+    expect(await sent()).toBe(5);
+    expect(lines).toHaveLength(30);
+  });
+
+  it('PLT-006 AC1: another class, code or path has its own limit, and a new minute starts again', async () => {
+    const { call, later, sent } = failingApp();
+    for (let i = 0; i < 6; i += 1) await call(`/api/matches/${FIRST}`);
+    expect(await sent()).toBe(5);
+    await call(`/api/matches/${FIRST}?kind=type`);
+    await call(`/api/matches/${FIRST}?code=23505`);
+    await call('/api/other');
+    expect(await sent()).toBe(8);
+    later(59_999);
+    await call(`/api/matches/${FIRST}`);
+    expect(await sent()).toBe(8);
+    later(1);
+    await call(`/api/matches/${FIRST}`);
+    expect(await sent()).toBe(9);
   });
 });

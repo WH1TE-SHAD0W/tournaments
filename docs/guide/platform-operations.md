@@ -60,10 +60,23 @@ tried (the drill, #252), do not restore on event day.
 
 ## Error reports (Sentry)
 When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
-error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds the
-error's class, its database code (for example `42P01`), the stack frames, the method and the path with tokens masked.
-It never holds the error's message, the request body, the query string, cookies, headers or the host name, so look up
-the details in the server's log by the time and the path.
+error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds
+the error's class, its database code (for example `42P01`), the stack frames, the method and the path with tokens
+masked. A public answer that does not match its own rules is not sent; its report names the wrong fields (`issues`),
+never their values. While the database is away or too busy (no free connection, or a query longer than 5 seconds),
+requests answer `503` and are only logged (`database not available for a request`), not reported. A report never holds
+the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
+the server's log by the time and the path.
+
+Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
+how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
+a server at most 5 a minute for the same failure; every server failure still has its log line. A reload of the page
+starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
+`cross_origin`.
+
+**The server restarted by itself.** Look for the line `server crashed` in the app's log: it holds the error's class, its
+code and the places in the code (`stack`), never the message or any player's data. With `SENTRY_DSN` set, Sentry has the
+same error, marked `fatal`. Docker starts the server again by itself.
 
 ## Rehearse with fake players
 - `pnpm seed` fills a development database with synthetic Slovak players ([quick-start.md](quick-start.md)).

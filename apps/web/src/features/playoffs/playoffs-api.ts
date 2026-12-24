@@ -74,9 +74,16 @@ export interface QualifiersView {
     players: PlayerRef[];
     positionFrom: number;
     positionTo: number;
-    qualified: number;
+    /** How many of them go through; null while the comparison between groups decides it. */
+    spots: number | null;
+    /** The tie crosses the cut, so the admin chooses its decider (RUL-010 item 5); false: the draw orders it. */
     heldBack: boolean;
+    decider: LastSpotDecider | null;
   }>;
+  /** Ties inside a group a decider has ordered; `chosen` go through. Absent in an older answer. */
+  settledGroupTies?: Array<{ groupId: string; groupName: string; players: PlayerRef[]; decider: LastSpotDecider }>;
+  /** Level players wait for the recorded draw, also while other ties are open. Absent in an older answer. */
+  drawPending?: boolean;
   lastSpotTie: LastSpotTie | null;
   /**
    * BRK-004 item 7, ADM-019 item 4: per group, the club players skipped at qualification (ADM-018) and the eligible
@@ -235,11 +242,17 @@ export function confirmBracket(queryClient: QueryClient, divisionId: string, inp
   );
 }
 
-/** BRK-003 item 1, RUL-010 item 1: the admin's decider for the tie for the last spot. */
-export function chooseTieDecider(queryClient: QueryClient, divisionId: string, decider: TieDecider) {
+/** What the admin chose: a decider for the tie inside `groupId`, or without it for the tie for the last spot. */
+export interface DeciderChoice {
+  decider: TieDecider;
+  groupId?: string;
+}
+
+/** BRK-003 item 1, RUL-010 items 1 and 5: the admin's decider for a tie. */
+export function chooseTieDecider(queryClient: QueryClient, divisionId: string, choice: DeciderChoice) {
   return adminRequest(queryClient, async () =>
     read<{ decider: TieDecider; seed: number | null; chosen: string[] | null }>(
-      await routes()['tie-decider'].$post({ param: { divisionId } }, jsonInit({ decider })),
+      await routes()['tie-decider'].$post({ param: { divisionId } }, jsonInit(choice)),
       hasKey('decider'),
     ),
   );

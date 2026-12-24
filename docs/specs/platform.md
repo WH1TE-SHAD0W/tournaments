@@ -108,7 +108,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`; item 3 waits for #1545's build
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`); item 3 waits for #1545's build
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -118,14 +118,21 @@ The conventions every module follows, and what it takes to run the app reliably 
      items 1 and 7), exactly as it is: the filter of item 2 does not mask or shorten it, also when it holds a long run of
      digits. Checked by a test on each side with a synthetic SHA that holds ten digits in a row, and on staging: a
      synthetic error from the browser and one from the server show the deployed tag as their release.
-- **Default:** item 3: the stack passes its image tag to the app container, and the browser learns it from
+- **Default:** So that one repeating error cannot use up the Sentry quota, reports are limited. The web app
+  sends at most 10 per page load, and at most 2 with the same error class and first stack position. A
+  browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
+  issue, at most 2 per page load, outside the 10. The server sends at most 5 a minute with the same error
+  class, database code and route (a different id in the path is the same route), for each running server; its log line is
+  always written.
+  Item 3: the stack passes its image tag to the app container, and the browser learns it from
   `GET /api/config` (PLT-002 item 3). A page therefore reports the version of the server it asked, which can differ
   from its own files around a deploy or rollback (the answer is cached for up to a minute, cluster nodes change one at a
   time, and an installed app may still run the previous files); a browser error from that time may belong to the version
   before or after. Without a tag (development, tests), or with one that
   is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
   that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
+  default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
   its Default settled by default, 2026-12-24. Status back to accepted until it is built.
 
 ### PLT-007 Backups on event day
@@ -402,7 +409,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
 - **Status:** implemented
-- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); tests: `apps/server/src/lib/db-failover.test.ts`
+- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); #1538 (the Default, public reads); tests: `apps/server/src/lib/db-failover.test.ts`
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
@@ -411,6 +418,10 @@ The conventions every module follows, and what it takes to run the app reliably 
      the same request id.
   3. The live listener's reconnect delay is capped at 2 s, so live updates resume within 2 s of a new leader taking
      connections.
+- **Default:** item 2's answer also covers the public reads: with the database away or read-only they answer
+  `503 DB_UNAVAILABLE`, and with a full pool or a statement past 5 s `503 SERVER_BUSY`, both with `Retry-After: 1`
+  instead of `500`; they are logged by the error's code and are not reported to Sentry (#1538).
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353. 2026-12-21: item 2 also counts `57P02` (crash
   shutdown) and `53300` (too many connections), and the code is spelled `DB_UNAVAILABLE` like the rest of the error
-  catalogue; settled by default, 2026-12-21 (#1349). 2026-12-21: that wording delivered by #1368.
+  catalogue; settled by default, 2026-12-21 (#1349). 2026-12-21: that wording delivered by #1368. 2026-12-24: public reads answer the same `503`;
+  settled by default, 2026-12-24 (#1538).

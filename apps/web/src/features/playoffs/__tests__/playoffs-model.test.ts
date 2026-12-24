@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildBracket } from '@tournaments/rules';
-import { bracketColumns, canChooseDecider, confirmBlock, countText, lastSpotTieOpen, sheetRounds, suggestedTotal } from '../playoffs-model';
+import { bracketColumns, canChooseDecider, confirmBlock, countText, lastSpotTieOpen, openTies, ruleReadOnly, sheetRounds, suggestedTotal } from '../playoffs-model';
 import { sheetGeometry } from '../../dashboard/playoffs/bracket-sheet';
-import { previewFor, settledView, tiedView } from './fixtures';
+import { groupTiedView, previewFor, settledView, tiedView } from './fixtures';
 
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => ({ seed: i + 1, playerId: `p-${i + 1}`, groupId: i % 2 ? 'g-b' : 'g-a' }));
 
@@ -43,7 +43,7 @@ describe('playoffs-model', () => {
     const tied = tiedView();
     expect(lastSpotTieOpen(tied)).toBe(true);
     expect(canChooseDecider(tied)).toBe(true);
-    expect(canChooseDecider({ ...tied, groupTies: [{ groupId: 'g-a', groupName: 'Skupina A', players: [], positionFrom: 2, positionTo: 3, qualified: 1, heldBack: true }] })).toBe(false);
+    expect(canChooseDecider({ ...tied, groupTies: [{ groupId: 'g-a', groupName: 'Skupina A', players: [], positionFrom: 2, positionTo: 3, spots: 1, heldBack: true, decider: null }] })).toBe(false);
     const waiting = tiedView();
     waiting.lastSpotTie!.decider = { kind: 'mini_round_robin', status: 'waiting', matchIds: ['m-1'], seed: null, chosen: null };
     expect(canChooseDecider(waiting)).toBe(false);
@@ -51,6 +51,30 @@ describe('playoffs-model', () => {
     again.lastSpotTie!.decider = { kind: 'play_in', status: 'still_tied', matchIds: ['m-1'], seed: null, chosen: null };
     expect(canChooseDecider(again)).toBe(true);
     expect(lastSpotTieOpen(settledView())).toBe(false);
+  });
+
+  it('RUL-010 AC5: ties inside groups come first by group name; the last spot waits for them', () => {
+    const view = groupTiedView();
+    expect(openTies(view).map((t) => [t.key, t.choosable])).toEqual([['g-a', true], ['g-b', true]]);
+    const both = { ...view, lastSpotTie: tiedView().lastSpotTie };
+    expect(openTies(both).map((t) => [t.key, t.choosable])).toEqual([['g-a', true], ['g-b', true], ['last-spot', false]]);
+    // A tie that only needs the draw is not the admin's to decide.
+    expect(openTies({ ...view, groupTies: view.groupTies.map((g) => ({ ...g, heldBack: false })) })).toEqual([]);
+    expect(openTies(settledView())).toEqual([]);
+  });
+
+  it('RUL-010 AC5, BRK-003 AC2: Confirm names what is left to do: a tie to decide, a draw, then the matches', () => {
+    const view = groupTiedView();
+    const waiting = { kind: 'mini_round_robin' as const, status: 'waiting' as const, matchIds: ['m-1'], seed: null, chosen: null };
+    const allWaiting = { ...view, groupTies: view.groupTies.map((g) => ({ ...g, decider: waiting })) };
+    expect(confirmBlock(view, previewFor(view))).toBe('groupTie');
+    expect(confirmBlock({ ...allWaiting, drawPending: true }, previewFor(view))).toBe('seedDraw');
+    expect(confirmBlock(allWaiting, previewFor(view))).toBe('groupDeciderWaiting');
+    // The rule cannot change once a decider has matches, also after they are played.
+    expect(ruleReadOnly(view)).toBe(false);
+    expect(ruleReadOnly(allWaiting)).toBe(true);
+    const done = { groupId: 'g-a', groupName: 'Skupina A', players: [], decider: { ...waiting, status: 'settled' as const } };
+    expect(ruleReadOnly({ ...settledView(), settledGroupTies: [done] })).toBe(true);
   });
 
   it('BRK-003 AC2, BRK-004 AC3: Confirm is allowed only for a settled view with a buildable preview', () => {

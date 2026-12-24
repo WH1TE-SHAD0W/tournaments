@@ -60,6 +60,15 @@ export function deciderEntry(draws: readonly StoredDraw[], position: number, pla
   return draws.find((d) => d.kind === 'tie_decider' && d.key === key);
 }
 
+/**
+ * The stored record for a tie inside one group, found by its players alone (RUL-010 item 5): their recorded order stays
+ * valid when only the cut, or a player above them, moves.
+ */
+export function groupTieEntry(draws: readonly StoredDraw[], kind: StoredDraw['kind'], players: readonly TiedPlayer[]): StoredDraw | undefined {
+  const key = tieKey(1, players);
+  return draws.find((d) => d.kind === kind && tieKey(1, d.players) === key);
+}
+
 /** The column value to write: the entries that could not be read stay exactly as they were. */
 export function serializeDraws(read: { unreadable: readonly unknown[] }, draws: readonly StoredDraw[]): { version: 1; draws: unknown[] } {
   return { version: 1, draws: [...read.unreadable, ...draws] };
