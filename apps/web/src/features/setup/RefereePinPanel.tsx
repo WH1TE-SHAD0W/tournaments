@@ -67,24 +67,36 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   // ADM-004 item 5: the current PIN, asked for only on "Show PIN" and kept in this component's state only.
   // Kept with the version it was read at: a new version may carry a new PIN, so the old one is no longer shown.
   const [revealed, setRevealed] = useState<{ pin: string | null; error: string | null; version: string } | null>(null);
-  const [revealing, setRevealing] = useState(false);
   const current = revealed?.version === record.version ? revealed : null;
   const currentPin = current?.pin ?? null;
   const revealError = current?.error ?? null;
+  // "Show PIN" was pressed and its answer is not on screen yet.
+  const [revealing, setRevealing] = useState(false);
 
-  async function reveal() {
-    const version = record.version;
-    setRevealing(true);
+  function reveal() {
     setRevealed(null);
-    try {
-      const pin = await adminRequest(queryClient, () => fetchSharedPin(kind));
-      setRevealed({ pin, error: null, version });
-    } catch (error) {
-      setRevealed({ pin: null, error: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network'), version });
-    } finally {
-      setRevealing(false);
-    }
+    setRevealing(true);
   }
+
+  // A save moves the tournament version and may replace the PIN (#1222). So the read waits for a running save, and an
+  // answer that a save or a new version overtook is dropped and read again: the press never ends in nothing.
+  useEffect(() => {
+    if (!revealing || busy) return;
+    let overtaken = false;
+    const version = record.version;
+    const answer = (pin: string | null, error: string | null) => {
+      if (overtaken) return;
+      setRevealed({ pin, error, version });
+      setRevealing(false);
+    };
+    adminRequest(queryClient, () => fetchSharedPin(kind)).then(
+      (pin) => answer(pin, null),
+      (error: unknown) => answer(null, error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network')),
+    );
+    return () => {
+      overtaken = true;
+    };
+  }, [revealing, busy, record.version, kind, queryClient, t]);
 
   // Focus: the question takes it when it opens; otherwise a step's end puts it back on the form.
   useEffect(() => {
@@ -192,8 +204,8 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
               type="button"
               aria-controls={currentPin !== null ? `${ids}-current` : undefined}
               aria-expanded={currentPin !== null}
-              disabled={revealing}
-              onClick={() => (currentPin !== null ? setRevealed(null) : void reveal())}
+              disabled={revealing || (busy && currentPin === null)}
+              onClick={() => (currentPin !== null ? setRevealed(null) : reveal())}
             >
               <KeyRound aria-hidden="true" />
               {currentPin !== null ? t(`${copy}.conceal`) : revealing ? t(`${copy}.revealing`) : t(`${copy}.reveal`)}

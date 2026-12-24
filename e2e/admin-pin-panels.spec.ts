@@ -173,4 +173,41 @@ test.describe('PIN panels on the setup screen', () => {
     expect((await saved).status()).toBe(200);
     await expect(page.getByText(/PIN je zmenený\. Celá obsluha bufetu bola odhlásená/)).toBeVisible();
   });
+
+  test('ADM-004 AC5, BUF-001 AC2: "Show current PIN" waits while the PIN change is saving, then shows the new PIN (#1222)', async ({ page }, testInfo) => {
+    const phone = testInfo.project.name === 'phone-webkit';
+    await signInAdminPage(page, stack.fixture.web);
+    // A slow connection: the save reaches the real server only when the test lets it.
+    let release = () => {};
+    await page.route('**/api/admin/t/current/tournament', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      await new Promise<void>((resolve) => (release = resolve));
+      return route.continue();
+    });
+    await page.goto(`${stack.fixture.web}${SETUP}`);
+    for (const kind of [
+      { heading: 'Spoločný PIN rozhodcov', field: 'SPOLOČNÝ PIN ROZHODCOV', change: 'Zmeniť PIN', confirm: 'Áno, zmeniť PIN', reveal: 'Zobraziť aktuálny PIN', pin: phone ? '50917263' : '50917264' },
+      { heading: 'Spoločný PIN bufetu', field: 'SPOLOČNÝ PIN BUFETU', change: 'Zmeniť PIN bufetu', confirm: 'Áno, zmeniť PIN bufetu', reveal: 'Zobraziť aktuálny PIN bufetu', pin: phone ? '60917263' : '60917264' },
+    ]) {
+      const section = panel(page, kind.heading);
+      const change = section.getByRole('button', { name: kind.change, exact: true });
+      const reveal = section.getByRole('button', { name: kind.reveal, exact: true });
+      await section.getByLabel(kind.field).fill(kind.pin);
+      if (phone) {
+        await change.tap();
+        await expect(section.getByRole('tooltip')).toBeVisible();
+        await change.tap();
+      } else {
+        await change.click();
+      }
+      const sent = page.waitForRequest((req) => req.url().endsWith('/api/admin/t/current/tournament') && req.method() === 'PATCH');
+      await section.getByRole('button', { name: kind.confirm, exact: true }).click();
+      await sent;
+      await expect(reveal).toBeDisabled();
+      release();
+      await expect(reveal).toBeEnabled();
+      await reveal.click();
+      await expect(section.locator('output')).toHaveText(kind.pin);
+    }
+  });
 });
