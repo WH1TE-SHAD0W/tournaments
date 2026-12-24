@@ -84,7 +84,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run); item 4 by #1583 (`compose/ansible/roles/release/tasks/main.yml` and `compose/backup.sh`, test `apps/server/src/lib/log-limits.test.ts`; its check on staging is still to run); item 5 waits for its issue
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run); item 4 by #1583 (`compose/ansible/roles/release/tasks/main.yml` and `compose/backup.sh`, test `apps/server/src/lib/log-limits.test.ts`; its check on staging is still to run); item 5 by #1584 (`compose/logs.sh`, test `apps/server/src/lib/logs-script.test.ts`; its check on the cluster is still to run)
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
@@ -131,11 +131,11 @@ The conventions every module follows, and what it takes to run the app reliably 
   numbers and what a deploy deletes settled by default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: Docker keeps
   the newest 30 MB of each container and a failed deploy's output stays on the VM, limited (items 3 and 4 as written); a
   script reads the logs of all nodes now, a central store is decided later: item 5 added, its Default settled by default,
-  2026-12-24. 2026-12-24: item 4 built by #1583.
+  2026-12-24. 2026-12-24: item 4 built by #1583. 2026-12-24: item 5 built by #1584.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. Item 7 by #1578, in place of #1541's limits: `limitReport` in `apps/web/src/lib/sentry-limit.ts` (failed API calls by status and code since #1563; test `apps/web/src/lib/sentry.test.tsx`) and `createReportLimit` in `apps/server/src/lib/sentry-limit.ts` (test `apps/server/src/lib/sentry.test.ts`); its outage kind waits for #1579. The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted. One request id by #1540: `apps/server/src/lib/request-id.ts` (test `apps/server/src/lib/request-id.test.ts`) and, in the web app's reports, `requestIdOf` in `apps/web/src/lib/sentry-scrub.ts` (test `apps/web/src/lib/sentry.test.tsx`); item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run; item 4's test, item 6 and the rest of item 5 (sign-in errors, a `500` raised on purpose, the outage report) wait for their issues
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. Item 7 by #1578, in place of #1541's limits: `limitReport` in `apps/web/src/lib/sentry-limit.ts` (failed API calls by status and code since #1563; test `apps/web/src/lib/sentry.test.tsx`) and `createReportLimit` in `apps/server/src/lib/sentry-limit.ts` (test `apps/server/src/lib/sentry.test.ts`); its outage kind waits for #1579. The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted. One request id by #1540: `apps/server/src/lib/request-id.ts` (test `apps/server/src/lib/request-id.test.ts`) and, in the web app's reports, `requestIdOf` in `apps/web/src/lib/sentry-scrub.ts` (test `apps/web/src/lib/sentry.test.tsx`); item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run; item 4's test by #1581: `apps/server/src/lib/errors-not-stored.test.ts`; item 6 and the rest of item 5 (sign-in errors, a `500` raised on purpose, the outage report) wait for their issues
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -439,9 +439,9 @@ The conventions every module follows, and what it takes to run the app reliably 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted
 - **Delivered by:** #1093 for items 1 (the routes; the buffet page by #1090, `apps/web/src/features/buffet/`, its
-  cookie's server side by #1089), 2 (for `/admin` as in its Default, pending the owner), 3 and 4
+  cookie's server side by #1089), 2 (the in-app move of `/referee`, `/register` and `/player` as in its Default, pending the owner), 3 and 4
   (`apps/web/src/routes/t.$tournamentId.buffet.tsx`, `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
-  `apps/web/src/features/tournament-site/LegacyRedirect.tsx`, and the signed-out `/admin` rule in
+  `apps/web/src/features/tournament-site/LegacyRedirect.tsx`; `/admin` as changed by #1383 in
   `apps/web/src/features/admin/AdminGuard.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`,
   `e2e/sign-in-links.spec.ts`, `e2e/route-sweep.ts`)
 - **Acceptance:**
@@ -449,14 +449,13 @@ The conventions every module follows, and what it takes to run the app reliably 
      (BUF-004), `/t/<tournament>/referee` (SCO-001 item 7) and `/t/<tournament>/admin` (the admin sign-in with that
      tournament already chosen, ADM-002). The tournament travels through sign-in and the role cookie (BUF-002 item 5,
      SCO-001 item 6).
-  2. The old global routes `/referee`, `/admin`, `/register` and `/player` redirect (`302`) to the matching
+  2. The old global routes `/referee`, `/register` and `/player` redirect (`302`) to the matching
      `/t/<tournament>/…` route while exactly one tournament is active; with several or none active they open the
-     tournament list (DSH-009) and never guess. Default: "active" is a tournament `/turnaje` lists (neither archived nor
+     tournament list (DSH-009) and never guess. `/admin` is never sent on to one tournament: a signed-out visitor
+     signs in and lands on the console's tournament list (ADM-011 item 1), and a signed-in admin keeps that list. Default: "active" is a tournament `/turnaje` lists (neither archived nor
      deleted; that list carries no state); the query string travels with the move (`?token=`, `?t=`); a list that
      cannot be read in 5 s counts as "several or none". Default, pending the owner (asked in #1093): the web app makes
-     the move and replaces the address in the history instead of an HTTP `302` from the server; for `/admin` only a
-     visitor without an admin session is sent on (to the sign-in of `/t/<id>/admin`), and a signed-in admin keeps the
-     tournament list at `/admin` (ADM-011 item 1).
+     the move and replaces the address in the history instead of an HTTP `302` from the server.
   3. An unknown or deleted `<tournament>` in any of these routes shows the not-found screen (DSH-010); `/buffet`,
      `/referee` and `/admin` of a tournament reveal no data without their role's session (`401`, BUF-007, SCO-001).
   4. Registration stays linked per tournament (`/t/<tournament>/register`, REG-001).
@@ -467,7 +466,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   buffet and admin routes and the redirects. Item 2's redirect rule settled by default, 2026-12-18. Item 5 flags the
   new public routes for the owner's confirmation (AGENTS §1). 2026-12-19: items 1 to 4 delivered by #1093, apart from
   the buffet page itself (#1090); item 2's Default settled by default, 2026-12-19, its `/admin` part and the in-app move
-  pending the owner (#1093).
+  pending the owner (#1093). 2026-12-24: item 2 changed for `/admin`, which now always signs in to the tournament
+  list (owner answer, 2026-12-24, #1383); the in-app move of the other three routes stays pending.
 
 ### PLT-015 Production runs as a three-node cluster that fails over by itself
 - **Status:** proposed

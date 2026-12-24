@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { eq, lt } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { serialize } from 'hono/utils/cookie';
@@ -140,14 +140,6 @@ export interface DeviceLimiter {
   begin(c: Context, subject: string): Promise<DeviceAttempt>;
 }
 
-/**
- * Removes counters whose window ended more than a day ago (every window used by the app is
- * shorter). Cheap: one delete on the `window_start` index, run for about 1 in 100 attempts.
- */
-export async function purgeOldRateLimits(db: Db): Promise<void> {
-  await db.delete(rateLimits).where(lt(rateLimits.windowStart, new Date(Date.now() - 24 * 60 * 60 * 1000)));
-}
-
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -254,9 +246,6 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
 
   return {
     async begin(c, subject) {
-      if (Math.random() < 0.01) {
-        void purgeOldRateLimits(db).catch(() => undefined);
-      }
       const subjectHash = sha256(subject);
       const device = readDevice(c, subjectHash);
       const cookieId = device?.id;

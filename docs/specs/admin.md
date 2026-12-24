@@ -139,7 +139,7 @@ and manage every tournament.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen); item 11 by #1264 (`apps/web/src/features/setup/PinChangeWarning.tsx`, `RefereePinPanel.tsx`, `SetupScreen.tsx`, `setup.css`; tests `apps/web/src/features/setup/__tests__/PinPanels.test.tsx`, `e2e/admin-pin-panels.spec.ts`); item 11 f by #1276 (the `admin-setup-pin-actions` group in `RefereePinPanel.tsx`, `setup.css`; test `e2e/admin-pin-panels.spec.ts`); item 11 f as one centred column by #1285 (`setup.css`, a comment in `RefereePinPanel.tsx`; test `e2e/admin-pin-panels.spec.ts`)
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen); item 11 by #1264 (`apps/web/src/features/setup/PinChangeWarning.tsx`, `RefereePinPanel.tsx`, `SetupScreen.tsx`, `setup.css`; tests `apps/web/src/features/setup/__tests__/PinPanels.test.tsx`, `e2e/admin-pin-panels.spec.ts`); item 11 f by #1276 (the `admin-setup-pin-actions` group in `RefereePinPanel.tsx`, `setup.css`; test `e2e/admin-pin-panels.spec.ts`); item 11 f as one centred column by #1285 (`setup.css`, a comment in `RefereePinPanel.tsx`; test `e2e/admin-pin-panels.spec.ts`); item 5 while a save runs by #1222 (`RefereePinPanel.tsx`; tests `apps/web/src/features/setup/__tests__/RevealWhileSaving.test.tsx`, `e2e/admin-pin-panels.spec.ts`)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
@@ -198,7 +198,9 @@ and manage every tournament.
   field shows no popup; the confirmation question still asks first. The side-by-side breakpoint is the
   builder's choice, as long as item 11 a holds at both viewports. (item 11 f) Each button keeps its own
   natural width (they are not stretched to one shared width), and the gap between buttons stays the
-  group's 8 px.
+  group's 8 px. (item 5) While a save that changes the tournament version (details, a PIN, settings, registration window,
+  status) is running, "Zobraziť aktuálny PIN" is disabled. A read overtaken by such a save, by a refetch of the record
+  or by a newer version is dropped and read again afterwards; each read is audited (item 7). The same for the buffet PIN.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
   2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
@@ -219,6 +221,8 @@ and manage every tournament.
   buttons in one centred column, one per line (was one group that wraps as needed). Its Default (natural
   widths, 8 px gap) settled by default, 2026-12-20. Back to `accepted` until the build delivers it.
   2026-12-20: item 11 f (one centred column) delivered by #1285.
+  2026-12-24: item 5 while a save is running (#1222): the button waits and an overtaken read is repeated; settled by
+  default, 2026-12-24.
 
 ### ADM-005 Audit log
 - **Status:** accepted
@@ -332,7 +336,7 @@ and manage every tournament.
 
 ### ADM-011 The console lists, creates and chooses tournaments
 - **Status:** implemented
-- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; items 3 and 4 for players, registration, divisions and groups on the server: #1027 (`apps/server/src/lib/tournament-scope.ts`, `apps/server/src/modules/divisions/scope.ts`); items 3 and 5, server side (tables, flags, playoffs, audit, exports and the admin takeover under `/api/admin/t/:tournamentId/…`, `apps/server/src/modules/tournament/scoped-routes.ts` and `requireInTournament` in `apps/server/src/lib/tournament-scope.ts`; audit entries written with their tournament; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`) and item 4 for those routes: #1028; the screens (items 1 to 3, 6 and 8: the list at `/admin`, the create form at `/admin/new`, the chosen tournament's sections under `/admin/t/<id>/…`, its name, state and the way back in the frame, every admin request sent to `/api/admin/t/<id>/…` by `apps/web/src/lib/console-scope.ts`, `apps/web/src/features/tournaments/`, `apps/web/src/features/admin/console/AdminConsole.tsx`) and the setup routes per tournament (details, referee PIN, start and complete under `/api/admin/t/:tournamentId/tournament`, audited with their tournament; test `apps/server/src/modules/tournament/__tests__/console-setup-per-tournament.test.ts`): #1033
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; items 3 and 4 for players, registration, divisions and groups on the server: #1027 (`apps/server/src/lib/tournament-scope.ts`, `apps/server/src/modules/divisions/scope.ts`); items 3 and 5, server side (tables, flags, playoffs, audit, exports and the admin takeover under `/api/admin/t/:tournamentId/…`, `apps/server/src/modules/tournament/scoped-routes.ts` and `requireInTournament` in `apps/server/src/lib/tournament-scope.ts`; audit entries written with their tournament; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`) and item 4 for those routes: #1028; the screens (items 1 to 3, 6 and 8: the list at `/admin`, the create form at `/admin/new`, the chosen tournament's sections under `/admin/t/<id>/…`, its name, state and the way back in the frame, every admin request sent to `/api/admin/t/<id>/…` by `apps/web/src/lib/console-scope.ts`, `apps/web/src/features/tournaments/`, `apps/web/src/features/admin/console/AdminConsole.tsx`) and the setup routes per tournament (details, referee PIN, start and complete under `/api/admin/t/:tournamentId/tournament`, audited with their tournament; test `apps/server/src/modules/tournament/__tests__/console-setup-per-tournament.test.ts`): #1033; item 9: #1383 (`apps/web/src/features/admin/AdminGuard.tsx`; `__tests__/AdminGuard.test.tsx`, `e2e/admin-session-guard.spec.ts`)
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
@@ -354,6 +358,9 @@ and manage every tournament.
      belongs to one tournament.
   8. Default: the console screens of a chosen tournament live under `/admin/t/<id>/…`; the chosen
      tournament is remembered in the URL only.
+  9. Default: a sign-in opens the tournament list of item 1. A page is opened instead only when a signed-out
+     visitor asked for it (a link, or a tournament's **Admin**, PLT-014 item 1); a session that ends while a
+     page is open does not keep that page.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform); it overrides the
   earlier answer that only the public site works per tournament. Item 6 settled by default,
   2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
@@ -361,6 +368,7 @@ and manage every tournament.
   2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028. 2026-12-18: the console screens delivered by #1033; status implemented.
   2026-12-18: owner's answer (#1067): item 4's answer for another organiser's tournament is `403`, not
   `404`; an unknown id stays `404` (ADR 0016 amendment).
+  2026-12-24: item 9 added, settled by default, 2026-12-24, and delivered by #1383.
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** implemented

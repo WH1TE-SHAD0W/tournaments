@@ -8,6 +8,7 @@ import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
 import { installCrashHandlers } from './lib/crash.js';
+import { startExpiredRowCleanup } from './lib/expired-rows.js';
 import { errorClass, errorCode } from './lib/error-info.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
 import { releaseOf } from './lib/release.js';
@@ -46,6 +47,7 @@ announcePublicConfigProblems(logger);
 
 // One pool for the app, Better Auth, the admin seed and the live hub's table list (one read every 15 s).
 const db = createDb(createPool(env.DATABASE_URL));
+startExpiredRowCleanup(db, { logger });
 
 // Create the admin accounts from ADMIN_1_* / ADMIN_2_* that do not exist yet (ADM-001 AC3).
 // The messages name a variable, never a value.
