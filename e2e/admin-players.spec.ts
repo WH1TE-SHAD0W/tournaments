@@ -109,8 +109,8 @@ test('ADM-003 AC1: a missing age or sex shows an empty value, never 0 or null', 
   const row = page.getByRole('row', { name: /Peter Novák/ });
   await expect(row).toBeVisible();
   await expect(row).not.toContainText('null');
-  await expect(row.getByRole('cell').nth(2)).not.toHaveText('0');
   await expect(row.getByRole('cell').nth(3)).not.toHaveText('0');
+  await expect(row.getByRole('cell').nth(4)).not.toHaveText('0');
 });
 
 test('ADM-003 AC2: a name typed without diacritics finds the player', async ({ page }) => {

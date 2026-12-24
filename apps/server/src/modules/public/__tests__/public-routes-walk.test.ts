@@ -13,6 +13,7 @@ import { hashPersonalToken } from '../../registration/service.js';
 import { tables } from '../../tables/schema.js';
 import { sponsors } from '../../sponsors/schema.js';
 import { refreshments } from '../../buffet/schema.js';
+import { hashPin } from '../../tournament/service.js';
 import { games, issueFlags, matches } from '../../scoring/schema.js';
 import { signIn, symmetricGroup } from '../../playoffs/helpers.test-util.js';
 import { publicPlayerPageSchema } from '../schemas.js';
@@ -57,6 +58,10 @@ const SPONSOR_ID = '00000000-0000-4000-8000-000000001390';
 const LOGO_KEY = sponsorLogoKey('current', SPONSOR_ID, 'c'.repeat(64));
 /** SPN-009 AC2: when player `m4` got food; only the page of their own token may show it. */
 const SERVED_AT = '2026-12-29T11:22:33.444Z';
+/** PRV-001 AC7: when every seeded player arrived; no public, referee or buffet answer may show it. */
+const ARRIVED_AT = '2026-12-29T06:17:28.391Z';
+const REFEREE_PIN = '71935028';
+const BUFFET_PIN = '48203917';
 const FLAG_REFEREE = 'Rozhodca-flag-not-public-431';
 const ADMIN_EMAIL = 'admin-431@example.test';
 
@@ -100,6 +105,7 @@ async function addPlayer(
   const [row] = await db.insert(players).values({ tournamentId: 'current',
     name, age: opts.age, sex: opts.sex, phone, email, personalTokenHash: tokenHash,
     divisionId: opts.divisionId, status: opts.status ?? 'active', source: 'qr',
+    arrivedAt: new Date(ARRIVED_AT),
     showName: opts.nickname === undefined, nickname: opts.nickname ?? null,
   }).returning();
   seeded[key] = { id: row!.id, name, publicName: opts.nickname ?? name, token, tokenHash, phone, email };
@@ -249,6 +255,8 @@ function expectNoPrivateData({ privateValues, seeded }: Ctx, route: string, url:
   for (const value of privateValues) expect(text.includes(value), `${url}: seeded private value in the answer`).toBe(false);
   // SPN-009 AC2: a serving time only on the served player's own page.
   if (!url.includes(seeded.m4!.token) && url !== '/api/player (m4)') expect(text, `${url}: a serving time`).not.toContain('11:22:33');
+  // PRV-001 AC7: no arrival time, in UTC or as Postgres text.
+  expect(text, `${url}: an arrival time`).not.toContain('06:17:28');
   // Statuses other than withdrawn are never shown; no public enum uses these words (DSH and LIV schemas).
   for (const status of ['"active"', '"pending"', '"waitlist"']) expect(text, `${url}: player status`).not.toContain(status);
   // No hash of any kind (sha256 hex).
@@ -357,6 +365,32 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
       expect([401, 403], `${url} answered ${res.status} without credentials`).toContain(res.status);
       const text = await res.text();
       for (const value of privateValues) expect(text.includes(value), `${url}: private value in the refusal`).toBe(false);
+    }
+  }));
+
+  it('PRV-001 AC7: a signed-in referee and a buffet server get no attendance field and no arrival time from any of their GET routes', () => withSeed(async (ctx) => {
+    const { app, db, seeded } = ctx;
+    await db.update(tournaments).set({ refereePinHash: await hashPin(REFEREE_PIN), buffetPinHash: await hashPin(BUFFET_PIN) }).where(eq(tournaments.id, 'current'));
+    for (const [area, pin, idParam] of [['referee', REFEREE_PIN, 'kx-live'], ['buffet', BUFFET_PIN, seeded.k0!.id]] as const) {
+      const prefix = `/api/${area}/t/:tournamentId/`;
+      const signedIn = await app.request(`/api/${area}/t/current/signin`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-device-id': DEVICE }, body: JSON.stringify({ pin, name: 'Peter Novák' }),
+      });
+      expect(signedIn.status, `${area} sign-in`).toBe(200);
+      const cookie = signedIn.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+      const routes = [...new Set(app.routes.filter((r) => r.method === 'GET' && isConcrete(r.path) && r.path.startsWith(prefix)).map((r) => r.path))];
+      expect(routes.length, `${area} routes`).toBeGreaterThan(0);
+      let withPlayers = 0;
+      for (const route of routes) {
+        const url = route.replace(':tournamentId', 'current').replace(/:([A-Za-z0-9_]+)/g, idParam);
+        const res = await app.request(url, { headers: { Cookie: cookie, 'x-device-id': DEVICE } });
+        expect(res.status, url).toBe(200);
+        const text = await res.text();
+        if (text.includes(seeded.k0!.name) || text.includes(seeded.k3!.name)) withPlayers++;
+        expect(text, `${url}: an attendance field`).not.toMatch(/arriv/i);
+        expect(text, `${url}: an arrival time`).not.toContain('06:17:28');
+      }
+      expect(withPlayers, `${area}: a route with player names`).toBeGreaterThan(0);
     }
   }));
 

@@ -89,7 +89,6 @@
   "groups": {
     "standings": "Tabuľka: {{division}}, {{name}}",
     "player": "HRÁČ",
-    "won": "VÝHRY",
     "sets": "SETY",
     "points": "BODY",
     "setsValue": "{{won}}–{{lost}}",

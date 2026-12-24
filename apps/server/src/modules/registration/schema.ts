@@ -28,6 +28,9 @@ export const players = pgTable('players', {
   // ADM-018 (#1323): a club player, marked by the admin only; ranked in the group but never advances. Admin-only:
   // public routes expose only the derived "mimo postupu" (ineligible) mark (PRV-001 item 5).
   clubPlayer: boolean('club_player').notNull().default(false),
+  // ADM-021 (#1477): when the organiser ticked the player as present; null means not present. Organiser's console only:
+  // no public, personal-link, referee or buffet answer carries it (PRV-001 item 7).
+  arrivedAt: timestamp('arrived_at', { withTimezone: true }),
   finalPlacing: integer('final_placing'), // nullable: 1 to 4 once the division is final (BRK-004)
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

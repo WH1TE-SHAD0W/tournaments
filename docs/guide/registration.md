@@ -37,6 +37,8 @@ Players cannot change or withdraw their own registration: they ask at the desk.
 | Delete a player's data on request | [privacy.md](privacy.md) |
 
 ## What the screen shows
+On the day, tick each player who turns up with **Prítomný** ([the check-in desk](admin-players.md)).
+
 **Hráči** has, from top to bottom: the possible duplicates, the players waiting for a decision, and the players
 list with search, division filter, **Pridať hráča** and **Importovať hráčov**. Age and sex are shown here only, to
 admins; phone and e-mail only when you edit a player.

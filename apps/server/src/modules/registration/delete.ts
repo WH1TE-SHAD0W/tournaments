@@ -102,6 +102,7 @@ export async function deletePlayerData(
             sex: null,
             phone: null,
             email: null,
+            arrivedAt: null, // ADM-021: when they came is about the person too
             personalTokenHash: DELETED_TOKEN_HASH,
             isDuplicate: false,
             updatedAt: when,

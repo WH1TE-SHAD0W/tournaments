@@ -24,7 +24,7 @@ import { SharedNames } from './SharedNames';
 import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
-import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
+import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
 const SEARCH_DELAY_MS = 300;
@@ -57,6 +57,8 @@ export function PlayersScreen() {
   const [divisionId, setDivisionId] = useState('');
   /** ADM-019 item 1: the "Klub" filter, empty for every player and `club` for the marked ones only. */
   const [clubFilter, setClubFilter] = useState<'' | 'club'>('');
+  /** ADM-003 item 6: the attendance filter, empty for every player (ADM-021). */
+  const [arrivedFilter, setArrivedFilter] = useState<'' | 'present' | 'missing'>('');
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const [form, setForm] = useState<OpenForm | null>(null);
   /** The import dialog and the button that opened it (REG-007 AC2, #373); the focus goes back to that button. */
@@ -87,8 +89,9 @@ export function PlayersScreen() {
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
     ...(divisionId ? { divisionId } : {}),
     ...(clubFilter === 'club' ? { clubPlayer: true } : {}),
+    ...(arrivedFilter ? { arrived: arrivedFilter === 'present' } : {}),
   };
-  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined);
+  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined || filter.arrived !== undefined);
 
   const divisions = useQuery({
     queryKey: divisionOptionsKey(),
@@ -115,6 +118,9 @@ export function PlayersScreen() {
   // The review of the waiting players reads the whole list, not the search or the division filter.
   const waiting = waitingOldestFirst(everyone.data ?? []);
   const activeCount = (everyone.data ?? []).filter((player) => player.status === 'active').length;
+  // ADM-021 item 5: the present ones among all active players, whatever the search and the filters show.
+  const expected = (everyone.data ?? []).filter(hasAttendance);
+  const presentCount = expected.filter((player) => player.arrivedAt).length;
   // ADM-019 item 1: how many players carry the mark, counted over the whole tournament, not over the filtered rows.
   const clubCount = (everyone.data ?? []).filter((player) => player.clubPlayer === true).length;
   // The withdraw dialog reads the player as the list says now: a player accepted meanwhile gets the normal text.
@@ -389,13 +395,31 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
-          <button type="button" className="admin-secondary-button" onClick={(event) => setImporting({ opener: event.currentTarget })} disabled={form !== null || importing !== null || rowDialogOpen}>
-            {t('import.open')}
-          </button>
-          <button type="button" className="admin-primary-button" onClick={(event) => openAdd(event.currentTarget)} disabled={form !== null}>
-            <Plus aria-hidden="true" />
-            {t('form.openAdd')}
-          </button>
+          {/* ADM-003 item 6: the attendance filter, the same select control. */}
+          <label className="admin-select-wrap">
+            <span className="sr-only">{t('arrived.filter.label')}</span>
+            <select value={arrivedFilter} onChange={(event) => setArrivedFilter(event.target.value as '' | 'present' | 'missing')}>
+              <option value="">{t('arrived.filter.all')}</option>
+              <option value="present">{t('arrived.filter.present')}</option>
+              <option value="missing">{t('arrived.filter.missing')}</option>
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
+          {/* ADM-021 item 5: only once the whole list is known, so it never says 0 while loading. */}
+          {everyone.data !== undefined && (
+            <strong className="admin-arrived-count">
+              {t('arrived.count', { present: presentCount, total: expected.length })}
+            </strong>
+          )}
+          <div className="admin-player-actions">
+            <button type="button" className="admin-secondary-button" onClick={(event) => setImporting({ opener: event.currentTarget })} disabled={form !== null || importing !== null || rowDialogOpen}>
+              {t('import.open')}
+            </button>
+            <button type="button" className="admin-primary-button" onClick={(event) => openAdd(event.currentTarget)} disabled={form !== null}>
+              <Plus aria-hidden="true" />
+              {t('form.openAdd')}
+            </button>
+          </div>
         </div>
         <PendingReview
           waiting={waiting}

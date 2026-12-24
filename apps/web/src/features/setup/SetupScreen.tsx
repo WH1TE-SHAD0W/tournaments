@@ -20,6 +20,7 @@ import { RegistrationSettingsPanel } from './RegistrationSettingsPanel';
 import { StandingsPanel } from './StandingsPanel';
 import { QueueSettingsPanel } from './QueueSettingsPanel';
 import { TvSettingsPanel } from './TvSettingsPanel';
+import { SupportSettingsPanel } from './SupportSettingsPanel';
 import { PanelNotice } from './PanelNotice';
 import { useKeepFocus, usePanelNotice } from './panel-notice';
 import {
@@ -87,6 +88,7 @@ export function SetupScreen() {
   // The tap-to-confirm switch (TAB-003 item 4) shares the tournament version as well.
   const [queuePending, setQueuePending] = useState(false);
   const [tvPending, setTvPending] = useState(false);
+  const [supportPending, setSupportPending] = useState(false);
   const saveRef = useRef<HTMLButtonElement>(null);
 
   const baseRecord = base ?? record ?? null;
@@ -125,7 +127,7 @@ export function SetupScreen() {
 
   const saving = saveMutation.isPending;
   useKeepFocus(saving, saveRef);
-  const detailsBusy = saving || pinPending || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending;
+  const detailsBusy = saving || pinPending || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending || supportPending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -192,7 +194,7 @@ export function SetupScreen() {
       {form && record && (
         <LifecyclePanel
           record={record}
-          busy={saving || pinPending || formatPending || registrationPending || settingsPending || standingsPending || queuePending || tvPending}
+          busy={saving || pinPending || formatPending || registrationPending || settingsPending || standingsPending || queuePending || tvPending || supportPending}
           onPendingChange={setLifecyclePending}
           onSaved={(saved) => {
             // The change moved the version: the details base moves to it only when the details are the same (as the others do).
@@ -265,7 +267,7 @@ export function SetupScreen() {
         <div className="admin-setup-pin-pair">
         <RefereePinPanel
           record={record}
-          detailsBusy={saving || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          detailsBusy={saving || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending || supportPending}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
@@ -278,7 +280,7 @@ export function SetupScreen() {
         <RefereePinPanel
           kind="buffet"
           record={record}
-          detailsBusy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          detailsBusy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending || supportPending}
           pending={buffetPinPending}
           onPendingChange={setBuffetPinPending}
           onSaved={(saved) => {
@@ -290,7 +292,7 @@ export function SetupScreen() {
       {form && record && (
         <MatchFormatPanel
           record={record}
-          busy={saving || pinPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          busy={saving || pinPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending || supportPending}
           pending={formatPending}
           onPendingChange={setFormatPending}
           onSaved={(saved) => {
@@ -302,7 +304,7 @@ export function SetupScreen() {
       {form && record && (
         <RegistrationPanel
           record={record}
-          busy={saving || pinPending || formatPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          busy={saving || pinPending || formatPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending || supportPending}
           onPendingChange={setRegistrationPending}
           onSaved={(saved) => {
             // The window moved the version: the details base moves to it only when the details are the same (as the PIN does).
@@ -313,7 +315,7 @@ export function SetupScreen() {
       {form && record && (
         <RegistrationSettingsPanel
           record={record}
-          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || standingsPending || queuePending || tvPending}
+          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || standingsPending || queuePending || tvPending || supportPending}
           pending={settingsPending}
           onPendingChange={setSettingsPending}
           onSaved={(saved) => {
@@ -325,7 +327,7 @@ export function SetupScreen() {
       {form && record && (
         <StandingsPanel
           record={record}
-          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || queuePending || tvPending}
+          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || queuePending || tvPending || supportPending}
           pending={standingsPending}
           onPendingChange={setStandingsPending}
           onSaved={(saved) => {
@@ -336,7 +338,7 @@ export function SetupScreen() {
       {form && record && (
         <QueueSettingsPanel
           record={record}
-          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || tvPending}
+          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || tvPending || supportPending}
           pending={queuePending}
           onPendingChange={setQueuePending}
           onSaved={(saved) => {
@@ -347,9 +349,20 @@ export function SetupScreen() {
       {form && record && (
         <TvSettingsPanel
           record={record}
-          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending}
+          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || supportPending}
           pending={tvPending}
           onPendingChange={setTvPending}
+          onSaved={(saved) => {
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
+        />
+      )}
+      {form && record && (
+        <SupportSettingsPanel
+          record={record}
+          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
+          pending={supportPending}
+          onPendingChange={setSupportPending}
           onSaved={(saved) => {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
