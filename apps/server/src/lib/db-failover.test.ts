@@ -330,6 +330,10 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       await expect(db.transaction((tx) => tx.execute(sql`insert into tx_check values (1)`))).rejects.toThrow();
       expect((await db.execute(sql`select n from tx_check`)).rows).toEqual([{ n: 1 }]);
 
+      // `begin` itself fails while the connection is alive: its state is unknown, so it is closed, not given back.
+      await expect(db.transaction(async () => 1, { isolationLevel: 'bogus' as never })).rejects.toThrow();
+      expect(pool.totalCount).toBe(0);
+
       // Cut in the middle: the connection does not go back to the pool.
       await expect(
         db.transaction(async (tx) => {
