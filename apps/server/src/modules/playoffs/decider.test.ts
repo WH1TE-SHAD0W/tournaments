@@ -393,9 +393,10 @@ describe('RUL-010 AC1, AC2, AC4: players a mini round-robin places clear are dec
       const first = await changed(db, p.a2!, p.b2!, p.b2!);
       const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
       expect(body.matchIds).toHaveLength(10);
-      // b2 wins every match, f2 loses every match; c2, d2 and e2 beat each other in a circle for the last spot
+      // b2 wins every match, c2 loses every match; d2, e2 and f2 beat each other in a circle for the last spot. The
+      // correction gives that spot to c2, so it moves a qualifier whoever the random draw below chooses.
       const beats: Record<string, string[]> = {
-        [p.b2!]: five, [p.c2!]: [p.d2!, p.f2!], [p.d2!]: [p.e2!, p.f2!], [p.e2!]: [p.c2!, p.f2!],
+        [p.b2!]: five, [p.d2!]: [p.e2!, p.c2!], [p.e2!]: [p.f2!, p.c2!], [p.f2!]: [p.d2!, p.c2!],
       };
       for (const m of (await deciderMatches(db)).filter((x) => body.matchIds.includes(x.id))) {
         await finishMatch(db, m.id, beats[m.playerAId!]?.includes(m.playerBId!) ? m.playerAId! : m.playerBId!);
