@@ -4,6 +4,9 @@ import { describe, it, expect } from 'vitest';
 import { auditEntries } from '../audit/schema.js';
 import { groupMemberships, groups } from '../divisions/group-schema.js';
 import { divisions } from '../divisions/schema.js';
+import { setClubPlayer, withdrawPlayer } from '../registration/service.js';
+import { editMatchAsAdmin } from '../scoring/admin-edit.js';
+import { correctMatch } from '../scoring/correct.js';
 import { matches } from '../scoring/schema.js';
 import { changeQueue } from '../tables/queue-service.js';
 import { players } from '../registration/schema.js';
@@ -156,6 +159,56 @@ describe('BRK-003 AC2 (#1557): decider matches are dealt into the table queues l
       await changeQueue(ctx.db, { kind: 'move', matchId: id!, version: m.version, toTableId: 'tbl-2', toIndex: 0 }, 'admin@example.test');
       await tablesService.dealQueues(ctx.db);
       expect((await byId(ctx.db, id!)).tableId).toBe('tbl-2');
+    });
+  });
+
+  /** Three level players for one spot, a mini round-robin on two tables. */
+  async function miniOfThree(ctx: Ctx) {
+    const p = await lastSpotTie(ctx.db, 3);
+    await ctx.db.insert(tables).values({ id: 'tbl-2', tournamentId: 'current', label: 'Stôl 2' });
+    return { p, ids: await choose(ctx, 'mini_round_robin') };
+  }
+  const onTables = async (ctx: Ctx) => [...await queueOf(ctx.db, 'tbl-1'), ...await queueOf(ctx.db, 'tbl-2')].sort();
+
+  it('BRK-003 AC4 & AC2: marking a tied player as a club player takes the old deciders off the tables; unmarking deals them again', async () => {
+    await withApp(async (ctx) => {
+      const { p, ids } = await miniOfThree(ctx);
+      const dealt = await onTables(ctx);
+      expect(dealt.length).toBeGreaterThan(0);
+      await setClubPlayer(ctx.db, p.c2!, true, 'admin@example.test', 'current');
+      expect(await onTables(ctx)).toEqual([]);
+      for (const id of ids) expect(await byId(ctx.db, id)).toMatchObject({ tableId: null, queuePosition: null, status: 'scheduled' });
+      // The tie is now between two players: the new play-in is the only decider in the queues.
+      const [again] = await choose(ctx, 'play_in');
+      expect(await onTables(ctx)).toEqual([again]);
+      await setClubPlayer(ctx.db, p.c2!, false, 'admin@example.test', 'current');
+      expect(await onTables(ctx)).toEqual(dealt);
+    });
+  });
+
+  it('BRK-003 AC2: a withdrawal of a tied player leaves no decider of the old tie on a table', async () => {
+    await withApp(async (ctx) => {
+      const { p, ids } = await miniOfThree(ctx);
+      await withdrawPlayer(ctx.db, p.c2!, 'admin@example.test', 'current');
+      const waiting = (await Promise.all(ids.map((id) => byId(ctx.db, id)))).filter((m) => m.status !== 'walkover');
+      expect(waiting).toHaveLength(1);
+      expect(waiting[0]).toMatchObject({ tableId: null, status: 'scheduled' });
+    });
+  });
+
+  it.each(['referee', 'admin'] as const)('BRK-003 AC2: a group result corrected by the %s that changes the tie takes the old deciders off the tables', async (by) => {
+    await withApp(async (ctx) => {
+      const { p, ids } = await miniOfThree(ctx);
+      const [m] = await ctx.db.select().from(matches).where(and(eq(matches.playerAId, p.c2!), eq(matches.playerBId, p.c3!)));
+      const sets = [[11, 5], [5, 11], [11, 5]].map(([pointsA, pointsB]) => ({ pointsA: pointsA!, pointsB: pointsB! }));
+      if (by === 'referee') await correctMatch(ctx.db, m!.id, { version: m!.version, refereeName: 'Ján Varga', sets } as Parameters<typeof correctMatch>[2]);
+      else await editMatchAsAdmin(ctx.db, m!.id, { version: m!.version, status: 'completed', sets } as Parameters<typeof editMatchAsAdmin>[2], 'admin@example.test');
+      expect((await ctx.get('d1/qualifiers')).body.lastSpotTie.players).toHaveLength(2);
+      expect(await onTables(ctx)).toEqual([]);
+      expect(ids).toHaveLength(3);
+      // Settled by a draw, the bracket can open and the old deciders stay out of the queues.
+      await choose(ctx, 'draw');
+      expect(await onTables(ctx)).toEqual([]);
     });
   });
 });

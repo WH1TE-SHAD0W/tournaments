@@ -93,7 +93,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
      Default: the matches are dealt as RUL-012 item 7 says, ahead of the bracket matches and group matches still
-     waiting for a queue, lower rounds first; a match already in a queue keeps its place.
+     waiting for a queue, lower rounds first; a match already in a queue keeps its place. When the tie changes (a withdrawal, a club
+     player, a corrected result, another decider), the matches of the old tie that have not started leave the queues.
   3. A random draw is shown with its result and written to the audit log.
   4. The tie and its decider are among eligible players only; a club player (ADM-018) is never in it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
@@ -104,7 +105,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   item 5), with a Default for how several ties are shown.
   2026-12-24: that part of item 1 implemented via #1533.
   2026-12-24: item 2's dealing implemented via #1557. Default under item 2: decider matches are dealt ahead of the bracket
-  and group matches still waiting, because their division's bracket waits for them. (settled by default, 2026-12-24)
+  and group matches still waiting, because their division's bracket waits for them, and leave the queues when their tie is no longer open. (settled by default, 2026-12-24)
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted

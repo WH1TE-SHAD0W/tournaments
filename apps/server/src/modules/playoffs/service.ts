@@ -347,10 +347,24 @@ export async function chooseTieDecider(
         playerId: p.playerId,
       });
     }
-    if (matchIds.length > 0) await refillTableQueues(tx, { tournamentId, actorWho: actor });
+    // Also after a draw: matches of an earlier decider that no longer count leave the queues.
+    await refillTableQueues(tx, { tournamentId, actorWho: actor });
     await emitBracketChanged(t, { tournamentId });
     return { divisionId, decider: input.decider, matchIds, seed, chosen };
   });
+}
+
+/**
+ * BRK-003 (#1557): the decider matches that still decide something: those of a tie that is open in the division as it is
+ * now. A tie changes after its decider was chosen when a player of it is withdrawn or marked as a club player, when a
+ * group result is corrected or when another decider is chosen; the matches of the old tie are then not in this set, and
+ * the table queues leave them out (`refillTableQueues`). They are in it again if the change is taken back.
+ */
+export async function openDeciderMatchIds(db: Db, divisionId: string): Promise<Set<string>> {
+  const { input } = await load(db, divisionId);
+  if (input.division.stage !== 'group_stage') return new Set();
+  const { view } = computeQualifiers(input);
+  return new Set([view.lastSpotTie?.decider, ...view.groupTies.map((t) => t.decider)].flatMap((d) => d?.matchIds ?? []));
 }
 
 /** One draw of a level rank: a seed from the server, the rules' result, ready to store. */

@@ -9,7 +9,7 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { lockDivisions } from '../divisions/service.js';
 import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
-import { lockTableQueues } from '../tables/service.js';
+import { lockQueuesForDeciders, lockTableQueues, refillTableQueues } from '../tables/service.js';
 import { advanceBracket } from './advance-bracket.js';
 import { applyKnockOn, guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
 import { isLockTimeout } from './live-guard.js';
@@ -92,7 +92,10 @@ async function planCorrection(tx: DbTransaction, matchId: string, input: Correct
   await lockDivisions(tx as unknown as Db, [scope.divisionId]);
   // A bracket match's correction may reset later matches and their queues (BRK-005 item 3, #429): the queue lock is
   // taken before the match row, in the order a withdrawal takes them.
+  // The same for a division with deciders to play: the new result may open or close their tie (BRK-003, #1557).
+  let deciders = false;
   if (scope.stage === 'playoff') await lockTableQueues(tx, scope.tournamentId);
+  else deciders = await lockQueuesForDeciders(tx, scope.tournamentId, scope.divisionId);
 
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
   if (!m) throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -116,7 +119,7 @@ async function planCorrection(tx: DbTransaction, matchId: string, input: Correct
   const winner: 'A' | 'B' = wins[0] >= needed ? 'A' : 'B';
   const winnerId = winner === 'A' ? m.playerAId : m.playerBId;
   const change = { matchId, status: 'completed', winnerId, games: sets.map((g, i) => ({ index: i + 1, pointsA: g.player1Points, pointsB: g.player2Points })) };
-  return { m, div, sets, wins, winner, winnerId, change };
+  return { m, div, sets, wins, winner, winnerId, change, deciders };
 }
 
 /**
@@ -129,7 +132,7 @@ export async function previewCorrectionInTx(tx: DbTransaction, matchId: string, 
 }
 
 export async function correctMatchInTx(tx: DbTransaction, matchId: string, input: CorrectionBody): Promise<CorrectionResult> {
-  const { m, div, sets, wins, winner, winnerId, change } = await planCorrection(tx, matchId, input);
+  const { m, div, sets, wins, winner, winnerId, change, deciders } = await planCorrection(tx, matchId, input);
   // SCO-012 item 3 (#415): raised before the first write.
   const knock = await guardKnockOn(tx, change, input.confirm, 'referee');
 
@@ -165,6 +168,7 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
     await advanceBracket(tx, div.tournamentId); // BRK-005/BRK-006: the bracket and its placings follow the result
     await emitBracketChanged(tx, target);
   } else await emitStandingsChanged(tx, target);
+  if (deciders) await refillTableQueues(tx, { tournamentId: div.tournamentId, actorWho: `referee: ${input.refereeName}` });
 
   const storedGames = sets.map((s, i) => ({ index: i + 1, pointsA: s.player1Points, pointsB: s.player2Points }));
   await auditService.record(tx as unknown as Db, {
