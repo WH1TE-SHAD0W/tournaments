@@ -12,7 +12,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-001 One public site per tournament, with tabs
 - **Status:** accepted
-- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007)
+- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007); item 8 by #1492 (SPN-012)
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view,
      and a Winners tab once a division is completed (DSH-017).
@@ -84,8 +84,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 2's public-name search implemented via #1411; status back to implemented.
 
 ### DSH-004 Groups tab
-- **Status:** accepted
-- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab); item 3 by #1323 (`ineligible` on the public standings row, "MIMO POSTUPU" in `GroupsTab.tsx`); item 4 by #1326 (`cutLineAfter`, ADM-019 item 6)
+- **Status:** implemented
+- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab); item 3 by #1323 (`ineligible` on the public standings row, "MIMO POSTUPU" in `GroupsTab.tsx`); item 4 by #1326 (`cutLineAfter`, ADM-019 item 6); item 5 by #1501 (`GroupsTab.tsx`)
 - **Acceptance:**
   1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
   2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
@@ -109,6 +109,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-20: item 4 delivered by #1326.
   2026-12-24: owner's decision (#1501): item 5 added: played, lost and won in this order, the same as in the console. Until
   now the tab showed only the wins. Status back to accepted until #1501's build.
+  2026-12-24: item 5 delivered by #1501.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
@@ -152,7 +153,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-007 TV mode
 - **Status:** accepted
-- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250); the fullscreen toggle and the fit to 1920×1080 of item 1, each table page fitting of item 3, and the standings pages of whole groups (one per rotation round) and the brackets scaled to fit of item 4, by #1310 (`fullscreen.ts`, `TvFit.tsx`, `tvFitScale` and `tvStandingsPages` in `rotation.ts`, `TvScreen.tsx`); every standings page in the same round, per division under its name in the divisions screen's order, and the "STRANA x / y" pill on the standings (items 3 and 4) by #1318 (`tvSlideAt` and `tvDivisionStandingsPages` in `rotation.ts`, `TvScreen.tsx`, `order` on each division of `GET /api/public/standings`); items 2 and 5's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 4's sponsors page by #1394 (SPN-008)
+- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250); the fullscreen toggle and the fit to 1920×1080 of item 1, each table page fitting of item 3, and the standings pages of whole groups (one per rotation round) and the brackets scaled to fit of item 4, by #1310 (`fullscreen.ts`, `TvFit.tsx`, `tvFitScale` and `tvStandingsPages` in `rotation.ts`, `TvScreen.tsx`); every standings page in the same round, per division under its name in the divisions screen's order, and the "STRANA x / y" pill on the standings (items 3 and 4) by #1318 (`tvSlideAt` and `tvDivisionStandingsPages` in `rotation.ts`, `TvScreen.tsx`, `order` on each division of `GET /api/public/standings`); items 2 and 5's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 4's sponsors page by #1394 (SPN-008); item 4's bracket-only playoff divisions and 40 s bracket by #1503 (`rotation.ts`, `TvScreen.tsx`)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except two in the
      footer: the "Späť na turnaj" link back to the public dashboard's Tables tab, and a fullscreen toggle that enters
@@ -267,6 +268,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-24: owner's decision (#1503): item 4: no group standings of a division in its playoff, and the bracket for 40 s
   (was 20 s), double a standings page. Counting this per division, and the division without a bracket, settled by default,
   2026-12-24. Status back to accepted until #1503's build.
+  2026-12-24: item 4's playoff divisions without group tables and the 40 s bracket delivered by #1503.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
@@ -503,8 +505,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 5's "an answer that is not a success" applied to the organiser sign-out by #1443 (it counted any `2xx` before).
 
 ### DSH-016 The public page shows how far the tournament is
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** the server part (item 2, the counting of items 1 and 3, and the note's condition of item 4) by #1484 (`GET /api/public/t/<id>/progress`, `apps/server/src/modules/public/progress.ts`, `__tests__/public-progress.test.ts`); items 1 and 3 to 6 on the public page by #1485 (`ProgressWidget.tsx` above the tabs in `PublicShell.tsx`, with the query in `progress.ts` and `ProgressBar.tsx`; `__tests__/ProgressWidget.test.tsx`, `e2e/public-live-scores.spec.ts`)
 - **Acceptance:**
   1. A widget above the tabs, on every tab of the public site (DSH-001), shows four numbers and a progress bar:
      **Prítomní** (active players marked present, ADM-021), **Hrajú** (active players in a started division, any stage
@@ -530,6 +532,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   and the tabs work either way (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decisions (#1483, epic #1482): the public sees the number of present players only;
   "playing" is players in a started division, not only those at a table; the total may change when playoffs start.
+  2026-12-24: the server read implemented by #1484 and the public page's widget by #1485; status implemented.
 
 ### DSH-017 A Winners tab shows the winners of each completed division
 - **Status:** accepted

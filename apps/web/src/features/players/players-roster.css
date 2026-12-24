@@ -18,7 +18,7 @@
 }
 /* Search and filter on the left, import and add together on the right (the design's two groups). */
 .admin-players .admin-player-toolbar { justify-content: flex-start; }
-.admin-players .admin-player-toolbar > button:first-of-type { margin-left: auto; }
+.admin-players .admin-player-actions { display: flex; gap: 10px; margin-left: auto; }
 .admin-players .admin-search { flex: 1 1 210px; max-width: 280px; height: 46px; border-radius: 8px; padding: 0 12px; }
 .admin-players .admin-search svg { width: 16px; height: 16px; }
 .admin-players .admin-select-wrap select { min-width: 180px; border-radius: 8px; padding-left: 12px; font-size: 14px; }
@@ -67,7 +67,7 @@
 .admin-players .admin-data-table tbody tr { transition: background-color 120ms; }
 .admin-players .admin-data-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2), transparent 40%); }
 .admin-players .admin-data-table tbody tr[aria-selected='true'] { background: color-mix(in srgb, var(--primary), transparent 95%); }
-.admin-players .admin-data-table td:nth-child(3) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.admin-players .admin-data-table td:nth-child(4) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* The player cell: 32 px round initials, coloured by status, and the name (struck through once withdrawn). */
 .admin-players .admin-player-cell { gap: 12px; }
@@ -127,9 +127,11 @@
   .admin-players .admin-player-toolbar { padding: 16px; }
   /* The toolbar stacks in a column here, so the search box must not grow along it (its basis would become its height). */
   .admin-players .admin-search { flex: 0 0 auto; max-width: none; }
-  .admin-players .admin-player-toolbar > button:first-of-type { margin-left: 0; }
+  .admin-players .admin-player-actions { flex-direction: column; align-items: stretch; margin-left: 0; }
   .admin-players .admin-panel > :is(.admin-review, .admin-players-notice, .admin-bulk-bar, .admin-player-form, .admin-players-error, .admin-form-error, .admin-players-status, .admin-empty-state) { margin-left: 16px; margin-right: 16px; }
   .admin-players .admin-table-footer { padding: 12px 16px 16px; }
+  /* ADM-021: the tick and the whole name fit a phone side by side; the decorative initials make room for them. */
+  .admin-players .admin-data-table .admin-avatar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -168,3 +170,25 @@
   white-space: nowrap;
 }
 .admin-players .admin-club-count { color: var(--muted-foreground); }
+
+/* ADM-021: the attendance tick before the name, composed from the secondary button and the success tint. Its width does
+   not change when it is ticked, so the names stay in line, and it is a 44 px target. */
+.admin-players .admin-arrived-toggle { display: inline-flex; flex-direction: column; gap: 4px; white-space: normal; }
+.admin-players .admin-arrived-toggle .admin-secondary-button {
+  justify-content: flex-start;
+  min-width: 140px;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-players .admin-arrived-on {
+  border-color: color-mix(in srgb, var(--success), transparent 50%);
+  color: color-mix(in srgb, var(--success), var(--foreground) 35%);
+  background: color-mix(in srgb, var(--success), transparent 88%);
+}
+.admin-players .admin-arrived-time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.admin-players .admin-arrived-toggle .admin-form-error { max-width: 140px; font-size: 12px; }
+.admin-players .admin-arrived-count { color: var(--foreground); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }

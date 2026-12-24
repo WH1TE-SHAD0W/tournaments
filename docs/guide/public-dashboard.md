@@ -1,7 +1,7 @@
 # Spectators and players: the public site's tabs
 
 For everyone at the venue. The public site needs no login. It shows each player's full name, or only the nickname of a player who chose one (REG-008), never age or sex
-(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
+(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs, and Podpora.
 
 **The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
 needs no login (DSH-008). It is a showcase in seven full-screen sections (DSH-013): the hero, registration by QR
@@ -22,6 +22,14 @@ the page opens; reload it to see a new tournament.
 nepodarilo. Skúste to znova." and the organiser is still signed in (DSH-015). Referees and the buffet sign in from
 their tournament's header, not here. The not-found screen has the same header.
 
+**How far the tournament is.** Above the tabs, on every tab, the card **PRIEBEH TURNAJA** shows how many
+matches are played with a bar and a percentage (rounded down, so 100 % means every match is played), and four
+numbers: **Prítomní** (players marked present), **Hrajú** (players in a started division), **Odohrané zápasy**
+and **Zápasy spolu** (DSH-016). Before the first match exists it says "Zápasy ešte nezačali" with the player
+numbers. The total grows during the day, when groups are locked and brackets confirmed, so the bar can move
+back; while play-off matches are still to come the card says "Play-off zápasy pribudnú po skupinách". It
+updates by itself; the player numbers can be up to a minute old. Cancelled matches and byes are not counted.
+
 **Each tournament's own address.** Everything of one tournament lives under `/t/<id>/`: the tabs, the TV
 (`/t/<id>/tv`), registration, the personal link and the referee screens (DSH-001). An address whose
 tournament does not exist, or was deleted, shows "Turnaj sa nenašiel" and nothing else, with a link to
@@ -40,6 +48,11 @@ buffet page is described in `buffet.md`.
 **Partneri turnaja.** When the tournament has sponsors, the Stoly, Zápasy, Skupiny and Play-off tabs end with a card of
 them: logo, name and text, grouped by category. A sponsor with a website opens it in a new tab. Without sponsors there
 is no card, and the Hráč tab never has one (SPN-007).
+
+**Podpora.** While the organiser has support switched on ([admin-support.md](admin-support.md)), there is one more tab,
+the last: the organiser's text, a QR code to scan in a bank app, and the recipient's name and IBAN with **Kopírovať**
+buttons for the phone you pay with, which cannot scan its own screen. You enter the amount in your bank app. The payment
+goes straight to the organiser; the app does not process it. A change reaches open pages within a minute (SPN-012).
 
 **Signing out from the header.** While this browser holds a referee, buffet or admin session of the tournament, the
 header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
@@ -74,8 +87,8 @@ shows the players, the sets, the table and the match's state; a finished match m
 play shows its points live, tap by tap. A list that cannot be loaded says so, with "Skúsiť znova"; it never
 looks like an empty list.
 
-**Skupiny (groups).** One card per locked group of every division, with its table (place, wins, sets and
-points, RUL-007, RUL-008), how many of its matches are played, and its matches with their results
+**Skupiny (groups).** One card per locked group of every division, with its table (place, **Z** matches
+played, **P** lost, **V** won, sets and points, RUL-007, RUL-008; a walkover counts as played for both players), how many of its matches are played, and its matches with their results
 (DSH-004 item 1). Tied players share a place. A group appears once the organisers lock it. The table
 updates by itself when a match finishes.
 
@@ -119,4 +132,5 @@ item 3).
 
 **How fresh it is.** The tabs follow the live feed: points appear as they are tapped, and a finished match,
 a call or a change of the queues updates the tab within about a second. While the live connection is down
-the tabs ask again every 3 seconds (LIV-006).
+the tabs ask again every 3 seconds (LIV-006). The card **PRIEBEH TURNAJA** follows the same events; its player
+numbers can be up to a minute old.

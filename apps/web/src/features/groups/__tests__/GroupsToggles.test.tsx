@@ -162,13 +162,25 @@ describe('DIV-013 item 4: live standings per group during group_stage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('DIV-013 AC4: a group_stage division shows each group’s standings: position, played, won, lost, sets and points', async () => {
+  it('DIV-013 AC4: a group_stage division shows each group’s standings: position, played, lost, won, sets and points', async () => {
     renderScreen();
     const table = await screen.findByRole('table', { name: 'Tabuľka skupiny Skupina A' });
     const header = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(header).toEqual(['Por.', 'Hráč', 'Z', 'V', 'P', 'Sety', 'Body']);
+    expect(header).toEqual(['Por.', 'Hráč', 'Z', 'P', 'V', 'Sety', 'Body']);
     const rows = within(table).getAllByTestId('standing-row');
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual(['Peter Novák', 'Jozef Horváth']);
+  });
+
+  it('DSH-004 AC5: the console columns are Z, P, V with the matches of each player, Z = P + V, and full names for a screen reader', async () => {
+    standingsRows = [row('p-peter', 'Peter Novák', 1, 3, 2, 5), row('p-jozef', 'Jozef Horváth', 2, 3, 1, 4)];
+    renderScreen();
+    const table = await screen.findByRole('table', { name: 'Tabuľka skupiny Skupina A' });
+    for (const full of ['Odohrané zápasy', 'Prehry', 'Výhry']) {
+      expect(within(table).getByRole('columnheader', { name: full })).toHaveAttribute('title', full);
+    }
+    const [first, second] = within(table).getAllByTestId('standing-row').map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    expect(first!.slice(1, 4)).toEqual(['3', '1', '2']);
+    expect(second!.slice(1, 4)).toEqual(['3', '2', '1']);
   });
 
   it('DIV-013 AC4: a division before group_stage shows its members, not standings', async () => {
@@ -189,7 +201,7 @@ describe('DIV-013 item 4: live standings per group during group_stage', () => {
     await waitFor(() => {
       const rows = within(screen.getByRole('table', { name: 'Tabuľka skupiny Skupina A' })).getAllByTestId('standing-row');
       expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual(['Jozef Horváth', 'Peter Novák']);
-      expect(within(rows[0]!).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '1', '1', '0', '2–0', '2']);
+      expect(within(rows[0]!).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '1', '0', '1', '2–0', '2']);
     });
   });
 });

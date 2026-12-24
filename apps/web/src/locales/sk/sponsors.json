@@ -87,5 +87,23 @@
       "busy": "Maže sa…",
       "cancel": "Zrušiť"
     }
+  },
+  "support": {
+    "note": "Podpora: {{name}}",
+    "qrLabel": "QR kód na platbu prevodom",
+    "heading": "Podpor nás",
+    "scan": "Naskenuj v bankovej aplikácii",
+    "recipient": "Príjemca",
+    "iban": "IBAN",
+    "copy": "Kopírovať",
+    "copied": "Skopírované",
+    "copyFailed": "Kopírovanie sa nepodarilo. Označ text a skopíruj ho ručne.",
+    "copyLabel": {
+      "recipient": "Kopírovať meno príjemcu",
+      "iban": "Kopírovať IBAN"
+    },
+    "direct": "Platba ide priamo organizátorovi. Táto aplikácia ju nespracúva.",
+    "loading": "Načítava sa…",
+    "error": "Údaje sa nepodarilo načítať."
   }
 }

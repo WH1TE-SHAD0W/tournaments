@@ -361,12 +361,21 @@ test.describe('DIV-013, DIV-005, BRK-006: the groups page and a small division t
     await page.goto(`${s.web}${GROUPS_PAGE(DIVISION)}`);
     const played = playedColumn(page, 'Skupina A');
     await expect(played).toHaveCount(4);
-    await expect(page.getByRole('table', { name: 'Tabuľka skupiny Skupina A' }).getByRole('columnheader')).toHaveText(['Por.', 'Hráč', 'Z', 'V', 'P', 'Sety', 'Body']);
+    await expect(page.getByRole('table', { name: 'Tabuľka skupiny Skupina A' }).getByRole('columnheader')).toHaveText(['Por.', 'Hráč', 'Z', 'P', 'V', 'Sety', 'Body']);
     await expect(played).toHaveText(['0', '0', '0', '0']);
 
     // A result recorded elsewhere reaches the page through the live system (or its 3 s fallback).
     expect(await recordNext(request, s)).toBe(true);
     await expect.poll(async () => (await played.allTextContents()).filter((v) => v === '1').length).toBe(2);
+
+    // DSH-004 AC5: at 320 px no column of the console's table is cut off and the page does not scroll sideways.
+    await page.setViewportSize({ width: 320, height: 844 });
+    const cut = await page.getByRole('table', { name: 'Tabuľka skupiny Skupina A' }).evaluate((table) => {
+      const edge = table.closest('section')!.getBoundingClientRect().right;
+      return [...table.querySelectorAll('th, td')].filter((c) => c.getBoundingClientRect().right > edge + 0.5 || c.scrollWidth > c.clientWidth + 1).length;
+    });
+    expect(cut).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 
   test('DIV-013: the groups page at desktop size (1920x1080) shows the toggles and the standings', async ({ browser }) => {

@@ -265,8 +265,10 @@ much.
   2026-12-22: the live opening delivered by #1457; status to implemented.
 
 ### SPN-011 The organiser enters the support details and switches support on or off
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** #1491 (`support` in `apps/server/src/modules/tournament/validation.ts` and the public summary,
+  `packages/rules/src/iban.ts`, `apps/web/src/features/setup/SupportSettingsPanel.tsx`, `apps/web/src/features/support/`;
+  tests `support-settings.test.ts`, `SupportSettings.test.tsx`, `PayQr.test.tsx`, `iban.test.ts`, `e2e/admin-support.spec.ts`)
 - **Acceptance:**
   1. The setup screen (`/admin/t/<id>/setup`, ADM-002) has a panel **Podpora** with an on/off switch, the IBAN, the
      recipient's name and a short text of the organiser's own. Each tournament has its own details. Support is off until the
@@ -286,13 +288,20 @@ much.
 - **Default:** the note is "Podpora: " and the tournament's name, cut to 140 characters. The details are stored in the
   tournament's settings (key `support`), so there is no migration. The panel shows a preview of the QR code, says that the
   IBAN and the recipient's name will be public, and asks the organiser to check the code with their own bank app before
-  switching support on. Support can be changed in every tournament state (settled by default, 2026-12-24).
+  switching support on. Support can be changed in every tournament state. The QR code writes the recipient's name and the
+  note without diacritics, because some banking apps cannot read them. The details hold no player data, and the panel says
+  not to name players in the text; the recipient may be a person (the organiser). "Delete this player" (PRV-004) does not
+  search them: the organiser edits or clears them. The audit entry holds the switch, the IBAN and the recipient before and
+  after, and only that the text changed, never the text (an exception to ADM-005 item 1, as SPN-002 item 9) (settled by
+  default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1490, epic #1489): a direct bank transfer to the organiser by QR, with no
   amount, not a platform payment; switched on or off in the tournament's settings.
+  2026-12-24: implemented (#1491); defaults added for the diacritics in the QR code, player data and the audit.
 
 ### SPN-012 The public page has a "Podpora" tab with the QR code
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** #1492 (`apps/web/src/features/support/SupportTab.tsx`, `CopyField.tsx`, the tab in
+  `apps/web/src/features/dashboard/PublicShell.tsx`; tests `SupportTab.test.tsx`, `e2e/public-support.spec.ts`)
 - **Acceptance:**
   1. While support is on, the public site (DSH-001) has one more tab, **Podpora**, always the last, at `/t/<id>/support`. While it is
      off there is no such tab and the address leads to the Tables tab.
@@ -307,6 +316,7 @@ much.
   shows on open pages within a minute (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1490, epic #1489).
   2026-12-24: wording fitted to the Winners tab (#1505, DSH-017): the last tab, no longer counted as the sixth.
+  2026-12-24: implemented (#1492).
 
 ### SPN-013 The TV rotation has a support page with a large QR code
 - **Status:** accepted

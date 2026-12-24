@@ -187,7 +187,7 @@ describe('DSH-001 AC3: public fields only', () => {
     const { result } = renderHook(() => useTournament(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     // The TV timeout-icon setting (ADM-002 item 1) is not personal; absent from the answer, it reads as on.
-    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'registrationOpen', 'tvTimeoutIcon', 'venue']);
+    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'registrationOpen', 'support', 'tvTimeoutIcon', 'venue']);
     expect(result.current.data?.tvTimeoutIcon).toBe(true);
     // REG-001 item 6: absent means closed.
     expect(result.current.data?.registrationOpen).toBe(false);
@@ -198,6 +198,17 @@ describe('DSH-001 AC3: public fields only', () => {
     await screen.findByText('Bratislava');
     const header = screen.getByRole('banner').parentElement!;
     expect(header.textContent).not.toMatch(/\bage\b|\bsex\b|veku|pohlav/i);
+  });
+});
+
+describe('DSH-016: the progress card never blocks the tabs', () => {
+  it('DSH-016 AC1: with the progress read failing the card is left out and the tabs work', async () => {
+    // This file's API stand-in has no progress read, so it fails as a broken server would.
+    renderShell('/tables');
+    await screen.findByText('Bratislava');
+    expect(screen.getByRole('link', { name: 'Zápasy' }).getAttribute('href')).toBe('/t/t1/matches');
+    expect(screen.getByRole('link', { name: 'Stoly' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('region', { name: 'PRIEBEH TURNAJA' })).toBeNull();
   });
 });
 

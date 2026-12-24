@@ -57,7 +57,7 @@ function useClock(now: () => number): { elapsed: number; at: number } {
  * One card per table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the
  * shared socket (`lib/live`). More than 6 tables are split evenly over two pages that alternate every 15 s on the
  * injected clock (item 3, #359); every view with more than one page has a "STRANA x / y" pill (#1318). When a division
- * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn; the sponsors, when there are any, end the round for 20 s (SPN-008). While the live
+ * has playoffs, its bracket follows the standings for 40 s (item 4, #439, #1503), one division per round in turn, and it has no standings pages; the sponsors, when there are any, end the round for 20 s (SPN-008). While the live
  * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
  * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
  * the screen reads again every 3 s meanwhile and once on reconnect (`usePublicLive`), and the badge then goes. The
@@ -98,9 +98,13 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
 
   // DSH-007 item 4 (#1318): the divisions in the divisions screen's order (DIV-001 item 9), as the server ranks them.
   const divisions = [...(standings.data?.divisions ?? [])].sort((a, b) => a.order - b.order);
-  const groups = divisions.flatMap((division) => division.groups.map((group) => ({ division, group })));
   // A division has playoffs once its bracket has matches (the same test as the Playoffs tab, DSH-005).
   const brackets = (bracket.data?.divisions ?? []).filter((d) => d.rounds.some((r) => r.matches.length > 0));
+  // DSH-007 item 4: such a division shows its bracket and no longer its group tables; one that finishes without a
+  // bracket (DIV-005 item 4) keeps them, as they are its final placings.
+  const inPlayoff = new Set(brackets.map((d) => d.id));
+  const groupDivisions = divisions.filter((d) => !inPlayoff.has(d.id));
+  const groups = groupDivisions.flatMap((division) => division.groups.map((group) => ({ division, group })));
   const pages = tvTablePages(tables.data?.tables ?? []);
   const clock = useClock(now);
   const elapsed = clock.elapsed;
@@ -114,7 +118,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
   }, []);
   const standingsPages = area
-    ? tvDivisionStandingsPages(divisions, (d) => d.groups, (g) => g.standings.length, area)
+    ? tvDivisionStandingsPages(groupDivisions, (d) => d.groups, (g) => g.standings.length, area)
     : [];
   const standingsCount = area ? standingsPages.length : groups.length > 0 ? 1 : 0;
   const rotation = { standings: standingsCount, bracket: brackets.length > 0, sponsors: sponsors.length > 0, pages: pages.length };
@@ -188,7 +192,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             <TvStandings division={shownStandings.division} groups={shownStandings.groups} />
           ) : (
             <div className="tv-standings-divisions">
-              {divisions.filter((d) => d.groups.length > 0).map((division) => (
+              {groupDivisions.filter((d) => d.groups.length > 0).map((division) => (
                 <section key={division.id} className="tv-standings-division" data-division-id={division.id}>
                   <h2 className="tv-standings-division-title">{t('title.standingsDivision', { division: division.name })}</h2>
                   <TvStandings division={division} groups={division.groups} />

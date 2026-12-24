@@ -401,7 +401,8 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   await expect(card.locator('.table-points')).toHaveText(['0', '0']);
   await expect(row).toHaveAttribute('data-status', 'in_play', { timeout: 30_000 });
   await expect(tabs.groups.page.locator('.standings-row')).toHaveCount(NAMES.length, { timeout: 30_000 });
-  for (const name of NAMES) await expect(cells(name).nth(1)).toHaveText('0');
+  // The cells are the player, then Z, P, V, sets and points (DSH-004 item 5).
+  for (const name of NAMES) await expect(cells(name).nth(3)).toHaveText('0');
 
   // Points: each tap shows on the Tables card without a reload. (The match's row on Matches has its own case below.)
   const points: Array<['A' | 'B', number, number]> = [
@@ -446,10 +447,10 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   await expect(row).toHaveAttribute('data-status', 'completed', { timeout: within });
   await expect(scoresA).toHaveText(['11', '11', ...Array(setsPlayed - 2).fill('11')], { timeout: within });
   await expect(scoresB).toHaveText(['1', '2', ...Array(setsPlayed - 2).fill('0')], { timeout: within });
-  await expect(cells(match.playerA.name).nth(1)).toHaveText('1', { timeout: within });
-  await expect(cells(match.playerA.name).nth(2)).toHaveText(`${setsPlayed}–0`, { timeout: within });
-  await expect(cells(match.playerB.name).nth(1)).toHaveText('0');
-  await expect(cells(match.playerB.name).nth(2)).toHaveText(`0–${setsPlayed}`, { timeout: within });
+  await expect(cells(match.playerA.name).nth(3)).toHaveText('1', { timeout: within });
+  await expect(cells(match.playerA.name).nth(4)).toHaveText(`${setsPlayed}–0`, { timeout: within });
+  await expect(cells(match.playerB.name).nth(3)).toHaveText('0');
+  await expect(cells(match.playerB.name).nth(4)).toHaveText(`0–${setsPlayed}`, { timeout: within });
   await expect(standing(match.playerA.name).locator('b').first()).toHaveText('1', { timeout: within });
   // The Tables card no longer shows the finished match in play.
   await expect(card).not.toContainText('NAŽIVO', { timeout: within });
@@ -494,10 +495,23 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
       const card = page.getByRole('region', { name: 'PRIEBEH TURNAJA' });
       await expect(card).toContainText('Zápasy ešte nezačali', { timeout: 30_000 });
       const scorer = await startFirstMatch(context.request, s);
-      const played = card.locator('dt', { hasText: 'Odohrané zápasy' }).locator('+ dd');
+      const number = (label: string) => card.locator('dt', { hasText: label }).locator('+ dd');
+      const played = number('Odohrané zápasy');
+      // Three of the four players arrive (ADM-021).
+      const roster = (await (await context.request.get(`${s.web}/api/admin/players`)).json()) as { players: { id: string }[] };
+      for (const { id } of roster.players.slice(0, 3)) {
+        const res = await context.request.put(`${s.web}/api/admin/players/${id}/arrived`, {
+          headers: { 'x-request-id': randomUUID(), origin: s.web },
+          data: { arrived: true },
+        });
+        expect(res.status(), 'mark present').toBe(200);
+      }
       await page.reload();
       await expect(card.getByRole('progressbar', { name: 'Priebeh turnaja' })).toHaveAttribute('aria-valuenow', '0', { timeout: 30_000 });
       await expect(played).toHaveText('0');
+      await expect(number('Prítomní')).toHaveText('3');
+      await expect(number('Hrajú')).toHaveText('4');
+      await expect(number('Zápasy spolu')).toHaveText('6');
 
       let won = false;
       while (!won) {
@@ -508,6 +522,14 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
       // No reload of the page: the live event of the ended match reads the numbers again.
       await expect(played).toHaveText('1', { timeout: LIVE_MS * 2 });
 
+      // The tallest card: three-digit numbers and the play-off note, which this small division does not cause.
+      await card.evaluate((el) => {
+        el.querySelectorAll('dd').forEach((dd) => (dd.textContent = '128'));
+        const note = document.createElement('p');
+        note.className = 'progress-note';
+        note.textContent = 'Play-off zápasy pribudnú po skupinách';
+        el.append(note);
+      });
       expect((await card.boundingBox())!.height).toBeLessThanOrEqual(160);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     } finally {

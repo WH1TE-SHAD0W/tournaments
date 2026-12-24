@@ -15,7 +15,8 @@
     "matches": "Zápasy",
     "groups": "Skupiny",
     "playoffs": "Play-off",
-    "player": "Hráč"
+    "player": "Hráč",
+    "support": "Podpora"
   },
   "theme": {
     "toLight": "Prepnúť na svetlý vzhľad",
@@ -89,7 +90,6 @@
   "groups": {
     "standings": "Tabuľka: {{division}}, {{name}}",
     "player": "HRÁČ",
-    "won": "VÝHRY",
     "sets": "SETY",
     "points": "BODY",
     "setsValue": "{{won}}–{{lost}}",

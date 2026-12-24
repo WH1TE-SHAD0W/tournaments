@@ -240,6 +240,11 @@ export async function mergePlayers(
           .where(eq(matches.id, m.id));
       }
 
+      // ADM-021 Default: the kept record has the earlier arrival time of the two. A waiting or withdrawn kept record gets
+      // none: accepting it later must not make the player present (item 4).
+      const arrivalMoved = keep.status === 'active' && remove.arrivedAt !== null && (keep.arrivedAt === null || remove.arrivedAt < keep.arrivedAt);
+      if (arrivalMoved) await t.update(players).set({ arrivedAt: remove.arrivedAt, updatedAt: when }).where(eq(players.id, keepId));
+
       // A division's tie draw holds player ids (divisions.tie_draw); a draw that names him is dropped.
       await t
         .update(divisions)
@@ -292,6 +297,8 @@ export async function mergePlayers(
           movedMatchIds: removeMatches.map((m) => m.id).sort(),
           movedMembership: !!removeMem,
           isDuplicate: flag,
+          // ADM-021 item 7: this merge changed the kept player's attendance.
+          ...(arrivalMoved ? { arrived: true } : {}),
         },
       });
 

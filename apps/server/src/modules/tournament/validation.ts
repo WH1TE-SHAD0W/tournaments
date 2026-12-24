@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_RANKING_CRITERIA, RANKING_CRITERIA, STORED_RANKING_CRITERIA } from '@tournaments/rules';
+import { DEFAULT_RANKING_CRITERIA, RANKING_CRITERIA, STORED_RANKING_CRITERIA, isValidIban, normalizeIban } from '@tournaments/rules';
 
 /** Table queue depth (TAB-002 AC1, TAB-003 AC1): matches each table's queue holds; default 3. */
 export const DEFAULT_QUEUE_DEPTH = 3;
@@ -67,6 +67,64 @@ export function resolveNoShowMinutes(settingsJson: string | null | undefined): n
     // fall through to the default
   }
   return DEFAULT_NO_SHOW_MINUTES;
+}
+
+/** SPN-011 item 2: the recipient's name and the organiser's own text. */
+export const MAX_RECIPIENT_LENGTH = 70;
+export const MAX_SUPPORT_TEXT_LENGTH = 300;
+
+/** The `support` settings key (SPN-011): the bank details and the switch. */
+export interface SupportSettings {
+  enabled: boolean;
+  iban: string;
+  recipient: string;
+  text: string;
+}
+
+/**
+ * A change of the support details: only the fields it names. The lengths here only bound the input; `checkSupport`
+ * judges the merged result and names the failing field.
+ */
+export const supportPatchSchema = z
+  .strictObject({ enabled: z.boolean(), iban: z.string().max(100), recipient: z.string().max(200), text: z.string().max(2000) })
+  .partial();
+
+/**
+ * SPN-011 items 2 and 3: the details as they are stored (the IBAN without spaces in upper case, the name and the text
+ * trimmed), or the field that is wrong. While support is off, an empty IBAN or name is allowed.
+ */
+export function checkSupport(value: Record<string, unknown>): { support: SupportSettings } | { field: keyof SupportSettings } {
+  const enabled = value.enabled === true;
+  const iban = typeof value.iban === 'string' ? normalizeIban(value.iban) : '';
+  const recipient = typeof value.recipient === 'string' ? value.recipient.trim() : '';
+  const text = typeof value.text === 'string' ? value.text.trim() : '';
+  if (iban === '' ? enabled : !isValidIban(iban)) return { field: 'iban' };
+  // Control characters are refused: the name is a field of the payment order.
+  // A name of marks or signs only would leave the code's beneficiary empty once diacritics are removed.
+  const badName = [...recipient].length > MAX_RECIPIENT_LENGTH || /\p{Cc}/u.test(recipient) || !/[\p{L}\p{N}]/u.test(recipient);
+  if (recipient === '' ? enabled : badName) return { field: 'recipient' };
+  if ([...text].length > MAX_SUPPORT_TEXT_LENGTH) return { field: 'text' };
+  return { support: { enabled, iban, recipient, text } };
+}
+
+/**
+ * SPN-011 item 5: the details the public may read, only while support is on and they are still valid; otherwise null.
+ */
+export function resolveSupport(settingsJson: string | null | undefined): Omit<SupportSettings, 'enabled'> | null {
+  try {
+    const parsed: unknown = JSON.parse(settingsJson ?? '{}');
+    const stored = (parsed as Record<string, unknown> | null)?.support;
+    if (stored && typeof stored === 'object') {
+      const result = checkSupport(stored as Record<string, unknown>);
+      if ('support' in result && result.support.enabled) {
+        const { iban, recipient, text } = result.support;
+        return { iban, recipient, text };
+      }
+    }
+  } catch {
+    // fall through to no support
+  }
+  return null;
 }
 
 export const registrationSettingsSchema = z.object({
@@ -160,6 +218,7 @@ export const tournamentSettingsPatchSchema = z
     tvTimeoutIcon: z.boolean().optional(),
     targetGroupSize: z.number().int().min(2).optional(),
     groupCount: z.number().int().optional(),
+    support: supportPatchSchema.optional(),
   })
   .passthrough();
 
