@@ -105,3 +105,49 @@ describe('REG-007 AC1, DIV-012 AC1: a withdrawn player made active again joins a
     });
   });
 });
+
+describe('REG-005 AC1: a reactivation keeps to the player cap', () => {
+  const cap = (db: Db, playerCap: number, waitlistEnabled = false) => db.update(tournaments).set({ settings: JSON.stringify({ playerCap, waitlistEnabled }) }).where(eq(tournaments.id, T));
+
+  it('REG-005 AC1: with a full cap he stays withdrawn (REGISTRATION_FULL); after the admin raises it he comes back', async () => {
+    await withDb(async (db) => {
+      await cap(db, 1);
+      await player(db, 'Ján Vlček');
+      const back = await player(db, 'Peter Novák', { status: 'withdrawn' });
+      await expect(editPlayer(db, back, { status: 'active', name: 'Peter Novák st.' }, 'admin@example.test', T)).rejects.toMatchObject({ status: 409, code: 'REGISTRATION_FULL' });
+      expect(await row(db, back)).toMatchObject({ status: 'withdrawn', name: 'Peter Novák' });
+      expect(await db.select().from(auditEntries).where(eq(auditEntries.playerId, back))).toHaveLength(0);
+      await cap(db, 2);
+      expect(await editPlayer(db, back, { status: 'active' }, 'admin@example.test', T)).toMatchObject({ status: 'active' });
+    });
+  });
+
+  it('REG-005 AC1: with a full cap and the waitlist on he is refused too, not put on the waitlist', async () => {
+    await withDb(async (db) => {
+      await cap(db, 1, true);
+      await player(db, 'Ján Vlček');
+      const back = await player(db, 'Peter Novák', { status: 'withdrawn' });
+      await expect(editPlayer(db, back, { status: 'active' }, 'admin@example.test', T)).rejects.toMatchObject({ status: 409, code: 'REGISTRATION_FULL' });
+      expect(await row(db, back)).toMatchObject({ status: 'withdrawn' });
+    });
+  });
+
+  it('REG-005 AC1: two reactivations at once for the last place: one comes back, the other is refused', async () => {
+    await withDb(async (db) => {
+      await cap(db, 1);
+      const both = [await player(db, 'Peter Novák', { status: 'withdrawn' }), await player(db, 'Martin Horváth', { status: 'withdrawn' })];
+      const results = await Promise.allSettled(both.map((id) => editPlayer(db, id, { status: 'active' }, 'admin@example.test', T)));
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { status: 409, code: 'REGISTRATION_FULL' } });
+      expect((await db.select().from(players).where(eq(players.status, 'active')))).toHaveLength(1);
+    });
+  });
+
+  it('REG-005 AC1: an edit of an active player is not refused when the cap is full', async () => {
+    await withDb(async (db) => {
+      await cap(db, 1);
+      const plays = await player(db, 'Ján Vlček');
+      expect(await editPlayer(db, plays, { status: 'active', name: 'Ján Vlček st.' }, 'admin@example.test', T)).toMatchObject({ name: 'Ján Vlček st.' });
+    });
+  });
+});
