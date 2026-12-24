@@ -74,8 +74,8 @@ shows the players, the sets, the table and the match's state; a finished match m
 play shows its points live, tap by tap. A list that cannot be loaded says so, with "Skúsiť znova"; it never
 looks like an empty list.
 
-**Skupiny (groups).** One card per locked group of every division, with its table (place, wins, sets and
-points, RUL-007, RUL-008), how many of its matches are played, and its matches with their results
+**Skupiny (groups).** One card per locked group of every division, with its table (place, **Z** matches
+played, **P** lost, **V** won, sets and points, RUL-007, RUL-008; a walkover counts as played for both players), how many of its matches are played, and its matches with their results
 (DSH-004 item 1). Tied players share a place. A group appears once the organisers lock it. The table
 updates by itself when a match finishes.
 

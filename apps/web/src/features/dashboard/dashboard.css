@@ -151,14 +151,16 @@
 .division-tag { color: var(--primary); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
 .group-card-head h3 { margin: 3px 0 0; font-size: 15px; letter-spacing: -.02em; }
 .standings-table { padding: 0 11px; }
-.standings-head, .standings-row { display: grid; grid-template-columns: 1fr 34px 34px 32px; align-items: center; gap: 7px; }
+.standings-head, .standings-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px 18px 18px 32px 26px; align-items: center; gap: 3px; }
 .standings-head { height: 25px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; }
 .standings-head span:not(:first-child), .standings-row > span:not(:first-child), .standings-row strong { text-align: center; }
 .standings-row { min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); color: var(--muted-foreground); font: 500 10px 'Geist Mono', monospace; }
-.standings-player { min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--foreground); font: 550 10px 'Geist', sans-serif; overflow-wrap: anywhere; }
+.standings-player { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--foreground); font: 550 10px 'Geist', sans-serif; overflow-wrap: anywhere; }
 .standings-player b { width: 17px; height: 17px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 8px 'Geist Mono', monospace; }
 .standings-row:first-of-type .standings-player b { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .standings-row strong { color: var(--foreground); }
+/* DSH-004 item 5: with six columns a long name wraps beside its position, and a mark drops under it. */
+.standings-name { min-width: 0; flex: 1 1 calc(100% - 23px); }
 .group-fixtures { padding: 12px 11px 0; }
 .group-fixtures > .eyebrow { display: block; padding-bottom: 6px; font-size: 8px; }
 .group-fixtures > p { margin: 0; padding-bottom: 8px; color: var(--muted-foreground); font-size: 11px; }
@@ -170,6 +172,7 @@
   .groups-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
   .group-card-head { padding: 13px 14px 9px; }
   .standings-table, .group-fixtures, .group-progress { padding-inline: 14px; }
+  .standings-head, .standings-row { grid-template-columns: minmax(0, 1fr) 24px 24px 24px 34px 32px; gap: 7px; }
 }
 
 /*
