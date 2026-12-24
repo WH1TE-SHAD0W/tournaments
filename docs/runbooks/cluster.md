@@ -42,7 +42,8 @@ The placeholders of [server-setup.md](server-setup.md#placeholders) apply. This 
 | `<bucket>` | The private EU bucket's name. |
 | `<stamp>` | A dump's UTC time in file names: `yyyymmddTHHMMSSZ`, for example `20261229T101500Z`. |
 | `<offline-key>` | The file with the age **private** key, kept offline (a USB stick, a password manager), never on a VM. |
-| `<vm-address>` | A VM's address for SSH, in the inventory only. |
+| `<vm-address>` | A VM's address for SSH, in the inventory and `<nodes-file>` only. |
+| `<nodes-file>` | The nodes for `compose/logs.sh` (5.7), outside the repository, for example `~/.config/tournaments/nodes`. |
 
 ## Your machine
 Ansible runs on your own machine (WSL or Linux), from the `compose/ansible` folder of a clone on the WSL file system
@@ -295,6 +296,7 @@ cluster-status() {
 | Roll back | `ap -i <inventory> cluster-deploy.yml -e image_tag=previous --ask-become-pass` |
 | Planned leader move | on any node: `pctl switchover --candidate <node> --force` (5.4) |
 | A node died and is back, or was rebuilt | `ap -i <inventory> cluster-rejoin.yml -e node=<node> -e env_file=<prod.env> --ask-become-pass` (section 6) |
+| Read the logs of all nodes together | `sh ~/src/tournaments/compose/logs.sh --nodes <nodes-file> --sudo --since 30m` (5.7) |
 | Restore from the bucket | section 7 |
 | Two nodes lost | section 9 |
 
@@ -444,6 +446,51 @@ dcc logs --since 5m patroni 2>&1 | grep -c 'jakub.kovac'
 You see two errors on your screen with a `DETAIL` line (only the log leaves it out), then `2` and `0`. Finish with
 `cluster-status.yml` again: `3/3 serving`. After a rollback to a version without the setting, the next start of Patroni
 drops it: check step 5 again.
+
+### 5.7 Read the logs of all nodes together (PLT-005 item 5)
+*Not tried yet: try it once before the event.* `compose/logs.sh` runs on your own machine, reads one service's log on each
+node over SSH and prints the lines in order of time, each with its node's name in front. It only reads, and writes no file.
+
+Once, make `<nodes-file>`, **outside the repository** (it is public), with one node per line:
+
+```
+pg1 <ssh-user>@<vm-address>
+pg2 <ssh-user>@<vm-address>
+pg3 <ssh-user>@<vm-address>
+```
+
+The script refuses a node it does not know: log in to each one once with `ssh` first and check its key. A key file or a
+port goes into your `~/.ssh/config`; the address in `<nodes-file>` can then be the `Host` name from there.
+
+```bash
+cd ~/src/tournaments
+sh compose/logs.sh --nodes <nodes-file> --sudo --since 30m
+sh compose/logs.sh --nodes <nodes-file> --sudo --since 2h --grep '<request-id>'
+```
+
+- `--sudo` asks once for the SSH user's sudo password, the same on every node; if a prompt of `sudo` shows up after that,
+  type nothing. Leave it out if that user may use Docker
+  without `sudo`.
+- `--grep` finds the text exactly as given; keep it in single quotes. It is compared on your machine and never sent to a node.
+- `--since` takes `30m`, `2h` or a time with its zone, `2026-12-29T10:15:00+01:00`. The times printed are UTC, one hour
+  behind Slovakia in winter. The order between two nodes is only as exact as their clocks.
+- `--service` reads another service than the app: `cloudflared`, `postgres` (on the cluster: Patroni's
+  container), `patroni`, `etcd` or `haproxy`; `migrate` only for a stack on one VM, because the cluster removes that container.
+- For a stack on one VM, name that VM alone: `sh compose/logs.sh staging=<ssh-user>@<vm-address> --sudo`.
+
+**The lines of `cloudflared` are private (PRV-005 item 6), and so are those of Postgres** (item 5); the script says so. Never
+paste a line of them into an issue, a chat, a document or a support request.
+
+**The try before the event:** open `https://<production-host>/api/a-made-up-address` in a browser with the developer
+tools open, copy the `X-Request-ID` header of the answer, and run the second command with it. You see that one line, with
+the name of the node that answered, and `echo $?` right after it prints `0`.
+
+| What you see | What to do |
+|---|---|
+| `NOT READ, or not to the end: <node>` (exit code 1) | The lines of the others are above. The reason is printed before them: ssh cannot reach the node (section 8), `Host key verification failed` (log in to it once), or a wrong sudo password. |
+| `permission denied while trying to connect to the Docker daemon` | Add `--sudo`. |
+| `no container of this service on the node` | The service does not exist on this stack, or its container was removed (`dcc ps -a`). |
+| `NOT ALL LINES were printed` | Too many lines for the memory: add `--since` or `--grep`. |
 
 ## 6. Failover and rejoin
 *Not tried yet.*
