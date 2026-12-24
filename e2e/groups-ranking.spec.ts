@@ -273,4 +273,37 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
+
+  test('DSH-004 AC5: at 390 px and at 320 px long names wrap beside the marks, no column is cut off and nothing scrolls sideways', async ({ page }) => {
+    test.setTimeout(90_000);
+    // The server's own answer with longer synthetic names and a club player, so both marks stand beside a long name.
+    await page.route(/\/api\/public\/(.*\/)?standings/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        divisions: Array<{ groups: Array<{ standings: Array<{ name: string; ineligible?: boolean }> }> }>;
+      };
+      const rows = body.divisions[0]!.groups[0]!.standings;
+      rows[0]!.name = 'Katarína Kováčová-Horváthová';
+      rows[3]!.name = 'Maximilián Šimkovič-Balážovský';
+      rows[3]!.ineligible = true;
+      await route.fulfill({ response, json: body });
+    });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${stack!.web}/t/current/groups`);
+      const card = page.locator('.group-card', { hasText: 'Skupina A' });
+      await expect(card.locator('.standings-row')).toHaveCount(4, { timeout: 30_000 });
+      await expect(card.getByText('POSTUPUJE').first()).toBeVisible();
+      await expect(card.getByText('MIMO POSTUPU')).toBeVisible();
+      for (const name of ['Odohrané zápasy', 'Prehry', 'Výhry']) await expect(card.getByRole('columnheader', { name })).toBeVisible();
+      const cut = await card.evaluate((el) => {
+        const edge = el.getBoundingClientRect().right;
+        const cells = [...el.querySelectorAll('.standings-table [role="cell"], .standings-table [role="columnheader"], .standings-player em')];
+        return cells.filter((c) => c.getBoundingClientRect().right > edge + 0.5 || c.scrollWidth > c.clientWidth + 1).length;
+      });
+      expect(cut, `cut off at ${width}px`).toBe(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `sideways scroll at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  });
 });

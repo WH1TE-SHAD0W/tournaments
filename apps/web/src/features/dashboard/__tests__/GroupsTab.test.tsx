@@ -92,15 +92,15 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     expect(within(cards[1]!).getByText('Peter Novák')).toBeTruthy();
   });
 
-  it('DSH-004 AC1: the standings keep the server order (RUL-008) with position, wins, sets and points (RUL-007)', async () => {
+  it('DSH-004 AC1: the standings keep the server order (RUL-008) with position, matches, sets and points (RUL-007)', async () => {
     renderTab(<GroupsTab />);
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     const rows = within(table).getAllByRole('row');
     expect(rows.map((r) => r.textContent)).toEqual([
-      'HRÁČVÝHRYSETYBODY',
-      '1Mária Kováčová23–14',
-      '2Lucia Szabová12–23',
-      '3Zuzana Balážová01–32',
+      'HRÁČZPVSETYBODY',
+      '1Mária Kováčová2023–14',
+      '2Lucia Szabová2112–23',
+      '3Zuzana Balážová2201–32',
     ]);
   });
 
@@ -108,7 +108,21 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     standingsGet.mockResolvedValue(standings([fixture()], { position: 1, tied: true }));
     renderTab(<GroupsTab />);
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
-    expect(within(table).getAllByRole('row')[1]!.textContent).toBe('1Mária Kováčová23–14');
+    expect(within(table).getAllByRole('row')[1]!.textContent).toBe('1Mária Kováčová2023–14');
+  });
+
+  it('DSH-004 AC5: the columns are Z, P, V in this order, Z = P + V, and a screen reader hears the full names', async () => {
+    renderTab(<GroupsTab />);
+    const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((h) => h.textContent)).toEqual(['HRÁČ', 'Z', 'P', 'V', 'SETY', 'BODY']);
+    for (const full of ['Odohrané zápasy', 'Prehry', 'Výhry']) {
+      expect(within(table).getByRole('columnheader', { name: full }).getAttribute('title')).toBe(full);
+    }
+    for (const r of within(table).getAllByRole('row').slice(1)) {
+      const [, z, p, v] = within(r).getAllByRole('cell').map((c) => Number(c.textContent));
+      expect(z).toBe(p! + v!);
+    }
   });
 
   it('DSH-004 AC1: the fixtures of a group are listed with their results, and the progress counts played matches', async () => {
