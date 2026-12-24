@@ -280,12 +280,15 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
     await page.route(/\/api\/public\/(.*\/)?standings/, async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as {
-        divisions: Array<{ groups: Array<{ standings: Array<{ name: string; ineligible?: boolean }> }> }>;
+        divisions: Array<{ groups: Array<{ standings: Array<{ name: string; ineligible?: boolean; setsFor: number; setsAgainst: number }> }> }>;
       };
       const rows = body.divisions[0]!.groups[0]!.standings;
       rows[0]!.name = 'Katarína Kováčová-Horváthová';
       rows[3]!.name = 'Maximilián Šimkovič-Balážovský';
       rows[3]!.ineligible = true;
+      // Two-digit set totals on both sides, the widest the column has to hold.
+      rows[0]!.setsFor = 12;
+      rows[0]!.setsAgainst = 10;
       await route.fulfill({ response, json: body });
     });
     for (const width of [390, 320]) {

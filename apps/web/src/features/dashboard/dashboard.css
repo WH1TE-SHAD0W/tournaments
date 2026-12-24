@@ -151,7 +151,7 @@
 .division-tag { color: var(--primary); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
 .group-card-head h3 { margin: 3px 0 0; font-size: 15px; letter-spacing: -.02em; }
 .standings-table { padding: 0 11px; }
-.standings-head, .standings-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px 18px 18px 28px 26px; align-items: center; gap: 4px; }
+.standings-head, .standings-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px 18px 18px 32px 26px; align-items: center; gap: 3px; }
 .standings-head { height: 25px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; }
 .standings-head span:not(:first-child), .standings-row > span:not(:first-child), .standings-row strong { text-align: center; }
 .standings-row { min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); color: var(--muted-foreground); font: 500 10px 'Geist Mono', monospace; }
