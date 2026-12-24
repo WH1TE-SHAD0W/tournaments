@@ -118,6 +118,8 @@ export const HUB_LIMITS = {
   tableReadTimeoutMs: 10_000,
   /** Refused handshakes are counted and logged as one line per this interval. */
   refusedLogIntervalMs: 60_000,
+  /** The number of open sockets is logged this often, while there is at least one (#1542). */
+  socketCountLogIntervalMs: 60_000,
 } as const;
 
 export const HUB_ERROR_CODES = {
@@ -637,6 +639,11 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
   const refusedTimer = setInterval(flushRefused, limits.refusedLogIntervalMs);
   refusedTimer.unref();
 
+  const countTimer = setInterval(() => {
+    if (clients.size > 0) logger.info('live hub open sockets', { connections: clients.size });
+  }, limits.socketCountLogIntervalMs);
+  countTimer.unref();
+
   void refresh();
 
   return {
@@ -712,6 +719,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       clearInterval(pinger);
       clearInterval(tableTimer);
       clearInterval(refusedTimer);
+      clearInterval(countTimer);
       flushRefused();
       offReconnect();
       const open = [...clients];

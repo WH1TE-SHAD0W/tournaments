@@ -219,7 +219,7 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
     let terminated = false;
     const read = (chunk: Buffer) => {
       out += chunk.toString();
-      if (!triggered && out.includes('Server listening')) {
+      if (!triggered && out.includes('server listening')) {
         triggered = true;
         child.kill('SIGUSR2');
       }
@@ -227,7 +227,7 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
         terminated = true;
         child.kill('SIGTERM');
       }
-      if (out.includes('Received SIGTERM')) answer();
+      if (out.includes('server shutting down')) answer();
     };
     child.stdout.on('data', read);
     child.stderr.on('data', read);
@@ -269,7 +269,7 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
 
   it('PLT-006 AC1: a SIGTERM while the crash is being reported still ends the server with a non-zero code', async () => {
     const result = await crashServer('exception', true);
-    expect(result.out).toContain('Received SIGTERM');
+    expect(result.out).toContain('"msg":"server shutting down",');
     expect(result.code).toBe(1);
   });
 });

@@ -4,6 +4,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { errorClass, errorCode } from '../../lib/error-info.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { idempotencyRequests } from './schema.js';
 import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad, replyKey } from './crypto.js';
@@ -313,7 +314,8 @@ function inProgress(c: Context) {
 }
 
 /** `waitMs`: how long a repeat waits for a request that is still running (default 30 s). */
-export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number } = {}): MiddlewareHandler {
+export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number; logger?: Logger } = {}): MiddlewareHandler {
+  const logger = options.logger ?? createLogger();
   if (!pruning.has(db)) {
     pruning.add(db);
     startIdempotencyPruning(db);
@@ -338,7 +340,7 @@ export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number }
     const deadline = Date.now() + (options.waitMs ?? WAIT_MS);
     let delay = POLL_MIN_MS;
     for (;;) {
-      if (await tryClaim(db, requestId, route)) return runClaimed(c, next, db, requestId, route, options.waitMs);
+      if (await tryClaim(db, requestId, route)) return runClaimed(c, next, db, requestId, route, logger, options.waitMs);
 
       const row = await readRow(db, requestId);
       if (row && row.status !== PENDING_STATUS) {
@@ -362,6 +364,7 @@ async function runClaimed(
   db: Db,
   requestId: string,
   route: string,
+  logger: Logger,
   waitMs?: number,
 ): Promise<Response | void> {
   c.set('requestId', requestId);
@@ -400,14 +403,19 @@ async function runClaimed(
     statusText: original.statusText,
     headers: original.headers,
   });
+  let failure: unknown;
   for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
     try {
       await storeReply(db, requestId, route, status, textBody);
       return;
-    } catch {
+    } catch (err) {
+      failure = err;
       if (attempt < SAVE_ATTEMPTS) await sleep(100 * attempt);
     }
   }
+  // #1542: without a line nobody could tell why a repeat answers "in progress". The code only: a database error
+  // quotes the values it failed on, and the reply holds players.
+  logger.warn('idempotency reply not saved', { code: errorCode(failure) ?? errorClass(failure), status });
   // The save failed: after a 2xx the claim stays (the mutation happened; a repeat answers "in
   // progress" until the claim is pruned, instead of running it again). A 4xx changed nothing.
   if (status >= 400) await release();
