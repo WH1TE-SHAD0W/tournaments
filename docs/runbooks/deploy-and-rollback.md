@@ -168,7 +168,7 @@ On a later good deploy, line 3 is `Backing up the database to ...`, and two more
 
 **The output of a failed deploy is private (PRV-005 item 6).** After `DEPLOY FAILED` it shows the last lines of the
 containers' logs. `cloudflared`'s lines can hold the full address of a failed request, with the token of a player's
-personal link or of an admin's password reset. Read it on the VM; never paste it into an issue, a chat, a document or a
+personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste it into an issue, a chat, a document or a
 support request. To ask for help, copy only the `DEPLOY FAILED: ...` line. An admin whose reset link failed to open asks
 for a new one and finishes the reset.
 

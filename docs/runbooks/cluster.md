@@ -546,7 +546,7 @@ sudo docker logs --tail 50 tournaments_cluster_patroni
 | Patroni log: `demoting self because DCS is not accessible` on the remaining node | etcd has lost its quorum: two nodes are gone (section 9). |
 
 The tunnel's own log: `sudo docker logs --tail 50 tournaments_cluster_cloudflared`. **That log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
-player's personal link or of an admin's password reset. Read it on the VM; never paste a line of it into an issue, a chat,
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
 a document or a support request.
 
 ## 9. Two nodes lost (no quorum)

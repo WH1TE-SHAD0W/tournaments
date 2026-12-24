@@ -13,19 +13,22 @@ const SHOWS_LOG = [
   /\blogs\b[^`]*cloudflared/,
   /compose\/deploy\.sh (<stack>|staging|production) </,
   /\binventory\.yml (deploy|rollback)\.yml\b/,
+  /deploy-logs\/<sha>\.log/,
+  /^\| The deploy fails/i,
 ];
-/** The note stands within this many lines after the command. */
-const NEAR = 40;
+const isStep = (line: string) =>
+  SHOWS_LOG.some((pattern) => pattern.test(line)) && !line.startsWith('Next: ');
 
 const steps = readdirSync(RUNBOOKS)
   .filter((file) => file.endsWith('.md'))
   .flatMap((file) => {
     const lines = readFileSync(resolve(RUNBOOKS, file), 'utf8').split(/\r?\n/);
-    return lines.flatMap((line, index) =>
-      SHOWS_LOG.some((pattern) => pattern.test(line)) && !line.startsWith('Next: ')
-        ? [{ name: `${file}:${index + 1}`, after: lines.slice(index, index + NEAR).join('\n') }]
-        : [],
-    );
+    return lines.flatMap((line, index) => {
+      if (!isStep(line)) return [];
+      // The step ends at the next heading or the next such step: a note further on belongs to another one.
+      const next = lines.findIndex((other, at) => at > index && (/^#{2,3} /.test(other) || isStep(other)));
+      return [{ name: `${file}:${index + 1}`, step: lines.slice(index, next < 0 ? undefined : next).join('\n') }];
+    });
   });
 
 describe("cloudflared's log is private (PRV-005 item 6, #1544)", () => {
@@ -35,10 +38,8 @@ describe("cloudflared's log is private (PRV-005 item 6, #1544)", () => {
     }
   });
 
-  it.each(steps)('PRV-005 AC6: $name says that what it shows is private', ({ after }) => {
-    // Up to the next heading: a note in another section does not count.
-    const section = after.split(/\n#{2,3} /, 1)[0] ?? '';
-    expect(section).toMatch(/private\s*(?:\*\*\s*)?\(PRV-005 item 6/);
+  it.each(steps)('PRV-005 AC6: $name says that what it shows is private', ({ step }) => {
+    expect(step).toMatch(/private\s*(?:\*\*\s*)?\(PRV-005\s+item\s+6/);
   });
 
   it.each(['compose.yml', 'staging.yml', 'production.yml', 'cluster/cluster.yml'])(

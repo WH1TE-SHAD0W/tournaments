@@ -414,7 +414,7 @@ If it fails: a token copied with a character missing, or outbound port 7844 bloc
 `dc logs --tail 50 cloudflared-1` (step 8.2).
 
 **This log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
-player's personal link or of an admin's password reset. Read it on the VM; never paste a line of it into an issue, a chat,
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
 a document or a support request.
 
 ---
@@ -678,7 +678,7 @@ Four connectors mean the token of the other tunnel is on this VM: stop this stac
 `dc logs --tail 50 cloudflared-1`.
 
 **This log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
-player's personal link or of an admin's password reset. Read it on the VM; never paste a line of it into an issue, a chat,
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
 a document or a support request.
 
 ### 8.7 From outside
