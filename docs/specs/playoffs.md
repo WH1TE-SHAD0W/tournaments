@@ -81,10 +81,14 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 - **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue; item 4 by #1323 (the same `ineligible` list keeps club players out of every tie)
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
-     (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1).
+     (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1). A tie
+     inside one group that crosses the cut is shown and decided the same way (RUL-010 item 5).
      Default: while such a tie is open the admin sees a flashing notice (it stops pulsing when the device asks for reduced motion); clicking it opens
      the tie's resolution, the choice of decider (play-in, mini round-robin or draw). The bracket cannot be confirmed
      until the tie is settled (item 2).
+     Default: for a tie inside a group the notice and the resolution name the group. With several open ties the
+     resolution lists each with its own choice; the tie for the last spot between groups offers its choice after them.
+     The tied players carry the orange mark of BRK-002 item 2 until their tie is settled (settled by default, 2026-12-24).
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
   3. A random draw is shown with its result and written to the audit log.
@@ -93,6 +97,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   owner's change to RUL-010 (#186).
   2026-12-18: Default under item 1: a flashing notice while the tie is open opens its resolution, the choice of decider. (owner's answer, 2026-12-18 (#413))
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added.
+  2026-12-24: owner asked for the fix (#1533): item 1 also covers a tie inside a group that crosses the cut (RUL-010
+  item 5), with a Default for how several ties are shown.
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted

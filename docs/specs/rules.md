@@ -185,7 +185,7 @@ server is the authority; the phone uses the same functions for prompts and offli
      starts at or above the last position compared, or crosses the line below which a larger group's
      players are left out; when some but not all of its players qualify it is held back like the
      last-spot tie, and none of them is listed. The result says `settled` (qualifiers and seeds final),
-     `seed_ties` (qualifiers final, seeds between level players of different groups are not) or
+     `seed_ties` (qualifiers final, seeds between level players of different groups, or of one group (RUL-010), are not) or
      `ties_to_settle` (not final: settle the group ties first, run the qualifiers again with the settled
      ranking, then settle the last-spot tie). Seed numbers are final only when `settled`.
   4. A player marked ineligible (a club player, ADM-018) keeps their place in the group ranking but
@@ -199,10 +199,11 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-19: owner's answer (track 26, #1246): qualifiers stay position first (group winners above runners-up); players in the same position and the extra places of a total are compared on win percentage, then set difference, then point difference, as in item 2. Head-to-head does not apply between players of different groups, who have not met. No change to the behaviour.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ineligible players are skipped; empty spots stay empty, settled by default, 2026-12-20, #1323). Status back to accepted until #1323's build.
   2026-12-20: item 4 implemented via #1323; status implemented.
+  2026-12-24: wording of `seed_ties` under item 3 follows RUL-010 (#1525, #1533): the level players can be of one group.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** implemented
-- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Not built: the admin's decider for a tie across the cut inside a group; the server reports it as `ties_to_settle` and `POST tie-decider` answers `409` `no_open_tie`
+- **Status:** accepted
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Not built: item 5 (#1533), the admin's decider for a tie across the cut inside a group; until then the server reports it as `ties_to_settle` and `POST tie-decider` answers `409` `no_open_tie`
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -237,8 +238,36 @@ server is the authority; the phone uses the same functions for prompts and offli
      `ties_to_settle`; after it the bracket can be confirmed, in the drawn order. A recorded draw is not made again for the
      same tie. It decides the seeds only: the group table still shows the players level.
      Default: the same holds when the organiser sends a smaller number on and every player of the tie is above the cut, because only their
-     seeds are open there too. A tie across the cut is still a tie for the last spot, for the admin's decider. In a division of several groups a
-     tie inside a group stays as it was (settled first, #353).
+     seeds are open there too. A tie across the cut goes to the admin's decider (item 5). In a division of several groups a
+     tie inside a group is settled first (#353), as item 5 says.
+  5. A tie **inside one group** that crosses the cut (some but not all of its players go through) is settled like the
+     tie for the last spot, in a division of one group or of several: the group ranking (RUL-008) and the division's
+     criterion are tried first (item 4), then the admin chooses the decider for the players still level (items 1 to 3).
+     Default: the decider orders the tied players inside their group, and the qualifiers are computed again from that
+     order, so the first of them takes the best of the places they shared. That order gives the places that go through and
+     the seeds. The players still share their position in the group table, which lists them in the decided order so that
+     the cut line falls between them; no standings number changes, and the decider's matches do not count in the group
+     (settled by default, 2026-12-24).
+     Default: every such tie has its own decider. Ties in different groups can be decided and played at the same time;
+     one that waits for its matches does not hold up another (settled by default, 2026-12-24).
+     Default: when a mini round-robin separates only some of the players, the ones it separated keep their order. Players
+     still level across the cut are a new, smaller tie and the admin chooses again; players level but all below the cut
+     need nothing more; players level but all above it are ordered by a recorded random draw. When it separates nobody, the
+     admin chooses again for the same tie (settled by default, 2026-12-24).
+     Default: in a division of several groups, players of one group who are level and all go through are ordered by a
+     recorded random draw, as in a division of one group (item 4): one seed for each tie, no extra matches. The same
+     holds for a tie wholly below the cut when RUL-009 item 3 reports it because the comparison between groups needs
+     its order (settled by default, 2026-12-24).
+     Default: with a total for the division, a tie is above the cut only when all its players go through whatever their
+     order, and below it only when none of them can; any other tie is the admin's to decide (settled by default,
+     2026-12-24).
+     Default: ties inside groups come before the tie for the last spot between groups, which depends on their order. Their
+     draws and deciders can be made while other ties are open; the qualifiers are then computed again, which may open a
+     new tie. A recorded order stays valid for the same players when only the cut moves (settled by default, 2026-12-24).
+     Default: only eligible players are in the tie and in its decider (RUL-009 item 4, BRK-002 item 1). When a club player
+     or a withdrawn player was level with them, the criterion is tried again among the eligible players alone. When a
+     corrected result, a withdrawal or a changed club mark changes who is level, the old decider is not used, its
+     matches count for nothing, and the new tie gets its own (settled by default, 2026-12-24).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
@@ -251,6 +280,10 @@ server is the authority; the phone uses the same functions for prompts and offli
   nothing settled such a tie and the bracket could not be confirmed. A tie wholly above a smaller cut is treated the
   same (settled by default, 2026-12-24, #1525). Status back to accepted until #1525's build.
   2026-12-24: the seed order inside one group implemented via #1525; status implemented.
+  2026-12-24: owner asked for the fix (#1533): item 5 added, a tie inside a group that crosses the cut gets the admin's
+  decider. Until now nothing settled it and the bracket could not be confirmed. Its Defaults, the draw for level players of
+  one group in a division of several groups included, are settled by default, 2026-12-24. Status back to accepted until
+  #1533's build.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented
