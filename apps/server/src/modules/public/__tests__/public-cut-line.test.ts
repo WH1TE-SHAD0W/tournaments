@@ -90,6 +90,8 @@ describe('DSH-004 AC2 / BRK-002 item 2: the public standings carry the cut line'
     try {
       await seed(db, {});
       const [a] = await addGroups(db, 1, 4);
+      // A second (empty) group: a division of one group this small has no bracket and so no cut line (DIV-005 item 5).
+      await db.insert(groups).values({ id: 'g-B', divisionId: 'd-1', name: 'Skupina B', locked: true });
       await playRoundRobin(db, 'g-A', a!, () => 5, 2);
       const { division } = await standings(db);
       expect(division.qualifiers.status).toBe('provisional');

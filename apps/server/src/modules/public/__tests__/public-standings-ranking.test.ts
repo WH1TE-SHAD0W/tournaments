@@ -30,7 +30,7 @@ async function addPlayers(db: Db, names: string[]) {
 
 async function addGroup(db: Db, id: string, divisionId: string, name: string, memberIds: string[], locked = true) {
   await db.insert(groups).values({ id, divisionId, name, locked });
-  await db.insert(groupMemberships).values(memberIds.map((playerId, i) => ({ id: `${id}-m${i}`, groupId: id, playerId, position: i + 1 })));
+  if (memberIds.length > 0) await db.insert(groupMemberships).values(memberIds.map((playerId, i) => ({ id: `${id}-m${i}`, groupId: id, playerId, position: i + 1 })));
 }
 
 const t = new Date('2026-12-29T10:00:00Z');
@@ -78,6 +78,8 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
         const id = await addPlayers(db, NAMES);
         const [a, b, c, d] = NAMES.map((n) => id.get(n)!);
         await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!, d!]);
+        // A second (empty) group: a division of one group this small has no bracket and so no cut line (DIV-005 item 5).
+        await addGroup(db, 'g-b', 'd-m', 'Skupina B', []);
         // a beat c and d (2 of 2); b beat d 2-0 but lost to c 1-2 (1 of 2, +0 sets); c beat b, lost to a (1 of 2, -1 set).
         // b has the better set difference, but c beat b: head-to-head comes first, so c is second.
         await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, winner: a!, sets: [[11, 5], [11, 5]] });
@@ -138,6 +140,8 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
       const id = await addPlayers(db, NAMES.slice(0, 3));
       const [a, b, c] = NAMES.slice(0, 3).map((n) => id.get(n)!);
       await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!]);
+      // A second (empty) group: a division of one group this small has no bracket and so no cut line (DIV-005 item 5).
+      await addGroup(db, 'g-b', 'd-m', 'Skupina B', []);
       await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: b!, winner: a!, sets: [[11, 5], [11, 5]] });
       await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: c!, winner: b!, sets: [[11, 5], [11, 5]] });
       await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: c!, b: a!, winner: c!, sets: [[11, 5], [11, 5]] });

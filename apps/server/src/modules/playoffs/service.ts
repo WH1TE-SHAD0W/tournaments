@@ -68,7 +68,7 @@ async function playoffBegun(db: Db, division: { id: string; stage: string }, any
 }
 
 /**
- * Reads a division's group stage in a fixed number of queries (six, whatever the number of groups,
+ * Reads a division's group stage and its bracket's players in a fixed number of queries (whatever the number of groups,
  * players and matches) and hands it to the pure computation. A division that does not exist is a 404.
  */
 async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; tournamentId: string; bracketMode: BracketMode }> {
@@ -100,6 +100,10 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
     })
     .from(matches)
     .where(and(eq(matches.divisionId, divisionId), eq(matches.stage, 'decider')));
+  const bracketRows = await db
+    .select({ playerAId: matches.playerAId, playerBId: matches.playerBId })
+    .from(matches)
+    .where(and(eq(matches.divisionId, divisionId), eq(matches.stage, 'playoff')));
   const gameRows = await db
     .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
     .from(games)
@@ -115,6 +119,7 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
         oneGroupPlayoff: division.oneGroupPlayoff,
       },
       groups: groupRows, members, matches: matchRows, deciderMatches: deciderRows, games: gameRows, settings,
+      bracketPlayers: new Set(bracketRows.flatMap((m) => [m.playerAId, m.playerBId]).filter((id): id is string => id !== null)),
     },
   };
 }
@@ -728,4 +733,4 @@ export const playoffsService = {
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
-export { computeQualifiers, type ComputeInput, type QualifiersView } from './compute.js';
+export { computeQualifiers, skipsBracketOf, type ComputeInput, type QualifiersView } from './compute.js';

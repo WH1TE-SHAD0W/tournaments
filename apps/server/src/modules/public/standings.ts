@@ -135,7 +135,8 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       deciderMatches: deciderRows.filter((m) => m.divisionId === d.id),
       games: gameRows,
       settings,
-    }, bracketPlayers);
+      bracketPlayers,
+    });
   };
 
   return {

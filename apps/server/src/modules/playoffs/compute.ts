@@ -47,6 +47,8 @@ export interface ComputeInput {
   /** The division's decider matches (BRK-003): no group, so they never change the group ranking. */
   deciderMatches: ReadonlyArray<MatchRow & { groupId: string | null }>;
   games: readonly GameRow[];
+  /** The players of the division's playoff matches; empty before the bracket is confirmed, and without a bracket. */
+  bracketPlayers: ReadonlySet<string>;
   settings: {
     points: { winPoints: number; playedLossPoints: number; walkoverLossPoints: number };
     criteria: RankingCriterion[];
@@ -70,15 +72,27 @@ export function skipsBracketOf(input: Pick<ComputeInput, 'groups' | 'members'> &
 
 /**
  * How many advance: the stored rule, or for one group with a bracket the number of BRK-002 item 4. `everyone` is true
- * when that is every eligible player, so there is no cut line.
+ * when that is every eligible player, so there is no cut line. Once the bracket is confirmed it decides (BRK-002 item 1):
+ * the number is its players, and a later withdrawal changes neither.
  */
 function advancingRule(input: ComputeInput): { rule: QualifiersView['rule']; everyone: boolean } {
   const { qualifiersMode: mode, qualifiersCount: set } = input.division;
-  if (input.groups.length !== 1 || skipsBracketOf(input)) return { rule: { mode, count: set }, everyone: false };
+  const stored = { rule: { mode, count: set }, everyone: false };
+  if (input.groups.length !== 1) return stored;
+  if (isConfirmed(input.division.stage)) {
+    const inBracket = input.bracketPlayers;
+    if (inBracket.size === 0) return stored;
+    const leftOut = input.members.some((m) => m.clubPlayer !== true && !inBracket.has(m.playerId));
+    return { rule: { mode, count: inBracket.size }, everyone: !(leftOut && inBracket.size === set) };
+  }
+  if (skipsBracketOf(input)) return stored;
   const { eligible } = playerCounts(input.members);
   const count = oneGroupAdvancing(set, eligible);
   return { rule: { mode, count }, everyone: count === eligible };
 }
+
+/** The bracket is confirmed: its players are the qualifiers and nothing is recomputed. */
+const isConfirmed = (stage: string): boolean => stage === 'playoffs' || stage === 'completed';
 
 export interface PlayerRef {
   playerId: string;
@@ -364,7 +378,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   const groupMatches = input.matches.filter((m) => m.groupId !== null && lockedIds.has(m.groupId));
   const unfinishedMatches = groupMatches.filter((m) => UNFINISHED.has(m.status)).length;
 
-  const confirmed = division.stage === 'playoffs' || division.stage === 'completed';
+  const confirmed = isConfirmed(division.stage);
   const emptyView = (status: QualifiersStatus): QualifiersView => ({
     divisionId: division.id, rule, everyone, criterion: division.tieDecider, status, complete: status === 'confirmed', unfinishedMatches,
     qualifiersFinal: false, seedsFinal: false, qualifiers: [],

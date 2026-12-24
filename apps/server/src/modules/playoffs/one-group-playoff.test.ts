@@ -193,18 +193,49 @@ describe('BRK-002 item 4: who advances from one group', () => {
   });
 });
 
+describe('BRK-002 items 1 and 4: after the confirmation the bracket decides', () => {
+  it('BRK-002 AC4: a withdrawal during the playoffs changes neither the public number nor the missing or drawn cut line', async () => {
+    // Everyone of 6 advanced; one withdrawn leaves 5, which automatic alone would read as no bracket.
+    await withApp(async (ctx) => {
+      const ids = await playedGroup(ctx, 6);
+      const view = await preview(ctx);
+      expect((await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: view.version })).res.status).toBe(201);
+      const before = await publicCut(ctx.db);
+      expect(before).toMatchObject({ count: 6, everyone: true, status: 'final', qualified: [...ids].sort() });
+      await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, ids[5]!));
+      expect(await publicCut(ctx.db)).toEqual(before);
+      expect((await ctx.get('d1/qualifiers')).body).toMatchObject({ status: 'confirmed', rule: { count: 6 }, everyone: true });
+    });
+    // 4 of 5 advanced: the line stays when one of the four withdraws.
+    await withApp(async (ctx) => {
+      const ids = await playedGroup(ctx, 5, { count: 4 });
+      await choose(ctx.db, 'on');
+      const view = await preview(ctx);
+      expect((await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: view.version })).res.status).toBe(201);
+      const before = await publicCut(ctx.db);
+      expect(before).toMatchObject({ count: 4, everyone: false, status: 'final', qualified: ids.slice(0, 4).sort() });
+      await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, ids[3]!));
+      expect(await publicCut(ctx.db)).toEqual(before);
+    });
+  });
+});
+
 describe('BRK-006 item 4: one group of any size without a bracket', () => {
   it('BRK-006 AC4, DIV-005 AC4: off with 8 players the standings are the final placings and the division completes; then the choice is closed', async () => {
     await withApp(async (ctx) => {
       const ids = await playedGroup(ctx, 8);
       await choose(ctx.db, 'off');
       const view = await placings(ctx);
+      // Nobody goes through, so the public standings mark no one and draw no line, before and after the completion.
+      const noCut = { everyone: false, status: 'none', qualified: [], tied: [] };
+      expect(await publicCut(ctx.db)).toMatchObject(noCut);
       expect(view.placings.map((p: { place: number; playerId: string }) => [p.place, p.playerId])).toEqual([[1, ids[0]], [2, ids[1]], [3, ids[2]], [4, ids[3]]]);
       expect((await ctx.send('POST', 'd1/complete', { version: view.version })).res.status).toBe(200);
       expect(await stageOf(ctx.db)).toBe('completed');
       const places = { [ids[0]!]: 1, [ids[1]!]: 2, [ids[2]!]: 3, [ids[3]!]: 4 };
       expect(await stored(ctx.db)).toEqual(places);
       expect((await preview(ctx)).blocker).toBe('small_division');
+      expect(await publicCut(ctx.db)).toMatchObject(noCut);
 
       await expect(choose(ctx.db, 'on')).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE', field: 'oneGroupPlayoff' });
       expect(await stored(ctx.db)).toEqual(places);

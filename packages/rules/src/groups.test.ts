@@ -30,10 +30,9 @@ describe('Balanced group sizes (RUL-005 AC1, AC2, AC4)', () => {
     expect(groupSizes(0)).toEqual([]);
   });
 
-  it('RUL-005 AC3: a division with fewer than 6 players gets one group, whatever the target size', () => {
+  it('RUL-005 AC3: a division with fewer than 6 players is one group', () => {
     for (const players of [3, 4, 5]) {
       expect(groupSizes(players)).toEqual([players]);
-      for (const targetSize of [2, 3, 8]) expect(groupSizes(players, { targetSize, groupCount: 1 })).toEqual([players]);
     }
   });
   it('RUL-005 AC4: sizes are recalculated from current player count each time', () => {

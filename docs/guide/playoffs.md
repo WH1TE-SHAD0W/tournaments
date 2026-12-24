@@ -66,7 +66,7 @@ division of two or more groups always has a bracket.
 fewer, set a number from 4 under **Koľko hráčov postupuje**; a smaller one is refused, and the usual 2 per group counts
 as everyone.
 
-**Without a bracket:**
+**Without a bracket** nobody goes through, so the public standings mark no one and show no cut line:
 1. Open it in **Pavúk**. Instead of the bracket the screen says **Kategória bez pavúka**; a bracket cannot be confirmed
    for it, and the division never moves to the playoffs.
 2. Unplayed group matches can be forced as for any division (walkover or cancel).
