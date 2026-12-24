@@ -78,10 +78,10 @@ export interface DivisionsService {
   setGroupPin(db: Db, divisionId: string, input: PinGroupInput, actorWho?: string): Promise<{ id: string; name: string; pinned: boolean }>;
 }
 
-function normalizeSexForRules(sex: string): 'male' | 'female' {
+function normalizeSexForRules(sex: string): 'male' | 'female' | 'other' {
   if (sex === 'M' || sex === 'male') return 'male';
   if (sex === 'F' || sex === 'female') return 'female';
-  return sex as 'male' | 'female';
+  return 'other';
 }
 
 /**

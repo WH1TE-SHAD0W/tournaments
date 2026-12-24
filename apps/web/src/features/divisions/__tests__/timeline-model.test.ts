@@ -219,6 +219,13 @@ describe('countByRange: a division counts the players its age range shows', () =
     expect(Object.fromEntries(counts)).toEqual({ started: 1, open: 1 });
   });
 
+  it('DIV-001 AC7: a player who did not state their sex counts only in a division for any sex, wherever they are stored', () => {
+    const divisions = [division('deti', 0, 17, 'any'), division('zeny', 0, 99, 'female'), division('muzi', 18, 99, 'male')];
+    const counts = countByRange(divisions, [player('p1', 10, 'other'), player('p2', 12, 'other', 'zeny'), player('p3', 30, 'other'), player('p4', 30, 'other', 'muzi')]);
+    // p3 fits nothing and is Nepriradený; p4 fits nothing and counts where stored, as the start keeps them.
+    expect([counts.get('deti'), counts.get('zeny'), counts.get('muzi')]).toEqual([2, 0, 1]);
+  });
+
   it('DIV-001 AC7: a player without an age or sex is counted in the division they are stored in', () => {
     const counts = countByRange([division('kids', 0, 17, 'any')], [player('a', null, 'M', 'kids'), player('b', 10, null, 'kids'), player('c', null, null, null)]);
     expect(counts.get('kids')).toBe(2);

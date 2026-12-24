@@ -16,7 +16,8 @@ export interface PlayerProfile {
   readonly id: string;
   readonly name: string;
   readonly age: number;
-  readonly sex: 'male' | 'female';
+  /** `other` did not state it: they fit only a division for any sex (DIV-001 item 7). */
+  readonly sex: 'male' | 'female' | 'other';
   /** ADM-018: a club player; under 18 they are placed only in an adult division (`clubCandidates`). */
   readonly clubPlayer?: boolean;
 }
