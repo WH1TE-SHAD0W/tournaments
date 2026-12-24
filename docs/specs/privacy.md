@@ -92,9 +92,9 @@ everything else is kept to the minimum and removed when no longer needed.
   default. 2026-12-14: owner's answer to `context.md` §8 item 8 (#46, option a): age is removed with
   sex, phone and email, as written. 2026-12-18: settled by default (#438): offered for Completed and Archived
   tournaments, per tournament, for every player whatever their status; audit copies and stored replies cleared too. 2026-12-18: settled by default (#443): the action sits on the admin
-  Export screen, the screen used after the event. 2026-12-24: owner asked (#1559, 2026-12-24) that Postgres holds business
-  data only and no logs; items 3 and 4 added, item 4's times settled by default, 2026-12-24. Status back to accepted until
-  they are built.
+  Export screen, the screen used after the event. 2026-12-24: owner asked (#1559, 2026-12-24) that Postgres holds
+  business data only and no logs; items 3 and 4 added, item 4's times settled by default, 2026-12-24 (owner answered
+  #1564, 2026-12-24: yes to removing these rows). Status back to accepted until they are built.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** implemented
@@ -114,7 +114,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6 waits for #1544's build, item 7 for its own issue after the event; item 8 waits for its issue (the runbook page)
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6 waits for #1544's build, item 7 for its own issue after the event; item 8 waits for its issue (the runbook page), item 9 for its own issue after the event
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -123,7 +123,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2. Every page and response sends `Referrer-Policy: no-referrer`.
   3. Logs and error reports (Sentry, PLT-006) never contain player names, tokens, keys or the PIN; a
      test sends a request with a token and a name and checks what is logged. The documented
-     exceptions are item 6 and the Default for item 5.
+     exceptions are items 6 and 8 and the Default for item 5.
   4. The PIN leaves the server only in the response of the one admin endpoint of ADM-004 item 5
      (`Cache-Control: no-store`; `401` without a console session, `403` for an organiser of another
      tournament or a referee or public request); it is in no public, referee, export,
@@ -150,15 +150,27 @@ everything else is kept to the minimum and removed when no longer needed.
      token in a request header, never in the address. Checked by a browser test (no API request from either screen has
      the token in its address) and by a server test (the header alone opens the page, and an unknown token still answers
      `404`, REG-003 item 4). The personal link itself (REG-003 item 1), the confirmation page and the admins' emailed
-     links keep the token in their addresses, so item 6 stays for those page loads.
-  8. What Sentry and Cloudflare keep outside our servers is written down in one runbook page: for each kind of record, what
-     it holds, how long it is kept on the plan in use, which part is personal data and who can read it. It covers at least
-     Sentry's error reports (and that Sentry stores no visitor's IP address), Cloudflare's traffic and security analytics
-     and its security events, Turnstile's analytics, the live view of `cloudflared`'s log and the Cloudflare account's audit
-     log. Cloudflare's records hold visitors' IP addresses, browsers and the addresses of requests. All of it is private like
-     item 6's log: only people to whom the owner gave access to the Sentry or Cloudflare account can read it, and it is
-     never pasted anywhere. Full request logs (Logpush, Observability request logs) are switched off. Checked by reading the
-     page, and by the owner in both dashboards before real registrations open.
+     links keep the token in their addresses until item 9 is built, so item 6 stays for those page loads.
+  8. What Sentry and Cloudflare keep outside our servers is written down in one runbook page: for each kind of record,
+     what it holds, how long it is kept on the plan in use, which part is personal data and who can read it. It covers
+     at least Sentry's error reports (and that Sentry stores no visitor's IP address), Cloudflare's traffic and security
+     analytics and its security events, Turnstile's analytics, the live view of `cloudflared`'s log and the Cloudflare
+     account's audit log. Cloudflare's records hold visitors' IP addresses, browsers and the addresses of requests. All
+     of it is private like item 6's log: only people to whom the owner gave access to the Sentry or Cloudflare account
+     can read it. Cloudflare's records are never pasted anywhere; from a Sentry report only the error's class, code,
+     stack, path, release and request id may be quoted. Full request logs (Logpush, Observability request logs) are
+     switched off. Checked by reading the page, and by the owner in both dashboards before real registrations open.
+     Exception for the first event: the address of a request in Cloudflare's records can hold the token of a link, for up to
+     31 days. In the path: the confirmation page (REG-003) and an admin's emailed password-reset link. After the `?`: the
+     personal link and an admin's emailed verification link (whether Cloudflare stores that part is not confirmed). A
+     personal token opens one player's page, which shows public fields only; a reset token lets its reader set that admin's
+     password until it is used or expires.
+  9. After the first event (not before 30 December 2026): no link or page that the app makes from then on puts a token
+     in the address of a request, so Cloudflare and `cloudflared` record none for them. Links handed out before still
+     can. This covers the personal link, the confirmation page and the admins' two emailed links; item 7 covers the
+     repeated reads. Checked by a browser test that opens each of the four links, newly made, and finds the token in the
+     address of no request. How each link carries its token then, and what happens to links that were already handed
+     out, is settled in the specs of those links first (REG-003, ADM-001).
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
   type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
   hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
@@ -170,10 +182,7 @@ everything else is kept to the minimum and removed when no longer needed.
   security events on Free, Pro and Business; 7 days for Turnstile's analytics on Free; 18 months for the account's audit
   log. These figures were read through search summaries only, so where the dashboard says something else, the page follows
   the dashboard. The app cannot shorten these times. How long Sentry keeps reports is in the Default of PLT-006.
-  The page also says which links carry a token in their address, as Cloudflare's records can hold it: in the path the
-  confirmation page and an admin's emailed password-reset link; after the `?` the personal link and an admin's
-  verification link (whether Cloudflare stores that part is not confirmed). The owner is asked in the spec PR of #1559 whether this is
-  accepted for the first event; until then item 3 names no such exception.
+  Which Cloudflare and Sentry plans are in use is not known here: the owner checks both and the page names them.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision on #1067:
   the PIN also gets an encrypted copy; item 1 changed, item 4 added. Back to `accepted` if it was
   delivered. `context.md` §6 still says the PIN is stored only as a hash; it is human-owned and the
@@ -189,7 +198,8 @@ everything else is kept to the minimum and removed when no longer needed.
   option (b), `cloudflared` at log level `fatal`, because it also hides tunnel errors on event day, which
   `docs/runbooks/server-setup.md` uses to find faults. The Default for items 5 and 7 settled by default, 2026-12-24.
   2026-12-24: owner asked (#1559, 2026-12-24) what Cloudflare logs and for how long; item 8 added, its Default settled by
-  default, 2026-12-24.
+  default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: tokens in Cloudflare's own records are accepted
+  for the first event (item 8, named in item 3), and come out of the addresses afterwards (item 9 added).
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
