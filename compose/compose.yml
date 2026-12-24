@@ -1,6 +1,14 @@
+# Each container keeps at most 3 log files of 10 MB, however the VM's Docker is set up (PLT-005 item 3).
+x-log-limit: &log-limit
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   postgres:
     image: postgres:16-alpine
+    logging: *log-limit
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-tournaments}
@@ -19,6 +27,7 @@ services:
 
   migrate:
     image: ${APP_IMAGE:-ghcr.io/wh1te-shad0w/tournaments}:${IMAGE_TAG:?IMAGE_TAG must be set in .env}
+    logging: *log-limit
     restart: 'no'
     depends_on:
       postgres:
@@ -31,6 +40,7 @@ services:
 
   app:
     image: ${APP_IMAGE:-ghcr.io/wh1te-shad0w/tournaments}:${IMAGE_TAG:?IMAGE_TAG must be set in .env}
+    logging: *log-limit
     restart: unless-stopped
     depends_on:
       postgres:
@@ -89,6 +99,7 @@ services:
 
   cloudflared-1:
     image: cloudflare/cloudflared:2024.12.2
+    logging: *log-limit
     restart: unless-stopped
     depends_on:
       app:
@@ -99,6 +110,7 @@ services:
 
   cloudflared-2:
     image: cloudflare/cloudflared:2024.12.2
+    logging: *log-limit
     restart: unless-stopped
     depends_on:
       app:

@@ -84,7 +84,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 waits for #1545's build
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run)
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
@@ -104,7 +104,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   standbys first and the leader last, before the freeze or after the event, never during play.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
-  default, 2026-12-24.
+  default, 2026-12-24. 2026-12-24: item 3 built by #1545.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** implemented
@@ -148,7 +148,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   `compose/backup.sh` and `compose/backup.crontab` on the single node; test `apps/server/src/lib/backup-script.test.ts`);
   the bucket's lifecycle rule and its token scoped to that bucket are set by the owner; item 2's restore steps (decrypt
   with the offline key, then restore) in `docs/runbooks/backup-and-monitoring.md` step 6 and, for the cluster,
-  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run); item 3 waits for #1545's build
+  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run); item 3 by #1545 (the call in `compose/cluster/backup/backup-cluster.sh`, test `apps/server/src/lib/backup-script.test.ts`; the owner sets up the monitor and tries the alert, `docs/runbooks/backup-and-monitoring.md` 5.1)
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
@@ -175,7 +175,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
   `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node). 2026-12-21: item 2's restore steps moved to `docs/runbooks/backup-and-monitoring.md` by #1358. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
-  default, 2026-12-24.
+  default, 2026-12-24. 2026-12-24: item 3's call built by #1545.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted

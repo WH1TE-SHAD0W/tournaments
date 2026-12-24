@@ -88,6 +88,15 @@ mkdir -p "$FAKE_BUCKET/$(dirname "$path")"
 cp "$src" "$FAKE_BUCKET/$path"
 `;
 
+// Stands in for curl, the call to the monitor (no network): notes the arguments, and what comes on standard input.
+const FAKE_CURL = `#!/bin/sh
+echo "$*" >> "$FAKE_DIR/curl-args.log"
+cat >> "$FAKE_DIR/curl-stdin.log"
+if [ -e "$FAKE_DIR/monitor-down" ]; then echo "curl: (22) error for made-up-monitor.example.test" >&2; exit 22; fi
+echo OK
+`;
+const HEARTBEAT = 'https://made-up-monitor.example.test/ping/made-up-secret-path';
+
 const PG_PASSWORD = 'c'.repeat(48);
 const BUCKET = 'r2:example-backups';
 const DUMP_NAME = (stack: string) => new RegExp(`^${stack}-\\d{8}T\\d{6}Z\\.dump$`);
@@ -133,6 +142,7 @@ function makeLab(
   mkdirSync(bucket);
   writeFileSync(join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
   writeFileSync(join(bin, 'rclone'), FAKE_RCLONE, { mode: 0o755 });
+  writeFileSync(join(bin, 'curl'), FAKE_CURL, { mode: 0o755 });
   writeFileSync(
     join(root, 'backup_rclone.conf'),
     '[r2]\ntype = s3\nprovider = Cloudflare\naccess_key_id = made-up\n',
@@ -599,6 +609,103 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
         /^ExecStart=\/bin\/sh \/srv\/tournaments\/repo\/compose\/cluster\/backup\/backup-cluster\.sh cluster --env-file \/srv\/tournaments\/\.env$/m,
       );
       expect(service).not.toMatch(/^User=root$/m);
+    });
+  },
+);
+
+describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
+  'the call to the backup monitor (PLT-007 AC3, #1545)',
+  { timeout: 120_000 },
+  () => {
+    const withMonitor = { BACKUP_HEARTBEAT_URL: HEARTBEAT };
+    const read = (lab: Lab, name: string) =>
+      existsSync(join(lab.fakeDir, name)) ? readFileSync(join(lab.fakeDir, name), 'utf8') : '';
+    const called = (lab: Lab) => read(lab, 'curl-args.log') !== '';
+
+    it('PLT-007 AC3: an uploaded backup calls the address once, with no data, a 10-second limit and https only', () => {
+      for (const [lab, start] of [
+        [makeLab('staging', withMonitor), single],
+        [makeLab('cluster', withMonitor), cluster],
+      ] as const) {
+        const result = start(lab);
+        expect(result.status).toBe(0);
+        expect(objects(lab.bucket)).toHaveLength(1);
+        expect(read(lab, 'curl-stdin.log')).toBe(`url = "${HEARTBEAT}"\n`);
+        // The exact arguments: no body, no header, no name of the stack, the dump or the host.
+        expect(read(lab, 'curl-args.log')).toBe(
+          '-q --config - --silent --fail --proto =https --max-time 10 --output /dev/null\n',
+        );
+        expect(result.stdout + result.stderr).not.toContain('made-up-monitor');
+        expect(result.stderr).not.toContain('heartbeat');
+      }
+    });
+
+    it('PLT-007 AC3: a run that failed (exit code 1) makes no call', () => {
+      const lab = makeLab('staging', withMonitor);
+      flag(lab, 'dump-fails');
+      expect(single(lab).status).toBe(1);
+      expect(called(lab)).toBe(false);
+    });
+
+    it('PLT-007 AC3: a dump that was not uploaded (exit code 2) makes no call', () => {
+      const lab = makeLab('staging', withMonitor);
+      flag(lab, 'upload-fails');
+      expect(single(lab).status).toBe(2);
+      expect(called(lab)).toBe(false);
+      const noBucket = makeLab('staging', { ...withMonitor, BACKUP_BUCKET: '' });
+      expect(single(noBucket).status).toBe(2);
+      expect(called(noBucket)).toBe(false);
+    });
+
+    it('PLT-007 AC3: a run skipped during a deploy (exit code 0, no dump) makes no call', () => {
+      const lab = makeLab('staging', withMonitor);
+      writeFileSync(join(lab.root, '.deploy-staging.lock'), `${process.pid}\n`);
+      expect(single(lab).status).toBe(0);
+      expect(called(lab)).toBe(false);
+    });
+
+    it("PLT-007 AC3: a node whose turn it is not (exit code 3) makes no call", () => {
+      const lab = makeLab('cluster', withMonitor, { node: 'pg3' });
+      expect(cluster(lab).status).toBe(3);
+      expect(called(lab)).toBe(false);
+    });
+
+    it('PLT-007 AC3 Default: a failed call writes one line without the address and keeps exit code 0', () => {
+      const lab = makeLab('staging', withMonitor);
+      flag(lab, 'monitor-down');
+      const result = single(lab);
+      expect(result.status).toBe(0);
+      const lines = result.stderr.trim().split('\n');
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toContain('backup: ok: staging-');
+      expect(lines[1]).toContain('heartbeat not sent: the monitor did not answer (curl exit code 22)');
+      expect(result.stdout + result.stderr).not.toContain('made-up');
+    });
+
+    it('PLT-007 AC3 Default: without the setting no call is made and nothing is said about it', () => {
+      for (const env of [{}, { BACKUP_HEARTBEAT_URL: '' }] as Record<string, string>[]) {
+        const lab = makeLab('staging', env);
+        const result = single(lab);
+        expect(result.status).toBe(0);
+        expect(called(lab)).toBe(false);
+        expect(result.stderr).not.toContain('heartbeat');
+      }
+    });
+
+    it('PLT-007 AC3 Default: an address that is not plain https is not called and not printed; the run stays good', () => {
+      for (const wrong of [
+        'http://made-up-monitor.example.test/ping',
+        'made-up-monitor.example.test',
+        'https://made-up-monitor.example.test/a" --upload-file "/etc/hosts',
+        'file:///made-up',
+      ]) {
+        const lab = makeLab('staging', { BACKUP_HEARTBEAT_URL: wrong });
+        const result = single(lab);
+        expect(result.status).toBe(0);
+        expect(called(lab)).toBe(false);
+        expect(result.stderr).toContain('BACKUP_HEARTBEAT_URL must be an https address');
+        expect(result.stderr).not.toContain('made-up');
+      }
     });
   },
 );

@@ -209,6 +209,37 @@ that check and make sure the two real ones show "up".
   that Cloudflare does not challenge the monitor (a `403` or `503` from Cloudflare instead of the app). See
   [server-setup.md](server-setup.md) for the edge rules.
 
+### 5.1 The backup alert (PLT-007 item 3)
+*Not tried yet.* Each backup that reached the bucket calls one address at the monitoring service. When the calls stop, the
+service alerts your phone. Do this once per stack, after step 4 shows good backups.
+
+1. In the monitoring service, create a **heartbeat** check (also called a *cron* or *push* monitor) for the stack, with a
+   call expected every 5 minutes and an alert after **15 minutes** without one, to your phone. It gives you an `https`
+   address. **Treat the address as a password:** whoever has it can make missing backups look good.
+2. Put the address into the `.env`. A single node: on its VM. The cluster: on **every** node, with the same address, and
+   into `<prod.env>` on your machine too, or the next `cluster.yml` run removes it. As `<deploy-user>` (nothing you
+   type is shown):
+
+   ```bash
+   read -rsp 'Monitor address: ' url; printf "BACKUP_HEARTBEAT_URL='%s'\n" "$url" >> /srv/tournaments/.env; unset url; echo
+   grep -c '^BACKUP_HEARTBEAT_URL=' /srv/tournaments/.env
+   ```
+
+   You see `1`. More than `1`: open the `.env` in an editor and keep only the line with the address.
+3. Wait 6 minutes. The check shows "up", and the backup's log (step 4) has its `ok` line with no `heartbeat not sent`
+   line after it.
+4. **Try the alert on staging:** turn the dumps off (step 7, point 3). Within about 20 minutes the phone gets an alert.
+   Turn them on again (step 3); after the next backup the alert clears.
+
+| What you see in the backup's log | What to do |
+|---|---|
+| `heartbeat not sent: BACKUP_HEARTBEAT_URL must be an https address` | Correct the line in the `.env`. |
+| `heartbeat not sent: curl is not installed` | `sudo apt-get install -y curl`. |
+| `heartbeat not sent: the monitor did not answer (curl exit code N)` | The backup itself is good. `22`: the service refused the address (deleted or mistyped). `6`, `7` or `28`: the service or the network is away; the next run calls again. |
+
+An alert means that no backup reached the bucket for 15 minutes: go to step 4. During a deploy no backup runs, so a deploy
+longer than 15 minutes also alerts.
+
 ## 6. Test a restore (#252, PLT-007 item 2)
 *Not tried yet.* A restore needs the dump unencrypted. Take it from the VM's own folder when the VM is fine, or from the
 bucket when it is not:
@@ -288,7 +319,7 @@ so these are the steps by hand.
    ls -l /srv/tournaments/backups
    ```
 
-7. Pause or delete the uptime checks.
+7. Pause or delete the uptime checks and the backup check (5.1). Pause the backup check **before** point 3, or it alerts.
 8. Revoke the bucket's token (R2, **Manage API tokens**) once no stack backs up any more, and delete
    `backup_rclone.conf` on the VMs. Keep `<offline-key>` with the offline dump of step 2.
 

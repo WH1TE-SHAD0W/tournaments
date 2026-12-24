@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -96,6 +96,35 @@ describe('The app knows its version (PLT-006 item 3, #1545)', () => {
       const app = /^ {2}app:\r?\n([\s\S]*?)(?=^ {2}[a-z])/m.exec(text)?.[1] ?? '';
       expect(app).toMatch(/^ {6}APP_RELEASE: \$\{IMAGE_TAG\}\r?$/m);
       expect(text.match(/APP_RELEASE/g)).toHaveLength(1);
+    });
+  }
+});
+
+describe('Every container limits its own log (PLT-005 item 3, #1545)', () => {
+  const composeDir = resolve(REPO_ROOT, 'compose');
+  const files = [
+    ...readdirSync(composeDir).filter((name) => name.endsWith('.yml')),
+    ...readdirSync(resolve(composeDir, 'cluster'))
+      .filter((name) => name.endsWith('.yml'))
+      .map((name) => `cluster/${name}`),
+  ];
+
+  it('PLT-005 AC3: the check covers every Compose file', () => {
+    expect(files.sort()).toEqual(['cluster/cluster.yml', 'compose.yml', 'dev.yml', 'production.yml', 'staging.yml']);
+  });
+
+  for (const file of files) {
+    it(`PLT-005 AC3: every service in compose/${file} keeps at most 3 log files of 10 MB`, () => {
+      const text = readFileSync(resolve(composeDir, file), 'utf8').replaceAll('\r\n', '\n');
+      expect(text).toContain(
+        "\nx-log-limit: &log-limit\n  driver: json-file\n  options:\n    max-size: 10m\n    max-file: '3'\n",
+      );
+      const services = /^services:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(text)?.[1] ?? '';
+      const blocks = services.split(/^(?= {2}[a-z0-9-]+:$)/m).filter((block) => /^ {2}[a-z]/.test(block));
+      expect(blocks.length).toBeGreaterThan(0);
+      for (const block of blocks) {
+        expect(block, block.split('\n', 1)[0]).toMatch(/^ {4}logging: \*log-limit$/m);
+      }
     });
   }
 });
