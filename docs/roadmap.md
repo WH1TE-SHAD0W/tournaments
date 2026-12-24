@@ -8,7 +8,7 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Generated from live GitHub Issues: **528 wave/factory tasks** across **48 epics** (**503 done**, **4 startable**, **6 needs the owner's decision**, **15 locked**).
+Generated from live GitHub Issues: **529 wave/factory tasks** across **48 epics** (**503 done**, **5 startable**, **6 needs the owner's decision**, **15 locked**).
 
 | Wave | Milestone | Total | Done | Startable | Needs owner | Locked |
 |---|---|---|---|---|---|---|
@@ -18,15 +18,16 @@ Generated from live GitHub Issues: **528 wave/factory tasks** across **48 epics*
 | 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 85 | 85 | 0 | 0 | 0 |
 | 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 52 | 52 | 0 | 0 | 0 |
 | 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 67 | 67 | 0 | 0 | 0 |
-| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 69 | 62 | 3 | 1 | 3 |
+| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 70 | 62 | 4 | 1 | 3 |
 | 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 23 | 17 | 1 | 0 | 5 |
 | — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 16 | 16 | 0 | 0 | 0 |
-| **Total** | **Waves 0–7 + Factory** | **528** | **503** | **4** | **6** | **15** |
+| **Total** | **Waves 0–7 + Factory** | **529** | **503** | **5** | **6** | **15** |
 
-- **Startable (4):**
+- **Startable (5):**
   - Wave 6: [#1548](https://github.com/WH1TE-SHAD0W/tournaments/issues/1548) Sentry shows only "Script error." when the Turnstile script throws
   - Wave 6: [#1573](https://github.com/WH1TE-SHAD0W/tournaments/issues/1573) A withdrawn player made active again keeps the old phase and division
   - Wave 6: [#1575](https://github.com/WH1TE-SHAD0W/tournaments/issues/1575) Moving players between divisions reads them before it takes the locks
+  - Wave 6: [#1576](https://github.com/WH1TE-SHAD0W/tournaments/issues/1576) Registration form shows an empty space while the Turnstile script stalls
   - Wave 7: [#682](https://github.com/WH1TE-SHAD0W/tournaments/issues/682) docs: write the event-day runbook
 - **Needs the owner's decision (6):**
   - Wave 0 (5): [#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50) (`owner:action`), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52) (`owner:action`), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53) (`owner:action`; open: I18N-007), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54) (`owner:action`), [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) (`owner:action`)
@@ -130,7 +131,7 @@ flowchart TB
   subgraph W6["Wave 6 · 24–25 Dec"]
     direction LR
     g69["#8 Slovak language throughout (1/1)"]
-    g70["#17 QR registration and the personal link (2/4)"]
+    g70["#17 QR registration and the personal link (2/5)"]
     g71["#30 Public dashboard and player view (5/5)"]
     g72["#31 Audit log in the admin console (3/3)"]
     g73["#32 Exports and diplomas (6/6)"]
