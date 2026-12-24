@@ -14,12 +14,12 @@ import {
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
 import { errorClass, errorCode, PublicAnswerError, safeError, stackPositions } from './error-info.js';
-import type { ErrorReporter } from './errors.js';
+import { classifyDbError, REPORT_ROUTE, type ErrorReporter } from './errors.js';
 import type { Logger } from './logger.js';
 import { redact } from './redact.js';
 import { releaseOf } from './release.js';
 import { currentRequestId } from './request-id.js';
-import { createReportLimit } from './sentry-limit.js';
+import { createReportLimit, OUTAGE_KIND } from './sentry-limit.js';
 
 /**
  * Server-side Sentry (PLT-006 item 1, server half; PRV-005 item 3).
@@ -27,8 +27,8 @@ import { createReportLimit } from './sentry-limit.js';
  * Off unless `SENTRY_DSN` is set: with no address nothing is created and nothing is sent. The client is
  * built from `@sentry/core` alone (`ServerRuntimeClient`, no `@sentry/node`), so no OpenTelemetry, module
  * hooks, HTTP instrumentation, process handlers, console capture, context lines or local variables run:
- * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports and the
- * error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
+ * the only events are the unexpected errors and database outages that `reportFailure` (`lib/errors.ts`) passes on and
+ * the error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
  *
  * Sentry never gets the error itself, only a copy without its message (`safeError`, #1539), and every event
  * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
@@ -176,10 +176,18 @@ export interface SentryReporterOptions {
 
 export interface SentryReporter {
   report: ErrorReporter;
+  /** The database is away or too busy: at most one report a minute, all routes and codes as one Sentry issue (item 5). */
+  reportOutage: ErrorReporter;
   /** The error that ends the process: its class, code, stack, which way it escaped and, when it is known, the request's id. */
   reportCrash(err: unknown, origin: CrashOrigin): void;
   /** Send what is queued (tests and shutdown). */
   flush(timeoutMs?: number): Promise<boolean>;
+}
+
+/** The route's pattern, not the path; behind a `/*` the name the router gave it. */
+function routeOf(c: Context): string {
+  const named: unknown = c.get(REPORT_ROUTE);
+  return typeof named === 'string' ? named : routePath(c);
 }
 
 /** Send envelopes with Node's `fetch`; a failed send is dropped (the log line is the record). */
@@ -233,25 +241,41 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
   // The log reporter has its own call, so every failure is still logged.
   const mayReport = createReportLimit({ file: options.countFile, logger: options.logger, now: options.now });
 
+  function requestScope(c: Context, code: string | undefined): Scope {
+    const scope = new Scope();
+    scope.setClient(client);
+    const requestId = currentRequestId();
+    scope.setTags({
+      method: c.req.method,
+      path: scrubPath(c.req.path),
+      ...(code ? { code } : {}),
+      ...(requestId ? { request_id: requestId } : {}),
+    });
+    return scope;
+  }
+
   return {
     report(err: unknown, c: Context) {
       const code = errorCode(err);
-      const path = scrubPath(c.req.path);
       const kind = errorClass(err);
       // The route's pattern, not the path: a tournament's or record's id (or junk sent in its place) does not
       // make another kind of failure.
-      if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
-      const scope = new Scope();
-      scope.setClient(client);
-      const requestId = currentRequestId();
-      scope.setTags({ method: c.req.method, path, ...(code ? { code } : {}), ...(requestId ? { request_id: requestId } : {}) });
+      if (!mayReport(`${kind}|${code ?? ''}|${routeOf(c)}`)) return;
+      const scope = requestScope(c, code);
       if (err instanceof PublicAnswerError) {
         // Sentry takes tags of up to 200 characters.
         const issues = err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200);
         scope.setTag('issues', issues);
         // All of them are thrown from one line, so Sentry would group different faults together by the stack.
-        scope.setFingerprint(['PublicAnswerError', routePath(c), issues]);
+        scope.setFingerprint(['PublicAnswerError', routeOf(c), issues]);
       }
+      scope.captureException(safeError(err));
+    },
+    reportOutage(err: unknown, c: Context) {
+      if (!mayReport(OUTAGE_KIND)) return;
+      const scope = requestScope(c, classifyDbError(err)?.code);
+      // One issue, whatever the class, the code and the place.
+      scope.setFingerprint(['database-outage']);
       scope.captureException(safeError(err));
     },
     reportCrash(err: unknown, origin: CrashOrigin) {

@@ -124,7 +124,8 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     const hop = await startHop(new URL(ctx.connectionString));
     const pool = createPool(hop.url, quiet);
     const reported: unknown[] = [];
-    const app = createApp({ db: createDb(pool), reportError: (err) => reported.push(err) });
+    const outages: unknown[] = [];
+    const app = createApp({ db: createDb(pool), reportError: (err) => reported.push(err), reportOutage: (err) => outages.push(err) });
     try {
       expect((await signin(app, 'plt017-up')).status).toBe(200);
 
@@ -144,23 +145,31 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       hop.set('up');
       expect((await signin(app, 'plt017-back')).status).toBe(200);
       expect(reported).toEqual([]);
+      expect(outages.map(isDbUnavailableError)).toEqual([true, true]);
     } finally {
       await pool.end().catch(() => undefined);
       await hop.close();
     }
   });
 
-  it('PLT-017 AC2 (Default): with the database away a public read answers 503 DB_UNAVAILABLE too, and is logged by its code but not reported', async () => {
+  it('PLT-017 AC2 (Default): with the database away a public read answers 503 DB_UNAVAILABLE too, is logged by its code and reported as the outage', async () => {
     const hop = await startHop(new URL(ctx.connectionString));
     const pool = createPool(hop.url, quiet);
     const reported: unknown[] = [];
+    const outages: unknown[] = [];
     const lines: string[] = [];
-    const app = createApp({ db: createDb(pool), reportError: (err) => reported.push(err), logger: createLogger((line) => lines.push(line)) });
+    const app = createApp({
+      db: createDb(pool),
+      reportError: (err) => reported.push(err),
+      reportOutage: (err) => outages.push(err),
+      logger: createLogger((line) => lines.push(line)),
+    });
     try {
       expect((await app.request('/api/public/tournaments')).status).toBe(200);
       hop.set('down');
       for (const path of ['/api/player?token=test-token-not-real', '/api/public/tournaments', '/api/public/tables', '/api/public/t/abc/standings']) {
         lines.length = 0;
+        outages.length = 0;
         const res = await app.request(path);
         expect(res.status, path).toBe(503);
         expect(await res.json()).toEqual({ code: 'DB_UNAVAILABLE' });
@@ -168,6 +177,7 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
         expect(res.headers.get('cache-control')).toBe('no-store');
         expect(lines.filter((line) => line.includes('database not available for a request'))).toHaveLength(1);
         expect(lines.join()).not.toContain('test-token-not-real');
+        expect(outages, path).toHaveLength(1);
       }
       expect(reported).toEqual([]);
     } finally {
@@ -254,8 +264,9 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
-  it('PLT-017 AC1 (Default): a public read whose statement is cancelled (57014) answers 503 SERVER_BUSY and is not reported', async () => {
+  it('PLT-017 AC1 (Default): a public read whose statement is cancelled (57014) answers 503 SERVER_BUSY and is reported as the outage', async () => {
     const reported: unknown[] = [];
+    const outages: unknown[] = [];
     const db = createDb(ctx.pool);
     const app = registerErrorHandlers(
       new Hono().get('/slow', publicRoute(z.strictObject({}), async () => {
@@ -265,12 +276,13 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
         });
         return {};
       })),
-      { report: (err) => reported.push(err), logger: quiet },
+      { report: (err) => reported.push(err), reportOutage: (err) => outages.push(err), logger: quiet },
     );
     const res = await app.request('/slow');
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ code: 'SERVER_BUSY' });
     expect(reported).toEqual([]);
+    expect(outages).toHaveLength(1);
   });
 
   it('PLT-017 AC1: connections cut while transactions start are given back, and the server works again as soon as the database is back (#1553)', async () => {

@@ -66,6 +66,7 @@ const app = createApp({
   db,
   listener: liveListener,
   reportError: combineReporters(createLogReporter(logger), sentry?.report),
+  reportOutage: sentry?.reportOutage,
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

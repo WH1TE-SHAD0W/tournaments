@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -5,11 +6,21 @@ import type { Db } from '../../lib/db.js';
 import * as schema from '../../db/schema.js';
 import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH } from '../../lib/env.js';
 import { safeDbErrorCode } from './credentials.js';
+import { classifyDbError } from '../../lib/errors.js';
 import { createLogger } from '../../lib/logger.js';
 import { sendVerificationEmailSlovak, sendPasswordResetSlovak } from '../../lib/mailer.js';
 import { auditService } from '../audit/service.js';
 
 const logger = createLogger();
+
+/** The errors Better Auth logged while it handled one request: it answers most of them itself, without the cause. */
+const loggedErrors = new AsyncLocalStorage<unknown[]>();
+
+/** Drizzle's error text holds the query's values (an address, a hash): log a fixed message and a code only. */
+function logAuthError(level: string, errors: unknown[]): void {
+  const code = errors.map(safeDbErrorCode).find((c) => c !== 'UNKNOWN') ?? 'UNKNOWN';
+  logger.error('Better Auth reported an error', { level, code });
+}
 
 /** Settings that come from the environment; passed in so tests can choose their own. */
 export interface AuthSettings {
@@ -136,14 +147,15 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
     rateLimit: { enabled: false },
     // Reset tokens are stored hashed, so a copy of the table cannot be used to reset a password.
     verification: { storeIdentifier: 'hashed' },
-    // Drizzle's error text holds the query's values (an address, a hash): log a fixed message and a code only.
     logger: {
       level: 'error',
       log(level, _message, ...args) {
-        const code = args.map(safeDbErrorCode).find((c) => c !== 'UNKNOWN') ?? 'UNKNOWN';
-        logger.error('Better Auth reported an error', { level, code });
+        loggedErrors.getStore()?.push(...args.filter((arg) => arg instanceof Error));
+        logAuthError(level, args);
       },
     },
+    // To `handleAuthRequest`: Better Auth's router would print the raw error, with the query's values, to the log.
+    onAPIError: { throw: true },
     advanced: {
       disableOriginCheck: false,
       useSecureCookies: secure,
@@ -162,3 +174,22 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * Better Auth's answer to one request, and the error behind it when something failed inside (PLT-006 item 5). An error
+ * because the database is away comes first, as it explains the others. Use this, not `auth.handler`, which rejects with
+ * the raw error.
+ */
+export async function handleAuthRequest(auth: Auth, request: Request): Promise<{ response: Response; error?: unknown }> {
+  const errors: unknown[] = [];
+  const response = await loggedErrors.run(errors, async () => {
+    try {
+      return await auth.handler(request);
+    } catch (err) {
+      errors.push(err);
+      logAuthError('error', [err]);
+      return new Response(null, { status: 500 });
+    }
+  });
+  return { response, error: errors.find((err) => classifyDbError(err)) ?? errors[0] };
+}

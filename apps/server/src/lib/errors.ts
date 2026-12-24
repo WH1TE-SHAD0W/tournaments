@@ -181,10 +181,14 @@ export function errorResponse<S extends ErrorHttpStatus>(
   return c.json(buildErrorBody(code, field), status);
 }
 
+export const REPORT_ROUTE = 'reportRoute';
+
 /**
  * Receives each unexpected error (one that answers 500) exactly once, for reporting (PLT-006 item 1).
  * It gets the error object itself; what it sends on must hold no personal data (PRV-005): never the
  * error's message, the request body, the query string or cookies.
+ * A router that serves several routes behind one `/*` names the route in `c.get(REPORT_ROUTE)`, so that each is counted
+ * apart (PLT-006 item 7).
  */
 export type ErrorReporter = (err: unknown, c: Context) => void;
 
@@ -192,10 +196,38 @@ export interface ErrorHandlerOptions {
   /** Called once per unexpected error, before the 500 answer. A reporter that throws changes nothing. */
   report?: ErrorReporter;
   /**
+   * Called for each failure because the database is away or too busy (PLT-006 item 5): Sentry's reporter, which sends at
+   * most one a minute. The log line comes from `logger`.
+   */
+  reportOutage?: ErrorReporter;
+  /**
    * Gets one warning per database error answered 503 (its code only, never its message). A value, not an import:
    * the SPA imports this file and it must stay free of server runtime modules (PLT-001 AC5).
    */
   logger?: Logger;
+}
+
+function callReporter(reporter: ErrorReporter | undefined, err: unknown, c: Context): void {
+  try {
+    reporter?.(err, c);
+  } catch {
+    // A failing reporter must not change the answer.
+  }
+}
+
+/**
+ * Log and report a failure nobody expected (PLT-006 item 5). One because the database is away or too busy is an outage,
+ * not a bug: logged by its code and reported apart. Returns what `classifyDbError` says about it.
+ */
+export function reportFailure(err: unknown, c: Context, options: ErrorHandlerOptions): ReturnType<typeof classifyDbError> {
+  const dbError = classifyDbError(err);
+  if (dbError) {
+    options.logger?.warn('database not available for a request', { kind: dbError.kind, code: dbError.code, method: c.req.method });
+    callReporter(options.reportOutage, err, c);
+  } else {
+    callReporter(options.report, err, c);
+  }
+  return dbError;
 }
 
 /**
@@ -208,10 +240,11 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
   app: Hono<E, S, BasePath>,
   options: ErrorHandlerOptions = {},
 ): Hono<E, S, BasePath> {
-  const { logger } = options;
   app.onError((err, c) => {
     if (err instanceof AppError) {
       if (err.code === ERROR_CODES.REQUEST_IN_PROGRESS) c.header('Retry-After', '1');
+      // A 500 that our own code raises on purpose is a fault like any other.
+      if (err.status === 500) callReporter(options.report, err, c);
       return errorResponse(c, err.status, err.code, err.field);
     }
 
@@ -219,20 +252,14 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
       return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, extractZodField(err));
     }
 
-    // PLT-017 item 2: an expected moment of a failover (or a full pool), not a bug, so it is logged by its code and not
-    // reported; nothing was written and the phone resends with the same request id.
-    const dbError = classifyDbError(err);
+    // PLT-017 item 2: an expected moment of a failover (or a full pool); nothing was written and the phone resends with
+    // the same request id.
+    const dbError = reportFailure(err, c, options);
     if (dbError) {
-      logger?.warn('database not available for a request', { kind: dbError.kind, code: dbError.code, method: c.req.method });
       c.header('Retry-After', '1');
       return errorResponse(c, 503, dbError.kind === 'unavailable' ? ERROR_CODES.DB_UNAVAILABLE : ERROR_CODES.SERVER_BUSY);
     }
 
-    try {
-      options.report?.(err, c);
-    } catch {
-      // A failing reporter must not change the answer.
-    }
     return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
   });
 
