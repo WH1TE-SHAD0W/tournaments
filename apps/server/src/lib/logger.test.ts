@@ -318,7 +318,7 @@ describe('the request log keeps what explains a problem (#1537, PLT-006, LIV-010
     );
   });
 
-  it('LIV-010: in the real app the pages, files, health checks and API reads of a quiet minute write nothing, and a refused read and a change one line each', async () => {
+  it('LIV-010: in the real app the pages, files and API reads write nothing, and a refused read and a change one line each', async () => {
     const staticDir = mkdtempSync(join(tmpdir(), 'tournaments-log-'));
     const ctx = await createTestDatabase();
     try {
@@ -327,9 +327,12 @@ describe('the request log keeps what explains a problem (#1537, PLT-006, LIV-010
       writeFileSync(join(staticDir, 'assets', 'index-abc123.js'), "console.log('ok');");
       const lines: string[] = [];
       const real = createApp({ staticDir, db: ctx.db, logger: createLogger((line) => lines.push(line)) });
+      // A stopped clock, so that a slow machine does not make one of them a slow request.
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(5000);
       for (const path of ['/', '/turnaje', '/assets/index-abc123.js', '/api/config', '/api/public/tournaments']) {
         assert.equal((await real.request(path)).status, 200, path);
       }
+      clock.mockRestore();
       assert.deepEqual(lines, []);
 
       assert.equal((await real.request('/api/player?token=test-token-not-real')).status, 404);

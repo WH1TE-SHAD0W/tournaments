@@ -476,13 +476,20 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     logLines.length = 0;
     const token = 'test-token-not-real';
     await app.request(`${ORIGIN}/api/auth/reset-password/${token}?callbackURL=%2F`, { headers: { origin: ORIGIN } });
-    // The opened link is a good, fast GET and writes no line (#1537); a refused request to the same path does.
-    await app.request(`${ORIGIN}/api/auth/reset-password/${token}`, { method: 'DELETE', headers: { origin: ORIGIN } });
     const logged = logLines.join('\n');
     expect(logged).toContain('/api/auth/reset-password/');
     expect(logged).not.toContain(token);
     expect(redact(`/api/auth/reset-password/${token}`)).not.toContain(token);
     expect(redact('/api/auth/verify-email?token=test-token-not-real&callbackURL=/')).not.toContain(token);
+  });
+
+  it('PRV-005 AC3: an opened verification link that is refused by a redirect writes one line without its token (#1537)', async () => {
+    logLines.length = 0;
+    const res = await app.request(`${ORIGIN}/api/auth/verify-email?token=test-token-not-real&callbackURL=%2F`, { headers: { origin: ORIGIN } });
+    expect(res.status).toBe(302);
+    const requests = logLines.map((line) => JSON.parse(line) as Record<string, unknown>).filter((line) => 'durationMs' in line);
+    expect(requests).toEqual([expect.objectContaining({ method: 'GET', path: '/api/auth/verify-email', status: 302 })]);
+    expect(logLines.join('\n')).not.toContain('test-token-not-real');
   });
 
   it('ADM-001 AC3: a failed insert logs and throws a database code only, never the address or the password', async () => {
