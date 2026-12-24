@@ -470,8 +470,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Delivered by:** waits for #1527
 - **Acceptance:**
   1. A player who is here but was left out (came late, fits no division, was missed) can be put into a division and a group
-     by hand, past the draw. The app never puts anyone into a started division by itself (REG-006 item 3). "Vytvoriť ďalšiu fázu" (DIV-012 item 3) stays
-     the normal way for late players and does not change.
+     by hand, past the draw. The app never puts anyone into a started division by itself (REG-006 item 3). "Vytvoriť
+     ďalšiu fázu" (DIV-012 item 3) stays the normal way for late players and does not change.
   2. The organiser finds the players with the filter of ADM-003 item 8, ticks one or more, picks the division and, when it
      has started, one of its groups, and confirms with "Presunúť vybraných" (DIV-003 item 1). For a division in stage `pool`
      there is no group to pick: the player is kept in it as moved by hand and is drawn at its start.
@@ -493,10 +493,15 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      without a name (ADM-005). A move into a division in stage `pool` keeps its one entry for the whole move.
   8. "Začať zápasy v skupinách" is still refused while an active player of the division has no group (409 `INVALID_STATE`,
      field `playerId`). Its message sends the organiser to the filter "Bez skupiny" on **Hráči**.
+  9. Placing a player by hand into a division of one group keeps "Všetci" (BRK-002 item 4): when every eligible player
+     advanced before it, every eligible player, the placed one included, advances after it, also when "Všetci" was chosen
+     after a smaller number and whether the group is locked or not. It is counted when the qualifiers are worked out, until
+     the bracket is confirmed. A smaller number the organiser set stays as it is, and so does the number set for a division
+     of several groups. This takes the place of any Default under BRK-002 item 4 by which a player moved in later is not covered.
 - **Default:** the division's age range and sex rule do not stop a placing by hand, as for every move by hand (DIV-003). Uneven groups
   after it show the warning of DIV-007 item 2 and are allowed. The move out of a locked group on the groups page offers the
   groups of a division in stage `started`, never the division alone (settled by default, 2026-12-24, #1527).
 - **History:** 2026-12-24: owner's answer (#1527): "Make it manual input available so that it's not done automatically but
   that the organizer knows whats happening", past the automatic draw, with the next phase as the normal way.
   Until now a player moved into a started division before its group matches got no group, and the matches could not start.
-  Items 3 to 8 and the Default settled by default, 2026-12-24, on that answer.
+  Items 3 to 9 and the Default settled by default, 2026-12-24, on that answer.
