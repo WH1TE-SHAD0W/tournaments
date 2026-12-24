@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { redact, redactObject } from './redact.js';
+import { errorClass, errorCode, PublicAnswerError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -91,17 +92,17 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
 /**
  * The log reporter (PLT-006 item 1): the app's default, and in `index.ts` it runs next to the Sentry
  * reporter (`lib/sentry.ts`, #124) when `SENTRY_DSN` is set. One `error` log line per unexpected error with
- * the error's class name and, for a database error, its SQLSTATE code; the method and the path without
+ * the error's class name and, for a database error, its SQLSTATE code; for a public answer that fails its schema the
+ * issue codes and paths; the method and the path without
  * its query string. Never the message, which can hold names or the connection string.
  */
 export function createLogReporter(logger: Logger): ErrorReporter {
   return (err, c) => {
-    // Drizzle wraps the driver's error: the SQLSTATE is on the error or on its cause.
-    const own = (err as { code?: unknown } | null)?.code;
-    const sqlState = typeof own === 'string' ? own : (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+    const code = errorCode(err);
     logger.error('unexpected error', {
-      error: err instanceof Error ? err.name : typeof err,
-      ...(typeof sqlState === 'string' ? { code: sqlState } : {}),
+      error: errorClass(err),
+      ...(code ? { code } : {}),
+      ...(err instanceof PublicAnswerError ? { issues: err.issues } : {}),
       method: c.req.method,
       path: redact(c.req.path.split(/[?#]/, 1)[0] ?? '/'),
     });

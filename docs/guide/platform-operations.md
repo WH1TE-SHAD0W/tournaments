@@ -60,10 +60,13 @@ tried (the drill, #252), do not restore on event day.
 
 ## Error reports (Sentry)
 When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
-error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds the
-error's class, its database code (for example `42P01`), the stack frames, the method and the path with tokens masked.
-It never holds the error's message, the request body, the query string, cookies, headers or the host name, so look up
-the details in the server's log by the time and the path.
+error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds
+the error's class, its database code (for example `42P01`), the stack frames, the method and the path with tokens
+masked. A public answer that does not match its own rules is not sent; its report names the wrong fields (`issues`),
+never their values. While the database is away or too busy (no free connection, or a query longer than 5 seconds),
+requests answer `503` and are only logged (`database not available for a request`), not reported. A report never holds
+the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
+the server's log by the time and the path.
 
 Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
 how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and

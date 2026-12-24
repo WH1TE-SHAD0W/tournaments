@@ -13,7 +13,7 @@ import {
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
-import { errorClass, errorCode, safeError } from './error-info.js';
+import { errorClass, errorCode, PublicAnswerError, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 
@@ -30,7 +30,8 @@ import { redact } from './redact.js';
  * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
  * The error's message is never sent (like the log reporter): a database error quotes the values that
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
- * stack frames' file, function and line go out, with the request's method and its path without a query
+ * stack frames' file, function and line go out, for a public answer that fails its schema the issue
+ * codes and field paths, with the request's method and its path without a query
  * string (token paths masked by `redact`).
  */
 
@@ -45,7 +46,7 @@ const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tags the reporter sets; anything else on an event is dropped. */
-const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin']);
+const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues']);
 
 /** A request path for an error report: no query string or fragment, no tokens, emails or phone numbers. */
 export function scrubPath(path: string): string {
@@ -115,6 +116,9 @@ export function scrubServerEvent(event: ErrorEvent): ErrorEvent {
       ...(url ? { url } : {}),
     };
   }
+
+  // Set by the reporter from the route's pattern and issue codes only.
+  if (event.fingerprint) out.fingerprint = event.fingerprint.map((part) => redact(part));
 
   if (event.tags) {
     const tags: Record<string, string> = {};
@@ -252,11 +256,14 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
       const scope = new Scope();
       scope.setClient(client);
-      scope.setTags({
-        method: c.req.method,
-        path,
-        ...(code ? { code } : {}),
-      });
+      scope.setTags({ method: c.req.method, path, ...(code ? { code } : {}) });
+      if (err instanceof PublicAnswerError) {
+        // Sentry takes tags of up to 200 characters.
+        const issues = err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200);
+        scope.setTag('issues', issues);
+        // All of them are thrown from one line, so Sentry would group different faults together by the stack.
+        scope.setFingerprint(['PublicAnswerError', routePath(c), issues]);
+      }
       scope.captureException(safeError(err));
     },
     reportCrash(err: unknown, origin: CrashOrigin) {

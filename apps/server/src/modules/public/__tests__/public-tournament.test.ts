@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { hc } from 'hono/client';
 import type { InferResponseType } from 'hono/client';
 import { z } from 'zod';
-import { createLogger } from '../../../lib/logger.js';
+import { createLogger, createLogReporter } from '../../../lib/logger.js';
 import { createPublicRouter, publicRoute } from '../respond.js';
 import { validateRequest } from '../../../lib/validator.js';
 import { AppError, ERROR_CODES } from '../../../lib/errors.js';
@@ -131,19 +131,26 @@ describe('PLT-002 public tournament summary', () => {
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();
   });
 
-  it('PLT-002 AC2: the shared wrapper answers 500 INTERNAL_ERROR and logs one fixed message with issue codes and paths but no values', async () => {
+  it('PLT-006 AC1 / PLT-002 AC2: a failure behind the shared wrapper answers 500 and is logged and reported once by the shared handler, with codes and paths but no values', async () => {
     const lines: string[] = [];
-    const logger = createLogger((line) => lines.push(line));
+    const logReporter = createLogReporter(createLogger((line) => lines.push(line)));
+    const reported: unknown[] = [];
     const schema = z.strictObject({ name: z.string() });
-    const app = createPublicRouter()
-      .get('/bad', publicRoute(schema, async () => ({ name: 'Ján Mrkvička', age: 31 }) as never, logger))
-      .get('/boom', publicRoute(schema, async () => { throw new Error('row Žofia Kováčová zofia@example.test'); }, logger))
-      .get('/zod', publicRoute(schema, async () => { schema.parse({ name: 7 }); return { name: 'x' }; }, logger))
-      .get('/app-error', publicRoute(schema, async () => { throw new AppError(409, ERROR_CODES.CONFLICT, 'name'); }, logger))
-      .get('/none', publicRoute(schema, async () => null, logger))
-      .get('/ok', publicRoute(schema, async () => ({ name: 'Eva Hudáková' }), logger));
+    const app = registerErrorHandlers(
+      new Hono().route(
+        '/',
+        createPublicRouter()
+          .get('/bad', publicRoute(schema, async () => ({ name: 'Ján Mrkvička', age: 31 }) as never))
+          .get('/boom', publicRoute(schema, async () => { throw new TypeError('row Žofia Kováčová zofia@example.test'); }))
+          .get('/zod', publicRoute(schema, async () => { schema.parse({ name: 7 }); return { name: 'x' }; }))
+          .get('/app-error', publicRoute(schema, async () => { throw new AppError(409, ERROR_CODES.CONFLICT, 'name'); }))
+          .get('/none', publicRoute(schema, async () => null))
+          .get('/ok', publicRoute(schema, async () => ({ name: 'Eva Hudáková' }))),
+      ),
+      { report: (err, c) => { reported.push(err); logReporter(err, c); } },
+    );
     for (const path of ['/bad', '/boom', '/zod']) {
-      const res = await app.request(path);
+      const res = await app.request(`${path}?token=test-token-not-real`);
       expect(res.status, path).toBe(500);
       expect(await res.json()).toEqual({ code: 'INTERNAL_ERROR' });
       expect(res.headers.get('cache-control')).toBe('no-store');
@@ -158,14 +165,18 @@ describe('PLT-002 public tournament summary', () => {
     const ok = await app.request('/ok');
     expect(ok.status).toBe(200);
     expect(ok.headers.get('cache-control')).toBe('no-store');
-    expect(lines).toHaveLength(3);
-    const logged = lines.join('\n');
-    for (const leak of ['Ján', 'Mrkvička', 'Žofia', 'zofia', 'example.test', '31']) {
-      expect(logged.replace(/"ts":"[^"]*"/g, '')).not.toContain(leak);
+
+    expect(reported).toHaveLength(3);
+    const entry = { ts: expect.any(String), level: 'error', msg: 'unexpected error', method: 'GET' };
+    expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([
+      { ...entry, path: '/bad', error: 'PublicAnswerError', issues: [{ code: 'unrecognized_keys', path: '' }] },
+      { ...entry, path: '/boom', error: 'TypeError' },
+      { ...entry, path: '/zod', error: 'PublicAnswerError', issues: [{ code: 'invalid_type', path: 'name' }] },
+    ]);
+    const logged = lines.join('\n').replace(/"ts":"[^"]*"/g, '');
+    for (const leak of ['Ján', 'Mrkvička', 'Žofia', 'zofia', 'example.test', '31', 'age', 'test-token-not-real']) {
+      expect(logged).not.toContain(leak);
     }
-    expect(logged).toContain('public response failed its schema');
-    expect(logged).toContain('unrecognized_keys');
-    expect(logged).toContain('public route failed');
   });
 
   it('PLT-002 AC2: a 400 from validateRequest on a public router also carries no-store', async () => {

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { createTransport, type ErrorEvent } from '@sentry/core';
 import { createTestDatabase, type TestDatabase } from './test-db.js';
 import { ERROR_CODES, registerErrorHandlers } from './errors.js';
 import { createLogReporter, createLogger } from './logger.js';
 import { combineReporters, createSentryReporter, dropBreadcrumb, scrubPath, scrubServerEvent } from './sentry.js';
+import { publicRoute } from '../modules/public/respond.js';
 import { createRegistrationRoutes } from '../modules/registration/routes.js';
 
 /**
@@ -230,6 +232,40 @@ describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once
       expect(frames.length).toBeGreaterThan(0);
       for (const frame of frames) expect(frame.filename).toMatch(/^(\/|node:|[A-Z]:)/);
     }
+  });
+
+  it('PLT-006 AC1: a public answer that fails its schema is reported once with issue codes and paths only (#1538)', async () => {
+    const { reporter, bodies } = captured();
+    const schema = z.strictObject({ players: z.array(z.strictObject({ name: z.string() })) });
+    const app = registerErrorHandlers(
+      new Hono().get('/bad', publicRoute(schema, async () => ({ players: [{ name: NAME, 'Kováčová': EMAIL }, { name: 7 }] }) as never)),
+      { report: reporter.report },
+    );
+    expect((await app.request(`/bad?token=${TOKEN}`)).status).toBe(500);
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.tags).toEqual({ method: 'GET', path: '/bad', issues: 'unrecognized_keys players.0, invalid_type players.1.name' });
+    expectNoPersonalData(bodies.join('\n'));
+  });
+
+  it('PLT-006 AC1: two different public answers that fail their schemas in a row are both reported and grouped apart (#1538)', async () => {
+    const { reporter, bodies } = captured();
+    const app = registerErrorHandlers(
+      new Hono()
+        .get('/matches', publicRoute(z.strictObject({ round: z.number() }), async () => ({ round: NAME }) as never))
+        .get('/standings', publicRoute(z.strictObject({ place: z.number() }), async () => ({ place: NAME }) as never)),
+      { report: reporter.report },
+    );
+    for (const path of ['/matches', '/standings']) expect((await app.request(path)).status).toBe(500);
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events.map((event) => (event.tags as { path: string }).path)).toEqual(['/matches', '/standings']);
+    expect(events.map((event) => event.fingerprint)).toEqual([
+      ['PublicAnswerError', '/matches', 'invalid_type round'],
+      ['PublicAnswerError', '/standings', 'invalid_type place'],
+    ]);
+    expectNoPersonalData(bodies.join('\n'));
   });
 
   it('PLT-006 AC1: a real database failure while adding a player is reported with its SQLSTATE, not the name, phone or SQL', async () => {

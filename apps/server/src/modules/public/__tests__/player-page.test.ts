@@ -603,7 +603,9 @@ describe('REG-003 AC2 / PLT-002 AC2: a failing read answers 500 without the toke
       expect(text).toBe('{"code":"INTERNAL_ERROR"}');
       expect(res.headers.get('cache-control')).toBe('no-store');
       const logged = lines.join('\n');
-      expect(logged).toContain('public route failed');
+      // PLT-006 item 1 (#1538): one error line with the class and the path.
+      const errors = lines.map((line) => JSON.parse(line) as { msg?: string }).filter((line) => line.msg === 'unexpected error');
+      expect(errors).toEqual([expect.objectContaining({ error: 'Error', method: 'GET', path: '/api/player' })]);
       for (const secret of [TOKEN, hash]) {
         expect(text).not.toContain(secret);
         expect(logged).not.toContain(secret);

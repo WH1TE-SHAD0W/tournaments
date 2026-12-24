@@ -4,7 +4,6 @@ import { createPublicRouter, publicRoute } from './respond.js';
 import { publicPlayerPageSchema } from './schemas.js';
 import { getPublicPlayerPage } from './player-page.js';
 import type { Db } from '../../lib/db.js';
-import type { Logger } from '../../lib/logger.js';
 import { routeTournamentId, scopePublicToTournament } from '../../lib/tournament-scope.js';
 
 /** Longest token the page accepts; a real one is 32 hex characters (REG-003 AC2). Longer is the same 404. */
@@ -26,9 +25,9 @@ function tokenOf(c: Context): string | null {
 /**
  * `GET /api/player?token=` (REG-003 items 3-4, DSH-006): the player's own page. Public (no login), no-store,
  * public fields only. GET only; any other method reaches the API's catch-all, the same 404 as elsewhere.
- * A failure inside the read answers 500 with a fixed log line (the token and its hash are never logged).
+ * A failure inside the read is logged and reported by the shared handler (the token and its hash are never logged).
  */
-export function createPlayerPageRoutes(db: Db, logger?: Logger) {
+export function createPlayerPageRoutes(db: Db) {
   // REG-003 item 5 (#1027): mounted at `/api/public/t/:tournamentId/player`, an unknown tournament is 404 and a
   // token finds only its own tournament's player. The old `/api/player` mount (no id) finds any token, as before.
   return createPublicRouter().use('*', scopePublicToTournament(db)).get(
@@ -39,7 +38,6 @@ export function createPlayerPageRoutes(db: Db, logger?: Logger) {
         const token = tokenOf(c);
         return token === null ? Promise.resolve(null) : getPublicPlayerPage(db, token, routeTournamentId(c));
       },
-      logger,
     ),
   );
 }
