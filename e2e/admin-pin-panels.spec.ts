@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test';
-import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep';
+import { holdTournamentSaves, signInAdminPage, startSweepStack, type SweepStack } from './route-sweep';
 
 // ADM-004 item 11 and BUF-001 item 7 (#1264): the two PIN panels of the setup screen at phone (390x844) and TV
 // (1920x1080) size. Nothing of our own server is faked (#733): the route sweep's stack runs the real server against a
@@ -177,13 +177,6 @@ test.describe('PIN panels on the setup screen', () => {
   test('ADM-004 AC5, BUF-001 AC2: "Show current PIN" waits while the PIN change is saving, then shows the new PIN (#1222)', async ({ page }, testInfo) => {
     const phone = testInfo.project.name === 'phone-webkit';
     await signInAdminPage(page, stack.fixture.web);
-    // A slow connection: the save reaches the real server only when the test lets it.
-    let release = () => {};
-    await page.route('**/api/admin/t/current/tournament', async (route) => {
-      if (route.request().method() !== 'PATCH') return route.continue();
-      await new Promise<void>((resolve) => (release = resolve));
-      return route.continue();
-    });
     await page.goto(`${stack.fixture.web}${SETUP}`);
     for (const kind of [
       { heading: 'Spoločný PIN rozhodcov', field: 'SPOLOČNÝ PIN ROZHODCOV', change: 'Zmeniť PIN', confirm: 'Áno, zmeniť PIN', reveal: 'Zobraziť aktuálny PIN', pin: phone ? '50917263' : '50917264' },
@@ -200,11 +193,13 @@ test.describe('PIN panels on the setup screen', () => {
       } else {
         await change.click();
       }
+      // A slow save: the real server waits for the tournament row until the lock is released.
+      const release = await holdTournamentSaves(stack);
       const sent = page.waitForRequest((req) => req.url().endsWith('/api/admin/t/current/tournament') && req.method() === 'PATCH');
       await section.getByRole('button', { name: kind.confirm, exact: true }).click();
       await sent;
       await expect(reveal).toBeDisabled();
-      release();
+      await release();
       await expect(reveal).toBeEnabled();
       await reveal.click();
       await expect(section.locator('output')).toHaveText(kind.pin);
