@@ -734,7 +734,7 @@
     "noAnswer": "Server neodpovedal. Skús to znova, zmena sa nezapíše dvakrát.",
     "previewFailed": "Dopad zmeny sa nepodarilo načítať. Skús to znova.",
     "stale": "Zápas sa medzitým zmenil. Načítal sa znova, skontroluj ho a ulož ešte raz.",
-    "blocked": "Túto zmenu nie je možné urobiť: pavúk by sa musel vyžrebovať znova.",
+    "blocked": "Túto zmenu nie je možné urobiť: od výsledku závisia ďalšie zápasy (rozhodujúce zápasy o postup alebo pavúk).",
     "notPossible": "Tento zápas sa už nedá upraviť.",
     "failed": "Výsledok sa nepodarilo uložiť.",
     "knockOnTitle": "Táto zmena mení, kto postupuje.",
