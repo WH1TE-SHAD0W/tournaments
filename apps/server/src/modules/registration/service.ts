@@ -434,7 +434,8 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
   return await db.transaction(async (tx) => {
     const changesNameChoice = input.showName !== undefined || input.nickname !== undefined;
     // REG-008 item 2: the clash check needs the registration lock, which comes before any row (the one lock order).
-    if (changesNameChoice) await lockRegistrations(tx as unknown as Db);
+    // A return to active needs it too: "next phase" holds it while it moves the players (DIV-012 item 3).
+    if (changesNameChoice || input.status === 'active') await lockRegistrations(tx as unknown as Db);
     const tid = await scopeTournamentId(tx as unknown as Db, tournamentId);
     // REG-005: lock the row first, so an edit read before a withdrawal or an accept made at the same moment cannot
     // write its stale view over them; it waits for them and then checks the status they left.
@@ -481,7 +482,8 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (input.status === 'withdrawn' && existing.status !== 'withdrawn') {
       throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
     }
-    if (input.status === 'active' && existing.status === 'withdrawn') {
+    const reactivated = input.status === 'active' && existing.status === 'withdrawn';
+    if (reactivated) {
       const [place] = await tx.select({ id: groupMemberships.id }).from(groupMemberships).where(eq(groupMemberships.playerId, playerId)).limit(1);
       if (place) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
     }
@@ -501,6 +503,9 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (phone !== undefined) updateData.phone = phone;
     if (email !== undefined) updateData.email = email;
     if (input.status !== undefined) updateData.status = input.status;
+    // REG-007 Default: he comes back like a new player: in the latest phase (DIV-012 item 1), in no division and not placed
+    // by hand. The arrival time stays (ADM-021 Default).
+    if (reactivated) Object.assign(updateData, { divisionId: null, divisionManual: false, phase: await latestPhase(tx as unknown as Db, tid) });
     updateData.updatedAt = new Date();
 
     await tx.update(players).set(updateData).where(eq(players.id, playerId));
