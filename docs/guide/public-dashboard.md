@@ -1,7 +1,7 @@
 # Spectators and players: the public site's tabs
 
 For everyone at the venue. The public site needs no login. It shows each player's full name, or only the nickname of a player who chose one (REG-008), never age or sex
-(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs, and Podpora.
+(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off, Víťazi and Hráč tabs, and Podpora.
 
 **The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
 needs no login (DSH-008). It is a showcase in seven full-screen sections (DSH-013): the hero, registration by QR
@@ -45,7 +45,7 @@ this tournament already chosen). On a phone or a tablet they are in one **Menu**
 you sign in; the last three pages still ask for their PIN or password (DSH-012). The logo opens the start page `/`. The
 buffet page is described in `buffet.md`.
 
-**Partneri turnaja.** When the tournament has sponsors, the Stoly, Zápasy, Skupiny and Play-off tabs end with a card of
+**Partneri turnaja.** When the tournament has sponsors, the Stoly, Zápasy, Skupiny, Play-off and Víťazi tabs end with a card of
 them: logo, name and text, grouped by category. A sponsor with a website opens it in a new tab. Without sponsors there
 is no card, and the Hráč tab never has one (SPN-007).
 
@@ -120,6 +120,14 @@ that finalist's path is highlighted: an orange left edge on each card they playe
 between those cards drawn in orange, and a small trophy (read out as "Cesta do finále") before the finalist's
 name on each of those cards and in the final. Before the semi-finals end no path shows; a path stops where the
 player came in on a bye. The third-place match is never part of a path, but it is highlighted while in play.
+
+**Víťazi (winners).** The tab appears after Play-off once the organisers have completed at least one division
+(DSH-017); until then its address opens the Stoly tab. Each completed division has a podium with its name: the
+winner on the highest step in the middle, second place on the left and third place on the right. Players who
+share a place stand on the same step, and a place nobody took has no step. A podium appears by itself when the
+organisers complete the division, on open pages within a minute at the latest. A final that is decided but not
+yet completed shows no winners here, so a wrong score can still be corrected. The TV has no winners page. When
+the tabs do not fit a phone's width, the tab bar scrolls sideways.
 
 **Hráč (player view).** On the phone that opened a personal link, this tab shows that player's name,
 division, place in the group, next match and table, and the matches with their results; while the match is

@@ -12,7 +12,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-001 One public site per tournament, with tabs
 - **Status:** accepted
-- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007); item 8 by #1492 (SPN-012)
+- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007); item 8 by #1492 (SPN-012); the Winners tab of item 1 by #1505 (DSH-017)
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view,
      and a Winners tab once a division is completed (DSH-017).
@@ -535,8 +535,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-24: the server read implemented by #1484 and the public page's widget by #1485; status implemented.
 
 ### DSH-017 A Winners tab shows the winners of each completed division
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** #1505 (`WinnersTab.tsx`, `winners.css`, the tab in `PublicShell.tsx`; `placings` in `apps/server/src/modules/public/standings.ts` and `anyCompleted` in `service.ts`; tests `public-winners.test.ts`, `WinnersTab.test.tsx`, `e2e/winners-tab.spec.ts`)
 - **Acceptance:**
   1. The public site (DSH-001) has a tab **Víťazi** at `/t/<id>/winners`, right after Play-off, once at least one division
      is `completed` (BRK-006). Until then there is no such tab and the address leads to the Tables tab.
@@ -557,4 +557,5 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   sponsors card (SPN-007) is on this tab. The TV has no winners page. No new route: the public standings carry the places
   and the public tournament says whether a division is completed (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1505): a winners tab per category, shown only once a category is done.
-  2026-12-24: owner's decision (#1505): item 2 is a winners' podium with steps, not a table.
+  2026-12-24: owner's decision (#1505): item 2 is a winners' podium with steps, not a table. 2026-12-24: implemented by
+  #1505.

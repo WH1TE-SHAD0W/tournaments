@@ -6,7 +6,7 @@ never age or sex.
 
 ## The public site
 Open the tournament from the list on `<event-address>/turnaje` (**Turnaje** in the header of the start page); its address
-is `/t/<id>/…`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, **Play-off** and **Hráč**. The other links in the headers are in
+is `/t/<id>/…`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, **Play-off** and **Hráč**, and **Víťazi** once a division is completed (DSH-017). The other links in the headers are in
 [public-dashboard.md](public-dashboard.md).
 
 | Tab | What it shows | Page |

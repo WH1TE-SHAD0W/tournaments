@@ -1,0 +1,23 @@
+/*
+ * Winners tab (DSH-017). No v0 design (ADR 0015): the prototype's card with three steps drawn from its surfaces and the
+ * warm accent. Each step keeps its own column, so the winner stays in the middle when a place is missing.
+ */
+.winners-list { display: grid; grid-template-columns: 1fr; gap: 9px; padding: 10px; }
+.winners-card { padding: 12px 11px 0; }
+.winners-title { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 15px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.winners-title svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--primary); }
+.winners-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; margin: 0; padding: 0; list-style: none; }
+.winners-step { grid-row: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+.winners-step[data-place='1'] { grid-column: 2; }
+.winners-step[data-place='2'] { grid-column: 1; }
+.winners-step[data-place='3'] { grid-column: 3; }
+.winners-names { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.winners-block { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; border: 1px solid var(--border); border-bottom: 0; color: var(--foreground); background: var(--surface-2); font: 750 20px 'Geist Mono', monospace; }
+.winners-step[data-place='1'] .winners-block { height: 104px; border-color: var(--primary); color: var(--primary-foreground); background: var(--primary); }
+.winners-step[data-place='2'] .winners-block { height: 72px; border-radius: 6px 0 0 0; }
+.winners-step[data-place='3'] .winners-block { height: 48px; border-radius: 0 6px 0 0; }
+.winners-step[data-place='1'] .winners-block { border-radius: 6px 6px 0 0; }
+@media (min-width: 621px) {
+  .winners-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+  .winners-names { font-size: 14px; }
+}
