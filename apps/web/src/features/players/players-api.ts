@@ -43,6 +43,8 @@ export interface AdminPlayer {
   clubPlayer?: boolean;
   /** ADM-021: when the player was marked present (ISO text); null or absent means not present. Admin-only. */
   arrivedAt?: string | null;
+  /** PRV-004: the anonymous row a deleted player with results leaves; nobody to mark present. */
+  deleted?: boolean;
 }
 
 export interface AdminDivisionOption {
@@ -62,6 +64,9 @@ export interface PlayersFilter {
   clubPlayer?: boolean;
   arrived?: boolean;
 }
+
+/** ADM-021 items 3 and 5: whom the attendance is about, the active players without the rows of deleted ones. */
+export const hasAttendance = (player: AdminPlayer) => player.status === 'active' && player.deleted !== true;
 
 /** Cache key of one list answer; under `adminKey()`, so a sign-out drops it with the others. */
 export const playersKey = (filter: PlayersFilter) => [...adminKey('players', 'list'), filter] as const;
@@ -115,6 +120,7 @@ interface PlayerAnswer {
   updatedAt?: unknown;
   clubPlayer?: boolean;
   arrivedAt?: unknown;
+  deleted?: boolean;
 }
 
 function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
@@ -136,6 +142,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     updatedAt: typeof player.updatedAt === 'string' ? player.updatedAt : null,
     clubPlayer: player.clubPlayer === true,
     arrivedAt: typeof player.arrivedAt === 'string' ? player.arrivedAt : null,
+    deleted: player.deleted === true,
   };
 }
 

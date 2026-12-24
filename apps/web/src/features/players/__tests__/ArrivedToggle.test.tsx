@@ -9,13 +9,14 @@ import { PlayersScreen } from '../PlayersScreen';
 
 // Synthetic players (docs/05-slovak.md).
 const TIME = '2026-12-29T07:42:00.000Z';
-const person = (id: string, name: string, status = 'active', arrivedAt: string | null = null) => ({ id, name, age: 31, sex: 'M', phone: null, email: null, status, source: 'qr', divisionId: null, arrivedAt });
+const person = (id: string, name: string, status = 'active', arrivedAt: string | null = null) => ({ id, name, age: 31, sex: 'M', phone: null, email: null, status, source: 'qr', divisionId: null, arrivedAt, deleted: false });
 const PLAYERS = [
   person('p1', 'Ján Varga'),
   person('p2', 'Mária Kováčová', 'active', TIME),
   person('p3', 'Peter Novák', 'pending'),
   person('p4', 'Lucia Sokolová', 'waitlist'),
   person('p5', 'Martin Tomčík', 'withdrawn', TIME),
+  { ...person('p6', 'Anonymný hráč'), deleted: true }, // PRV-004: counts nowhere, has no button
 ];
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -31,7 +32,7 @@ function fakeServer(refusal?: { status: number; code: string }) {
     if (url.pathname === '/api/admin/players' && method === 'GET') {
       reads.push(url.search);
       const arrived = url.searchParams.get('arrived');
-      return reply(200, { players: db.filter((p) => arrived === null || (p.status === 'active' && (p.arrivedAt !== null) === (arrived === 'true'))) });
+      return reply(200, { players: db.filter((p) => arrived === null || (p.status === 'active' && !p.deleted && (p.arrivedAt !== null) === (arrived === 'true'))) });
     }
     const m = /^\/api\/admin\/players\/([^/]+)\/arrived$/.exec(url.pathname);
     if (m && method === 'PUT') {
@@ -90,7 +91,7 @@ describe('ADM-021: the "Prítomný" button in the players list', () => {
     fakeServer();
     renderScreen();
     expect(tick(await rowOf('Mária Kováčová'))).toHaveAttribute('aria-pressed', 'true');
-    for (const name of ['Peter Novák', 'Lucia Sokolová', 'Martin Tomčík']) {
+    for (const name of ['Peter Novák', 'Lucia Sokolová', 'Martin Tomčík', 'Anonymný hráč']) {
       expect(within(await rowOf(name)).queryByRole('button', { name: /^Prítomný/ })).toBeNull();
     }
   });
@@ -120,7 +121,7 @@ describe('ADM-021: the "Prítomný" button in the players list', () => {
     await waitFor(async () => expect(within(await table()).queryByText('Mária Kováčová')).toBeNull());
     expect(within(await table()).getByText('Ján Varga')).toBeInTheDocument();
     fireEvent.change(filter, { target: { value: '' } });
-    await waitFor(async () => expect(within(await table()).getAllByRole('row')).toHaveLength(6));
+    await waitFor(async () => expect(within(await table()).getAllByRole('row')).toHaveLength(7));
     expect(reads).toEqual(expect.arrayContaining(['', '?arrived=true', '?arrived=false']));
   });
 

@@ -1,6 +1,6 @@
 import { type Db } from '../../lib/db.js';
 import { DELETED_TOKEN_HASH, players } from './schema.js';
-import { eq, sql, inArray, and, isNotNull, isNull } from 'drizzle-orm';
+import { eq, sql, inArray, and, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
@@ -565,7 +565,8 @@ export async function setArrived(db: Db, playerId: string, arrived: boolean, act
     const t = tx as unknown as Db;
     const tid = await scopeTournamentId(t, tournamentId);
     const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
-    if (!existing) return null;
+    // PRV-004: a deleted player is not found, so a tick from an older screen cannot store a time about them again.
+    if (!existing || existing.personalTokenHash === DELETED_TOKEN_HASH) return null;
     if (existing.status !== 'active') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'arrived');
     const wasArrived = existing.arrivedAt !== null;
     if (wasArrived === arrived) return sanitizePlayerRecord(existing);
@@ -1127,7 +1128,8 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
 
   // ADM-003 item 6, ADM-021 item 3: attendance counts active players only; a withdrawn one keeps the stored time.
   if (query.arrived !== undefined) {
-    conditions.push(eq(players.status, 'active'), query.arrived ? isNotNull(players.arrivedAt) : isNull(players.arrivedAt));
+    // A deleted player's anonymous row (PRV-004) is nobody who could come.
+    conditions.push(eq(players.status, 'active'), ne(players.personalTokenHash, DELETED_TOKEN_HASH), query.arrived ? isNotNull(players.arrivedAt) : isNull(players.arrivedAt));
   }
 
   const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`;
@@ -1166,6 +1168,8 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     isDuplicate: Boolean(row.isDuplicate),
     clubPlayer: Boolean(row.clubPlayer),
     arrivedAt: isoTime(row.arrivedAt),
+    // PRV-004: the anonymous row of a deleted player who has results; it has no attendance (ADM-021).
+    deleted: row.personalTokenHash === DELETED_TOKEN_HASH,
     createdAt: isoTime(row.createdAt),
     updatedAt: isoTime(row.updatedAt),
   }));

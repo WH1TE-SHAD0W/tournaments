@@ -24,7 +24,7 @@ import { SharedNames } from './SharedNames';
 import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
-import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
+import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
 const SEARCH_DELAY_MS = 300;
@@ -119,7 +119,8 @@ export function PlayersScreen() {
   const waiting = waitingOldestFirst(everyone.data ?? []);
   const activeCount = (everyone.data ?? []).filter((player) => player.status === 'active').length;
   // ADM-021 item 5: the present ones among all active players, whatever the search and the filters show.
-  const presentCount = (everyone.data ?? []).filter((player) => player.status === 'active' && player.arrivedAt).length;
+  const expected = (everyone.data ?? []).filter(hasAttendance);
+  const presentCount = expected.filter((player) => player.arrivedAt).length;
   // ADM-019 item 1: how many players carry the mark, counted over the whole tournament, not over the filtered rows.
   const clubCount = (everyone.data ?? []).filter((player) => player.clubPlayer === true).length;
   // The withdraw dialog reads the player as the list says now: a player accepted meanwhile gets the normal text.
@@ -407,7 +408,7 @@ export function PlayersScreen() {
           {/* ADM-021 item 5: only once the whole list is known, so it never says 0 while loading. */}
           {everyone.data !== undefined && (
             <strong className="admin-arrived-count">
-              {t('arrived.count', { present: presentCount, total: activeCount })}
+              {t('arrived.count', { present: presentCount, total: expected.length })}
             </strong>
           )}
           <div className="admin-player-actions">

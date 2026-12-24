@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Pencil, Trash2, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AdminPlayer } from './players-api';
+import { hasAttendance, type AdminPlayer } from './players-api';
 import { ArrivedToggle } from './ArrivedToggle';
 import { ClubToggle } from './ClubToggle';
 import { PlayerName } from "@/components/PlayerName";
@@ -102,7 +102,7 @@ function PlayerRow({
         {player.status !== 'active' ? null : <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />}
       </td>
       {/* ADM-021: before the name, so on a phone the tick is on screen whatever the name's length. Active players only (item 3). */}
-      <td>{player.status === 'active' && <ArrivedToggle player={player} />}</td>
+      <td>{hasAttendance(player) && <ArrivedToggle player={player} />}</td>
       <td>
         <span className={`admin-player-cell ${withdrawn ? 'admin-player-withdrawn' : ''}`}>
           <span className={`admin-avatar admin-avatar-${player.status}`} aria-hidden="true">

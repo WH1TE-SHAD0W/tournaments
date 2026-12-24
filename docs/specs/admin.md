@@ -684,11 +684,13 @@ and manage every tournament.
   minutes) once ticked. Marking a player who is already present changes nothing and keeps the first time, so two
   organisers can tick at once. Merging duplicates (REG-004) keeps the earlier arrival time of the two. A player who is
   withdrawn keeps the stored time but counts nowhere. Taking the mark back after the player's category has started
-  changes no group, match or standing; leaving the tournament is a withdrawal (DIV-009) (settled by default, 2026-12-24).
+  changes no group, match or standing; leaving the tournament is a withdrawal (DIV-009). The button is a column of its own
+  before the name; on a phone the decorative initials are left out so the name fits beside it. Deleting a player who keeps
+  results (PRV-004) clears the arrival time, and the anonymous row has no button and is in no count. A merge gives a kept
+  record that is not active no arrival time (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1476, epic #1475): the tick at the desk, the arrival-time column (an
   approved schema change, merged before the 27 December freeze), a player added by hand is present at once, attendance
   visible to organisers only, players who are not present left out of the categories. 2026-12-24: owner's decision (#1483,
   epic #1482): the number of present players is public (item 6).
-  2026-12-24: items 1 to 7 delivered by #1477; status stays accepted (item 8, #1478). The button is a column of its own
-  before the name, and on a phone the decorative initials are left out so the name fits beside it; deleting a player who
-  keeps results (PRV-004) clears the arrival time (settled by default, 2026-12-24).
+  2026-12-24: items 1 to 7 delivered by #1477; status stays accepted (item 8, #1478). The Default's
+  last four sentences (the button's place, deleted players, merges) settled by default, 2026-12-24.

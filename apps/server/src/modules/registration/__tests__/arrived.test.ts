@@ -168,6 +168,14 @@ describe('ADM-021: the organiser marks who has arrived', () => {
     }
   });
 
+  it('ADM-021 AC4: merging a ticked, withdrawn record into a waiting one does not make the player present once accepted', async () => {
+    const waiting = await seedPlayer('Ján Vlček', 'pending');
+    const old = await seedPlayer('Ján Vlček', 'withdrawn', new Date('2026-12-29T07:10:00Z'));
+    await mergePlayers(t.db, waiting.id, old.id);
+    await acceptPlayer(t.db, waiting.id);
+    expect(await stored(waiting.id)).toMatchObject({ status: 'active', arrivedAt: null });
+  });
+
   it('ADM-021 Default: a withdrawn player keeps the stored time and is in neither filter', async () => {
     const time = new Date('2026-12-29T07:30:00Z');
     const p = await seedPlayer('Zuzana Bieliková', 'active', time);
@@ -177,7 +185,7 @@ describe('ADM-021: the organiser marks who has arrived', () => {
     expect((await list('?arrived=false')).rows).toEqual([]);
   });
 
-  it('PRV-004 AC1, ADM-021 AC2: deleting a player who keeps results clears the arrival time', async () => {
+  it('PRV-004 AC1, ADM-021 AC2: deleting a player who keeps results clears the arrival time, and a tick from an older screen is not found', async () => {
     const p = await seedPlayer('Katarína Mlynárová', 'active', new Date('2026-12-29T07:30:00Z'));
     await t.db.insert(divisions).values({ id: 'd1', tournamentId: tid, name: 'Ženy' });
     await t.db.insert(groups).values({ id: 'g1', divisionId: 'd1', name: 'A', locked: true });
@@ -185,5 +193,8 @@ describe('ADM-021: the organiser marks who has arrived', () => {
     const result = await deletePlayerData(t.db, p.id, playerVersion(p.updatedAt));
     expect(result.mode).toBe('anonymised');
     expect((await stored(p.id)).arrivedAt).toBeNull();
+    expect((await put(p.id, { arrived: true })).status).toBe(404);
+    expect((await stored(p.id)).arrivedAt).toBeNull();
+    expect((await list('?arrived=false')).rows).toEqual([]);
   });
 });
