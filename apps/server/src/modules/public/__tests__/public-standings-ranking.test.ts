@@ -157,7 +157,7 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
 });
 
 describe('DSH-004 AC5: the matches the group table counts', () => {
-  it('DSH-004 AC5: a walkover is played by both players and a cancelled match by nobody, so played = lost + won', async () => {
+  it('DSH-004 AC5: a walkover is played by both players and a cancelled match by nobody, so played = won + lost', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedBase(db);

@@ -361,7 +361,7 @@ test.describe('DIV-013, DIV-005, BRK-006: the groups page and a small division t
     await page.goto(`${s.web}${GROUPS_PAGE(DIVISION)}`);
     const played = playedColumn(page, 'Skupina A');
     await expect(played).toHaveCount(4);
-    await expect(page.getByRole('table', { name: 'Tabuľka skupiny Skupina A' }).getByRole('columnheader')).toHaveText(['Por.', 'Hráč', 'Z', 'P', 'V', 'Sety', 'Body']);
+    await expect(page.getByRole('table', { name: 'Tabuľka skupiny Skupina A' }).getByRole('columnheader')).toHaveText(['Por.', 'Hráč', 'Z', 'V', 'P', 'Sety', 'Body']);
     await expect(played).toHaveText(['0', '0', '0', '0']);
 
     // A result recorded elsewhere reaches the page through the live system (or its 3 s fallback).

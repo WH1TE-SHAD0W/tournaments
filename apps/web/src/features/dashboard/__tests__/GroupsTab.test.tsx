@@ -97,10 +97,10 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     const rows = within(table).getAllByRole('row');
     expect(rows.map((r) => r.textContent)).toEqual([
-      'HRÁČZPVSETYBODY',
-      '1Mária Kováčová2023–14',
+      'HRÁČZVPSETYBODY',
+      '1Mária Kováčová2203–14',
       '2Lucia Szabová2112–23',
-      '3Zuzana Balážová2201–32',
+      '3Zuzana Balážová2021–32',
     ]);
   });
 
@@ -108,20 +108,20 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     standingsGet.mockResolvedValue(standings([fixture()], { position: 1, tied: true }));
     renderTab(<GroupsTab />);
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
-    expect(within(table).getAllByRole('row')[1]!.textContent).toBe('1Mária Kováčová2023–14');
+    expect(within(table).getAllByRole('row')[1]!.textContent).toBe('1Mária Kováčová2203–14');
   });
 
-  it('DSH-004 AC5: the columns are Z, P, V in this order, Z = P + V, and a screen reader hears the full names', async () => {
+  it('DSH-004 AC5: the columns are Z, V, P in this order, Z = V + P, and a screen reader hears the full names', async () => {
     renderTab(<GroupsTab />);
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     const headers = within(table).getAllByRole('columnheader');
-    expect(headers.map((h) => h.textContent)).toEqual(['HRÁČ', 'Z', 'P', 'V', 'SETY', 'BODY']);
-    for (const full of ['Odohrané zápasy', 'Prehry', 'Výhry']) {
+    expect(headers.map((h) => h.textContent)).toEqual(['HRÁČ', 'Z', 'V', 'P', 'SETY', 'BODY']);
+    for (const full of ['Odohrané zápasy', 'Výhry', 'Prehry']) {
       expect(within(table).getByRole('columnheader', { name: full }).getAttribute('title')).toBe(full);
     }
     for (const r of within(table).getAllByRole('row').slice(1)) {
-      const [, z, p, v] = within(r).getAllByRole('cell').map((c) => Number(c.textContent));
-      expect(z).toBe(p! + v!);
+      const [, z, v, p] = within(r).getAllByRole('cell').map((c) => Number(c.textContent));
+      expect(z).toBe(v! + p!);
     }
   });
 
