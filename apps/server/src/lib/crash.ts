@@ -15,7 +15,7 @@ export interface CrashHandlerOptions {
     flush(timeoutMs?: number): Promise<unknown>;
   } | null;
   /** Test seams. */
-  target?: Pick<NodeJS.Process, 'on' | 'off'>;
+  target?: Pick<NodeJS.Process, 'on' | 'off' | 'exitCode'>;
   exit?: (code: number) => void;
 }
 
@@ -34,6 +34,8 @@ export function installCrashHandlers(options: CrashHandlerOptions): () => void {
     // The first error is the cause; what follows while its report is sent is not logged again.
     if (crashing) return;
     crashing = true;
+    // A SIGTERM while the report is sent ends the process through the normal shutdown: still not with code 0.
+    target.exitCode = 1;
 
     let ended = false;
     const end = () => {

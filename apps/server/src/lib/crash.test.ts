@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CRASH_FLUSH_MS, installCrashHandlers, type CrashHandlerOptions } from './crash.js';
-import { errorClass, errorCode, stackPositions } from './error-info.js';
+import { errorClass, errorCode, safeError, stackPositions } from './error-info.js';
 import { createLogger } from './logger.js';
 import { createTestDatabase } from './test-db.js';
 
@@ -15,8 +15,8 @@ import { createTestDatabase } from './test-db.js';
  * is reported through the Sentry filter, and ends the process with a non-zero code.
  */
 
-// Synthetic data (docs/05-slovak.md).
-const NAME = 'Jakub Kováč';
+// Synthetic data (docs/05-slovak.md). A first name ending in "at" on purpose: Sentry's parser reads "at …" as a stack line.
+const NAME = 'Donat Kováč';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 let database: TestDb;
@@ -72,6 +72,18 @@ describe('#1539 PRV-005 AC3: what a log line says about an error', () => {
     expect([errorClass(null), errorCode(null), stackPositions(null)]).toEqual(['null', undefined, []]);
   });
 
+  it('PRV-005 AC3: the copy given to Sentry holds the class, code and stack of the error and its cause, never a message', async () => {
+    const copy = safeError(await drizzleError());
+    const cause = copy.cause as Error;
+    expect([copy.name, copy.message, cause.name, cause.message]).toEqual(['DrizzleQueryError', '42P01', 'DatabaseError', '42P01']);
+    for (const text of [copy.stack!, cause.stack!]) {
+      expect(text).toMatch(/\n\s+at .+:\d+:\d+/);
+      expect(text).not.toContain('Kováč');
+      expect(text).not.toContain('no_such_table');
+    }
+    expect(safeError(NAME)).toMatchObject({ name: 'string', message: '', stack: 'string' });
+  });
+
   it('PRV-005 AC3: positions are read from plain, async and named stack lines', () => {
     const err = new Error('x');
     err.stack = [
@@ -114,6 +126,8 @@ describe('#1539 PLT-006 AC1: the crash handlers', () => {
     });
     expect(line.stack.length).toBeGreaterThan(0);
     expect(lines[0]).not.toContain('Kováč');
+    // A shutdown that is already running ends with this code too.
+    expect((target as { exitCode?: number }).exitCode).toBe(1);
 
     remove();
     expect(target.eventNames()).toEqual([]);
@@ -239,6 +253,7 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
       expect(event.tags).toEqual({ origin, ...(code ? { code } : {}) });
       expect(reports[0]).not.toContain('Kováč');
       expect(reports[0]).not.toContain('no_such_table');
+      expect(reports[0]).toContain(`"type":"${error}"`);
     },
   );
 });

@@ -28,19 +28,33 @@ export function errorCode(err: unknown): string | undefined {
 }
 
 /**
- * Where the error was thrown, innermost first, as `file:line:column`. The message opens the stack text, so it is cut
- * away first: a message of several lines could hold one that looks like a position.
+ * The stack's own lines, innermost first. The message opens the stack text, so it is cut away first: a message of
+ * several lines could hold one that looks like a position.
  */
-export function stackPositions(err: unknown, limit = 10): string[] {
+function stackLines(err: unknown): string[] {
   if (!(err instanceof Error) || typeof err.stack !== 'string') return [];
   const { stack, message } = err;
   const at = message ? stack.indexOf(message) : -1;
   const frames = at >= 0 ? stack.slice(at + message.length) : stack;
-  const positions: string[] = [];
-  for (const line of frames.split('\n')) {
-    const position = POSITION_RE.exec(line)?.[1];
-    if (position) positions.push(position.replace(/^file:\/\//, ''));
-    if (positions.length >= limit) break;
-  }
-  return positions;
+  return frames.split('\n').filter((line) => POSITION_RE.test(line));
+}
+
+/** Where the error was thrown, innermost first, as `file:line:column`. */
+export function stackPositions(err: unknown, limit = 10): string[] {
+  return stackLines(err)
+    .slice(0, limit)
+    .map((line) => POSITION_RE.exec(line)![1]!.replace(/^file:\/\//, ''));
+}
+
+/**
+ * A copy of the error for Sentry with only what may leave: the class, the code in place of the message, the stack's own
+ * lines, and the same for its causes. Sentry reads frames from the whole stack text, message included, so a value in
+ * the message (`params: Donat Kováč`) would be sent as a file name if it were given the error itself.
+ */
+export function safeError(err: unknown, depth = 0): Error {
+  const cause = (err as { cause?: unknown } | null)?.cause;
+  const safe = new Error(errorCode(err) ?? '', cause instanceof Error && depth < 5 ? { cause: safeError(cause, depth + 1) } : undefined);
+  safe.name = errorClass(err);
+  safe.stack = [safe.name, ...stackLines(err)].join('\n');
+  return safe;
 }

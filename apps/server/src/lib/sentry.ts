@@ -13,7 +13,7 @@ import {
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
-import { errorCode } from './error-info.js';
+import { errorCode, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 
@@ -26,7 +26,8 @@ import { redact } from './redact.js';
  * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports and the
  * error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
  *
- * Every event passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
+ * Sentry never gets the error itself, only a copy without its message (`safeError`, #1539), and every event
+ * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
  * The error's message is never sent (like the log reporter): a database error quotes the values that
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
  * stack frames' file, function and line go out, with the request's method and its path without a query
@@ -221,7 +222,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
         path: scrubPath(c.req.path),
         ...(code ? { code } : {}),
       });
-      scope.captureException(err);
+      scope.captureException(safeError(err));
     },
     reportCrash(err: unknown, origin: CrashOrigin) {
       const scope = new Scope();
@@ -229,7 +230,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       scope.setLevel('fatal');
       const code = errorCode(err);
       scope.setTags({ origin, ...(code ? { code } : {}) });
-      scope.captureException(err, { mechanism: { type: origin, handled: false } });
+      scope.captureException(safeError(err), { mechanism: { type: origin, handled: false } });
     },
     async flush(timeoutMs = 2000) {
       return client.flush(timeoutMs);
