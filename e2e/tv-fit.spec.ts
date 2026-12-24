@@ -603,16 +603,27 @@ test.describe('DSH-007 AC7: the progress block takes no room from the table card
       test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
       test.setTimeout(180_000);
       const s = await startStack(TABLES.slice(0, count));
-      try {
+      const check = async (shows: string) => {
         await page.goto(`${s.web}/t/current/tv`);
         await expect(page.locator('article.tv-court-card').first()).toBeVisible({ timeout: 30_000 });
-        await expect(page.locator('.tv-progress')).toContainText('Zápasy ešte nezačali');
-        expect(await progressProblems(page)).toEqual([]);
-        expect(await overflows(page)).toEqual([]);
+        await expect(page.locator('.tv-progress')).toContainText(shows);
+        expect(await progressProblems(page), shows).toEqual([]);
+        expect(await overflows(page), shows).toEqual([]);
         await page.locator('.tv-title h1').evaluate((h1) => {
           h1.textContent = 'Ženy od 65 rokov a staršie, začiatočníčky a mierne pokročilé — skupiny';
         });
-        expect(await progressProblems(page), 'the longest title').toEqual([]);
+        expect(await progressProblems(page), `${shows}, the longest title`).toEqual([]);
+      };
+      try {
+        await check('Zápasy ešte nezačali');
+        // With matches the block shows its bar, and the cards their queues.
+        const request = page.context().request;
+        await signInAdmin(request, s);
+        for (const division of [MEN, WOMEN]) {
+          await admin(request, s, 'POST', `/divisions/${division}/start`, {});
+          await admin(request, s, 'POST', `/divisions/${division}/lock`, {});
+        }
+        await check('0 / 81 zápasov');
       } finally {
         await s.stop();
       }

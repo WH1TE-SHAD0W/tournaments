@@ -110,6 +110,8 @@ test.describe('SPN-008: the sponsors page on the TV', () => {
     const main = await openAfterStandings(page, web);
     await expect(main).toHaveAttribute('data-view', 'sponsors');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Partneri turnaja');
+      // DSH-007 AC7: the progress block stands on the sponsors view too.
+      await expect(page.locator('.tv-progress')).toBeVisible();
     await expect(page.locator('.tv-sponsors h2')).toHaveText(['Hlavný partner', 'Partneri občerstvenia']);
     await expect(page.locator('.tv-sponsors a')).toHaveCount(0);
     const images = page.locator('.tv-sponsors img');
