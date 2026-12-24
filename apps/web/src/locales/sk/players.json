@@ -175,6 +175,7 @@
       "gone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z vybraných hráčov už v turnaji nie je; zoznam sa obnovuje.",
       "targetGone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná kategória už neexistuje; zoznam sa obnovuje.",
       "groupSize": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Skupina by zostala s menej ako dvoma hráčmi.",
+      "notPresent": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich nie je prítomný, preto sa nedá presunúť do začatej kategórie. Najprv ho označte ako prítomného.",
       "generic": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý."
     },
     "hidden": "{{count}} hráčov je skrytých filtrom",

@@ -34,7 +34,7 @@ async function world(db: TestDb) {
     n += 1;
     const [p] = await db
       .insert(players)
-      .values({ tournamentId: theTournamentId, name, age: 30, sex: 'M', email: `mv${n}@example.test`, personalTokenHash: `test-hash-not-real-mv-${n}`, divisionId, status: 'active' })
+      .values({ tournamentId: theTournamentId, name, age: 30, sex: 'M', email: `mv${n}@example.test`, personalTokenHash: `test-hash-not-real-mv-${n}`, arrivedAt: new Date(), divisionId, status: 'active' })
       .returning();
     await db.insert(groupMemberships).values({ id: randomUUID(), groupId: group, playerId: p.id, position: n });
     return p.id;

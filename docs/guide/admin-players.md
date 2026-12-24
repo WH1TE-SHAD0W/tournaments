@@ -26,6 +26,10 @@ Registering is not enough: a player must also turn up (ADM-021). At the desk the
 4. The filter **Prítomní aj neprítomní** can show **Len prítomní** or **Len neprítomní**; the second one is the list of
    people to call before a category starts.
 
+Only present players count in a category and start in it ([starting a category](admin-division-stages.md)). Someone who
+comes after the start is ticked here, then taken into the next phase or, once the group matches have started, moved by hand into a group
+([late arrivals](divisions-and-groups.md#when-something-goes-wrong)).
+
 - Two organisers can tick at the same time; the first time of arrival stays.
 - A player you add with **Pridať hráča** is present at once, because they stand in front of you; press the button to take
   the mark back. Players from the QR code and from an import are not present until you tick them.

@@ -451,6 +451,7 @@ describe('DIV-003 AC2: each refusal code has its own text', () => {
     ['NOT_FOUND', 'playerIds', 'už v turnaji nie je'],
     ['NOT_FOUND', 'targetDivisionId', 'už neexistuje'],
     ['INVALID_STATE', 'groupSize', 'menej ako dvoma'],
+    ['INVALID_STATE', 'arrived', 'nie je prítomný'],
   ])('DIV-003 AC2: %s on %s says its own reason and that nobody moved', async (code, field, reason) => {
     fakeServer({ moveAnswer: () => reply(409, { code, field }) });
     renderScreen();

@@ -63,7 +63,7 @@ async function fakeAdmin(page: Page, fake: Fake, playerCount = 14) {
   await page.route('**/api/auth/get-session', (route) => route.fulfill(json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } })));
   await page.route('**/api/public/tournament', (route) => route.fulfill(json({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] })));
   await page.route('**/api/admin/t/*/players**', (route) =>
-    route.fulfill(json({ players: Array.from({ length: playerCount }, (_, i) => ({ id: `p${i}`, divisionId: fake.division.id, status: 'active' })) })),
+    route.fulfill(json({ players: Array.from({ length: playerCount }, (_, i) => ({ id: `p${i}`, divisionId: fake.division.id, status: 'active', arrivedAt: '2026-12-29T07:30:00.000Z' })) })),
   );
   // The tournament's best-of: group stage 3 (the "as the tournament" value the pop-up names).
   await page.route('**/api/admin/t/*/tournament', (route) =>

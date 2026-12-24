@@ -17,7 +17,7 @@ async function seedTournament(db: Db) {
   });
 }
 
-const base = { personalTokenHash: 'x' };
+const base = { personalTokenHash: 'x', arrivedAt: new Date() };
 
 describe('PRV-003 AC1 (schema part): players.age and players.sex are nullable (migration 0014, #725)', () => {
   it('PRV-003 AC1: both columns accept NULL in the database', async () => {
