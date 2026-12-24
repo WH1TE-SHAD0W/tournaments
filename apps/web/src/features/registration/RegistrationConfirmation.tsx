@@ -105,6 +105,13 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
             {t("welcomePrefix")}<br />
             <span className="text-primary">{firstName}{t("periodSuffix")}</span>
           </h1>
+          {/* REG-003 item 6: only for a confirmed registration; high on the page so a phone shows it. */}
+          {status === "active" && (
+            <div className="confirmation-check-in p-4 rounded-xl border border-primary/40 bg-primary/10">
+              <h2 className="text-base font-bold">{t("checkInTitle")}</h2>
+              <p className="text-sm leading-relaxed mt-1">{t("checkInText")}</p>
+            </div>
+          )}
           <p className="confirmation-copy text-muted-foreground text-sm leading-relaxed">{t(`confirmationCopy_${variant}`)}</p>
           
           {status && (
