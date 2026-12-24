@@ -79,11 +79,11 @@ starts the browser's count again. Errors from another site's script show as one 
 
 | `msg` | What it means |
 |---|---|
-| `turnstile check failed` | registration cannot check visitors (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`: check Cloudflare and the secret key) |
+| `turnstile check failed` | registration cannot check visitors (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`, `turnstile_timeout` = no answer in 5 seconds: check Cloudflare and the secret key) |
 | `turnstile is not configured` | the secret key is missing: every registration is refused |
 | `turnstile refused a token` (information) | a visitor failed the check; only many of them mean trouble |
 | `idempotency reply not saved` | with a `status` of 200 to 299 the change was made, but a repeat of the same request answers "in progress" for some minutes; with 400 or more nothing changed |
-| `sponsor logo not stored`, `sponsor logo not removed`, `sponsor files not deleted` | the file storage (R2) failed |
+| `sponsor logo not stored`, `sponsor logo not removed`, `sponsor files not deleted`, `diploma files not deleted` | the file storage (R2) failed |
 | `diploma analysis failed` | Google's analysis of an uploaded diploma failed (`code`: `timeout`, `http_429` = over the quota, …) |
 
 `live listener reconnected` (information) says live updates are back after `live listener connection error`, and
