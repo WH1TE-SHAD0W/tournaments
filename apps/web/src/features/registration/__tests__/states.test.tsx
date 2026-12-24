@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import confirmationSk from '@/locales/sk/confirmation.json';
+import registrationSk from '@/locales/sk/registration.json';
 import { PlayerRegistration } from '../PlayerRegistration';
 import { RegistrationConfirmation } from '../RegistrationConfirmation';
 import { RpcError } from '@/lib/rpc';
@@ -220,6 +222,11 @@ describe('REG-005 AC3: the confirmation page says which status the player has', 
       expect(screen.queryByText('checkInText')).toBeNull();
       cleanup();
     }
+  });
+
+  it('REG-003 AC6: neither the form nor the confirmation says the player is already in the draw', () => {
+    for (const texts of [registrationSk, confirmationSk]) expect(JSON.stringify(texts)).not.toMatch(/v žrebe/i);
+    expect(registrationSk.fact1Desc).toBe('Tri údaje a prihláška je hotová. Na mieste sa nahlás u organizátora.');
   });
 
   it('REG-005 AC3: the form hands the status the server gave to the confirmation page', async () => {

@@ -49,6 +49,14 @@ test('REG-005 AC1: a full registration shows the full page and "try again" retur
   await expect(page.getByLabel('Meno a priezvisko')).toHaveValue('Jakub Kováč');
 });
 
+test('REG-003 AC6: the form does not say the player is already in the draw, and says to report on site', async ({ page }) => {
+  await stubPage(page, { open: true });
+  await page.goto('/t/e2e/register');
+  await expect(page.getByText('Tri údaje a prihláška je hotová. Na mieste sa nahlás u organizátora.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/v žrebe/i)).toHaveCount(0);
+  await noOverflow(page);
+});
+
 for (const [status, text] of [['active', 'Prihláška potvrdená'], ['waitlist', 'Na čakacej listine'], ['pending', 'Čaká na schválenie']] as const) {
   test(`REG-005 AC3, REG-003 AC6: the confirmation page says "${text}" for ${status}`, async ({ page }) => {
     await stubPage(page, { open: true });
