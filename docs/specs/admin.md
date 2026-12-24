@@ -198,9 +198,9 @@ and manage every tournament.
   field shows no popup; the confirmation question still asks first. The side-by-side breakpoint is the
   builder's choice, as long as item 11 a holds at both viewports. (item 11 f) Each button keeps its own
   natural width (they are not stretched to one shared width), and the gap between buttons stays the
-  group's 8 px. (item 5) While a save on the setup screen is running, "Zobraziť aktuálny PIN" is disabled. A read
-  already on its way when a save starts or a newer version arrives is dropped and read again once no save runs, so
-  that press ends in the current PIN or a message; each read is audited (item 7). The same for the buffet PIN.
+  group's 8 px. (item 5) While a save that changes the tournament version (details, a PIN, settings, registration window,
+  status) is running, "Zobraziť aktuálny PIN" is disabled. A read overtaken by such a save, by a refetch of the record
+  or by a newer version is dropped and read again afterwards; each read is audited (item 7). The same for the buffet PIN.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
   2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament

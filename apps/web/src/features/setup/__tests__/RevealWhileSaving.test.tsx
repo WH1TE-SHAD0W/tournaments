@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
@@ -19,11 +19,13 @@ function gate() {
   return { opened, open };
 }
 
-function fakeServer(holdReads = 0) {
+function fakeServer(holdReads = 0, { loseSaveAnswer = false } = {}) {
   const stored: Stored = { name: 'Rally — Slovenský pohár', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: true, buffetPinSet: true, version: 'v1' };
   let pin = OLD_PIN;
   const save = gate();
   const read = gate();
+  const refetch = gate();
+  let saved = false;
   const reveals: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -38,15 +40,23 @@ function fakeServer(holdReads = 0) {
         return json({ pin: answer });
       }
       if (path !== '/api/admin/tournament') return new Response('{}', { status: 404 });
-      if ((init?.method ?? 'GET').toUpperCase() === 'GET') return json(stored);
+      if ((init?.method ?? 'GET').toUpperCase() === 'GET') {
+        if (saved && loseSaveAnswer) await refetch.opened;
+        return json(stored);
+      }
       await save.opened;
       pin = NEW_PIN;
       stored.version = 'v2';
+      saved = true;
+      if (loseSaveAnswer) throw new TypeError('connection lost');
       return json(stored);
     }),
   );
-  return { reveals, finishSave: save.open, finishRead: read.open };
+  return { reveals, finishSave: save.open, finishRead: read.open, finishRefetch: refetch.open };
 }
+
+/** Lets a released answer reach the component. */
+const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
@@ -105,6 +115,8 @@ describe('"Show current PIN" while the tournament is being saved', () => {
       finishSave();
       expect(await screen.findByText(NEW_PIN)).toBeInTheDocument();
       finishRead();
+      await flush();
+      expect(screen.getByText(NEW_PIN)).toBeInTheDocument();
       expect(reveals).toEqual([OLD_PIN, NEW_PIN]);
       expect(screen.queryByText(OLD_PIN)).toBeNull();
     });
@@ -116,11 +128,40 @@ describe('"Show current PIN" while the tournament is being saved', () => {
       await waitFor(() => expect(reveals).toEqual([OLD_PIN]));
       startChange(panel);
       finishRead();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await flush();
       expect(screen.queryByText(OLD_PIN)).toBeNull();
       finishSave();
       expect(await screen.findByText(NEW_PIN)).toBeInTheDocument();
       expect(button(panel.conceal)).toBeEnabled();
+    });
+
+    it(`${panel.id}: after a lost save answer the PIN read waits for the fresh record, so the PIN does not vanish`, async () => {
+      const { reveals, finishSave, finishRefetch } = fakeServer(0, { loseSaveAnswer: true });
+      await renderScreen();
+      startChange(panel);
+      finishSave();
+      await screen.findByText(/Spojenie zlyhalo a nevieme/);
+      fireEvent.click(button(panel.reveal));
+      await flush();
+      expect(screen.queryByText(NEW_PIN)).toBeNull();
+      finishRefetch();
+      expect(await screen.findByText(NEW_PIN)).toBeInTheDocument();
+      await flush();
+      expect(screen.getByText(NEW_PIN)).toBeInTheDocument();
+      expect(reveals.at(-1)).toBe(NEW_PIN);
+    });
+
+    it(`${panel.id}: the button waits while the tournament details are saving`, async () => {
+      const { reveals, finishSave } = fakeServer();
+      await renderScreen();
+      fireEvent.change(screen.getByDisplayValue('Bratislava'), { target: { value: 'Trnava' } });
+      fireEvent.submit(screen.getByDisplayValue('Trnava').closest('form')!);
+      await waitFor(() => expect(button(panel.reveal)).toBeDisabled());
+      expect(reveals).toEqual([]);
+      finishSave();
+      await waitFor(() => expect(button(panel.reveal)).toBeEnabled());
+      fireEvent.click(button(panel.reveal));
+      expect(await screen.findByText(NEW_PIN)).toBeInTheDocument();
     });
   }
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { Check, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
@@ -78,10 +78,12 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     setRevealing(true);
   }
 
-  // A save moves the tournament version and may replace the PIN (#1222). So the read waits for a running save, and an
-  // answer that a save or a new version overtook is dropped and read again: the press never ends in nothing.
+  // A save moves the tournament version and may replace the PIN (#1222). So the read waits for a running save and for a
+  // refetch of the record (after a lost save answer), and an answer that either of them or a new version overtook is
+  // dropped and read again.
+  const refreshing = useIsFetching({ queryKey: setupKey, exact: true }) > 0;
   useEffect(() => {
-    if (!revealing || busy) return;
+    if (!revealing || busy || refreshing) return;
     let overtaken = false;
     const version = record.version;
     const answer = (pin: string | null, error: string | null) => {
@@ -96,7 +98,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     return () => {
       overtaken = true;
     };
-  }, [revealing, busy, record.version, kind, queryClient, t]);
+  }, [revealing, busy, refreshing, record.version, kind, queryClient, t]);
 
   // Focus: the question takes it when it opens; otherwise a step's end puts it back on the form.
   useEffect(() => {
