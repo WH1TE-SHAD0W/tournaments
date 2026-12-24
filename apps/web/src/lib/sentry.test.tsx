@@ -21,6 +21,7 @@ import {
   startEarlyCapture,
 } from './sentry';
 import { RpcError, RpcNetworkError } from './rpc';
+import { REPORT_COUNT_KEY } from './sentry-limit';
 import { redactText, scrubBreadcrumb, scrubEvent, scrubUrl } from './sentry-scrub';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,6 +62,7 @@ function sentEvents(): Array<Record<string, unknown>> {
 
 beforeEach(() => {
   bodies = [];
+  localStorage.clear();
 });
 
 afterEach(async () => {
@@ -94,7 +96,8 @@ describe('PLT-006 AC1: SPA Sentry set-up (SPA half)', () => {
       .sort();
     expect(names).toEqual(['Breadcrumbs', 'GlobalHandlers', 'HttpContext', 'LinkedErrors']);
     const options = Sentry.getClient()!.getOptions();
-    expect(options.tracesSampleRate).toBe(0);
+    // Item 7: errors only. Setting tracesSampleRate at all, even 0, turns span handling on.
+    for (const name of Object.keys(options)) expect(name).not.toMatch(/^traces|replay|profil|logs|metrics/i);
   });
 });
 
@@ -382,57 +385,138 @@ describe('PLT-002 AC3, PLT-006 AC1: Sentry starts after the first picture (#699)
   });
 });
 
-describe('PLT-006 AC1: a repeating browser error cannot use up the Sentry quota (#1541)', () => {
+describe('PLT-006 AC7: a browser sends at most 3 reports a day (#1578)', () => {
+  const DAY_MS = 24 * 60 * 60_000;
+  const START = Date.parse('2026-12-29T08:00:00Z');
   const thrown = (name: string) => Object.assign(new Error('boom'), { name });
+  /** Every one thrown at this one place, as the API client does. */
+  const answer = (status: number, code: string) => new RpcError(status, code as ConstructorParameters<typeof RpcError>[1]);
   /** The browser's event for an error thrown by another site's script. */
   const scriptError = () => window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.' }));
 
-  it('PLT-006 AC1: 30 different errors in one page load send 10 reports', async () => {
-    start();
-    for (let i = 0; i < 30; i += 1) Sentry.captureException(thrown(`Failure${i}`));
-    await Sentry.flush(2000);
-    expect(sentEvents()).toHaveLength(10);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: START });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it('PLT-006 AC1: 30 errors of one class thrown at one place send 2 reports, whatever their messages', async () => {
+  /** One page load per call: Sentry starts, the page fails, the page goes. */
+  async function pageLoad(fail: () => void): Promise<void> {
     start();
-    for (let i = 0; i < 30; i += 1) Sentry.captureException(new TypeError(i < 15 ? 'same' : `no ${i}`));
+    fail();
     await Sentry.flush(2000);
+    await Sentry.close();
+  }
+
+  it('PLT-006 AC7: 50 reloads with the same error send 1 report, whatever its message', async () => {
+    for (let i = 0; i < 50; i += 1) await pageLoad(() => Sentry.captureException(new TypeError(`no ${i}`)));
+    expect(sentEvents()).toHaveLength(1);
+  });
+
+  it('PLT-006 AC7: 50 reloads with different errors send 3 reports, and 3 more after a day', async () => {
+    for (let i = 0; i < 50; i += 1) await pageLoad(() => Sentry.captureException(thrown(`Failure${i}`)));
+    expect(sentEvents()).toHaveLength(3);
+    vi.setSystemTime(START + DAY_MS - 1);
+    await pageLoad(() => Sentry.captureException(thrown('Later')));
+    expect(sentEvents()).toHaveLength(3);
+    vi.setSystemTime(START + DAY_MS);
+    for (let i = 0; i < 5; i += 1) await pageLoad(() => Sentry.captureException(thrown(`Later${i}`)));
+    expect(sentEvents()).toHaveLength(6);
+  });
+
+  it('PLT-006 AC7: a clock set back by hours keeps the count, by more than a day starts a new one', async () => {
+    const send = () => pageLoad(() => Sentry.captureException(new Error('boom')));
+    await send();
+    vi.setSystemTime(START - DAY_MS + 1);
+    await send();
+    expect(sentEvents()).toHaveLength(1);
+    vi.setSystemTime(START - DAY_MS);
+    await send();
     expect(sentEvents()).toHaveLength(2);
   });
 
-  it('PLT-006 AC1: a "Script error." report is sent, tagged and grouped, and leaves our own errors their places', async () => {
+  it('PLT-006 AC7: "Script error." is sent once, tagged and grouped, and is one of the 3', async () => {
     start();
     for (let i = 0; i < 30; i += 1) scriptError();
     for (let i = 0; i < 30; i += 1) Sentry.captureException(thrown(`Failure${i}`));
     await Sentry.flush(2000);
     const events = sentEvents();
+    expect(events).toHaveLength(3);
     // (the other events name it in their breadcrumbs, so the exception itself is read)
     const foreign = events.filter((e) => JSON.stringify(e.exception).includes('Script error.'));
-    expect(foreign).toHaveLength(2);
-    for (const event of foreign) {
-      expect(event.tags).toEqual({ cross_origin: 'yes' });
-      expect(event.fingerprint).toEqual(['cross-origin-script-error']);
-    }
-    expect(events).toHaveLength(12);
+    expect(foreign.map((e) => [e.tags, e.fingerprint])).toEqual([[{ cross_origin: 'yes' }, ['cross-origin-script-error']]]);
   });
 
-  it('PLT-006 AC1: a "Script error." after our limit is used up is still sent, and one kept from before Sentry started is tagged too', async () => {
+  it('PLT-006 AC7: errors kept from before Sentry started are counted too', async () => {
     startEarlyCapture();
     window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.' }));
+    for (let i = 0; i < 5; i += 1) window.dispatchEvent(new ErrorEvent('error', { error: thrown(`Early${i}`) }));
     start();
-    for (let i = 0; i < 30; i += 1) Sentry.captureException(thrown(`Failure${i}`));
     flushEarlyReports();
     scriptError();
+    Sentry.captureException(thrown('Late'));
     await Sentry.flush(2000);
-    const tagged = sentEvents().filter((e) => (e.tags as { cross_origin?: string } | undefined)?.cross_origin === 'yes');
-    expect(tagged).toHaveLength(2);
-    expect(sentEvents()).toHaveLength(12);
+    const events = sentEvents();
+    expect(events).toHaveLength(3);
+    expect(events[0]!.tags).toEqual({ cross_origin: 'yes' });
+  });
+
+  it('PLT-006 AC7: failed API calls with another status or code are different errors, within the 3 (#1563)', async () => {
+    start();
+    for (const error of [answer(404, 'NOT_FOUND'), answer(404, 'NOT_FOUND'), answer(500, 'INTERNAL_ERROR')]) Sentry.captureException(error);
+    await Sentry.flush(2000);
+    expect(sentEvents()).toHaveLength(2);
+    for (let i = 0; i < 30; i += 1) Sentry.captureException(answer(500, `CODE_${i}`));
+    await Sentry.flush(2000);
+    expect(sentEvents()).toHaveLength(3);
+  });
+
+  it('PLT-006 AC7: a browser that has no storage, refuses it or keeps nothing sends nothing', async () => {
+    const send = () => pageLoad(() => Sentry.captureException(new Error('boom')));
+    vi.stubGlobal('localStorage', undefined);
+    await send();
+    vi.unstubAllGlobals();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await send();
+    setItem.mockImplementation(() => {});
+    await send();
+    expect(sentEvents()).toHaveLength(0);
+    setItem.mockRestore();
+    await send();
+    expect(sentEvents()).toHaveLength(1);
+  });
+
+  it('PLT-006 AC7: a damaged count is replaced and counts as a day used up', async () => {
+    for (const damaged of ['{', '{}', '[["x",1]]', '[[1]]']) {
+      localStorage.setItem(REPORT_COUNT_KEY, damaged);
+      vi.setSystemTime(START);
+      await pageLoad(() => Sentry.captureException(new Error('boom')));
+      expect(sentEvents()).toHaveLength(0);
+      vi.setSystemTime(START + DAY_MS);
+      await pageLoad(() => Sentry.captureException(new Error('boom')));
+      expect(sentEvents()).toHaveLength(1);
+      bodies = [];
+    }
+  });
+
+  it('PLT-006 AC7: the count holds times and hashes only', async () => {
+    await pageLoad(() => {
+      Sentry.captureException(new Error(NAME));
+      Sentry.captureException(Object.assign(new Error('x'), { name: NAME }));
+    });
+    expect(sentEvents()).toHaveLength(2);
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem(REPORT_COUNT_KEY)).toMatch(/^\[\[\d+,\d+\],\[\d+,\d+\]\]$/);
   });
 });
 
 describe('PLT-006 AC1: errors inside the Turnstile script (#1548)', () => {
-  it('PLT-006 AC1: #1548 the report has the message and the file, and 30 of them, from a first try or a later one, send 2', async () => {
+  it('PLT-006 AC1: #1548 the report has the message and the file, and 30 of them, from a first try or a later one, send 1', async () => {
     start();
     for (let i = 0; i < 30; i += 1) {
       const url = `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit${i % 2 ? '&try=2' : ''}`;
@@ -442,7 +526,7 @@ describe('PLT-006 AC1: errors inside the Turnstile script (#1548)', () => {
     }
     await Sentry.flush(2000);
     const events = sentEvents();
-    expect(events).toHaveLength(2);
+    expect(events).toHaveLength(1);
     for (const event of events) {
       const sent = JSON.stringify(event.exception);
       expect(sent).toContain('Unable to find a container.');
@@ -456,36 +540,13 @@ describe('PLT-006 AC1: errors inside the Turnstile script (#1548)', () => {
   });
 });
 
-describe('PLT-006 AC1: API failures are counted by their status and code (#1563)', () => {
-  /** Every one thrown at this one place, as the API client does. */
-  const answer = (status: number, code: string) => new RpcError(status, code as ConstructorParameters<typeof RpcError>[1]);
-  const send = async (errors: RpcError[]) => {
-    start();
-    for (const error of errors) Sentry.captureException(error);
-    await Sentry.flush(2000);
-    return sentEvents().length;
-  };
-
-  it('PLT-006 AC1: two answers with a different status or code are each reported, after another kind used its 2', async () => {
-    const notFound = () => answer(404, 'NOT_FOUND');
-    expect(await send([notFound(), notFound(), notFound(), answer(500, 'INTERNAL_ERROR'), answer(500, 'DB_UNAVAILABLE')])).toBe(4);
-  });
-
-  it('PLT-006 AC1: 30 answers with the same status and code send 2', async () => {
-    expect(await send(Array.from({ length: 30 }, () => answer(500, 'INTERNAL_ERROR')))).toBe(2);
-  });
-
-  it('PLT-006 AC1: 30 different answers in one page load send at most 10', async () => {
-    expect(await send(Array.from({ length: 30 }, (_, i) => answer(500, `CODE_${i}`)))).toBe(10);
-  });
-});
-
 describe('PLT-006 AC3: browser reports carry the running version (#1545)', () => {
   /** A made-up commit SHA with ten digits in a row. */
   const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';
 
   async function releaseSent(release?: string | null): Promise<unknown> {
     bodies = [];
+    localStorage.clear();
     expect(initSentry({ dsn: TEST_DSN, release }, { transport })).toBe(true);
     Sentry.captureException(new Error('boom'));
     await Sentry.flush(500);

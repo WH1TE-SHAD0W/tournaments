@@ -13,11 +13,13 @@ import {
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
 import type { CrashOrigin } from './crash.js';
-import { errorClass, errorCode, PublicAnswerError, safeError } from './error-info.js';
+import { errorClass, errorCode, PublicAnswerError, safeError, stackPositions } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
+import type { Logger } from './logger.js';
 import { redact } from './redact.js';
 import { releaseOf } from './release.js';
 import { currentRequestId } from './request-id.js';
+import { createReportLimit } from './sentry-limit.js';
 
 /**
  * Server-side Sentry (PLT-006 item 1, server half; PRV-005 item 3).
@@ -38,11 +40,6 @@ import { currentRequestId } from './request-id.js';
  */
 
 const REDACTED = '[redacted]';
-/** At most this many reports of one kind of failure (class, code, path) in one window (#1541). */
-export const MAX_SAME_REPORTS = 5;
-export const REPORT_WINDOW_MS = 60_000;
-/** Above this many remembered kinds, the ones whose window has ended are forgotten. */
-const LIMIT_KEYS_BEFORE_PRUNE = 200;
 /** A path segment as long as a personal token (32 hex) or longer: masked wherever it appears. */
 const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
@@ -167,6 +164,10 @@ export interface SentryReporterOptions {
   environment?: string;
   /** The running version (`releaseOf`); none in development. */
   release?: string | null;
+  /** Says when the report count is broken, and how many reports were held back. */
+  logger: Logger;
+  /** The file of the report count (`REPORT_COUNT_FILE`); a test gives its own. */
+  countFile: string;
   /** Test seam: replace the network transport. */
   transport?: (options: BaseTransportOptions) => Transport;
   /** Test seam: the clock of the report limit. */
@@ -195,27 +196,6 @@ function makeFetchTransport(options: BaseTransportOptions): Transport {
   });
 }
 
-/** Whether one more report of this kind may go out: a fixed window per kind, in this process only. */
-function createReportLimit(now: () => number): (key: string) => boolean {
-  const windows = new Map<string, { start: number; sent: number }>();
-  return (key) => {
-    const at = now();
-    const current = windows.get(key);
-    if (current && at - current.start < REPORT_WINDOW_MS) {
-      if (current.sent >= MAX_SAME_REPORTS) return false;
-      current.sent += 1;
-      return true;
-    }
-    if (windows.size >= LIMIT_KEYS_BEFORE_PRUNE) {
-      for (const [old, window] of windows) {
-        if (at - window.start >= REPORT_WINDOW_MS) windows.delete(old);
-      }
-    }
-    windows.set(key, { start: at, sent: 1 });
-    return true;
-  };
-}
-
 /**
  * Build the Sentry reporter, or `null` when `dsn` is empty (Sentry stays completely off). The DSN comes
  * from the server's `.env` (`SENTRY_DSN`, the same address the web app gets from `GET /api/config`).
@@ -242,7 +222,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
     integrations: [linkedErrorsIntegration()],
     stackParser: createStackParser(nodeStackLineParser()),
     transport: options.transport ?? makeFetchTransport,
-    // No tracesSampleRate: setting it at all (even 0) turns span handling on.
+    // Errors only (item 7): no tracesSampleRate, as setting it at all (even 0) turns span handling on.
     sendClientReports: false,
     platform: 'node',
     runtime: { name: 'node', version: process.version },
@@ -251,7 +231,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
   });
   client.init();
   // The log reporter has its own call, so every failure is still logged.
-  const mayReport = createReportLimit(options.now ?? Date.now);
+  const mayReport = createReportLimit({ file: options.countFile, logger: options.logger, now: options.now });
 
   return {
     report(err: unknown, c: Context) {
@@ -275,6 +255,8 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       scope.captureException(safeError(err));
     },
     reportCrash(err: unknown, origin: CrashOrigin) {
+      // Counted in the file before it is sent, so a server that crashes again and again stops sending (#1578).
+      if (!mayReport(`crash|${errorClass(err)}|${errorCode(err) ?? ''}|${stackPositions(err, 1)[0] ?? ''}`, true)) return;
       const scope = new Scope();
       scope.setClient(client);
       scope.setLevel('fatal');

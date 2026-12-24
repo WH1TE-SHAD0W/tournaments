@@ -13,6 +13,7 @@ import { errorClass, errorCode } from './lib/error-info.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
 import { releaseOf } from './lib/release.js';
 import { combineReporters, createSentryReporter } from './lib/sentry.js';
+import { REPORT_COUNT_FILE } from './lib/sentry-limit.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
 import { findLivePlayer, listLiveTables } from './modules/live/service.js';
@@ -35,6 +36,8 @@ const sentry = createSentryReporter({
   dsn: env.SENTRY_DSN,
   environment: env.NODE_ENV,
   release: releaseOf(process.env.APP_RELEASE),
+  logger,
+  countFile: REPORT_COUNT_FILE,
 });
 // Before anything that can fail: an error nobody catches is logged without its values, reported, and ends the process.
 installCrashHandlers({ logger, sentry });
