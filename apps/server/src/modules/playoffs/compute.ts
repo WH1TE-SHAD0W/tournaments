@@ -484,8 +484,11 @@ export function recordedOrder(input: ComputeInput): { rankOf: ReadonlyMap<string
  * BRK-002 AC1: the qualifiers, their seeds, the cut line and the ties still to be decided, from one read
  * of a division's group stage. Only the rules package decides (RUL-008, RUL-009, RUL-010); this builds its
  * input and reads its output. Pure: no queries, no clock, no randomness.
+ *
+ * `deciders`: every decider the answer rests on, those of an earlier round of the same tie included (RUL-010 item 2); the
+ * view shows only the latest one of the last spot.
  */
-export function computeQualifiers(input: ComputeInput): { view: QualifiersView; pending: PendingDraw[] } {
+export function computeQualifiers(input: ComputeInput): { view: QualifiersView; pending: PendingDraw[]; deciders: LastSpotDecider[] } {
   const { division, settings } = input;
   const { rule, everyone } = advancingRule(input);
   const groupName = new Map(input.groups.map((g) => [g.id, g.name]));
@@ -512,14 +515,14 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   });
   if (confirmed) {
     // After the confirmation the result is the bracket's: a recomputed list would let a withdrawn player's place move.
-    return { pending: [], view: emptyView('confirmed') };
+    return { pending: [], deciders: [], view: emptyView('confirmed') };
   }
   // RUL-010 item 5: a recorded order of a tie inside a group is written into its ranking first, so the qualifiers below
   // are computed from it.
   const { draws: storedDraws, finishedOf, outcomeOf, decided, ranked } = applyRecords(input, gamesByMatch, rankGroups(input, gamesByMatch));
 
   const complete = ranked.length > 0 && unfinishedMatches === 0;
-  if (ranked.length === 0) return { pending: [], view: emptyView('no_groups') };
+  if (ranked.length === 0) return { pending: [], deciders: [], view: emptyView('no_groups') };
 
   // RUL-010 item 4 (#1525): with one group and a bracket a tie whose players all go through only needs the seed draw.
   const oneGroupBracket = input.groups.length === 1 && !skipsBracketOf(input);
@@ -588,6 +591,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   let lastSpotTie: QualifiersView['lastSpotTie'] = null;
   // BRK-003: a decider has settled every open spot.
   let lastSpotDecided = false;
+  const lastSpotDeciders: LastSpotDecider[] = [];
   if (picked.status === 'ties_to_settle' && picked.lastSpotTie) {
     const t = picked.lastSpotTie;
     const r = applyTieCriterion({ players: t.players, spots: t.spots, position: t.position }, ranked, division.tieDecider);
@@ -617,6 +621,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
           const outcome = entry ? lastSpotOutcome(entry, open, finishedOf, settings.criteria) : null;
           if (!outcome) break; // the decider that left these players level stays shown until another is chosen
           decider = outcome.decider;
+          lastSpotDeciders.push(decider);
           placed.push(...outcome.winners);
           if (decider.status === 'settled') {
             lastSpotDecided = true;
@@ -687,6 +692,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
 
   return {
     pending,
+    deciders: [...lastSpotDeciders, ...[...groupTies, ...settledGroupTies].flatMap((t) => (t.decider ? [t.decider] : []))],
     view: {
       divisionId: division.id, rule, everyone, criterion: division.tieDecider, status, complete, unfinishedMatches,
       qualifiersFinal: complete && rulesFinal,
