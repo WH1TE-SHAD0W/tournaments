@@ -177,8 +177,8 @@ The conventions every module follows, and what it takes to run the app reliably 
      address (PRV-005 item 8). It is used only when it is 16 hex digits, with or without a dash and a three-letter place
      code; anything else is dropped. The filter leaves it exactly as it is, also with a long run of digits. Checked by a
      test with a Ray ID that holds ten digits in a row, and with a malformed one.
-  7. What we send fits the free Sentry plan: 5,000 errors a month for all our servers and browsers together. Only error
-     reports are sent: no tracing, session replay, profiling, Sentry Logs or attachments. The app keeps to these limits,
+  7. What we send is limited so that it should fit the free Sentry plan: 5,000 errors a month for all our servers and
+     browsers together. Only error reports are sent: no tracing, session replay, profiling, Sentry Logs or attachments. The app keeps to these limits,
      also after a reload or a restart. "An hour" is any 60 minutes and "a day" is any 24 hours.
      - **Each browser:** at most 3 reports a day, counted in the browser's storage. Of these at most 1 with the same error
        class and first stack position, and at most 1 "Script error." (another site's script, no details), which is tagged
@@ -190,7 +190,7 @@ The conventions every module follows, and what it takes to run the app reliably 
        the place of the route. All database outages together are one kind (item 5).
      - **The server's count** is kept in one small file in the container's temporary folder, so it survives a restart. A
        report is counted before it is sent. A missing file starts a new count, a damaged one is replaced and counts as a
-       day used up, and when the file cannot be written the server sends nothing and one log line says so.
+       day used up, and when the file cannot be written the server sends nothing. In the last two cases one log line says so.
      - Both counts hold numbers, times and hashes only.
      - **What is not sent:** a server failure above a limit still has its own log line, and once an hour one line says how
        many reports were held back. A browser error above the limit is not recorded anywhere.
@@ -239,7 +239,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   Item 7: the figure of 5,000 errors a month was read through search summaries only; the owner checks it in the dashboard,
   and when it is lower the limits are lowered in proportion. The Sentry address is public, as every browser needs it, so
   somebody could send reports that are not ours. Only the limits in Sentry's own dashboard help against that (PRV-005 item
-  8). If staging uses too much of the quota, the owner empties `SENTRY_DSN` on staging.
+  8). If staging uses too much of the quota, the owner empties `SENTRY_DSN` on staging, after item
+  3's check there is done.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default. 2026-12-24: log lines for silent failures settled by default; 2026-12-24: diploma files added (#1558).
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
