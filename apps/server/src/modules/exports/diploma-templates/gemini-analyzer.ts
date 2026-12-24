@@ -8,6 +8,8 @@ import {
   type DiplomaAnalyzer,
 } from './analyzer.js';
 import { A4_MM } from './diploma-file.js';
+import { errorClass, errorCode } from '../../../lib/error-info.js';
+import { createLogger, type Logger } from '../../../lib/logger.js';
 
 /** Compose passes an unset setting as empty text: empty or blank counts as absent (as in `lib/env.ts`). */
 const emptyAsAbsent = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
@@ -104,8 +106,10 @@ export function geminiAnswerToMm(answer: unknown): unknown {
  * JSON out by the response schema, temperature 0, cancelled by the 30-second timeout. A failed call or a reply
  * that is not JSON never carries the SDK's message (which can quote the request) out of here.
  */
-export function createGeminiAnalyzer(options: { model: string; models: GeminiModels }): DiplomaAnalyzer {
-  const { model, models } = options;
+export function createGeminiAnalyzer(options: { model: string; models: GeminiModels; logger?: Logger }): DiplomaAnalyzer {
+  const { model, models, logger = createLogger() } = options;
+  // #1542: the reason, as a code only; the SDK's message can quote the request (the image and the key).
+  const failed = (code: string) => logger.warn('diploma analysis failed', { code });
   return {
     async analyze(image, signal) {
       let text: string | undefined;
@@ -130,13 +134,19 @@ export function createGeminiAnalyzer(options: { model: string; models: GeminiMod
           },
         });
         text = response.text;
-      } catch {
+      } catch (err) {
+        const status = (err as { status?: unknown } | null)?.status;
+        failed(signal.aborted ? 'timeout' : typeof status === 'number' ? `http_${status}` : (errorCode(err) ?? errorClass(err)));
         throw new DiplomaAnalysisUnavailableError();
       }
-      if (typeof text !== 'string') return null;
+      if (typeof text !== 'string') {
+        failed('empty_answer');
+        return null;
+      }
       try {
         return geminiAnswerToMm(JSON.parse(text) as unknown);
       } catch {
+        failed('answer_not_json');
         return null; // not JSON: fails validation, so no slot found (ADM-015 item 4)
       }
     },

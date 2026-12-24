@@ -8,6 +8,7 @@ import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
 import { installCrashHandlers } from './lib/crash.js';
+import { errorClass, errorCode } from './lib/error-info.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
 import { combineReporters, createSentryReporter } from './lib/sentry.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
@@ -58,7 +59,7 @@ const app = createApp({
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(`Server listening on http://localhost:${info.port}`);
+  logger.info('server listening', { port: info.port });
 });
 
 /** Public read-only WebSocket fan-out on /ws (LIV-004); Origin is checked against APP_ORIGIN. */
@@ -77,12 +78,12 @@ function shutdown(signal: NodeJS.Signals): void {
     return;
   }
   shuttingDown = true;
-  console.log(`Received ${signal}, shutting down HTTP server`);
+  logger.info('server shutting down', { signal });
   // close sockets with 1012 so clients reconnect to the next instance, then stop the listener
   void liveHub.close().then(() => liveListener.stop());
   server.close((err) => {
     if (err) {
-      console.error('Error while closing HTTP server', err);
+      logger.error('error while closing the HTTP server', { code: errorCode(err) ?? errorClass(err) });
     }
     // Send the error reports still queued (at most 2 s) before the process ends.
     // `exitCode` is 1 when an uncaught error came first (`lib/crash.ts`).

@@ -1,7 +1,9 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { sponsorPrefix, type BlobStore } from '../../lib/blob-store.js';
 import type { Db } from '../../lib/db.js';
+import { errorClass, errorCode } from '../../lib/error-info.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { createLogger, type Logger } from '../../lib/logger.js';
 import { auditService } from '../audit/service.js';
 import { tournaments } from '../tournament/schema.js';
 import type { PreparedLogo } from './logo-file.js';
@@ -15,6 +17,12 @@ export interface SponsorActor {
 }
 
 const notFound = () => new AppError(404, ERROR_CODES.NOT_FOUND);
+
+/** #1542: why a storage call failed, as a code: never the key, a file name or the store's message. */
+function failureCode(err: unknown): string {
+  if (err instanceof Error && err.message === 'BLOB_TIMEOUT') return 'BLOB_TIMEOUT';
+  return errorCode(err) ?? errorClass(err);
+}
 
 /** SPN-003 item 4: the start of the stored image's sha256, read from its key; it changes whenever the image does. */
 export function logoVersion(logoKey: string): string {
@@ -136,13 +144,14 @@ export async function inTime<T>(call: (signal: AbortSignal) => Promise<T>): Prom
  * SPONSOR_LOGO_UNAVAILABLE` without a store or when it fails. It runs in the transaction that saves the key and holds
  * the turn until the commit: the same image has the same key, so a clean-up in between would delete the new logo.
  */
-export async function storeLogo(tx: Db, store: BlobStore | null, tournamentId: string, id: string, key: string, logo: PreparedLogo): Promise<void> {
+export async function storeLogo(tx: Db, store: BlobStore | null, tournamentId: string, id: string, key: string, logo: PreparedLogo, logger: Logger = createLogger()): Promise<void> {
   await takeTurn(tx, tournamentId);
   await findSponsor(tx, tournamentId, id);
   if (!store) throw unavailable();
   try {
     await inTime((signal) => store.put(key, logo.bytes, logo.contentType, { signal }));
-  } catch {
+  } catch (err) {
+    logger.warn('sponsor logo not stored', { code: failureCode(err) });
     throw unavailable();
   }
 }
@@ -167,7 +176,7 @@ export async function setLogo(tx: Db, actor: SponsorActor, id: string, logo: { k
  * the deletion. A failure leaves an orphan in the private bucket, which goes with the tournament, and never fails the
  * request.
  */
-export async function removeUnusedLogo(db: Db, store: BlobStore | null, tournamentId: string, id: string, key: string | null): Promise<void> {
+export async function removeUnusedLogo(db: Db, store: BlobStore | null, tournamentId: string, id: string, key: string | null, logger: Logger = createLogger()): Promise<void> {
   if (!store || !key) return;
   try {
     await db.transaction(async (tx) => {
@@ -175,17 +184,19 @@ export async function removeUnusedLogo(db: Db, store: BlobStore | null, tourname
       const [row] = await tx.select({ logoKey: sponsors.logoKey }).from(sponsors).where(eq(sponsors.id, id)).limit(1);
       if (row?.logoKey !== key) await inTime((signal) => store.delete(key, { signal }));
     });
-  } catch {
+  } catch (err) {
     // The change is saved; see above.
+    logger.warn('sponsor logo not removed', { code: failureCode(err) });
   }
 }
 
 /** SPN-003 item 5: removes every sponsor file of a deleted tournament. A failure does not fail the deletion. */
-export async function deleteSponsorFiles(store: BlobStore | null, tournamentId: string): Promise<void> {
+export async function deleteSponsorFiles(store: BlobStore | null, tournamentId: string, logger: Logger = createLogger()): Promise<void> {
   if (!store) return;
   try {
     await store.deletePrefix(sponsorPrefix(tournamentId));
-  } catch {
+  } catch (err) {
     // The tournament is already gone; what stays is logos in a private bucket.
+    logger.warn('sponsor files not deleted', { code: failureCode(err) });
   }
 }

@@ -105,6 +105,8 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
   }
 
   function setConnected(): void {
+    // #1542: the loss was logged, so the return is too: once, when it took more than the first try.
+    if (hasConnected || attempts > 0) logger.info('live listener reconnected', { code: 'reconnected', attempts });
     status = 'connected';
     attempts = 0;
     lastConnectedAt = now().toISOString();

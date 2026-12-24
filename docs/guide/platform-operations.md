@@ -71,6 +71,20 @@ a server at most 5 a minute for the same failure; every server failure still has
 starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
 `cross_origin`.
 
+**Warnings in the app's log.** Some failures do not show as an error on any screen; each writes one line with a
+`code` and no player data:
+
+| `msg` | What it means |
+|---|---|
+| `turnstile check failed` | registration cannot check visitors (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`: check Cloudflare and the secret key) |
+| `turnstile refused a token` (information) | a visitor failed the check; only many of them mean trouble |
+| `idempotency reply not saved` | a change was made, but a repeat of the same request answers "in progress" for some minutes |
+| `sponsor logo not stored`, `sponsor logo not removed`, `sponsor files not deleted` | the file storage (R2) failed |
+| `diploma analysis failed` | Google's analysis of an uploaded diploma failed (`code`: `timeout`, `http_429` = over the quota, …) |
+
+`live listener reconnected` (information) says live updates are back after `live listener connection error`, and
+`live hub open sockets` gives the number of connected screens once a minute.
+
 **The server restarted by itself.** Look for the line `server crashed` in the app's log: it holds the error's class, its
 code and the places in the code (`stack`), never the message or any player's data. With `SENTRY_DSN` set, Sentry has the
 same error, marked `fatal`. Docker starts the server again by itself.

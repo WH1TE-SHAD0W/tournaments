@@ -97,6 +97,10 @@ export function createApp(options: CreateAppOptions = {}) {
   // One Better Auth on the app's own database instance (no second pool).
   const authSettings = options.authSettings ?? readAuthSettings();
   const authInstance = createAuth(database, authSettings);
+  const errorLogger = options.logger ?? createLogger();
+  // One report per unexpected error; a router with its own error handler gets the same options (#1542).
+  // PLT-017 item 2: a 503 because the database moved is logged by its code here, not reported.
+  const errors = { report: options.reportError ?? createLogReporter(errorLogger), logger: errorLogger };
   const adminApi = new Hono()
     // ADM-001 item 2: a valid session for every console route, any role; each route checks the rest.
     .use('*', createConsoleSessionMiddleware(authInstance))
@@ -104,11 +108,11 @@ export function createApp(options: CreateAppOptions = {}) {
     // ADM-011, ADM-012: the tournament list, create, archive and delete; each route checks its own access.
     .route('/tournaments', createTournamentsConsoleRoutes(database, { blobStore }))
     // ADM-011 items 3 and 4: every console route about one tournament, behind requireTournamentAccess (#1027, #1028 add theirs).
-    .route('/t/:tournamentId', createTournamentScopedRoutes(database, { blobStore, diplomaAnalyzer }))
+    .route('/t/:tournamentId', createTournamentScopedRoutes(database, { blobStore, diplomaAnalyzer, errors }))
     // Routes that still act on one fixed tournament: platform admins only until #1026 to #1028
     // move them under a tournament id with requireTournamentAccess (lib/tournament-access.ts).
     .use('*', requirePlatformAdmin(401))
-    .route('/tournament', createTournamentRoutes(database))
+    .route('/tournament', createTournamentRoutes(database, errors))
     .route('/players', createRegistrationRoutes(database))
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
     .route('/divisions', createDivisionsRoutes(database))
@@ -127,7 +131,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     // BUF-002: the buffet PIN session of one tournament (`/api/buffet/t/<id>/…`).
-    .route('/buffet', createBuffetRoutes(database))
+    .route('/buffet', createBuffetRoutes(database, { errors }))
     .route('/register', createPublicRegistrationRoutes(database))
     // The two settings the browser needs at start (PLT-002 AC3): no login, no database, nothing else.
     .route('/config', createPublicConfigRoutes())
@@ -173,9 +177,7 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   }
 
-  const errorLogger = options.logger ?? createLogger();
-  // PLT-017 item 2: a 503 because the database moved is logged by its code here, not reported.
-  registerErrorHandlers(app, { report: options.reportError ?? createLogReporter(errorLogger), logger: errorLogger });
+  registerErrorHandlers(app, errors);
 
   return app;
 }
