@@ -13,20 +13,6 @@ export interface GroupSizesOptions {
  * - No group has fewer than 3 players unless the whole division has fewer than 3 (RUL-005 AC2).
  * - Sizes are recalculated from the current player count each time they are asked for (RUL-005 AC4).
  */
-export type SmallDivisionOption = 'one_group';
-
-/**
- * Returns small-division options for divisions with fewer than 6 players (RUL-005 AC3).
- * Returns ['one_group'] when playerCount < 6 (and >= 3): one group, no straight bracket (DIV-005 item 3, #1321);
- * an empty array if playerCount >= 6 or fewer than 3 players.
- */
-export function getSmallDivisionOptions(playerCount: number): readonly SmallDivisionOption[] {
-  if (!Number.isInteger(playerCount) || playerCount < 3 || playerCount >= 6) {
-    return [];
-  }
-  return ['one_group'];
-}
-
 export function groupSizes(playerCount: number, options: GroupSizesOptions = {}): readonly number[] {
   if (!Number.isInteger(playerCount) || playerCount < 0) {
     throw new Error(`Invalid playerCount: ${playerCount}. Must be a non-negative integer.`);

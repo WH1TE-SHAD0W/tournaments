@@ -60,7 +60,7 @@ export async function addPlayers(db: Db, keys: string[], status: 'active' | 'wit
 
 export async function addGroup(db: Db, id: string, ids: string[], locked = true) {
   await db.insert(groups).values({ id, divisionId: 'd1', name: `Skupina ${id}`, locked });
-  await db.insert(groupMemberships).values(ids.map((playerId, i) => ({ id: `${id}-m${i}`, groupId: id, playerId, position: i + 1 })));
+  if (ids.length > 0) await db.insert(groupMemberships).values(ids.map((playerId, i) => ({ id: `${id}-m${i}`, groupId: id, playerId, position: i + 1 })));
 }
 
 const T = new Date('2026-12-29T10:00:00Z');

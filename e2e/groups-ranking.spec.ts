@@ -103,7 +103,7 @@ process.exit(0);
 `;
 
 /**
- * One division in its group stage, one locked group of four, four finished matches and two still to play:
+ * One division in its group stage, one locked group of four (and an empty second one), four finished matches and two still to play:
  * a beat c and d (2 of 2); b beat d 2-0 and lost to c 1-2; c beat b and lost to a. b and c are both 1 of 2; b has the
  * better set difference (+1 against -1), but c beat b, and head-to-head comes first. So the table is a, c, b, d, and the
  * first two (a and c) are above the line. a v b and c v d are scheduled.
@@ -136,7 +136,11 @@ function seedRows() {
       id: ids[i], tournamentId: 'current', name, age: 25 + i, sex: 'M',
       personalTokenHash: `e2e-token-hash-not-real-${i}`, divisionId: DIVISION, status: 'active', source: 'admin', clubPlayer: i === 3,
     })),
-    groups: [{ id: GROUP, divisionId: DIVISION, name: 'Skupina A', locked: true }],
+    // A second (empty) group: one group of four alone has no bracket and so no cut line (DIV-005 item 5).
+    groups: [
+      { id: GROUP, divisionId: DIVISION, name: 'Skupina A', locked: true },
+      { id: `${GROUP}-b`, divisionId: DIVISION, name: 'Skupina B', locked: true },
+    ],
     memberships: ids.map((playerId, i) => ({ id: `${GROUP}-m${i}`, groupId: GROUP, playerId, position: i + 1 })),
     matches: [
       ...matchRows,

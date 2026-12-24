@@ -46,7 +46,7 @@ function fakeServer(groups: BoardGroup[], stage = 'started') {
     const path = url.split('?')[0];
     if (method === 'GET' && path.endsWith('/api/admin/divisions')) return json(200, [{ id: 'div-a', name: 'Muži', stage }]);
     if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/groups')) return json(200, groups);
-    if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/group-sizes')) return json(200, { playerCount: 12, groupSizes: [4, 4, 4], smallDivisionOptions: [] });
+    if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/group-sizes')) return json(200, { playerCount: 12, groupSizes: [4, 4, 4] });
     if (method === 'GET' && path.endsWith('/api/admin/players')) return json(200, { players: [] });
     if (method === 'GET' && path.includes('/api/admin/play/standings')) return json(200, { divisions: [] });
     throw new Error(`unexpected ${method} ${url}`);

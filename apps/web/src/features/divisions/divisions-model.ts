@@ -8,8 +8,6 @@ export interface AdminDivision {
   maxAge: number;
   sexRule: 'any' | 'male' | 'female';
   stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
-  /** DIV-005 item 3: the admin's choice under 6 players; null until chosen. */
-  smallDivisionChoice?: SmallDivisionChoice | null;
   /** DIV-005 AC1: the target group size (the server's default is 4). */
   groupSize?: number;
   /** DIV-005 AC1: a fixed group count, or null when the target size decides. */
@@ -26,19 +24,8 @@ export interface AdminDivision {
 /** The server's default target group size (DIV-005 AC1). */
 export const DEFAULT_GROUP_SIZE = 4;
 
-/**
- * The layout a division under 6 players takes (DIV-005 item 3, #1321): one group. The column may still hold the retired
- * `straight_to_bracket` (no migration), so the read type keeps it; the web ignores it, as the server's start does.
- */
-export type SmallDivisionChoice = 'one_group' | 'straight_to_bracket';
-
-/** DIV-005 item 3: a division with fewer active players than this offers the small-division choice. */
+/** DIV-005 item 3: a division with fewer active players than this always plays one group. */
 export const SMALL_DIVISION_LIMIT = 6;
-
-/** True when the admin may choose the small-division layout for this player count (the server refuses it from 6 on). */
-export function offersSmallChoice(playerCount: number): boolean {
-  return playerCount < SMALL_DIVISION_LIMIT;
-}
 
 /** A player as the admin players list answers it, reduced to what this screen needs. */
 export interface PlayerMembership {
