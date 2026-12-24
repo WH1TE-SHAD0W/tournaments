@@ -147,11 +147,11 @@ everything else is kept to the minimum and removed when no longer needed.
   owner updates it. 2026-12-18: item 4 says `403` for everyone with a session who may not see the PIN (owner's
   answer on #1067).
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
-  2026-12-24: owner asked (#1543, 2026-12-24): item 5 added (Postgres logs no row values). The owner asked for the spec;
-  building it still needs their go-ahead on the issue.
+  2026-12-24: owner asked (#1543, 2026-12-24): item 5 added (Postgres logs no row values). The owner
+  approved the build on 2026-12-24.
   2026-12-24: owner asked (#1544, 2026-12-24): items 6 and 7 added and item 3 names the exceptions. This is the recommended
-  option (a), accept it for the event and send the token in a header afterwards; the owner has not chosen yet and can veto
-  it. Item 6 also names the admins' emailed links, which #1544 does not mention. `context.md` §6 still says tokens are
+  option (a), accept it for the event and send the token in a header afterwards; the owner chose it on
+  2026-12-24. Item 6 also names the admins' emailed links, which #1544 does not mention. `context.md` §6 still says tokens are
   stripped from logs; it is human-owned and the owner updates it. Rejected:
   option (b), `cloudflared` at log level `fatal`, because it also hides tunnel errors on event day, which
   `docs/runbooks/server-setup.md` uses to find faults. The Default for items 5 and 7 settled by default, 2026-12-24.

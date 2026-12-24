@@ -46,7 +46,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 3 added for #699:
   the browser learns its public settings from the server at run time instead of at build time.
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 adds the running version, which PLT-006 item 3 needs in the
-  browser. Status back to accepted until it is built, which needs the owner's go-ahead on the issue.
+  browser. Status back to accepted until it is built; the owner approved the build on 2026-12-24.
 
 ### PLT-003 Security headers
 - **Status:** accepted
