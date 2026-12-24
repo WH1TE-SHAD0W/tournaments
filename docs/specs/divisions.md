@@ -1,6 +1,6 @@
 # Spec: divisions and groups
 
-- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** #19, #20, #14, #1107, #1496
+- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** #19, #20, #14, #1107, #1496, #1475
 - **Intent:** `context.md` §4 items 2–3 · **ADRs:** 0011 · **Design:** `docs/01-rules.md` (Divisions, Groups)
 
 ## Purpose
@@ -10,8 +10,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** implemented
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`; #272), since #1317 one division `Deti` 0–18 in phase 1 (`divisions.test.ts`); items 6 and 7 within one phase on the server by #1317 (`reassignByAge` and `startSet` take the phase; `__tests__/phases.test.ts`), and on the screen by #1333 (`placeByRange` and `countByRange` per phase in `apps/web/src/features/divisions/timeline-model.ts`, one timeline per phase in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-counts.spec.ts`, `e2e/admin-division-phases.spec.ts`); item 11 by #1333 (the floating bar in `AgeTimeline.tsx` and `age-timeline.css`; `__tests__/AgeTimelineNarrow.test.tsx`, `e2e/admin-division-phases.spec.ts`); item 1's create only on the timeline by #1333 (the create form is removed); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`); items 6 and 7's club-player rule by #1323 (`divisionAge` in `computeDivisionSuggestion` and `countByRange`; on the screen `placeByRange` passes `clubPlayer` to `suggestSplit`); item 11 on a touch screen (a tap anywhere inside a narrow block reaches it) by #1339 (`AgeTimeline.tsx`, `age-timeline.css`; `e2e/admin-division-timeline-edit.spec.ts`); item 7's present players by #1478 (`startSet` in the divisions service; `placeByRange`, `countByRange` and `sharePool` in `timeline-model.ts`; `__tests__/present-players-start.test.ts`, `__tests__/timeline-model.test.ts`, `e2e/admin-division-present.spec.ts`)
+- **Status:** accepted
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`; #272), since #1317 one division `Deti` 0–18 in phase 1 (`divisions.test.ts`); items 6 and 7 within one phase on the server by #1317 (`reassignByAge` and `startSet` take the phase; `__tests__/phases.test.ts`), and on the screen by #1333 (`placeByRange` and `countByRange` per phase in `apps/web/src/features/divisions/timeline-model.ts`, one timeline per phase in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-counts.spec.ts`, `e2e/admin-division-phases.spec.ts`); item 11 by #1333 (the floating bar in `AgeTimeline.tsx` and `age-timeline.css`; `__tests__/AgeTimelineNarrow.test.tsx`, `e2e/admin-division-phases.spec.ts`); item 1's create only on the timeline by #1333 (the create form is removed); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`); items 6 and 7's club-player rule by #1323 (`divisionAge` in `computeDivisionSuggestion` and `countByRange`; on the screen `placeByRange` passes `clubPlayer` to `suggestSplit`); item 11 on a touch screen (a tap anywhere inside a narrow block reaches it) by #1339 (`AgeTimeline.tsx`, `age-timeline.css`; `e2e/admin-division-timeline-edit.spec.ts`); item 7's present players by #1478 (`startSet` in the divisions service; `placeByRange`, `countByRange` and `sharePool` in `timeline-model.ts`; `__tests__/present-players-start.test.ts`, `__tests__/timeline-model.test.ts`, `e2e/admin-division-present.spec.ts`); item 7's players who did not state their sex wait for #1527
 - **Acceptance:**
   1. A new tournament starts with phase 1 (DIV-012) holding one division covering ages 0–18, any
      sex. Every other division is created on the timeline ("+ Nová kategória", DIV-003 item 1).
@@ -48,6 +48,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      who fits no division. A club player aged 18 or over counts by their age as anyone else.
      A player who is not present counts in no division in stage `pool`, also when stored, moved or placed there by
      hand; once ticked they count by the rules above.
+     A player who did not state their sex ("Neuvádzať") has a sex that fits only a division for any sex, on the screen and
+     at the start alike; they are not a player without a sex.
   8. While an edge is dragged on the timeline, the blocks, the cards' counts, captions and age fields
      follow the dragged ranges (a live preview), and keep them until the save answers.
   9. The division cards are listed by lower age, then by sex rule (any sex, men, women), then by name
@@ -92,6 +94,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   age ranges can be planned before the players arrive; only the numbers count present players (settled by default,
   2026-12-24, #1476). Item 7: a card's share is of the phase's players who are present or already play in a started
   division (settled by default, 2026-12-24, #1478).
+  2026-12-24: item 7 says how a player who did not state their sex counts (#1527): the start already did this, while the
+  screen counted them where stored, so the two could disagree. Settled by default, 2026-12-24. Status back to accepted
+  until #1527's build.
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** retired
@@ -130,8 +135,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2. After groups lock, a player who has not played a match can still be moved to another division
      or group; a player who has played cannot.
   3. Every change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule. 2026-12-18: deleting an empty division settled by default (#1115). 2026-12-20: owner's decision on #1317, 2026-12-20: a division is created only on the timeline; the create form row is removed. A division created on the timeline belongs to the phase of that timeline (DIV-012). 2026-12-20: item 1's create on the timeline only implemented via #1317 (server) and #1333 (the form removed); status stays accepted (one-by-one moving is still not delivered).
-- **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of. A division is deleted (the card's bin, #1115) only while it is in stage `pool` and has no players at all, withdrawn ones included; otherwise the server refuses it (409 `CONFLICT`, field `players`) and the admin merges it instead (settled by default, 2026-12-18, #1115).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule. 2026-12-18: deleting an empty division settled by default (#1115). 2026-12-20: owner's decision on #1317, 2026-12-20: a division is created only on the timeline; the create form row is removed. A division created on the timeline belongs to the phase of that timeline (DIV-012). 2026-12-20: item 1's create on the timeline only implemented via #1317 (server) and #1333 (the form removed); status stays accepted (one-by-one moving is still not delivered). 2026-12-24: the Default asks for a target group in a division in stage `started` too, not only a locked one (DIV-014, #1527); settled by default, 2026-12-24, on the owner's answer on #1527.
+- **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when the target division is in stage `pool`. When the target division is in stage `started` or `group_stage` a target group is required and used, also from the pool or an unlocked division; one in `playoffs` or `completed` takes nobody (DIV-014). Only the moved player's unplayed matches are deleted and, when the target group is locked, only his new matches against it are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of. A division is deleted (the card's bin, #1115) only while it is in stage `pool` and has no players at all, withdrawn ones included; otherwise the server refuses it (409 `CONFLICT`, field `players`) and the admin merges it instead (settled by default, 2026-12-18, #1115).
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** implemented
@@ -229,13 +234,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Acceptance:**
   1. The groups come from the random draw (RUL-006) run when the division starts (DIV-004 item 3,
      DIV-011). The groups page offers no re-draw ("Automaticky rozdeliť do skupín" is gone);
-     after the start the groups change only by moves and swaps (DIV-007).
+     after the start the groups change only by moves and swaps (DIV-007) and by placing a player by hand from the players
+     list (DIV-014).
   2. A player or a group pinned before (stored pins, DIV-011 seeds) stays put when the server draws.
      The admin no longer places or pins players on the groups page.
   3. Retired: there are no seeds. Only the players placed or pinned in item 2 stay put; everyone
      else is shuffled.
   4. The groups page has no "Vopred priradení hráči" card (the pre-assign and pin form) and no pin
-     buttons; a player is placed in another group only by drag and drop or the move and swap
+     buttons; on that page a player is placed in another group only by drag and drop or the move and swap
      controls (DIV-007).
      Default: the pin and unpin buttons on the group cards go with the card, since without a re-draw
      a pin has no effect; the server's pin and place routes stay, unused by the page.
@@ -246,6 +252,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   DIV-011 brings seeds back for the players the admin picks when starting a division; item 3 stays
   retired. `context.md` §8 item 13 is now out of date for the group draw; the owner updates it.
   2026-12-20: owner's decision on #1321, 2026-12-20: no re-draw on the groups page (item 1), the pre-assign and pin card removed (items 2 and 4); moving is by drag and drop. The pin buttons going with it settled by default, 2026-12-20, #1321. Status back to accepted. 2026-12-20: item 4 implemented via #1321; status implemented.
+  2026-12-24: items 1 and 4 name the placing from the players list (DIV-014, #1527); the groups page itself does not change, so the status stays.
 - **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
@@ -457,3 +464,44 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-24: owner's decision (#1501): item 4's columns are played, lost, won (they were played, won, lost), as on the public
   tab. Status back to accepted until #1501's build.
   2026-12-24: item 4's column order delivered by #1501.
+
+### DIV-014 The organiser places a present player by hand
+- **Status:** accepted
+- **Delivered by:** waits for #1527
+- **Acceptance:**
+  1. A player who is here but was left out (came late, fits no division, was missed) can be put into a division and a group
+     by hand, past the draw. The app never puts anyone into a started division by itself (REG-006 item 3). "Vytvoriť
+     ďalšiu fázu" (DIV-012 item 3) stays the normal way for late players and does not change.
+  2. The organiser finds the players with the filter of ADM-003 item 8, ticks one or more, picks the division and, when it
+     has started, one of its groups, and confirms with "Presunúť vybraných" (DIV-003 item 1). For a division in stage `pool`
+     there is no group to pick: the player is kept in it as moved by hand and is drawn at its start.
+  3. In a division in stage `started` (groups drawn, matches not begun) the chosen group is required (400
+     `VALIDATION_ERROR`, field `targetGroupId`, without it). In one transaction the player is stored in the division, as moved
+     by hand and in its phase, and added as the last of the group. No draw runs and no other player changes place. "Začať
+     zápasy v skupinách" (DIV-008) then counts them like anyone else; no match is created before it. A player who comes
+     from a locked group follows DIV-003 item 2 and its Default: one who has played is refused, their unplayed matches are
+     deleted and the source group keeps at least 2 players.
+  4. The same works for an active player who is already in the started division, whether in no group or in another of its
+     groups. Picking the group they are already in is refused (400 `VALIDATION_ERROR`, field `targetGroupId`).
+  5. In a division in stage `group_stage` the rules of DIV-003 item 2 and its Default stay: only a player who has not played,
+     a group is required, and the new matches against the group's members are created. A division in `playoffs` or
+     `completed` takes nobody (409 `MATCH_LOCKED`, field `targetGroupId`, when one of its groups is named).
+  6. Into a division that has started only an active player is placed (400 `VALIDATION_ERROR`, field `playerId`), and one
+     who is not in it yet must be present (409 `INVALID_STATE`, field `arrived`, DIV-004 item 6). A move into a division in
+     stage `pool` stays as it was. When one of several ticked players is refused, none is moved.
+  7. Every player placed into a group gets an own audit entry with the division and group before and after, by id and
+     without a name (ADM-005). A move into a division in stage `pool` keeps its one entry for the whole move.
+  8. "Začať zápasy v skupinách" is still refused while an active player of the division has no group (409 `INVALID_STATE`,
+     field `playerId`). Its message sends the organiser to the filter "Bez skupiny" on **Hráči**.
+  9. Placing a player by hand into a division of one group keeps "Všetci" (BRK-002 item 4): when every eligible player
+     advanced before it, every eligible player, the placed one included, advances after it, also when "Všetci" was chosen
+     after a smaller number and whether the group is locked or not. It is counted when the qualifiers are worked out, until
+     the bracket is confirmed. A smaller number the organiser set stays as it is, and so does the number set for a division
+     of several groups. This takes the place of any Default under BRK-002 item 4 by which a player moved in later is not covered.
+- **Default:** the division's age range and sex rule do not stop a placing by hand, as for every move by hand (DIV-003). Uneven groups
+  after it show the warning of DIV-007 item 2 and are allowed. The move out of a locked group on the groups page offers the
+  groups of a division in stage `started`, never the division alone (settled by default, 2026-12-24, #1527).
+- **History:** 2026-12-24: owner's answer (#1527): "Make it manual input available so that it's not done automatically but
+  that the organizer knows whats happening", past the automatic draw, with the next phase as the normal way.
+  Until now a player moved into a started division before its group matches got no group, and the matches could not start.
+  Items 3 to 9 and the Default settled by default, 2026-12-24, on that answer.
