@@ -28,12 +28,17 @@
 #      <BACKUP_BUCKET>/<stack>/<UTC date>/<UTC time>.dump.age. Only the encrypted file ever leaves the VM.
 #      The upload needs only the right to write: nothing in the bucket is listed, read or deleted here; the bucket's
 #      lifecycle rule deletes old dumps (PLT-007 Default).
+#   6. calls BACKUP_HEARTBEAT_URL, if it is set, after a successful upload only: the monitoring service there alerts
+#      the owner's phone when no call came for 15 minutes (PLT-007 item 3). The call sends no data, takes at most
+#      10 seconds, and never changes the exit code.
 #
 # Settings in the .env (only names here; the values live on the VM):
 #   BACKUP_AGE_RECIPIENT  the owner's age public key, age1... (required for the upload)
 #   BACKUP_BUCKET         <rclone remote>:<bucket> (required for the upload)
 #   BACKUP_RCLONE_CONFIG  rclone config file holding the token scoped to that bucket (default backup_rclone.conf next to
 #                         the .env; mode 600, yours)
+#   BACKUP_HEARTBEAT_URL  the monitor's https address for this stack (optional). Whoever knows it can hide a missing
+#                         backup, so it is treated as a secret: never printed, never on a command line
 #   BACKUP_KEEP           how many dumps of this stack to keep here, 1 to 2000 (default 288)
 #   NODE_NAME             cluster only: this node's Patroni member name (required)
 #   BACKUP_NODE_ORDER     cluster only: the member names in the inventory's order, space separated
@@ -333,4 +338,31 @@ AGE_TMP=''
 [ "$code" = 0 ] || not_uploaded "the upload to the bucket failed (rclone exit code $code)"
 
 say "ok: $NAME ($size bytes), $kept kept, uploaded encrypted as $OBJECT"
+
+# ------------------------------------------------------------ 6. tell the monitor
+
+# Only a run that uploaded gets here. A problem writes one line without the address; the backup is good either way.
+heartbeat() {
+  url=$(env_value BACKUP_HEARTBEAT_URL)
+  [ -n "$url" ] || return 0
+  if ! printf '%s\n' "$url" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/?=&%-]*)?$'; then
+    say 'heartbeat not sent: BACKUP_HEARTBEAT_URL must be an https address'
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    say 'heartbeat not sent: curl is not installed'
+    return 0
+  fi
+  code=0
+  # The address goes in on standard input, so no process list shows it. -q: no curlrc of the user.
+  status=$(printf 'url = "%s"\n' "$url" |
+    curl -q --config - --silent --fail --proto '=https' --max-time 10 --output /dev/null --write-out '%{http_code}' 2>/dev/null) ||
+    code=$?
+  # A redirect is not followed and ends with exit code 0, but the monitor has not counted it.
+  case $code:$status in
+    0:2??) ;;
+    *) say "heartbeat not sent: the monitor did not accept the call (curl exit code $code, HTTP status ${status:-none})" ;;
+  esac
+}
+heartbeat
 exit 0

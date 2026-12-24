@@ -58,6 +58,12 @@ tried (the drill, #252), do not restore on event day.
 - Errors show exit codes and database names only, never row values. If it is stopped half-way, it prints how to
   remove the new database it made (empty or half restored; the site still runs on the old one).
 
+## Container logs
+Every container keeps at most 3 log files of 10 MB (`x-log-limit` in each Compose file, PLT-005 item 3), so logs cannot
+fill a VM's disk; the oldest lines go first. To check a VM:
+`docker inspect -f '{{.Name}} {{json .HostConfig.LogConfig}}' $(docker ps -aq)`. A container gets the limit when it is
+created again.
+
 ## Error reports (Sentry)
 When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
 error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds
@@ -67,6 +73,11 @@ never their values. While the database is away or too busy (no free connection, 
 requests answer `503` and are only logged (`database not available for a request`), not reported. A report never holds
 the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
 the server's log by the time and the path.
+
+Every report carries the version that was running, as its **release** in Sentry: the full commit SHA of the deployed
+image (PLT-006 item 3). Filter by it to see whether an error came with a deploy or went away after a rollback. A browser
+learns the version from the server when the page loads, so an error reported around a deploy can carry the version before
+or after. In development reports have no release.
 
 Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
 how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
@@ -135,6 +146,10 @@ key and uploaded to a **private EU bucket** outside DkIT (Cloudflare R2 with EU 
 - One log line per run (single node: `/srv/tournaments/backup.log`; cluster: `journalctl -u tournaments-backup.service`):
   `ok: ...` (exit code 0), `FAILED: ...` (exit code 1, nothing new kept) or `NOT UPLOADED: ...` (exit code 2, the dump
   is on the VM only; the next run tries again). No secret, key, bucket, host name or player data is printed.
+- **When backups stop, the owner's phone is alerted** (PLT-007 item 3): each run that uploaded its dump calls
+  `BACKUP_HEARTBEAT_URL`, an address at a monitoring service, which alerts after 15 minutes without a call. The call
+  sends no data and never fails the run. Without the setting there is no alert. Set-up:
+  [backup-and-monitoring.md](../runbooks/backup-and-monitoring.md), step 5.1.
 - Every dump holds personal data. A player deleted on event day stays in the dumps taken before the deletion until
   they age out (24 hours on the VM, 7 days in the bucket); dumps taken afterwards hold no trace of them (PRV-004 item
   2). After the event-data removal (PRV-003), the dumps taken before it are deleted from the bucket and the VMs by hand
