@@ -432,7 +432,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   (settled by default, 2026-12-20, #1317).
 
 ### DIV-013 The groups page shows the chosen divisions' groups live
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1321: items 1 to 3 by `apps/web/src/features/groups/GroupsScreen.tsx` and `DivisionBoard.tsx` with the shared toggle `apps/web/src/components/PickToggle.tsx` (also used by `TablesPanel.tsx`), the URL query in `apps/web/src/routes/admin.t.$tournamentId.groups.tsx`; item 4 by the standings table in `GroupCard.tsx`, kept live by `GroupsLive` (`usePublicLive`); tests `apps/web/src/features/groups/__tests__/GroupsToggles.test.tsx`, `e2e/small-division-groups.spec.ts`; the played, lost, won order by #1501
 - **Acceptance:**
   1. At the top of the groups page ("Náhľad skupín") a row of division toggles replaces the division
@@ -445,7 +445,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   3. The page has no "Obnoviť" and no "Automaticky rozdeliť do skupín" button, no "Malá kategória"
      card (DIV-005 item 3) and no "Vopred priradení hráči" card (DIV-006 item 4).
   4. Once a division is in stage `group_stage`, each of its group cards shows the group's standings:
-     position, matches played, lost and won (in this order, DSH-004 item 5), sets, and points, ranked as RUL-007 and RUL-008 say
+     position, matches played, won and lost (in this order, DSH-004 item 5), sets, and points, ranked as RUL-007 and RUL-008 say
      (the same table as the public Groups tab, DSH-004 item 1). The standings update from the live
      system without a reload (LIV-004, about 2 seconds, LIV-008), and while the socket is down they
      are read again every 3 seconds (LIV-006).
@@ -467,6 +467,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-24: owner's decision (#1501): item 4's columns are played, lost, won (they were played, won, lost), as on the public
   tab. Status back to accepted until #1501's build.
   2026-12-24: item 4's column order delivered by #1501.
+  2026-12-24: the owner corrected the order to Z, V, P (#1614). Status back to accepted until #1614's build.
 
 ### DIV-014 The organiser places a present player by hand
 - **Status:** implemented

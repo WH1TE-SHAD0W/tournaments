@@ -24,7 +24,7 @@ while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
 
 ## Live standings
 - Once a division's group matches have started (**Skupinová fáza**), each group card shows the group's table instead
-  of the player list: **Por.** (position), **Hráč**, **Z** (matches played), **P** (lost), **V** (won), **Sety** and **Body**,
+  of the player list: **Por.** (position), **Hráč**, **Z** (matches played), **V** (won), **P** (lost), **Sety** and **Body**,
   in the order of the ranking rules (the same table as the public Groups tab).
 - The table follows the results as they come in, within a couple of seconds and without a reload. If the live
   connection drops, the page reads the tables again every 3 seconds until it is back.
