@@ -160,6 +160,9 @@ everything else is kept to the minimum and removed when no longer needed.
      can read it. Cloudflare's records are never pasted anywhere; from a Sentry report only the error's class, code,
      stack, path, release and request id may be quoted. Full request logs (Logpush, Observability request logs) are
      switched off. Checked by reading the page, and by the owner in both dashboards before real registrations open.
+     The page also lists the owner's steps in Sentry's dashboard that protect the monthly quota (PLT-006 item 7): spike
+     protection on; inbound filters on for browser extensions and localhost, but not for old browsers, whose errors are
+     real here; a rate limit on each project's key; and an e-mail when most of the quota is used. Each one only if the plan offers it, which is not confirmed.
      Exception for the first event: the address of a request in Cloudflare's records can hold the token of a link, for up to
      31 days. In the path: the confirmation page (REG-003) and an admin's emailed password-reset link. After the `?`: the
      personal link and an admin's emailed verification link (whether Cloudflare stores that part is not confirmed). A
@@ -200,6 +203,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-24: owner asked (#1559, 2026-12-24) what Cloudflare logs and for how long; item 8 added, its Default settled by
   default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: tokens in Cloudflare's own records are accepted
   for the first event (item 8, named in item 3), and come out of the addresses afterwards (item 9 added).
+  2026-12-24: owner asked, 2026-12-24, that Sentry fits its free plan: the dashboard steps added to item 8.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
