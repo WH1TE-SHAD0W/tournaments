@@ -332,6 +332,8 @@ async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number
  *   the tournament in sorted order, and "Vytvoriť ďalšiu fázu" (createNextPhase) takes the registration lock, then every
  *   division lock. A stage move past `pool` keeps the one division lock, because confirmBracket and completeDivision
  *   call it while they hold that lock.
+ *   Moving players between divisions (movePlayersDivision, #1575) takes every division lock of the target's tournament, then
+ *   the queue lock, then the player rows: which division a player is in is known only under the locks.
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
  * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
  */
@@ -1325,10 +1327,13 @@ export function createDivisionsService(): DivisionsService {
       }
 
       return await db.transaction(async (tx) => {
-        const involved = await tx.select({ divisionId: players.divisionId }).from(players).where(inArray(players.id, pIds));
-        await lockDivisions(tx as unknown as Db, [input.targetDivisionId, ...involved.map((r) => r.divisionId)]);
+        // Locks first: every division of the tournament, as a start takes them. A player's own division is not known before
+        // the lock: a move or a draw this one waits for can change it. The tournament of a division never changes.
+        const [target] = await tx.select({ tournamentId: divisions.tournamentId }).from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+        if (!target) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'targetDivisionId');
+        await lockTournamentDivisions(tx as unknown as Db, target.tournamentId);
 
-        // 1. Verify target division exists
+        // 1. The target division as it is under the lock (it may have been deleted meanwhile)
         const [targetDiv] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
         if (!targetDiv) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND, 'targetDivisionId');
@@ -1338,7 +1343,13 @@ export function createDivisionsService(): DivisionsService {
         await lockTableQueues(tx as unknown as DbTransaction, targetDiv.tournamentId);
 
         // 2. Fetch players, under lock (DIV-009: a withdrawal of the same player is ordered against this move)
-        const playerRecords = await tx.select().from(players).where(inArray(players.id, pIds)).orderBy(players.id).for('update');
+        // Only the tournament whose divisions are locked: a player of another one is not found, as on the tournament's route.
+        const playerRecords = await tx
+          .select()
+          .from(players)
+          .where(and(inArray(players.id, pIds), eq(players.tournamentId, target.tournamentId)))
+          .orderBy(players.id)
+          .for('update');
         if (playerRecords.length !== pIds.length) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
