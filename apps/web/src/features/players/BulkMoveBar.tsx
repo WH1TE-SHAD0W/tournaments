@@ -118,7 +118,7 @@ export function BulkMoveBar({
         // The target changed under the screen (started, locked, or a player already there): read it again.
         if (key === 'targetGroup' || key === 'targetStage') void groups.refetch();
         if (key === 'targetGone' || key === 'targetGroup' || key === 'targetStage') void queryClient.invalidateQueries({ queryKey: divisionOptionsKey() });
-        if (key === 'gone' || key === 'targetGone') onRefreshList();
+        if (key === 'gone' || key === 'targetGone' || key === 'targetGroup' || key === 'targetStage') onRefreshList();
         return;
       }
       setRefusal(t(REFUSAL_KEYS.generic));

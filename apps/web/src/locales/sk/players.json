@@ -171,7 +171,7 @@
       "matchLocked": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich už má odohraný alebo spustený zápas.",
       "notActive": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich nie je aktívny, a preto sa nedá presunúť do skupiny.",
       "targetStage": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Cieľová kategória už nie je vo fáze skupín.",
-      "targetGroup": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Kategória už začala a treba vybrať skupinu, alebo je v nej už niektorý z vybraných hráčov. Vyberte skupinu znova.",
+      "targetGroup": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Kategória už začala a treba vybrať skupinu, alebo je vo vybranej skupine už niektorý z vybraných hráčov. Vyberte skupinu znova.",
       "gone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z vybraných hráčov už v turnaji nie je; zoznam sa obnovuje.",
       "targetGone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná kategória už neexistuje; zoznam sa obnovuje.",
       "groupSize": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Skupina by zostala s menej ako dvoma hráčmi.",

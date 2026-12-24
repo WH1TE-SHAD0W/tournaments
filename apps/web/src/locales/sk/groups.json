@@ -117,7 +117,7 @@
       "groupSize": "Skupina, z ktorej by hráč odišiel, by mala menej ako dvoch hráčov.",
       "notActive": "Presunúť sa dá iba aktívny hráč.",
       "notPresent": "Hráč nie je prítomný, preto sa nedá presunúť do začatej kategórie. Najprv ho označte ako prítomného v zozname hráčov.",
-      "targetNotLocked": "Vybraná skupina sa medzitým zmenila. Vyberte cieľ znova.",
+      "targetNotLocked": "Vybraný cieľ sa medzitým zmenil. Vyberte cieľ znova.",
       "targetLocked": "Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť."
     },
     "close": "Zavrieť",

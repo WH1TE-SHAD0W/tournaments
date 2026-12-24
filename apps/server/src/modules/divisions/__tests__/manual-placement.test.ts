@@ -72,14 +72,15 @@ describe('DIV-014 (#1527): a player is placed by hand into a started category', 
 
   it('DIV-014 AC3: without a group the move is refused and nothing changes', () =>
     withDb(async (db) => {
-      const { groups: gs } = await started(db);
+      await started(db);
       const late = await player(db, 'Rastislav Oravec');
       await expect(move(db, [late], 'deti')).rejects.toMatchObject(NO_GROUP);
       await expect(move(db, [late], 'deti', 'no-such-group')).rejects.toMatchObject({ status: 404, field: 'targetGroupId' });
       const other = await started(db, 'ini', 3);
+      const before = await places(db);
       await expect(move(db, [late], 'deti', other.groups[0]!.id)).rejects.toMatchObject(NO_GROUP);
       expect((await row(db, late)).divisionId).not.toBe('deti');
-      expect(gs).toHaveLength(2);
+      expect(await places(db)).toEqual(before);
     }));
 
   it('DIV-014 AC2, DIV-003: a category in stage pool takes the player without a group, and its start draws them', () =>
@@ -103,6 +104,12 @@ describe('DIV-014 (#1527): a player is placed by hand into a started category', 
       await move(db, [stuck], 'deti', gs[0]!.id);
       await expect(move(db, [stuck], 'deti', gs[0]!.id)).rejects.toMatchObject(NO_GROUP);
       await move(db, [stuck], 'deti', gs[1]!.id);
+      const placed = await db.select().from(auditEntries).where(eq(auditEntries.what, 'division.place_player'));
+      expect(placed).toHaveLength(2);
+      expect(placed).toContainEqual(expect.objectContaining({
+        before: expect.objectContaining({ divisionId: 'deti', groupId: gs[0]!.id }),
+        after: expect.objectContaining({ divisionId: 'deti', groupId: gs[1]!.id }),
+      }));
       expect(await membersOf(db, gs[0]!.id)).not.toContain(stuck);
       expect((await membersOf(db, gs[1]!.id)).at(-1)).toBe(stuck);
       await service.lockDivisionGroupsAndGenerateFixtures(db, 'deti', {}, ADMIN);
@@ -121,6 +128,25 @@ describe('DIV-014 (#1527): a player is placed by hand into a started category', 
       }
       expect(await places(db)).toEqual(before);
       expect((await row(db, here)).divisionId).toBeNull();
+    }));
+
+  it('DIV-014 AC6: a player who has played undoes the move of those handled before them', () =>
+    withDb(async (db) => {
+      const a = await started(db, 'a');
+      await service.lockDivisionGroupsAndGenerateFixtures(db, 'a', {}, ADMIN);
+      const b = await started(db, 'b');
+      const [mover] = await membersOf(db, a.groups[0]!.id);
+      const [played] = await membersOf(db, a.groups[1]!.id);
+      const [m] = await matchesOf(db, played!);
+      await db.update(matches).set({ status: 'completed', winnerId: played! }).where(eq(matches.id, m!.id));
+      const before = await places(db);
+      const count = (await matchesOf(db, mover!)).length;
+      for (const order of [[mover!, played!], [played!, mover!]]) {
+        await expect(move(db, order, 'b', b.groups[0]!.id)).rejects.toMatchObject({ status: 409, code: 'MATCH_LOCKED', field: 'playerId' });
+      }
+      expect(await places(db)).toEqual(before);
+      expect(await matchesOf(db, mover!)).toHaveLength(count);
+      expect((await row(db, mover!)).divisionId).toBe('a');
     }));
 
   it('DIV-014 AC7: every placed player has an audit entry with ids and no name; uneven groups only warn', () =>
@@ -153,7 +179,7 @@ describe('DIV-014 (#1527): a player is placed by hand into a started category', 
       expect(await matchesOf(db, mover!)).toHaveLength((await membersOf(db, b.groups[0]!.id)).length - 1);
     }));
 
-  it('DIV-014 AC5: once the matches have begun the player gets matches against the group; in playoffs nobody is taken', () =>
+  it('DIV-014 AC5: once the matches have begun the player gets matches against the group; in playoffs or completed nobody is taken', () =>
     withDb(async (db) => {
       const { groups: gs } = await started(db);
       await service.lockDivisionGroupsAndGenerateFixtures(db, 'deti', {}, ADMIN);
@@ -161,8 +187,10 @@ describe('DIV-014 (#1527): a player is placed by hand into a started category', 
       await expect(move(db, [late], 'deti')).rejects.toMatchObject(NO_GROUP);
       await move(db, [late], 'deti', gs[0]!.id);
       expect(await matchesOf(db, late)).toHaveLength((await membersOf(db, gs[0]!.id)).length - 1);
-      await db.update(divisions).set({ stage: 'playoffs' }).where(eq(divisions.id, 'deti'));
-      await expect(move(db, [later], 'deti', gs[0]!.id)).rejects.toMatchObject({ status: 409, code: 'MATCH_LOCKED', field: 'targetGroupId' });
+      for (const stage of ['playoffs', 'completed'] as const) {
+        await db.update(divisions).set({ stage }).where(eq(divisions.id, 'deti'));
+        await expect(move(db, [later], 'deti', gs[0]!.id)).rejects.toMatchObject({ status: 409, code: 'MATCH_LOCKED', field: 'targetGroupId' });
+      }
     }));
 });
 
@@ -187,6 +215,14 @@ describe('DIV-014 AC9 (#1527), BRK-002 AC4: "Všetci" stays everyone when a play
       expect(view.rule.count).toBe(advancing);
       const changed = await db.select().from(auditEntries).where(and(eq(auditEntries.what, 'division.qualifiers')));
       expect(changed).toHaveLength(count === 2 ? 0 : count === 6 ? 2 : 1);
+    }));
+
+  it('DIV-014 AC9: a club player, who cannot advance, does not raise the number', () =>
+    withDb(async (db) => {
+      const { groups: gs } = await started(db, 'deti', 6, { groupCount: 1 });
+      await setQualifiersRule(db, 'deti', { mode: 'total', count: 6 }, ADMIN);
+      await move(db, [await player(db, 'Rastislav Oravec', { clubPlayer: true })], 'deti', gs[0]!.id);
+      expect((await getQualifiers(db, 'deti')).rule.count).toBe(6);
     }));
 
   it('DIV-014 AC9: the number of a category of several groups does not change', () =>

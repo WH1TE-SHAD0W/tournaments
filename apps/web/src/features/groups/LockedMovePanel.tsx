@@ -51,8 +51,8 @@ const NO_PICK: Pick = { playerId: '', target: '' };
 
 /**
  * The control for DIV-003 AC2: a player who has not played moves out of a locked group, into a locked group of any division
- * (the same one included), into a drawn group of a division whose matches have not begun, or into a division not started. It is a separate, confirmed and immediate action,
- * outside the staged preview (DIV-007 AC3). The server decides every refusal; the panel shows its reason and keeps the
+ * (the same one included), into a drawn group of a division whose matches have not begun (DIV-014), or into a division
+ * not started. It is a separate, confirmed and immediate action, outside the staged preview (DIV-007 AC3). The server decides every refusal; the panel shows its reason and keeps the
  * choices. A lost answer keeps the dialog open, and the retry sends the same request again (the RPC client keeps the
  * request id for the same body).
  */
@@ -91,7 +91,8 @@ export function LockedMovePanel({
   const chosen = members.find((m) => m.playerId === pick.playerId);
 
   // The targets: a locked group (not the one the player is in) of each division that has one; the drawn groups of a
-  // division in stage `started`; a division that has not started is offered once, to be joined without a group. A division whose groups are not read yet is not offered.
+  // division in stage `started`; a division that has not started is offered once, to be joined without a group. A
+  // division whose groups are not read yet is not offered.
   const targets: Target[] = [];
   const sections: Array<{ divisionId: string; divisionName: string; targets: Target[] }> = [];
   divisions.forEach((d, i) => {
@@ -104,7 +105,7 @@ export function LockedMovePanel({
         ? []
         : d.stage === 'started'
           ? list.map((g) => ({ value: `g:${g.id}`, divisionId: d.id, divisionName: d.name, groupId: g.id, matches: false, label: g.name }))
-        : [{ value: `d:${d.id}`, divisionId: d.id, divisionName: d.name, groupId: null, matches: false, label: t('lockedMove.noGroup') }];
+          : [{ value: `d:${d.id}`, divisionId: d.id, divisionName: d.name, groupId: null, matches: false, label: t('lockedMove.noGroup') }];
     if (own.length === 0) return;
     sections.push({ divisionId: d.id, divisionName: d.name, targets: own });
     targets.push(...own);
@@ -132,6 +133,8 @@ export function LockedMovePanel({
     },
     onError: (error) => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'groups'] });
+      // A division that started meanwhile now takes the player into a group only: its stage is read again too.
+      void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
       // A lost answer keeps the dialog open: the same request is sent again from there. A refusal closes it and is shown here.
       if (isUnanswered(error)) {
         setFailure(refusalText(error));
