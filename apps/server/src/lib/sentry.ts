@@ -12,6 +12,8 @@ import {
   type BaseTransportOptions,
 } from '@sentry/core';
 import { ServerRuntimeClient, nodeStackLineParser } from '@sentry/core/server';
+import type { CrashOrigin } from './crash.js';
+import { errorClass, errorCode, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 
@@ -21,10 +23,11 @@ import { redact } from './redact.js';
  * Off unless `SENTRY_DSN` is set: with no address nothing is created and nothing is sent. The client is
  * built from `@sentry/core` alone (`ServerRuntimeClient`, no `@sentry/node`), so no OpenTelemetry, module
  * hooks, HTTP instrumentation, process handlers, console capture, context lines or local variables run:
- * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports, sent
- * with Node's own `fetch`.
+ * the only events are the unexpected errors the shared handler (`registerErrorHandlers`) reports and the
+ * error that ends the process (`lib/crash.ts`, #1539), sent with Node's own `fetch`.
  *
- * Every event passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
+ * Sentry never gets the error itself, only a copy without its message (`safeError`, #1539), and every event
+ * passes `scrubServerEvent`, which builds the outgoing event from an allow-list of fields.
  * The error's message is never sent (like the log reporter): a database error quotes the values that
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
  * stack frames' file, function and line go out, with the request's method and its path without a query
@@ -42,7 +45,7 @@ const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tags the reporter sets; anything else on an event is dropped. */
-const ALLOWED_TAGS = new Set(['method', 'path', 'code']);
+const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin']);
 
 /** A request path for an error report: no query string or fragment, no tokens, emails or phone numbers. */
 export function scrubPath(path: string): string {
@@ -162,6 +165,8 @@ export interface SentryReporterOptions {
 
 export interface SentryReporter {
   report: ErrorReporter;
+  /** The error that ends the process: no request, so only its class, code, stack and which way it escaped. */
+  reportCrash(err: unknown, origin: CrashOrigin): void;
   /** Send what is queued (tests and shutdown). */
   flush(timeoutMs?: number): Promise<boolean>;
 }
@@ -178,14 +183,6 @@ function makeFetchTransport(options: BaseTransportOptions): Transport {
       },
     };
   });
-}
-
-/** The SQLSTATE of a database error (on the error, or on the cause Drizzle wraps). */
-function sqlStateOf(err: unknown): string | undefined {
-  const own = (err as { code?: unknown } | null)?.code;
-  if (typeof own === 'string') return own;
-  const cause = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
-  return typeof cause === 'string' ? cause : undefined;
 }
 
 /** Whether one more report of this kind may go out: a fixed window per kind, in this process only. */
@@ -247,9 +244,9 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
 
   return {
     report(err: unknown, c: Context) {
-      const code = sqlStateOf(err);
+      const code = errorCode(err);
       const path = scrubPath(c.req.path);
-      const kind = (err as object | null | undefined)?.constructor?.name ?? typeof err;
+      const kind = errorClass(err);
       // The route's pattern, not the path: a tournament's or record's id (or junk sent in its place) does not
       // make another kind of failure.
       if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
@@ -260,7 +257,15 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
         path,
         ...(code ? { code } : {}),
       });
-      scope.captureException(err);
+      scope.captureException(safeError(err));
+    },
+    reportCrash(err: unknown, origin: CrashOrigin) {
+      const scope = new Scope();
+      scope.setClient(client);
+      scope.setLevel('fatal');
+      const code = errorCode(err);
+      scope.setTags({ origin, ...(code ? { code } : {}) });
+      scope.captureException(safeError(err), { mechanism: { type: origin, handled: false } });
     },
     async flush(timeoutMs = 2000) {
       return client.flush(timeoutMs);

@@ -209,6 +209,29 @@ describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once
     expect(bodies.join('\n')).not.toContain('lookup failed');
   });
 
+  it('PRV-005 AC3: a message whose lines look like stack lines sends no part of it, for a request and for a crash', async () => {
+    const { reporter, bodies } = captured();
+    const make = () => new Error(`Failed query\nparams: Donat Kováč,31\n    at Donat Kováč (/x/Kováč.js:1:2)`);
+    const app = registerErrorHandlers(
+      new Hono().get('/boom', () => {
+        throw make();
+      }),
+      { report: reporter.report },
+    );
+    expect((await app.request('/boom')).status).toBe(500);
+    reporter.reportCrash(make(), 'uncaughtException');
+    await reporter.flush();
+
+    const events = sentEvents(bodies) as unknown as ErrorEvent[];
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toMatch(/Kováč|Donat|Failed query/);
+    for (const event of events) {
+      const frames = event.exception!.values![0]!.stacktrace!.frames!;
+      expect(frames.length).toBeGreaterThan(0);
+      for (const frame of frames) expect(frame.filename).toMatch(/^(\/|node:|[A-Z]:)/);
+    }
+  });
+
   it('PLT-006 AC1: a real database failure while adding a player is reported with its SQLSTATE, not the name, phone or SQL', async () => {
     const { reporter, bodies } = captured();
     const app = registerErrorHandlers(new Hono().route('/api/admin/players', createRegistrationRoutes(failing.db)), {

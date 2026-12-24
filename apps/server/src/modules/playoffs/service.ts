@@ -34,6 +34,7 @@ import {
   computeQualifiers,
   skipsBracketOf,
   type ComputeInput,
+  type LastSpotDecider,
   type PendingDraw,
   type QualifiersStatus,
   type QualifiersView,
@@ -42,7 +43,7 @@ import { advanceDecidedMatches } from './advance.js';
 import { previewResultChange as previewKnockOn, type KnockOnPreview, type ResultChange } from './knock-on.js';
 import { resetAfterWinnerChange } from './reset.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
-import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
+import { groupTieEntry, readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, writePlacings, type PlacingsOutcome } from './placings.js';
 // BRK-001 item 2: forcing the group stage complete (list, walkover, cancel); the logic lives in forceGroupStage.ts.
 export { forceCancel, forceWalkover, listUnplayedGroupMatches, type CancelResult, type UnplayedMatch, type UnplayedMatchesView } from './forceGroupStage.js';
@@ -246,8 +247,33 @@ interface NewDeciderMatch {
   round: number;
 }
 
+/** The tie a decider is chosen for. */
+interface DeciderTarget {
+  open: OpenTie;
+  position: number;
+  decider: LastSpotDecider | null;
+}
+
+const tiedPlayers = (players: ReadonlyArray<{ playerId: string; groupId: string }>) => players.map((p) => ({ playerId: p.playerId, groupId: p.groupId }));
+
+/** The tie for the last spot the criterion left level, or null when there is none to decide. */
+function lastSpotTarget(view: QualifiersView): DeciderTarget | null {
+  const last = view.lastSpotTie;
+  const stillTied = last?.criterion?.stillTied;
+  // It comes after the ties inside groups, which change who is compared (RUL-010 item 5).
+  if (view.status !== 'ties_to_settle' || view.groupTies.length > 0 || !last || !stillTied || stillTied.players.length !== last.players.length) return null;
+  return { open: { players: tiedPlayers(stillTied.players), spots: stillTied.spots, position: last.position }, position: last.position, decider: last.decider };
+}
+
+/** RUL-010 item 5: the tie inside the group that crosses the cut, or null. */
+function groupTieTarget(view: QualifiersView, groupId: string): DeciderTarget | null {
+  const tie = view.status === 'ties_to_settle' ? view.groupTies.find((t) => t.groupId === groupId && t.heldBack) : undefined;
+  return tie ? { open: { players: tiedPlayers(tie.players), spots: tie.players.length, position: tie.positionFrom }, position: tie.positionFrom, decider: tie.decider } : null;
+}
+
 /**
- * BRK-003 AC1-AC3, PLT-001: the admin chooses the decider for the spot a tie still holds, once the criterion
+ * BRK-003 AC1-AC3, PLT-001: the admin chooses the decider for the spot a tie still holds, or for a tie inside a
+ * group that crosses the cut (`groupId`, RUL-010 item 5), once the criterion
  * has not broken it (RUL-010 item 1). A play-in or a mini round-robin creates its matches (stage `decider`,
  * no group, dealt into the table queues like any match; #398 does not deal them yet, see the PR); a draw is
  * made now with a server seed, stored in `divisions.tie_draw` and audited with the players. Refused (409)
@@ -264,20 +290,13 @@ export async function chooseTieDecider(
     await lockDivisions(t, [divisionId]); // the division lock first (see lockDivisions), then the reads
     const { input: state, tournamentId } = await load(t, divisionId);
     const view = computeQualifiers(state).view;
-    const last = view.lastSpotTie;
-    const stillTied = last?.criterion?.stillTied;
-    // A decider is for a tie the criterion left level; a waiting decider keeps its matches until they are played.
-    if (view.status !== 'ties_to_settle' || !last || !stillTied || stillTied.players.length !== last.players.length) {
-      throw new AppError(409, ERROR_CODES.INVALID_STATE, 'no_open_tie');
-    }
-    if (last.decider && last.decider.status !== 'still_tied') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'decider_waiting');
+    const target = input.groupId === undefined ? lastSpotTarget(view) : groupTieTarget(view, input.groupId);
+    if (!target) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'no_open_tie');
+    if (target.decider && target.decider.status !== 'still_tied') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'decider_waiting');
 
-    const open: OpenTie = {
-      players: stillTied.players.map((p) => ({ playerId: p.playerId, groupId: p.groupId })),
-      spots: stillTied.spots,
-      position: last.position,
-    };
-    const key = tieKey(last.position, open.players);
+    const { open, position } = target;
+    // For a tie inside a group a draw orders all of its players, so its seeds are settled too (RUL-010 item 5).
+    const key = tieKey(position, open.players);
     const before = readStoredDraws(state.division.tieDraw);
     // What cannot be read is never overwritten: refuse instead.
     if (!before.ok) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'tieDraw');
@@ -291,7 +310,7 @@ export async function chooseTieDecider(
       const drawn = drawTie(open, seed);
       if (!drawn.ok) throw new AppError(409, ERROR_CODES.INVALID_STATE, drawn.reason);
       chosen = [...drawn.draw.chosen];
-      entry = { kind: 'tie_decider', key, position: last.position, players: [...open.players], decider: 'draw', seed, chosen, spots: open.spots };
+      entry = { kind: 'tie_decider', key, position: position, players: [...open.players], decider: 'draw', seed, chosen, spots: open.spots };
     } else {
       const planned: NewDeciderMatch[] = [];
       if (input.decider === 'play_in') {
@@ -310,10 +329,12 @@ export async function chooseTieDecider(
           playerAId: m.player1Id, playerBId: m.player2Id, status: 'scheduled' as const, bestOf: 3,
         })),
       );
-      entry = { kind: 'tie_decider', key, position: last.position, players: [...open.players], decider: input.decider, matchIds, chosen: [], spots: open.spots };
+      entry = { kind: 'tie_decider', key, position: position, players: [...open.players], decider: input.decider, matchIds, chosen: [], spots: open.spots };
     }
 
-    const after = [...before.draws.filter((d) => !(d.kind === 'tie_decider' && d.key === key)), entry];
+    // A tie inside a group is found by its players alone, so its older record is replaced also from another position.
+    const older = input.groupId === undefined ? undefined : groupTieEntry(before.draws, 'tie_decider', open.players);
+    const after = [...before.draws.filter((d) => d !== older && !(d.kind === 'tie_decider' && d.key === key)), entry];
     await t.update(divisions).set({ tieDraw: serializeDraws(before, after) }).where(eq(divisions.id, divisionId));
     for (const p of open.players) {
       // One entry per player of the tie, so that the audit filter by player (ADM-005) finds the decider.
@@ -321,7 +342,7 @@ export async function chooseTieDecider(
         who: actor,
         what: 'playoffs.tie_decider',
         before: null,
-        after: { divisionId, position: last.position, decider: input.decider, spots: open.spots, matchIds, seed, chosen },
+        after: { divisionId, position: position, decider: input.decider, spots: open.spots, matchIds, seed, chosen },
         playerId: p.playerId,
       });
     }
@@ -347,9 +368,10 @@ function makeDraw(p: PendingDraw): StoredDraw {
 
 /**
  * RUL-010 item 4 (seed order): records one random draw for every set of level players of different groups, or of
- * the only group of a division with a bracket (#1525), who all qualify and whose order is still open, each with its own server-made seed, stored in
+ * one group (#1525, #1533), who all qualify and whose order is still open, each with its own server-made seed, stored in
  * `divisions.tie_draw` and audited. No extra matches. A tie that has a recorded draw is never drawn again:
- * the stored order is returned. Refused (409) while the result is provisional or a tie for a spot is open.
+ * the stored order is returned. Refused (409) while the result is provisional or when nothing waits for
+ * a draw. A draw inside a group can be made while other ties are open (item 5).
  * Lock order: the division lock first, then the read, so two requests cannot draw twice.
  */
 export async function drawSeedTies(
@@ -364,7 +386,7 @@ export async function drawSeedTies(
     if (await playoffBegun(t, { id: divisionId, stage: input.division.stage }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
     const first = computeQualifiers(input);
     if (first.view.status === 'settled') return { drawn: 0 };
-    if (first.view.status !== 'seed_draw_pending') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+    if (first.pending.length === 0) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
 
     const before = readStoredDraws(input.division.tieDraw);
     // What cannot be read is never overwritten: refuse instead.
@@ -775,4 +797,4 @@ export const playoffsService = {
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
-export { computeQualifiers, skipsBracketOf, type ComputeInput, type QualifiersView } from './compute.js';
+export { computeQualifiers, recordedOrder, skipsBracketOf, type ComputeInput, type QualifiersView } from './compute.js';

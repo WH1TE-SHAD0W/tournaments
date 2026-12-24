@@ -62,12 +62,25 @@ Several groups work as follows.
 - Match deciders go into the table queues like any match. Until they are played the panel says so, and the bracket
   cannot be confirmed.
 - If the tie waits on a tie inside a group first, the panel says so and offers no choice yet.
-- A tie across the line **inside one group** has no panel yet: the bracket says **Najprv treba rozhodnúť zhodu v skupine.**
-  Change how many go through, so that all the tied players are above the line or all below it. It is rare.
+
+### A tie inside one group
+It is rare: players of one group are level on everything, and only some of them go through.
+- The notice says **Zhoda v skupine čaká na rozhodnutie** with the group's name. The panel and the choices are the same
+  as above. The tied players are marked orange with **Zhoda o postup**.
+- With such a tie in more than one group, the panel lists each with its own choice. You can decide them, and play them,
+  at the same time.
+- A match is for two players, a mini round-robin for three or more.
+- The decider orders the tied players: the first takes the best of the places they share, and its seed. The group table
+  still shows them on the same place, but lists them in the decided order, so the line falls between them.
+- If a mini round-robin leaves players level again, choose again for those still level across the line. If they all go
+  through, the seed draw orders them.
+- The result is shown under the list, for example **Skupina A: o zhode rozhodol žreb. Postup: …**
+- A decided order stays when you change how many go through. Once a decider has created matches, that number cannot change.
 
 ## The seed draw
-When players of different groups are level on everything, **Hráči majú rovnaké poradie** appears. The same happens in a
-category of one group when level players all go through, which is rare. The group table still shows them level.
+When players of different groups are level on everything, **Hráči majú rovnaké poradie** appears. The same happens
+when level players of one group all go through, which is rare. The group table still shows them level. The button can
+also appear while another tie waits for your decision; you can press it first.
 Press **Vylosovať nasadenie**: the server draws their order and writes it to the audit log.
 
 ## The two modes

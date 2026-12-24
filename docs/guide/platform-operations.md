@@ -71,6 +71,10 @@ a server at most 5 a minute for the same failure; every server failure still has
 starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
 `cross_origin`.
 
+**The server restarted by itself.** Look for the line `server crashed` in the app's log: it holds the error's class, its
+code and the places in the code (`stack`), never the message or any player's data. With `SENTRY_DSN` set, Sentry has the
+same error, marked `fatal`. Docker starts the server again by itself.
+
 ## Rehearse with fake players
 - `pnpm seed` fills a development database with synthetic Slovak players ([quick-start.md](quick-start.md)).
 - `pnpm auto-play` plays the called matches through the real referee pages so the TV, standings and bracket move
