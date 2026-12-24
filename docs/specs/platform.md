@@ -32,18 +32,21 @@ The conventions every module follows, and what it takes to run the app reliably 
   2026-12-21: Delivered by no longer lists the straight bracket draw as a live route; it is retired per the owner's answer on #1321, 2026-12-20 (BRK-004 item 4).
 
 ### PLT-002 Public read endpoints
-- **Status:** implemented
-- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`) and every table by #304 (`GET /api/public/tables`); the player by token by #313 (`GET /api/player?token=`); the bracket per division by #423 (`GET /api/public/bracket`); item 3 by #699 (`apps/server/src/modules/config`); item 2 checked over every public route by #431
+- **Status:** accepted
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`) and every table by #304 (`GET /api/public/tables`); the player by token by #313 (`GET /api/player?token=`); the bracket per division by #423 (`GET /api/public/bracket`); item 3 by #699 (`apps/server/src/modules/config`); item 2 checked over every public route by #431; item 3's third setting (the version) waits for #1545's build
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
   2. They return public fields only (PRV-001) and need no login.
   3. `GET /api/config` gives the web app its public settings at start, so one image serves staging
-     and production: the Turnstile site key and the address (DSN) the browser reports errors to,
-     each a text or `null`. It returns nothing else (no secret, player or tournament data), reads a
-     fixed list of two settings rather than the whole environment, and may be cached for a short time.
+     and production: the Turnstile site key, the address (DSN) the browser reports errors to and the
+     running version (PLT-006 item 3), each a text or `null`. It returns nothing else (no secret,
+     player or tournament data), reads a fixed list of three settings rather than the whole
+     environment, and may be cached for a short time.
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 3 added for #699:
   the browser learns its public settings from the server at run time instead of at build time.
+  2026-12-24: owner asked (#1545, 2026-12-24): item 3 adds the running version, which PLT-006 item 3 needs in the
+  browser. Status back to accepted until it is built.
 
 ### PLT-003 Security headers
 - **Status:** accepted
@@ -81,26 +84,44 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 waits for #1545's build
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
   2. An external monitor outside DkIT checks the public address and `/health` and alerts a phone.
+  3. A container's log cannot fill a VM's disk, however the VM was set up. Every service in every Compose file
+     (`compose/*.yml` and `compose/cluster/cluster.yml`) sets its own log limit: driver `json-file`, at most 3 files of
+     10 MB each, the same as Docker's own configuration written by Ansible. Checked by a test that reads each Compose
+     file, and on staging and every cluster node: `docker inspect -f '{{json .HostConfig.LogConfig}}'` shows
+     `json-file`, `max-size` `10m` and `max-file` `3` for every container of the stack.
 - **Default:** The `/health` migration check passes when the database has applied at least as many
   migrations as the running image lists, so a rollback to an older image on a newer database stays
   healthy; fewer applied than listed is `503`. The database check uses its own connection with one
-  2-second limit, so a hanging database cannot use up the app's connections.
+  2-second limit, so a hanging database cannot use up the app's connections. Item 3: Ansible's limit in
+  Docker's configuration stays, for containers started outside a Compose file.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
-  database limit settled by default.
+  database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
+  default, 2026-12-24.
 
 ### PLT-006 Error reporting without personal data
-- **Status:** implemented
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`
+- **Status:** accepted
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`; item 3 waits for #1545's build
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
      (PRV-005).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6.
+  3. Every event from the SPA and from the server carries the running version in Sentry's `release` field, so an error
+     can be tied to a deploy or a rollback. The value is the image tag, the full 40-character commit SHA (PLT-008
+     item 1), exactly as it is: the filter of item 2 does not mask or shorten it, also when it holds a long run of
+     digits. Checked by a test on each side with a synthetic SHA that holds ten digits in a row, and on staging: a
+     synthetic error from the browser and one from the server show the deployed tag as their release.
+- **Default:** item 3: the stack passes its image tag to the app container, and the browser learns it from
+  `GET /api/config` (PLT-002 item 3). A page therefore reports the version the server had when the page loaded, which
+  can differ from its own files for a short time after a deploy. Without a tag (development, tests), or with one that
+  is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
+  that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
+  its Default settled by default, 2026-12-24. Status back to accepted until it is built.
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
@@ -112,22 +133,34 @@ The conventions every module follows, and what it takes to run the app reliably 
   `compose/backup.sh` and `compose/backup.crontab` on the single node; test `apps/server/src/lib/backup-script.test.ts`);
   the bucket's lifecycle rule and its token scoped to that bucket are set by the owner; item 2's restore steps (decrypt
   with the offline key, then restore) in `docs/runbooks/backup-and-monitoring.md` step 6 and, for the cluster,
-  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run)
+  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run); item 3 waits for #1545's build
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
      outside DkIT (a Cloudflare R2 bucket with EU jurisdiction). The VMs hold only the public key.
   2. Restoring the newest dump into an empty database is tested at the rehearsal; the steps are in
      `docs/runbooks/backup-and-monitoring.md`.
+  3. When good backups stop, the owner's phone is alerted. A run that uploaded its dump calls one address at a
+     monitoring service outside DkIT, and that service alerts the phone when no call came for 15 minutes. A run that
+     failed (exit code 1), was not uploaded (2), was skipped during a deploy (0, no dump) or was not this node's turn
+     (3) makes no call. Checked by a test of the backup script with a stand-in for the call, one case per outcome, and on
+     staging: with the backups stopped, the phone gets an alert, and it clears after they start again.
 - **Default:** exactly one node uploads each run: the first streaming standby in the inventory's order, or the leader
   if there is none. Object names are `production/<UTC date>/<UTC time>.dump.age`. The VM keeps the newest 288 dumps
   (24 hours). The bucket's token is an Object Read & Write token scoped to that one bucket (R2 offers no write-only token); the script only uploads. Deleting the dumps is a lifecycle rule on the
   bucket (7 days), set by the owner.
+  Item 3: one address per stack, shared by all cluster nodes; 15 minutes is three missed runs. The address is a setting in
+  the VM's `.env`, `https` only, and is treated as a secret: never in the repository, a log line or an error. The call
+  carries no data: no body, dump name, host name or error text. It has a limit of 10 seconds; a failed
+  call writes one log line without the address and never changes the run's exit code. Without the setting no call is
+  made. The owner sets up the monitor, together with PLT-005 item 2 (#282), and pauses it when the backups are turned
+  off after the event.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
   line settled by default (#205). 2026-12-19: the restore command delivered by
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
-  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node). 2026-12-21: item 2's restore steps moved to `docs/runbooks/backup-and-monitoring.md` by #1358.
+  `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node). 2026-12-21: item 2's restore steps moved to `docs/runbooks/backup-and-monitoring.md` by #1358. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
+  default, 2026-12-24.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted

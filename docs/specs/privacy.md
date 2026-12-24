@@ -97,7 +97,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent); AC2 waits for its issue
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent); AC2 waits for its issue; item 5 waits for #1543's build, item 6 for #1544's, item 7 for its own issue after the event
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -105,17 +105,45 @@ everything else is kept to the minimum and removed when no longer needed.
      plaintext PIN is ever stored, and a database dump alone does not reveal it.
   2. Every page and response sends `Referrer-Policy: no-referrer`.
   3. Logs and error reports (Sentry, PLT-006) never contain player names, tokens, keys or the PIN; a
-     test sends a request with a token and a name and checks what is logged.
+     test sends a request with a token and a name and checks what is logged. The documented
+     exceptions are item 6 and the Default for item 5.
   4. The PIN leaves the server only in the response of the one admin endpoint of ADM-004 item 5
      (`Cache-Control: no-store`; `401` without a console session, `403` for an organiser of another
      tournament or a referee or public request); it is in no public, referee, export,
      log, error or audit output.
+  5. When Postgres refuses a row, its log keeps the error and the statement with its placeholders (`$1`), but none of
+     the row's values, so removing event data (PRV-003) and deleting a player (PRV-004) leave no copy there. Every stack
+     that can hold real data (the single-node Compose files and the cluster) runs Postgres with
+     `log_error_verbosity = terse`. Checked on staging and on every cluster node: `SHOW log_error_verbosity` answers
+     `terse`, and after a synthetic row is refused, once by a check and once as a duplicate, a search of the
+     Postgres container's log finds both errors and none of the row's values.
+  6. Exception for the first event: `cloudflared` may write a personal link's token to its own log when a
+     request fails or the phone cancels it, because it logs the request's full address. That log is private: only
+     people with access to the VM can read it, it goes to no other service, and no line of it is ever pasted into an
+     issue, a chat, a document or a support request. Every runbook step that shows this log says so next to the
+     command. `cloudflared` keeps its default log level, so tunnel errors stay visible; the log is limited by PLT-005
+     item 3. Checked by reading the runbooks, and with `docker inspect`: no `cloudflared` container sets a log level.
+  7. After the first event (not before 30 December 2026): the player page's repeated reads (`GET /api/player` and
+     `GET /api/public/t/<id>/player`) send the token in a request header, never in the address. Checked by a
+     browser test (no such request from the player page has the token in its address) and by a server test (the header
+     alone opens the page, and an unknown token still answers `404`, REG-003 item 4). The personal link itself (REG-003 item 1) and the
+     confirmation page keep the token in their addresses, so item 6 stays for those page loads.
+- **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
+  type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
+  hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
+  default, as it holds synthetic data only. Item 7: the header is `X-Player-Token`; the server logs no request header.
+  The server still accepts the token in the address, so a page opened before the change keeps working.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision on #1067:
   the PIN also gets an encrypted copy; item 1 changed, item 4 added. Back to `accepted` if it was
   delivered. `context.md` §6 still says the PIN is stored only as a hash; it is human-owned and the
   owner updates it. 2026-12-18: item 4 says `403` for everyone with a session who may not see the PIN (owner's
   answer on #1067).
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
+  2026-12-24: owner asked (#1543, 2026-12-24): item 5 added (Postgres logs no row values).
+  2026-12-24: owner asked (#1544, 2026-12-24): items 6 and 7 added and item 3 names the exceptions. This is the recommended
+  option (a), accept it for the event and send the token in a header afterwards; the owner can still veto it. Rejected:
+  option (b), `cloudflared` at log level `fatal`, because it also hides tunnel errors on event day, which
+  `docs/runbooks/server-setup.md` uses to find faults. The Default for items 5 and 7 settled by default, 2026-12-24.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
