@@ -427,6 +427,17 @@ describe('PLT-006 AC7: a browser sends at most 3 reports a day (#1578)', () => {
     expect(sentEvents()).toHaveLength(6);
   });
 
+  it('PLT-006 AC7: a clock set back by hours keeps the count, by more than a day starts a new one', async () => {
+    const send = () => pageLoad(() => Sentry.captureException(new Error('boom')));
+    await send();
+    vi.setSystemTime(START - DAY_MS + 1);
+    await send();
+    expect(sentEvents()).toHaveLength(1);
+    vi.setSystemTime(START - DAY_MS);
+    await send();
+    expect(sentEvents()).toHaveLength(2);
+  });
+
   it('PLT-006 AC7: "Script error." is sent once, tagged and grouped, and is one of the 3', async () => {
     start();
     for (let i = 0; i < 30; i += 1) scriptError();

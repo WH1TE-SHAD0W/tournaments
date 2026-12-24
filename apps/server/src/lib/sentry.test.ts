@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -433,6 +433,30 @@ describe('PLT-006 AC7: a server sends at most 10 reports an hour and 20 a day (#
     expect(held()).toMatchObject([{ count: 47 }]);
   });
 
+  it('PLT-006 AC7: a burst within one second is in the held-back number after a crash or a restart', async () => {
+    const { fail, crash, restart, later, held } = server();
+    for (let i = 0; i < 50; i += 1) await fail('/api/other');
+    for (let i = 0; i < 4; i += 1) crash(new TypeError('boom'));
+    restart();
+    for (let i = 0; i < 20; i += 1) await fail('/api/other');
+    later(1000);
+    restart();
+    later(HOUR);
+    expect(held()).toMatchObject([{ count: 47 + 1 + 20 }]);
+  });
+
+  it('PLT-006 AC7: a clock set back by hours keeps the count, by more than a day starts a new one', async () => {
+    const { fail, sent } = server();
+    const start = Date.now();
+    for (let i = 0; i < 4; i += 1) await fail('/api/other');
+    vi.setSystemTime(start - 5 * HOUR);
+    await fail('/api/other');
+    expect(await sent()).toBe(3);
+    vi.setSystemTime(start - 30 * HOUR);
+    await fail('/api/other');
+    expect(await sent()).toBe(4);
+  });
+
   it('PLT-006 AC7: a crash at another place is another kind, and the count is in the file before the report is sent', async () => {
     const { crash, sent, countFile } = server();
     const at = (line: number) => {
@@ -483,13 +507,20 @@ describe('PLT-006 AC7: a server sends at most 10 reports an hour and 20 a day (#
   });
 
   it('PLT-006 AC7: with a file that cannot be written nothing is sent and one log line says so', async () => {
-    const { fail, crash, sent, lines } = server(join(folder, 'no-such-folder', 'count.json'));
+    const missing = join(folder, 'made-later');
+    const { fail, crash, later, sent, lines, held } = server(join(missing, 'count.json'));
     for (let i = 0; i < 5; i += 1) await fail('/api/other');
     crash(new Error('boom'));
     expect(await sent()).toBe(0);
     expect(lines.filter((line) => String(line.msg).startsWith('sentry report count'))).toMatchObject([
       { level: 'warn', msg: 'sentry report count cannot be written, nothing is reported', code: 'ENOENT' },
     ]);
+    // It is writable again: reports start again, and the number holds what was lost.
+    mkdirSync(missing);
+    await fail('/api/other');
+    expect(await sent()).toBe(1);
+    later(HOUR);
+    expect(held()).toMatchObject([{ count: 6 }]);
   });
 
   it('PLT-006 AC7: only error events are sent, and no setting turns on tracing, replay, profiling, logs or attachments', async () => {

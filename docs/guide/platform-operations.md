@@ -102,7 +102,7 @@ Three lines in the server's log are about these limits:
 
 | `msg` | What it means |
 |---|---|
-| `sentry reports held back` | `count` failures were not sent to Sentry since the last such line (at most one line an hour); look in the log for `unexpected error` and `server crashed` |
+| `sentry reports held back` | `count` failures were not sent to Sentry since the last such line (at most one line an hour; a deploy forgets a number not yet written); look in the log for `unexpected error` and `server crashed` |
 | `sentry report count was damaged, nothing is reported for a day` | the file could not be read and was replaced; a deploy starts a new count |
 | `sentry report count cannot be written, nothing is reported` | the disk is full or the folder is not writable; reports start again when it can be written |
 

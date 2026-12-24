@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,9 @@ import { createPool } from './db.js';
 import { currentRequestId, withRequestId } from './request-id.js';
 import { combineReporters, createSentryReporter } from './sentry.js';
 import { verifyTurnstileToken } from '../modules/registration/turnstile.js';
+
+const folder = mkdtempSync(join(tmpdir(), 'request-id-'));
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 /** #1540, PLT-006 item 1, PRV-005 item 3: one id ties together the log lines, the report and the answer of a request. */
 
@@ -38,7 +41,7 @@ function sentry() {
   const reporter = createSentryReporter({
     dsn: 'https://testkey@o0.ingest.example.test/42',
     logger: createLogger(() => {}),
-    countFile: join(mkdtempSync(join(tmpdir(), 'request-id-')), 'count.json'),
+    countFile: join(mkdtempSync(join(folder, 'count-')), 'count.json'),
     transport: (options) =>
       createTransport(options, async (request) => {
         bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));

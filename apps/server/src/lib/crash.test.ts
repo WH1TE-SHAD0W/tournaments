@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,9 @@ import { CRASH_FLUSH_MS, installCrashHandlers, type CrashHandlerOptions } from '
 import { errorClass, errorCode, safeError, stackPositions } from './error-info.js';
 import { createLogger } from './logger.js';
 import { createTestDatabase } from './test-db.js';
+
+const folder = mkdtempSync(join(tmpdir(), 'crash-test-'));
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 /**
  * #1539, PLT-006 item 1 and PRV-005 item 3: an error nobody caught leaves one JSON line without its message or values,
@@ -213,7 +216,7 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
           DATABASE_URL: database.connectionString,
           SENTRY_DSN: `http://testkey@127.0.0.1:${(sentry.address() as AddressInfo).port}/42`,
           // Its own temporary folder, so its report count starts new.
-          TMPDIR: mkdtempSync(join(tmpdir(), 'crash-test-')),
+          TMPDIR: mkdtempSync(join(folder, 'count-')),
           CRASH_TEST_KIND: kind,
           CRASH_TEST_NAME: NAME,
         },

@@ -44,11 +44,12 @@ const hashOf = (kind: string) => createHash('sha256').update(kind).digest('hex')
 
 /**
  * Whether one more report of this kind may go out. A `true` is already counted, in the file too. What is held back is
- * counted as well, and one log line an hour says how many.
+ * counted as well, and one log line an hour says how many. `ending`: the process ends after this one, so its count is
+ * written at once.
  */
-export function createReportLimit({ file, logger, now = Date.now }: ReportLimitOptions): (kind: string) => boolean {
+export function createReportLimit({ file, logger, now = Date.now }: ReportLimitOptions): (kind: string, ending?: boolean) => boolean {
   let unwritable = false;
-  let heldWrittenAt = -Infinity;
+  let heldWrite: NodeJS.Timeout | undefined;
   let timer: NodeJS.Timeout | undefined;
 
   /** These lines are about the server, not about the request that happens to be running. */
@@ -105,7 +106,7 @@ export function createReportLimit({ file, logger, now = Date.now }: ReportLimitO
 
   announceHeld();
 
-  return (kind) => {
+  return (kind, ending = false) => {
     announceHeld();
     const at = now();
     const hash = hashOf(kind);
@@ -128,9 +129,14 @@ export function createReportLimit({ file, logger, now = Date.now }: ReportLimitO
     }
     const { since, count } = state.held;
     state = { sent, held: { since: count === 0 ? at : since, count: count + 1 } };
-    if (!unwritable && Math.abs(at - heldWrittenAt) >= HELD_WRITE_MS) {
-      heldWrittenAt = at;
+    if (ending) {
       save(state);
+    } else if (!heldWrite && !unwritable) {
+      heldWrite = setTimeout(() => {
+        heldWrite = undefined;
+        save(state);
+      }, HELD_WRITE_MS);
+      heldWrite.unref();
     }
     announceHeld();
     return false;

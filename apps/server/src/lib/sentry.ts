@@ -256,7 +256,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
     },
     reportCrash(err: unknown, origin: CrashOrigin) {
       // Counted in the file before it is sent, so a server that crashes again and again stops sending (#1578).
-      if (!mayReport(`crash|${errorClass(err)}|${errorCode(err) ?? ''}|${stackPositions(err, 1)[0] ?? ''}`)) return;
+      if (!mayReport(`crash|${errorClass(err)}|${errorCode(err) ?? ''}|${stackPositions(err, 1)[0] ?? ''}`, true)) return;
       const scope = new Scope();
       scope.setClient(client);
       scope.setLevel('fatal');
