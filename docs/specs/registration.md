@@ -81,9 +81,17 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   4. An unknown or deleted token shows a neutral "link not valid" page (`404`) that reveals nothing.
   5. A token works only under its own tournament: under another tournament's `/t/<id>/` it shows
      the same "link not valid" page (`404`).
+  6. The confirmation page of a confirmed registration (status `active`) tells the player to check in at the start:
+     heading "Nezabudni sa prihlásiť na mieste", text "Keď prídeš na turnaj, nahlás sa menom u organizátora. Kto sa
+     nenahlási pred začiatkom svojej kategórie, nebude zaradený do skupiny." Default: it is not shown for the statuses
+     `waitlist` and `pending`, nor when the status is not known (after a reload). Default: the page no longer says the
+     player is in the draw ("Si v žrebe", "V žrebe"), which is true only after the check-in (ADM-021); it says
+     "Prihláška potvrdená".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1 and `docs/02-flows.md`.
   2026-12-18: owner's decision (multi-tournament platform): item 1's link moves under `/t/<id>/`; item 5 added. Back to
   `accepted` so the change is built and tested again. 2026-12-18: item 1's link and item 5 in the browser delivered by #1030.
+  2026-12-24: owner's decision (#1476, epic #1475): item 6 added (the check-in message). Its
+  wording, when it is hidden and the "Prihláška potvrdená" status text settled by default, 2026-12-24.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
@@ -135,7 +143,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
@@ -157,6 +165,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      errors; the other rows are not affected. The nickname is the fifth cell (name, age, sex, "Klub",
      nickname), because the fourth is already "Klub" (item 4); a row with a nickname and no club mark leaves the
      fourth cell empty. The optional header row's fifth cell may read "Prezývka".
+  7. A player added by hand is marked present at once; an imported player is not (ADM-021 item 4).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
   withdraw their own registration; they ask at the desk and the admin does it here.
@@ -182,6 +191,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-22: items 5 and 6 delivered on the console by #1414; status to implemented. **Default:** the edit form sends the
   choice and the nickname only when one of them changed; the import preview has its own column "Prezývka" (a dash when
   the row has none); settled by default, 2026-12-22.
+  2026-12-24: owner's decision (#1476, epic #1475): item 7 added. Status back to accepted until
+  #1477's build.
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented

@@ -10,7 +10,7 @@ everything else is kept to the minimum and removed when no longer needed.
 ## Requirements
 
 ### PRV-001 Public screens and endpoints show names and results only
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1's public name by #1411 (`publicNameSql` in `apps/server/src/modules/registration/public-name.ts`; `public-routes-walk.test.ts`, `public-name.test.ts`); #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check); item 6 by #1391 (SPN-009; the walk checks that no other public answer holds a serving time)
 - **Acceptance:**
   1. Public pages, TV mode and public read endpoints show each player's public name (REG-008 item 5: the nickname
@@ -27,6 +27,8 @@ everything else is kept to the minimum and removed when no longer needed.
      standings row, and for the player's own row on the personal-link endpoint, ADM-019 item 5), and
      the public-fields test covers it.
   6. The personal-link endpoint also gives the token's holder the time of their latest serving: SPN-009.
+  7. Whether and when a player arrived (ADM-021) is for the organiser's console only: no public page, TV mode, public or
+     personal-link endpoint, referee or buffet answer returns it, and the public-fields test covers it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
   2026-12-18: owner's decision (multi-tournament platform): item 4 added (organiser accounts are never public; `/turnaje`
   shows public fields only).
@@ -39,6 +41,8 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-22: owner's decision (#1387, epic #1386): item 6 refers to the serving time (SPN-009).
   2026-12-22: item 1 implemented via #1411; status stays accepted for item 6 (SPN-009).
   2026-12-22: item 6 delivered by #1391, the last one open; status implemented.
+  2026-12-24: owner's decision (#1476, epic #1475): item 7 added. Status back to accepted until
+  #1477's build.
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented
