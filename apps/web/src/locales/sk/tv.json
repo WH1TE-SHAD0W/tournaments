@@ -85,5 +85,13 @@
     "sets": "SETY",
     "points": "BODY",
     "setsValue": "{{won}}–{{lost}}"
+  },
+  "progress": {
+    "label": "Priebeh turnaja",
+    "matches": "{{played}} / {{count}} zápasov",
+    "matches_one": "{{played}} / {{count}} zápas",
+    "matches_few": "{{played}} / {{count}} zápasy",
+    "matches_many": "{{played}} / {{count}} zápasov",
+    "matches_other": "{{played}} / {{count}} zápasov"
   }
 }
