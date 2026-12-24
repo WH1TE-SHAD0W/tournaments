@@ -450,6 +450,10 @@ describe('PLT-006 AC1: errors inside the Turnstile script (#1548)', () => {
       expect(event.tags).toBeUndefined();
     }
   });
+
+  it('PLT-006 AC1: #1548 the file stays readable when the browser names the address Cloudflare redirects to', () => {
+    expect(scrubUrl('https://challenges.cloudflare.com/turnstile/v0/g/17ee31ac63b7/api.js')).toBe('/turnstile/v0/g/17ee31ac63b7/api.js');
+  });
 });
 
 describe('PLT-006 AC1: API failures are counted by their status and code (#1563)', () => {

@@ -151,6 +151,8 @@ setTimeout(function() { throw new Error('synthetic widget fault'); }, 0);`,
   );
   await page.addInitScript(() => {
     window.addEventListener('error', (event) => {
+      // Any other error on the page is not what this test is about.
+      if (!event.filename.includes('/turnstile/') && !event.message.startsWith('Script error')) return;
       const stack = (event.error as Error | null)?.stack ?? '';
       document.documentElement.dataset.fault = `${event.message} | ${event.filename} | ${stack ? 'stack' : 'no stack'}`;
     });
