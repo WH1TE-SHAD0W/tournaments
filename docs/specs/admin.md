@@ -354,6 +354,9 @@ and manage every tournament.
      belongs to one tournament.
   8. Default: the console screens of a chosen tournament live under `/admin/t/<id>/…`; the chosen
      tournament is remembered in the URL only.
+  9. Default: a sign-in opens the tournament list of item 1. A page is opened instead only when a signed-out
+     visitor asked for it (a link, or a tournament's **Admin**, PLT-014 item 1); a session that ends while a
+     page is open does not keep that page.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform); it overrides the
   earlier answer that only the public site works per tournament. Item 6 settled by default,
   2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
@@ -361,6 +364,7 @@ and manage every tournament.
   2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028. 2026-12-18: the console screens delivered by #1033; status implemented.
   2026-12-18: owner's answer (#1067): item 4's answer for another organiser's tournament is `403`, not
   `404`; an unknown id stays `404` (ADR 0016 amendment).
+  2026-12-24: item 9 added, settled by default, 2026-12-24, and delivered by #1383.
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** implemented
