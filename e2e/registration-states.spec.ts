@@ -111,3 +111,27 @@ test('REG-002 AC3: #1531 a Turnstile script that cannot load is said, and trying
   await page.waitForFunction(() => 'turnstile' in window);
   await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Jakub Kováč');
 });
+
+test('REG-002 AC3: #1576 a Turnstile script that hangs shows a loading text, then the message, and trying again works', async ({ page }) => {
+  await stubPage(page, { open: true });
+  const script = 'https://challenges.cloudflare.com/turnstile/**';
+  // Never answered: the request hangs until the page is closed.
+  const hang = () => {};
+  await page.route(script, hang);
+  await page.goto('/t/e2e/register');
+  const loading = page.getByText('Načítava sa overenie proti robotom…');
+  await expect(loading).toBeVisible();
+  await page.getByLabel(/Meno a priezvisko/).fill('Jakub Kováč');
+  await noOverflow(page);
+  const message = page.getByText('Registrácia ešte nie je pripravená. Skontrolujte pripojenie a skúste to znova.');
+  await expect(message).toBeVisible({ timeout: 15_000 });
+  await expect(loading).toBeHidden();
+  await noOverflow(page);
+  await page.unroute(script, hang);
+  await page.getByRole('button', { name: 'Skúsiť znova' }).click();
+  await page.waitForFunction(() => 'turnstile' in window);
+  await expect(message).toBeHidden();
+  await expect(loading).toBeHidden();
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Jakub Kováč');
+});

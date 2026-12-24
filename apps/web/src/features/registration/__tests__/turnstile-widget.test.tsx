@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // REG-002 AC3: the Turnstile widget follows the form: removed when the form is left (#1529), drawn when the script
 // arrives after the form was left and reopened (#1530), and a script that does not arrive is said and can be asked
-// for again (#1531). Cloudflare's script is a stand-in here.
+// for again (#1531), also when its request hangs (#1576). Cloudflare's script is a stand-in here.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PlayerRegistration } from '../PlayerRegistration';
@@ -206,5 +206,119 @@ describe('REG-002 AC3: the Turnstile script does not arrive (#1531)', () => {
     failScript('load');
     expect(screen.getByText('notReadyText')).toBeTruthy();
     expect(script()).toBeNull();
+  });
+});
+
+describe('REG-002 AC3: the Turnstile script stalls (#1576)', () => {
+  const retry = () => fireEvent.click(screen.getByRole('button', { name: 'tryAgainBtn' }));
+  const waitTenSeconds = () => act(() => void vi.advanceTimersByTime(10_000));
+  const sentToken = async () => {
+    await waitFor(() => expect(mockRegisterPost).toHaveBeenCalledTimes(1));
+    return mockRegisterPost.mock.calls[0][0].json.cfTurnstileToken;
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRegisterPost.mockResolvedValue({ json: async () => ({}) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('REG-002 AC3: #1576 a loading text stands in the place of the widget until it is drawn', async () => {
+    const turnstile = fakeTurnstile();
+    render(<PlayerRegistration />);
+    expect(screen.getByText('turnstileLoading')).toBeTruthy();
+    await siteKeyArrived();
+    expect(screen.getByText('turnstileLoading')).toBeTruthy();
+    act(() => loadScript(turnstile.api));
+    expect(screen.queryByText('turnstileLoading')).toBeNull();
+    // Nothing is left waiting that could replace a working widget.
+    waitTenSeconds();
+    expect(screen.queryByText('notReadyText')).toBeNull();
+  });
+
+  it('REG-002 AC3: #1576 a script that hangs is said after 10 seconds, and trying again loads it afresh with the input kept', async () => {
+    const turnstile = fakeTurnstile();
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    fillAndSend();
+    expect(screen.getByText('errors.turnstileRequired')).toBeTruthy();
+    const stalled = script();
+    waitTenSeconds();
+    expect(screen.getByRole('alert').textContent).toContain('notReadyText');
+    expect(screen.queryByText('turnstileLoading')).toBeNull();
+    expect(submitButton().disabled).toBe(true);
+    retry();
+    expect(screen.getByText('turnstileLoading')).toBeTruthy();
+    expect(script()).not.toBeNull();
+    expect(script()).not.toBe(stalled);
+    act(() => loadScript(turnstile.api));
+    expect((screen.getByLabelText(/nameLabel/) as HTMLInputElement).value).toBe('Jakub Kováč');
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await sentToken()).toBe('token-1');
+  });
+
+  it('REG-002 AC3: #1576 the try after a stall is timed as well', async () => {
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    waitTenSeconds();
+    retry();
+    expect(screen.queryByText('notReadyText')).toBeNull();
+    waitTenSeconds();
+    expect(screen.getByText('notReadyText')).toBeTruthy();
+  });
+
+  it('REG-002 AC3: #1576 a script that arrives after the message still gives the widget, and its token is sent', async () => {
+    const turnstile = fakeTurnstile();
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    waitTenSeconds();
+    expect(submitButton().disabled).toBe(true);
+    act(() => loadScript(turnstile.api));
+    expect(screen.queryByText('notReadyText')).toBeNull();
+    expect(turnstile.drawn[0].isConnected).toBe(true);
+    fillAndSend();
+    expect(await sentToken()).toBe('token-1');
+  });
+
+  it('REG-002 AC3: #1576 a replaced script that arrives late counts, and the second one draws no second widget', async () => {
+    const turnstile = fakeTurnstile();
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    const stalled = script()!;
+    waitTenSeconds();
+    retry();
+    window.turnstile = turnstile.api;
+    act(() => void stalled.dispatchEvent(new Event('load')));
+    expect(turnstile.drawn).toHaveLength(1);
+    act(() => void script()!.dispatchEvent(new Event('load')));
+    expect(turnstile.drawn).toHaveLength(1);
+    fillAndSend();
+    expect(await sentToken()).toBe('token-1');
+  });
+
+  it('REG-002 AC3: #1576 a replaced script that fails late does not end the new try', async () => {
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    const stalled = script()!;
+    waitTenSeconds();
+    retry();
+    act(() => void stalled.dispatchEvent(new Event('error')));
+    expect(screen.getByText('turnstileLoading')).toBeTruthy();
+    expect(script()).not.toBeNull();
+  });
+
+  it('REG-002 AC3: #1576 a widget that cannot be drawn is said, and trying again draws it', async () => {
+    const turnstile = fakeTurnstile();
+    turnstile.api.render.mockImplementationOnce(() => {
+      throw new Error('cannot draw');
+    });
+    window.turnstile = turnstile.api;
+    render(<PlayerRegistration />);
+    await screen.findByText('notReadyText');
+    retry();
+    expect(screen.queryByText('notReadyText')).toBeNull();
+    fillAndSend();
+    expect(await sentToken()).toBe('token-1');
   });
 });
