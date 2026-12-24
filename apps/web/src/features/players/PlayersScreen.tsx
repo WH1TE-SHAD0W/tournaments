@@ -24,10 +24,13 @@ import { SharedNames } from './SharedNames';
 import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
-import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
+import { DEFAULT_SORT, nextSort, sortPlayers, type PlayersSort } from './players-sort';
+import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, playersKey, playersListPrefix, type AdminPlayer, type PlayerStatus, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
 const SEARCH_DELAY_MS = 300;
+
+const STATUSES: readonly PlayerStatus[] = ['active', 'pending', 'waitlist', 'withdrawn'];
 
 /** The value once it has stopped changing for `delay` milliseconds. */
 function useDebounced<T>(value: T, delay: number): T {
@@ -59,6 +62,10 @@ export function PlayersScreen() {
   const [clubFilter, setClubFilter] = useState<'' | 'club'>('');
   /** ADM-003 item 6: the attendance filter, empty for every player (ADM-021). */
   const [arrivedFilter, setArrivedFilter] = useState<'' | 'present' | 'missing'>('');
+  /** ADM-003 item 6: the status filter, empty for every status. */
+  const [statusFilter, setStatusFilter] = useState<'' | PlayerStatus>('');
+  /** ADM-003 item 7: kept here, not in the table, so it survives an empty answer; leaving the screen drops it. */
+  const [sort, setSort] = useState<PlayersSort>(DEFAULT_SORT);
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const [form, setForm] = useState<OpenForm | null>(null);
   /** The import dialog and the button that opened it (REG-007 AC2, #373); the focus goes back to that button. */
@@ -90,8 +97,9 @@ export function PlayersScreen() {
     ...(divisionId ? { divisionId } : {}),
     ...(clubFilter === 'club' ? { clubPlayer: true } : {}),
     ...(arrivedFilter ? { arrived: arrivedFilter === 'present' } : {}),
+    ...(statusFilter ? { status: statusFilter } : {}),
   };
-  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined || filter.arrived !== undefined);
+  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined || filter.arrived !== undefined || filter.status);
 
   const divisions = useQuery({
     queryKey: divisionOptionsKey(),
@@ -195,6 +203,19 @@ export function PlayersScreen() {
     : divisions.isError
       ? { state: 'failed' }
       : { state: 'loading' };
+
+  const divisionName = (player: AdminPlayer) => {
+    if (player.divisionId === null) return null;
+    if (lookup.state !== 'ready') return t(`division.${lookup.state}`);
+    return lookup.names.get(player.divisionId) ?? t('division.unknown');
+  };
+  // Until a header is tapped the rows stay as the server sends them: by name in its Slovak collation (item 1).
+  const sortedRows = sort === DEFAULT_SORT ? rows : sortPlayers(rows, sort, {
+    sex: (player) => (player.sex === null ? null : t(`sex.${player.sex}`)),
+    status: (player) => t(`status.${player.status}`),
+    source: (player) => t(`source.${player.source}`),
+    division: divisionName,
+  });
 
   // The import dialog's opener gets the focus back once the dialog has closed and its button is enabled again.
   useEffect(() => {
@@ -340,7 +361,9 @@ export function PlayersScreen() {
   } else {
     body = (
       <PlayersTable
-        players={rows}
+        players={sortedRows}
+        sort={sort}
+        onSort={(key) => setSort((current) => nextSort(current, key))}
         divisions={lookup}
         editDisabled={form !== null}
         onEdit={(player, opener) => openEdit(player, opener)}
@@ -402,6 +425,19 @@ export function PlayersScreen() {
               <option value="">{t('arrived.filter.all')}</option>
               <option value="present">{t('arrived.filter.present')}</option>
               <option value="missing">{t('arrived.filter.missing')}</option>
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
+          {/* ADM-003 item 6: the status filter, the same select control. */}
+          <label className="admin-select-wrap">
+            <span className="sr-only">{t('statusFilter.label')}</span>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as '' | PlayerStatus)}>
+              <option value="">{t('statusFilter.all')}</option>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t(`status.${status}`)}
+                </option>
+              ))}
             </select>
             <ChevronDown aria-hidden="true" />
           </label>

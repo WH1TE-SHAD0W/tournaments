@@ -7,6 +7,10 @@
     "label": "Filtrovať podľa kategórie",
     "all": "Všetky kategórie"
   },
+  "statusFilter": {
+    "label": "Filtrovať podľa stavu",
+    "all": "Všetky stavy"
+  },
   "table": {
     "caption": "Zoznam hráčov turnaja"
   },
