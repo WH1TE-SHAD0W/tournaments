@@ -10,7 +10,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`; #272), since #1317 one division `Deti` 0–18 in phase 1 (`divisions.test.ts`); items 6 and 7 within one phase on the server by #1317 (`reassignByAge` and `startSet` take the phase; `__tests__/phases.test.ts`), and on the screen by #1333 (`placeByRange` and `countByRange` per phase in `apps/web/src/features/divisions/timeline-model.ts`, one timeline per phase in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-counts.spec.ts`, `e2e/admin-division-phases.spec.ts`); item 11 by #1333 (the floating bar in `AgeTimeline.tsx` and `age-timeline.css`; `__tests__/AgeTimelineNarrow.test.tsx`, `e2e/admin-division-phases.spec.ts`); item 1's create only on the timeline by #1333 (the create form is removed); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`); items 7 to 10 by #1296 (`countByRange` in `apps/web/src/features/divisions/timeline-model.ts`, the drag preview from `AgeTimeline.tsx` to `DivisionsScreen.tsx`, `sortDivisionsByAge` in `divisions-model.ts`, the card foot in `DivisionCard.tsx` and `divisions.css`; `e2e/admin-division-counts.spec.ts`); items 6 and 7's club-player rule by #1323 (`divisionAge` in `computeDivisionSuggestion` and `countByRange`; on the screen `placeByRange` passes `clubPlayer` to `suggestSplit`); item 11 on a touch screen (a tap anywhere inside a narrow block reaches it) by #1339 (`AgeTimeline.tsx`, `age-timeline.css`; `e2e/admin-division-timeline-edit.spec.ts`)
 - **Acceptance:**
   1. A new tournament starts with phase 1 (DIV-012) holding one division covering ages 0–18, any
@@ -35,7 +35,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      The reassignment is one audit entry ("divisions reassigned by age") with the counts and no names.
      A club player under 18 (ADM-018) is placed as if their age were 18, never in the 0–18 division.
   7. On the divisions screen (timeline blocks and division cards), a division in stage `pool` shows
-     the number of active players of its phase (DIV-012) whose age and sex fit its range, wherever
+     the number of active, present players (ADM-021) of its phase (DIV-012) whose age and sex fit its range, wherever
      they are stored (in no division or in another division in stage `pool`); a player who fits two
      divisions counts in the one with the narrowest age range, tie by name (the rule of item 6). A
      started division shows the players it holds, and they are not counted in any other division. A
@@ -46,6 +46,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      A club player under 18 (ADM-018) counts as if their age were 18: in the narrowest adult range
      that fits their sex, never in the 0–18 division; with no such division they count as a player
      who fits no division. A club player aged 18 or over counts by their age as anyone else.
+     A player who is not present counts in no division in stage `pool`, also when stored, moved or placed there by
+     hand; once ticked they count by the rules above.
   8. While an edge is dragged on the timeline, the blocks, the cards' counts, captions and age fields
      follow the dragged ranges (a live preview), and keep them until the save answers.
   9. The division cards are listed by lower age, then by sex rule (any sex, men, women), then by name
@@ -82,7 +84,12 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: items 1, 6, 7 (per phase) and 11 implemented via #1317 (server) and #1333 (screen); the club-player change of
   items 6 and 7 delivered by #1323; status implemented.
   2026-12-21: item 11 on a touch screen: the age seam button sits outside the block, so a tap inside a narrow block opens its bar (settled by default, 2026-12-21, #1339).
+  2026-12-24: owner's decision (#1476, epic #1475): item 7 counts present players only. Status back
+  to accepted until #1478's build.
 - **Default:** Item 1: the division of a new tournament is named "Deti" (settled by default, 2026-12-20, #1317). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273). Items 6 and 7: saving a timeline edit (range, sex rule, create, merge, split) does not store active players who are in no division yet; they count in the division they fit (item 7) and are stored in it when it starts (DIV-004 item 3) (settled by default, 2026-12-20, #1295, #1317). Item 7: a player the admin moved by hand, and a stored player who fits no division in stage `pool` of the phase, count in the division they are in, so the card's count is exactly the set its start takes (settled by default, 2026-12-20, #1317). Item 11: a block shows its split buttons inside it when it is at least 8 % of the timeline wide and its name and count when at least 5.2 % wide; below that, they move to the floating bar (settled by default, 2026-12-20, #1317). Item 11: on a touch screen the age seam button sits on the seam edge just above the block (below it on the Ženy lane) with its tap area outside the block, so a tap anywhere inside a narrow block opens it (settled by default, 2026-12-21, #1339).
+  Item 7: the timeline's density line and age bars keep showing every active player of the phase, present or not, so the
+  age ranges can be planned before the players arrive; only the numbers count present players (settled by default,
+  2026-12-24, #1476).
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** retired
@@ -132,7 +139,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      forward only by an explicit admin action.
   2. Each move shows a confirmation screen listing what will be locked.
   3. Starting a division (generating its groups) records its start time and, in the same
-     transaction, stores in it every player DIV-001 item 7 counts for it: the active players of its
+     transaction, stores in it every player DIV-001 item 7 counts for it: the active, present (ADM-021) players of its
      phase whose age and sex fit it best (the narrowest range, DIV-001 item 6), in no division, in
      another division in stage `pool` or already in it, unless they were moved by hand or placed in a
      group elsewhere; and the players it holds who have no age or sex, were moved there by hand, are
@@ -148,6 +155,13 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   5. The start confirmation warns when club players (ADM-018) would be more than a quarter of a
      group's players, from the planned group sizes and the players already placed; it is a warning only, the admin may start anyway or regroup by
      hand (ADM-019 item 3).
+  6. A player who is not present is left out of the start automatically: an active player the division holds who is not
+     present is released to no division in the same transaction, losing a manual mark and a place in its groups. They are
+     not withdrawn. The start confirmation says how many players start and lists the names of those left out (the active
+     players who are not present and would count for this division if they were). Default: a start with no present player
+     is refused (409 `INVALID_STATE`, field `arrived`) and the confirmation says why. Someone who arrives later is ticked
+     and then moved by hand (DIV-003) or by "Vytvoriť ďalšiu fázu" (DIV-012). Default: moving a player who is not present
+     into a started division is refused the same way until they are ticked. The rule holds for every way a start runs.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 3 changed: starting no longer closes registration, and
   the start takes the division's fitting players of its phase, with the real count in the confirmation.
@@ -156,6 +170,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-20: item 5 delivered by #1326.
   2026-12-20: item 3 implemented via #1317 (server) and #1333 (confirmation); status stays accepted until the bracket moves.
   2026-12-21: item 3 reworded to match DIV-001 item 7: a held player who was not moved by hand and fits another division in stage `pool` is released, not kept; the server already does this (settled by default, 2026-12-21, #1339).
+  2026-12-24: owner's decision (#1476, epic #1475): item 3 takes present players only and item 6
+  added (missing players left out automatically, not only warned about). The refusals settled by default, 2026-12-24.
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
@@ -338,16 +354,17 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109. 2026-12-19: item 1 implemented via #1113; status implemented.
 
 ### DIV-012 Phases and the stats block
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1, 3 and 5 on the server by #1317 (`phase` on `players` and `divisions`, migration 0026; `latestPhase` in `apps/server/src/modules/registration/service.ts`; `createNextPhase` and `POST /api/admin/t/<id>/divisions/next-phase` in `apps/server/src/modules/divisions/`; test `apps/server/src/modules/divisions/__tests__/phases.test.ts`); items 2 and 4 and item 3's confirmation by #1333 (`PhaseStatsBlock.tsx`, `phaseStats`, `nextPhaseMoves`, `phasesOf` and `playersOfPhase` in `timeline-model.ts`, `createNextPhase` in `divisions-api.ts`, the stacked phases in `DivisionsScreen.tsx`; `__tests__/timeline-model.test.ts`, `__tests__/DivisionsScreen.test.tsx`, `e2e/admin-division-phases.spec.ts`)
 - **Acceptance:**
   1. Every player and every division belongs to a phase ("Fáza"), stored as an integer phase number
      on the player and on the division (no separate table). Existing players and divisions are in
      phase 1. A new player (QR or admin add) is in the tournament's latest phase.
-  2. At the top of the divisions screen a stats block shows four counts of the tournament's active
+  2. At the top of the divisions screen a stats block shows five counts of the tournament's active
      players: **Registrovaní** (all), **Priradení** (counted in a division in stage `pool` by DIV-001
-     item 7), **Hrajú** (in a started division, any stage after `pool`) and **Nepriradení** (counted
-     in no division). Priradení + Hrajú + Nepriradení = Registrovaní. Under Nepriradení is the button
+     item 7), **Hrajú** (in a started division, any stage after `pool`), **Nepriradení** (present,
+     counted in no division) and, on its own, **Neprítomní** (not present, ADM-021, and in no started division).
+     Priradení + Hrajú + Nepriradení + Neprítomní = Registrovaní. Under Nepriradení is the button
      **"Vytvoriť ďalšiu fázu"**.
   3. "Vytvoriť ďalšiu fázu" opens a confirmation pop-up that shows how many players and divisions
      move. On confirm, in one transaction and one audit entry (the new phase number and the counts
@@ -373,6 +390,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   pop-up, a new player in the latest phase, the median and the empty case of item 3 d, and the
   refusal of a phase with nothing to move settled by default, 2026-12-20, #1317. 2026-12-20: implemented via #1317
   (server) and #1333 (screen); status implemented.
+  2026-12-24: owner's decision (#1476, epic #1475): item 2 gets the separate count "Neprítomní";
+  players who are not present are not in any other count but Registrovaní. Item 3 is unchanged: players who are not present
+  move to the new phase too. Status back to accepted until #1478's build.
 - **Default:** Item 3 d: the median is the lower middle age of the phase's players with an age (for
   an even count the smaller of the two middle ages); with no player with an age, the division covers
   0–18; the division is named "Fáza N+1" (settled by default, 2026-12-20, #1317). Item 3: the
