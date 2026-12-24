@@ -1,7 +1,7 @@
 import { useTournamentId } from '@/lib/tournament-path';
 import '../dashboard/dashboard.css';
 import './tv.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
@@ -108,7 +108,11 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   // division per page; every page shows in the same round, one after another. Below the TV layout the page scrolls,
   // so all the groups are one page, grouped per division (`null` from TvFit).
   const [area, setArea] = useState<{ width: number; height: number } | null>(TV_STAGE);
+  // The support page's title is smaller, so its room is taller (tv.css, SPN-013). That room never counts: it would page
+  // the standings differently, change the round's length and move the rotation off the support page.
+  const supportShown = useRef(false);
   const onArea = useCallback((next: { width: number; height: number } | null) => {
+    if (supportShown.current) return;
     setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
   }, []);
   const standingsPages = area
@@ -118,6 +122,10 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const rotation = { standings: standingsCount, bracket: brackets.length > 0, sponsors: sponsors.length > 0, support: !!support, pages: pages.length };
   const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
+  // Set before the browser reports the room's new size.
+  useLayoutEffect(() => {
+    supportShown.current = view === 'support';
+  }, [view]);
   const page = Math.min(slide.page, pages.length - 1);
   const cycle = tvCycleAt(elapsed, rotation);
   const shownBracket = brackets.length > 0 ? brackets[cycle % brackets.length] : undefined;

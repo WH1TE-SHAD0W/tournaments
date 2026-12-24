@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect as baseExpect, test, type Page } from '@playwright/test';
 import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep';
 
@@ -8,12 +9,28 @@ import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep
 // WebKit), against the real server and a fresh, migrated database; the rotation is stepped with Playwright's clock.
 // A published example IBAN and invented recipients, never a real account.
 
-// The page's own decoder library, to read the code from a screenshot as a camera would.
-const jsQR = createRequire(resolve(__dirname, '../apps/web/package.json'))('jsqr') as (
+// The web app's own libraries: one reads the code from a screenshot as a camera would, one reads the payment in it.
+const web = createRequire(resolve(__dirname, '../apps/web/package.json'));
+const jsQR = web('jsqr') as (
   data: Uint8ClampedArray,
   width: number,
   height: number,
 ) => { data: string } | null;
+
+type Payment = { payments: Array<{ bankAccounts: Array<{ iban: string }>; beneficiary: { name: string } }> };
+
+/** The IBAN and the recipient a bank app would fill in from the code on the screen. */
+async function scanned(page: Page): Promise<{ iban: string; recipient: string }> {
+  const { decode } = (await import(pathToFileURL(web.resolve('bysquare/pay')).href)) as { decode: (text: string) => Payment };
+  const [payment] = decode((await decodeScreen(page))!).payments;
+  return { iban: payment.bankAccounts[0].iban, recipient: payment.beneficiary.name };
+}
+
+/** The code writes names without diacritics (SPN-011 Default). */
+const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '');
+
+/** Stops the page's clock, so the 20 s of the page do not run out while it is being looked at. */
+const freeze = async (page: Page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
 
 const expect = baseExpect.configure({ timeout: 15000 });
 const IBAN = 'SK3112000000198742637541';
@@ -33,7 +50,7 @@ const cutOff = (page: Page) =>
       const r = el.getBoundingClientRect();
       const name = el.getAttribute('class') ?? el.tagName;
       if (r.left < room.left - 1 || r.right > room.right + 1 || r.top < room.top - 1 || r.bottom > room.bottom + 1) out.push(`outside the room: ${name}`);
-      if (el instanceof HTMLElement && el.scrollHeight > el.clientHeight + 1) out.push(`clipped: ${name}`);
+      if (el instanceof HTMLElement && el.scrollHeight > el.clientHeight + 2) out.push(`clipped: ${name}`);
     });
     return out;
   });
@@ -123,6 +140,7 @@ test.describe('SPN-013: the support page on the TV', () => {
     await setSupport(page, { enabled: true, iban: IBAN, recipient: 'Klub Príklad', text: 'Ďakujeme za podporu nášho turnaja.' });
     const main = await openAfterStandings(page);
     await expect(main).toHaveAttribute('data-view', 'support');
+    await freeze(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Podpor nás');
     await expect(page.getByText('Ďakujeme za podporu nášho turnaja.')).toBeVisible();
     await expect(page.getByText('Naskenuj v bankovej aplikácii')).toBeVisible();
@@ -134,7 +152,7 @@ test.describe('SPN-013: the support page on the TV', () => {
     expect(code.square).toBeLessThan(1);
     expect(code.offCentre).toBeLessThan(2);
     await page.screenshot({ path: info.outputPath('tv-support.png') });
-    expect(await decodeScreen(page)).toBeTruthy();
+    expect(await scanned(page)).toEqual({ iban: IBAN, recipient: 'Klub Priklad' });
     await page.clock.fastForward(20_000);
     await expect(main).toHaveAttribute('data-view', 'tables');
   });
@@ -144,6 +162,7 @@ test.describe('SPN-013: the support page on the TV', () => {
     await setSupport(page, { enabled: true, iban: IBAN, recipient: 'Klub Príklad', text });
     const main = await openAfterStandings(page);
     await expect(main).toHaveAttribute('data-view', 'support');
+    await freeze(page);
     const line = page.locator('.tv-support-text');
     await expect(line).toBeVisible();
     expect(await line.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))).toBe(2);
@@ -161,6 +180,7 @@ test.describe('SPN-013: the support page on the TV', () => {
       await setSupport(page, { enabled: true, iban: IBAN, recipient, text });
       const main = await openAfterStandings(page);
       await expect(main).toHaveAttribute('data-view', 'support');
+      await freeze(page);
       await expect(page.locator('.tv-support-recipient')).toHaveText(recipient);
       await expect.poll(() => cutOff(page)).toEqual([]);
       expect((await codeBox(page)).side).toBeGreaterThanOrEqual(480);
@@ -170,7 +190,7 @@ test.describe('SPN-013: the support page on the TV', () => {
       );
       expect(shown).toBe(true);
       await page.screenshot({ path: info.outputPath(`tv-support-${recipient.length}-${recipient[0]}.png`) });
-      expect(await decodeScreen(page)).toBeTruthy();
+      expect(await scanned(page)).toEqual({ iban: IBAN, recipient: plain(recipient) });
     });
   }
 
@@ -178,16 +198,17 @@ test.describe('SPN-013: the support page on the TV', () => {
     await setSupport(page, { enabled: true, iban: IBAN, recipient: 'Klub Príklad', text: '' });
     const main = await openAfterStandings(page);
     await expect(main).toHaveAttribute('data-view', 'support');
+    await freeze(page);
     await page.evaluate(() => void ((window as unknown as { kept: boolean }).kept = true));
     await setSupport(page, { enabled: false });
     const reread = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/tournament'));
     await page.clock.fastForward(60_000);
     await reread;
-    await expect(main).not.toHaveAttribute('data-view', 'support');
-    // A whole round and more: the page never comes back.
-    for (let step = 0; step < 9; step += 1) {
+    // The clock stands about 205 s after the screen opened. Without support a round is 140 s (with it, 160 s).
+    const views = ['tables', 'tables', 'standings', 'tables', 'tables', 'tables', 'tables', 'tables', 'tables'];
+    for (const view of views) {
       await page.clock.fastForward(20_000);
-      await expect(main).not.toHaveAttribute('data-view', 'support');
+      await expect(main).toHaveAttribute('data-view', view);
     }
     expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
   });

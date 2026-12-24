@@ -78,7 +78,7 @@ scaled to fit the screen without cutting anything off. With brackets in
 several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
 item 4). Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors or support is on.
 
-**Partneri turnaja.** When the tournament has sponsors, each round ends with one page of them for 20 seconds, after the
+**Partneri turnaja.** When the tournament has sponsors, each round has one page of them for 20 seconds, after the
 standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and
 long texts are drawn smaller, so keep the texts short. The TV reads the list again every minute, also while the
 connection is down; if it cannot be read, the last one stays. A new sponsor shows the next time the page comes up

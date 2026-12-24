@@ -835,3 +835,54 @@ describe('SPN-013: the support page on the TV', () => {
     expect(title()).not.toBe('Podpor nás');
   });
 });
+
+describe('SPN-013: the support page changes no other view', () => {
+  it('SPN-013 AC1, AC3, DSH-007 AC4: the taller room of the support page does not repage the standings, so it stays its 20 s', async () => {
+    // 14 groups of 2 in 3 columns: 5 rows of 162 px, two standings pages in the usual 700 px room, one in a 900 px room.
+    standingsGet.mockResolvedValue(standings(14));
+    tournamentGet.mockResolvedValue(
+      okJson({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', support: { iban: 'SK3112000000198742637541', recipient: 'Klub Príklad', text: '' } }),
+    );
+    const observers: Array<() => void> = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+    // jsdom has no layout: the room is taller on the support page, whose title is smaller (tv.css).
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return document.querySelector('main.tv-mode')?.getAttribute('data-view') === 'support' ? 900 : 700;
+    });
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1720);
+    try {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      let clock = 0;
+      renderTab(<TvScreen now={() => clock} />);
+      await screen.findByText('Mária Kováčová');
+      await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+      await screen.findByText(/UT 29\. DEC/);
+      const at = async (ms: number) => {
+        clock = ms;
+        await act(async () => {
+          vi.advanceTimersByTime(TV_TICK_MS);
+        });
+        // The browser tells every observer about the room after the view changes.
+        await act(async () => observers.forEach((callback) => callback()));
+        return screen.getByRole('heading', { level: 1 }).textContent;
+      };
+      expect(await at(120_000)).toBe('Ženy — skupiny');
+      expect(screen.getByText('STRANA 1 / 2')).toBeTruthy();
+      expect(await at(160_000)).toBe('Podpor nás');
+      expect(await at(161_000)).toBe('Podpor nás');
+      expect(await at(179_000)).toBe('Podpor nás');
+      expect(await at(180_000)).toBe('Práve pri stole');
+      expect(await at(300_000)).toBe('Ženy — skupiny');
+      expect(screen.getByText('STRANA 1 / 2')).toBeTruthy();
+    } finally {
+      height.mockRestore();
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+});
