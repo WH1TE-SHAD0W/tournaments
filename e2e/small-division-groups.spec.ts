@@ -8,8 +8,8 @@ import { expect as baseExpect, test, type APIRequestContext, type Page } from '@
 // and 4, BRK-001 item 4, BRK-006 item 4). Phone project (390x844, WebKit); the groups page is also opened at desktop
 // size (1920x1080) in a second browser context. Nothing is faked: the spec starts the real server against a fresh,
 // migrated Postgres database of its own (`createTestDatabase`, PLT-009) and a Vite dev server whose /api and /ws proxy
-// points at that server (factory lesson #733). The division of four players has a stored "straight to the bracket"
-// choice, which the start ignores: it makes one group. The admin turns two divisions on, watches the standings change
+// points at that server (factory lesson #733). The division of four players plays one group and, left automatic
+// (DIV-005 item 5), has no bracket. The admin turns two divisions on, watches the standings change
 // live while group matches are recorded, and completes the small division from its group standings. Names are
 // synthetic (docs/05-slovak.md); the PIN, the admin password and the signing secrets are made here for this run only
 // and never printed.
@@ -109,7 +109,7 @@ try {
 process.exit(0);
 `;
 
-/** One tournament (PIN hash only), one division in the pool with four players and a stored straight_to_bracket (ignored since #1321), two tables. */
+/** One tournament (PIN hash only), one division in the pool with four players, two tables. */
 function seedRows() {
   return {
     tournament: {
@@ -122,7 +122,7 @@ function seedRows() {
       pinVersion: 1,
     },
     divisions: [
-      { id: DIVISION, tournamentId: 'current', name: DIVISION_NAME, smallDivisionChoice: 'straight_to_bracket' },
+      { id: DIVISION, tournamentId: 'current', name: DIVISION_NAME },
       // A second division with groups, to stack under the first (DIV-013 item 2).
       { id: OTHER, tournamentId: 'current', name: OTHER_NAME, minAge: 50, maxAge: 99 },
     ],
@@ -313,7 +313,7 @@ test.describe('DIV-013, DIV-005, BRK-006: the groups page and a small division t
     await signInAdmin(page.context().request, stack!);
   });
 
-  test('DIV-005 AC3: a division of four players with a stored straight_to_bracket starts into one group', async ({ page }) => {
+  test('DIV-005 AC3: a division of four players starts into one group', async ({ page }) => {
     const s = stack!;
     const request = page.context().request;
     await startAndLock(request, s, DIVISION);

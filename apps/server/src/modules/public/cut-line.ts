@@ -14,19 +14,19 @@ export type PublicQualifiers = PublicStandings['divisions'][number]['qualifiers'
  * After the bracket is confirmed the qualifiers are the players of the division's playoff matches.
  */
 export function publicQualifiers(input: ComputeInput, bracketPlayers: ReadonlySet<string>): PublicQualifiers {
-  const rule = { mode: input.division.qualifiersMode, count: input.division.qualifiersCount };
-  const none: PublicQualifiers = { ...rule, status: 'none', qualified: [], tied: [] };
   let view: QualifiersView;
   try {
     view = computeQualifiers(input).view;
   } catch {
     // A rule the groups cannot meet must not take the standings down with it: no line rather than no tab.
-    return none;
+    return { mode: input.division.qualifiersMode, count: input.division.qualifiersCount, everyone: false, status: 'none', qualified: [], tied: [] };
   }
+  // BRK-002 item 4: for one group with a bracket the number that really advances, and whether that is everyone.
+  const rule = { ...view.rule, everyone: view.everyone };
   if (view.status === 'confirmed') {
     return { ...rule, status: 'final', qualified: [...bracketPlayers].sort(), tied: [] };
   }
-  if (view.status === 'no_groups') return none;
+  if (view.status === 'no_groups') return { ...rule, status: 'none', qualified: [], tied: [] };
   const qualified = view.qualifiers.map((q) => q.playerId);
   const inSet = new Set(qualified);
   const tied = new Set<string>();

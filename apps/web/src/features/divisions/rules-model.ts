@@ -1,6 +1,6 @@
 import { bergerRounds, groupSizes } from '@tournaments/rules';
 import { applyDivisionFormat, changedFormatKeys, divisionOwnFormat, type FormatChoice, type FormatKey } from '../setup/setup-model';
-import { DEFAULT_GROUP_SIZE, offersSmallChoice, type AdminDivision, type RuleChange } from './divisions-model';
+import { DEFAULT_GROUP_SIZE, SMALL_DIVISION_LIMIT, type AdminDivision, type RuleChange } from './divisions-model';
 
 /**
  * The rules pop-up of a division (#1116): its age and sex rule (DIV-001 AC2), how its groups are sized (DIV-005 AC1) and
@@ -63,19 +63,16 @@ export interface GroupPlan {
 
 /**
  * The group plan for the current active players, as the server's draw makes it (`groupSizes` with the target size or the
- * group count; a division under 6 players that chose one group gets one group). Null while an input is invalid.
+ * group count; a division under 6 players always gets one group, DIV-005 item 3). Null while an input is invalid.
  */
 export function groupPlan(
   playerCount: number,
   mode: SizingMode,
   sizeText: string,
   countText: string,
-  smallChoice: AdminDivision['smallDivisionChoice'],
 ): GroupPlan | null {
   if (checkSizing(mode, sizeText, countText) !== null) return null;
-  // DIV-005 item 3 (#1321): under 6 players the start always makes one group, whatever the stored choice.
-  void smallChoice;
-  const oneGroup = offersSmallChoice(playerCount);
+  const oneGroup = playerCount < SMALL_DIVISION_LIMIT;
   const sizes = groupSizes(playerCount, oneGroup ? { groupCount: 1 } : mode === 'size' ? { targetSize: Number(sizeText.trim()) } : { groupCount: Number(countText.trim()) });
   const matches = sizes.reduce((sum, size) => sum + groupMatchCount(size), 0);
   return { sizes, matches };

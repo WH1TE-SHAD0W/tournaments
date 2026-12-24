@@ -1,6 +1,7 @@
 /**
- * Final placings of a division without a bracket (BRK-006 item 4, DIV-005 item 4): a division whose groups hold fewer
- * than 6 players plays one group and its standings are the final placings.
+ * Final placings of a division without a bracket (BRK-006 item 4, DIV-005 items 4 to 6): it plays one group
+ * and that group's standings are the final placings. Also whether a division has a bracket at all (`skipsBracket`) and
+ * how many of a single group advance to one (`oneGroupAdvancing`, BRK-002 item 4).
  *
  * Takes the group's standings rows in their ranked order (RUL-008, the positions the public table shows: players the
  * ranking cannot separate share a position). Only eligible players get a place (BRK-006 item 3: a club player or a
@@ -12,8 +13,27 @@
 
 import type { FinalPlace } from './finalPlacings.js';
 
-/** The fewest players in a division's groups that still go on to a bracket (DIV-005 items 3 and 4). */
+/**
+ * A division with fewer players than this always plays one group (DIV-005 item 3), and while its organiser has not
+ * chosen, such a group is not followed by a bracket (item 5).
+ */
 export const SMALL_DIVISION_LIMIT = 6;
+
+/** The fewest eligible players a bracket from one group needs, and the fewest who may advance to it (DIV-005 item 6, BRK-002 item 4). */
+export const ONE_GROUP_BRACKET_MIN = 4;
+
+/** The organiser's choice for a division of one group (DIV-005 item 5); null is automatic. */
+export type OneGroupPlayoff = 'on' | 'off';
+
+export interface BracketQuestion {
+  /** How many groups the division plays. */
+  readonly groupCount: number;
+  /** Players in its groups who are not withdrawn. */
+  readonly players: number;
+  /** Of those, the ones who may advance: not club players (ADM-018). */
+  readonly eligible: number;
+  readonly choice: OneGroupPlayoff | null;
+}
 
 export interface GroupStandingRow {
   readonly playerId: string;
@@ -29,12 +49,23 @@ export interface GroupPlacing {
 }
 
 /**
- * Whether a division skips the bracket (DIV-005 item 4): it plays one group (BRK-006 item 4: "its one group's
- * standings") and that group holds fewer than 6 players. A division of two or more groups keeps its bracket even when
- * withdrawals leave it under 6, since standings of several groups do not make one order of places.
+ * Whether a division has no bracket and ends with its group standings (DIV-005 items 4 to 6). Only a division of one
+ * group can: the standings of several groups do not make one order of places, so two or more always go on to a bracket.
+ * One group with fewer than 4 eligible players never has one; otherwise the organiser's choice decides, and without a
+ * choice a group of 6 or more has a bracket and a smaller one does not.
  */
-export function skipsBracket(groupCount: number, playersInGroups: number): boolean {
-  return groupCount === 1 && playersInGroups < SMALL_DIVISION_LIMIT;
+export function skipsBracket({ groupCount, players, eligible, choice }: BracketQuestion): boolean {
+  if (groupCount !== 1) return false;
+  if (eligible < ONE_GROUP_BRACKET_MIN) return true;
+  return choice === null ? players < SMALL_DIVISION_LIMIT : choice === 'off';
+}
+
+/**
+ * How many advance from a single group that has a bracket (BRK-002 item 4): the number set when it is from 4 to the
+ * number of eligible players, else everyone (a stored number under 4, the usual 2 included, counts as everyone).
+ */
+export function oneGroupAdvancing(set: number, eligible: number): number {
+  return set >= ONE_GROUP_BRACKET_MIN && set < eligible ? set : eligible;
 }
 
 export function groupPlacings(rows: readonly GroupStandingRow[]): GroupPlacing[] {

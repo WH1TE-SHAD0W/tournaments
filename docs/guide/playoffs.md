@@ -7,8 +7,8 @@ own. Everything is on the console section **Pavúk** (`/admin/t/<id>/bracket`), 
 ## Step by step, for each division
 1. **Wait for the group matches.** While some are unfinished the preview says **Predbežné poradie** and how many are
    left; the bracket cannot be confirmed yet.
-2. **Set how many go through.** Under **Koľko hráčov postupuje**, choose **Z každej skupiny** (2 per group by default)
-   or **Spolu za kategóriu** with a total, and press **Uložiť pravidlo**. For a total the panel suggests a power of two
+2. **Set how many go through.** Under **Koľko hráčov postupuje**, choose **Z každej skupiny** (2 per group by default;
+   one group sends [everyone or at least 4](#a-division-of-one-group-with-or-without-a-bracket)) or **Spolu za kategóriu** with a total, and press **Uložiť pravidlo**. For a total the panel suggests a power of two
    (8, 16, …) so the bracket needs no byes.
 3. **Check the qualifiers.** The green line **Hranica postupu** follows the last player who goes through. A club
    player ([admin-players.md](admin-players.md#club-players)) keeps their place in the group but never goes through:
@@ -52,9 +52,21 @@ the final placings. The public **Play-off** tab draws the same bracket for spect
   complete again.
 - **Náhľad pavúka sa nepodarilo načítať** or **Umiestnenia sa nepodarilo načítať**: press **Skúsiť znova**.
 
-## A division without a bracket (under 6 players)
-A division whose groups hold fewer than 6 players (withdrawn players do not count) plays one group and no bracket
-(DIV-005 item 4, BRK-001 item 4). Going straight to the bracket is no longer offered.
+## A division of one group: with or without a bracket
+A division of one group can end with a bracket or with its group standings (DIV-005 items 4 to 6, BRK-001 item 4). A
+division of two or more groups always has a bracket.
+- **Automatic**, until the organiser chooses: no bracket with fewer than 6 players in the group (withdrawn players do not
+  count), a bracket from 6.
+- **On or off**: the organiser's choice, which can change until the bracket is confirmed or the division is completed,
+  also after the groups are locked. Switching the bracket on clears places already fixed from the standings. The server
+  takes the choice (`oneGroupPlayoff` in `PATCH /api/admin/divisions/:id`); its switch in the rules window comes with #1499.
+- With fewer than 4 players who can go through (not withdrawn, not club players) there is never a bracket.
+
+**With a bracket** every player of the group who can go through advances, so the standings show no cut line. To send
+fewer, set a number from 4 under **Koľko hráčov postupuje**; a smaller one is refused, and the usual 2 per group counts
+as everyone.
+
+**Without a bracket:**
 1. Open it in **Pavúk**. Instead of the bracket the screen says **Kategória bez pavúka**; a bracket cannot be confirmed
    for it, and the division never moves to the playoffs.
 2. Unplayed group matches can be forced as for any division (walkover or cancel).

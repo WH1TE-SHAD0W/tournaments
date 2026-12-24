@@ -95,37 +95,34 @@ describe('DIV-005 AC1: only the sizing that differs from the stored division is 
 
 describe('DIV-005 AC1 and RUL-005: the preview plan follows the rules package', () => {
   it('DIV-005 AC1: 14 players at target size 4 give 4 · 4 · 3 · 3 and 18 group matches', () => {
-    expect(groupPlan(14, 'size', '4', '2', null)).toEqual({ sizes: [4, 4, 3, 3], matches: 18 });
+    expect(groupPlan(14, 'size', '4', '2')).toEqual({ sizes: [4, 4, 3, 3], matches: 18 });
   });
 
   it('DIV-005 AC1: 14 players in 3 groups give 5 · 5 · 4 and 26 group matches (odd groups count no byes)', () => {
-    expect(groupPlan(14, 'count', '4', '3', null)).toEqual({ sizes: [5, 5, 4], matches: 26 });
+    expect(groupPlan(14, 'count', '4', '3')).toEqual({ sizes: [5, 5, 4], matches: 26 });
   });
 
   it('DIV-005 AC1: 7 players in 2 groups give 4 · 3 and 9 matches', () => {
-    expect(groupPlan(7, 'count', '4', '2', null)).toEqual({ sizes: [4, 3], matches: 9 });
+    expect(groupPlan(7, 'count', '4', '2')).toEqual({ sizes: [4, 3], matches: 9 });
   });
 
   it('DIV-005 AC1: an invalid input gives no plan', () => {
-    expect(groupPlan(14, 'size', '1', '2', null)).toBeNull();
-    expect(groupPlan(14, 'count', '4', '', null)).toBeNull();
+    expect(groupPlan(14, 'size', '1', '2')).toBeNull();
+    expect(groupPlan(14, 'count', '4', '')).toBeNull();
   });
 
   it('DIV-005 AC1: no players give no groups and no matches', () => {
-    expect(groupPlan(0, 'size', '4', '2', null)).toEqual({ sizes: [], matches: 0 });
+    expect(groupPlan(0, 'size', '4', '2')).toEqual({ sizes: [], matches: 0 });
   });
 
-  it('DIV-005 AC3: a small division that chose one group is one group whatever the sizing says', () => {
-    expect(groupPlan(5, 'count', '4', '3', 'one_group')).toEqual({ sizes: [5], matches: 10 });
+  it('DIV-005 AC3 (#1321): under 6 players the plan is one group whatever the sizing says', () => {
+    expect(groupPlan(5, 'count', '4', '3')).toEqual({ sizes: [5], matches: 10 });
+    expect(groupPlan(5, 'count', '4', '2')).toEqual({ sizes: [5], matches: 10 });
+    expect(groupPlan(4, 'size', '2', '2')).toEqual({ sizes: [4], matches: 6 });
   });
 
-  it('DIV-005 AC3 (#1321): under 6 players the plan is always one group, with no choice or a stored straight_to_bracket', () => {
-    expect(groupPlan(5, 'count', '4', '2', null)).toEqual({ sizes: [5], matches: 10 });
-    expect(groupPlan(4, 'size', '2', '2', 'straight_to_bracket')).toEqual({ sizes: [4], matches: 6 });
-  });
-
-  it('DIV-005 AC3: the one-group choice does not apply once the division has 6 or more players', () => {
-    expect(groupPlan(8, 'size', '4', '2', 'one_group')).toEqual({ sizes: [4, 4], matches: 12 });
+  it('DIV-005 AC3: from 6 players the sizing decides', () => {
+    expect(groupPlan(8, 'size', '4', '2')).toEqual({ sizes: [4, 4], matches: 12 });
   });
 });
 

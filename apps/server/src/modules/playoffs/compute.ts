@@ -2,13 +2,16 @@ import {
   applyTieCriterion,
   drawTie,
   groupTable,
+  oneGroupAdvancing,
   playerMatchResult,
   qualifiers as selectQualifiers,
   settleMiniRoundRobin,
   settlePlayIn,
   rankGroup,
+  skipsBracket,
   type FinishedMatch,
   type GroupPlayerStats,
+  type OneGroupPlayoff,
   type OpenTie,
   type RankedGroup,
   type RankingCriterion,
@@ -34,6 +37,8 @@ export interface ComputeInput {
     qualifiersCount: number;
     tieDecider: TieCriterion;
     tieDraw: unknown;
+    /** DIV-005 item 5: the organiser's choice for a division of one group; null is automatic. */
+    oneGroupPlayoff: OneGroupPlayoff | null;
   };
   groups: ReadonlyArray<{ id: string; name: string; locked: boolean }>;
   /** `clubPlayer` (ADM-018): ranked in the group, never a qualifier; absent counts as false. */
@@ -46,6 +51,33 @@ export interface ComputeInput {
     points: { winPoints: number; playedLossPoints: number; walkoverLossPoints: number };
     criteria: RankingCriterion[];
   };
+}
+
+/** The division's players who are not withdrawn, and of those the ones who may advance (no club player, ADM-018). */
+function playerCounts(members: ComputeInput['members']): { players: number; eligible: number } {
+  const playing = members.filter((m) => m.status !== 'withdrawn');
+  return { players: playing.length, eligible: playing.filter((m) => m.clubPlayer !== true).length };
+}
+
+/**
+ * DIV-005 items 4 to 6, BRK-001 item 4: whether the division has no bracket and completes from its group standings.
+ * Counted when asked, so a division that shrank after its start follows its new number of players. Every place of the
+ * server that asks goes through here.
+ */
+export function skipsBracketOf(input: Pick<ComputeInput, 'groups' | 'members'> & { division: Pick<ComputeInput['division'], 'oneGroupPlayoff'> }): boolean {
+  return skipsBracket({ groupCount: input.groups.length, ...playerCounts(input.members), choice: input.division.oneGroupPlayoff });
+}
+
+/**
+ * How many advance: the stored rule, or for one group with a bracket the number of BRK-002 item 4. `everyone` is true
+ * when that is every eligible player, so there is no cut line.
+ */
+function advancingRule(input: ComputeInput): { rule: QualifiersView['rule']; everyone: boolean } {
+  const { qualifiersMode: mode, qualifiersCount: set } = input.division;
+  if (input.groups.length !== 1 || skipsBracketOf(input)) return { rule: { mode, count: set }, everyone: false };
+  const { eligible } = playerCounts(input.members);
+  const count = oneGroupAdvancing(set, eligible);
+  return { rule: { mode, count }, everyone: count === eligible };
 }
 
 export interface PlayerRef {
@@ -99,7 +131,10 @@ export interface SkippedGroupView {
 
 export interface QualifiersView {
   divisionId: string;
+  /** For one group with a bracket the number that really advances (BRK-002 item 4), not the stored one. */
   rule: { mode: 'per_group' | 'total'; count: number };
+  /** BRK-002 item 4: one group with a bracket sends every eligible player on, so there is no cut line. */
+  everyone: boolean;
   /** The division's own criterion, tried first on every tie (RUL-010 item 4); the admin's decider is for the last spot. */
   criterion: TieCriterion;
   status: QualifiersStatus;
@@ -304,7 +339,7 @@ function skippedByGroup(
  */
 export function computeQualifiers(input: ComputeInput): { view: QualifiersView; pending: PendingDraw[] } {
   const { division, settings } = input;
-  const rule = { mode: division.qualifiersMode, count: division.qualifiersCount };
+  const { rule, everyone } = advancingRule(input);
   const groupName = new Map(input.groups.map((g) => [g.id, g.name]));
   const locked = input.groups.filter((g) => g.locked).sort((a, b) => byText(a.id, b.id));
   const lockedIds = new Set(locked.map((g) => g.id));
@@ -331,7 +366,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
 
   const confirmed = division.stage === 'playoffs' || division.stage === 'completed';
   const emptyView = (status: QualifiersStatus): QualifiersView => ({
-    divisionId: division.id, rule, criterion: division.tieDecider, status, complete: status === 'confirmed', unfinishedMatches,
+    divisionId: division.id, rule, everyone, criterion: division.tieDecider, status, complete: status === 'confirmed', unfinishedMatches,
     qualifiersFinal: false, seedsFinal: false, qualifiers: [],
     cutLine: { total: 0, groups: [] }, seedTies: [], groupTies: [], lastSpotTie: null, skipped: [],
   });
@@ -486,7 +521,7 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   return {
     pending: status === 'seed_draw_pending' ? pending : [],
     view: {
-      divisionId: division.id, rule, criterion: division.tieDecider, status, complete, unfinishedMatches,
+      divisionId: division.id, rule, everyone, criterion: division.tieDecider, status, complete, unfinishedMatches,
       qualifiersFinal: complete && rulesFinal,
       seedsFinal: status === 'settled',
       qualifiers: qualifierViews,

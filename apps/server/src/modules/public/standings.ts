@@ -127,7 +127,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
     return publicQualifiers({
       division: {
         id: d.id, name: d.name, stage: d.stage, qualifiersMode: d.qualifiersMode, qualifiersCount: d.qualifiersCount,
-        tieDecider: d.tieDecider, tieDraw: d.tieDraw,
+        tieDecider: d.tieDecider, tieDraw: d.tieDraw, oneGroupPlayoff: d.oneGroupPlayoff,
       },
       groups: groupRows.filter((g) => g.divisionId === d.id).map((g) => ({ id: g.id, name: g.name, locked: true })),
       members: memberRows.filter((m) => inDivision(m.groupId)),

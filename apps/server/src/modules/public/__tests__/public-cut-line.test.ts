@@ -171,7 +171,7 @@ describe('DSH-004 AC2 / BRK-002 item 2: the public standings carry the cut line'
       await playRoundRobin(db, 'g-A', a!, () => 5);
       await playRoundRobin(db, 'g-B', b!, () => 5);
       const { text, division } = await standings(db);
-      expect(Object.keys(division.qualifiers).sort()).toEqual(['count', 'mode', 'qualified', 'status', 'tied']);
+      expect(Object.keys(division.qualifiers).sort()).toEqual(['count', 'everyone', 'mode', 'qualified', 'status', 'tied']);
       for (const word of ['"seed', 'draw', 'decider', 'withdrawn', 'token-', '"age"', '"sex"']) expect(text).not.toContain(word);
     } finally {
       await cleanup();

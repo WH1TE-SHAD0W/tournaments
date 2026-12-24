@@ -97,7 +97,7 @@ A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `
 | `best_of_overrides` | text (JSON) | no | `'{}'` | best-of per stage or playoff row: `group`, `playoffRows` (`preliminary`, `roundOf64`, `roundOf16`, `semiFinal`, `final`, counted from the final); older `playoffRounds` and `playoff` read only (DIV-010) |
 | `stage` | text | no | `pool` | `pool`, `started`, `group_stage`, `playoffs`, `completed` (DIV-004) |
 | `start_time` | timestamptz | yes | | when the division started |
-| `small_division_choice` | text | yes | | `one_group` only since #1338; a stored legacy `straight_to_bracket` is ignored and cleared at the start (DIV-005 item 3) |
+| `one_group_playoff` | text | yes | | whether one group is followed by a bracket: `on`, `off`, or null for automatic (DIV-005 items 5 to 7, #1498) |
 | `phase` | integer | no | `1` | the division's phase, "Fáza" (DIV-012, #1317) |
 
 ### `groups` (module `divisions`, `group-schema.ts`)
@@ -260,7 +260,7 @@ Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, 
 |---|---|---|---|---|
 | `id` | uuid, PK | no | random | |
 | `who` | varchar(255) | no | | the admin's e-mail, or `referee: <typed name> (<device id>)` **PD** |
-| `what` | varchar(100) | no | | the action, e.g. `player.delete`, `match.retire`, `division.small_choice` |
+| `what` | varchar(100) | no | | the action, e.g. `player.delete`, `match.retire`, `division.update` |
 | `before`, `after` | jsonb | yes | | the changed values; may hold player fields such as a name **PD** |
 | `match_id` | uuid | yes | | the match concerned |
 | `player_id` | uuid | yes | | the player concerned |
@@ -319,7 +319,7 @@ Changing one is a schema change.
 | `divisions.qualifiers_mode` | `per_group`, `total` | text enum (app) |
 | `divisions.bracket_mode` | `byes`, `play_in` | text enum (app) |
 | `divisions.tie_decider` | `head_to_head`, `sets_diff`, `points_diff` | text enum (app) |
-| `divisions.small_division_choice` | `one_group` (legacy `straight_to_bracket` ignored since #1338) | text enum (app), nullable |
+| `divisions.one_group_playoff` | `on`, `off` (null: automatic) | text enum (app), nullable |
 | `tables.status` | `free`, `in_play`, `out_of_service` | text enum (app) |
 | `matches.stage` | `group`, `playoff`, `decider` | text enum (app) |
 | `matches.status` | `scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled` | text enum (app) |
@@ -387,7 +387,7 @@ every name and nickname of the tournament, which no index can hold.
 
 ### Columns added for the playoffs (migration 0012, #186)
 - `divisions.qualifiers_mode` (text, `per_group` default; `qualifiers_count` holds the number for either mode).
-- `divisions.small_division_choice` (text, nullable, no default, no index; `one_group`, or null; migration 0015, #206; a legacy `straight_to_bracket` is ignored and cleared at the start since #1338). The admin's choice for a division under 6 active players (DIV-005 item 3); null until chosen. Set (or cleared with null) only through `PATCH /api/admin/divisions/:id`, refused at 6 or more active players and from the group lock on, and audited as `division.small_choice`. A division under 6 players always plays one group; the PATCH accepts only `one_group` or null (`straight_to_bracket` is a 400).
+- `divisions.one_group_playoff` (text, nullable, no default, no index; `on`, `off`, or null): see [One-group playoff](#one-group-playoff-migration-0031-1498). Until migration 0031 it was `small_division_choice` (migration 0015, #206), unused since #1338.
 - `divisions.bracket_draw` (jsonb, nullable, #893): unused since #1338 (owner's answer on #1321): the column stays, no migration (no migrations after the freeze), and nothing reads it; merging two players (`merge.ts`) still clears a legacy draw that names the removed record, so no stale id is left. It held the seed draw of a division that went straight to its bracket; that path is retired (DIV-005 item 4, BRK-004 items 4 to 6).
 - `divisions.tie_draw` (jsonb, nullable): the recorded random draws of the division, a list: `{ version: 1, draws: [{ kind, key, position, players, seed, chosen, spots? }] }`, ids only (no names). `kind` is `seed_order` (level players of different groups who all qualify, RUL-010 Default) or `tie_decider` (the admin's decider for a tie for the last spot, BRK-003: `decider` is `play_in`, `mini_round_robin` or `draw`; a draw keeps its `seed` and `chosen`, the other two keep their `matchIds`). `key` names the tie (finishing position plus the exact players and groups); a draw is used only for a tie with that key and only if drawing again from its `seed` gives its `chosen`. Read entry by entry with zod; an entry that cannot be read is ignored but kept when the column is written, and a column that is not this envelope is never overwritten.
 - `divisions.bracket_mode` values replaced by `byes` / `play_in`; existing rows became `byes`.
@@ -427,3 +427,15 @@ Set and cleared through `PUT /api/admin/players/:id/arrived` with `{ "arrived": 
 `arrived`). A repeated tick keeps the first time. A player added by hand gets it at once unless they land on the waitlist; QR
 registration and import leave it empty. Merging keeps the earlier time of the two; a withdrawal keeps it; a delete that
 keeps the row clears it. `GET /api/admin/players?arrived=true|false` filters the active players by it.
+
+### One-group playoff (migration 0031, #1498)
+`divisions.one_group_playoff` (text, nullable, no default, no index; `on`, `off`, null for automatic): DIV-005 items 5 to 7,
+owner's approved schema change. The migration renames the unused `small_division_choice` (`RENAME COLUMN`) and sets every
+old value (`one_group`, `straight_to_bracket`) to null. An image built before it reads the old column name and does not
+work on a migrated database, so a rollback past it is not possible without renaming the column back.
+Set through `PATCH /api/admin/divisions/:id` with `{ "oneGroupPlayoff": "on" | "off" | null }`, also after the groups are
+locked; refused once the bracket is confirmed or the division is completed (409 `INVALID_STATE`, field `oneGroupPlayoff`).
+Audited as `division.update` with the division before and after. When a change gives the division a bracket, the
+`players.final_placing` values fixed from its group standings are cleared in the same transaction. What it decides is one function, `skipsBracket` in
+`packages/rules`: only one group can be without a bracket, always with fewer than 4 eligible players; null means no
+bracket under 6 players who are not withdrawn.

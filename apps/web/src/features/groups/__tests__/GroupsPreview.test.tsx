@@ -78,7 +78,7 @@ function fakeServer(options: { answers?: Record<string, Answer[]>; groups?: Boar
     const path = url.split('?')[0];
     if (method === 'GET' && path.endsWith('/api/admin/divisions')) return json(200, [{ id: 'div-a', name: 'Muži' }]);
     if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/groups')) return json(200, state.groups);
-    if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/group-sizes')) return json(200, { playerCount: 10, groupSizes: [4, 3, 3], smallDivisionOptions: [] });
+    if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/group-sizes')) return json(200, { playerCount: 10, groupSizes: [4, 3, 3] });
     if (method === 'GET' && path.endsWith('/api/admin/players')) return json(200, { players: [] });
     const last = path.split('/').pop() ?? '';
     if (method === 'POST' && (last === 'move' || last === 'swap')) {
