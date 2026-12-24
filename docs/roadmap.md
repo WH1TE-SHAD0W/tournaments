@@ -8,7 +8,7 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Generated from live GitHub Issues: **498 wave/factory tasks** across **43 epics** (**476 done**, **1 startable**, **6 needs the owner's decision**, **15 locked**).
+Generated from live GitHub Issues: **503 wave/factory tasks** across **43 epics** (**476 done**, **6 startable**, **6 needs the owner's decision**, **15 locked**).
 
 | Wave | Milestone | Total | Done | Startable | Needs owner | Locked |
 |---|---|---|---|---|---|---|
@@ -18,13 +18,18 @@ Generated from live GitHub Issues: **498 wave/factory tasks** across **43 epics*
 | 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 85 | 85 | 0 | 0 | 0 |
 | 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 52 | 52 | 0 | 0 | 0 |
 | 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 67 | 67 | 0 | 0 | 0 |
-| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 51 | 47 | 0 | 1 | 3 |
-| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 11 | 5 | 1 | 0 | 5 |
+| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 55 | 47 | 4 | 1 | 3 |
+| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 12 | 5 | 2 | 0 | 5 |
 | — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 16 | 16 | 0 | 0 | 0 |
-| **Total** | **Waves 0–7 + Factory** | **498** | **476** | **1** | **6** | **15** |
+| **Total** | **Waves 0–7 + Factory** | **503** | **476** | **6** | **6** | **15** |
 
-- **Startable (1):**
+- **Startable (6):**
+  - Wave 6: [#1476](https://github.com/WH1TE-SHAD0W/tournaments/issues/1476) docs(specs): player attendance, present-only categories, players-list sorting and filters
+  - Wave 6: [#1477](https://github.com/WH1TE-SHAD0W/tournaments/issues/1477) feat(server): mark players present in the players list
+  - Wave 6: [#1478](https://github.com/WH1TE-SHAD0W/tournaments/issues/1478) feat(server): only present players count in a category and start in it
+  - Wave 6: [#1479](https://github.com/WH1TE-SHAD0W/tournaments/issues/1479) feat(web): check-in message on the registration confirmation
   - Wave 7: [#682](https://github.com/WH1TE-SHAD0W/tournaments/issues/682) docs: write the event-day runbook
+  - Wave 7: [#1480](https://github.com/WH1TE-SHAD0W/tournaments/issues/1480) feat(web): sorting and a status filter in the players list
 - **Needs the owner's decision (6):**
   - Wave 0 (5): [#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50) (`owner:action`), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52) (`owner:action`), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53) (`owner:action`; open: I18N-007), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54) (`owner:action`), [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) (`owner:action`)
   - Wave 6 (1): [#72](https://github.com/WH1TE-SHAD0W/tournaments/issues/72) (`owner:action`)
@@ -141,23 +146,28 @@ flowchart TB
     g81["#1018 Multi-tournament organiser platform (1/1)"]
     g82["#1386 Sponsors on the public pages, the TV and... (7/7)"]
     g83["#1405 Public name or nickname ('zobraz ma ako') (6/6)"]
+    g84["#1476 docs(specs): player attendance, present-o... (1)"]
+    g85["#1477 feat(server): mark players present in the... (1)"]
+    g86["#1478 feat(server): only present players count... (1)"]
+    g87["#1479 feat(web): check-in message on the regist... (1)"]
   end
   subgraph W7["Wave 7 · 26–27 Dec (freeze)"]
     direction LR
-    g84["#4 Monorepo scaffold and CI (1/1)"]
-    g85["#5 Build and deploy: image, Compose stacks,... (1/1)"]
-    g86["#5 Build and deploy: image, Compose stacks,... · owner (1)"]
-    g87["#20 Groups: draw, pinning, swaps, lock and fi... (1/1)"]
-    g88["#34 Operations: health, uptime monitor, Sentr... · owner (1)"]
-    g89["#36 Slovak sample data and the rehearsals (2/3)"]
-    g90["#36 Slovak sample data and the rehearsals · owner (2)"]
-    g91["#38 Factory automation (1)"]
+    g88["#4 Monorepo scaffold and CI (1/1)"]
+    g89["#5 Build and deploy: image, Compose stacks,... (1/1)"]
+    g90["#5 Build and deploy: image, Compose stacks,... · owner (1)"]
+    g91["#20 Groups: draw, pinning, swaps, lock and fi... (1/1)"]
+    g92["#34 Operations: health, uptime monitor, Sentr... · owner (1)"]
+    g93["#36 Slovak sample data and the rehearsals (2/3)"]
+    g94["#36 Slovak sample data and the rehearsals · owner (2)"]
+    g95["#38 Factory automation (1)"]
+    g96["#1480 feat(web): sorting and a status filter in... (1)"]
   end
   subgraph WF["Factory (if it saves time)"]
     direction LR
-    g92["#38 Factory automation (14/14)"]
-    g93["#1196 fix(factory): roadmap refresh counts issu... (1/1)"]
-    g94["#1198 fix(factory): roadmap refresh commits its... (1/1)"]
+    g97["#38 Factory automation (14/14)"]
+    g98["#1196 fix(factory): roadmap refresh counts issu... (1/1)"]
+    g99["#1198 fix(factory): roadmap refresh commits its... (1/1)"]
   end
   g0 -.-> g3
   g0 -.-> g10
@@ -167,7 +177,7 @@ flowchart TB
   g3 --> g4
   g3 --> g6
   g3 --> g7
-  g3 --> g92
+  g3 --> g97
   g4 --> g5
   g4 --> g74
   g5 -.-> g12
@@ -182,10 +192,10 @@ flowchart TB
   g8 --> g23
   g8 --> g49
   g9 --> g49
-  g11 --> g92
+  g11 --> g97
   g12 -.-> g17
   g12 -.-> g79
-  g12 -.-> g86
+  g12 -.-> g90
   g13 --> g14
   g14 --> g19
   g14 --> g24
@@ -209,7 +219,7 @@ flowchart TB
   g30 --> g44
   g32 --> g74
   g32 --> g75
-  g34 --> g91
+  g34 --> g95
   g35 --> g46
   g41 --> g42
   g42 --> g52
@@ -225,21 +235,21 @@ flowchart TB
   g54 --> g70
   g54 --> g72
   g54 --> g73
-  g54 --> g89
+  g54 --> g93
   g55 --> g81
   g56 --> g82
   g58 --> g83
   g73 --> g80
-  g74 --> g89
-  g75 -.-> g88
-  g77 --> g91
+  g74 --> g93
+  g75 -.-> g92
+  g77 --> g95
   g78 --> g77
   g78 --> g79
-  g80 --> g91
-  g86 -.-> g90
-  g89 --> g77
-  g89 --> g90
-  g92 --> g89
+  g80 --> g95
+  g90 -.-> g94
+  g93 --> g77
+  g93 --> g94
+  g97 --> g93
   click g0 "https://github.com/WH1TE-SHAD0W/tournaments/issues/2"
   click g1 "https://github.com/WH1TE-SHAD0W/tournaments/issues/3"
   click g2 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
@@ -324,27 +334,32 @@ flowchart TB
   click g81 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1018"
   click g82 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1386"
   click g83 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1405"
-  click g84 "https://github.com/WH1TE-SHAD0W/tournaments/issues/4"
-  click g85 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
-  click g86 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
-  click g87 "https://github.com/WH1TE-SHAD0W/tournaments/issues/20"
-  click g88 "https://github.com/WH1TE-SHAD0W/tournaments/issues/34"
-  click g89 "https://github.com/WH1TE-SHAD0W/tournaments/issues/36"
-  click g90 "https://github.com/WH1TE-SHAD0W/tournaments/issues/36"
-  click g91 "https://github.com/WH1TE-SHAD0W/tournaments/issues/38"
-  click g92 "https://github.com/WH1TE-SHAD0W/tournaments/issues/38"
-  click g93 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1196"
-  click g94 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1198"
+  click g84 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1476"
+  click g85 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1477"
+  click g86 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1478"
+  click g87 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1479"
+  click g88 "https://github.com/WH1TE-SHAD0W/tournaments/issues/4"
+  click g89 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g90 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g91 "https://github.com/WH1TE-SHAD0W/tournaments/issues/20"
+  click g92 "https://github.com/WH1TE-SHAD0W/tournaments/issues/34"
+  click g93 "https://github.com/WH1TE-SHAD0W/tournaments/issues/36"
+  click g94 "https://github.com/WH1TE-SHAD0W/tournaments/issues/36"
+  click g95 "https://github.com/WH1TE-SHAD0W/tournaments/issues/38"
+  click g96 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1480"
+  click g97 "https://github.com/WH1TE-SHAD0W/tournaments/issues/38"
+  click g98 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1196"
+  click g99 "https://github.com/WH1TE-SHAD0W/tournaments/issues/1198"
   classDef done fill:#16A34A,color:#FFFFFF,stroke:#15803D
   classDef startable fill:#2563EB,color:#FFFFFF,stroke:#1D4ED8
   classDef needsOwner fill:#FF6A13,color:#0B0B10,stroke:#2563EB,stroke-width:3px
   classDef locked fill:#334155,color:#CBD5E1,stroke:#475569
   classDef lockedOwner fill:#7C2D12,color:#FED7AA,stroke:#9A3412
-  class g1,g3,g4,g6,g7,g8,g9,g11,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g38,g39,g40,g41,g42,g43,g44,g45,g46,g47,g48,g49,g50,g51,g52,g53,g54,g55,g56,g57,g58,g59,g60,g61,g62,g63,g64,g65,g66,g67,g68,g69,g70,g71,g72,g73,g74,g76,g77,g78,g80,g81,g82,g83,g84,g85,g87,g92,g93,g94 done
-  class g89 startable
+  class g1,g3,g4,g6,g7,g8,g9,g11,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g38,g39,g40,g41,g42,g43,g44,g45,g46,g47,g48,g49,g50,g51,g52,g53,g54,g55,g56,g57,g58,g59,g60,g61,g62,g63,g64,g65,g66,g67,g68,g69,g70,g71,g72,g73,g74,g76,g77,g78,g80,g81,g82,g83,g88,g89,g91,g97,g98,g99 done
+  class g84,g85,g86,g87,g93,g96 startable
   class g0,g2,g75 needsOwner
-  class g91 locked
-  class g5,g10,g12,g17,g18,g79,g86,g88,g90 lockedOwner
+  class g95 locked
+  class g5,g10,g12,g17,g18,g79,g90,g92,g94 lockedOwner
 ```
 
 </details>
