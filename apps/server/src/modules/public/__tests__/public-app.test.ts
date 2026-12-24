@@ -36,6 +36,7 @@ describe('PLT-002: public routes through the real app', () => {
         tvTimeoutIcon: true,
         registrationOpen: true,
         support: null,
+        anyCompleted: false,
       });
       for (const secret of ['+421', 'example.test', 'token-hash', 'reg-hash', 'pin-hash', 'Rozhodca', 'device-secret', 'Mrkvička', '31']) {
         expect(text).not.toContain(secret);

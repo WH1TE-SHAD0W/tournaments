@@ -1,5 +1,6 @@
 import './dashboard.css';
-import { Link, Outlet, useChildMatches } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
+import { Link, Outlet, useChildMatches, useLocation } from '@tanstack/react-router';
 import { Expand, MapPin, Moon, Sun, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format';
@@ -19,6 +20,9 @@ const TABS = [
   { to: '/t/$tournamentId/playoffs', key: 'playoffs' },
   { to: '/t/$tournamentId/player-view', key: 'player' },
 ] as const;
+
+/** DSH-017, DSH-001 item 1: once a division is completed, right after Play-off. */
+const WINNERS_TAB = { to: '/t/$tournamentId/winners', key: 'winners' } as const;
 
 /** SPN-012, DSH-001 item 8: the one more tab while support is on; always the last. */
 const SUPPORT_TAB = { to: '/t/$tournamentId/support', key: 'support' } as const;
@@ -41,6 +45,21 @@ export function PublicShell() {
   // note; signed in (or not known yet) -> the badge only, nothing about registration.
   const signedIn = useSignedIn(tournamentId);
   const registration = info && signedIn === false ? (info.registrationOpen ? 'open' : 'closed') : 'none';
+  const tabs: Array<(typeof TABS)[number] | typeof WINNERS_TAB | typeof SUPPORT_TAB> = [...TABS];
+  if (info?.anyCompleted) tabs.splice(tabs.findIndex((tab) => tab.key === 'playoffs') + 1, 0, WINNERS_TAB);
+  if (info?.support) tabs.push(SUPPORT_TAB);
+  // DSH-017: when the tabs do not fit a phone the row scrolls; the current tab is kept in view. Only the row moves.
+  const tabsRow = useRef<HTMLElement>(null);
+  const path = useLocation({ select: (location) => location.pathname });
+  useEffect(() => {
+    const row = tabsRow.current;
+    const current = row?.querySelector('[aria-current="page"]');
+    if (!row || !current) return;
+    const view = row.getBoundingClientRect();
+    const tab = current.getBoundingClientRect();
+    if (tab.left < view.left) row.scrollLeft -= view.left - tab.left;
+    else if (tab.right > view.right) row.scrollLeft += tab.right - view.right;
+  }, [path, tabs.length]);
 
   return (
     <main className="app-shell">
@@ -113,8 +132,8 @@ export function PublicShell() {
 
       <div className="content-wrap">
         <div className="dashboard-panel">
-          <nav className="tabs-row" aria-label={t('tabs.label')}>
-            {(info?.support ? [...TABS, SUPPORT_TAB] : TABS).map((tab) => (
+          <nav className="tabs-row" aria-label={t('tabs.label')} ref={tabsRow}>
+            {tabs.map((tab) => (
               <Link
                 key={tab.to}
                 to={tab.to}

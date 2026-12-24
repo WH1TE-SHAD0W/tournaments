@@ -15,6 +15,7 @@
     "matches": "Zápasy",
     "groups": "Skupiny",
     "playoffs": "Play-off",
+    "winners": "Víťazi",
     "player": "Hráč",
     "support": "Podpora"
   },
@@ -86,6 +87,12 @@
     "emptyAll": "Zápasy sa objavia po vytvorení skupín.",
     "more": "Zobraziť ďalšie zápasy",
     "moreError": "Ďalšie zápasy sa nepodarilo načítať."
+  },
+  "winners": {
+    "loading": "Načítavame víťazov…",
+    "error": "Víťazov sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "place": "{{place}}. miesto"
   },
   "groups": {
     "standings": "Tabuľka: {{division}}, {{name}}",
