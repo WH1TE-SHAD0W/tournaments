@@ -1,6 +1,6 @@
 # Spec: dashboard and TV mode
 
-- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** #30, #28, #1018, #1396
+- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** #30, #28, #1018, #1396, #1482
 - **Intent:** `context.md` §2, §4 item 7 · **ADRs:** 0006 · **Design:** `docs/02-flows.md` (Dashboard and TV mode)
 
 ## Purpose
@@ -193,6 +193,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      (SPN-013), each only when the tournament has it.
   5. Each player's public name is shown (REG-008 item 5). No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
+  7. Every view of the rotation shows the tournament's progress (DSH-016): the bar with its percentage, "45 / 120 zápasov",
+     and the numbers "Prítomní" and "Hrajú". It stands in the free space on the right of the title row and takes no height:
+     at 1920×1080 every table card, with up to 12 tables, has the same size and position as without it, and the standings
+     split into the same number of pages. It covers neither the title nor the "STRANA x / y" pill, also with the longest
+     titles. Default: the playoff note of DSH-016 item 4 is not shown on the TV; before the first match exists the block
+     says "Zápasy ešte nezačali" with the player numbers; below the TV layout (no fit) it stands under the title; while
+     offline it keeps the last numbers (item 6).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
   bracket, with the proposed timings. Item 4 changed.
@@ -240,6 +247,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: owner's decision (#1387, epic #1386): item 4 adds the sponsors page (SPN-008).
   2026-12-22: items 2 and 5's public name implemented via #1411.
   2026-12-22: item 4's sponsors page delivered by #1394, the last open part.
+  2026-12-24: owner's decision (#1483, epic #1482): item 7 added (progress bar and player numbers on every view, no table
+  card gets smaller). Its place and Defaults settled by default, 2026-12-24. Status back to accepted until #1486's build.
   2026-12-24: owner's decision (#1490, epic #1489): item 4 adds the support page (SPN-013) at
   the end of a round. Status back to accepted until #1493's build.
 
@@ -476,3 +485,32 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-22: new, owner's decision on #1397 (epic #1396). The Defaults of items 2 to 6 settled by
   default, 2026-12-22. 2026-12-22: implemented by #1399 and #1400.
   2026-12-22: item 5's "an answer that is not a success" applied to the organiser sign-out by #1443 (it counted any `2xx` before).
+
+### DSH-016 The public page shows how far the tournament is
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. A widget above the tabs, on every tab of the public site (DSH-001), shows four numbers and a progress bar:
+     **Prítomní** (active players marked present, ADM-021), **Hrajú** (active players in a started division, any stage
+     after `pool`, as in DIV-012 item 2), **Odohrané zápasy** (played) and **Zápasy spolu** (total). The bar shows played
+     out of total with its percentage.
+  2. The numbers come from the public read `GET /api/public/t/<id>/progress`, for that tournament only; an unknown
+     tournament is `404`. It returns the four numbers and whether playoff matches are still to come, and nothing else:
+     no name, no id, no arrival time and no number of missing players (PRV-001 item 7).
+  3. Played counts the matches with status `completed`, `walkover` or `retired`. Total counts every match that exists
+     except `cancelled` ones: group matches, tie deciders (BRK-003) and playoff matches. A bye is not a match.
+  4. Matches exist only once a division's groups are locked (DIV-008) or its bracket is confirmed (BRK-004), so the total
+     grows during the day and the bar may move back. While a started division that will have a bracket has not confirmed
+     it, the widget says "Play-off zápasy pribudnú po skupinách". A division that skips the bracket (DIV-005 item 4) never
+     causes the note.
+  5. While no match exists the widget shows "Zápasy ešte nezačali" in place of the percentage and the bar, with the player
+     numbers.
+  6. The widget updates live with the tabs (DSH-001 item 2) when a match ends, is corrected or is created. Default: the
+     player numbers are at most one minute old.
+- **Default:** the look is the prototype's "PRIEBEH TURNAJA" card with its progress track (ADR 0012); the prototype's "NA
+  STOLOCH" and "NASLEDUJE" cards are not built. The percentage is a whole number rounded down, so 100 % means every match
+  is played. On a phone (390 px) the widget is at most 160 px tall and the page does not scroll sideways. The bar has a name
+  and a value for a screen reader. A failed read keeps the last numbers; when there are none yet the widget is not shown,
+  and the tabs work either way (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decisions (#1483, epic #1482): the public sees the number of present players only;
+  "playing" is players in a started division, not only those at a table; the total may change when playoffs start.

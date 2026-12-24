@@ -1,6 +1,6 @@
 # Spec: admin console
 
-- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396, #1475
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
@@ -99,19 +99,31 @@ and manage every tournament.
 - **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1)
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
-     DIV-012, next to the division), sorted with Slovak collation (I18N-005).
+     DIV-012, next to the division), sorted by name with Slovak collation (I18N-005) until another order is
+     picked (item 7), and the attendance button of ADM-021 beside the name.
   2. Search by name ignores diacritics (I18N-006).
   3. From the list the admin can edit, withdraw, merge duplicates (REG-004), move between divisions
      (DIV-003), import (REG-007), export (ADM-007) and delete a player's data (PRV-004).
   4. From the list the admin marks or unmarks a club player (ADM-018).
   5. The list has a "Klub" filter, a count of the marked players and a badge next to a marked
      player's name, admin only (ADM-019 item 1).
+  6. Besides the category and "Klub" filters the list has an attendance filter (all, present, not present; ADM-021)
+     and a status filter (all, or one of the four statuses). All filters and the search work together. "Not present"
+     lists active players only.
+  7. A tap on a column header sorts the list by that column, ascending first and descending on the next tap: name, age,
+     sex, status, source, division, phase and attendance (by arrival time). The sorted column shows its direction, also
+     to a screen reader. Default: equal values follow by name; empty values come last in both directions; words sort by
+     their Slovak label (I18N-005); the headers are buttons at least 44 px tall. The order stays when the search or a
+     filter changes and the ticked rows stay ticked; leaving the screen returns to the order by name.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 5 added (ADM-019 item 1).
   2026-12-20: item 5 delivered by #1326.
   2026-12-20: item 1's "Fáza" column implemented via #1317 and #1333; status stays accepted (item 3).
+  2026-12-24: owner's decision (#1476, epic #1475): item 1 names the attendance button, items 6
+  (attendance and status filters) and 7 (sorting) added; the search (item 2) stays as it is. The details of item 7
+  settled by default, 2026-12-24.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
@@ -642,3 +654,36 @@ and manage every tournament.
   they fold into one "Menu" instead of a scrolling row. The breakpoint, "Odhlásiť sa" in the menu, the icon-only button
   and the admin's name settled by default, 2026-12-22, #1469. Status back to accepted until #1469's build.
   2026-12-22: delivered by the build of #1469; status implemented.
+
+### ADM-021 The organiser marks who has arrived
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. A registered player must also turn up: at the desk they say their name and the organiser ticks **"Prítomný"** in the
+     players list (ADM-003). One tap marks the player, another tap takes the mark back; neither asks for confirmation.
+     The app sends the player nothing and a player cannot mark themselves.
+  2. The mark is stored as the arrival time in the column `players.arrived_at` (timestamp with time zone, nullable, no
+     default; empty means not present), with its own migration. Players stored before the migration are not present.
+  3. Only an active player can be marked; marking a pending, waitlisted or withdrawn player is refused (409
+     `INVALID_STATE`, field `arrived`) and their row has no button. Such players are in none of the counts below.
+  4. A player the admin adds by hand (REG-007 item 1) is present at once, whenever they are added; the admin can take the
+     mark back. Players who registered by QR and imported players (REG-007 item 2) are not present until ticked.
+     Default: a player added by hand who lands on the waitlist is not present, and accepting a player (REG-005) does not
+     mark them.
+  5. Above the list the counter "Prítomní X / Y" shows the present and all active players of the tournament, whatever the
+     search and the filters show.
+  6. Only the organiser's console shows who is present (PRV-001 item 7). The referee and buffet screens and their answers
+     do not carry it. The public page and the TV show the number of present players only (DSH-016).
+  7. Every change of the mark writes an audit entry with the player's id and no name (ADM-005).
+  8. A player who is not present counts in no category and is not drawn into groups: DIV-001 item 7, DIV-004 items 3
+     and 6, DIV-012 item 2.
+- **Default:** the button stands beside the player's name, so on a phone (390 px) it is reached without scrolling the table
+  sideways; it is at least 44 px tall, shows its state in text as well as colour, and shows the arrival time (hours and
+  minutes) once ticked. Marking a player who is already present changes nothing and keeps the first time, so two
+  organisers can tick at once. Merging duplicates (REG-004) keeps the earlier arrival time of the two. A player who is
+  withdrawn keeps the stored time but counts nowhere. Taking the mark back after the player's category has started
+  changes no group, match or standing; leaving the tournament is a withdrawal (DIV-009) (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1476, epic #1475): the tick at the desk, the arrival-time column (an
+  approved schema change, merged before the 27 December freeze), a player added by hand is present at once, attendance
+  visible to organisers only, players who are not present left out of the categories. 2026-12-24: owner's decision (#1483,
+  epic #1482): the number of present players is public (item 6).
