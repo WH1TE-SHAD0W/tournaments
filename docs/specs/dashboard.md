@@ -91,6 +91,12 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      and is never marked as going through; the mark itself and the word "klub" are not shown.
   4. The cut line is drawn under the last eligible qualifier, not under a fixed row, so a skipped
      club player sits above or below it by their rank (ADM-019 item 6).
+  5. The table's columns are, in this order: player with position, matches played (**Z**), lost (**P**), won (**V**), sets
+     and points; the console's groups page shows the same (DIV-013 item 4). They count matches, not sets, and played is lost
+     plus won. Default: a walkover counts as played for both players (RUL-008 item 1) and a cancelled match for nobody; the
+     letters carry their full names (Odohrané zápasy, Prehry, Výhry) as a title and for a screen reader; at 390 px and at
+     320 px no column is cut off and the page does not scroll sideways (settled by default, 2026-12-24). The TV standings
+     page (DSH-007) keeps its columns.
 - **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
 - **Default:** the server decides who qualifies (RUL-009, for a rule per group or a total for the division) and the tab only draws it. Players who go through are green with the mark "POSTUPUJE" and a green line after the last of them; players tied for the last spot are orange, the line goes below the whole tied block, and tapping their mark opens a popup saying the organisers decide. While group matches remain the line follows the current table and is marked "PRIEBEŽNE".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-17: hidden-until-locked default settled by default.
@@ -99,6 +105,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 6).
   2026-12-20: item 3 delivered by #1323; item 4 waits for #1326's build, so the status stays accepted.
   2026-12-20: item 4 delivered by #1326.
+  2026-12-24: owner's decision (#1501): item 5 added: played, lost and won in this order, the same as in the console. Until
+  now the tab showed only the wins. Status back to accepted until #1501's build.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
