@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// REG-002 AC3: the Turnstile widget follows the form: removed when the form is left (#1529), and drawn when the
-// script arrives after the form was left and reopened (#1530). Cloudflare's script is a stand-in here.
+// REG-002 AC3: the Turnstile widget follows the form: removed when the form is left (#1529), drawn when the script
+// arrives after the form was left and reopened (#1530), and a script that does not arrive is said and can be asked
+// for again (#1531). Cloudflare's script is a stand-in here.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PlayerRegistration } from '../PlayerRegistration';
 import { RpcError } from '@/lib/rpc';
 
@@ -145,5 +146,65 @@ describe('REG-002 AC3: the form is reopened while the script loads (#1530)', () 
     render(<PlayerRegistration />);
     await siteKeyArrived();
     expect(document.querySelectorAll(`#${SCRIPT_ID}`)).toHaveLength(1);
+  });
+});
+
+describe('REG-002 AC3: the Turnstile script does not arrive (#1531)', () => {
+  const failScript = (type: 'error' | 'load' = 'error') => act(() => void script()!.dispatchEvent(new Event(type)));
+  const retry = () => fireEvent.click(screen.getByRole('button', { name: 'tryAgainBtn' }));
+
+  it('REG-002 AC3: #1531 a failed load is said, with a button to try again, and nothing can be sent', async () => {
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    fillAndSend();
+    expect(screen.getByText('errors.turnstileRequired')).toBeTruthy();
+    failScript();
+    expect(screen.getByRole('alert').textContent).toContain('notReadyText');
+    expect(screen.queryByText('errors.turnstileRequired')).toBeNull();
+    expect(submitButton().disabled).toBe(true);
+    expect(script()).toBeNull();
+    expect(mockRegisterPost).not.toHaveBeenCalled();
+  });
+
+  it('REG-002 AC3: #1531 trying again loads the script afresh and keeps what was typed', async () => {
+    const turnstile = fakeTurnstile();
+    mockRegisterPost.mockResolvedValue({ json: async () => ({}) });
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    fireEvent.change(screen.getByLabelText(/nameLabel/), { target: { value: 'Zuzana Horváthová' } });
+    const failed = script();
+    failScript();
+    retry();
+    expect(script()).not.toBeNull();
+    expect(script()).not.toBe(failed);
+    expect(screen.queryByText('notReadyText')).toBeNull();
+    expect((screen.getByLabelText(/nameLabel/) as HTMLInputElement).value).toBe('Zuzana Horváthová');
+    act(() => loadScript(turnstile.api));
+    expect(turnstile.drawn).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText(/ageLabel/), { target: { value: '31' } });
+    fireEvent.change(screen.getByLabelText(/sexLabel/), { target: { value: 'Žena' } });
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(mockRegisterPost).toHaveBeenCalledTimes(1));
+    expect(mockRegisterPost.mock.calls[0][0].json).toMatchObject({ name: 'Zuzana Horváthová', cfTurnstileToken: 'token-1' });
+  });
+
+  it('REG-002 AC3: #1531 a script that fails after the form was left is loaded again on return', async () => {
+    const first = render(<PlayerRegistration />);
+    await siteKeyArrived();
+    first.unmount();
+    failScript();
+    expect(script()).toBeNull();
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    expect(script()).not.toBeNull();
+    expect(screen.queryByText('notReadyText')).toBeNull();
+  });
+
+  it('REG-002 AC3: #1531 a script that loads without Turnstile (a content blocker) counts as failed', async () => {
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    failScript('load');
+    expect(screen.getByText('notReadyText')).toBeTruthy();
+    expect(script()).toBeNull();
   });
 });

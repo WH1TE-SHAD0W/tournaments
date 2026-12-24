@@ -85,6 +85,8 @@ export function PlayerRegistration({
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const wasBlockedRef = useRef(false);
   const widgetIdRef = useRef<string | undefined>(undefined);
+  // Cloudflare's script did not arrive (#1531): the form says so in place of the widget and offers to load it again.
+  const [scriptFailed, setScriptFailed] = useState(false);
   // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
   // nothing is shown in their place (no invented values).
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
@@ -166,6 +168,12 @@ export function PlayerRegistration({
       // Load Cloudflare's script once. Every visit listens for it itself, so that a form left and reopened while
       // it is still loading gets its widget (#1530).
       let script: HTMLElement | null = null;
+      // The script is done, with or without Turnstile: an error, or a blocker's empty answer (#1531).
+      const scriptSettled = () => {
+        if (window.turnstile) return renderWidget();
+        setScriptFailed(true);
+        setErrors(curr => ({ ...curr, turnstile: undefined }));
+      };
       if (window.turnstile) {
         renderWidget();
       } else {
@@ -178,14 +186,22 @@ export function PlayerRegistration({
           tag.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
           tag.async = true;
           tag.defer = true;
+          // A tag that brought no Turnstile goes, also when no form is open any more, so the next try loads it afresh.
+          const dropUseless = () => {
+            if (!window.turnstile) tag.remove();
+          };
+          tag.addEventListener("load", dropUseless);
+          tag.addEventListener("error", dropUseless);
           script = tag;
         }
-        script.addEventListener("load", renderWidget);
+        script.addEventListener("load", scriptSettled);
+        script.addEventListener("error", scriptSettled);
         if (added) document.body.appendChild(script);
       }
 
       return () => {
-        script?.removeEventListener("load", renderWidget);
+        script?.removeEventListener("load", scriptSettled);
+        script?.removeEventListener("error", scriptSettled);
         setTurnstileToken("");
         widgetIdRef.current = undefined;
         if (widgetId === undefined) return;
@@ -583,18 +599,18 @@ export function PlayerRegistration({
             )}
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
-              {keyState.status === "key" || keyState.status === "loading" ? (
+              {!scriptFailed && (keyState.status === "key" || keyState.status === "loading") ? (
                 <div id="turnstile-container" ref={turnstileContainer} className="flex justify-center" />
               ) : (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
-                  <span className="text-sm text-destructive">{t(keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
-                  <button type="button" className="registration-not-ready-retry min-h-11 px-4 text-sm underline" onClick={retryKey}>{t("tryAgainBtn")}</button>
+                  <span className="text-sm text-destructive">{t(scriptFailed || keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
+                  <button type="button" className="registration-not-ready-retry min-h-11 px-4 text-sm underline" onClick={scriptFailed ? () => setScriptFailed(false) : retryKey}>{t("tryAgainBtn")}</button>
                 </div>
               )}
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
             </div>
 
-            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting || !siteKey} aria-busy={submitting}>
+            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting || !siteKey || scriptFailed} aria-busy={submitting}>
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>
