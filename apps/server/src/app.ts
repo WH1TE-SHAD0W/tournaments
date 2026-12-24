@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { ERROR_CODES, errorResponse, type ErrorReporter, registerErrorHandlers } from './lib/errors.js';
+import { ERROR_CODES, errorResponse, type ErrorHandlerOptions, type ErrorReporter, registerErrorHandlers } from './lib/errors.js';
 import { createLogger, createLogReporter, type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
@@ -59,6 +59,8 @@ export interface CreateAppOptions {
   authSettings?: AuthSettings;
   /** Receives each unexpected error once (PLT-006 item 1); defaults to one redacted log line. */
   reportError?: ErrorReporter;
+  /** Receives each failure because the database is away or too busy (PLT-006 item 5); it is always logged. */
+  reportOutage?: ErrorReporter;
   /** The file store of uploaded diploma templates (ADM-017); defaults to R2 from `.env`, or memory outside production. */
   blobStore?: BlobStore | null;
   /** The analyser of uploaded diplomas (ADM-015); defaults to Gemini from `.env`, or the fake outside production. */
@@ -99,8 +101,11 @@ export function createApp(options: CreateAppOptions = {}) {
   const authInstance = createAuth(database, authSettings);
   const errorLogger = options.logger ?? createLogger();
   // One report per unexpected error; a router with its own error handler gets the same options (#1542).
-  // PLT-017 item 2: a 503 because the database moved is logged by its code here, not reported.
-  const errors = { report: options.reportError ?? createLogReporter(errorLogger), logger: errorLogger };
+  const errors: ErrorHandlerOptions = {
+    report: options.reportError ?? createLogReporter(errorLogger),
+    reportOutage: options.reportOutage,
+    logger: errorLogger,
+  };
   const adminApi = new Hono()
     // ADM-001 item 2: a valid session for every console route, any role; each route checks the rest.
     .use('*', createConsoleSessionMiddleware(authInstance))
@@ -127,7 +132,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
-    .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger }))
+    .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger, errors }))
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     // BUF-002: the buffet PIN session of one tournament (`/api/buffet/t/<id>/…`).

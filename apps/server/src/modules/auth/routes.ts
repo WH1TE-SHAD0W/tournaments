@@ -4,11 +4,11 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import { createDeviceLimiter } from '../../lib/device-limit.js';
 import type { Db } from '../../lib/db.js';
-import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { AppError, classifyDbError, ERROR_CODES, errorResponse, type ErrorHandlerOptions, reportFailure } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH, EnvValidationError, signUpRateLimitSchema } from '../../lib/env.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
-import type { Auth } from './auth.js';
+import { type Auth, handleAuthRequest } from './auth.js';
 import { normalizeEmail } from './credentials.js';
 
 /**
@@ -74,6 +74,8 @@ export interface AuthRoutesOptions {
   /** The app's public origin; a request from another Origin is refused. */
   appOrigin?: string;
   logger?: Logger;
+  /** Where an error that Better Auth answered itself is reported (PLT-006 item 5). */
+  errors?: ErrorHandlerOptions;
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | undefined> {
@@ -140,6 +142,16 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
   const json = (c: Context, status: 400 | 403 | 415 | 429 | 503, body: Record<string, unknown>) => c.json(body, status);
 
   /**
+   * PLT-006 item 5: every `500` is reported, and a database that is away counts as the outage whatever the answer is
+   * (a sign-out answers `200` even then).
+   */
+  function reportAuthFailure(c: Context, status: number, error: unknown): void {
+    if (status === 500 || classifyDbError(error)) {
+      reportFailure(error ?? new AppError(500, ERROR_CODES.INTERNAL_ERROR), c, options.errors ?? {});
+    }
+  }
+
+  /**
    * ADM-009 items 1, 3 and 5, PLT-004 item 4. The address is counted first, so a refused or invalid
    * attempt uses up the limit too. Better Auth creates the account (organiser, pending, unverified)
    * and sends the verification link; an email that has an account gets the same answer and no mail.
@@ -162,12 +174,14 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
       headers,
       body: JSON.stringify({ ...parsed.data, email: normalizeEmail(parsed.data.email) }),
     });
-    const response = await auth.handler(forwarded);
-    if (response.status === 200) {
+    const { response, error } = await handleAuthRequest(auth, forwarded);
+    const status = response.status === 200 || response.status === 400 ? response.status : 500;
+    reportAuthFailure(c, status, error);
+    if (status === 200) {
       return c.json(SIGN_UP_ANSWER, 200);
     }
     logger.warn('Organiser sign-up refused', { status: response.status });
-    return errorResponse(c, response.status === 400 ? 400 : 500, response.status === 400 ? ERROR_CODES.VALIDATION_ERROR : ERROR_CODES.INTERNAL_ERROR);
+    return errorResponse(c, status, status === 400 ? ERROR_CODES.VALIDATION_ERROR : ERROR_CODES.INTERNAL_ERROR);
   }
 
   return new Hono()
@@ -231,14 +245,16 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
       }
 
       let response: Response;
+      let error: unknown;
       try {
-        response = await auth.handler(c.req.raw);
+        ({ response, error } = await handleAuthRequest(auth, c.req.raw));
         if (attempt) {
           response = await attempt.finish(response);
         }
       } finally {
         attempt?.release();
       }
+      reportAuthFailure(c, response.status, error);
       if (response.status < 400) {
         return path === '/sign-in/email' || path === '/get-session' ? withoutToken(response) : response;
       }

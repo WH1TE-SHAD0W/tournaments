@@ -357,6 +357,10 @@ describe('PLT-006 AC7: a server sends at most 10 reports an hour and 20 a day (#
       countFile,
       lines,
       restart,
+      outage: (code: string) =>
+        current.reporter.reportOutage(new Error(NAME, { cause: Object.assign(new Error(NAME), { code }) }), {
+          req: { method: 'GET', path: '/api/other' },
+        } as never),
       crash: (err: unknown) => current.reporter.reportCrash(err, 'uncaughtException'),
       fail: async (path: string) => {
         expect((await app.request(path)).status).toBe(500);
@@ -455,6 +459,20 @@ describe('PLT-006 AC7: a server sends at most 10 reports an hour and 20 a day (#
     vi.setSystemTime(start - 30 * HOUR);
     await fail('/api/other');
     expect(await sent()).toBe(4);
+  });
+
+  it('PLT-006 AC7: an outage of three hours sends 6 reports, as one kind', async () => {
+    const { outage, fail, later, sent, held } = server();
+    for (let i = 0; i < 180; i += 1) {
+      outage(i % 2 ? 'ECONNREFUSED' : '57014');
+      later(MINUTE);
+    }
+    expect(await sent()).toBe(6);
+    // Another fault still has its places.
+    await fail('/api/other');
+    expect(await sent()).toBe(7);
+    later(HOUR);
+    expect(held().reduce((sum, line) => sum + Number(line.count), 0)).toBe(174);
   });
 
   it('PLT-006 AC7: a crash at another place is another kind, and the count is in the file before the report is sent', async () => {

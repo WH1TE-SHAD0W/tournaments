@@ -20,6 +20,9 @@ export const MAX_PER_DAY = 20;
 /** Of one kind of failure, so that one old fault cannot hide a new one. */
 export const MAX_SAME_PER_HOUR = 3;
 export const MAX_SAME_PER_DAY = 6;
+/** The database outage's own limit (item 5): the next report this long after the last, all routes and codes together. */
+export const OUTAGE_KIND = 'outage';
+const OUTAGE_GAP_MS = 60_000;
 /** A storm of failures above the limit writes its held-back number at most this often. */
 const HELD_WRITE_MS = 1000;
 
@@ -118,7 +121,8 @@ export function createReportLimit({ file, logger, now = Date.now }: ReportLimitO
       sent.length < MAX_PER_DAY &&
       same.length < MAX_SAME_PER_DAY &&
       lastHour(sent) < MAX_PER_HOUR &&
-      lastHour(same) < MAX_SAME_PER_HOUR;
+      lastHour(same) < MAX_SAME_PER_HOUR &&
+      (kind !== OUTAGE_KIND || same.every(([time]) => at - time >= OUTAGE_GAP_MS));
 
     if (allowed) {
       const next: State = { ...state, sent: [...sent, [at, hash]] };
