@@ -96,7 +96,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 wait for #1480
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 by #1480 (`players-sort.ts`, `PlayersTable.tsx`, `PlayersScreen.tsx`; tests `players-sort.test.ts`, `PlayersSort.test.tsx`, `arrived.test.ts`)
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted by name with Slovak collation (I18N-005) until another order is
@@ -126,6 +126,7 @@ and manage every tournament.
   settled by default, 2026-12-24.
   2026-12-24: item 1's attendance button and item 6's attendance filter delivered by #1477; status stays accepted
   (item 6's status filter and item 7, #1480).
+  2026-12-24: item 6's status filter and item 7 delivered by #1480; status stays accepted (item 3).
 
 ### ADM-004 Referee PIN
 - **Status:** implemented

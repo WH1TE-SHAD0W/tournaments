@@ -153,6 +153,23 @@ describe('ADM-021: the organiser marks who has arrived', () => {
     expect((await list('?arrived=yes')).status).toBe(400);
   });
 
+  it('ADM-003 AC6: the status filter keeps one of the four statuses and works with the search and the attendance filter', async () => {
+    await seedPlayer('Mária Kováčová', 'active', new Date('2026-12-29T07:30:00Z'));
+    await seedPlayer('Peter Novák');
+    await seedPlayer('Ján Vlček', 'pending');
+    await seedPlayer('Lucia Sokolová', 'withdrawn');
+    await seedPlayer('Martin Tomčík', 'waitlist');
+    const names = async (q: string) => (await list(q)).rows.map((r) => r.name);
+    expect(await names('?status=active')).toEqual(['Mária Kováčová', 'Peter Novák']);
+    expect(await names('?status=pending')).toEqual(['Ján Vlček']);
+    expect(await names('?status=withdrawn')).toEqual(['Lucia Sokolová']);
+    expect(await names('?status=waitlist')).toEqual(['Martin Tomčík']);
+    expect(await names('?status=')).toHaveLength(5);
+    expect(await names('?status=active&arrived=true&q=kovac')).toEqual(['Mária Kováčová']);
+    expect(await names('?status=pending&arrived=false')).toEqual([]);
+    expect((await list('?status=deleted')).status).toBe(400);
+  });
+
   it('ADM-021 Default: merging duplicates keeps the earlier arrival time of the two', async () => {
     const early = new Date('2026-12-29T07:10:00Z');
     const late = new Date('2026-12-29T08:20:00Z');
