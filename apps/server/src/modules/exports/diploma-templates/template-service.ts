@@ -2,8 +2,10 @@ import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { diplomaFileKey, diplomaPrefix, type BlobStore } from '../../../lib/blob-store.js';
 import type { Db } from '../../../lib/db.js';
+import { errorClass, errorCode } from '../../../lib/error-info.js';
 import { getPinEncryptionKey } from '../../../lib/env.js';
 import { AppError, ERROR_CODES } from '../../../lib/errors.js';
+import { createLogger, type Logger } from '../../../lib/logger.js';
 import { auditService } from '../../audit/service.js';
 import { analyzeDiploma, type DiplomaAnalyzer } from './analyzer.js';
 import { prepareDiplomaFile, type PreparedDiplomaFile } from './diploma-file.js';
@@ -174,7 +176,7 @@ export async function checkDiplomaUpload(
       written.push(key);
     }
   } catch {
-    for (const key of written) if (!kept.has(key)) await deps.store.delete(key).catch(() => undefined);
+    await removeFiles(deps.store, written.filter((key) => !kept.has(key)));
     throw unavailable();
   }
   const now = (deps.now ?? Date.now)();
@@ -212,9 +214,17 @@ export async function readDiplomaTemplate(db: Db, tournamentId: string) {
   return { template: template ? { places: publicPlaces(template.places), updatedAt: template.updatedAt.toISOString() } : null };
 }
 
+/** #1558: a file that could not be deleted writes one line with a code, never its key or name. */
+function logNotDeleted(logger: Logger, err: unknown) {
+  logger.warn('diploma files not deleted', { code: errorCode(err) ?? errorClass(err) });
+}
+
 /** Removes files no longer used; a failure leaves an orphan in the private bucket, never a broken template. */
-async function removeFiles(store: BlobStore, keys: Iterable<string>) {
-  for (const key of keys) await store.delete(key).catch(() => undefined);
+async function removeFiles(store: BlobStore, keys: Iterable<string>, logger: Logger = createLogger()) {
+  const failures: unknown[] = [];
+  for (const key of keys) await store.delete(key).catch((err: unknown) => failures.push(err));
+  // One line however many files stayed: with the store down every one of them fails the same way.
+  if (failures.length > 0) logNotDeleted(logger, failures[0]);
 }
 
 /**
@@ -252,10 +262,10 @@ export async function saveDiplomaDraft(tx: Db, tournamentId: string, places: Dip
  * After the save committed: removes the replaced files, but never one the template now saved uses (another save may
  * have committed meanwhile with the same content-addressed file).
  */
-export async function afterSave(db: Db, tournamentId: string, deps: DiplomaTemplateDeps, stale: string[]) {
+export async function afterSave(db: Db, tournamentId: string, deps: DiplomaTemplateDeps, stale: string[], logger?: Logger) {
   if (!deps.store || stale.length === 0) return;
   const current = storageKeys((await getDiplomaTemplate(db, tournamentId))?.places);
-  await removeFiles(deps.store, stale.filter((key) => !current.has(key)));
+  await removeFiles(deps.store, stale.filter((key) => !current.has(key)), logger);
 }
 
 /** ADM-015 item 1, ADM-017 items 3 and 5: deletes the template with an audit entry; `404` when there is none. */
@@ -270,11 +280,12 @@ export async function deleteDiplomaTemplateWithAudit(tx: Db, tournamentId: strin
  * ADM-017 item 3: removes every diploma file of the tournament from the file store (after its template or the
  * tournament itself was deleted). Drafts that were checked but never saved go with them.
  */
-export async function deleteDiplomaFiles(store: BlobStore | null, tournamentId: string): Promise<void> {
+export async function deleteDiplomaFiles(store: BlobStore | null, tournamentId: string, logger: Logger = createLogger()): Promise<void> {
   if (!store) return;
   try {
     await store.deletePrefix(diplomaPrefix(tournamentId));
-  } catch {
+  } catch (err) {
     // The row is already gone; a file left behind is artwork in a private bucket, removed with the next delete.
+    logNotDeleted(logger, err);
   }
 }
