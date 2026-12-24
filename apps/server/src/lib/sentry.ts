@@ -3,7 +3,6 @@ import {
   Scope,
   createStackParser,
   createTransport,
-  dedupeIntegration,
   linkedErrorsIntegration,
   type Breadcrumb,
   type ErrorEvent,
@@ -32,6 +31,11 @@ import { redact } from './redact.js';
  */
 
 const REDACTED = '[redacted]';
+/** At most this many reports of one kind of failure (class, code, path) in one window (#1541). */
+export const MAX_SAME_REPORTS = 5;
+export const REPORT_WINDOW_MS = 60_000;
+/** Above this many remembered kinds, the ones whose window has ended are forgotten. */
+const LIMIT_KEYS_BEFORE_PRUNE = 200;
 /** A path segment as long as a personal token (32 hex) or longer: masked wherever it appears. */
 const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
@@ -151,6 +155,8 @@ export interface SentryReporterOptions {
   environment?: string;
   /** Test seam: replace the network transport. */
   transport?: (options: BaseTransportOptions) => Transport;
+  /** Test seam: the clock of the report limit. */
+  now?: () => number;
 }
 
 export interface SentryReporter {
@@ -181,6 +187,35 @@ function sqlStateOf(err: unknown): string | undefined {
   return typeof cause === 'string' ? cause : undefined;
 }
 
+/** Record ids do not make a different kind of failure: every match's tap route shares one limit. */
+function limitPath(path: string): string {
+  return path
+    .split('/')
+    .map((segment) => (UUID_SEGMENT_RE.test(segment) ? ':id' : segment))
+    .join('/');
+}
+
+/** Whether one more report of this kind may go out: a fixed window per kind, in this process only. */
+function createReportLimit(now: () => number): (key: string) => boolean {
+  const windows = new Map<string, { start: number; sent: number }>();
+  return (key) => {
+    const at = now();
+    const current = windows.get(key);
+    if (current && at - current.start < REPORT_WINDOW_MS) {
+      if (current.sent >= MAX_SAME_REPORTS) return false;
+      current.sent += 1;
+      return true;
+    }
+    if (windows.size >= LIMIT_KEYS_BEFORE_PRUNE) {
+      for (const [old, window] of windows) {
+        if (at - window.start >= REPORT_WINDOW_MS) windows.delete(old);
+      }
+    }
+    windows.set(key, { start: at, sent: 1 });
+    return true;
+  };
+}
+
 /**
  * Build the Sentry reporter, or `null` when `dsn` is empty (Sentry stays completely off). The DSN comes
  * from the server's `.env` (`SENTRY_DSN`, the same address the web app gets from `GET /api/config`).
@@ -203,7 +238,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       databaseQueryData: false,
       queues: false,
     },
-    integrations: [dedupeIntegration(), linkedErrorsIntegration()],
+    integrations: [linkedErrorsIntegration()],
     stackParser: createStackParser(nodeStackLineParser()),
     transport: options.transport ?? makeFetchTransport,
     // No tracesSampleRate: setting it at all (even 0) turns span handling on.
@@ -214,15 +249,20 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
     beforeBreadcrumb: dropBreadcrumb,
   });
   client.init();
+  // The log reporter has its own call, so every failure is still logged.
+  const mayReport = createReportLimit(options.now ?? Date.now);
 
   return {
     report(err: unknown, c: Context) {
+      const code = sqlStateOf(err);
+      const path = scrubPath(c.req.path);
+      const kind = (err as object | null | undefined)?.constructor?.name ?? typeof err;
+      if (!mayReport(`${kind}|${code ?? ''}|${limitPath(path)}`)) return;
       const scope = new Scope();
       scope.setClient(client);
-      const code = sqlStateOf(err);
       scope.setTags({
         method: c.req.method,
-        path: scrubPath(c.req.path),
+        path,
         ...(code ? { code } : {}),
       });
       scope.captureException(err);

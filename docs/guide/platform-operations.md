@@ -65,6 +65,12 @@ error's class, its database code (for example `42P01`), the stack frames, the me
 It never holds the error's message, the request body, the query string, cookies, headers or the host name, so look up
 the details in the server's log by the time and the path.
 
+Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
+how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place), and
+a server at most 5 a minute for the same failure; every server failure still has its log line. A reload of the page
+starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
+`cross_origin`.
+
 ## Rehearse with fake players
 - `pnpm seed` fills a development database with synthetic Slovak players ([quick-start.md](quick-start.md)).
 - `pnpm auto-play` plays the called matches through the real referee pages so the TV, standings and bracket move

@@ -95,12 +95,19 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-006 Error reporting without personal data
 - **Status:** implemented
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`)
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
      (PRV-005).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6.
+- **Default:** So that one repeating error cannot use up the Sentry quota, reports are limited. The web app
+  sends at most 10 per page load, and at most 2 with the same error class and first stack position. A
+  browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
+  issue, at most 2 per page load, outside the 10. The server sends at most 5 a minute with the same error
+  class, database code and path (record ids not counted), for each running server; its log line is
+  always written.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
+  default.
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
