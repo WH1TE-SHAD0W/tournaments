@@ -12,8 +12,8 @@ import { currentAdminPath, SESSION_KEY } from './session';
  * Wraps every /admin screen (ADM-001 item 2). Shows nothing of the console until a session is confirmed; sends a
  * signed-out visitor to sign-in with the page asked for; keeps checking so a session that ends while a screen is
  * open sends the visitor out too, without the page (ADM-011 item 9). An unreachable server shows its own state, never the
- * sign-in form. An organiser
- * account that a platform admin has not approved sees why instead of the console (ADM-009 items 2 and 7).
+ * sign-in form. An organiser account that a platform admin has not approved sees why instead of the console (ADM-009
+ * items 2 and 7).
  */
 export function AdminGuard({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
@@ -53,8 +53,8 @@ export function AdminGuard({ children }: { children: ReactNode }) {
     // Already on its way out: a late run on the sign-in address must not send the visitor again without `next`.
     if (path === '/admin/sign-in') return;
     const ended = seenSignedIn.current ? true : undefined;
-    // ADM-011 item 9: a session that ends does not keep the page, so the next sign-in opens the tournament list. Only a
-    // page a signed-out visitor asked for is come back to.
+    // ADM-011 item 9: a session that ends does not keep the page, so the next sign-in opens the tournament list. Sign-in
+    // returns only to a page that a signed-out visitor asked for.
     const asked = ended ? null : currentAdminPath();
     void navigate({ to: '/admin/sign-in', search: { next: asked ?? undefined, ended }, replace: true });
   }, [state, navigate, location.href]);

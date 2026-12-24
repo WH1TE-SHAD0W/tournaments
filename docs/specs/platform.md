@@ -324,7 +324,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted
 - **Delivered by:** #1093 for items 1 (the routes; the buffet page by #1090, `apps/web/src/features/buffet/`, its
-  cookie's server side by #1089), 2 (for `/admin` as in its Default, pending the owner), 3 and 4
+  cookie's server side by #1089), 2 (the in-app move of `/referee`, `/register` and `/player` as in its Default, pending the owner), 3 and 4
   (`apps/web/src/routes/t.$tournamentId.buffet.tsx`, `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
   `apps/web/src/features/tournament-site/LegacyRedirect.tsx`; `/admin` as changed by #1383 in
   `apps/web/src/features/admin/AdminGuard.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`,
