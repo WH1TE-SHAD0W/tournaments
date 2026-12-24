@@ -54,6 +54,8 @@ interface CardProps {
    * (the share is passed ready). The merge form and the rules pop-up keep the stored placement (`members`).
    */
   rangeCount?: number;
+  /** Of `rangeCount`, those who may advance to a bracket (no club player). */
+  rangeEligible?: number;
   membersFailed: boolean;
   /** Names of the other divisions: a rename or split may not repeat them (case is ignored). */
   otherNames: string[];
@@ -84,13 +86,16 @@ interface CardProps {
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
  * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, rangeCount, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
+export function DivisionCard({ division, members, rangeCount, rangeEligible, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
   // DIV-003 AC1 (#794): a started division keeps its rename until the groups lock; split, merge and the rule stay closed.
   const renameOpen = !hasLockedGroups(division);
-  const shownKind = closed ? (renameOpen && openKind === 'rename' ? 'rename' : null) : openKind;
+  // DIV-005 item 5: the rules window stays reachable after the start, for the one-group playoff alone, until the
+  // bracket is confirmed (stage `playoffs`) or the division is completed.
+  const playoffOpen = division.stage === 'started' || division.stage === 'group_stage';
+  const shownKind = closed ? ((renameOpen && openKind === 'rename') || (playoffOpen && openKind === 'rule') ? openKind : null) : openKind;
   const shownCount = members === undefined ? undefined : (rangeCount ?? members.active);
   const small = shownCount !== undefined && isTooSmall(shownCount) && !closed;
   const sex = t(`screen.sex.${division.sexRule}`);
@@ -150,10 +155,10 @@ export function DivisionCard({ division, members, rangeCount, membersFailed, oth
       <div className="admin-division-card-bottom">
         {closed && (
           <p className="admin-division-locked" role="note">
-            {hasLockedGroups(division) ? t('screen.locked') : t('screen.startedNameOpen')}
+            {hasLockedGroups(division) ? t(playoffOpen ? 'screen.lockedPlayoffOpen' : 'screen.locked') : t('screen.startedNameOpen')}
           </p>
         )}
-        {(!closed || renameOpen) && (
+        {(!closed || renameOpen || playoffOpen) && (
           shownKind !== 'rename' && (
             <div className="admin-division-actions">
               {shownKind === 'split' ? (
@@ -162,16 +167,20 @@ export function DivisionCard({ division, members, rangeCount, membersFailed, oth
                 <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} totalCount={members.everyone} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
               ) : (
                 <>
-                  <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
-                    <Pencil aria-hidden="true" />
-                    {t('screen.actions.rename')}
-                  </button>
+                  {renameOpen && (
+                    <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
+                      <Pencil aria-hidden="true" />
+                      {t('screen.actions.rename')}
+                    </button>
+                  )}
+                  {(!closed || playoffOpen) && (
+                    <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
+                      <SlidersHorizontal aria-hidden="true" />
+                      {t('screen.actions.rule')}
+                    </button>
+                  )}
                   {!closed && (
                     <>
-                      <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
-                        <SlidersHorizontal aria-hidden="true" />
-                        {t('screen.actions.rule')}
-                      </button>
                       <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
                         <ArrowDownUp aria-hidden="true" />
                         {t('screen.actions.split')}
@@ -192,7 +201,8 @@ export function DivisionCard({ division, members, rangeCount, membersFailed, oth
           <RulesDialog
             division={division}
             caption={caption}
-            activeCount={members?.active}
+            activeCount={shownCount}
+            eligibleCount={rangeEligible ?? members?.eligible}
             busy={busy}
             failure={ruleFailure}
             onSubmit={onRule}

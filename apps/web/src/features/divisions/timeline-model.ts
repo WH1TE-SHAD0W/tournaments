@@ -203,12 +203,19 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
  * The active players of each division as the age timeline shows them (DIV-001 item 7), so a block's and a card's number
  * match the bars under it and follow a dragged edge at once: the count of `placeByRange` per division.
  */
-export function countByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): Map<string, number> {
+export function countByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[], without: ReadonlySet<string> = new Set()): Map<string, number> {
   const counts = new Map(divisions.map((division) => [division.id, 0]));
-  for (const divisionId of placeByRange(divisions, players).values()) {
-    if (divisionId !== null && counts.has(divisionId)) counts.set(divisionId, counts.get(divisionId)! + 1);
+  for (const [playerId, divisionId] of placeByRange(divisions, players)) {
+    if (divisionId !== null && counts.has(divisionId) && !without.has(playerId)) counts.set(divisionId, counts.get(divisionId)! + 1);
   }
   return counts;
+}
+
+/**
+ * Of the players `countByRange` counts, those who may advance to a bracket: not club players (ADM-018, DIV-005 item 6).
+ */
+export function eligibleByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): Map<string, number> {
+  return countByRange(divisions, players, new Set(players.filter((player) => player.clubPlayer === true).map((player) => player.id)));
 }
 
 /** The five counts of the stats block (DIV-012 item 2); assigned + playing + unassigned + absent = registered. */

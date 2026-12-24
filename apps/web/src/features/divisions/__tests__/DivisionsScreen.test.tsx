@@ -329,9 +329,9 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fakeServer(state);
     renderScreen();
     const zeny = await region('Ženy');
-    expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.')).toBeInTheDocument();
-    // DIV-004 AC1: the only button is the disabled next step (the bracket comes first).
-    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ďalší krok: play-off']);
+    expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť. V pravidlách možno zmeniť len play-off pri jednej skupine.')).toBeInTheDocument();
+    // DIV-004 AC1 and DIV-005 item 5: the rules (for the one-group playoff alone) and the disabled next step.
+    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upraviť pravidlá', 'Ďalší krok: play-off']);
 
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Zlúčiť' }));
@@ -345,8 +345,9 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     const zeny = await region('Ženy');
     expect(within(zeny).getByText('Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov aj skupiny možno meniť, kým sa nezačnú zápasy v skupinách.')).toBeInTheDocument();
     expect(within(zeny).queryByText('Skupiny sú zamknuté.', { exact: false })).toBeNull();
-    // DIV-004 AC1: the card offers the rename and the stage move; no split, merge or rule action is offered.
-    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Premenovať', 'Začať zápasy v skupinách']);
+    // DIV-004 AC1: the card offers the rename and the stage move; no split or merge. The rules open for the
+    // one-group playoff alone (DIV-005 item 5).
+    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Premenovať', 'Upraviť pravidlá', 'Začať zápasy v skupinách']);
   });
 
   it('DIV-003 AC1: a started division renames through the API and the new name is shown (#794)', async () => {

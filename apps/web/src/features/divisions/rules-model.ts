@@ -1,4 +1,4 @@
-import { bergerRounds, groupSizes } from '@tournaments/rules';
+import { bergerRounds, groupSizes, ONE_GROUP_BRACKET_MIN, skipsBracket, type OneGroupPlayoff } from '@tournaments/rules';
 import { applyDivisionFormat, changedFormatKeys, divisionOwnFormat, type FormatChoice, type FormatKey } from '../setup/setup-model';
 import { DEFAULT_GROUP_SIZE, SMALL_DIVISION_LIMIT, type AdminDivision, type RuleChange } from './divisions-model';
 
@@ -78,6 +78,22 @@ export function groupPlan(
   return { sizes, matches };
 }
 
+/** What the one-group playoff switch shows (DIV-005 items 5 and 6). */
+export interface PlayoffSwitch {
+  on: boolean;
+  /** Fewer than 4 players may advance: there is no bracket, whatever is chosen. */
+  unavailable: boolean;
+  /** Nobody chose yet: the value follows the number of players. */
+  automatic: boolean;
+}
+
+/** The switch for a division of one group with `players` not withdrawn, `eligible` of them able to advance. */
+export function playoffSwitch(players: number, eligible: number, choice: OneGroupPlayoff | null): PlayoffSwitch {
+  const unavailable = eligible < ONE_GROUP_BRACKET_MIN;
+  const on = !skipsBracket({ groupCount: 1, players, eligible, choice });
+  return { on, unavailable, automatic: choice === null };
+}
+
 /** The round-robin matches of one group: the Berger pairs without the byes. */
 function groupMatchCount(size: number): number {
   if (size < 2) return 0;
@@ -95,6 +111,7 @@ export function formatChange(division: Pick<AdminDivision, 'bestOfOverrides'>, t
 export interface RulesChange extends RuleChange {
   groupSize?: number;
   groupCount?: number | null;
+  oneGroupPlayoff?: OneGroupPlayoff;
   format?: Partial<Record<FormatKey, FormatChoice>>;
 }
 

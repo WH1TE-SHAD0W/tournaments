@@ -1,4 +1,4 @@
-import { checkSeeds, fitGroupSizes, groupSizes, snakeSeedGroups } from '@tournaments/rules';
+import { checkSeeds, fitGroupSizes, groupSizes, oneGroupAdvancing, skipsBracket, snakeSeedGroups } from '@tournaments/rules';
 import { SMALL_DIVISION_LIMIT, type AdminDivision } from './divisions-model';
 
 /**
@@ -8,14 +8,16 @@ import { SMALL_DIVISION_LIMIT, type AdminDivision } from './divisions-model';
  * `buildSeedPreviewRows`).
  */
 
-export type PlanDivision = Pick<AdminDivision, 'groupSize' | 'groupCount' | 'qualifiersCount' | 'qualifiersMode'>;
+export type PlanDivision = Pick<AdminDivision, 'groupSize' | 'groupCount' | 'qualifiersCount' | 'qualifiersMode' | 'oneGroupPlayoff'>;
 
 export interface GroupPlan {
   /** Players in each group, group A first; empty when the division has no player. */
   sizes: readonly number[];
   /** Round-robin matches over all groups: n·(n−1)/2 per group. */
   matches: number;
-  /** Players who reach the bracket. */
+  /** Whether a bracket follows the groups (DIV-005 items 4 to 6). */
+  playoff: boolean;
+  /** Players who reach the bracket; 0 without one. */
   qualifiers: number;
   /** The server's uneven-groups warning (DIV-006): sizes differ by more than one, or a group under 3 players. */
   uneven: boolean;
@@ -31,9 +33,9 @@ export interface GroupPlan {
  * group under 6 players), then `fitGroupSizes` around the kept places. With `keepGroups` (keep-and-fill: no seeds
  * over a drawn division, or everyone already placed) the existing groups stay and only the unplaced players are spread in.
  */
-export function groupPlan(division: PlanDivision, playerCount: number, fixedPerGroup: readonly number[] = [], keepGroups = 0): GroupPlan {
+export function groupPlan(division: PlanDivision, playerCount: number, fixedPerGroup: readonly number[] = [], keepGroups = 0, clubCount = 0): GroupPlan {
   const small = playerCount < SMALL_DIVISION_LIMIT;
-  if (playerCount <= 0) return { sizes: [], matches: 0, qualifiers: 0, uneven: false, blocked: false };
+  if (playerCount <= 0) return { sizes: [], matches: 0, playoff: false, qualifiers: 0, uneven: false, blocked: false };
   // DIV-005 item 3 (#1321): under the limit the server always makes one group, whatever its group count.
   const groupCount = small ? 1 : (division.groupCount ?? undefined);
   const base = keepGroups > 0 ? Array.from({ length: keepGroups }, () => 0) : groupSizes(playerCount, { targetSize: division.groupSize ?? 4, groupCount });
@@ -44,9 +46,17 @@ export function groupPlan(division: PlanDivision, playerCount: number, fixedPerG
   const sizes = fitted ?? base;
   const matches = sizes.reduce((sum, n) => sum + (n * (n - 1)) / 2, 0);
   const count = division.qualifiersCount ?? 2;
-  const qualifiers = division.qualifiersMode === 'total' ? Math.min(count, playerCount) : sizes.reduce((sum, n) => sum + Math.min(count, n), 0);
+  // DIV-005 items 4 to 6 and BRK-002 item 4: one group has a bracket only when the choice says so, and then sends
+  // everyone eligible on unless a number from 4 is set. Several groups always have one.
+  const eligible = playerCount - clubCount;
+  const playoff = !skipsBracket({ groupCount: sizes.length, players: playerCount, eligible, choice: division.oneGroupPlayoff ?? null });
+  const qualifiers = !playoff
+    ? 0
+    : sizes.length === 1
+      ? oneGroupAdvancing(count, eligible)
+      : division.qualifiersMode === 'total' ? Math.min(count, playerCount) : sizes.reduce((sum, n) => sum + Math.min(count, n), 0);
   const uneven = sizes.length > 0 && (Math.max(...sizes) - Math.min(...sizes) > 1 || (playerCount >= 3 && Math.min(...sizes) < 3));
-  return { sizes, matches, qualifiers, uneven, blocked };
+  return { sizes, matches, playoff, qualifiers, uneven, blocked };
 }
 
 /** "A", "B", … (the server names groups "Skupina A", "Skupina B", …). */
