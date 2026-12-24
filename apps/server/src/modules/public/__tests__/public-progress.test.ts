@@ -19,6 +19,7 @@ async function match(db: Db, status: typeof matches.$inferInsert.status, stage: 
   await db.insert(matches).values({ id: randomUUID(), divisionId, stage, round: 1, status });
 }
 
+const ARRIVED = new Date('2026-12-29T07:45:12.000Z');
 const NINE = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3'];
 
 /** Three groups of three, all played (nine matches), top 2 advance: ready for the bracket. */
@@ -56,6 +57,38 @@ describe('DSH-016: the public progress read', () => {
       for (const stage of ['started', 'group_stage', 'playoffs', 'completed'] as const) {
         await ctx.db.update(divisions).set({ stage }).where(eq(divisions.id, 'd1'));
         expect((await progress(ctx.db)).body.playingPlayers, stage).toBe(3);
+      }
+    });
+  });
+
+  it('DSH-016 AC1: present counts the active players marked present (ADM-021), with or without a division', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3', 'n1']);
+      const gone = await addPlayers(ctx.db, ['w1'], 'withdrawn');
+      await ctx.db.update(players).set({ divisionId: null }).where(eq(players.id, p.n1!));
+      for (const id of [p.a1!, p.n1!, gone.w1!]) await ctx.db.update(players).set({ arrivedAt: ARRIVED }).where(eq(players.id, id));
+      expect((await progress(ctx.db)).body.presentPlayers).toBe(2);
+      // A tournament with no division at all still has its present players.
+      await ctx.db.update(players).set({ divisionId: null });
+      await ctx.db.delete(divisions);
+      expect((await progress(ctx.db)).body).toEqual({ presentPlayers: 2, playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false });
+    });
+  });
+
+  it('PRV-001 AC7: only the number of present players is public: no name, id, arrival time or number of missing players', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3']);
+      await ctx.db.update(players).set({ arrivedAt: ARRIVED }).where(eq(players.id, p.a1!));
+      const res = await createApp({ db: ctx.db }).request('/api/public/t/current/progress');
+      const text = await res.text();
+      const body = JSON.parse(text) as Record<string, unknown>;
+      expectPublicResponse(body, publicProgressSchema);
+      expect(Object.keys(body).sort()).toEqual(['playedMatches', 'playingPlayers', 'playoffsPending', 'presentPlayers', 'totalMatches']);
+      expect(body.presentPlayers).toBe(1);
+      for (const hidden of [...Object.values(p), 'Jozef', 'Mária', 'Peter', ARRIVED.toISOString().slice(0, 10), 'arrived', 'missing', 'absent']) {
+        expect(text).not.toContain(hidden);
       }
     });
   });
@@ -112,8 +145,8 @@ describe('DSH-016: the public progress read', () => {
       const own = await progress(ctx.db);
       const other = await progress(ctx.db, 'other');
       expectPublicResponse(own.body, publicProgressSchema);
-      expect(own.body).toEqual({ playingPlayers: 2, playedMatches: 1, totalMatches: 1, playoffsPending: false });
-      expect(other.body).toEqual({ playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false });
+      expect(own.body).toEqual({ presentPlayers: 0, playingPlayers: 2, playedMatches: 1, totalMatches: 1, playoffsPending: false });
+      expect(other.body).toEqual({ presentPlayers: 0, playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false });
       const unknown = await progress(ctx.db, 'nope000000');
       expect(unknown.res.status).toBe(404);
       expect(unknown.body).toEqual({ code: 'NOT_FOUND' });

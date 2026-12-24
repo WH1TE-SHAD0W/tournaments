@@ -204,6 +204,7 @@ export type PublicTables = z.infer<typeof publicTablesSchema>;
 
 /** `GET /api/public/t/<id>/progress` (DSH-016 item 2): counts and one yes/no; no name, id or time (PRV-001 item 7). */
 export const publicProgressSchema = z.strictObject({
+  presentPlayers: z.number().int().nonnegative(),
   playingPlayers: z.number().int().nonnegative(),
   playedMatches: z.number().int().nonnegative(),
   totalMatches: z.number().int().nonnegative(),
