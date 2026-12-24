@@ -84,7 +84,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run)
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run); items 4 and 5 wait for their issues
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
@@ -94,6 +94,20 @@ The conventions every module follows, and what it takes to run the app reliably 
      10 MB each, the same as Docker's own configuration written by Ansible. Checked by a test that reads each Compose
      file, and on staging and every cluster node: `docker inspect -f '{{json .HostConfig.LogConfig}}'` shows
      `json-file`, `max-size` `10m` and `max-file` `3` for every container of the stack.
+  4. The two log files that a deploy and a backup write next to the `.env` do not grow without end either: `deploy-logs/`
+     keeps the output of the newest 5 deploys, and a single-node VM's `backup.log` is at most 2 files of 1 MB. Checked by a
+     test of what writes them (more than 5 deploy outputs and a `backup.log` over 1 MB leave only that much), and on
+     staging by listing the files after a deploy. The cluster's backup and watchdog write to the systemd journal, which has
+     its own size limit.
+  5. The logs of all nodes can be read together with one command. A script in `compose/`, run on the owner's machine,
+     connects to each node over SSH, reads the log of one service (the app, unless another one is named) and prints the
+     lines in order of time, each with its node's name in front. It can keep only the lines that hold a given text, such as
+     a request id (PLT-006 item 5), and only those since a given time. It only reads: it starts no service, changes nothing
+     on a node and writes no file; the lines go to the reader's terminal and nowhere else. The given text is searched for as
+     it is and never run as a command. When a node cannot be reached, the script names it, still prints the lines of the
+     others and ends with an exit code that is not 0. Checked by a test with stand-ins for SSH and Docker: three nodes in
+     order of time, the filter (also with quotes, `$` and `;` in the text), one node away, and no command that writes;
+     and once on the cluster before the event, by finding one request by its id.
 - **Default:** The `/health` migration check passes when the database has applied at least as many
   migrations as the running image lists, so a rollback to an older image on a newer database stays
   healthy; fewer applied than listed is `503`. The database check uses its own connection with one
@@ -102,13 +116,26 @@ The conventions every module follows, and what it takes to run the app reliably 
   container is created again, and a normal cluster deploy recreates only `migrate`, `app` and `cloudflared`. So on a
   cluster that already runs, the limit (and PRV-005 item 5) is applied to the other services one node at a time,
   standbys first and the leader last, before the freeze or after the event, never during play.
+  Items 3 and 4 limit logs by size, not by time, so a quiet server can hold a line for weeks. Creating a container again,
+  as a deploy does for the app, deletes its lines. What was only logged and not sent to Sentry (PLT-006 Default) is
+  then gone, and this is accepted.
+  Item 5: the nodes' addresses come from a file or arguments of the reader, outside the repository, and are never written
+  into it. The same command works for a stack on one VM. The order between two nodes is only as exact as their clocks.
+  What the script prints for `cloudflared` or Postgres is private like the log itself (PRV-005 item 6 and its Default for
+  item 5), and the script says so when one of them is named.
+  **Later:** a central store for the logs (Loki or another stack) is decided after the first event (#1569). It would move log
+  lines off the VMs, so PRV-005 is looked at first.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
-  default, 2026-12-24. 2026-12-24: item 3 built by #1545.
+  default, 2026-12-24. 2026-12-24: item 3 built by #1545. 2026-12-24: owner asked (#1559, 2026-12-24) that no log grows without end; item 4 added, its
+  numbers and what a deploy deletes settled by default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: Docker keeps
+  the newest 30 MB of each container and a failed deploy's output stays on the VM, limited (items 3 and 4 as written); a
+  script reads the logs of all nodes now, a central store is decided later: item 5 added, its Default settled by default,
+  2026-12-24.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted. One request id by #1540: `apps/server/src/lib/request-id.ts` (test `apps/server/src/lib/request-id.test.ts`) and, in the web app's reports, `requestIdOf` in `apps/web/src/lib/sentry-scrub.ts` (test `apps/web/src/lib/sentry.test.tsx`); item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted. One request id by #1540: `apps/server/src/lib/request-id.ts` (test `apps/server/src/lib/request-id.test.ts`) and, in the web app's reports, `requestIdOf` in `apps/web/src/lib/sentry-scrub.ts` (test `apps/web/src/lib/sentry.test.tsx`); item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run; item 4's test, items 6 and 7 and the rest of item 5 (sign-in errors, a `500` raised on purpose, the outage report) wait for their issues
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -118,13 +145,77 @@ The conventions every module follows, and what it takes to run the app reliably 
      items 1 and 7), exactly as it is: the filter of item 2 does not mask or shorten it, also when it holds a long run of
      digits. Checked by a test on each side with a synthetic SHA that holds ten digits in a row, and on staging: a
      synthetic error from the browser and one from the server show the deployed tag as their release.
-- **Default:** So that one repeating error cannot use up the Sentry quota, reports are limited. The web app
-  sends at most 10 per page load, and at most 2 with the same error class and first stack position. A
-  browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
-  issue, at most 2 per page load, outside the 10. The server sends at most 5 a minute with the same error
-  class, database code and route (a different id in the path is the same route), for each running server; its log line is
-  always written. A failure that no screen shows (the Turnstile check, a reply that cannot be saved, storing and removing sponsor files, removing diploma files,
-  diploma analysis) writes one log line with a fixed message and a code; a Turnstile outage is a warning, a refused
+  4. The app keeps no log of its own. The server writes its log lines to standard output and standard error only. They are
+     kept in Docker's rolling files (PLT-005 item 3) and, after a failed deploy, in that deploy's saved output (PLT-005
+     item 4). The server writes no log file, and no log line, error message or stack trace goes to Postgres (PRV-003 item
+     3). Checked by a test: after an unexpected error whose class name holds a known marker, the marker is in the output and
+     in no row of any table, and the server wrote no file except the counter of item 7.
+  5. One error can be followed from the browser to the server's log:
+     - **What is reported:** every server error answered with `500` and every crash sends one report to Sentry, within the
+       limits of item 7. This includes two kinds that are only logged today: an error inside sign-in (Better Auth
+       answers it itself) and a `500` that our own code raises on purpose.
+     - **A database outage:** answers of `503` because the database is away or too busy (PLT-017) send at most one report a
+       minute from each running server, all codes and routes together, and Sentry shows them as one issue. An error inside
+       sign-in with the same cause counts as this outage too, whatever its answer's status. Item 7 limits these
+       reports further. Each failure still has its log line.
+     - **What a report holds:** the release (item 3), the error's class, its database code if it has one and the stack; for
+       an error in a request also the request id, the method and the path. Item 2's filter applies.
+     - **Request id:** the same id is in the answer's `X-Request-ID` header, on every server log line about that request and
+       in the report. An incoming id is used for this only if it is a UUID; otherwise the server makes a new one, and the
+       text that was sent is never logged, reported or returned. Recognising a repeated request (PLT-001 item 2) still
+       uses the id as it was sent. A resend carries the same id, so its lines are told apart by their time.
+     - **Browser:** a `500` is reported by the server only. When the browser does report an error that an answer of our API
+       caused, the report carries that answer's request id as a tag.
+
+     Checked by tests: for one failing request, one Turnstile failure and one `503`, the header and every log line hold the
+     same id; a failing query, a failing query during sign-in and a `500` raised on purpose each send one report with that
+     id; an incoming id that is not a UUID appears in no log line, report or answer; a browser report caused by an API
+     answer holds its id; 100 requests that fail because the database is away within a minute, on two routes and in
+     sign-in, with two codes, send one report, and one more goes out in the next minute.
+  6. Cloudflare's Ray ID (the `CF-Ray` header) is on the same log lines and in the server's report, so that an error can be
+     matched to Cloudflare's own records. It names nobody by itself; in our Cloudflare account it leads to the visitor's IP
+     address (PRV-005 item 8). It is used only when it is 16 hex digits, with or without a dash and a three-letter place
+     code; anything else is dropped. The filter leaves it exactly as it is, also with a long run of digits. Checked by a
+     test with a Ray ID that holds ten digits in a row, and with a malformed one.
+  7. What we send is limited so that it should fit the free Sentry plan: 5,000 errors a month for all our servers and
+     browsers together. Only error reports are sent: no tracing, session replay, profiling, Sentry Logs or attachments. The app keeps to these limits,
+     also after a reload or a restart. "An hour" is any 60 minutes and "a day" is any 24 hours.
+     - **Each browser:** at most 3 reports a day, counted in the browser's storage. Of these at most 1 with the same error
+       class and first stack position, and at most 1 "Script error." (another site's script, no details), which is tagged
+       and grouped as one issue. Errors kept from before Sentry started count too. A browser that cannot store the count
+       sends nothing.
+     - **Each server:** at most 10 reports an hour and 20 a day, crashes and database outages included. Of these at most 3
+       an hour and 6 a day of one kind, so that one old fault cannot hide a new one. A kind is the same error class,
+       database code and route (a different id in the path is the same route); for a crash the first stack position takes
+       the place of the route. All database outages together are one kind (item 5).
+     - **The server's count** is kept in one small file in the container's temporary folder, so it survives a restart. A
+       report is counted before it is sent. A missing file starts a new count, a damaged one is replaced and counts as a
+       day used up, and when the file cannot be written the server sends nothing. In the last two cases one log line says so.
+     - Both counts hold numbers, times and hashes only.
+     - **What is not sent:** a server failure above a limit still has its own log line, and once an hour one line says how
+       many reports were held back. A browser error above the limit is not recorded anywhere.
+
+     | Estimate for a bad time | Reports |
+     |---|---|
+     | Event day: 265 browsers (250 viewers, 10 referees, 5 admins) x 3, and 4 servers (3 production, 1 staging) x 20 | 795 + 80 = **875** |
+     | A month: 4 servers failing without a pause x 31 days, the event day's browsers, 30 browsers at the rehearsal | 2,480 + 795 + 90 = **3,365** |
+
+     About 1,600 are left for more browsers (250 is viewers at one time, and one phone can hold several browsers) and for
+     deploys: a deploy makes a new container and starts its count again, and staging is deployed on every push to `main`.
+     So this is an estimate, not a guarantee. When the quota is used up, Sentry drops further reports and the server's log
+     lines stay.
+
+     Checked by tests with a test clock: a browser that reloads 50 times with the same error sends 1 report, and with 50
+     different errors 3; 500 failing requests of 20 kinds within an hour send 10 reports, and the log says how many were
+     held back; a server that fails in many ways all day sends 20; after one fault has used its 6, a different one is still
+     sent; an outage of three hours sends 6; a server that crashes and restarts 50 times within an hour sends 3; with an
+     unwritable file, and in a browser without storage, nothing is sent; neither side's Sentry settings turn on anything
+     but errors.
+- **Default:** Until item 7 is built, the limits of #1541 apply: 10 reports and 2 "Script error." per page load in the
+  browser, and 5 a minute of the same kind for each server. They do not fit the free plan when many phones reload,
+  and crashes have no limit yet: a server in a crash loop sends one report at each restart.
+  A failure that no screen shows (the Turnstile check, a reply that cannot be saved, storing and removing sponsor files,
+  removing diploma files, diploma analysis) writes one log line with a fixed message and a code; a Turnstile outage is a warning, a refused
   token is not. The server also logs when live updates reconnect and, once a minute, how many sockets are open.
   Every request has one id: the client's `X-Request-ID` if it is a UUID, otherwise a new one. Every log line about the
   request holds it, and so do its Sentry report (tag `request_id`) and the answer's `X-Request-ID` header; the browser's
@@ -136,12 +227,35 @@ The conventions every module follows, and what it takes to run the app reliably 
   time, and an installed app may still run the previous files); a browser error from that time may belong to the version
   before or after. Without a tag (development, tests), or with one that
   is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
-  that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
+  that the SPA's stack traces are readable, waits until after the event (#1571): it needs a Sentry token.
+  Items 4 and 5: some failures are only logged and not reported to Sentry: a failure that no screen shows (for example
+  the Turnstile check, an e-mail that could not be sent, live updates, a clean-up run), a failed migration, and a start
+  that the server ends itself, after its settings check or when it cannot create the admin accounts. The deploy's health
+  check shows a start that failed; on the cluster a single node that cannot start later on shows only in its own log and
+  in Docker's status. Any other crash while the server starts, also one caused by a setting that is only read later
+  (such as the sign-up limit), is reported like every crash, within item 7's limits.
+  Postgres's own log holds no request id: its line is found by comparing the times. The app's error already holds the
+  database code and the place in our code.
+  Sentry keeps the reports for as long as its plan says, and the app copies them nowhere else. Sentry's documentation, as
+  of December 2026 and read through search summaries only, gives 30 days on the free Developer plan and 90 days on Team
+  and Business; a later upgrade does not lengthen what is already stored. The owner checks which plan is in
+  use; the free plan's 30 days cover the event.
+  Item 7: the figure of 5,000 errors a month was read through search summaries only; the owner checks it in the dashboard,
+  and when it is lower the limits are lowered in proportion. The Sentry address is public, as every browser needs it, so
+  somebody could send reports that are not ours. Only the limits in Sentry's own dashboard help against that (PRV-005 item
+  8). If staging uses too much of the quota, the owner empties `SENTRY_DSN` on staging, after item
+  3's check there is done.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default. 2026-12-24: log lines for silent failures settled by default; 2026-12-24: diploma files added (#1558).
   2026-12-24: one request id on log lines, reports and answers settled by default (#1540).
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
-  its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: item 3 built by #1545; status stays accepted until its check on staging has run.
+  its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: item 3 built by #1545;
+  status stays accepted until its check on staging has run. 2026-12-24: owner asked
+  (#1559, 2026-12-24) for full tracing of errors in Sentry with no log kept in the app; items 4 and 5 added, their
+  Default settled by default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: a database outage reaches Sentry, at
+  most one report a minute from each server (item 5), and Cloudflare's Ray ID is logged and reported (item 6 added).
+  2026-12-24: owner asked, 2026-12-24: "It has to fit into sentry free tier": item 7 added, its numbers settled by default,
+  2026-12-24; it replaces the limits of #1541.
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
@@ -416,8 +530,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   Default's app health check delivered by #1354. 2026-12-21: the watchdog delivered by #1356. 2026-12-21: its 6-second check is step 3 of the failover drill (`docs/runbooks/rehearsals.md` section 7, #1358).
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
-- **Status:** implemented
-- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); #1538 (the Default, public reads); #1553 (item 1: a connection cut while a transaction starts is given back, `createDb` in `apps/server/src/lib/db.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
+- **Status:** accepted
+- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); #1538 (the Default, public reads); #1553 (item 1: a connection cut while a transaction starts is given back, `createDb` in `apps/server/src/lib/db.ts`); tests: `apps/server/src/lib/db-failover.test.ts`; the Default's report to Sentry waits for its issue
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
@@ -428,8 +542,11 @@ The conventions every module follows, and what it takes to run the app reliably 
      connections.
 - **Default:** item 2's answer also covers the public reads: with the database away or read-only they answer
   `503 DB_UNAVAILABLE`, and with a full pool or a statement past 5 s `503 SERVER_BUSY`, both with `Retry-After: 1`
-  instead of `500`; they are logged by the error's code and are not reported to Sentry (#1538).
+  instead of `500`; they are logged by the error's code (#1538). These answers, for reads and
+  mutations alike, send at most one report a minute to Sentry from each running server (PLT-006 items 5
+  and 7).
 - **History:** 2026-12-21: added at the owner's request (HA planning session, 19–21 Dec) (#1349). 2026-12-21: implemented by #1353. 2026-12-21: item 2 also counts `57P02` (crash
   shutdown) and `53300` (too many connections), and the code is spelled `DB_UNAVAILABLE` like the rest of the error
   catalogue; settled by default, 2026-12-21 (#1349). 2026-12-21: that wording delivered by #1368. 2026-12-24: public reads answer the same `503`;
-  settled by default, 2026-12-24 (#1538).
+  settled by default, 2026-12-24 (#1538). 2026-12-24: owner answered #1564, 2026-12-24: an outage is also reported to Sentry,
+  at most once a minute from each server; the Default changed. Status back to accepted until it is built.
