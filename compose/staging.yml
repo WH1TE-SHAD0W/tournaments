@@ -11,6 +11,8 @@ services:
   postgres:
     image: postgres:16-alpine
     logging: *log-limit
+    # A refused row stays out of the log: the error is kept, its values are not (PRV-005 item 5).
+    command: ['postgres', '-c', 'log_error_verbosity=terse']
     restart: unless-stopped
     container_name: tournaments_staging_postgres
     environment:

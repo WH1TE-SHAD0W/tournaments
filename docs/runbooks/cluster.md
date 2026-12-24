@@ -364,6 +364,69 @@ Back: `dcc up -d --no-deps cloudflared` and `sudo systemctl start tournaments-wa
 the watchdog's changes: `sudo journalctl -u tournaments-watchdog -n 20 --no-pager` (`app unhealthy: tunnel off`,
 `app healthy: tunnel on`).
 
+### 5.6 Apply a changed Postgres setting or log limit to the running cluster (PRV-005 item 5, PLT-005 item 3)
+*Not tried yet.* A deploy (5.2) brings the new files to each node but never restarts Patroni, so a setting changed in
+`compose/cluster/patroni/patroni.yml.tmpl`, such as `log_error_verbosity`, waits until its container starts again.
+The same goes for the log limits of `patroni`, `etcd` and `haproxy` in `cluster.yml`; a deploy renews only the app and
+`cloudflared`. A new cluster (section 4) has it from the start. Do this before the freeze or after the event, **never during play**.
+
+1. Deploy the version that holds the change (5.2).
+2. Run `cluster-status.yml` (5.1). Go on only with `cluster ready ... 3/3 serving` and no `WARNING`, a fresh backup, and
+   a `pctl list` with one `Leader`, one `Sync Standby` and both standbys `streaming`. Write down the leader's name.
+3. On one node that is **not** the leader:
+
+   ```bash
+   dcc up -d --no-deps --force-recreate patroni
+   pctl list
+   ```
+
+   Repeat `pctl list` until this node is `streaming` again with a lag of 0, and one node is `Sync Standby`. Then do the
+   other standby. Saving a score can pause for a few seconds while this happens.
+
+   **Not `streaming` after 5 minutes: stop, and touch no other node.** Read this node's Patroni log (section 8), then
+   rebuild it with 6.2.
+
+   Then, on the same node, only while all three nodes are fine:
+
+   ```bash
+   dcc up -d --no-deps etcd
+   sudo docker exec tournaments_cluster_etcd etcdctl --endpoints=http://127.0.0.1:2379 endpoint health --cluster
+   dcc up -d --no-deps haproxy
+   dcc ps -a
+   ```
+
+   You see `is healthy` three times, once per node (repeat that line for up to a minute **before** the `haproxy` line), and
+   the app `healthy` again within a minute. Not so: stop here too. Go to the other node only when `pctl list` shows all three members as in point 2.
+4. Last, the node you wrote down in step 2, the **old** leader. Move the leader to the `Sync Standby` first (5.4). Repeat
+   `pctl list` until the old leader is no longer `Leader` and is `streaming` with a lag of 0. Then do step 3 on it, never
+   on the node that is `Leader` now.
+5. On **every** node, the first command answers `terse`; the second shows `json-file`, `"max-file":"3"` and
+   `"max-size":"10m"` for every container:
+
+   ```bash
+   dcc exec -T -u postgres patroni psql -d tournaments -Atc "SHOW log_error_verbosity"
+   sudo docker inspect -f '{{.Name}} {{json .HostConfig.LogConfig}}' $(sudo docker ps -aq)
+   ```
+
+6. Find the leader with `pctl list`, which has changed in step 4. On that node only (a standby refuses every write), check
+   that a refused row leaves its error but no values in the log. The table is temporary and gone at once; no app table is
+   touched:
+
+```bash
+dcc exec -T -u postgres patroni psql -q -d tournaments <<'SQL'
+CREATE TEMP TABLE log_check (email text UNIQUE, age int CHECK (age > 3));
+INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 14 \g
+INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 15 \g
+INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 1 \g
+SQL
+dcc logs --since 5m patroni 2>&1 | grep -c 'ERROR:.*log_check'
+dcc logs --since 5m patroni 2>&1 | grep -c 'jakub.kovac'
+```
+
+You see two errors on your screen with a `DETAIL` line (only the log leaves it out), then `2` and `0`. Finish with
+`cluster-status.yml` again: `3/3 serving`. After a rollback to a version without the setting, the next start of Patroni
+drops it: check step 5 again.
+
 ## 6. Failover and rejoin
 *Not tried yet.*
 

@@ -97,7 +97,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 waits for #1543's build, item 6 for #1544's, item 7 for its own issue after the event
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6 waits for #1544's build, item 7 for its own issue after the event
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -148,7 +148,7 @@ everything else is kept to the minimum and removed when no longer needed.
   answer on #1067).
   2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
   2026-12-24: owner asked (#1543, 2026-12-24): item 5 added (Postgres logs no row values). The owner
-  approved the build on 2026-12-24.
+  approved the build on 2026-12-24. 2026-12-24: item 5 built by #1543; its checks on staging and the cluster are still to run.
   2026-12-24: owner asked (#1544, 2026-12-24): items 6 and 7 added and item 3 names the exceptions. This is the recommended
   option (a), accept it for the event and send the token in a header afterwards; the owner chose it on
   2026-12-24. Item 6 also names the admins' emailed links, which #1544 does not mention. `context.md` §6 still says tokens are

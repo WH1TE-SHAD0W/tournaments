@@ -143,3 +143,36 @@ describe('Every container limits its own log (PLT-005 item 3, #1545)', () => {
     });
   }
 });
+
+describe('Postgres keeps the values of a refused row out of its log (PRV-005 item 5, #1543)', () => {
+  const composeDir = resolve(REPO_ROOT, 'compose');
+  /** The files of the folder that start a Postgres of their own; dev.yml holds synthetic data only. */
+  const singleNode = readdirSync(composeDir).filter(
+    (file) =>
+      file.endsWith('.yml') &&
+      file !== 'dev.yml' &&
+      /^ {4}image: postgres:/m.test(readFileSync(resolve(composeDir, file), 'utf8')),
+  );
+
+  it('PRV-005 AC5: the check covers every single-node stack', () => {
+    expect(singleNode.sort()).toEqual(['compose.yml', 'production.yml', 'staging.yml']);
+  });
+
+  for (const file of singleNode) {
+    it(`PRV-005 AC5: compose/${file} starts Postgres with log_error_verbosity=terse`, () => {
+      const text = readFileSync(resolve(composeDir, file), 'utf8');
+      const postgres = /^ {2}postgres:\r?\n([\s\S]*?)(?=^ {2}[a-z])/m.exec(text)?.[1] ?? '';
+      expect(postgres).toMatch(/^ {4}command: \['postgres', '-c', 'log_error_verbosity=terse'\]\r?$/m);
+      expect(text.match(/log_error_verbosity/g)).toHaveLength(1);
+    });
+  }
+
+  it("PRV-005 AC5: the cluster's Patroni configuration sets it on each node, not only when the cluster is created", () => {
+    const text = readFileSync(resolve(composeDir, 'cluster/patroni/patroni.yml.tmpl'), 'utf8');
+    // The top-level `postgresql:` section: Patroni applies it at every start; `bootstrap:` only once.
+    const local = /^postgresql:\r?\n([\s\S]*?)(?=^[a-z])/m.exec(text)?.[1] ?? '';
+    const parameters = /^ {2}parameters:\r?\n((?: {4}.*\r?\n)+)/m.exec(local)?.[1] ?? '';
+    expect(parameters).toMatch(/^ {4}log_error_verbosity: terse\r?$/m);
+    expect(text.match(/^\s*log_error_verbosity:/gm)).toHaveLength(1);
+  });
+});
