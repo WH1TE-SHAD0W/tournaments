@@ -613,6 +613,42 @@ async function loadMembershipInDivision(tx: Db, divisionId: string, playerId: st
   return row?.membership;
 }
 
+/** DIV-014 items 3 and 4: the group chosen in a division in stage `started`; required, and one of that division's own. */
+async function startedTargetGroup(tx: Db, divisionId: string, groupId: string | undefined): Promise<typeof groups.$inferSelect> {
+  if (groupId === undefined) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+  const [group] = await tx.select().from(groups).where(eq(groups.id, groupId)).limit(1);
+  if (!group) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'targetGroupId');
+  if (group.divisionId !== divisionId) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+  return group;
+}
+
+/**
+ * DIV-014 items 3 and 4: puts the player last in the group, out of any other group that is not locked. Answers the group
+ * they were in, or null. The caller holds the division locks and has sent players of locked groups to the relocation.
+ */
+async function placeLast(tx: Db, playerId: string, groupId: string): Promise<string | null> {
+  const old = await tx.select({ groupId: groupMemberships.groupId }).from(groupMemberships).where(eq(groupMemberships.playerId, playerId));
+  if (old.some((m) => m.groupId === groupId)) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+  if (old.length > 0) await tx.delete(groupMemberships).where(eq(groupMemberships.playerId, playerId));
+  const members = await tx.select({ position: groupMemberships.position }).from(groupMemberships).where(eq(groupMemberships.groupId, groupId));
+  const position = members.reduce((m, r) => Math.max(m, r.position), 0) + 1;
+  await tx.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId, position, pinned: false, preAssigned: false });
+  return old[0]?.groupId ?? null;
+}
+
+/** DIV-007 item 2: the warning when the division's group sizes differ by more than one, an empty group included. */
+async function unevenGroups(tx: Db, divisionId: string): Promise<string | undefined> {
+  const rows = await tx
+    .select({ groupId: groups.id, playerId: groupMemberships.playerId })
+    .from(groups)
+    .leftJoin(groupMemberships, eq(groupMemberships.groupId, groups.id))
+    .where(eq(groups.divisionId, divisionId));
+  const sizes = new Map<string, number>();
+  for (const r of rows) sizes.set(r.groupId, (sizes.get(r.groupId) ?? 0) + (r.playerId === null ? 0 : 1));
+  const all = [...sizes.values()];
+  return Math.max(...all) - Math.min(...all) > 1 ? 'UNEVEN_GROUP_SIZES' : undefined;
+}
+
 function toPlaced(m: typeof groupMemberships.$inferSelect): PlacedMembership {
   return { id: m.id, groupId: m.groupId, playerId: m.playerId, position: m.position, pinned: m.pinned, preAssigned: m.preAssigned };
 }
@@ -1312,6 +1348,9 @@ export function createDivisionsService(): DivisionsService {
         }
         // A withdrawn player is not moved (DIV-009 AC2): refused, nothing changes. A player in a locked division gets the
         // relocation's own answer (400 playerId, as before); any other is refused as a state (409).
+        // DIV-014 item 6 (#1527): into a started division only an active player goes, answered as the relocation does.
+        const intoStarted = targetDiv.stage === 'started';
+        if (intoStarted && playerRecords.some((p) => p.status !== 'active')) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
         const withdrawn = playerRecords.filter((p) => p.status === 'withdrawn');
         if (input.targetGroupId === undefined && withdrawn.length > 0) {
           if (withdrawn.some((p) => relocated.has(p.id))) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
@@ -1323,10 +1362,15 @@ export function createDivisionsService(): DivisionsService {
         if (targetDiv.stage !== 'pool' && playerRecords.some((p) => p.arrivedAt === null && mustArrive(p))) {
           throw new AppError(409, ERROR_CODES.INVALID_STATE, 'arrived');
         }
-        // Neither division is locked for these players, so a target group has no meaning: refuse instead of ignoring it.
-        if (input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
+        // A division in stage `pool` has no group to choose: refuse one instead of ignoring it.
+        if (!intoStarted && input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
         }
+        // DIV-014 item 3 (#1527): between the draw and the group matches the group is required, so nobody is left without one.
+        const placeIn = intoStarted ? await startedTargetGroup(tx as unknown as Db, targetDiv.id, input.targetGroupId) : null;
+        // DIV-014 item 9: read before anybody is placed. Loaded on use: the playoffs service imports this module.
+        const { everyoneAdvances, keepEveryoneAdvancing } = await import('../playoffs/service.js');
+        const everyone = targetDiv.stage !== 'pool' && (await everyoneAdvances(tx as unknown as Db, targetDiv.id));
         const relocation = await relocatePlayersAfterLock(
           tx,
           playerRecords
@@ -1337,8 +1381,10 @@ export function createDivisionsService(): DivisionsService {
 
         // Before the lock: update players division and remove them from the previous division's groups.
         const plain = playerRecords.filter((p) => !relocated.has(p.id));
+        const placedFrom = new Map<string, string | null>();
         for (const player of plain) {
           const oldDivisionId = player.divisionId;
+          if (placeIn) placedFrom.set(player.id, await placeLast(tx as unknown as Db, player.id, placeIn.id));
           if (oldDivisionId && oldDivisionId !== input.targetDivisionId) {
             await tx.delete(groupMemberships).where(
               sql`${groupMemberships.playerId} = ${player.id} AND ${groupMemberships.groupId} IN (SELECT id FROM groups WHERE division_id = ${oldDivisionId})`
@@ -1354,7 +1400,18 @@ export function createDivisionsService(): DivisionsService {
           if (updatedRows.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
 
-        if (plain.length > 0) {
+        // DIV-014 item 7: one entry per placed player, with ids only.
+        if (placeIn) {
+          for (const player of plain) {
+            await auditService.record(tx as unknown as Db, {
+              who: actorWho,
+              what: 'division.place_player',
+              playerId: player.id,
+              before: { divisionId: player.divisionId, groupId: placedFrom.get(player.id) ?? null },
+              after: { divisionId: targetDiv.id, groupId: placeIn.id },
+            });
+          }
+        } else if (plain.length > 0) {
           await auditService.record(tx as unknown as Db, {
             who: actorWho,
             what: plain.length > 1 ? 'division.bulk_move_players' : 'division.move_player',
@@ -1367,7 +1424,9 @@ export function createDivisionsService(): DivisionsService {
           });
         }
 
-        return { movedCount: pIds.length, unevenWarning: relocation.unevenWarning };
+        if (everyone) await keepEveryoneAdvancing(tx as unknown as Db, targetDiv.id, actorWho);
+        const unevenWarning = relocation.unevenWarning ?? (placeIn ? await unevenGroups(tx as unknown as Db, targetDiv.id) : undefined);
+        return { movedCount: pIds.length, unevenWarning };
       });
     },
 
