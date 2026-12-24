@@ -333,7 +333,10 @@ async function takeStartSet(tx: Db, div: Division): Promise<{ takenCount: number
  *   division lock. A stage move past `pool` keeps the one division lock, because confirmBracket and completeDivision
  *   call it while they hold that lock.
  *   Moving players between divisions (movePlayersDivision, #1575) takes every division lock of the target's tournament, then
- *   the queue lock, then the player rows: which division a player is in is known only under the locks.
+ *   the queue lock, then the player rows: which division a player is in is known only under the locks. A swap
+ *   (swapPlayers) takes every division lock for the same reason. Moving one player between groups (movePlayer)
+ *   needs only the target group's division: a group never changes division, and the move changes groups and memberships
+ *   nowhere else (the queues only under the queue lock).
  *   Marking a club player (setClubPlayer, registration/service.ts, #1602) takes every division lock in this order, then the
  *   queue lock when deciders are still to play, then the player row.
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
@@ -1450,12 +1453,11 @@ export function createDivisionsService(): DivisionsService {
 
     async swapPlayers(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
-        const owning = await tx
-          .select({ divisionId: groups.divisionId })
-          .from(groupMemberships)
-          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
-          .where(inArray(groupMemberships.playerId, [input.player1Id, input.player2Id]));
-        await lockDivisions(tx as unknown as Db, owning.map((r) => r.divisionId));
+        // Every division of the tournament, as movePlayersDivision: a move this swap waits for can put both players in
+        // another division. A player's tournament never changes.
+        const [owner] = await tx.select({ tournamentId: players.tournamentId }).from(players).where(eq(players.id, input.player1Id)).limit(1);
+        if (!owner) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        await lockTournamentDivisions(tx as unknown as Db, owner.tournamentId);
         // Find memberships for player1 and player2
         const [mem1] = await tx
           .select({
