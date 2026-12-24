@@ -676,3 +676,46 @@ describe('qualifiers: ineligible (club) players are ranked but skipped (RUL-009 
     expect(qualifiers([{ ...group('A', 3), ineligible: ['X9'] }], { perGroup: 1 })).toEqual({ ok: false, error: 'invalid_group' });
   });
 });
+
+describe('RUL-010 item 4: seed order inside the only group of a bracket (#1525)', () => {
+  const oneGroupBracket = { oneGroupBracket: true };
+  const tied = (...unresolvedTies: string[][]): RankedGroup => ({ ...group('A', 6), unresolvedTies });
+
+  it('RUL-010 AC4: level players of the only group who all advance are a seed tie, not a group tie', () => {
+    const r = ok(qualifiers([tied(['A3', 'A2'])], { perGroup: 6 }, oneGroupBracket));
+    expect(r.status).toBe('seed_ties');
+    expect(r.groupTies).toEqual([]);
+    expect(r.ties).toEqual([{ position: 2, players: [{ playerId: 'A2', groupId: 'A' }, { playerId: 'A3', groupId: 'A' }], seedFrom: 2, seedTo: 3 }]);
+    // The two share the place; the player after them keeps their own.
+    expect(r.qualifiers.map((q) => q.position)).toEqual([1, 2, 2, 4, 5, 6]);
+    expect(r.qualifiers.map((q) => q.seed)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('RUL-010 AC4: every tie is reported on its own, in seed order', () => {
+    const r = ok(qualifiers([tied(['A5', 'A6'], ['A1', 'A2', 'A3'])], { total: 6 }, oneGroupBracket));
+    expect(r.ties.map((t) => [t.position, t.seedFrom, t.seedTo, t.players.length])).toEqual([[1, 1, 3, 3], [5, 5, 6, 2]]);
+  });
+
+  it('RUL-010 AC4: with a smaller number a tie above the cut is a seed tie, one across it is still to settle, one below it does not matter', () => {
+    const above = ok(qualifiers([tied(['A1', 'A2'])], { perGroup: 4 }, oneGroupBracket));
+    expect([above.status, above.ties.length]).toEqual(['seed_ties', 1]);
+    const across = ok(qualifiers([tied(['A1', 'A2'], ['A4', 'A5'])], { perGroup: 4 }, oneGroupBracket));
+    expect(across.status).toBe('ties_to_settle');
+    expect(across.groupTies.map((t) => [t.players, t.heldBack])).toEqual([[['A4', 'A5'], true]]);
+    expect(across.ties).toHaveLength(1);
+    expect(ok(qualifiers([tied(['A5', 'A6'])], { perGroup: 4 }, oneGroupBracket)).status).toBe('settled');
+  });
+
+  it('RUL-010 AC4: a withdrawn or club player leaves the tie; one player left needs no draw', () => {
+    const r = ok(qualifiers([{ ...tied(['A1', 'A2', 'A3']), withdrawn: ['A1'], ineligible: ['A3'] }], { perGroup: 4 }, oneGroupBracket));
+    expect(r.status).toBe('settled');
+    expect(ids(r)).toEqual(['A2', 'A4', 'A5', 'A6']);
+  });
+
+  it('RUL-010 AC4: several groups are unchanged, and so is one group without a bracket', () => {
+    const two = [tied(['A1', 'A2']), group('B', 6, 'round-robin', 3)];
+    expect(qualifiers(two, { perGroup: 6 }, oneGroupBracket)).toEqual(qualifiers(two, { perGroup: 6 }));
+    expect(ok(qualifiers(two, { perGroup: 6 }, oneGroupBracket)).status).toBe('ties_to_settle');
+    expect(ok(qualifiers([tied(['A1', 'A2'])], { perGroup: 6 })).status).toBe('ties_to_settle');
+  });
+});

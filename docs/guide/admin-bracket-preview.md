@@ -49,7 +49,7 @@ Several groups work as follows.
   player who moved up can come from another group.
 - Players tied for the last spot are below the line, marked orange with **Zhoda o posledné miesto**.
 - Under the list, each group says how many of its players go through, and how many still wait on a tie.
-- A seed shown as **Nasadenie 5–6 · rozhodne los** means players of different groups are level; see *The seed draw*.
+- A seed shown as **Nasadenie 5–6 · rozhodne los** means players who all go through are level; see *The seed draw*.
 
 ## A tie for the last spot
 - While the tie is open, a flashing orange notice says **Zhoda o posledné miesto čaká na rozhodnutie**. It stops
@@ -62,9 +62,12 @@ Several groups work as follows.
 - Match deciders go into the table queues like any match. Until they are played the panel says so, and the bracket
   cannot be confirmed.
 - If the tie waits on a tie inside a group first, the panel says so and offers no choice yet.
+- A tie across the line **inside one group** has no panel yet: the bracket says **Najprv treba rozhodnúť zhodu v skupine.**
+  Change how many go through, so that all the tied players are above the line or all below it. It is rare.
 
 ## The seed draw
-When players of different groups are level on everything, **Hráči z rôznych skupín majú rovnaké poradie** appears.
+When players of different groups are level on everything, **Hráči majú rovnaké poradie** appears. The same happens in a
+category of one group when level players all go through, which is rare. The group table still shows them level.
 Press **Vylosovať nasadenie**: the server draws their order and writes it to the audit log.
 
 ## The two modes

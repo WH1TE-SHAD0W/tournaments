@@ -346,8 +346,8 @@ function makeDraw(p: PendingDraw): StoredDraw {
 }
 
 /**
- * RUL-010 Default (seed order): records one random draw for every set of level players of different groups
- * who all qualify and whose order is still open, each with its own server-made seed, stored in
+ * RUL-010 item 4 (seed order): records one random draw for every set of level players of different groups, or of
+ * the only group of a division with a bracket (#1525), who all qualify and whose order is still open, each with its own server-made seed, stored in
  * `divisions.tie_draw` and audited. No extra matches. A tie that has a recorded draw is never drawn again:
  * the stored order is returned. Refused (409) while the result is provisional or a tie for a spot is open.
  * Lock order: the division lock first, then the read, so two requests cannot draw twice.
