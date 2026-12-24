@@ -7,6 +7,7 @@ import { parseGeminiEnv } from './modules/exports/diploma-templates/gemini-analy
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
+import { installCrashHandlers } from './lib/crash.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
 import { combineReporters, createSentryReporter } from './lib/sentry.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
@@ -25,8 +26,14 @@ try {
   process.exit(1);
 }
 
+/** PLT-006 item 1: unexpected errors go to the log and, when SENTRY_DSN is set, to Sentry (scrubbed, PRV-005). */
+const logger = createLogger();
+const sentry = createSentryReporter({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
+// Before anything that can fail: an error nobody catches is logged without its values, reported, and ends the process.
+installCrashHandlers({ logger, sentry });
+
 announceEmailStatus();
-announcePublicConfigProblems(createLogger());
+announcePublicConfigProblems(logger);
 
 // One pool for the app, Better Auth, the admin seed and the live hub's table list (one read every 15 s).
 const db = createDb(createPool(env.DATABASE_URL));
@@ -44,9 +51,6 @@ try {
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
 void liveListener.start();
 
-/** PLT-006 item 1: unexpected errors go to the log and, when SENTRY_DSN is set, to Sentry (scrubbed, PRV-005). */
-const logger = createLogger();
-const sentry = createSentryReporter({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
 const app = createApp({
   db,
   listener: liveListener,
@@ -81,7 +85,8 @@ function shutdown(signal: NodeJS.Signals): void {
       console.error('Error while closing HTTP server', err);
     }
     // Send the error reports still queued (at most 2 s) before the process ends.
-    void Promise.allSettled([sentry?.flush(2000)]).then(() => process.exit(err ? 1 : 0));
+    // `exitCode` is 1 when an uncaught error came first (`lib/crash.ts`).
+    void Promise.allSettled([sentry?.flush(2000)]).then(() => process.exit(err ? 1 : (process.exitCode ?? 0)));
   });
 }
 
