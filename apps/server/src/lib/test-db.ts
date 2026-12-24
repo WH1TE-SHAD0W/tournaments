@@ -1,11 +1,9 @@
 import pkg from 'pg';
 const { Pool, Client } = pkg;
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
-import * as schema from '../db/schema.js';
-import type { Db } from './db.js';
+import { createDb, type Db } from './db.js';
 import { requireDatabaseUrl } from './database-url.js';
 
 
@@ -82,7 +80,7 @@ export async function createTestDatabase(
         resolveWait(true);
       };
     });
-  const db = drizzle(pool, { schema }) as Db;
+  const db = createDb(pool);
 
   let migrationsFolder = resolve(import.meta.dirname, '../../migrations');
   if (!existsSync(migrationsFolder)) {

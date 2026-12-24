@@ -371,7 +371,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-017 The server fails fast and recovers quickly when the database moves
 - **Status:** implemented
-- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); #1538 (the Default, public reads); tests: `apps/server/src/lib/db-failover.test.ts`
+- **Delivered by:** #1353 (item 1 in `apps/server/src/lib/db.ts` and the listener's connect timeout; item 2 in `apps/server/src/lib/errors.ts`; item 3 in `apps/server/src/modules/live/listener.ts`), #1368 (item 2's `57P02`, `53300` and the code spelled `DB_UNAVAILABLE`); #1538 (the Default, public reads); #1553 (item 1: a connection cut while a transaction starts is given back, `createDb` in `apps/server/src/lib/db.ts`); tests: `apps/server/src/lib/db-failover.test.ts`
 - **Acceptance:**
   1. A database connection attempt gives up after 2 s and a statement after 5 s, so a request never hangs through a
      failover.
