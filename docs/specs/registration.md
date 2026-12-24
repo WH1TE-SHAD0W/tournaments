@@ -45,7 +45,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
-- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309; item 3, the Turnstile widget following the form when it is left and reopened (`PlayerRegistration.tsx`, tests `turnstile-widget.test.tsx`): #1529, #1530; item 3, the message when the Turnstile script cannot load (tests `turnstile-widget.test.tsx`, `e2e/registration-states.spec.ts`): #1531
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309; item 3, the Turnstile widget following the form when it is left and reopened (`PlayerRegistration.tsx`, tests `turnstile-widget.test.tsx`): #1529, #1530; item 3, the message when the Turnstile script cannot load (tests `turnstile-widget.test.tsx`, `e2e/registration-states.spec.ts`): #1531; item 3, the server's 5-second limit on the check (`turnstile.ts`, test `apps/server/src/lib/silent-failures.test.ts`): #1558
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -59,6 +59,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   6. When the age entered is under 16 (the age of digital consent in Slovakia), the form shows a
      required checkbox confirming that a parent or guardian is registering the player; a submission
      without it is refused with the field named.
+- **Default:** the server waits at most 5 seconds for Cloudflare to check a token (item 3); with no answer by then the
+  submission is refused like a failed check, and the log has an outage warning.
 - **Default:** phone and email are used only to contact the player about the tournament, are visible to
   the admin only and are removed after the event (PRV-003). Limits: phone 6 to 20 characters (digits,
   spaces, `+`, `-` and brackets), email at most 254 characters; a blank value counts as absent.
@@ -71,6 +73,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   admin turns them on, and a field that is off is refused with its name.
   2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
   2026-12-24: the form's answer to a Turnstile script that cannot load, settled by default, 2026-12-24 (#1531).
+  2026-12-24: the server's 5-second limit on the Turnstile check settled by default (#1558).
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
