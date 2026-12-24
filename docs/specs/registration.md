@@ -70,7 +70,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
-- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027; item 1's `/t/<id>/player?token=` link and item 5 in the browser (the link is kept per tournament, `apps/web/src/lib/personal-link.ts`): #1030; item 6 (the check-in message on the confirmation page, `RegistrationConfirmation.tsx`; tests `states.test.tsx`, `e2e/registration-states.spec.ts`): #1479
+- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027; item 1's `/t/<id>/player?token=` link and item 5 in the browser (the link is kept per tournament, `apps/web/src/lib/personal-link.ts`): #1030; item 6 (the check-in message on the confirmation page, `RegistrationConfirmation.tsx`; tests `states.test.tsx`, `e2e/registration-states.spec.ts`): #1479; item 6's Default for the registration form's wording: #1520
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link
      `/t/<id>/player?token=<token>` under the tournament they registered for,
@@ -93,7 +93,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   `accepted` so the change is built and tested again. 2026-12-18: item 1's link and item 5 in the browser delivered by #1030.
   2026-12-24: owner's decision (#1476, epic #1475): item 6 added (the check-in message). Its
   wording, when it is hidden and the "Prihláška potvrdená" status text settled by default, 2026-12-24. 2026-12-24: item 6 delivered by #1479. 2026-12-24: the form's wording
-  (#1520) settled by default, 2026-12-24.
+  (#1520) settled by default.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
