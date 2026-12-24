@@ -413,6 +413,10 @@ connectors.
 If it fails: a token copied with a character missing, or outbound port 7844 blocked on the VM. Read
 `dc logs --tail 50 cloudflared-1` (step 8.2).
 
+**This log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
+a document or a support request.
+
 ---
 
 ## Step 4. The SMTP mailbox for admin emails (#83)
@@ -691,6 +695,10 @@ After the staging deploy, `tournaments-staging` must have two connectors and `to
 Four connectors mean the token of the other tunnel is on this VM: stop this stack
 (`dc stop`), check step 3, and tell us. If it shows no connector, read
 `dc logs --tail 50 cloudflared-1`.
+
+**This log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
+a document or a support request.
 
 ### 8.7 From outside
 
