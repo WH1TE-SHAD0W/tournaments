@@ -30,9 +30,17 @@ name: tournaments-cluster
 
 x-app-image: &app-image ${APP_IMAGE:-ghcr.io/wh1te-shad0w/tournaments}:${IMAGE_TAG:?IMAGE_TAG must be set by the deploy}
 
+# Each container keeps at most 3 log files of 10 MB, however the VM's Docker is set up (PLT-005 item 3).
+x-log-limit: &log-limit
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   etcd:
     image: quay.io/coreos/etcd:v3.5.17
+    logging: *log-limit
     restart: unless-stopped
     container_name: tournaments_cluster_etcd
     network_mode: host
@@ -57,6 +65,7 @@ services:
   patroni:
     # Built from compose/cluster/patroni/Dockerfile (#1351); the final name comes from that issue.
     image: ${PATRONI_IMAGE:-ghcr.io/wh1te-shad0w/tournaments-patroni}:${PATRONI_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG must be set by the deploy}}
+    logging: *log-limit
     restart: unless-stopped
     container_name: tournaments_cluster_patroni
     network_mode: host
@@ -100,6 +109,7 @@ services:
 
   haproxy:
     image: haproxy:3.0.7-alpine
+    logging: *log-limit
     restart: unless-stopped
     container_name: tournaments_cluster_haproxy
     network_mode: host
@@ -112,6 +122,7 @@ services:
 
   migrate:
     image: *app-image
+    logging: *log-limit
     restart: 'no'
     container_name: tournaments_cluster_migrate
     network_mode: host
@@ -131,6 +142,7 @@ services:
 
   app:
     image: *app-image
+    logging: *log-limit
     restart: unless-stopped
     container_name: tournaments_cluster_app
     network_mode: host
@@ -157,6 +169,8 @@ services:
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # The version error reports carry (PLT-006 item 3): the tag of the image above.
+      APP_RELEASE: ${IMAGE_TAG}
       REGISTRATION_RATE_LIMIT: ${REGISTRATION_RATE_LIMIT:-}
       SIGNUP_RATE_LIMIT: ${SIGNUP_RATE_LIMIT:-}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -187,6 +201,7 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:2024.12.2
+    logging: *log-limit
     restart: unless-stopped
     container_name: tournaments_cluster_cloudflared
     network_mode: host

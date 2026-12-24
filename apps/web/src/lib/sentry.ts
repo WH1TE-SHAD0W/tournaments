@@ -6,12 +6,17 @@ interface SentryEnv {
   /** The browser's Sentry address, from `GET /api/config` (#699). */
   dsn?: string | null;
   MODE?: string;
+  /** The running version, from the same answer (PLT-006 item 3). */
+  release?: string | null;
 }
 
 interface InitOptions {
   /** Test seam: replace the network transport. */
   transport?: NonNullable<Parameters<typeof Sentry.init>[0]>['transport'];
 }
+
+/** The image tag: a full commit SHA. Reports carry no version for anything else. */
+const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
 
 function isHttpDsn(value: string): boolean {
   try {
@@ -42,6 +47,7 @@ export function initSentry(
   Sentry.init({
     dsn,
     environment: env.MODE,
+    release: env.release && COMMIT_SHA_RE.test(env.release) ? env.release : undefined,
     // v11 replaces sendDefaultPii with dataCollection: collect nothing by default.
     dataCollection: {
       userInfo: false,

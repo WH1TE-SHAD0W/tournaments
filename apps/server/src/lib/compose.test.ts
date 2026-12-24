@@ -89,6 +89,61 @@ describe('SMTP settings in every Compose file (ADM-001 AC1, #698)', () => {
   });
 });
 
+describe('The app knows its version (PLT-006 item 3, #1545)', () => {
+  for (const file of ['compose.yml', 'staging.yml', 'production.yml', 'cluster/cluster.yml']) {
+    it(`PLT-006 AC3: compose/${file} passes the image tag to the app, and only to it`, () => {
+      const text = readFileSync(resolve(REPO_ROOT, 'compose', file), 'utf8');
+      const app = /^ {2}app:\r?\n([\s\S]*?)(?=^ {2}[a-z])/m.exec(text)?.[1] ?? '';
+      expect(app).toMatch(/^ {6}APP_RELEASE: \$\{IMAGE_TAG\}\r?$/m);
+      expect(text.match(/APP_RELEASE/g)).toHaveLength(1);
+    });
+  }
+});
+
+describe('Both Sentry set-ups get the version (PLT-006 item 3, #1545)', () => {
+  // The entry files start a server and a page, so a unit test cannot load them.
+  const source = (file: string) => readFileSync(resolve(REPO_ROOT, file), 'utf8').replace(/\s+/g, ' ');
+
+  it('PLT-006 AC3: the server passes APP_RELEASE to its reporter', () => {
+    expect(source('apps/server/src/index.ts')).toMatch(
+      /createSentryReporter\(\{[^}]*release: releaseOf\(process\.env\.APP_RELEASE\)/,
+    );
+  });
+
+  it('PLT-006 AC3: the web app passes the version from GET /api/config', () => {
+    expect(source('apps/web/src/main.tsx')).toMatch(/initSentry\(\{[^}]*release: releaseFor\(state\)/);
+  });
+});
+
+describe('Every container limits its own log (PLT-005 item 3, #1545)', () => {
+  const composeDir = resolve(REPO_ROOT, 'compose');
+  const files = [
+    ...readdirSync(composeDir).filter((name) => name.endsWith('.yml')),
+    ...readdirSync(resolve(composeDir, 'cluster'))
+      .filter((name) => name.endsWith('.yml'))
+      .map((name) => `cluster/${name}`),
+  ];
+
+  it('PLT-005 AC3: the check covers every Compose file', () => {
+    expect(files.sort()).toEqual(['cluster/cluster.yml', 'compose.yml', 'dev.yml', 'production.yml', 'staging.yml']);
+  });
+
+  for (const file of files) {
+    it(`PLT-005 AC3: every service in compose/${file} keeps at most 3 log files of 10 MB`, () => {
+      const text = readFileSync(resolve(composeDir, file), 'utf8').replaceAll('\r\n', '\n');
+      expect(text).toContain(
+        "\nx-log-limit: &log-limit\n  driver: json-file\n  options:\n    max-size: 10m\n    max-file: '3'\n",
+      );
+      const services = /^services:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(text)?.[1] ?? '';
+      const blocks = services.split(/^(?= {2}[a-z0-9-]+:$)/m).filter((block) => /^ {2}[a-z]/.test(block));
+      expect(blocks.length).toBeGreaterThan(0);
+      for (const block of blocks) {
+        expect(block, block.split('\n', 1)[0]).toMatch(/^ {4}logging: \*log-limit$/m);
+      }
+    });
+  }
+});
+
 describe('Postgres keeps the values of a refused row out of its log (PRV-005 item 5, #1543)', () => {
   const composeDir = resolve(REPO_ROOT, 'compose');
   /** The files of the folder that start a Postgres of their own; dev.yml holds synthetic data only. */

@@ -184,11 +184,11 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
   });
 
 
-  it('PLT-002 AC3: the form takes its Turnstile site key from the real server, and the answer holds only the two settings', async () => {
+  it('PLT-002 AC3: the form takes its Turnstile site key from the real server, and the answer holds only the three settings', async () => {
     process.env.TURNSTILE_SITE_KEY = 'made-up-site-key-from-server';
     const answer = await app.request('/api/config');
     expect(answer.status).toBe(200);
-    expect(Object.keys((await answer.json()) as object).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);
+    expect(Object.keys((await answer.json()) as object).sort()).toEqual(['release', 'sentryDsn', 'turnstileSiteKey']);
 
     setup(['valid-token']);
     renderForm();
