@@ -1,6 +1,14 @@
+# Each container keeps at most 3 log files of 10 MB, however the VM's Docker is set up (PLT-005 item 3).
+x-log-limit: &log-limit
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   postgres:
     image: postgres:16
+    logging: *log-limit
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-tournaments}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tournaments}

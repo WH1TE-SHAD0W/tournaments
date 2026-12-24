@@ -483,6 +483,15 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     expect(redact('/api/auth/verify-email?token=test-token-not-real&callbackURL=/')).not.toContain(token);
   });
 
+  it('PRV-005 AC3: an opened verification link that is refused by a redirect writes one line without its token (#1537)', async () => {
+    logLines.length = 0;
+    const res = await app.request(`${ORIGIN}/api/auth/verify-email?token=test-token-not-real&callbackURL=%2F`, { headers: { origin: ORIGIN } });
+    expect(res.status).toBe(302);
+    const requests = logLines.map((line) => JSON.parse(line) as Record<string, unknown>).filter((line) => 'durationMs' in line);
+    expect(requests).toEqual([expect.objectContaining({ method: 'GET', path: '/api/auth/verify-email', status: 302 })]);
+    expect(logLines.join('\n')).not.toContain('test-token-not-real');
+  });
+
   it('ADM-001 AC3: a failed insert logs and throws a database code only, never the address or the password', async () => {
     const { db: other, cleanup: cleanOther } = await createTestDatabase();
     const lines: string[] = [];

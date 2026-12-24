@@ -18,6 +18,9 @@ This page says what the app already does by itself, what the admin does on reque
   deploy repeats its last lines. Both are private: never paste them anywhere. After the first event the app's repeated
   reads will send the token outside the address (item 7); opening a link still has it in the address, so the log stays
   private.
+- **The database's own log** names the error when it refuses a row, but not the row's values (PRV-005 item 5).
+  Two rare errors can still show a value, so that log is private: never paste its lines anywhere. A cluster that was
+  already running gets this only with [cluster.md, 5.6](../runbooks/cluster.md).
 - **Exports and diplomas** hold names and results only ([exports-and-diplomas.md](exports-and-diplomas.md)).
 
 ## Deleting a player on request

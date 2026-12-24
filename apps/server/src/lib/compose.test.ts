@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -86,5 +86,93 @@ describe('SMTP settings in every Compose file (ADM-001 AC1, #698)', () => {
     for (const name of smtpNames) {
       expect(composeExample).toMatch(new RegExp(`^${name}=\\r?$`, 'm'));
     }
+  });
+});
+
+describe('The app knows its version (PLT-006 item 3, #1545)', () => {
+  for (const file of ['compose.yml', 'staging.yml', 'production.yml', 'cluster/cluster.yml']) {
+    it(`PLT-006 AC3: compose/${file} passes the image tag to the app, and only to it`, () => {
+      const text = readFileSync(resolve(REPO_ROOT, 'compose', file), 'utf8');
+      const app = /^ {2}app:\r?\n([\s\S]*?)(?=^ {2}[a-z])/m.exec(text)?.[1] ?? '';
+      expect(app).toMatch(/^ {6}APP_RELEASE: \$\{IMAGE_TAG\}\r?$/m);
+      expect(text.match(/APP_RELEASE/g)).toHaveLength(1);
+    });
+  }
+});
+
+describe('Both Sentry set-ups get the version (PLT-006 item 3, #1545)', () => {
+  // The entry files start a server and a page, so a unit test cannot load them.
+  const source = (file: string) => readFileSync(resolve(REPO_ROOT, file), 'utf8').replace(/\s+/g, ' ');
+
+  it('PLT-006 AC3: the server passes APP_RELEASE to its reporter', () => {
+    expect(source('apps/server/src/index.ts')).toMatch(
+      /createSentryReporter\(\{[^}]*release: releaseOf\(process\.env\.APP_RELEASE\)/,
+    );
+  });
+
+  it('PLT-006 AC3: the web app passes the version from GET /api/config', () => {
+    expect(source('apps/web/src/main.tsx')).toMatch(/initSentry\(\{[^}]*release: releaseFor\(state\)/);
+  });
+});
+
+describe('Every container limits its own log (PLT-005 item 3, #1545)', () => {
+  const composeDir = resolve(REPO_ROOT, 'compose');
+  const files = [
+    ...readdirSync(composeDir).filter((name) => name.endsWith('.yml')),
+    ...readdirSync(resolve(composeDir, 'cluster'))
+      .filter((name) => name.endsWith('.yml'))
+      .map((name) => `cluster/${name}`),
+  ];
+
+  it('PLT-005 AC3: the check covers every Compose file', () => {
+    expect(files.sort()).toEqual(['cluster/cluster.yml', 'compose.yml', 'dev.yml', 'production.yml', 'staging.yml']);
+  });
+
+  for (const file of files) {
+    it(`PLT-005 AC3: every service in compose/${file} keeps at most 3 log files of 10 MB`, () => {
+      const text = readFileSync(resolve(composeDir, file), 'utf8').replaceAll('\r\n', '\n');
+      expect(text).toContain(
+        "\nx-log-limit: &log-limit\n  driver: json-file\n  options:\n    max-size: 10m\n    max-file: '3'\n",
+      );
+      const services = /^services:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(text)?.[1] ?? '';
+      const blocks = services.split(/^(?= {2}[a-z0-9-]+:$)/m).filter((block) => /^ {2}[a-z]/.test(block));
+      expect(blocks.length).toBeGreaterThan(0);
+      for (const block of blocks) {
+        expect(block, block.split('\n', 1)[0]).toMatch(/^ {4}logging: \*log-limit$/m);
+      }
+    });
+  }
+});
+
+describe('Postgres keeps the values of a refused row out of its log (PRV-005 item 5, #1543)', () => {
+  const composeDir = resolve(REPO_ROOT, 'compose');
+  /** The files of the folder that start a Postgres of their own; dev.yml holds synthetic data only. */
+  const singleNode = readdirSync(composeDir).filter(
+    (file) =>
+      file.endsWith('.yml') &&
+      file !== 'dev.yml' &&
+      /^ {4}image: postgres:/m.test(readFileSync(resolve(composeDir, file), 'utf8')),
+  );
+
+  it('PRV-005 AC5: the check covers every single-node stack', () => {
+    expect(singleNode.sort()).toEqual(['compose.yml', 'production.yml', 'staging.yml']);
+  });
+
+  for (const file of singleNode) {
+    it(`PRV-005 AC5: compose/${file} starts Postgres with log_error_verbosity=terse`, () => {
+      const text = readFileSync(resolve(composeDir, file), 'utf8');
+      const postgres = /^ {2}postgres:\r?\n([\s\S]*?)(?=^ {2}[a-z])/m.exec(text)?.[1] ?? '';
+      expect(postgres).toMatch(/^ {4}command: \['postgres', '-c', 'log_error_verbosity=terse'\]\r?$/m);
+      expect(text.match(/log_error_verbosity/g)).toHaveLength(1);
+    });
+  }
+
+  it("PRV-005 AC5: the cluster's Patroni configuration sets it on each node, not only when the cluster is created", () => {
+    const text = readFileSync(resolve(composeDir, 'cluster/patroni/patroni.yml.tmpl'), 'utf8');
+    // The top-level `postgresql:` section: Patroni applies it at every start; `bootstrap:` only once.
+    const local = /^postgresql:\r?\n([\s\S]*?)(?=^[a-z])/m.exec(text)?.[1] ?? '';
+    const parameters = /^ {2}parameters:\r?\n((?: {4}.*\r?\n)+)/m.exec(local)?.[1] ?? '';
+    expect(parameters).toMatch(/^ {4}log_error_verbosity: terse\r?$/m);
+    expect(text.match(/^\s*log_error_verbosity:/gm)).toHaveLength(1);
   });
 });

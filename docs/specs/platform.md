@@ -32,8 +32,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   2026-12-21: Delivered by no longer lists the straight bracket draw as a live route; it is retired per the owner's answer on #1321, 2026-12-20 (BRK-004 item 4).
 
 ### PLT-002 Public read endpoints
-- **Status:** accepted
-- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`) and every table by #304 (`GET /api/public/tables`); the player by token by #313 (`GET /api/player?token=`); the bracket per division by #423 (`GET /api/public/bracket`); item 3 by #699 (`apps/server/src/modules/config`); item 2 checked over every public route by #431; item 3's third setting (the version) waits for #1545's build
+- **Status:** implemented
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`) and every table by #304 (`GET /api/public/tables`); the player by token by #313 (`GET /api/player?token=`); the bracket per division by #423 (`GET /api/public/bracket`); item 3 by #699 (`apps/server/src/modules/config`); item 2 checked over every public route by #431; item 3's third setting (the version) by #1545 (test `apps/server/src/modules/config/config.test.ts`)
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
@@ -46,7 +46,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 3 added for #699:
   the browser learns its public settings from the server at run time instead of at build time.
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 adds the running version, which PLT-006 item 3 needs in the
-  browser. Status back to accepted until it is built; the owner approved the build on 2026-12-24.
+  browser. Status back to accepted until it is built; the owner approved the build on 2026-12-24. 2026-12-24: the version delivered by #1545.
 
 ### PLT-003 Security headers
 - **Status:** accepted
@@ -84,7 +84,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 waits for #1545's build
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run)
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
@@ -104,11 +104,11 @@ The conventions every module follows, and what it takes to run the app reliably 
   standbys first and the leader last, before the freeze or after the event, never during play.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
-  default, 2026-12-24.
+  default, 2026-12-24. 2026-12-24: item 3 built by #1545.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`; item 3 waits for #1545's build
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`. #1558: the same for diploma files that are not deleted; item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -123,7 +123,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
   issue, at most 2 per page load, outside the 10. The server sends at most 5 a minute with the same error
   class, database code and route (a different id in the path is the same route), for each running server; its log line is
-  always written. A failure that no screen shows (the Turnstile check, a reply that cannot be saved, storing and removing sponsor files,
+  always written. A failure that no screen shows (the Turnstile check, a reply that cannot be saved, storing and removing sponsor files, removing diploma files,
   diploma analysis) writes one log line with a fixed message and a code; a Turnstile outage is a warning, a refused
   token is not. The server also logs when live updates reconnect and, once a minute, how many sockets are open.
   Item 3: the stack passes its image tag to the app container, and the browser learns it from
@@ -134,9 +134,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   is not 40 lowercase hex characters, events are sent without a release. Uploading source maps, so
   that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
-  default. 2026-12-24: log lines for silent failures settled by default.
+  default. 2026-12-24: log lines for silent failures settled by default; 2026-12-24: diploma files added (#1558).
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
-  its Default settled by default, 2026-12-24. Status back to accepted until it is built.
+  its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: item 3 built by #1545; status stays accepted until its check on staging has run.
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
@@ -148,7 +148,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   `compose/backup.sh` and `compose/backup.crontab` on the single node; test `apps/server/src/lib/backup-script.test.ts`);
   the bucket's lifecycle rule and its token scoped to that bucket are set by the owner; item 2's restore steps (decrypt
   with the offline key, then restore) in `docs/runbooks/backup-and-monitoring.md` step 6 and, for the cluster,
-  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run); item 3 waits for #1545's build
+  `docs/runbooks/cluster.md` section 7, tried first in the failover drill (#1358; not yet run); item 3 by #1545 (the call in `compose/cluster/backup/backup-cluster.sh`, test `apps/server/src/lib/backup-script.test.ts`; the owner sets up the monitor and tries the alert, `docs/runbooks/backup-and-monitoring.md` 5.1)
 - **Acceptance:**
   1. Every **5 minutes**, a dump of the production database is taken from a standby (from the leader when no standby
      is left). It is **encrypted on the VM** to the owner's public key and uploaded to a **private bucket in the EU**,
@@ -175,7 +175,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging). 2026-12-21: changed at the owner's request (HA planning session, 19–21 Dec) (#1349): 15 → 5 minutes, encrypted on the VM to the owner's public key, uploaded to a private EU bucket
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
   `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node). 2026-12-21: item 2's restore steps moved to `docs/runbooks/backup-and-monitoring.md` by #1358. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
-  default, 2026-12-24.
+  default, 2026-12-24. 2026-12-24: item 3's call built by #1545.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
@@ -205,7 +205,11 @@ describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal lin
       await seedJanScenario(db);
       const { logger, lines } = captureLogger();
       const app = createApp({ db, logger });
+      // Slow by the logger's clock: a good, fast read writes no line (#1537).
+      const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(-5000);
       const ok = await app.request(`/api/player?token=${TOKEN}`);
+      clock.mockRestore();
+      expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([expect.objectContaining({ path: '/api/player', status: 200 })]);
       const bad = await app.request('/api/player?token=test-token-not-real-unknown');
       const combined = `${await ok.text()}${await bad.text()}${lines.join('\n')}`;
       expect(combined).not.toContain(TOKEN);

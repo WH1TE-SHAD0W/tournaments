@@ -26,12 +26,13 @@ const PIN = '482915';
 const KEY = `key-${crypto.randomUUID()}`;
 
 /** A Sentry reporter whose transport keeps every envelope body. */
-function captured(now?: () => number) {
+function captured(now?: () => number, release?: string) {
   const bodies: string[] = [];
   const reporter = createSentryReporter({
     dsn: DSN,
     environment: 'test',
     now,
+    release,
     transport: (options) =>
       createTransport(options, async (request) => {
         bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
@@ -360,5 +361,35 @@ describe('PLT-006 AC1: one repeating server failure cannot use up the Sentry quo
     later(1);
     await call(`/api/matches/${FIRST}`);
     expect(await sent()).toBe(9);
+  });
+});
+
+describe('#1545 PLT-006 item 3: server reports carry the running version', () => {
+  /** A made-up commit SHA with ten digits in a row, which the phone rule of `redact` would mask. */
+  const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';
+
+  async function releasesOf(release?: string) {
+    const { reporter, bodies } = captured(undefined, release);
+    const app = registerErrorHandlers(
+      new Hono().get('/api/fails', () => {
+        throw new Error('boom');
+      }),
+      { report: reporter.report },
+    );
+    await app.request('/api/fails');
+    reporter.reportCrash(new Error('boom'), 'uncaughtException');
+    await reporter.flush();
+    const events = sentEvents(bodies);
+    expect(events).toHaveLength(2);
+    return events.map((event) => event.release);
+  }
+
+  it('PLT-006 AC3: a failed request and a crash both carry the full commit SHA, unchanged', async () => {
+    expect(await releasesOf(RELEASE)).toEqual([RELEASE, RELEASE]);
+  });
+
+  it('PLT-006 AC3: without a version, or with one that is not a commit SHA, the report is sent without a release', async () => {
+    expect(await releasesOf()).toEqual([undefined, undefined]);
+    expect(await releasesOf('latest')).toEqual([undefined, undefined]);
   });
 });

@@ -58,6 +58,9 @@ postgresql:
   pgpass: /tmp/pgpass
   parameters:
     unix_socket_directories: /var/run/postgresql
+    # A refused row stays out of the log: the error is kept, its values are not (PRV-005 item 5). Here and not
+    # under bootstrap.dcs, which Patroni reads only when it creates the cluster.
+    log_error_verbosity: terse
   pg_hba:
     - local all all peer
     - host all all 127.0.0.1/32 scram-sha-256
