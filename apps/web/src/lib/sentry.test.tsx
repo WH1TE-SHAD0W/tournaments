@@ -286,7 +286,7 @@ describe('PLT-006: record and request ids in reports (#1540)', () => {
   it('PLT-006 AC1: the report of a failed API call carries the id of its request, also when another error wraps it', async () => {
     start();
     const [first, second] = IDS;
-    Sentry.captureException(new RpcError(500, 'INTERNAL_ERROR', undefined, undefined, { requestId: first }));
+    Sentry.captureException(new RpcError(409, 'CONFLICT', undefined, undefined, { requestId: first }));
     Sentry.captureException(new Error('wrapped', { cause: new RpcNetworkError(true, second) }));
     Sentry.captureException(new TypeError('no request'));
     await Sentry.flush(2000);
@@ -295,7 +295,7 @@ describe('PLT-006: record and request ids in reports (#1540)', () => {
 
   it('PRV-005 AC3: an id that is not a UUID is not sent', async () => {
     start();
-    Sentry.captureException(new RpcError(500, 'INTERNAL_ERROR', undefined, undefined, { requestId: NAME }));
+    Sentry.captureException(new RpcError(409, 'CONFLICT', undefined, undefined, { requestId: NAME }));
     Sentry.captureException(new RpcNetworkError(false, TOKEN));
     await Sentry.flush(2000);
     expect(sentEvents().map((event) => event.tags)).toEqual([undefined, undefined]);

@@ -139,7 +139,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   that the SPA's stack traces are readable, waits until after the event: it needs a Sentry token.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default. 2026-12-24: log lines for silent failures settled by default.
-  2026-12-24: one request id on log lines, reports and answers settled by default, 2026-12-24 (#1540).
+  2026-12-24: one request id on log lines, reports and answers settled by default (#1540).
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
   its Default settled by default, 2026-12-24. Status back to accepted until it is built.
 

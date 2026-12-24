@@ -72,14 +72,16 @@ const EMAILED_LINK_RE = /^\/api\/auth\/(?:verify-email$|reset-password\/)/;
  * every line about the request and in the answer's `X-Request-ID` header.
  */
 export function requestLogger(logger: Logger = createLogger()): MiddlewareHandler {
-  return (c, next) =>
-    withRequestId(requestIdFrom(c.req.header('x-request-id')), async () => {
+  return (c, next) => {
+    const requestId = requestIdFrom(c.req.header('x-request-id'));
+    return withRequestId(requestId, async () => {
       const start = performance.now();
       try {
         await next();
       } finally {
         const durationMs = Math.round((performance.now() - start) * 100) / 100;
-        c.header('X-Request-ID', currentRequestId());
+        // Not `c.header()`: after the answer exists it makes Hono move the body into a new Response (#1174).
+        if (c.finalized) c.res.headers.set('X-Request-ID', requestId);
         const status = c.res?.status ?? 500;
         const level: LogLevel = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
         const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
@@ -96,6 +98,7 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
         }
       }
     });
+  };
 }
 
 /**

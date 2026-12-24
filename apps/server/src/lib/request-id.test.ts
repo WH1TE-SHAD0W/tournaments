@@ -1,14 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { Hono } from 'hono';
 import { createTransport } from '@sentry/core';
 import { createApp } from '../app.js';
 import { createTestDatabase, type TestDatabase } from './test-db.js';
+import { installCrashHandlers } from './crash.js';
 import { ownPosition } from './error-info.js';
 import { registerErrorHandlers } from './errors.js';
 import { createLogger, createLogReporter, requestLogger } from './logger.js';
 import { createPool } from './db.js';
-import { withRequestId } from './request-id.js';
+import { currentRequestId, withRequestId } from './request-id.js';
 import { combineReporters, createSentryReporter } from './sentry.js';
+import { verifyTurnstileToken } from '../modules/registration/turnstile.js';
 
 /** #1540, PLT-006 item 1, PRV-005 item 3: one id ties together the log lines, the report and the answer of a request. */
 
@@ -129,11 +132,34 @@ describe('#1540 PLT-006: one id per request', () => {
     expect(ownPosition(at(...packages, '    at async load (file:///app/dist/service.js:7:3)'))).toBe('/app/dist/service.js:7:3');
     expect(ownPosition(at(...packages))).toBeUndefined();
     expect(ownPosition(Object.assign(at(...packages), { cause: at('    at save (/app/dist/save.js:4:9)') }))).toBe('/app/dist/save.js:4:9');
+    // Where the image keeps our own rules package.
+    const rules = '/app/apps/server/node_modules/@tournaments/rules/bracket.js:3:1';
+    expect(ownPosition(at(...packages, `    at draw (${rules})`))).toBe(rules);
     expect(ownPosition(NAME)).toBeUndefined();
   });
 });
 
 describe('#1540 PLT-006: every log line about a request', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('PLT-006 AC1: the line of a failed Turnstile check carries the id of its request', async () => {
+    vi.stubEnv('TURNSTILE_SECRET_KEY', 'test-secret-not-real');
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }));
+    const log = recorder();
+    const app = new Hono().use('*', requestLogger(log.logger));
+    app.post('/x', async (c) => c.json({ ok: await verifyTurnstileToken('test-token-not-real', undefined, log.logger) }, 403));
+    const res = await app.request('/x', { method: 'POST' });
+    const id = res.headers.get('x-request-id');
+    expect(id).toMatch(UUID);
+    expect(log.lines().map((line) => [line.code ?? 'request', line.requestId])).toEqual([
+      ['turnstile_bad_status', id],
+      ['request', id],
+    ]);
+  });
+
   it('PLT-006 AC1: the line of a database that is away (503) carries the id of its request', async () => {
     const log = recorder();
     const app = registerErrorHandlers(new Hono().use('*', requestLogger(log.logger)), { logger: log.logger });
@@ -174,6 +200,31 @@ describe('#1540 PLT-006: every log line about a request', () => {
 
     log.logger.info('outside a request');
     expect(log.lines().at(-1)).not.toHaveProperty('requestId');
+  });
+
+  it('PLT-006 AC1: a crash carries the id of the request whose promise failed, and none for an exception, which may come from another request', () => {
+    vi.useFakeTimers();
+    try {
+      const ids = (['unhandledRejection', 'uncaughtException'] as const).map((origin) => {
+        const log = recorder();
+        const target = Object.assign(new EventEmitter(), { exitCode: undefined }) as unknown as NodeJS.Process;
+        const reported: unknown[] = [];
+        installCrashHandlers({
+          logger: log.logger,
+          sentry: { reportCrash: () => reported.push(currentRequestId()), flush: async () => true },
+          target,
+          exit: () => {},
+        });
+        withRequestId(SENT, () => target.emit(origin as 'uncaughtException', new Error('x')));
+        return [origin, log.lines()[0]?.requestId, reported[0]];
+      });
+      expect(ids).toEqual([
+        ['unhandledRejection', SENT, SENT],
+        ['uncaughtException', undefined, undefined],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('PLT-006 AC1: what a pooled connection says later is not logged under the request that opened it', async () => {

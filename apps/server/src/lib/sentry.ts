@@ -170,7 +170,7 @@ export interface SentryReporterOptions {
 
 export interface SentryReporter {
   report: ErrorReporter;
-  /** The error that ends the process: no request, so only its class, code, stack and which way it escaped. */
+  /** The error that ends the process: its class, code, stack, which way it escaped and, when it is known, the request's id. */
   reportCrash(err: unknown, origin: CrashOrigin): void;
   /** Send what is queued (tests and shutdown). */
   flush(timeoutMs?: number): Promise<boolean>;

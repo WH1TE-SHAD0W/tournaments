@@ -63,6 +63,9 @@ export function stackPositions(err: unknown, limit = 10): string[] {
     .map((line) => POSITION_RE.exec(line)![1]!.replace(/^file:\/\//, ''));
 }
 
+/** In a package that is not ours: the image keeps the rules at `node_modules/@tournaments/rules`. */
+const PACKAGE_RE = /[\\/]node_modules[\\/](?!@tournaments[\\/])(?!.*[\\/]node_modules[\\/])/;
+
 /**
  * The innermost position in our own code: not in a package, not in Node. A database error is often thrown where only the
  * driver is on the stack, so the errors it wraps are read too.
@@ -70,7 +73,7 @@ export function stackPositions(err: unknown, limit = 10): string[] {
 export function ownPosition(err: unknown): string | undefined {
   let current: unknown = err;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
-    const own = stackPositions(current, Infinity).find((at) => !at.startsWith('node:') && !/[\\/]node_modules[\\/]/.test(at));
+    const own = stackPositions(current, Infinity).find((at) => !at.startsWith('node:') && !PACKAGE_RE.test(at));
     if (own) return own;
     current = current.cause;
   }

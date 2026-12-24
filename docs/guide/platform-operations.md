@@ -73,7 +73,8 @@ server's log has it as `requestId` on each line about that request, and the brow
 `X-Request-ID` header. Search the log for the id to find all lines of one failure; the line `unexpected error` also names
 the place in the code (`at`). When a phone sends the same change again after no answer came, it uses the same id, so
 one id can have several requests. An error in the browser that no API call caused has no such tag; a read that got no
-answer at all has none either.
+answer at all has none either. The settings (`/api/config`) and the sponsors may come from a cache: there the header can
+show the id of an earlier request. `server crashed` holds the id only when it is sure which request it was.
 
 Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
 how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
