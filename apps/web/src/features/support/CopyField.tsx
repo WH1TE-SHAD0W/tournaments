@@ -37,11 +37,11 @@ export function CopyField({ label, shown, copied, what }: { label: string; shown
           {state === 'done' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           {state === 'done' ? t('support.copied') : t('support.copy')}
         </button>
+        {/* The button already shows the confirmation; the line says it to a screen reader, and shows a refusal. */}
+        <p className={state === 'done' ? 'sr-only' : 'support-status'} role="status">
+          {state === 'done' ? t('support.copied') : state === 'refused' ? t('support.copyFailed') : ''}
+        </p>
       </dd>
-      {/* The button already shows the confirmation; the line says it to a screen reader, and shows a refusal. */}
-      <p className={state === 'done' ? 'sr-only' : 'support-status'} role="status">
-        {state === 'done' ? t('support.copied') : state === 'refused' ? t('support.copyFailed') : ''}
-      </p>
     </div>
   );
 }

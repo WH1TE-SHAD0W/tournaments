@@ -41,7 +41,11 @@
 /* The tabs share the row, each as wide as its word, so up to six fit from 320 px (SPN-012); with more the row itself
    scrolls, never the page. */
 .tabs-row { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); padding: 0 6px; }
-.tabs-row > .tab-button { flex: 1 0 auto; white-space: nowrap; }
+.tabs-row > .tab-button { flex: 1 0 auto; min-width: 44px; white-space: nowrap; }
+/* The row scrolls, so it clips: the keyboard focus ring is drawn inside the tab. */
+.tabs-row > .tab-button:focus-visible { outline-offset: -3px; }
+/* At 320 px the six tabs, each at least 44 px wide, need the row's side padding too. */
+@media (max-width: 359px) { .tabs-row { padding: 0; } }
 .tab-button { min-height: 48px; position: relative; display: flex; align-items: center; justify-content: center; border: 0; border-bottom: 2px solid transparent; padding: 1px 2px 0; color: var(--muted-foreground); background: transparent; text-decoration: none; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; text-align: center; }
 .tab-button:hover { color: var(--foreground); }
 .tab-button.tab-active { border-color: var(--primary); color: var(--foreground); }

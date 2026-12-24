@@ -20,7 +20,7 @@ export function SupportTab() {
   if (!info) {
     return (
       <div className="tab-state">
-        {tournament.isError ? <p role="alert">{t('support.error')}</p> : <p role="status">{t('support.loading')}</p>}
+        {tournament.isError ? <p>{t('support.error')}</p> : <p role="status">{t('support.loading')}</p>}
       </div>
     );
   }
@@ -36,7 +36,7 @@ export function SupportTab() {
         iban={support.iban}
         recipient={support.recipient}
         note={t('support.note', { name: info.name })}
-        size={264}
+        size={288}
         label={t('support.qrLabel')}
       />
       <p className="support-caption">{t('support.scan')}</p>

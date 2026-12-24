@@ -1,11 +1,11 @@
 /* The "Podpora" tab (SPN-012), phone first: one centred column inside the dashboard panel; colours from the theme. */
-.support-page { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px 12px 24px; text-align: center; }
+.support-page { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px 2px 24px; text-align: center; }
 .support-page h2 { margin: 0; font-size: 20px; font-weight: 720; letter-spacing: -.03em; }
 .support-text { max-width: 46ch; margin: 0; color: var(--muted-foreground); font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
 /* Dark on white with its quiet margin in both themes (PayQr); never wider than the panel. */
 .support-qr { max-width: 100%; height: auto; border-radius: 9px; background: #fff; }
 .support-caption { margin: 0; font-size: 14px; font-weight: 650; }
-.support-details { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; margin: 0; text-align: left; }
+.support-details { width: calc(100% - 16px); max-width: 420px; display: flex; flex-direction: column; gap: 10px; margin: 0; text-align: left; }
 .support-field { border: 1px solid var(--border); border-radius: 7px; padding: 10px; }
 .support-field dt { color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .06em; }
 .support-field dd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; }
@@ -13,6 +13,5 @@
 .support-copy { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 7px; padding: 0 12px; color: var(--foreground); background: transparent; font-size: 12px; font-weight: 650; cursor: pointer; }
 .support-copy:hover { border-color: var(--primary); }
 .support-copy svg { width: 14px; height: 14px; }
-.support-status { margin: 4px 0 0; color: var(--muted-foreground); font-size: 12px; }
-.support-status:empty { margin: 0; }
+.support-status { flex-basis: 100%; margin: 0; color: var(--muted-foreground); font-size: 12px; }
 .support-direct { max-width: 46ch; margin: 0; color: var(--muted-foreground); font-size: 12px; }

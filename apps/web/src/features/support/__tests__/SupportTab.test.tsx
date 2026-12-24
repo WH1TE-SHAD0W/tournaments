@@ -26,8 +26,8 @@ const info = (support: typeof SUPPORT | null) => ({
   json: async () => ({ name: 'Turnaj o pohár', date: '2026-12-29', venue: 'Prešov', tvTimeoutIcon: true, registrationOpen: false, support }),
 });
 
-function open(path: string) {
-  window.history.replaceState(null, '', `/t/t1${path}`);
+function open(path: string, tournament = 't1', queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  window.history.replaceState(null, '', `/t/${tournament}${path}`);
   const root = createRootRoute({ component: () => <Outlet /> });
   const site = createRoute({ getParentRoute: () => root, path: '/t/$tournamentId', component: () => <Outlet /> });
   const layout = createRoute({ getParentRoute: () => site, id: '_public', component: PublicShell });
@@ -37,9 +37,8 @@ function open(path: string) {
   ];
   const router = createRouter({
     routeTree: root.addChildren([site.addChildren([layout.addChildren(tabs)])]),
-    history: createMemoryHistory({ initialEntries: [`/t/t1${path}`] }),
+    history: createMemoryHistory({ initialEntries: [`/t/${tournament}${path}`] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router as never} />
@@ -85,6 +84,18 @@ describe('The "Podpora" tab (SPN-012, DSH-001 item 8)', () => {
     expect(await tabNames()).not.toContain('Podpora');
   });
 
+  it('DSH-001 AC5, SPN-012 AC1: another tournament\'s page never shows these bank details from the cache', async () => {
+    const { queryClient } = open('/support');
+    await screen.findByRole('heading', { name: 'Podpor nás' });
+    // The same browser session moves on to another tournament within the minute the first answer stays fresh.
+    cleanup();
+    tournamentMock.mockResolvedValue(info(null));
+    const { router } = open('/support', 't2', queryClient);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/t/t2/tables'));
+    expect(screen.queryByText('Klub Príklad')).toBeNull();
+    expect(await tabNames()).not.toContain('Podpora');
+  });
+
   it('SPN-012 AC2: the heading, the text, the QR code, the caption, the name and the IBAN in groups of four; no sponsors card', async () => {
     open('/support');
     expect(await screen.findByRole('heading', { name: 'Podpor nás' })).toBeInTheDocument();
@@ -114,7 +125,7 @@ describe('The "Podpora" tab (SPN-012, DSH-001 item 8)', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
     open('/support');
     fireEvent.click(await screen.findByRole('button', { name: 'Kopírovať IBAN' }));
-    expect(await screen.findByText('Kopírovanie sa nepodarilo. Označte text a skopírujte ho ručne.')).toBeInTheDocument();
+    expect(await screen.findByText('Kopírovanie sa nepodarilo. Označ text a skopíruj ho ručne.')).toBeInTheDocument();
     expect(screen.getByText('SK31 1200 0000 1987 4263 7541')).toBeInTheDocument();
   });
 

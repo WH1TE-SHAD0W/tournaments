@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { pageTournamentId } from '@/lib/tournament-path';
 
 export const publicKeys = {
   tournament: ['public', 'tournament'] as const,
@@ -19,8 +20,10 @@ export interface PublicTournamentInfo {
 
 /** Name, date and place of the tournament, the TV's timeout-icon setting and whether registration is open, from `GET /api/public/tournament` (PLT-002), nothing else. */
 export function useTournament() {
+  // One entry per tournament (DSH-001 item 5): after a move to another tournament's site, the earlier one's bank
+  // details (SPN-012) are never shown there.
   return useQuery<PublicTournamentInfo>({
-    queryKey: publicKeys.tournament,
+    queryKey: [...publicKeys.tournament, pageTournamentId()],
     queryFn: async () => {
       const res = await api.api.public.tournament.$get();
       if (!res.ok) throw new Error('tournament');

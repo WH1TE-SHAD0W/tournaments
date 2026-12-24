@@ -15,7 +15,7 @@ async function expectTabsFit(page: Page) {
   expect(await tabsOf(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const boxes = await tabsOf(page).getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect()));
   expect(boxes).toHaveLength(6);
-  expect(boxes.every((box) => box.height >= 44)).toBe(true);
+  expect(boxes.every((box) => box.height >= 44 && box.width >= 44)).toBe(true);
   expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
 }
 
@@ -77,17 +77,27 @@ test.describe('SPN-012: the public support tab', () => {
       await page.setViewportSize({ width, height: page.viewportSize()!.height });
       await expectTabsFit(page);
       const box = (await qr.boundingBox())!;
-      expect(box.width, `QR at ${width}`).toBeGreaterThanOrEqual(240);
+      // The code itself, without its white margin of 4 modules on each side, is at least 240 px.
+      const modules = await qr.evaluate((el) => Number(el.getAttribute('viewBox')!.split(' ')[2]));
+      expect((box.width * (modules - 8)) / modules, `QR at ${width}`).toBeGreaterThanOrEqual(240);
       for (const name of ['Kopírovať IBAN', 'Kopírovať meno príjemcu']) {
         expect((await page.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
       await page.screenshot({ path: info.outputPath(`support-${width}.png`), fullPage: true });
     }
-    // Dark on white in both themes.
-    const fills = () => qr.locator('path').evaluateAll((paths) => paths.map((path) => path.getAttribute('fill')));
-    expect(await fills()).toEqual(['#FFFFFF', '#0B0B10']);
+    // Dark on white in both themes: what the browser paints, not only what the SVG says.
+    const painted = () =>
+      qr.evaluate((svg) => ({
+        fills: [...svg.querySelectorAll('path')].map((path) => getComputedStyle(path).fill),
+        filter: getComputedStyle(svg).filter,
+      }));
+    const darkOnWhite = { fills: ['rgb(255, 255, 255)', 'rgb(11, 11, 16)'], filter: 'none' };
+    const background = () => page.locator('main.app-shell').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const before = await background();
+    expect(await painted()).toEqual(darkOnWhite);
     await page.getByRole('button', { name: /vzhľad/ }).click();
-    expect(await fills()).toEqual(['#FFFFFF', '#0B0B10']);
+    await expect.poll(background).not.toBe(before);
+    expect(await painted()).toEqual(darkOnWhite);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
