@@ -6,7 +6,7 @@ import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { refillTableQueues, lockTableQueues } from '../tables/service.js';
-import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standingsPointsSchema, storedRankingCriterionEnum } from './validation.js';
+import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standingsPointsSchema, storedRankingCriterionEnum, checkSupport } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
@@ -96,8 +96,8 @@ export class StaleTournamentError extends AppError {
 }
 
 /**
- * Merges a settings change into the stored settings. Top level: a named key replaces its value. The two nested
- * settings (standings points, match formats) merge one level deeper, so a change of one field keeps its siblings
+ * Merges a settings change into the stored settings. Top level: a named key replaces its value. The nested
+ * settings (standings points, match formats, support) merge one level deeper, so a change of one field keeps its siblings
  * (`{standingsPoints:{winPoints:3}}` keeps the loss points), and a missing nested value starts from its default.
  */
 export function mergeSettingsPatch(existing: Record<string, unknown>, change: Record<string, unknown>): Record<string, unknown> {
@@ -114,6 +114,12 @@ export function mergeSettingsPatch(existing: Record<string, unknown>, change: Re
     const rows = (patch.playoffRows ?? {}) as Partial<Record<FormatRow, BestOf>>;
     const next = withRowValues(stored, { ...rows, ...(isBestOf(patch.group) ? { group: patch.group } : {}) });
     merged.matchFormats = { group: 3, ...next };
+  }
+  // SPN-011: the merged details are checked as a whole, so support is never on without a valid IBAN and a name.
+  if (change.support !== undefined) {
+    const result = checkSupport({ ...(existing.support as object | undefined), ...(change.support as object | null) });
+    if ('field' in result) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, `settings.support.${result.field}`);
+    merged.support = result.support;
   }
   return merged;
 }

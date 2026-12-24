@@ -156,3 +156,15 @@
 .admin-setup .admin-setup-regsettings .admin-setup-reg-check .admin-field-hint { grid-column: 2; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-contacts { gap: 8px; margin: 0; border: 0; padding: 0; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-contacts legend { margin-bottom: 8px; padding: 0; }
+/* The support panel (SPN-011): the organiser's text and the preview of the QR code. */
+.admin-setup .admin-setup-support .admin-setup-form > .admin-field-hint { margin: 0; }
+.admin-setup .admin-field textarea {
+  min-width: 0; resize: vertical; border: 1px solid var(--border); border-radius: 4px; padding: 10px;
+  color: var(--foreground); background: var(--background); font: 500 16px 'Geist', sans-serif;
+}
+.admin-setup .admin-field textarea:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-setup .admin-field textarea:disabled { opacity: .6; }
+.admin-setup .admin-field textarea[aria-invalid='true'] { border-color: var(--danger); }
+.admin-setup .admin-setup-support-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; }
+.admin-setup .admin-setup-support-preview svg { max-width: 100%; height: auto; border-radius: 7px; }
+.admin-setup .admin-setup-support-preview figcaption { overflow-wrap: anywhere; text-align: center; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }

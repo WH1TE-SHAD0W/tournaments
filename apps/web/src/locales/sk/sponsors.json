@@ -87,5 +87,9 @@
       "busy": "Maže sa…",
       "cancel": "Zrušiť"
     }
+  },
+  "support": {
+    "note": "Podpora: {{name}}",
+    "qrLabel": "QR kód na platbu prevodom"
   }
 }

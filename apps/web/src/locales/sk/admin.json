@@ -632,6 +632,29 @@
       "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova.",
       "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
       "unchanged": "Nastavenie TV režimu sa nezmenilo."
+    },
+    "support": {
+      "eyebrow": "PODPORA · BANKOVÝ PREVOD",
+      "title": "Podpora",
+      "publicHint": "IBAN a meno príjemcu budú verejné.",
+      "enabled": "Zobraziť podporu na verejnej stránke a na TV",
+      "enabledHint": "Pred zapnutím overte QR kód vo svojej bankovej aplikácii.",
+      "iban": "IBAN",
+      "recipient": "Meno príjemcu",
+      "text": "Váš text",
+      "textHint": "Nepovinné, najviac 300 znakov.",
+      "save": "Uložiť podporu",
+      "saving": "Ukladá sa…",
+      "retry": "Skúsiť znova",
+      "saved": "Podpora je uložená.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa podpora uložila. Stlačte Skúsiť znova.",
+      "stale": "Údaje medzitým zmenil iný správca. Podpora sa neuložila. Skontrolujte ju a uložte znova.",
+      "unchanged": "Podpora sa nezmenila.",
+      "validation": {
+        "iban": "Zadajte platný IBAN.",
+        "recipient": "Zadajte meno príjemcu, najviac 70 znakov.",
+        "text": "Text môže mať najviac 300 znakov."
+      }
     }
   },
   "signUp": {

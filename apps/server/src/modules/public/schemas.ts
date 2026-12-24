@@ -24,6 +24,8 @@ export const publicTournamentSchema = z.strictObject({
   tvTimeoutIcon: z.boolean(),
   /** REG-001 item 6: whether the registration window is open (DSH-012 items 6-8, DSH-006 item 3); never a key or hash. */
   registrationOpen: z.boolean(),
+  /** SPN-011 item 5: the organiser's bank details while support is on, otherwise null (public by the organiser's choice). */
+  support: z.strictObject({ iban: z.string(), recipient: z.string(), text: z.string() }).nullable(),
 });
 
 export type PublicTournament = z.infer<typeof publicTournamentSchema>;
