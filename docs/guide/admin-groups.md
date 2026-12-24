@@ -19,7 +19,7 @@ while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
 - The groups are drawn when the division starts (**Spustiť kategóriu** on the divisions screen). There is no draw,
   reload, placing or pinning on this page any more: change the groups by dragging players or with the move and swap
   controls below. The page reads its data again by itself.
-- A division with fewer than 6 players always plays one group. Unless a bracket is chosen for it, it has none: when its
+- A division with fewer than 6 players always plays one group. Unless a bracket is switched on in its rules, it has none: when its
   group matches are done, the group's standings are its final placings (see [playoffs.md](playoffs.md#a-division-of-one-group-with-or-without-a-bracket)).
 
 ## Live standings

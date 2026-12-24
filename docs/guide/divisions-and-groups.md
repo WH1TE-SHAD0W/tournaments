@@ -30,7 +30,7 @@ Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the
 divisions that have not started, into a new phase with its own timeline
 ([admin-divisions.md](admin-divisions.md#stats-block-and-phases-1317)).
 
-A division with fewer than 6 players always plays one group and, unless a bracket is chosen for it, no bracket: its
+A division with fewer than 6 players always plays one group and, unless a bracket is switched on in its rules, no bracket: its
 group standings are its final placings ([playoffs.md](playoffs.md#a-division-of-one-group-with-or-without-a-bracket)).
 
 ## What the screens show

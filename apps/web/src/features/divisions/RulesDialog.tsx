@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, SlidersHorizontal, Trophy, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { adminRequest } from '../admin/admin-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
 import { BestOfTable } from '../setup/BestOfTable';
 import { useDialogBehaviour } from '../setup/dialog-behaviour';
 import { fetchSetup, setupKey } from '../setup/setup-api';
+import { fetchGroups } from '../groups/api';
 import { divisionOwnFormat, PLAYOFF_KEYS, tournamentFormat, type FormatChoice, type FormatKey } from '../setup/setup-model';
 import { checkRule, DEFAULT_GROUP_SIZE, isOpenEnd, OPEN_END_AGE, ruleChange, type AdminDivision, type RuleProblem, type RuleValues } from './divisions-model';
 import {
@@ -16,6 +17,7 @@ import {
   GROUP_SIZE_MAX,
   GROUP_SIZE_MIN,
   groupPlan,
+  playoffSwitch,
   sizingChange,
   storedMode,
   type RulesChange,
@@ -29,6 +31,8 @@ interface RulesDialogProps {
   caption: string;
   /** Active players, or undefined while they load: the preview then shows no plan. */
   activeCount: number | undefined;
+  /** Of the active players, those who may advance (not club players); undefined while they load. */
+  eligibleCount: number | undefined;
   busy: boolean;
   /** The text of a refused or lost save that keeps the pop-up open, or null. */
   failure: string | null;
@@ -47,13 +51,22 @@ const INPUT =
  * Every field shows the stored value until the admin changes it, and follows a refetch while untouched; a save sends only
  * the fields that differ from what is stored, so another admin's change to another field is not overwritten.
  */
-export function RulesDialog({ division, caption, activeCount, busy, failure, onSubmit, onClose }: RulesDialogProps) {
+export function RulesDialog({ division, caption, activeCount, eligibleCount, busy, failure, onSubmit, onClose }: RulesDialogProps) {
   const { t } = useTranslation('divisions');
   const { t: tAdmin } = useTranslation('admin');
   const queryClient = useQueryClient();
   const dialog = useRef<HTMLElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useDialogBehaviour(dialog, first, onClose, busy, null);
+
+  // DIV-005 item 5: from the start on only the one-group playoff can change (until the bracket is confirmed).
+  const playoffOnly = division.stage !== 'pool';
+  const drawn = useQuery({
+    queryKey: adminKey('groups', division.id),
+    queryFn: () => fetchGroups(queryClient, division.id),
+    enabled: playoffOnly,
+    retry: false,
+  });
 
   // The tournament's best-of values: what "Ako v turnaji" means for this division.
   const setup = useQuery({ queryKey: setupKey, queryFn: () => adminRequest(queryClient, fetchSetup), retry: false });
@@ -97,6 +110,16 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
 
   const plan = activeCount === undefined ? null : groupPlan(activeCount, mode, sizeText, countText);
 
+  // DIV-005 items 5 and 6: how many groups it plays (drawn ones after the start, else the plan above).
+  const groupCount = playoffOnly ? (drawn.data as unknown[] | undefined)?.length : plan?.sizes.length;
+  const several = (groupCount ?? 1) > 1;
+  const [typedPlayoff, setTypedPlayoff] = useState<boolean | null>(null);
+  const counted = activeCount !== undefined && eligibleCount !== undefined;
+  const choice = typedPlayoff === null ? (division.oneGroupPlayoff ?? null) : typedPlayoff ? 'on' : 'off';
+  const playoff = counted ? playoffSwitch(activeCount, eligibleCount, choice) : null;
+  // Several groups always have a bracket, so their player count does not switch anything off.
+  const playoffOff = playoff === null || (playoff.unavailable && !several);
+
   const ids = {
     title: `rules-${division.id}-title`,
     ruleError: `rule-${division.id}-error`,
@@ -106,17 +129,22 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
     size: `rules-${division.id}-size`,
     count: `rules-${division.id}-count`,
     sizingError: `rules-${division.id}-sizing-error`,
+    playoff: `rules-${division.id}-one-group`,
+    playoffHint: `rules-${division.id}-one-group-hint`,
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Only a switch the admin moved is sent, and only when it differs from what is stored.
+    const playoffChange = typedPlayoff === null || playoffOff || choice === (division.oneGroupPlayoff ?? null) ? {} : { oneGroupPlayoff: choice as 'on' | 'off' };
+    if (playoffOnly) return onSubmit(playoffChange);
     const foundRule = checkRule({ minAge: minText, maxAge: maxText, openEnd });
     const foundSizing = checkSizing(mode, sizeText, countText);
     setRuleProblem(foundRule);
     setSizingProblem(foundSizing);
     if (foundRule || foundSizing) return;
     const rule = ruleChange({ minAge: Number(minText.trim()), maxAge: openEnd ? OPEN_END_AGE : Number(maxText.trim()), sexRule }, seen.current);
-    onSubmit({ ...rule, ...sizingChange(division, mode, sizeText, countText), format: formatChange(division, typedFormat) });
+    onSubmit({ ...rule, ...sizingChange(division, mode, sizeText, countText), ...playoffChange, format: formatChange(division, typedFormat) });
   };
 
   const ruleInvalid = ruleProblem !== null;
@@ -150,13 +178,14 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
         </header>
 
         <form className="flex flex-col gap-5" onSubmit={submit} noValidate>
+          {playoffOnly && <p className="admin-field-hint">{t('screen.rules.playoffOnly')}</p>}
           {/* Age and sex: the card's rule form (DIV-001 AC2) */}
           <div className="admin-rule-form">
-            <fieldset className="admin-rule-fields">
+            <fieldset className="admin-rule-fields" disabled={playoffOnly}>
               <legend className="sr-only">{t('screen.rule.label', { name: division.name })}</legend>
               <label className="admin-rule-field" htmlFor={ids.min}>
                 <span>{t('screen.rule.from')}</span>
-                <input ref={first} id={ids.min} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={minText} onChange={(event) => { touched.current.min = true; setMinText(event.target.value); }} aria-invalid={ruleInvalid || undefined} aria-describedby={ruleDescribedBy} />
+                <input ref={playoffOnly ? undefined : first} id={ids.min} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={minText} onChange={(event) => { touched.current.min = true; setMinText(event.target.value); }} aria-invalid={ruleInvalid || undefined} aria-describedby={ruleDescribedBy} />
               </label>
               {openEnd ? (
                 <div className="admin-rule-field">
@@ -191,7 +220,7 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
           </div>
 
           {/* Section 1: group sizing (DIV-005 AC1) and the group stage's best-of (DIV-010) */}
-          <div className="flex flex-col gap-3 border-t border-border pt-5">
+          <fieldset disabled={playoffOnly} className="m-0 flex min-w-0 flex-col gap-3 border-0 border-t border-solid border-border p-0 pt-5">
             <h3 className="m-0 text-sm font-bold text-foreground">{t('screen.rules.sizing.title')}</h3>
             <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border bg-card p-1" role="group" aria-label={t('screen.rules.sizing.title')}>
               {modes.map((item) => (
@@ -260,9 +289,9 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
               </p>
             )}
             {inherited && (
-              <BestOfTable id={`rules-${division.id}-group`} rows={['group']} value={formatValue} inherited={inherited} disabled={busy} onChange={(key, value) => setTypedFormat({ ...typedFormat, [key]: value })} />
+              <BestOfTable id={`rules-${division.id}-group`} rows={['group']} value={formatValue} inherited={inherited} disabled={busy || playoffOnly} onChange={(key, value) => setTypedFormat({ ...typedFormat, [key]: value })} />
             )}
-          </div>
+          </fieldset>
 
           {/* Section 2: the playoff rounds' best-of (DIV-010 AC2) */}
           <div className="flex flex-col gap-4 border-t border-border pt-5">
@@ -273,9 +302,34 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
                 <p className="m-0 text-xs text-muted-foreground">{t('screen.rules.playoff.hint')}</p>
               </div>
             </div>
+            {/* DIV-005 item 5: the one-group playoff. No v0 design: the dialog's own checkbox row, as a switch. */}
+            <div className="flex flex-col gap-1.5">
+              <label className="admin-rule-switch" htmlFor={ids.playoff}>
+                <input
+                  ref={playoffOnly ? first : undefined}
+                  id={ids.playoff}
+                  type="checkbox"
+                  role="switch"
+                  checked={playoff !== null && playoff.on && !(playoff.unavailable && !several)}
+                  disabled={busy || playoffOff}
+                  aria-describedby={ids.playoffHint}
+                  onChange={(event) => setTypedPlayoff(event.target.checked)}
+                />
+                <span>{t('screen.rules.playoff.oneGroup')}</span>
+              </label>
+              <p id={ids.playoffHint} className="admin-field-hint m-0">
+                {playoff === null
+                  ? t('screen.members.loading')
+                  : several
+                    ? t('screen.rules.playoff.severalGroups')
+                    : playoff.unavailable
+                      ? t('screen.rules.playoff.tooFew')
+                      : `${t(playoff.on ? 'screen.rules.playoff.on' : 'screen.rules.playoff.off')}${playoff.automatic ? ` ${t('screen.rules.playoff.automatic')}` : ''}`}
+              </p>
+            </div>
             {inherited ? (
               <>
-                <BestOfTable id={`rules-${division.id}-playoff`} rows={PLAYOFF_KEYS} value={formatValue} inherited={inherited} disabled={busy} onChange={(key, value) => setTypedFormat({ ...typedFormat, [key]: value })} />
+                <BestOfTable id={`rules-${division.id}-playoff`} rows={PLAYOFF_KEYS} value={formatValue} inherited={inherited} disabled={busy || playoffOnly} onChange={(key, value) => setTypedFormat({ ...typedFormat, [key]: value })} />
                 <p className="admin-field-hint">{tAdmin('setup.format.roundsNote')}</p>
               </>
             ) : setup.isError ? (

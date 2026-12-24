@@ -37,6 +37,7 @@ type OpenAction = { kind: ActionKind; divisionId: string } | null;
 type Notice = { tone: 'status' | 'error'; text: string } | null;
 type ErrorKey =
   | 'screen.error.locked'
+  | 'screen.error.playoffClosed'
   | 'screen.error.stale'
   | 'screen.error.retry'
   | 'screen.error.network'
@@ -72,6 +73,8 @@ function ruleFailureOf(error: unknown): Failure & { closeForm: boolean } {
   // and the form follows what is stored (RuleForm). The form stays open with what was typed, and a retry keeps its request id.
   if (isNoAnswer(error)) return { ...failureOf(error), refresh: true, closeForm: false };
   if (error instanceof RpcError) {
+    // DIV-005 item 5: the bracket was confirmed or the division completed meanwhile.
+    if (error.status === 409 && error.field === 'oneGroupPlayoff') return { key: 'screen.error.playoffClosed', refresh: true, closeForm: true };
     if (error.code === 'MATCH_LOCKED') return { key: 'screen.error.ruleLocked', refresh: true, closeForm: true };
     if (error.status === 404) return { code: error.code, refresh: true, closeForm: true };
     if (error.code === 'VALIDATION_ERROR' && (error.field === 'minAge' || error.field === 'maxAge')) {
@@ -708,7 +711,7 @@ export function DivisionsScreen() {
   );
 }
 
-const EMPTY_MEMBERS: DivisionMembers = { active: 0, movable: [], everyone: 0 };
+const EMPTY_MEMBERS: DivisionMembers = { active: 0, eligible: 0, movable: [], everyone: 0 };
 const EMPTY_PLAYERS: PlayerMembership[] = [];
 const NEXT_PHASE_ID = 'next-phase-button';
 

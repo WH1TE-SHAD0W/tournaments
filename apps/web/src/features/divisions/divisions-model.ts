@@ -12,6 +12,8 @@ export interface AdminDivision {
   groupSize?: number;
   /** DIV-005 AC1: a fixed group count, or null when the target size decides. */
   groupCount?: number | null;
+  /** DIV-005 item 5: whether one group is followed by a bracket; null is automatic. */
+  oneGroupPlayoff?: 'on' | 'off' | null;
   /** DIV-010 AC2: the division's own best-of values (see setup-model.ts). */
   bestOfOverrides?: Record<string, unknown>;
   /** The qualifier rule, for the start preview (#1113): how many reach the bracket, per group or in total. */
@@ -54,6 +56,8 @@ export function phaseOf(item: { phase?: number }): number {
 export interface DivisionMembers {
   /** Active players: the number shown and the basis of the too-small warning (DIV-002 AC4). */
   active: number;
+  /** Of the active ones, those who may advance to a bracket: not club players (ADM-018, DIV-005 item 6). */
+  eligible: number;
   /** Ids of the players a split may move (every player who is not withdrawn), in the server's name order. */
   movable: string[];
   /** Every player in the division, withdrawn ones included: a merge moves all of them (divisions/service.ts). */
@@ -78,14 +82,17 @@ export function hasLockedGroups(division: Pick<AdminDivision, 'stage'>): boolean
 }
 
 /** Members of each division, in the server's order (name order). Withdrawn players count only in `everyone`. */
-export function membersByDivision(players: readonly Pick<PlayerMembership, 'id' | 'divisionId' | 'status'>[]): Map<string, DivisionMembers> {
+export function membersByDivision(players: readonly Pick<PlayerMembership, 'id' | 'divisionId' | 'status' | 'clubPlayer'>[]): Map<string, DivisionMembers> {
   const map = new Map<string, DivisionMembers>();
   for (const player of players) {
     if (player.divisionId === null) continue;
-    const entry = map.get(player.divisionId) ?? { active: 0, movable: [], everyone: 0 };
+    const entry = map.get(player.divisionId) ?? { active: 0, eligible: 0, movable: [], everyone: 0 };
     entry.everyone += 1;
     if (player.status !== 'withdrawn') entry.movable.push(player.id);
-    if (player.status === 'active') entry.active += 1;
+    if (player.status === 'active') {
+      entry.active += 1;
+      if (player.clubPlayer !== true) entry.eligible += 1;
+    }
     map.set(player.divisionId, entry);
   }
   return map;

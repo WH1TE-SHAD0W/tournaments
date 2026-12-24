@@ -7,14 +7,16 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, CircleAlert, Dices, ListOrdered } from 'lucide-react';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
-import { adminKey } from '../admin/admin-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { fetchDivisions } from '../groups/api';
 import { BracketBoard } from './BracketBoard';
 import { ConfirmBracketDialog } from './ConfirmBracketDialog';
 import { FinalPlacingsPanel } from './FinalPlacingsPanel';
 import { PlayoffMatchesPanel } from './PlayoffMatchesPanel';
-import { QualifierRuleForm } from './QualifierRuleForm';
+import { OneGroupRuleForm, QualifierRuleForm } from './QualifierRuleForm';
+import { fetchMembership, membershipKey } from '../divisions/divisions-api';
+import { membersByDivision } from '../divisions/divisions-model';
 import { QualifiersPanel } from './QualifiersPanel';
 import { TieNotice, TieResolution } from './TieResolution';
 import { UnplayedMatchesPanel } from './UnplayedMatchesPanel';
@@ -184,6 +186,10 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
     },
   });
 
+  // BRK-002 item 4: the rule of one group counts its players and those of them who may advance (no club player).
+  const oneGroup = qualifiersQuery.data?.cutLine.groups.length === 1;
+  const membershipQuery = useQuery({ queryKey: membershipKey, queryFn: () => adminRequest(queryClient, fetchMembership), enabled: oneGroup, retry: false });
+
   // The notice opens the resolution, then brings it into view and moves the focus onto its heading.
   useEffect(() => {
     if (focusTie === 0 || !tieHeading.current) return;
@@ -244,6 +250,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
     );
   }
 
+  const members = membershipQuery.data ? membersByDivision(membershipQuery.data).get(divisionId) : undefined;
   const tieOpen = lastSpotTieOpen(view);
   const block = confirmBlock(view, preview);
   const activeMode = mode ?? preview.defaultMode;
@@ -312,14 +319,27 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
       )}
 
       {/* A new rule from the server starts the form again from it; a refused save keeps the typed value. */}
-      <QualifierRuleForm
-        key={`${view.rule.mode}-${view.rule.count}`}
-        view={view}
-        onSaved={() => {
-          setNotice({ tone: 'ok', text: t('rule.saved') });
-          refresh();
-        }}
-      />
+      {oneGroup ? (
+        <OneGroupRuleForm
+          key={`${view.everyone}-${view.rule.count}`}
+          view={view}
+          players={members?.active}
+          eligible={members?.eligible}
+          onSaved={() => {
+            setNotice({ tone: 'ok', text: t('rule.saved') });
+            refresh();
+          }}
+        />
+      ) : (
+        <QualifierRuleForm
+          key={`${view.rule.mode}-${view.rule.count}`}
+          view={view}
+          onSaved={() => {
+            setNotice({ tone: 'ok', text: t('rule.saved') });
+            refresh();
+          }}
+        />
+      )}
 
       <QualifiersPanel view={view} />
 

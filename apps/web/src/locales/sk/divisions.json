@@ -39,6 +39,7 @@
       "detail": "Na skupinovú fázu sú potrební aspoň 3 hráči. Zlúčte kategóriu s inou."
     },
     "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.",
+    "lockedPlayoffOpen": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť. V pravidlách možno zmeniť len play-off pri jednej skupine.",
     "startedNameOpen": "Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov aj skupiny možno meniť, kým sa nezačnú zápasy v skupinách.",
     "actions": {
       "rename": "Premenovať",
@@ -92,6 +93,7 @@
     },
     "error": {
       "locked": "Kategória sa medzitým uzavrela: skupiny sú zamknuté alebo kategória už začala. Zoznam sa obnovil.",
+      "playoffClosed": "Play-off už nemožno zmeniť: pavúk je potvrdený alebo je kategória dokončená. Zoznam sa obnovil.",
       "stale": "Údaje sa medzitým zmenili. Zoznam sa obnovil.",
       "retry": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
       "network": "Nie je spojenie so serverom. Skúste to znova.",
@@ -189,6 +191,8 @@
         "groups": "Skupiny",
         "matches": "Zápasy",
         "qualifiers": "Postupujúci",
+        "playoff": "Po skupinovej fáze nasleduje play-off. Postupujúci: {{count}}.",
+        "noPlayoff": "Play-off sa nehrá: konečné poradie bude poradie skupiny.",
         "lock_one": "Spustenie rozdelí {{count}} hráča do skupín.",
         "lock_few": "Spustenie rozdelí {{count}} hráčov do skupín.",
         "lock_many": "Spustenie rozdelí {{count}} hráča do skupín.",
@@ -251,13 +255,20 @@
       },
       "playoff": {
         "title": "Play-off fáza",
-        "hint": "Počet setov v každom kole pavúka."
+        "hint": "Počet setov v každom kole pavúka.",
+        "oneGroup": "Play-off aj pri jednej skupine",
+        "on": "Po skupine sa bude hrať play-off.",
+        "off": "Play-off sa nehrá: konečné poradie bude poradie skupiny.",
+        "automatic": "Nastavené automaticky: pri menej ako 6 hráčoch vypnuté, od 6 zapnuté.",
+        "tooFew": "Play-off potrebuje aspoň 4 hráčov, ktorí môžu postúpiť. Konečné poradie bude poradie skupiny.",
+        "severalGroups": "Prepínač platí len pre jednu skupinu. Pri dvoch a viacerých skupinách sa play-off hrá vždy."
       },
       "format": {
         "loading": "Formát turnaja sa načítava…",
         "loadError": "Formát turnaja sa nepodarilo načítať, preto sa počet setov nedá zmeniť.",
         "retry": "Skúsiť znova"
       },
+      "playoffOnly": "Kategória už začala. Zmeniť možno len play-off pri jednej skupine.",
       "preview": {
         "title": "Náhľad výsledného rozdelenia",
         "groups": "Skupín",

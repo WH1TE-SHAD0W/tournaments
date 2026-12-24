@@ -35,7 +35,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); the suggested power-of-two total under item 1 by #899 (`suggestedTotal` in `apps/web/src/features/playoffs/playoffs-model.ts`); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue; item 3 by #1323 (club players passed as `ineligible` in `apps/server/src/modules/playoffs/compute.ts`); item 4 server side and on the public Groups tab by #1498 (`oneGroupAdvancing` in `packages/rules/src/groupPlacings.ts`, `advancingRule` in `compute.ts`, `setQualifiersRule`); its "Všetci" on the admin screen waits for #1499
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); the suggested power-of-two total under item 1 by #899 (`suggestedTotal` in `apps/web/src/features/playoffs/playoffs-model.ts`); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue; item 3 by #1323 (club players passed as `ineligible` in `apps/server/src/modules/playoffs/compute.ts`); item 4 server side and on the public Groups tab by #1498 (`oneGroupAdvancing` in `packages/rules/src/groupPlacings.ts`, `advancingRule` in `compute.ts`, `setQualifiersRule`); its "Všetci" on the admin screen by #1499 (`OneGroupRuleForm` in `QualifierRuleForm.tsx`)
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
@@ -71,6 +71,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: owner's decision (#1497, epic #1496): item 4 added: one group sends everyone on, at least 4. Until
   now it sent the usual 2.
   2026-12-24: item 4 implemented on the server and the public Groups tab via #1498.
+  2026-12-24: item 4's admin screen implemented via #1499.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted

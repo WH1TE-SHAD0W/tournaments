@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { ONE_GROUP_BRACKET_MIN } from '@tournaments/rules';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Lock } from 'lucide-react';
@@ -153,6 +154,8 @@ export function QualifierRuleForm({ view, onSaved }: { view: QualifiersView; onS
   );
 }
 
+const ALL = 'all';
+
 type RuleErrorKey = 'rule.errorCount' | 'rule.errorStage' | 'rule.errorNetwork';
 
 /** What a refused save says: the count over the server's limit, a playoff that has begun, no answer, or the code translated. */
@@ -164,4 +167,92 @@ function failureText(t: (key: RuleErrorKey) => string, error: unknown): string {
     return translateErrorCode(error.code);
   }
   return translateErrorCode('INTERNAL_ERROR');
+}
+
+/**
+ * The rule of a division of one group with a bracket (BRK-002 item 4, DIV-005): everyone advances ("Všetci"), or a
+ * smaller number from 4. No v0 design (ADR 0015): the rule panel with one select. `players` and `eligible` are the
+ * division's active players and, of those, the ones who may advance; undefined while they load.
+ */
+export function OneGroupRuleForm({ view, players, eligible, onSaved }: { view: QualifiersView; players: number | undefined; eligible: number | undefined; onSaved: () => void }) {
+  const { t } = useTranslation('playoffs');
+  const queryClient = useQueryClient();
+  const id = useId();
+  const stored = view.everyone ? ALL : String(view.rule.count);
+  const [choice, setChoice] = useState(stored);
+  const mutation = useMutation({
+    mutationFn: (rule: QualifiersRule) => saveQualifiersRule(queryClient, view.divisionId, rule),
+    onSuccess: onSaved,
+    onError: (error) => {
+      if (error instanceof RpcError && error.status === 409) void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', view.divisionId) });
+    },
+  });
+  const readOnly = ruleReadOnly(view);
+  const counts = new Set<number>();
+  for (let n = ONE_GROUP_BRACKET_MIN; eligible !== undefined && n < eligible; n += 1) counts.add(n);
+  if (!view.everyone) counts.add(view.rule.count);
+  const hintId = `${id}-hint`;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (readOnly || choice === stored || players === undefined || mutation.isPending) return;
+    // "Všetci" is stored as the number of active players: the server takes no number under 4 here, and one at or above
+    // the eligible players counts as everyone.
+    mutation.mutate({ mode: 'total', count: choice === ALL ? players : Number(choice) });
+  };
+
+  return (
+    <section className="admin-panel bracket-rule-panel" aria-label={t('rule.title')}>
+      <PanelHeading eyebrow={t('rule.eyebrow')} title={t('rule.title')} />
+      <form className="bracket-rule-form" onSubmit={submit} noValidate>
+        <fieldset disabled={readOnly}>
+          <legend className="sr-only">{t('rule.title')}</legend>
+          <label className="admin-field">
+            {t('rule.countLabel')}
+            <span className="admin-select-wrap">
+              <select
+                value={choice}
+                aria-describedby={readOnly ? undefined : hintId}
+                onChange={(event) => {
+                  setChoice(event.target.value);
+                  mutation.reset();
+                }}
+              >
+                <option value={ALL}>{t('rule.everyone')}</option>
+                {[...counts].sort((a, b) => a - b).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </span>
+          </label>
+          {!readOnly && (
+            <button type="submit" className="admin-small-primary" disabled={choice === stored || players === undefined || mutation.isPending}>
+              <Check aria-hidden="true" />
+              {mutation.isPending ? t('rule.saving') : t('rule.save')}
+            </button>
+          )}
+        </fieldset>
+      </form>
+      {readOnly ? (
+        <p className="bracket-muted bracket-rule-locked" role="status">
+          <Lock aria-hidden="true" />
+          {t(view.status === 'confirmed' ? 'rule.readOnly' : 'rule.readOnlyDecider')}
+        </p>
+      ) : (
+        <>
+          <p className="bracket-muted" id={hintId}>
+            {t('rule.hintOneGroup')}
+          </p>
+          {mutation.isError && (
+            <p className="bracket-rule-error" role="alert">
+              {failureText(t, mutation.error)}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

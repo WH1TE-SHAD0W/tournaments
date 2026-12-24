@@ -35,6 +35,7 @@
   "qualifiers": {
     "eyebrow": "POSTUPUJÚCI · PORADIE NASADENIA",
     "title": "Postupujúci a hranica postupu",
+    "ruleEveryone": "Postupujú všetci",
     "rulePerGroup": "Postupujúci z každej skupiny: {{n}}",
     "ruleTotal": "Postupujúci za kategóriu spolu: {{n}}",
     "through": "Postupuje",
@@ -168,6 +169,8 @@
       "total": "Spolu za kategóriu"
     },
     "countLabel": "POČET POSTUPUJÚCICH",
+    "everyone": "Všetci",
+    "hintOneGroup": "Z jednej skupiny postupujú všetci, alebo menší počet, najmenej 4.",
     "hintPerGroup": "Celé číslo od 1 do {{max}} (najväčšia skupina).",
     "hintTotal": "Celé číslo od 1 do {{max}} (hráči v skupinách). Najprv postupujú rovnaké miesta zo všetkých skupín, zvyšok najlepší z ďalšieho miesta.",
     "suggested": "Odporúčané: {{total}} (mocnina dvoch, pavúk bez voľných žrebov a predkola). Uložiť môžete aj iný počet.",
@@ -209,7 +212,7 @@
     "place": "{{place}}. miesto",
     "noThirdPlace": "Bez zápasu o 3. miesto: 3. miesto má porazený zápasu pred finále, 4. miesto sa neudeľuje.",
     "finalOnly": "Hralo sa len finále: udeľuje sa 1. a 2. miesto.",
-    "fromGroup": "Kategória má menej ako 6 hráčov a nehrá pavúk: umiestnenia 1 až 4 sú poradie jej skupiny.",
+    "fromGroup": "Kategória nehrá pavúk: umiestnenia 1 až 4 sú poradie jej skupiny.",
     "completedTitle": "Kategória je dokončená",
     "completedDetail": "Umiestnenia sú uzavreté a použijú sa vo výsledkoch a na diplomoch.",
     "complete": {
@@ -316,6 +319,6 @@
   },
   "small": {
     "title": "Kategória bez pavúka",
-    "detail": "Kategória má menej ako 6 hráčov, preto hrá jednu skupinu a pavúk nemá. Keď sa dohrajú všetky zápasy skupiny, jej poradie je konečné a kategóriu dokončíte nižšie."
+    "detail": "Kategória hrá jednu skupinu bez pavúka: play-off je v jej pravidlách vypnutý alebo nemá 4 hráčov, ktorí môžu postúpiť. Keď sa dohrajú všetky zápasy skupiny, jej poradie je konečné a kategóriu dokončíte nižšie."
   }
 }

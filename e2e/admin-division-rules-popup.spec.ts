@@ -282,3 +282,27 @@ test('DIV-005 AC1 and DIV-010 AC2: the pop-up controls are at least 44 px and th
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('DIV-005 AC5: at 390 px and on a desktop the one-group playoff switch is reached and set by keyboard, and named for a screen reader', async ({ page }) => {
+  const fake = freshFake();
+  await fakeAdmin(page, fake, 5);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/admin/t/t1/divisions');
+    const dialog = await openRules(page);
+    const playoff = dialog.getByRole('switch', { name: 'Play-off aj pri jednej skupine' });
+    await expect(playoff).not.toBeChecked();
+    await expect(playoff).toHaveAccessibleDescription(/Play-off sa nehrá/);
+    await playoff.focus();
+    await page.keyboard.press('Space');
+    await expect(playoff).toBeChecked();
+    await expect(playoff).toHaveAccessibleDescription('Po skupine sa bude hrať play-off.');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `sideways scroll at ${viewport.width}px`).toBeLessThanOrEqual(0);
+    await dialog.getByRole('button', { name: 'Zavrieť' }).click();
+  }
+  const dialog = await openRules(page);
+  await dialog.getByRole('switch', { name: 'Play-off aj pri jednej skupine' }).press('Space');
+  await save(page);
+  expect(fake.patches).toEqual([{ oneGroupPlayoff: 'on' }]);
+});

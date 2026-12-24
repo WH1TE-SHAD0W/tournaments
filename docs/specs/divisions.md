@@ -174,8 +174,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   added (missing players left out automatically, not only warned about). The refusals settled by default, 2026-12-24.
 
 ### DIV-005 Groups are generated with balanced sizes
-- **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150, retired by #1321 (its code removed by #1338). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`). Items 4 to 7 server side by #1498 (`skipsBracket` in `packages/rules/src/groupPlacings.ts`; `updateDivision` in `apps/server/src/modules/divisions/service.ts`; `applyOneGroupPlayoff` in `apps/server/src/modules/playoffs/service.ts`; migration 0031; tests `apps/server/src/modules/playoffs/one-group-playoff.test.ts`, `apps/server/src/modules/divisions/one-group-playoff.test.ts`); the switch and the start confirmation wait for #1499.
+- **Status:** implemented
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150, retired by #1321 (its code removed by #1338). Items 3 and 4 as changed on 2026-12-20 by #1321 (`effectiveGroupCount` in `apps/server/src/modules/divisions/service.ts`; `skipsBracket` in `packages/rules/src/groupPlacings.ts`; the bracket refusals and the placings from the group in `apps/server/src/modules/playoffs/service.ts`; tests `apps/server/src/modules/playoffs/small-division.test.ts`, `e2e/small-division-groups.spec.ts`). Items 4 to 7 server side by #1498 (`skipsBracket` in `packages/rules/src/groupPlacings.ts`; `updateDivision` in `apps/server/src/modules/divisions/service.ts`; `applyOneGroupPlayoff` in `apps/server/src/modules/playoffs/service.ts`; migration 0031; tests `apps/server/src/modules/playoffs/one-group-playoff.test.ts`, `apps/server/src/modules/divisions/one-group-playoff.test.ts`); the switch in the rules window and the start confirmation by #1499 (`RulesDialog.tsx`, `start-preview-model.ts`, `StartPreview.tsx`; tests `OneGroupPlayoff.test.tsx`, `e2e/admin-division-rules-popup.spec.ts`).
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
@@ -213,6 +213,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   straight to a bracket stay. The rename of `small_division_choice` is the owner's approved schema change. Status stays
   accepted until the builds of #1498 and #1499.
   2026-12-24: items 4 to 7 implemented on the server via #1498; the screens of item 5 and 6 wait for #1499.
+  2026-12-24: the screens of items 5 and 6 implemented via #1499.
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented

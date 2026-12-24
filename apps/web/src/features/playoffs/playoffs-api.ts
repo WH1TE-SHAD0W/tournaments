@@ -55,6 +55,8 @@ export interface LastSpotTie {
 export interface QualifiersView {
   divisionId: string;
   rule: { mode: 'per_group' | 'total'; count: number };
+  /** BRK-002 item 4: one group with a bracket sends every eligible player on. An older answer leaves it out. */
+  everyone?: boolean;
   status: QualifiersStatus;
   complete: boolean;
   unfinishedMatches: number;

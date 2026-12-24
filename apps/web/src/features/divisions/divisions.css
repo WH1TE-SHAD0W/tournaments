@@ -117,8 +117,8 @@
 .admin-divisions .admin-rule-field select:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
 .admin-divisions .admin-rule-field [aria-invalid='true'] { border-color: var(--danger); }
 .admin-divisions .admin-age-open-end { display: flex; align-items: center; height: 44px; border: 1px dashed var(--border); border-radius: 4px; padding: 0 9px; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; letter-spacing: 0; text-transform: none; }
-.admin-divisions .admin-rule-check { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--foreground); font-size: 13px; }
-.admin-divisions .admin-rule-check input { width: 22px; height: 22px; accent-color: var(--primary); }
+.admin-divisions .admin-rule-check, .admin-divisions .admin-rule-switch { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--foreground); font-size: 13px; }
+.admin-divisions .admin-rule-check input, .admin-divisions .admin-rule-switch input { width: 22px; height: 22px; accent-color: var(--primary); }
 .admin-divisions .admin-rule-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 /* DIV-004 AC1: the five stages of a division, the current one marked; the next move is one button (44px targets). */
