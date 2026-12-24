@@ -10,7 +10,7 @@ import { adminKey } from '../../admin/admin-api';
 
 // Synthetic data only: division names from the admin prototype, player ids made up for this test.
 interface FakeDivision { id: string; name: string; minAge: number; maxAge: number; sexRule: 'any' | 'male' | 'female'; stage: string; phase?: number }
-interface FakePlayer { id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number }
+interface FakePlayer { id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number; arrivedAt?: string | null }
 interface FakeState {
   divisions: FakeDivision[];
   players: FakePlayer[];
@@ -72,7 +72,7 @@ function fakeServer(state: FakeState) {
     if (method === 'GET' && url.pathname === '/api/admin/players') {
       if (state.holdPlayers) await state.holdPlayers;
       if (state.playersStatus) return reply(state.playersStatus, { code: 'INTERNAL_ERROR' });
-      return reply(200, { players: state.players.map((p) => ({ ...p, name: 'Test', age: p.age ?? null, sex: p.sex ?? null, phase: p.phase ?? 1, divisionManual: false, phone: null, email: null })) });
+      return reply(200, { players: state.players.map((p) => ({ arrivedAt: '2026-12-29T07:30:00.000Z', ...p, name: 'Test', age: p.age ?? null, sex: p.sex ?? null, phase: p.phase ?? 1, divisionManual: false, phone: null, email: null })) });
     }
     // DIV-012 item 3: the next phase moves every active player not in a started division and every pool division.
     if (method === 'POST' && url.pathname === '/api/admin/divisions/next-phase') {
@@ -610,6 +610,18 @@ describe('DIV-012 (#1317): the stats block, the next phase and the stacked phase
     expect(statValue('Nepriradení')).toBe('1');
     // DIV-001 AC7: the card counts the unstored kid too.
     expect(within(await region('Deti')).getByText('2')).toBeInTheDocument();
+  });
+
+  it('DIV-012 AC2, DIV-001 AC7 (#1478): a player who is not present is Neprítomní and in no card count; the numbers add up', async () => {
+    const state = phaseOne();
+    state.players[1]!.arrivedAt = null; // stored in Deti
+    state.players[3]!.arrivedAt = null; // fits nothing
+    fakeServer(state);
+    renderScreen();
+    await region('Deti');
+    await waitFor(() => expect(statValue('Registrovaní')).toBe('4'));
+    expect(['Priradení', 'Hrajú', 'Nepriradení', 'Neprítomní'].map(statValue)).toEqual(['1', '1', '0', '2']);
+    expect(within(await region('Deti')).getByText('1')).toBeInTheDocument();
   });
 
   it('DIV-012 AC3: "Vytvoriť ďalšiu fázu" confirms how many players and divisions move, then sends one request with a request id and shows Fáza 2', async () => {

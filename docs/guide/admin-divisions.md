@@ -3,9 +3,10 @@
 For the divisions screen (DIV-001, DIV-003, DIV-012): every division with its age range, sex rule and active players.
 
 ## Stats block and phases (#1317)
-At the top, four tiles count the tournament's active players: **Registrovaní** (all of them), **Priradení** (counted in a
-division that has not started), **Hrajú** (in a started division) and **Nepriradení** (counted in no division, for
-example an adult when only a kids' division is open). The last three add up to the first.
+At the top, five tiles count the tournament's active players: **Registrovaní** (all of them), **Priradení** (counted in a
+division that has not started), **Hrajú** (in a started division), **Nepriradení** (here, but counted in no division, for
+example an adult when only a kids' division is open) and **Neprítomní** (not ticked as present on **Hráči**, and not
+playing). The last four add up to the first.
 
 The event runs in phases (**Fáza 1**, **Fáza 2**, …), shown one below the other, each with its own timeline and cards.
 A new tournament has phase 1 with one division, **Deti** 0–18. A new player joins the latest phase. A timeline, its
@@ -13,7 +14,7 @@ counts and its edits use only its own phase's divisions and players; a division 
 to that phase.
 
 **Vytvoriť ďalšiu fázu** (under **Nepriradení**) opens a confirmation that says how many players and divisions move.
-On **Vytvoriť fázu** every active player who is not in a started division, and every division that has not started
+On **Vytvoriť fázu** every active player who is not in a started division, present or not, and every division that has not started
 (with its players), moves to the new phase. Started divisions and their players stay where they are. When no division
 moves, the new phase gets one division from 0 to the middle age of its players (**Fáza N**). The button is off when
 nothing would move. The audit log keeps one entry with the counts.
@@ -21,10 +22,10 @@ nothing would move. The audit log keeps one entry with the counts.
 ## Age timeline
 Above the division cards, the **Časová os veku** shows every division as a block on an age axis (#1111):
 - Each block shows the division's name, its age range, its sex (**M**, **Ž** or **Všetci**), its active players and
-  their share of the phase's active players, with a bar. Divisions for one sex sit on their own row:
+  their share of the phase's players who are present or already playing, with a bar. Divisions for one sex sit on their own row:
   **Muži** above, **Ženy** below; a division for any sex spans both rows. Each division keeps one colour from a
   fixed list, by its place in the list.
-- Behind the blocks, bars show how many active players have each age, with a smoothed line over them. Only counts
+- Behind the blocks, bars show how many active players have each age, present or not, with a smoothed line over them. Only counts
   are shown, never names.
 - Point at an age to see the players of that age (men and women), the running total up to it and the division that
   covers it. An age of a sex that no division covers is hatched and labelled **Medzera (nepriradení)**.
@@ -36,12 +37,13 @@ Above the division cards, the **Časová os veku** shows every division as a blo
   count. Point at it, or move the keyboard focus to it, and a small bar above the block shows them; Tab reaches its
   buttons. On a phone the first tap on the block opens the bar, the next opens the card, and a tap elsewhere closes it.
 
-**What the numbers count (#1296).** A block and its card show, for a division that has not started, the active players
-of its phase whose age and sex fit its range, in no division or in another division that has not started, so the number
-matches the bars under the block. A player who fits two divisions counts once, in the narrower range (tie: first by
+**What the numbers count (#1296).** A block and its card show, for a division that has not started, the active,
+present players of its phase whose age and sex fit its range, in no division or in another division that has not started.
+Before the players arrive the numbers are therefore 0 while the bars already show everyone registered. A player who fits two divisions counts once, in the narrower range (tie: first by
 name). A started division shows the players it holds, and they are not counted anywhere else. A player without an age
 or sex, a player you moved by hand, and a placed player who fits no division of the phase count in the division they are
-in. This is exactly who the division takes when it starts (#1317). The **V kategórii je málo hráčov.** warning and the
+in. This is exactly who the division takes when it starts (#1317). A player who is not present counts in no division
+that has not started, even when you moved or placed them there by hand (#1478). The **V kategórii je málo hráčov.** warning and the
 share use the same number. Saving a timeline edit does not place players who are in no division yet; the start does.
 While you drag an edge, the blocks, the cards'
 counts, captions and age fields follow it at once and keep the new ranges while the save runs.

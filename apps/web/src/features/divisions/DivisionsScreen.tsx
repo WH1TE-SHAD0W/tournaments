@@ -12,7 +12,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
-import { countByRange, divisionColour, eligibleByRange, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent } from './timeline-model';
+import { countByRange, divisionColour, eligibleByRange, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent, sharePool } from './timeline-model';
 import { OPEN_END_AGE } from './divisions-model';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PhaseStatsBlock } from './PhaseStatsBlock';
@@ -530,8 +530,8 @@ export function DivisionsScreen() {
             const phaseSavedOrder = divisions.filter((division) => phaseOf(division) === phase);
             const phaseShown = shownDivisions.filter((division) => phaseOf(division) === phase);
             const phasePlayers = playersOfPhase(phase, divisions, membership);
-            // A division's share is of the active players of its phase.
-            const phaseActive = phasePlayers.filter((player) => player.status === 'active').length;
+            // A division's share is of the players of its phase who can count in one: present, or already playing.
+            const phaseActive = sharePool(divisions, phasePlayers);
             const phaseEdit = timelineEditFor(phase, phaseSavedOrder, phasePlayers);
             const headingId = `division-phase-${phase}`;
             return (

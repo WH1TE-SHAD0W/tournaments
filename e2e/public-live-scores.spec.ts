@@ -96,7 +96,7 @@ const done = new Promise((resolve) => { process.stdin.on('end', resolve); proces
 try {
   await t.db.insert(tournaments).values({ ...seed.tournament, refereePinHash: await hashPin(process.env.E2E_PIN) });
   await t.db.insert(divisions).values(seed.divisions);
-  await t.db.insert(players).values(seed.players);
+  await t.db.insert(players).values(seed.players.map((p) => ({ ...p, arrivedAt: new Date() }))); // present (ADM-021): only they start
   await t.db.insert(tables).values(seed.tables);
   process.stdout.write(JSON.stringify({ url: t.connectionString }) + '\\n');
   await done;
@@ -497,14 +497,14 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
       const scorer = await startFirstMatch(context.request, s);
       const number = (label: string) => card.locator('dt', { hasText: label }).locator('+ dd');
       const played = number('Odohrané zápasy');
-      // Three of the four players arrive (ADM-021).
+      // All four were present at the start (DIV-004 item 6); one mark is taken back, so three stay present (ADM-021).
       const roster = (await (await context.request.get(`${s.web}/api/admin/players`)).json()) as { players: { id: string }[] };
-      for (const { id } of roster.players.slice(0, 3)) {
+      for (const { id } of roster.players.slice(3)) {
         const res = await context.request.put(`${s.web}/api/admin/players/${id}/arrived`, {
           headers: { 'x-request-id': randomUUID(), origin: s.web },
-          data: { arrived: true },
+          data: { arrived: false },
         });
-        expect(res.status(), 'mark present').toBe(200);
+        expect(res.status(), 'take the mark back').toBe(200);
       }
       await page.reload();
       await expect(card.getByRole('progressbar', { name: 'Priebeh turnaja' })).toHaveAttribute('aria-valuenow', '0', { timeout: 30_000 });

@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { adminKey } from '../admin/admin-api';
 import { fetchGroupSizes, fetchGroups } from '../groups/api';
 import type { AdminDivision } from './divisions-model';
-import { StartPreview } from './StartPreview';
+import { StartLeftOut, StartPreview } from './StartPreview';
 import { useStartPreview } from './use-start-preview';
 import { confirmLines, lockSizeSummary, type ConfirmLine, type SentMove } from './stage-model';
+import type { LeftOutPlayer } from './start-preview-api';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -63,7 +64,7 @@ export function StageDialog({
   // DIV-004 item 3: the real count the start takes (the server's start set, `group-sizes`), shown before confirming.
   const smallReading = useQuery({
     queryKey: adminKey('divisions', divisionId, 'small-choice'),
-    queryFn: () => fetchGroupSizes(queryClient, divisionId) as Promise<{ playerCount: number }>,
+    queryFn: () => fetchGroupSizes(queryClient, divisionId) as Promise<{ playerCount: number; absent?: LeftOutPlayer[] }>,
     enabled: move === 'start',
     refetchOnMount: 'always',
     retry: false,
@@ -71,8 +72,14 @@ export function StageDialog({
   // A start does not wait for its preview (nothing can be picked before it loads, so it sends no seeds); only seeds
   // without a free place block it, since the server would refuse them.
   const startReady = division === undefined || preview.failed || (!preview.noRoom && !preview.plan.blocked);
+  // DIV-004 item 6: who the start leaves out, and that it would be refused because nobody it could take is present.
+  const counted = move === 'start' && smallReading.isSuccess && smallReading.isFetchedAfterMount ? smallReading.data : undefined;
+  // When that read failed, the preview's own players answer by the same rule.
+  const ownCount = move === 'start' && smallReading.isError && !preview.loading && !preview.failed;
+  const leftOut = counted?.absent ?? (ownCount ? preview.absent : []);
+  const nobodyPresent = (counted?.playerCount ?? (ownCount ? preview.players.length : undefined)) === 0 && leftOut.length > 0;
   // A start waits for its real count (or its failed read, which shows the preview's own count).
-  const confirmReady = move === 'start' ? (smallReading.isSuccess || smallReading.isError) && startReady : summary !== null;
+  const confirmReady = move === 'start' ? (smallReading.isSuccess || smallReading.isError) && startReady && !nobodyPresent : summary !== null;
   const loadingSizes = move === 'lock' && summary === null && !sizes.isError;
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
@@ -150,7 +157,8 @@ export function StageDialog({
             <X aria-hidden="true" />
           </button>
         </header>
-        {move === 'start' && division !== undefined && <StartPreview preview={preview} picked={picked} onPick={setPicked} busy={busy} playerCount={smallReading.isSuccess && smallReading.isFetchedAfterMount ? smallReading.data.playerCount : undefined} />}
+        {move === 'start' && division !== undefined && <StartPreview preview={preview} picked={picked} onPick={setPicked} busy={busy} playerCount={counted?.playerCount} />}
+        {move === 'start' && <StartLeftOut players={leftOut} nobodyPresent={nobodyPresent} />}
         <ul id="stage-text" className="admin-dialog-text">
           {summary && (
             <>

@@ -74,6 +74,7 @@ export type MoveFailure =
   | 'gone' // 404: the division no longer exists
   | 'notDrawn' // lock: the groups do not exist yet (400, no field)
   | 'empty' // start: the division has no players (400, field divisionId)
+  | 'notPresent' // start: no player of the division is present (409 INVALID_STATE, field arrived; DIV-004 item 6)
   | 'placedNoRoom' // start: a hand-placed player does not fit the new group count (409 CONFLICT, field groupId): permanent
   | 'seeds' // start: the picked seeds were refused (DIV-011 item 4: a pinned, unknown or repeated player; 400, field seeds)
   | 'playerGroup' // lock: an active player has no group, or a withdrawn one is still in a group (409, field playerId)
@@ -103,6 +104,7 @@ export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
   if (error.code === 'MATCH_LOCKED') return { failure: 'moved', refresh: true, keepDialog: false };
   if (error.status === 404) return { failure: 'gone', refresh: true, keepDialog: false };
   if (move === 'lock' && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'groupSize') return { failure: 'smallGroup', refresh: true, keepDialog: false };
+  if (move === 'start' && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'arrived') return { failure: 'notPresent', refresh: true, keepDialog: false };
   if (error.status === 409 && error.code === 'INVALID_STATE') return { failure: 'playerGroup', refresh: true, keepDialog: false };
   if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
     if (move === 'start' && error.field === 'divisionId') return { failure: 'empty', refresh: true, keepDialog: false };

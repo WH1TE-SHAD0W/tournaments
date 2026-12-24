@@ -70,6 +70,7 @@ beforeAll(async () => {
         status: 'active' as const,
         source: 'admin' as const,
         personalTokenHash: `test-token-not-real-${count}-${i}`,
+        arrivedAt: new Date(),
         divisionId: id,
         // Placed by hand: since #1317 a start takes the fitting players of other pool divisions (DIV-004 item 3), and
         // these divisions share one range on purpose, so each keeps its own players only as a manual placement.

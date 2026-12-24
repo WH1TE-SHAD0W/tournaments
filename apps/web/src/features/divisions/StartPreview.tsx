@@ -1,11 +1,51 @@
 import './start-preview.css';
 
-import { AlertTriangle, ChevronDown, ChevronUp, Lock, Pin, Plus, Trophy, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Lock, Pin, Plus, Trophy, UserMinus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { StartPlayer } from './start-preview-api';
+import type { LeftOutPlayer, StartPlayer } from './start-preview-api';
 import { groupLetter, moveSeed, toggleSeed } from './start-preview-model';
 import type { StartPreviewState } from './use-start-preview';
 import { PlayerName } from '@/components/PlayerName';
+
+/**
+ * DIV-004 item 6 (#1478): the players a start leaves out because they are not present (ADM-021), by name, composed from
+ * the preview's own list; with nobody present it says why the start is off.
+ */
+export function StartLeftOut({ players, nobodyPresent }: { players: readonly LeftOutPlayer[]; nobodyPresent: boolean }) {
+  const { t } = useTranslation('divisions');
+  if (players.length === 0) return null;
+  const title = t('screen.stage.preview.leftOutTitle', { count: players.length });
+  return (
+    <div className="start-preview" data-testid="start-left-out">
+      {nobodyPresent && (
+        <ul className="start-preview-warnings" role="status">
+          <li>
+            <AlertTriangle aria-hidden="true" />
+            {t('screen.stage.error.notPresent')}
+          </li>
+        </ul>
+      )}
+      <div className="start-preview-section-head">
+        <div>
+          <h3>{title}</h3>
+          <p>{t('screen.stage.preview.leftOutHint')}</p>
+        </div>
+      </div>
+      <ul className="start-preview-list" aria-label={title}>
+        {players.map((player) => (
+          <li key={player.id}>
+            <span className="start-preview-rank" aria-hidden="true">
+              <UserMinus />
+            </span>
+            <span className="start-preview-name">
+              <strong><PlayerName player={player} /></strong>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * The start preview as the body of the start confirmation (#1113; DIV-004 item 2, DIV-006, DIV-011), ported from the

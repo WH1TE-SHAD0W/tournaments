@@ -31,6 +31,7 @@ function fakeServer(clubIds: readonly string[]) {
           age: 30,
           sex: 'F',
           status: 'active',
+          arrivedAt: '2026-12-29T07:30:00.000Z',
           source: 'qr',
           divisionId: 'd-zeny',
           phone: null,

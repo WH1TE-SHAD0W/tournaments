@@ -14,12 +14,12 @@ Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the
 ## Step by step, for each division
 1. **Check the divisions** on **Kategórie**: age range, sex rule, name. Create (on the timeline), rename, split or
    merge while the division is in its first stage ([admin-divisions.md](admin-divisions.md)).
-2. **Check who each division counts.** A card counts the active players of its phase whose age and sex fit it; they are
-   placed in it when it starts. Single players can be moved by hand on **Hráči** ([admin-players.md](admin-players.md)).
-   The stats block at the top says how many are **Priradení**, **Hrajú** and **Nepriradení**.
+2. **Check who each division counts.** A card counts the present players of its phase whose age and sex fit it; they are
+   placed in it when it starts. Tick who has arrived on **Hráči** first ([the check-in desk](admin-players.md)). Single players can be moved by hand on **Hráči** ([admin-players.md](admin-players.md)).
+   The stats block at the top says how many are **Priradení**, **Hrajú**, **Nepriradení** and **Neprítomní**.
 3. **Merge small divisions.** A division with fewer than 3 players is marked; merge it into another.
 4. **Start the division** with **Spustiť kategóriu** on **Kategórie**. It takes the players it counts and the groups
-   are drawn; registration stays open, so the youngest divisions can start while others still register.
+   are drawn; the dialog names those who are not present and are left out; registration stays open, so the youngest divisions can start while others still register.
 5. **Adjust the groups** on **Skupiny**: turn the division on with its toggle, drag or move and swap players,
    then **Uložiť zmeny** ([admin-groups.md](admin-groups.md)).
 6. **Start the group matches** with **Začať zápasy v skupinách** (this also locks the groups). The round-robin matches are created and the first ones go into the
@@ -42,14 +42,19 @@ group standings are its final placings ([playoffs.md](playoffs.md#a-division-of-
 
 ## When something goes wrong
 - **A player registered late, after the start.** The app never puts them into a started division: they count in a
-  division of the latest phase they fit, or as **Nepriradení** until the next phase. To add them to a started division
-  before the lock, move them into it and into a group on **Skupiny**.
-  After the lock: only a player who has not played can be moved, through **Presun hráča zo zamknutej skupiny**.
+  division of the latest phase they fit, or as **Nepriradení** until the next phase. To add them to a started division,
+  start its group matches first, then tick them as present and move them on **Hráči** into one of its groups.
+  A player already in a group can be moved after the lock only before their first match, through **Presun hráča zo
+  zamknutej skupiny**.
+- **A player arrives late, after their category started.** Tick **Prítomný** on **Hráči**. They are now **Nepriradený**.
+  Press **Vytvoriť ďalšiu fázu** and start a new category for the late ones, or, once the group matches of their category
+  have started, move them on **Hráči** into one of its groups. Between **Spustiť kategóriu** and **Začať zápasy** do not
+  move them in: they would have no group, and the group matches could not start. A move is refused until they are ticked.
 - **A player leaves.** Withdraw them on **Hráči** ([admin-withdraw-player.md](admin-withdraw-player.md)). After the lock
   their unplayed matches become walkovers to the opponents.
 - **Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav.** The other admin changed the groups; nothing of yours was
   saved. Check the board and save again.
-- **The start is refused.** A hand-placed player does not fit the new number of groups, or a player has no group.
+- **The start is refused.** Nobody in the category is ticked as present: tick them on **Hráči**. Or: A hand-placed player does not fit the new number of groups, or a player has no group.
   Fix the places on **Skupiny** and start again.
 - **Od servera neprišla odpoveď.** The answer was lost. The board is read again; check whether the change is there.
 - Age, sex and the match format of a division cannot change after its start; its name can until the lock.

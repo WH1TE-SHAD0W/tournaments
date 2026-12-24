@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { createApp } from '../../../app.js';
@@ -60,7 +60,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
           status: 'active',
           source: 'admin',
           divisionId: divId,
-          personalTokenHash: `token-start-${i}`,
+          personalTokenHash: `token-start-${i}`, arrivedAt: new Date(),
         });
       }
 
@@ -219,7 +219,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
           status: 'active',
           source: 'admin',
           divisionId: menDivId,
-          personalTokenHash: `tok-m-${i}`,
+          personalTokenHash: `tok-m-${i}`, arrivedAt: new Date(),
         });
       }
 
@@ -240,7 +240,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
           status: 'active',
           source: 'admin',
           divisionId: kidsDivId,
-          personalTokenHash: `tok-k-${i}`,
+          personalTokenHash: `tok-k-${i}`, arrivedAt: new Date(),
         });
       }
       const drawKidsRes = await adminApp.request(`/api/divisions/${kidsDivId}/draw`, {
@@ -303,6 +303,9 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
       };
       expect(lateWomanBody.player.divisionId).toBeNull();
 
+      // ADM-021: all three late registrants are ticked at the desk (a QR registration is not present until then).
+      await db.update(players).set({ arrivedAt: new Date() }).where(inArray(players.id, [lateManBody.player.id, lateKidBody.player.id, lateWomanBody.player.id]));
+
       // REG-006 AC3: starting the open women's division (DIV-004 item 3) takes the late woman, and never places the late
       // registrants who fit only the started division (men) or the grouped one (kids).
       for (let i = 1; i <= 2; i++) {
@@ -314,7 +317,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
           status: 'active',
           source: 'admin',
           divisionId: null,
-          personalTokenHash: `tok-w-${i}`,
+          personalTokenHash: `tok-w-${i}`, arrivedAt: new Date(),
         });
       }
       const startWomenRes = await adminApp.request(`/api/divisions/${womenDivId}/start`, {
@@ -435,7 +438,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division; registration s
           status: 'active',
           source: 'admin',
           divisionId: emptyDivId,
-          personalTokenHash: `tok-stg-${i}`,
+          personalTokenHash: `tok-stg-${i}`, arrivedAt: new Date(),
         });
       }
 

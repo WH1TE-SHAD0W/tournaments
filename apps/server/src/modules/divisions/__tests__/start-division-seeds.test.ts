@@ -53,7 +53,7 @@ async function setup(db: Db, playerCount = 12, opts: { second?: boolean } = {}) 
       status: 'active',
       source: 'admin',
       divisionId: divId,
-      personalTokenHash: `token-seed-${divId}-${i}`,
+      personalTokenHash: `token-seed-${divId}-${i}`, arrivedAt: new Date(),
     });
   }
   let n = 0;

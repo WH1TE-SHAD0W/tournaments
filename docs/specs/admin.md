@@ -658,8 +658,8 @@ and manage every tournament.
   2026-12-22: delivered by the build of #1469; status implemented.
 
 ### ADM-021 The organiser marks who has arrived
-- **Status:** accepted
-- **Delivered by:** items 1 to 7 by #1477 (`players.arrived_at`; `setArrived` in `apps/server/src/modules/registration/service.ts`, `merge.ts`; `PUT /api/admin/players/:id/arrived`; `apps/web/src/features/players/ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `arrived.test.ts`, `ArrivedToggle.test.tsx`, `e2e/admin-attendance.spec.ts`); the public number of item 6 by DSH-016's issue; item 8 waits for #1478
+- **Status:** implemented
+- **Delivered by:** items 1 to 7 by #1477 (`players.arrived_at`; `setArrived` in `apps/server/src/modules/registration/service.ts`, `merge.ts`; `PUT /api/admin/players/:id/arrived`; `apps/web/src/features/players/ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `arrived.test.ts`, `ArrivedToggle.test.tsx`, `e2e/admin-attendance.spec.ts`); the public number of item 6 by DSH-016's issue; item 8 by #1478 (DIV-001 item 7, DIV-004 items 3 and 6, DIV-012 item 2; `apps/server/src/modules/divisions/__tests__/present-players-start.test.ts`, `e2e/admin-division-present.spec.ts`)
 - **Acceptance:**
   1. A registered player must also turn up: at the desk they say their name and the organiser ticks **"Prítomný"** in the
      players list (ADM-003). One tap marks the player, another tap takes the mark back; neither asks for confirmation.
@@ -694,3 +694,4 @@ and manage every tournament.
   epic #1482): the number of present players is public (item 6).
   2026-12-24: items 1 to 7 delivered by #1477; status stays accepted (item 8, #1478). The Default's
   last four sentences (the button's place, deleted players, merges) settled by default, 2026-12-24.
+  2026-12-24: item 8 implemented via #1478; status implemented.

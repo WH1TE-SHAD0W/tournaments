@@ -28,7 +28,7 @@ async function setUp(db: Db) {
   const addPlayer = async (name: string, age: number, sex: 'male' | 'female', divisionId: string | null, clubPlayer = false) => {
     const [row] = await db
       .insert(players)
-      .values({ tournamentId: T, name, age, sex, status: 'active', source: 'admin', personalTokenHash: `h-${name}`, divisionId, clubPlayer })
+      .values({ tournamentId: T, name, age, sex, status: 'active', source: 'admin', personalTokenHash: `h-${name}`, arrivedAt: new Date(), divisionId, clubPlayer })
       .returning({ id: players.id });
     return row!.id;
   };
@@ -85,7 +85,7 @@ describe('ADM-018 item 3: a club kid counts and starts in an adult division', ()
       let seq = 0;
       const start = (id: string) => app.request(`/api/divisions/${id}/start`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-request-id': `req-club-default-${++seq}` }, body: JSON.stringify({ seed: 3 }) });
       const add = async (name: string, age: number, clubPlayer = false) =>
-        (await db.insert(players).values({ tournamentId: T, name, age, sex: 'male', status: 'active', source: 'admin', personalTokenHash: `h-${name}`, clubPlayer }).returning({ id: players.id }))[0]!.id;
+        (await db.insert(players).values({ tournamentId: T, name, age, sex: 'male', status: 'active', source: 'admin', personalTokenHash: `h-${name}`, arrivedAt: new Date(), clubPlayer }).returning({ id: players.id }))[0]!.id;
       const club = await add('Ján Varga', 12, true);
       for (const [i, name] of ['Peter Novák', 'Martin Tóth', 'Tomáš Kováč'].entries()) await add(name, 13 + i);
       for (const [i, name] of ['Marek Horváth', 'Ján Mrkvička', 'Jozef Baláž'].entries()) await add(name, 22 + i);

@@ -35,7 +35,7 @@ async function setup(playerCount: number, divisionIds: string[] = ['div-a']) {
   for (let i = 0; i < playerCount; i++) {
     const id = randomUUID();
     ids.push(id);
-    await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i % NAMES.length], age: 25, sex: 'male', divisionId: divisionIds[0], status: 'active', source: 'admin', personalTokenHash: `hash-${i}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i % NAMES.length], age: 25, sex: 'male', divisionId: divisionIds[0], status: 'active', source: 'admin', personalTokenHash: `hash-${i}`, arrivedAt: new Date() });
   }
   return { db, cleanup, ids, service: createDivisionsService() };
 }
@@ -189,7 +189,7 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
     const { db, cleanup, ids, service } = await setup(8, ['div-a', 'div-b']);
     try {
       const other = randomUUID();
-      await db.insert(players).values({ tournamentId: 'current', id: other, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-b', status: 'active', source: 'admin', personalTokenHash: 'h-other' });
+      await db.insert(players).values({ tournamentId: 'current', id: other, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-b', status: 'active', source: 'admin', personalTokenHash: 'h-other', arrivedAt: new Date() });
       await service.runDivisionDraw(db, 'div-a', { seed: 1 });
       await service.placePlayerInGroup(db, 'div-b', { playerId: other, groupNumber: 1 });
       const [groupA] = (await membershipsOf(db, 'div-a')).gs;

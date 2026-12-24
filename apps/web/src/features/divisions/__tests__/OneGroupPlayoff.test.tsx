@@ -36,7 +36,7 @@ function fakeServer(options: Options = {}) {
     if (method === 'GET' && path === '/api/admin/divisions') return reply(200, [division]);
     if (method === 'GET' && path === '/api/admin/players') {
       return reply(200, {
-        players: NAMES.slice(0, players).map((name, i) => ({ id: `p-${i}`, name, age: 30, sex: 'F', status: 'active', divisionId: options.unstored ? null : 'd-zeny', clubPlayer: i < clubs })),
+        players: NAMES.slice(0, players).map((name, i) => ({ id: `p-${i}`, name, age: 30, sex: 'F', status: 'active', arrivedAt: '2026-12-29T07:30:00.000Z', divisionId: options.unstored ? null : 'd-zeny', clubPlayer: i < clubs })),
       });
     }
     if (method === 'GET' && path.endsWith('/groups')) {
