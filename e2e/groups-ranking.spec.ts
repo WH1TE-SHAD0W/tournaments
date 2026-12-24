@@ -15,7 +15,8 @@ const ROOT = resolve(__dirname, '..');
 const DIVISION = 'e2e-poradie';
 const GROUP = 'e2e-poradie-a';
 // In seed order: a, b, c, d.
-const NAMES = ['Jozef Hruška', 'Martin Tomčík', 'Ján Vlček', 'Peter Novák'];
+// The first and the last name are long, so the table's columns are checked against wrapping names (DSH-004 AC5).
+const NAMES = ['Maximilián Šimkovič-Balážovský', 'Martin Tomčík', 'Ján Vlček', 'Kristián Kováčik-Horváth'];
 
 /** The part of Vite's API this spec uses (Vite is a dependency of apps/web, not of e2e/). */
 interface ViteModule {
@@ -133,7 +134,7 @@ function seedRows() {
     divisions: [{ id: DIVISION, tournamentId: 'current', name: 'Muži 18–35', groupSize: 4, qualifiersCount: 2, stage: 'group_stage' }],
     players: NAMES.map((name, i) => ({
       id: ids[i], tournamentId: 'current', name, age: 25 + i, sex: 'M',
-      personalTokenHash: `e2e-token-hash-not-real-${i}`, divisionId: DIVISION, status: 'active', source: 'admin',
+      personalTokenHash: `e2e-token-hash-not-real-${i}`, divisionId: DIVISION, status: 'active', source: 'admin', clubPlayer: i === 3,
     })),
     // A second (empty) group: one group of four alone has no bracket and so no cut line (DIV-005 item 5).
     groups: [
@@ -276,5 +277,30 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
     // The table fits the screen: no horizontal scroll on the page.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('DSH-004 AC5: at 390 px and at 320 px long names wrap beside the marks, no column is cut off and nothing scrolls sideways', async ({ page }) => {
+    test.setTimeout(90_000);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${stack!.web}/t/current/groups`);
+      const card = page.locator('.group-card', { hasText: 'Skupina A' });
+      await expect(card.locator('.standings-row')).toHaveCount(4, { timeout: 30_000 });
+      await expect(card.getByText('POSTUPUJE').first()).toBeVisible();
+      await expect(card.getByText('MIMO POSTUPU')).toBeVisible();
+      // Two-digit set totals on both sides, the widest the column has to hold.
+      await card.locator('.standings-row').first().locator('[role="cell"]').nth(4).evaluate((cell) => {
+        cell.textContent = '12–10';
+      });
+      for (const name of ['Odohrané zápasy', 'Prehry', 'Výhry']) await expect(card.getByRole('columnheader', { name })).toBeVisible();
+      const cut = await card.evaluate((el) => {
+        const edge = el.getBoundingClientRect().right;
+        const cells = [...el.querySelectorAll('.standings-table [role="cell"], .standings-table [role="columnheader"], .standings-player em')];
+        return cells.filter((c) => c.getBoundingClientRect().right > edge + 0.5 || c.scrollWidth > c.clientWidth + 1).length;
+      });
+      expect(cut, `cut off at ${width}px`).toBe(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `sideways scroll at ${width}px`).toBeLessThanOrEqual(0);
+    }
   });
 });

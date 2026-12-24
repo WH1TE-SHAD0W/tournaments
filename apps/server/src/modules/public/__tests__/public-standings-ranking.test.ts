@@ -155,3 +155,25 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
     }
   });
 });
+
+describe('DSH-004 AC5: the matches the group table counts', () => {
+  it('DSH-004 AC5: a walkover is played by both players and a cancelled match by nobody, so played = lost + won', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const id = await addPlayers(db, NAMES);
+      const [a, b, c] = NAMES.map((n) => id.get(n)!);
+      await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!]);
+      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: b!, status: 'walkover', winner: a! });
+      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: c!, status: 'cancelled' });
+      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: c!, winner: c!, sets: [[5, 11], [5, 11]] });
+      const { rows } = await standingsOf(db);
+      const counts = Object.fromEntries(
+        (rows as unknown as Array<{ name: string; played: number; lost: number; won: number }>).map((r) => [r.name, [r.played, r.lost, r.won]]),
+      );
+      expect(counts).toEqual({ 'Jozef Hruška': [1, 0, 1], 'Martin Tomčík': [2, 2, 0], 'Ján Vlček': [1, 0, 1] });
+    } finally {
+      await cleanup();
+    }
+  });
+});

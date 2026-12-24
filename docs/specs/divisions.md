@@ -412,8 +412,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   (settled by default, 2026-12-20, #1317).
 
 ### DIV-013 The groups page shows the chosen divisions' groups live
-- **Status:** accepted
-- **Delivered by:** #1321: items 1 to 3 by `apps/web/src/features/groups/GroupsScreen.tsx` and `DivisionBoard.tsx` with the shared toggle `apps/web/src/components/PickToggle.tsx` (also used by `TablesPanel.tsx`), the URL query in `apps/web/src/routes/admin.t.$tournamentId.groups.tsx`; item 4 by the standings table in `GroupCard.tsx`, kept live by `GroupsLive` (`usePublicLive`); tests `apps/web/src/features/groups/__tests__/GroupsToggles.test.tsx`, `e2e/small-division-groups.spec.ts`
+- **Status:** implemented
+- **Delivered by:** #1321: items 1 to 3 by `apps/web/src/features/groups/GroupsScreen.tsx` and `DivisionBoard.tsx` with the shared toggle `apps/web/src/components/PickToggle.tsx` (also used by `TablesPanel.tsx`), the URL query in `apps/web/src/routes/admin.t.$tournamentId.groups.tsx`; item 4 by the standings table in `GroupCard.tsx`, kept live by `GroupsLive` (`usePublicLive`); tests `apps/web/src/features/groups/__tests__/GroupsToggles.test.tsx`, `e2e/small-division-groups.spec.ts`; the played, lost, won order by #1501
 - **Acceptance:**
   1. At the top of the groups page ("Náhľad skupín") a row of division toggles replaces the division
      dropdown. They look and work like the tables picker's toggle buttons in the settings
@@ -446,3 +446,4 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   small-division card and the pre-assign card removed. Defaults settled by default, 2026-12-20, #1321. 2026-12-20: implemented via #1321.
   2026-12-24: owner's decision (#1501): item 4's columns are played, lost, won (they were played, won, lost), as on the public
   tab. Status back to accepted until #1501's build.
+  2026-12-24: item 4's column order delivered by #1501.

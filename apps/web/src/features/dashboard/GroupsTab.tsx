@@ -69,7 +69,7 @@ export function GroupsTab() {
 }
 
 function GroupCard({ division, group, live }: { division: Division; group: Group; live: Map<string, LiveScore> }) {
-  const { t } = useTranslation('dashboard');
+  const { t } = useTranslation(['dashboard', 'groups']);
   const counted = group.fixtures.filter((f) => f.status !== 'cancelled');
   const played = counted.filter((f) => FINAL.has(f.status)).length;
   const headingId = `group-${group.id}`;
@@ -101,7 +101,11 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
       <div className="standings-table" role="table" aria-label={t('groups.standings', { division: division.name, name: group.name })}>
         <div className="standings-head" role="row">
           <span role="columnheader">{t('groups.player')}</span>
-          <span role="columnheader">{t('groups.won')}</span>
+          {(['played', 'lost', 'won'] as const).map((column) => (
+            <span key={column} role="columnheader" title={t(`standings.${column}Title`, { ns: 'groups' })} aria-label={t(`standings.${column}Title`, { ns: 'groups' })}>
+              {t(`standings.${column}`, { ns: 'groups' })}
+            </span>
+          ))}
           <span role="columnheader">{t('groups.sets')}</span>
           <span role="columnheader">{t('groups.points')}</span>
         </div>
@@ -119,7 +123,7 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
           >
             <span className="standings-player" role="cell">
               <b>{row.position}</b>
-              {row.name}
+              <span className="standings-name">{row.name}</span>
               {marks[index] === 'in' && <em>{t('groups.advancing')}</em>}
               {/* DSH-004 item 3 (ADM-018): ranked here, never a qualifier; the club flag itself is never shown. */}
               {row.ineligible && <em className="standings-ineligible">{t('groups.ineligible')}</em>}
@@ -129,6 +133,8 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
                 </button>
               )}
             </span>
+            <span role="cell">{row.played}</span>
+            <span role="cell">{row.lost}</span>
             <span role="cell">{row.won}</span>
             <span role="cell">{t('groups.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</span>
             <strong role="cell">{row.points}</strong>
