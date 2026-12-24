@@ -8,7 +8,7 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Generated from live GitHub Issues: **517 wave/factory tasks** across **47 epics** (**476 done**, **8 startable**, **6 needs the owner's decision**, **27 locked**).
+Generated from live GitHub Issues: **518 wave/factory tasks** across **47 epics** (**476 done**, **9 startable**, **6 needs the owner's decision**, **27 locked**).
 
 | Wave | Milestone | Total | Done | Startable | Needs owner | Locked |
 |---|---|---|---|---|---|---|
@@ -19,11 +19,11 @@ Generated from live GitHub Issues: **517 wave/factory tasks** across **47 epics*
 | 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 52 | 52 | 0 | 0 | 0 |
 | 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 67 | 67 | 0 | 0 | 0 |
 | 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 59 | 47 | 4 | 1 | 7 |
-| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 22 | 5 | 4 | 0 | 13 |
+| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 23 | 5 | 5 | 0 | 13 |
 | — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 16 | 16 | 0 | 0 | 0 |
-| **Total** | **Waves 0–7 + Factory** | **517** | **476** | **8** | **6** | **27** |
+| **Total** | **Waves 0–7 + Factory** | **518** | **476** | **9** | **6** | **27** |
 
-- **Startable (8):**
+- **Startable (9):**
   - Wave 6: [#1476](https://github.com/WH1TE-SHAD0W/tournaments/issues/1476) docs(specs): player attendance, present-only categories, players-list sorting and filters
   - Wave 6: [#1483](https://github.com/WH1TE-SHAD0W/tournaments/issues/1483) docs(specs): tournament progress on the public page and the TV
   - Wave 6: [#1490](https://github.com/WH1TE-SHAD0W/tournaments/issues/1490) docs(specs): support page with a bank-transfer QR on the public page and the TV
@@ -32,6 +32,7 @@ Generated from live GitHub Issues: **517 wave/factory tasks** across **47 epics*
   - Wave 7: [#1495](https://github.com/WH1TE-SHAD0W/tournaments/issues/1495) Backup encryption test fails by chance when the encrypted file happens to contain "Kov"
   - Wave 7: [#1501](https://github.com/WH1TE-SHAD0W/tournaments/issues/1501) feat(web): group tables show matches played, lost and won, the same on the public page and in the console
   - Wave 7: [#1503](https://github.com/WH1TE-SHAD0W/tournaments/issues/1503) feat(web): the TV leaves out group tables of a category in its playoff and shows brackets for 40 s
+  - Wave 7: [#1505](https://github.com/WH1TE-SHAD0W/tournaments/issues/1505) feat(web): a public Víťazi tab with the winners of each finished category
 - **Needs the owner's decision (6):**
   - Wave 0 (5): [#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50) (`owner:action`), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52) (`owner:action`), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53) (`owner:action`; open: I18N-007), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54) (`owner:action`), [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) (`owner:action`)
   - Wave 6 (1): [#72](https://github.com/WH1TE-SHAD0W/tournaments/issues/72) (`owner:action`)
@@ -160,7 +161,7 @@ flowchart TB
     g90["#5 Build and deploy: image, Compose stacks,... · owner (1)"]
     g91["#20 Groups: draw, pinning, swaps, lock and fi... (1/1)"]
     g92["#28 TV mode (1)"]
-    g93["#30 Public dashboard and player view (1)"]
+    g93["#30 Public dashboard and player view (2)"]
     g94["#34 Operations: health, uptime monitor, Sentr... (1)"]
     g95["#34 Operations: health, uptime monitor, Sentr... · owner (1)"]
     g96["#36 Slovak sample data and the rehearsals (2/3)"]
