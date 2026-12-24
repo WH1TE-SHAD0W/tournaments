@@ -2,13 +2,15 @@ import { api } from './rpc';
 
 /**
  * Public settings the server hands to the browser at start (#699): the Turnstile
- * site key and the web Sentry address. They come from `GET /api/config`, so one
+ * site key, the web Sentry address and the running version. They come from `GET /api/config`, so one
  * image works on staging and in production. Nothing about players or the
  * tournament is in that answer.
  */
 export interface PublicConfig {
   turnstileSiteKey: string | null;
   sentryDsn: string | null;
+  /** The version the server runs, for error reports (PLT-006 item 3). */
+  release: string | null;
 }
 
 /**
@@ -63,7 +65,11 @@ async function request(
     }
     return {
       status: 'ready',
-      config: { turnstileSiteKey: text(body.turnstileSiteKey), sentryDsn: text(body.sentryDsn) },
+      config: {
+        turnstileSiteKey: text(body.turnstileSiteKey),
+        sentryDsn: text(body.sentryDsn),
+        release: text(body.release),
+      },
     };
   } catch {
     return { status: 'unavailable' };
@@ -136,4 +142,9 @@ export function turnstileKeyFor(state: PublicConfigState, testKey: string | null
 /** The address Sentry reports to, or null (not set up, or not loaded). */
 export function sentryDsnFor(state: PublicConfigState): string | null {
   return state.status === 'ready' ? state.config.sentryDsn : null;
+}
+
+/** The version error reports carry, or null (development, or not loaded). */
+export function releaseFor(state: PublicConfigState): string | null {
+  return state.status === 'ready' ? state.config.release : null;
 }

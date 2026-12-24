@@ -430,3 +430,28 @@ describe('PLT-006 AC1: a repeating browser error cannot use up the Sentry quota 
     expect(sentEvents()).toHaveLength(12);
   });
 });
+
+describe('PLT-006 AC3: browser reports carry the running version (#1545)', () => {
+  /** A made-up commit SHA with ten digits in a row. */
+  const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';
+
+  async function releaseSent(release?: string | null): Promise<unknown> {
+    bodies = [];
+    expect(initSentry({ dsn: TEST_DSN, release }, { transport })).toBe(true);
+    Sentry.captureException(new Error('boom'));
+    await Sentry.flush(500);
+    const events = sentEvents();
+    expect(events).toHaveLength(1);
+    await Sentry.close();
+    return events[0]!.release;
+  }
+
+  it('PLT-006 AC3: the full commit SHA arrives unchanged', async () => {
+    expect(await releaseSent(RELEASE)).toBe(RELEASE);
+  });
+
+  it('PLT-006 AC3: without a version, or with one that is not a commit SHA, the report has no release', async () => {
+    expect(await releaseSent(null)).toBeUndefined();
+    expect(await releaseSent('latest')).toBeUndefined();
+  });
+});

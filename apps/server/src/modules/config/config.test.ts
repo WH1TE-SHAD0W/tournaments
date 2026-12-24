@@ -18,6 +18,8 @@ const SECRETS = {
 };
 const SITE_KEY = '0x4AAAAAAA-made-up-site-key';
 const DSN = 'https://abc123@o0.ingest.example.test/42';
+/** A made-up commit SHA with ten digits in a row. */
+const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';
 
 function appWith(env: Record<string, string | undefined>) {
   return new Hono().route(
@@ -34,26 +36,39 @@ describe('REG-002 AC3 / PLT-006: public config for the web app (#699)', () => {
       SENTRY_DSN: DSN,
     }).request('/api/config');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ turnstileSiteKey: SITE_KEY, sentryDsn: DSN });
+    expect(await res.json()).toEqual({ turnstileSiteKey: SITE_KEY, sentryDsn: DSN, release: null });
+  });
+
+  it('PLT-002 AC3, PLT-006 AC3: answers the running version, exactly as the stack passes it', async () => {
+    const res = await appWith({ APP_RELEASE: RELEASE }).request('/api/config');
+    expect(await res.json()).toEqual({ turnstileSiteKey: null, sentryDsn: null, release: RELEASE });
+  });
+
+  it('PLT-006 AC3: a version that is not a full commit SHA is null and never echoed', () => {
+    const wrong = [undefined, '', '   ', 'latest', RELEASE.slice(1), RELEASE.toUpperCase(), `${RELEASE}0`];
+    for (const value of wrong) {
+      expect(getPublicConfig({ APP_RELEASE: value }).release).toBeNull();
+    }
   });
 
   it('REG-002 AC3: answers null for settings that are not set or empty', async () => {
     const res = await appWith({ TURNSTILE_SITE_KEY: '', SENTRY_DSN: '   ' }).request('/api/config');
-    expect(await res.json()).toEqual({ turnstileSiteKey: null, sentryDsn: null });
+    expect(await res.json()).toEqual({ turnstileSiteKey: null, sentryDsn: null, release: null });
   });
 
-  it('PRV-001: no secret in the environment appears in the answer, and only the two fixed names are returned', async () => {
+  it('PRV-001: no secret in the environment appears in the answer, and only the three fixed names are returned', async () => {
     const res = await appWith({
       ...SECRETS,
       TURNSTILE_SITE_KEY: SITE_KEY,
       SENTRY_DSN: DSN,
+      APP_RELEASE: RELEASE,
       SOME_NEW_SETTING: 'made-up-extra-value',
     }).request('/api/config');
     const text = await res.text();
     for (const value of [...Object.values(SECRETS), 'made-up-extra-value']) {
       expect(text).not.toContain(value);
     }
-    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['release', 'sentryDsn', 'turnstileSiteKey']);
   });
 
   it('PRV-001: the secret part of an old-style Sentry address is dropped', () => {

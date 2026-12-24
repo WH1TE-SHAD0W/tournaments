@@ -16,6 +16,7 @@ import type { CrashOrigin } from './crash.js';
 import { errorClass, errorCode, PublicAnswerError, safeError } from './error-info.js';
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
+import { releaseOf } from './release.js';
 import { currentRequestId } from './request-id.js';
 
 /**
@@ -106,7 +107,9 @@ export function scrubServerEvent(event: ErrorEvent): ErrorEvent {
   if (event.timestamp !== undefined) out.timestamp = event.timestamp;
   if (event.platform) out.platform = event.platform;
   if (event.level) out.level = event.level;
-  if (event.release) out.release = redact(event.release);
+  // A commit SHA or nothing, never masked: `redact` would take a run of digits in it for a phone number.
+  const release = releaseOf(event.release);
+  if (release) out.release = release;
   if (event.environment) out.environment = redact(event.environment);
   if (event.sdk) out.sdk = { name: event.sdk.name, version: event.sdk.version };
 
@@ -162,6 +165,8 @@ export function dropBreadcrumb(_crumb: Breadcrumb): null {
 export interface SentryReporterOptions {
   dsn?: string | null;
   environment?: string;
+  /** The running version (`releaseOf`); none in development. */
+  release?: string | null;
   /** Test seam: replace the network transport. */
   transport?: (options: BaseTransportOptions) => Transport;
   /** Test seam: the clock of the report limit. */
@@ -223,6 +228,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
   const client = new ServerRuntimeClient({
     dsn,
     environment: options.environment,
+    release: options.release ?? undefined,
     // Collect nothing by default (v11 replaces sendDefaultPii with dataCollection).
     dataCollection: {
       userInfo: false,
