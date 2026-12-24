@@ -1,11 +1,11 @@
-import { Layers, Play, UserCheck, UserX, Users } from 'lucide-react';
+import { Layers, Play, UserCheck, UserMinus, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StatCard } from '../admin/shared';
 import type { PhaseStats } from './timeline-model';
 
 /**
  * The stats block at the top of the divisions screen (DIV-012 item 2), composed from the prototype's `StatCard` grid
- * (`admin-screens.tsx`, `.admin-stat-grid` / `.admin-stat-card` in `app/admin/admin.css`): four counts of the
+ * (`admin-screens.tsx`, `.admin-stat-grid` / `.admin-stat-card` in `app/admin/admin.css`): five counts of the
  * tournament's active players, and under Nepriradení the "Vytvoriť ďalšiu fázu" button (an `admin-secondary-button`).
  * The button is off while nothing would move (DIV-012 Default) or a save runs.
  */
@@ -53,6 +53,7 @@ export function PhaseStatsBlock({
           </p>
         )}
       </div>
+      <StatCard label={t('phase.stats.absent')} value={value(stats?.absent)} meta={t('phase.stats.absentMeta')} icon={<UserMinus aria-hidden="true" />} />
     </section>
   );
 }

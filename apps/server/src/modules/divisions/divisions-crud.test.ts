@@ -4,7 +4,7 @@ import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
 import { players } from '../registration/schema.js';
 import { getAdminPlayers } from '../registration/service.js';
-import { groupMemberships, groups } from './group-schema.js';
+import { groups } from './group-schema.js';
 import { eq } from 'drizzle-orm';
 import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
@@ -79,7 +79,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         bestOfOverrides: '{}',
         stage: 'pool',
       });
-      await db.insert(players).values({ tournamentId: 'current', id: randomUUID(), name: 'Ján Novák', age: 12, sex: 'male', divisionId: 'div-kept', status: 'withdrawn', source: 'admin', personalTokenHash: 'dummy-hash' });
+      await db.insert(players).values({ tournamentId: 'current', id: randomUUID(), name: 'Ján Novák', age: 12, sex: 'male', divisionId: 'div-kept', status: 'withdrawn', source: 'admin', personalTokenHash: 'dummy-hash', arrivedAt: new Date() });
 
       await expect(service.deleteDivision(db, 'div-kept')).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
       expect(await service.listDivisions(db, 'current')).toHaveLength(1);
@@ -371,7 +371,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         sex: 'male',
         status: 'active',
         source: 'admin',
-        personalTokenHash: 'h10',
+        personalTokenHash: 'h10', arrivedAt: new Date(),
         divisionId: divSourceId,
       }).returning({ id: players.id });
 
@@ -531,6 +531,12 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         stage: 'pool',
       });
 
+      // Six present players: a start needs one (DIV-004 item 6), and a division whose groups hold fewer than 6 skips the
+      // bracket (BRK-001 item 4, #1321).
+      await db.insert(players).values(Array.from({ length: 6 }, (_, i) => ({
+        tournamentId, name: `Hráč skupiny ${i + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `crud-stage-${divId}-${i}`, arrivedAt: new Date(),
+      })));
+
       // Move division from pool to started (DIV-004 AC1, AC2, AC3)
       const startRes = await app.request(`/api/divisions/${divId}/stage`, {
         method: 'PATCH',
@@ -557,13 +563,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         body: JSON.stringify({ stage: 'group_stage' }),
       });
       expect(unlockedStage.status).toBe(409);
-      // Six players: a division whose groups hold fewer than 6 skips the bracket (BRK-001 item 4, #1321).
-      const lockedGroupId = randomUUID();
-      await db.insert(groups).values({ id: lockedGroupId, divisionId: divId, name: 'Skupina A', locked: true });
-      const six = await db.insert(players).values(Array.from({ length: 6 }, (_, i) => ({
-        tournamentId, name: `Hráč skupiny ${i + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `crud-stage-${divId}-${i}`,
-      }))).returning();
-      await db.insert(groupMemberships).values(six.map((pl, i) => ({ id: randomUUID(), groupId: lockedGroupId, playerId: pl.id, position: i + 1 })));
+      await db.update(groups).set({ locked: true }).where(eq(groups.divisionId, divId));
 
       // Move division to group_stage
       const groupRes = await app.request(`/api/divisions/${divId}/stage`, {
@@ -654,7 +654,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
           age: 20,
           sex: 'M',
           divisionId: divId,
-          personalTokenHash: `token-${i}`,
+          personalTokenHash: `token-${i}`, arrivedAt: new Date(),
         });
       }
 
@@ -675,7 +675,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         age: 22,
         sex: 'M',
         divisionId: divId,
-        personalTokenHash: 'token-6',
+        personalTokenHash: 'token-6', arrivedAt: new Date(),
       });
 
       const res2 = await app.request(`/api/divisions/${divId}/group-sizes`);
@@ -729,7 +729,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
           age: 20,
           sex: 'M',
           divisionId: divId,
-          personalTokenHash: `token-${i}`,
+          personalTokenHash: `token-${i}`, arrivedAt: new Date(),
         });
       }
 
@@ -829,12 +829,12 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       const p5Id = randomUUID();
       const p6Id = randomUUID();
 
-      await db.insert(players).values({ tournamentId: 'current', id: p1Id, name: 'Jan Novák', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'hash1' });
-      await db.insert(players).values({ tournamentId: 'current', id: p2Id, name: 'Peter Kováč', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'hash2' });
-      await db.insert(players).values({ tournamentId: 'current', id: p3Id, name: 'Mária Horváthová', age: 25, sex: 'F', divisionId: divId, personalTokenHash: 'hash3' });
-      await db.insert(players).values({ tournamentId: 'current', id: p4Id, name: 'Anna Varga', age: 28, sex: 'F', divisionId: divId, personalTokenHash: 'hash4' });
-      await db.insert(players).values({ tournamentId: 'current', id: p5Id, name: 'Jozef Mrkva', age: 30, sex: 'M', divisionId: divId, personalTokenHash: 'hash5' });
-      await db.insert(players).values({ tournamentId: 'current', id: p6Id, name: 'Eva Králiková', age: 32, sex: 'F', divisionId: divId, personalTokenHash: 'hash6' });
+      await db.insert(players).values({ tournamentId: 'current', id: p1Id, name: 'Jan Novák', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'hash1', arrivedAt: new Date() });
+      await db.insert(players).values({ tournamentId: 'current', id: p2Id, name: 'Peter Kováč', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'hash2', arrivedAt: new Date() });
+      await db.insert(players).values({ tournamentId: 'current', id: p3Id, name: 'Mária Horváthová', age: 25, sex: 'F', divisionId: divId, personalTokenHash: 'hash3', arrivedAt: new Date() });
+      await db.insert(players).values({ tournamentId: 'current', id: p4Id, name: 'Anna Varga', age: 28, sex: 'F', divisionId: divId, personalTokenHash: 'hash4', arrivedAt: new Date() });
+      await db.insert(players).values({ tournamentId: 'current', id: p5Id, name: 'Jozef Mrkva', age: 30, sex: 'M', divisionId: divId, personalTokenHash: 'hash5', arrivedAt: new Date() });
+      await db.insert(players).values({ tournamentId: 'current', id: p6Id, name: 'Eva Králiková', age: 32, sex: 'F', divisionId: divId, personalTokenHash: 'hash6', arrivedAt: new Date() });
 
       // Run draw to populate groups & memberships
       const drawRes = await app.request(`/api/divisions/${divId}/draw`, {

@@ -43,6 +43,8 @@ export interface PlayerMembership {
   inGroup?: boolean;
   /** ADM-018: a club player under 18 counts in an adult division, as if aged 18 (DIV-001 item 7). */
   clubPlayer?: boolean;
+  /** ADM-021: marked present; only a present player counts in a division in stage `pool` (DIV-001 item 7). */
+  arrived: boolean;
 }
 
 /** DIV-012 item 1: the phase of a division or a player (an older answer without the field is phase 1). */

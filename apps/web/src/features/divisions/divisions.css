@@ -77,7 +77,7 @@
 .admin-divisions .admin-division-count-note { max-width: 96px; color: var(--muted-foreground); font-size: 11px; text-align: right; }
 
 /* DIV-012 item 2: the stats block, the prototype's stat grid and cards (app/admin/admin.css, admin-polish.css sizes). */
-.admin-divisions .admin-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.admin-divisions .admin-stat-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 0; }
 .admin-divisions .admin-stat-card { min-height: 99px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 11px 12px; background: var(--surface); }
 .admin-divisions .admin-stat-card header { display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
 .admin-divisions .admin-stat-card header svg { width: 14px; height: 14px; }
@@ -99,6 +99,7 @@
 @media (max-width: 760px) {
   .admin-divisions .admin-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   .admin-divisions .admin-stat-card { min-height: 84px; padding: 9px; }
+  .admin-divisions .admin-phase-stats > :last-child { grid-column: 1 / -1; }
   .admin-divisions .admin-stat-card > strong { font-size: 21px; }
   .admin-divisions .admin-division-list { gap: 8px; }
   .admin-divisions .admin-division-card { padding: 10px; }

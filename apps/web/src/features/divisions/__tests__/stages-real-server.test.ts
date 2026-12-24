@@ -59,6 +59,7 @@ beforeAll(async () => {
       status: 'active' as const,
       source: 'admin' as const,
       personalTokenHash: `test-token-not-real-${i}`,
+      arrivedAt: new Date(),
       divisionId,
     })),
   );

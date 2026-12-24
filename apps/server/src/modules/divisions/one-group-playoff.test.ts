@@ -48,7 +48,7 @@ async function setup(playerCount: number) {
       age: 30,
       sex: 'M',
       divisionId: divId,
-      personalTokenHash: `token-${divId}-${i}`,
+      personalTokenHash: `token-${divId}-${i}`, arrivedAt: new Date(),
     });
   }
   const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));

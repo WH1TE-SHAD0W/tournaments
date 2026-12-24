@@ -40,7 +40,7 @@ async function division(db: Db, id: string, minAge: number, maxAge: number, sexR
 
 async function player(db: Db, name: string, age: number | null, sex: 'M' | 'F' | null, extra: Partial<typeof players.$inferInsert> = {}) {
   const id = randomUUID();
-  await db.insert(players).values({ id, tournamentId: T, name, age, sex, status: 'active', source: 'admin', personalTokenHash: `h-${id}`, ...extra });
+  await db.insert(players).values({ id, tournamentId: T, name, age, sex, status: 'active', source: 'admin', personalTokenHash: `h-${id}`, arrivedAt: new Date(), ...extra });
   return id;
 }
 

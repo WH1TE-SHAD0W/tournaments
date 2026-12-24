@@ -39,7 +39,7 @@ async function setUp(db: Db) {
   const addPlayer = async (name: string, age: number, divisionId: string | null, divisionManual = false) => {
     const [row] = await db
       .insert(players)
-      .values({ tournamentId: T, name, age, sex: 'male', status: 'active', source: 'admin', personalTokenHash: `h-${name}`, divisionId, divisionManual })
+      .values({ tournamentId: T, name, age, sex: 'male', status: 'active', source: 'admin', personalTokenHash: `h-${name}`, arrivedAt: new Date(), divisionId, divisionManual })
       .returning({ id: players.id });
     return row.id;
   };

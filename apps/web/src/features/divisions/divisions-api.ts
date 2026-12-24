@@ -38,7 +38,7 @@ export async function fetchDivisions(): Promise<AdminDivision[]> {
 export async function fetchMembership(): Promise<PlayerMembership[]> {
   const res = await api.api.admin.players.$get({ query: {} });
   const body = (await res.json()) as unknown as {
-    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number; divisionManual?: boolean; inGroup?: boolean; clubPlayer?: boolean }>;
+    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number; divisionManual?: boolean; inGroup?: boolean; clubPlayer?: boolean; arrivedAt?: string | null }>;
   };
   return body.players.map((player) => ({
     id: player.id,
@@ -50,6 +50,7 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
     divisionManual: player.divisionManual ?? false,
     inGroup: player.inGroup === true,
     clubPlayer: player.clubPlayer === true,
+    arrived: typeof player.arrivedAt === 'string',
   }));
 }
 

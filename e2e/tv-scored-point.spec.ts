@@ -90,7 +90,7 @@ const done = new Promise((resolve) => { process.stdin.on('end', resolve); proces
 try {
   await t.db.insert(tournaments).values({ ...seed.tournament, refereePinHash: await hashPin(process.env.E2E_PIN) });
   await t.db.insert(divisions).values(seed.divisions);
-  await t.db.insert(players).values(seed.players);
+  await t.db.insert(players).values(seed.players.map((p) => ({ ...p, arrivedAt: new Date() }))); // present (ADM-021): only they start
   await t.db.insert(tables).values(seed.tables);
   process.stdout.write(JSON.stringify({ url: t.connectionString }) + '\\n');
   await done;

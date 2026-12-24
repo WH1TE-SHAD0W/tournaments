@@ -7,7 +7,7 @@ import { sortSlovak } from '@/lib/sort';
 import type { AdminDivision } from './divisions-model';
 import { divisionsKey, fetchDivisions } from './divisions-api';
 import { placeByRange } from './timeline-model';
-import { fetchStartPlayers, startPlayersKey, type StartPlayer } from './start-preview-api';
+import { fetchStartPlayers, startPlayersKey, type LeftOutPlayer, type StartPlayer } from './start-preview-api';
 import { fixedPlaces, groupPlan, keepsEveryPlace, redrawsGroups, seedGroups, type GroupPlan, type PreviewGroup } from './start-preview-model';
 
 export interface StartPreviewState {
@@ -19,6 +19,8 @@ export interface StartPreviewState {
    * fitting player stored in no division or in another pool division of the phase is listed too (DIV-004 item 3).
    */
   players: StartPlayer[];
+  /** DIV-004 item 6: who is not present and would count here if they were, by the same rule; the server's list wins. */
+  absent: LeftOutPlayer[];
   /** Players who keep their place (pinned, pre-assigned, pinned group): not seedable (DIV-011 item 4). */
   fixedIds: ReadonlySet<string>;
   /** The group each fixed player is in now, by index. */
@@ -58,11 +60,21 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
     const everyone = players.data ?? [];
     const placed = divisions.data ? placeByRange(divisions.data, everyone) : null;
     const active = sortSlovak(
-      everyone.filter((player) => player.status === 'active' && (placed ? placed.get(player.id) === divisionId : player.divisionId === divisionId)),
+      everyone.filter((player) => player.status === 'active' && (placed ? placed.get(player.id) === divisionId : player.arrived && player.divisionId === divisionId)),
+      (player) => player.name,
+    );
+    const ifPresent = divisions.data ? placeByRange(divisions.data, everyone.map((player) => ({ ...player, arrived: true }))) : null;
+    const absent = sortSlovak(
+      everyone.filter((player) => player.status === 'active' && !player.arrived && (ifPresent ? ifPresent.get(player.id) : player.divisionId) === divisionId),
       (player) => player.name,
     );
     const activeIds = new Set(active.map((player) => player.id));
-    const groupList = (groups.data ?? []) as unknown as PreviewGroup[];
+    // DIV-004 item 6: the start takes a player who is not present out of the groups first, so they hold no place here.
+    const absentIds = new Set(everyone.filter((player) => player.status === 'active' && !player.arrived).map((player) => player.id));
+    const groupList = ((groups.data ?? []) as unknown as PreviewGroup[]).map((group) => ({
+      ...group,
+      members: group.members.filter((member) => !absentIds.has(member.playerId)),
+    }));
     // Pins always hold (they are never seedable); with no seed over a drawn division every place holds (keep-and-fill).
     const fixed = fixedPlaces(groupList, activeIds);
     const seeds = picked.filter((id) => activeIds.has(id) && !fixed.ids.has(id));
@@ -93,6 +105,7 @@ export function useStartPreview(division: AdminDivision | undefined, picked: rea
         void groups.refetch();
       },
       players: active,
+      absent,
       fixedIds: fixed.ids,
       fixedGroupOf,
       plan,

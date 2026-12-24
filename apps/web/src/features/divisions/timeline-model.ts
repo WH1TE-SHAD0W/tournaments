@@ -143,6 +143,8 @@ export interface CountedPlayer extends TimelinePlayer {
   inGroup?: boolean;
   /** ADM-018: a club player under 18 counts only in an adult division, never in 0–18 (DIV-001 item 7). */
   clubPlayer?: boolean;
+  /** ADM-021: marked present. A player who is not counts in no division in stage `pool` (DIV-001 item 7). */
+  arrived: boolean;
 }
 
 type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' | 'sexRule' | 'stage'> & { phase?: number };
@@ -155,7 +157,10 @@ type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' |
  *   A player the admin moved by hand, or without an age or a sex, counts where stored (nowhere when in no division).
  * - Everyone else goes to the pool division of their phase whose age and sex fit (narrowest range, tie: first by Slovak
  *   name; `suggestSplit` from the rules package); a player who fits none counts where stored.
- * The answer maps each active player's id to the division they count in, or null when they count in none (Nepriradení).
+ * - A player who is not present (ADM-021 item 8, #1478) counts nowhere, also when stored, moved or placed by hand; only a
+ *   started division keeps them.
+ * The answer maps each active player's id to the division they count in, or null when they count in none (Nepriradení, or
+ * Neprítomní when they are not present).
  */
 export function placeByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): Map<string, string | null> {
   const byId = new Map(divisions.map((division) => [division.id, division]));
@@ -176,6 +181,10 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
     const storedId = stored ? stored.id : null;
     placed.set(player.id, storedId);
     if (stored && stored.stage !== 'pool') continue;
+    if (!player.arrived) {
+      placed.set(player.id, null);
+      continue;
+    }
     const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
     if (player.divisionManual || (stored && player.inGroup) || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
     const phase = stored ? stored.phase ?? 1 : player.phase ?? 1;
@@ -202,25 +211,40 @@ export function countByRange(divisions: readonly CountedDivision[], players: rea
   return counts;
 }
 
-/** The four counts of the stats block (DIV-012 item 2); assigned + playing + unassigned = registered. */
+/** The five counts of the stats block (DIV-012 item 2); assigned + playing + unassigned + absent = registered. */
 export interface PhaseStats {
   registered: number;
   assigned: number;
   playing: number;
+  /** Present and counted in no division. */
   unassigned: number;
+  /** Not present (ADM-021) and in no started division. */
+  absent: number;
 }
 
 /** DIV-012 item 2: the stats block's counts of the tournament's active players, by where `placeByRange` counts them. */
 export function phaseStats(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): PhaseStats {
   const stageOf = new Map(divisions.map((division) => [division.id, division.stage]));
-  const stats: PhaseStats = { registered: 0, assigned: 0, playing: 0, unassigned: 0 };
-  for (const divisionId of placeByRange(divisions, players).values()) {
+  const stats: PhaseStats = { registered: 0, assigned: 0, playing: 0, unassigned: 0, absent: 0 };
+  const placed = placeByRange(divisions, players);
+  for (const player of players) {
+    const divisionId = placed.get(player.id);
+    if (divisionId === undefined) continue; // not active
     stats.registered += 1;
-    if (divisionId === null) stats.unassigned += 1;
+    if (divisionId === null) stats[player.arrived ? 'unassigned' : 'absent'] += 1;
     else if (stageOf.get(divisionId) === 'pool') stats.assigned += 1;
     else stats.playing += 1;
   }
   return stats;
+}
+
+/**
+ * The players a division's share percentage is of (DIV-001 item 7: the share uses the same count): the active players who
+ * are present or play in a started division.
+ */
+export function sharePool(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): number {
+  const stats = phaseStats(divisions, players);
+  return stats.registered - stats.absent;
 }
 
 /**
