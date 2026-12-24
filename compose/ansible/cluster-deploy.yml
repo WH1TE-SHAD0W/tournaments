@@ -3,6 +3,7 @@
 # item 3). First a dump goes to the bucket; then on each node the watchdog and cloudflared stop, migrate and app
 # are pulled and recreated, and once the app is healthy the tunnel and the watchdog start again. Postgres, Patroni
 # and etcd are never restarted, and a node is taken out only while the two others serve.
+# Before the dump every node's clone moves to the commit, so the dump uses that commit's backup script (#1617).
 # Usage: ansible-playbook -i <inventory> cluster-deploy.yml -e image_tag=<full sha> --ask-become-pass
 # Rollback: the same with -e image_tag=previous (or the older full sha). -e skip_backup=true only with previous,
 # or when the running commit has no backup script yet.
@@ -132,7 +133,16 @@
       changed_when: false
       when: cluster_node_current.IMAGE_TAG | default('') != cluster_node_image_tag
 
-    - name: Look for the backup script in the running commit
+    # The backup below runs the script of the commit being deployed, not the running one: a fixed backup script
+    # (#1473) counts at once. The clones are moved here, before any app changes; the update below finds them there.
+    # With skip_backup the clones stay where they are until each node is updated.
+    - name: Move every clone to the commit before the backup (#1617)
+      ansible.builtin.include_role:
+        name: cluster_node
+        tasks_from: checkout.yml
+      when: not (skip_backup | default(false) | bool)
+
+    - name: Look for the backup script in the clone
       ansible.builtin.stat:
         path: "{{ cluster_dir }}/backup/backup-cluster.sh"
         get_checksum: false
@@ -151,7 +161,7 @@
     - name: Stop when there is no backup script and no skip_backup  # noqa: run-once[task]
       ansible.builtin.fail:
         msg: >-
-          The running commit has no compose/cluster/backup/backup-cluster.sh (#1352), so no dump can go to the bucket.
+          The commit has no compose/cluster/backup/backup-cluster.sh (#1352), so no dump can go to the bucket.
           Nothing was changed. To deploy anyway (an empty cluster), add -e skip_backup=true.
       run_once: true
       when:
