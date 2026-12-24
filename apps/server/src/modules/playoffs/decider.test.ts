@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { describe, it, expect } from 'vitest';
 import { drawTie } from '@tournaments/rules';
@@ -7,6 +7,7 @@ import { divisions } from '../divisions/schema.js';
 import { games, matches } from '../scoring/schema.js';
 import { createApp } from '../../app.js';
 import { bracketCanBeConfirmed } from './compute.js';
+import { hashPin, updateTournamentDetails } from '../tournament/service.js';
 import { readStoredDraws } from './drawStore.js';
 import { previewResultChange } from './service.js';
 import { addPlayers, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
@@ -312,6 +313,20 @@ describe('RUL-010 AC1, AC2, AC4: players a mini round-robin places clear are dec
     return { match: m, sets, change: { matchId: m.id, status: 'completed', winnerId: winner, games: sets.map((g, i) => ({ index: i + 1, ...g })) } };
   }
 
+  /** A correction of the first decider that moves only who is still tied; a second mini round-robin waits (`matchIds`). */
+  async function tieOnlyCorrection({ db, send }: Pick<Ctx, 'db' | 'send'>) {
+    const p = await levelRunnersUp(db, 8, ['a', 'b', 'c', 'd', 'e']); // five level for three spots
+    await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+    // b2 and d2 are clear; a2, c2 and e2 are level for the last spot
+    const trio = [p.a2!, p.c2!, p.e2!];
+    await playMini(db, {
+      [p.b2!]: [p.d2!, ...trio], [p.d2!]: trio, [p.a2!]: [p.c2!], [p.c2!]: [p.e2!], [p.e2!]: [p.a2!],
+    });
+    const correction = await changed(db, p.b2!, p.a2!, p.b2!, 3); // the same winner; a2 falls behind c2 and e2
+    const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+    return { ...correction, matchIds: body.matchIds as string[] };
+  }
+
   it('ADM-006 AC5, BRK-003 AC2: a corrected first decider that takes the tie from the next one needs a confirm, and is refused once that one has started', async () => {
     await withApp(async ({ db, get, send }) => {
       const p = await partlySeparated({ db, send });
@@ -354,19 +369,43 @@ describe('RUL-010 AC1, AC2, AC4: players a mini round-robin places clear are dec
 
   it('ADM-006 AC2, AC5: a correction that changes only who is still tied says so and needs a confirm, and is refused once the next decider has started', async () => {
     await withApp(async ({ db, send }) => {
-      const p = await levelRunnersUp(db, 8, ['a', 'b', 'c', 'd', 'e']); // five level for three spots
-      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
-      // b2 and d2 are clear; a2, c2 and e2 are level for the last spot
-      const trio = [p.a2!, p.c2!, p.e2!];
-      await playMini(db, {
-        [p.b2!]: [p.d2!, ...trio], [p.d2!]: trio, [p.a2!]: [p.c2!], [p.c2!]: [p.e2!], [p.e2!]: [p.a2!],
-      });
-      const { change } = await changed(db, p.b2!, p.a2!, p.b2!, 3); // the same winner; a2 falls behind c2 and e2
-      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      const { change, matchIds } = await tieOnlyCorrection({ db, send });
       const only = { added: [], removed: [], seedsChanged: false, tieChanged: true };
       expect(await previewResultChange(db, change)).toMatchObject({ advancesChange: true, needsReset: false, qualifiers: only });
-      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, body.matchIds[0]));
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, matchIds[0]!));
       expect(await previewResultChange(db, change)).toMatchObject({ advancesChange: true, needsReset: true, qualifiers: only });
+    });
+  });
+
+  // #1610: the audit entry of a confirmed correction that moves nobody but the tie, ids only.
+  const tieOnlyAudit = { confirmed: true, added: [], removed: [], seedsChanged: false, tieChanged: true, reset: [] };
+
+  it('ADM-006 AC3: the audit entry of a confirmed edit that changes only who is still tied says so', async () => {
+    await withApp(async ({ db, send }) => {
+      const { match, sets } = await tieOnlyCorrection({ db, send });
+      const { res } = await send('POST', `../t/current/matches/${match.id}/edit`, { version: match.version, status: 'completed', sets, confirm: true });
+      expect(res.status).toBe(200);
+      const [entry] = await db.select().from(auditEntries).where(eq(auditEntries.what, 'match.edit'));
+      expect((entry!.after as { knockOn: unknown }).knockOn).toEqual(tieOnlyAudit);
+    });
+  });
+
+  it("SCO-012 AC2: the audit entry of a referee's confirmed correction that changes only who is still tied says so", async () => {
+    await withApp(async ({ db, send }) => {
+      const { match, sets } = await tieOnlyCorrection({ db, send });
+      const pin = String(randomInt(100000, 999999));
+      await updateTournamentDetails(db, { refereePinHash: await hashPin(pin), pinVersion: 1 }, 'admin@example.test');
+      const app = createApp({ db });
+      const headers = { 'Content-Type': 'application/json' };
+      const signin = await app.request('/api/referee/signin', { method: 'POST', headers, body: JSON.stringify({ pin }) });
+      const cookie = signin.headers.get('set-cookie')!.split(';')[0]!;
+      const res = await app.request(`/api/referee/matches/${match.id}/correct`, {
+        method: 'POST', headers: { ...headers, cookie, 'x-request-id': randomUUID() },
+        body: JSON.stringify({ version: match.version, refereeName: 'Martin Tóth', sets, confirm: true }),
+      });
+      expect(res.status).toBe(200);
+      const [entry] = await db.select().from(auditEntries).where(eq(auditEntries.what, 'match.correct'));
+      expect((entry!.after as { knockOn: unknown }).knockOn).toEqual(tieOnlyAudit);
     });
   });
 
