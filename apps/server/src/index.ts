@@ -85,8 +85,8 @@ function shutdown(signal: NodeJS.Signals): void {
       console.error('Error while closing HTTP server', err);
     }
     // Send the error reports still queued (at most 2 s) before the process ends.
-    // Without a code it ends with `process.exitCode`: 1 when an uncaught error came first (`lib/crash.ts`), else 0.
-    void Promise.allSettled([sentry?.flush(2000)]).then(() => process.exit(err ? 1 : undefined));
+    // `exitCode` is 1 when an uncaught error came first (`lib/crash.ts`).
+    void Promise.allSettled([sentry?.flush(2000)]).then(() => process.exit(err ? 1 : (process.exitCode ?? 0)));
   });
 }
 

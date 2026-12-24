@@ -166,13 +166,15 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
   const isBuiltJs = import.meta.url.endsWith('.js');
   let sentry: Server;
   let envelopes: string[];
+  /** Set to hold Sentry's answers back until it is resolved. */
+  let answerAfter: Promise<void> | undefined;
   beforeAll(async () => {
     sentry = createServer((req, res) => {
       let body = '';
       req.on('data', (chunk) => (body += String(chunk)));
       req.on('end', () => {
         envelopes.push(body);
-        res.end('{}');
+        void Promise.resolve(answerAfter).then(() => res.end('{}'));
       });
     });
     await new Promise<void>((done) => sentry.listen(0, '127.0.0.1', done));
@@ -191,8 +193,10 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
   }
 
   /** Start `index.ts`, make it fail once it listens, and return all it wrote and how it ended. */
-  async function crashServer(kind: 'exception' | 'rejection') {
+  async function crashServer(kind: 'exception' | 'rejection', sigtermWhileReporting = false) {
     envelopes = [];
+    let answer = () => {};
+    answerAfter = sigtermWhileReporting ? new Promise((done) => (answer = done)) : undefined;
     const port = await freePort();
     const file = (name: string) => fileURLToPath(new URL(`${name}${isBuiltJs ? '.js' : '.ts'}`, import.meta.url));
     const child = spawn(
@@ -212,12 +216,18 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
     );
     let out = '';
     let triggered = false;
+    let terminated = false;
     const read = (chunk: Buffer) => {
       out += chunk.toString();
       if (!triggered && out.includes('Server listening')) {
         triggered = true;
         child.kill('SIGUSR2');
       }
+      if (sigtermWhileReporting && !terminated && out.includes('server crashed')) {
+        terminated = true;
+        child.kill('SIGTERM');
+      }
+      if (out.includes('Received SIGTERM')) answer();
     };
     child.stdout.on('data', read);
     child.stderr.on('data', read);
@@ -256,4 +266,10 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
       expect(reports[0]).toContain(`"type":"${error}"`);
     },
   );
+
+  it('PLT-006 AC1: a SIGTERM while the crash is being reported still ends the server with a non-zero code', async () => {
+    const result = await crashServer('exception', true);
+    expect(result.out).toContain('Received SIGTERM');
+    expect(result.code).toBe(1);
+  });
 });
