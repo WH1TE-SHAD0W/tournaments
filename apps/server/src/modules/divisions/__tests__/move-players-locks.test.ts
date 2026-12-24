@@ -150,3 +150,45 @@ describe('DIV-003 AC1, AC2: a move of players locks before it reads', () => {
     }
   });
 });
+
+describe('DIV-007 AC1, DIV-008 AC3: a swap locks before it reads', () => {
+  it('DIV-007 AC1, DIV-008 AC3: a swap that waited for a move of both players also waits for the division they are in now, and is refused once its groups are locked', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    const first = await connect(connectionString);
+    const second = await connect(connectionString);
+    try {
+      await seed(db);
+      await db.insert(groups).values(['a', 'b'].map((x) => ({ id: `grp-${x}2`, divisionId: `div-${x}`, name: 'B' })));
+      const P = await player(db, 'a', 1);
+      const Q = await player(db, 'a', 2);
+      await db.update(groupMemberships).set({ groupId: 'grp-a2' }).where(eq(groupMemberships.playerId, Q));
+
+      // Both players are being moved from A to B, into different groups, when the swap is asked for.
+      await first.query('BEGIN');
+      await first.query(LOCK, ['division-groups:div-a']);
+      await first.query("UPDATE players SET division_id = 'div-b' WHERE id = ANY($1)", [[P, Q]]);
+      await first.query("UPDATE group_memberships SET group_id = 'grp-b' WHERE player_id = $1", [P]);
+      await first.query("UPDATE group_memberships SET group_id = 'grp-b2' WHERE player_id = $1", [Q]);
+      const swap = divisionsService.swapPlayers(db, { player1Id: P, player2Id: Q }, ADMIN).then(() => null, (e: unknown) => e);
+      let done = false;
+      void swap.then(() => { done = true; });
+      await untilWaiting(db, 1);
+
+      // Division B is being locked: its fixtures are made from the groups as they are.
+      await second.query('BEGIN');
+      await second.query(LOCK, ['division-groups:div-b']);
+      await first.query('COMMIT');
+      await new Promise((r) => setTimeout(r, 500));
+      expect(done).toBe(false);
+      await second.query("UPDATE groups SET locked = true WHERE division_id = 'div-b'");
+      await second.query('COMMIT');
+
+      expect(await swap).toMatchObject({ status: 409, code: 'MATCH_LOCKED' });
+      expect([await groupsOf(db, P), await groupsOf(db, Q)]).toEqual([['grp-b'], ['grp-b2']]);
+    } finally {
+      await first.end().catch(() => undefined);
+      await second.end().catch(() => undefined);
+      await cleanup();
+    }
+  });
+});
