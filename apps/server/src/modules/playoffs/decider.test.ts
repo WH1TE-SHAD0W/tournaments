@@ -157,6 +157,69 @@ describe('BRK-003 AC2: a play-in or mini round-robin is dealt as matches, and th
   });
 });
 
+/** Four alike groups: the 2nd places a2, b2, c2 and d2 are level for the `count - 4` spots the winners leave. */
+async function fourWayScenario(db: Db, count: number) {
+  await seedBase(db, { mode: 'total', count });
+  const names = ['a', 'b', 'c', 'd'];
+  const p = await addPlayers(db, names.flatMap((g) => [1, 2, 3].map((n) => `${g}${n}`)));
+  for (const g of names) await symmetricGroup(db, `g${g}`, [p[`${g}1`]!, p[`${g}2`]!, p[`${g}3`]!]);
+  return p;
+}
+
+/** Plays every match of the mini round-robin; `beats` lists for each player the ones they beat, all 2-0 (11-5, 11-5). */
+async function playMini(db: Db, beats: Record<string, string[]>) {
+  for (const m of await deciderMatches(db)) {
+    await finishMatch(db, m.id, beats[m.playerAId!]?.includes(m.playerBId!) ? m.playerAId! : m.playerBId!);
+  }
+}
+
+describe('RUL-010 AC2, BRK-003 AC2: only the spot matters, so level players all out or all in do not reopen the tie', () => {
+  it('RUL-010 AC2, BRK-003 AC2: a clear winner takes the only spot although the losers are level', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await fourWayScenario(db, 5);
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // c2 wins every match; a2, b2 and d2 beat each other in a circle with equal scores
+      await playMini(db, { [p.c2!]: [p.a2!, p.b2!, p.d2!], [p.a2!]: [p.b2!], [p.b2!]: [p.d2!], [p.d2!]: [p.a2!] });
+      const { body: shown } = await get('d1/qualifiers');
+      expect(shown.lastSpotTie.decider).toMatchObject({ kind: 'mini_round_robin', status: 'settled', chosen: [p.c2] });
+      expect((await send('POST', 'd1/tie-decider', { decider: 'draw' })).res.status).toBe(409);
+      await send('POST', 'd1/seed-draw'); // the level group winners need their seed order (RUL-010 item 4)
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(settled.qualifiers[4]).toMatchObject({ playerId: p.c2, seed: 5, seedTo: 5, seedFinal: true });
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: true, blocker: null });
+    });
+  });
+
+  it('RUL-010 AC2, AC4: level winners all take the spots, and only their seeds wait for the recorded draw', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await fourWayScenario(db, 7);
+      await send('POST', 'd1/seed-draw'); // the level group winners, drawn while the last spots are still open
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // d2 loses every match; a2, b2 and c2 beat each other in a circle with equal scores
+      await playMini(db, { [p.a2!]: [p.b2!, p.d2!], [p.b2!]: [p.c2!, p.d2!], [p.c2!]: [p.a2!, p.d2!] });
+      const through = [p.a2, p.b2, p.c2].sort();
+      const { body: open } = await get('d1/qualifiers');
+      expect(open).toMatchObject({ status: 'seed_draw_pending', drawPending: true, qualifiersFinal: true, seedsFinal: false });
+      expect(open.lastSpotTie.decider).toMatchObject({ status: 'settled' });
+      expect([...open.lastSpotTie.decider.chosen].sort()).toEqual(through);
+      expect(open.qualifiers.slice(4)).toMatchObject([1, 2, 3].map(() => ({ seed: 5, seedTo: 7, seedFinal: false })));
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: false, blocker: 'not_settled' });
+      expect((await send('POST', 'd1/tie-decider', { decider: 'draw' })).res.status).toBe(409);
+      expect((await send('POST', 'd1/seed-draw')).body).toMatchObject({ drawn: 1 });
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(settled.qualifiers.slice(4).map((q: { seed: number; seedTo: number }) => [q.seed, q.seedTo])).toEqual([[5, 5], [6, 6], [7, 7]]);
+      expect(ids(settled.qualifiers.slice(4)).sort()).toEqual(through);
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, 'd1'));
+      const stored = readStoredDraws(row!.tieDraw);
+      const drawn = stored.ok ? stored.draws.filter((d) => d.kind === 'seed_order' && d.position === 2) : [];
+      expect(drawn.map((d) => d.chosen)).toEqual([ids(settled.qualifiers.slice(4))]); // the seeds follow the recorded draw
+      expect((await get('d1/bracket-preview')).body).toMatchObject({ canConfirm: true, blocker: null });
+    });
+  });
+});
+
 describe('BRK-003 AC3: a random draw is made with a server seed, shown with its result and audited', () => {
   it('BRK-003 AC3: a draw takes the spot at once, its seed draws the same players again, and every tied player is audited', async () => {
     await withApp(async ({ db, get, send }) => {
