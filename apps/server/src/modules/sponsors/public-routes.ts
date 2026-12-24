@@ -3,7 +3,6 @@ import { z } from 'zod';
 import type { BlobStore, StoredBlob } from '../../lib/blob-store.js';
 import type { Db } from '../../lib/db.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
-import type { Logger } from '../../lib/logger.js';
 import { createPublicRouter, publicRoute } from '../public/respond.js';
 import { createLogoCache } from './logo-cache.js';
 import { sponsorCategoryEnum, type Sponsor } from './schema.js';
@@ -61,7 +60,7 @@ async function publicSponsors(db: Db, tournament: string): Promise<PublicSponsor
  * `/api/public/t/:tournamentId/sponsors` (SPN-004, SPN-005), mounted behind the check that the tournament exists: no
  * login, public fields only. A good answer may be cached; every error is `no-store` (the public router's default).
  */
-export function createPublicSponsorRoutes(db: Db, deps: { store: BlobStore | null; logger?: Logger }) {
+export function createPublicSponsorRoutes(db: Db, deps: { store: BlobStore | null }) {
   const readLogo = createLogoCache();
 
   return createPublicRouter()
@@ -71,7 +70,7 @@ export function createPublicSponsorRoutes(db: Db, deps: { store: BlobStore | nul
         await next();
         if (c.res.status === 200) c.header('Cache-Control', MINUTE);
       },
-      publicRoute(publicSponsorsSchema, (c) => publicSponsors(db, tournamentId(c)), deps.logger),
+      publicRoute(publicSponsorsSchema, (c) => publicSponsors(db, tournamentId(c))),
     )
     .get('/:sponsorId/logo', async (c) => {
       const params = sponsorParamSchema.safeParse(c.req.param());

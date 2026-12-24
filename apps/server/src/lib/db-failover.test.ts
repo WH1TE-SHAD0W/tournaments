@@ -3,8 +3,10 @@ import net from 'node:net';
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
+import { z } from 'zod';
 import { createApp } from '../app.js';
 import { createLiveListener, LISTENER_MAX_DELAY_MS } from '../modules/live/listener.js';
+import { publicRoute } from '../modules/public/respond.js';
 import { hashPin, updateTournamentDetails } from '../modules/tournament/service.js';
 import { createDb, createPool, DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS } from './db.js';
 import { classifyDbError, ERROR_CODES, isDbUnavailableError, registerErrorHandlers } from './errors.js';
@@ -148,6 +150,34 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
     }
   });
 
+  it('PLT-017 AC2 (Default): with the database away a public read answers 503 DB_UNAVAILABLE too, and is logged by its code but not reported', async () => {
+    const hop = await startHop(new URL(ctx.connectionString));
+    const pool = createPool(hop.url, quiet);
+    const reported: unknown[] = [];
+    const lines: string[] = [];
+    const app = createApp({ db: createDb(pool), reportError: (err) => reported.push(err), logger: createLogger((line) => lines.push(line)) });
+    try {
+      expect((await app.request('/api/public/tournaments')).status).toBe(200);
+      hop.set('down');
+      // The list goes first: it meets the cut connection without a transaction. Drizzle never gives a connection back when
+      // `begin` fails on it, and `pool.end()` below would wait for it for ever.
+      for (const path of ['/api/public/tournaments', '/api/player?token=test-token-not-real', '/api/public/tables', '/api/public/t/abc/standings']) {
+        lines.length = 0;
+        const res = await app.request(path);
+        expect(res.status, path).toBe(503);
+        expect(await res.json()).toEqual({ code: 'DB_UNAVAILABLE' });
+        expect(res.headers.get('retry-after')).toBe('1');
+        expect(res.headers.get('cache-control')).toBe('no-store');
+        expect(lines.filter((line) => line.includes('database not available for a request'))).toHaveLength(1);
+        expect(lines.join()).not.toContain('test-token-not-real');
+      }
+      expect(reported).toEqual([]);
+    } finally {
+      await pool.end().catch(() => undefined);
+      await hop.close();
+    }
+  });
+
   it('PLT-017 AC2: a database that turned read-only (25006) answers a mutation 503 DB_UNAVAILABLE', async () => {
     const pool = createPool(ctx.connectionString, quiet);
     const app = createApp({ db: createDb(pool), reportError: () => undefined });
@@ -224,6 +254,25 @@ describe('PLT-017: the server fails fast and recovers quickly when the database 
       for (const client of held) client.release();
       await pool.end();
     }
+  });
+
+  it('PLT-017 AC1 (Default): a public read whose statement is cancelled (57014) answers 503 SERVER_BUSY and is not reported', async () => {
+    const reported: unknown[] = [];
+    const db = createDb(ctx.pool);
+    const app = registerErrorHandlers(
+      new Hono().get('/slow', publicRoute(z.strictObject({}), async () => {
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`set local statement_timeout = 50`);
+          await tx.execute(sql`select pg_sleep(5)`);
+        });
+        return {};
+      })),
+      { report: (err) => reported.push(err), logger: quiet },
+    );
+    const res = await app.request('/slow');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ code: 'SERVER_BUSY' });
+    expect(reported).toEqual([]);
   });
 
   it('PLT-017 AC2: SQLSTATE class 08, 57P01, 57P02, 57P03, 53300 and 25006 are DB_UNAVAILABLE; other database errors are not', () => {

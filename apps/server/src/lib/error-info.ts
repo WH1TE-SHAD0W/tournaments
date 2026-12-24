@@ -1,3 +1,5 @@
+import type { ZodError } from 'zod';
+
 /**
  * What a log line may say about an error (PRV-005 item 3): its class, its code and where it was thrown. Never the
  * message or an own property, which can quote the values that failed (a Drizzle error holds the query and its values).
@@ -8,6 +10,21 @@ const CODE_RE = /^[A-Z0-9_]{2,60}$/;
 const CLASS_RE = /^[A-Za-z_$][\w$]{0,79}$/;
 /** The position at the end of a V8 stack line, `… (file:line:column)` or `at file:line:column`: a file, never a name. */
 const POSITION_RE = /^\s+at (?:async |.*\()?((?:file:\/\/|node:|\/|[A-Za-z]:[\\/])[^()]*:\d+:\d+)\)?$/;
+
+/**
+ * A public answer that does not match its schema (PRV-001 AC2, #1538): nothing is sent. It carries zod's issue codes
+ * and paths only, never the value or an unknown key.
+ */
+export class PublicAnswerError extends Error {
+  readonly issues: Array<{ code: string; path: string }>;
+
+  constructor(cause: ZodError) {
+    super('PUBLIC_ANSWER_INVALID', { cause });
+    this.name = 'PublicAnswerError';
+    // One wrong field in a list gives an issue per row: the first few name the fault.
+    this.issues = cause.issues.slice(0, 10).map((issue) => ({ code: issue.code, path: issue.path.join('.') }));
+  }
+}
 
 /** The class of an error (`DrizzleQueryError`; its `name` is often plain `Error`), or the type of another thrown value. */
 export function errorClass(err: unknown): string {
