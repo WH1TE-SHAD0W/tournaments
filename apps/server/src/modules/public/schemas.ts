@@ -201,3 +201,14 @@ export type PlayerMatch = z.infer<typeof playerMatchSchema>;
 /** `GET /api/public/tables` (DSH-002): every table in the shape of `GET /api/public/tables/:id`. */
 export const publicTablesSchema = z.strictObject({ tables: z.array(publicTableSnapshotSchema) });
 export type PublicTables = z.infer<typeof publicTablesSchema>;
+
+/** `GET /api/public/t/<id>/progress` (DSH-016 item 2): counts and one yes/no; no name, id or time (PRV-001 item 7). */
+export const publicProgressSchema = z.strictObject({
+  presentPlayers: z.number().int().nonnegative(),
+  playingPlayers: z.number().int().nonnegative(),
+  playedMatches: z.number().int().nonnegative(),
+  totalMatches: z.number().int().nonnegative(),
+  playoffsPending: z.boolean(),
+});
+
+export type PublicProgress = z.infer<typeof publicProgressSchema>;

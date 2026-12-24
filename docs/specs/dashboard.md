@@ -506,7 +506,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-016 The public page shows how far the tournament is
 - **Status:** accepted
-- **Delivered by:** —
+- **Delivered by:** the server part (item 2, the counting of items 1 and 3, and the note's condition of item 4) by #1484 (`GET /api/public/t/<id>/progress`, `apps/server/src/modules/public/progress.ts`, `__tests__/public-progress.test.ts`)
 - **Acceptance:**
   1. A widget above the tabs, on every tab of the public site (DSH-001), shows four numbers and a progress bar:
      **Prítomní** (active players marked present, ADM-021), **Hrajú** (active players in a started division, any stage
