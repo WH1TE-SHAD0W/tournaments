@@ -162,7 +162,7 @@ export interface QualifiersView {
     total: number;
     groups: Array<{ groupId: string; groupName: string; size: number; qualifying: number; undecided: number }>;
   };
-  /** Players of different groups level on everything; they are ordered by the recorded draw. */
+  /** Players of different groups, or of the only group (#1525), level on everything; they are ordered by the recorded draw. */
   seedTies: Array<{
     position: number;
     seedFrom: number;
@@ -414,11 +414,14 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   const complete = ranked.length > 0 && unfinishedMatches === 0;
   if (ranked.length === 0) return { pending: [], view: emptyView('no_groups') };
 
-  const picked = selectQualifiers(ranked, rule.mode === 'per_group' ? { perGroup: rule.count } : { total: rule.count });
+  // RUL-010 item 4 (#1525): with one group and a bracket a tie whose players all go through only needs the seed draw.
+  const oneGroupBracket = input.groups.length === 1 && !skipsBracketOf(input);
+  const picked = selectQualifiers(ranked, rule.mode === 'per_group' ? { perGroup: rule.count } : { total: rule.count }, { oneGroupBracket });
   if (!picked.ok) throw new AppError(500, ERROR_CODES.INTERNAL_ERROR);
 
-  // Seeds between level players of different groups: the criterion first (it cannot separate players who
-  // have not met, they are already level on sets and points), then the recorded draw, never list order.
+  // Seeds between level players: the criterion first (between groups it cannot separate players who have not met, they
+  // are already level on sets and points), then the recorded draw, never list order. In one group
+  // it was tried above on the whole tie; a club or withdrawn player who left the tie since can let it separate the rest.
   const stored = complete && picked.status === 'seed_ties' ? readStoredDraws(division.tieDraw) : null;
   const draws = stored?.ok ? stored.draws : [];
   const seedOf = new Map<string, { seed: number; seedTo: number; final: boolean }>();

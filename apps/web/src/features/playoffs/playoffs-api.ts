@@ -257,7 +257,7 @@ export function saveQualifiersRule(queryClient: QueryClient, divisionId: string,
   );
 }
 
-/** RUL-010 Default (seed order): record the draw for level players of different groups. */
+/** RUL-010 Default (seed order): record the draw for level players who all go through. */
 export function drawSeedTies(queryClient: QueryClient, divisionId: string) {
   return adminRequest(queryClient, async () =>
     read<{ drawn: number }>(await routes()['seed-draw'].$post({ param: { divisionId } }, jsonInit({})), hasKey('drawn')),
