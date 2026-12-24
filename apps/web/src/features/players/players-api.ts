@@ -41,6 +41,8 @@ export interface AdminPlayer {
   updatedAt?: string | null;
   /** ADM-018: a club player, marked by the admin; ranked in the group but never advances. Admin-only. */
   clubPlayer?: boolean;
+  /** ADM-021: when the player was marked present (ISO text); null or absent means not present. Admin-only. */
+  arrivedAt?: string | null;
 }
 
 export interface AdminDivisionOption {
@@ -51,12 +53,14 @@ export interface AdminDivisionOption {
 /**
  * What the list is filtered by. The name search (`q`, ADM-003 AC2, I18N-006) is answered by the server;
  * the division filter is `divisionId`, and `clubPlayer` keeps only the marked or only the unmarked players
- * (ADM-019 item 1). Empty values are left out of the request.
+ * (ADM-019 item 1); `arrived` keeps the active players who are present or those who are not (ADM-003 item 6).
+ * Empty values are left out of the request.
  */
 export interface PlayersFilter {
   q?: string;
   divisionId?: string;
   clubPlayer?: boolean;
+  arrived?: boolean;
 }
 
 /** Cache key of one list answer; under `adminKey()`, so a sign-out drops it with the others. */
@@ -110,6 +114,7 @@ interface PlayerAnswer {
   createdAt?: unknown;
   updatedAt?: unknown;
   clubPlayer?: boolean;
+  arrivedAt?: unknown;
 }
 
 function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
@@ -130,6 +135,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,
     updatedAt: typeof player.updatedAt === 'string' ? player.updatedAt : null,
     clubPlayer: player.clubPlayer === true,
+    arrivedAt: typeof player.arrivedAt === 'string' ? player.arrivedAt : null,
   };
 }
 
@@ -139,6 +145,7 @@ export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]
   if (filter.divisionId) query.divisionId = filter.divisionId;
   // ADM-019 item 1: the "Klub" filter; left out when the admin wants every player.
   if (filter.clubPlayer !== undefined) query.clubPlayer = filter.clubPlayer ? 'true' : 'false';
+  if (filter.arrived !== undefined) query.arrived = filter.arrived ? 'true' : 'false';
   const res = await api.api.admin.players.$get({ query });
   const body = await res.json();
   // A non-2xx answer was already thrown as RpcError by the RPC client (lib/rpc.ts).
@@ -169,6 +176,15 @@ export async function updatePlayer(id: string, body: PlayerEditInput): Promise<A
 export async function setClubPlayer(id: string, clubPlayer: boolean): Promise<AdminPlayer> {
   // The route's body is read as JSON (the typed client has no body type for it), as in `updatePlayer`.
   const res = await api.api.admin.players[':id']['club-player'].$put({ param: { id } }, { init: { body: JSON.stringify({ clubPlayer }), headers: { 'content-type': 'application/json' } } });
+  const answer = await res.json();
+  if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
+  return toAdminPlayer(answer.player);
+}
+
+/** Marks a player as present or takes the mark back (ADM-021); the request id comes from the RPC client. */
+export async function setArrived(id: string, arrived: boolean): Promise<AdminPlayer> {
+  // The route's body is read as JSON (the typed client has no body type for it), as in `updatePlayer`.
+  const res = await api.api.admin.players[':id'].arrived.$put({ param: { id } }, { init: { body: JSON.stringify({ arrived }), headers: { 'content-type': 'application/json' } } });
   const answer = await res.json();
   if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
   return toAdminPlayer(answer.player);

@@ -79,7 +79,7 @@ describe('REG-008: the nickname on the console players page', () => {
   it('REG-008 AC6: the row shows the nickname after the real name, only for a player who has one', async () => {
     fakeServer([person('a', 'Jakub Kováč', 'Kubo'), person('b', 'Peter Novák')]);
     renderScreen();
-    const cells = within(await screen.findByRole('table')).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[1]!);
+    const cells = within(await screen.findByRole('table')).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[2]!);
     expect(cells[0]!.querySelector('strong')).toHaveTextContent(/^Jakub Kováč · Kubo$/);
     expect(cells[0]!.querySelector('.player-nickname')).toHaveTextContent('Kubo');
     expect(cells[1]!.querySelector('strong')).toHaveTextContent(/^Peter Novák$/);

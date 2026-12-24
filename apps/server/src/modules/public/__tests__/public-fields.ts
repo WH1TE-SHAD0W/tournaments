@@ -13,13 +13,15 @@ export const FORBIDDEN_KEY_WORDS: readonly string[] = [
   // ADM-019 items 1 and 5, PRV-001 item 5: the club-player mark is admin-only; public answers carry only the
   // derived `ineligible` flag ("mimo postupu"), never `clubPlayer` or any other key naming the club.
   'club',
+  // PRV-001 item 7: whether and when a player arrived (ADM-021) is for the organiser's console only.
+  'arrived', 'arrival',
 ];
 
 /** All-lowercase compounds that cannot be split into words (`stage` must still pass, so `age` is not a suffix rule). */
 export const FORBIDDEN_KEY_COMPOUNDS: readonly string[] = [
   'playerage', 'minage', 'maxage', 'playersex', 'birthdate', 'birthyear', 'sexrule', 'phonenumber', 'contactemail',
   'parentconsent', 'personaltoken', 'tokenhash', 'registrationkey', 'refereepin', 'pinversion', 'lockedby', 'lockdevice',
-  'clubplayer',
+  'clubplayer', 'arrivedat', 'arrivaltime',
 ];
 
 export function keyWords(key: string): string[] {
