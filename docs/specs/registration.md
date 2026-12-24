@@ -86,12 +86,14 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      nenahlási pred začiatkom svojej kategórie, nebude zaradený do skupiny." Default: it is not shown for the statuses
      `waitlist` and `pending`, nor when the status is not known (after a reload). Default: the page no longer says the
      player is in the draw ("Si v žrebe", "V žrebe"), which is true only after the check-in (ADM-021); it says
-     "Prihláška potvrdená".
+     "Prihláška potvrdená". Default (#1520): the registration form does not say it either; its first fact
+     reads "Tri údaje a prihláška je hotová. Na mieste sa nahlás u organizátora."
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1 and `docs/02-flows.md`.
   2026-12-18: owner's decision (multi-tournament platform): item 1's link moves under `/t/<id>/`; item 5 added. Back to
   `accepted` so the change is built and tested again. 2026-12-18: item 1's link and item 5 in the browser delivered by #1030.
   2026-12-24: owner's decision (#1476, epic #1475): item 6 added (the check-in message). Its
-  wording, when it is hidden and the "Prihláška potvrdená" status text settled by default, 2026-12-24. 2026-12-24: item 6 delivered by #1479.
+  wording, when it is hidden and the "Prihláška potvrdená" status text settled by default, 2026-12-24. 2026-12-24: item 6 delivered by #1479. 2026-12-24: the form's wording
+  (#1520) settled by default, 2026-12-24.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
