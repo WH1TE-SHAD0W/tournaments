@@ -1,15 +1,18 @@
 /**
  * What the TV shows at a moment (DSH-007 item 4), as a pure function of the time since the screen opened. The
  * tables come first for 2 minutes (with two pages they alternate every 15 s, DSH-007 item 3); then every page of the
- * group standings, one after another, for 20 s each (#1318); then the bracket for 20 s when playoffs exist; then the
+ * group standings, one after another, for 20 s each (#1318); then the bracket for 40 s when playoffs exist; then the
  * sponsors for 20 s when there are any (SPN-008); then the support page for 20 s while support is on (SPN-013); then
  * the tables again.
  */
+const STANDINGS_MS = 20_000;
+
 export const TV_TIMING = {
   tablesMs: 120_000,
   tablePageMs: 15_000,
-  standingsMs: 20_000,
-  bracketMs: 20_000,
+  standingsMs: STANDINGS_MS,
+  // A bracket takes longer to read than a page of tables: twice the time (DSH-007 item 4).
+  bracketMs: 2 * STANDINGS_MS,
   sponsorsMs: 20_000,
   supportMs: 20_000,
 } as const;

@@ -12,7 +12,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 // lesson #733). Two divisions are seeded, 12 tables: a men's division of 44 in 11 groups of 4 (best of 5), which gives
 // 22 qualifiers and a large bracket, and a women's division of 6 in one group (best of 7). The admin starts and locks
 // both, a referee starts a match on all 12 tables and leaves each in its deciding set, the screen is checked, then every
-// group match is played through the referee API and both brackets are confirmed. The rotation is stepped with
+// group match is played through the referee API, the group pages are walked and both brackets are confirmed, after
+// which no group tables are shown. The rotation is stepped with
 // Playwright's clock. Names are synthetic (docs/05-slovak.md); the PIN, the admin password and the signing secrets are
 // made here for this run only and never printed.
 
@@ -471,24 +472,12 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(supported ? 1 : 0);
     if (supported) await expect(footer.getByRole('button', { name: 'Na celú obrazovku' })).toBeVisible();
 
-    // Every group match is played and both brackets are confirmed.
+    // Every group match is played; the brackets are confirmed after the group pages have been walked.
     for (const m of scoring) await finishDecider(request, s, m);
     // 11 groups of 4 (66 matches) and one group of 6 (15), less the 12 already finished.
     expect(await playAllGroups(request, s)).toBe(66 + 15 - 12);
-    for (const division of [MEN, WOMEN]) {
-      const playoffs = `/api/admin/playoffs/${division}`;
-      const get = async () => (await (await request.get(`${s.web}${playoffs}/bracket-preview`)).json()) as { canConfirm: boolean; blocker: string | null; version: string | null; defaultMode: string };
-      let preview = await get();
-      if (!preview.canConfirm) {
-        await admin(request, s, 'POST', `/playoffs/${division}/seed-draw`, {});
-        preview = await get();
-      }
-      expect(preview.canConfirm, `bracket preview blocker: ${preview.blocker}`).toBe(true);
-      await admin(request, s, 'POST', `/playoffs/${division}/bracket`, { mode: preview.defaultMode, version: preview.version });
-    }
-
-    // A fresh screen: tables 2 min, then every standings page for 20 s each, then the bracket for 20 s (#1318). Walk one
-    // round page by page and note what each standings slot shows, then the brackets of the next rounds.
+    // A fresh screen: tables 2 min, then every standings page for 20 s each (#1318). Walk them page by page and note
+    // what each standings slot shows; no bracket is confirmed yet, so the tables follow the last page.
     await page.goto(`${s.web}/t/current/tv`);
     await expect(page.locator('article.tv-court-card').first()).toBeVisible({ timeout: 30_000 });
     const main = page.locator('main.tv-mode');
@@ -498,7 +487,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     let roomHeight = 0;
     await page.clock.fastForward(125_000);
     for (let i = 0; i < 20; i += 1) {
-      await expect(main).toHaveAttribute('data-view', i === 0 ? 'standings' : /standings|bracket/);
+      await expect(main).toHaveAttribute('data-view', i === 0 ? 'standings' : /standings|tables/);
       if ((await main.getAttribute('data-view')) !== 'standings') break;
       const standings = page.locator('.tv-fit-inner .tv-standings');
       await expect(standings).toHaveCount(1);
@@ -530,14 +519,31 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     // DSH-007 AC3, AC4: the STRANA x / y pill counts the standings pages across the divisions.
     expect(shown.map((p) => p.pill)).toEqual(shown.map((_, i) => `STRANA ${i + 1} / ${n}`));
 
-    // DSH-007 AC4: then the bracket; each division with playoffs shows its bracket in turn, one per round.
-    const round = 120_000 + n * 20_000 + 20_000;
+    // DSH-007 AC4 (#1503): with both brackets confirmed no group tables are left; each round is the tables, then one
+    // division's bracket for 40 s, in turn.
+    for (const division of [MEN, WOMEN]) {
+      const playoffs = `/api/admin/playoffs/${division}`;
+      const get = async () => (await (await request.get(`${s.web}${playoffs}/bracket-preview`)).json()) as { canConfirm: boolean; blocker: string | null; version: string | null; defaultMode: string };
+      let preview = await get();
+      if (!preview.canConfirm) {
+        await admin(request, s, 'POST', `/playoffs/${division}/seed-draw`, {});
+        preview = await get();
+      }
+      expect(preview.canConfirm, `bracket preview blocker: ${preview.blocker}`).toBe(true);
+      await admin(request, s, 'POST', `/playoffs/${division}/bracket`, { mode: preview.defaultMode, version: preview.version });
+    }
+
+    await page.goto(`${s.web}/t/current/tv`);
+    await expect(page.locator('article.tv-court-card').first()).toBeVisible({ timeout: 30_000 });
+    await page.clock.fastForward(125_000);
+    const round = 120_000 + 40_000;
     const bracketDivisions: string[] = [];
     for (let r = 0; r < 3; r += 1) {
       await expect(main).toHaveAttribute('data-view', 'bracket');
       const bracket = page.locator('.tv-bracket');
       await expect(bracket).toBeVisible();
       await expect(pill).toHaveCount(0);
+      await expect(page.locator('.tv-group-card')).toHaveCount(0);
       // #1318: the pill's room is kept without a pill, so the room (and the number of standings pages) never changes.
       // (Sub-pixel differences come from the heading's glyphs, not from the pill.)
       expect(Math.abs((await page.locator('.tv-fit').evaluate((el) => el.getBoundingClientRect().height)) - roomHeight)).toBeLessThan(1);
