@@ -21,7 +21,8 @@ Untick it and save to switch support off. The details stay saved for the next ti
 
 ## Where it shows
 Spectators get the tab **Podpora** on the public site, the last one, within a minute of the switch
-([public-dashboard.md](public-dashboard.md)).
+([public-dashboard.md](public-dashboard.md)). The TV screen shows the code on its own page at the end of each round
+([tv-mode.md](tv-mode.md)).
 
 ## Before the event
 Scan the code with the bank apps you expect in the hall, at the latest at the rehearsal, and enter a small amount to check

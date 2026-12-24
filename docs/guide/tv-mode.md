@@ -7,7 +7,7 @@ screen shows no such button (DSH-007 item 1, #1310). The screen is made for 1920
 other button and no sound: nobody touches it during the day (DSH-007 items 1 and 5). Its link, **Späť na turnaj** at the bottom right, goes back to the
 dashboard's Tables tab (#1000); you can also close the tab.
 
-**Everything fits the screen.** Every page (the tables, the group standings, the brackets and the sponsors) fits 1920×1080 with
+**Everything fits the screen.** Every page (the tables, the group standings, the brackets, the sponsors and support) fits 1920×1080 with
 nothing cut off and nothing to scroll. When a page holds more than fits (6 cards with long matches and their queues,
 a large bracket), it is drawn slightly smaller as a whole rather than cut off (DSH-007 item 1).
 
@@ -76,13 +76,19 @@ its bracket for 20 seconds: the same tournament sheet as the **Play-off** tab (r
 elbow lines, the match in play marked **NAŽIVO**, the final placings and the third-place match under the final),
 scaled to fit the screen without cutting anything off. With brackets in
 several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
-item 4). Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors.
+item 4). Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors or support is on.
 
 **Partneri turnaja.** When the tournament has sponsors, each round ends with one page of them for 20 seconds, after the
 standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and
 long texts are drawn smaller, so keep the texts short. The TV reads the list again every minute, also while the
 connection is down; if it cannot be read, the last one stays. A new sponsor shows the next time the page comes up
 (SPN-008).
+
+**Podpor nás.** While support is on ([admin-support.md](admin-support.md)), each round ends with one more page for 20
+seconds, after the sponsors: the bank-transfer QR code large in the middle, **Naskenuj v bankovej aplikácii**, the
+recipient's name and the IBAN. Your text stands above the code; a text that does not fit on two lines there is left
+out, so keep it short (about one sentence). Switching support on or off reaches the screen within a minute, with no
+reload (SPN-013). At the rehearsal, scan the code from the back row of the hall.
 
 **How fresh it is.** Points appear as the referees tap them. A finished set or match, a new match on a
 table or a change of the groups reads the screen's data again within about a second. If the data cannot be

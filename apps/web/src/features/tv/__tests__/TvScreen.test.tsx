@@ -760,3 +760,78 @@ describe('SPN-008: the sponsors page ends each round', () => {
     expect(screen.getByText('Pekáreň Nová')).toBeTruthy();
   });
 });
+
+describe('SPN-013: the support page on the TV', () => {
+  const SUPPORT = { iban: 'SK3112000000198742637541', recipient: 'Klub Príklad', text: 'Ďakujeme za podporu.' };
+  const read = (support: typeof SUPPORT | null) =>
+    okJson({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', support });
+
+  async function open(support: typeof SUPPORT | null) {
+    tournamentGet.mockResolvedValue(read(support));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    const view = renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    await screen.findByText(/UT 29\. DEC/);
+    const tick = async (ms: number, timers = TV_TICK_MS) => {
+      clock += ms;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(timers);
+      });
+    };
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+    return { ...view, tick, title };
+  }
+
+  it('SPN-013 AC1, AC2, SPN-008 AC1: after the sponsors, "Podpor nás" for 20 s with the code, caption, recipient and grouped IBAN; then the tables', async () => {
+    sponsorsGet.mockResolvedValue(
+      okJson({ sponsors: [{ id: 'o', name: 'Pekáreň Kováč', category: 'other', publicText: null, websiteUrl: null, logoUrl: null, cateringItem: null, thankYouText: null }] }),
+    );
+    window.history.replaceState(null, '', '/t/t1/tv');
+    try {
+      const { tick, title, container } = await open(SUPPORT);
+      await waitFor(() => expect(sponsorsGet).toHaveBeenCalled());
+      await tick(140_000);
+      expect(title()).toBe('Partneri turnaja');
+      await tick(20_000);
+      expect(title()).toBe('Podpor nás');
+      const page = container.querySelector('.tv-support') as HTMLElement;
+      // In reading order: the text above the code, then the caption, the recipient and the IBAN under it.
+      expect([...page.children].map((el) => el.getAttribute('class') ?? el.tagName)).toEqual([
+        'tv-support-text', 'svg', 'tv-support-scan', 'tv-support-recipient', 'tv-support-iban',
+      ]);
+      expect(within(page).getByRole('img', { name: 'QR kód na platbu prevodom' }).getAttribute('width')).toBe('600');
+      expect(page.textContent).toContain('Naskenuj v bankovej aplikácii');
+      expect(page.textContent).toContain('SK31 1200 0000 1987 4263 7541');
+      await tick(19_000);
+      expect(title()).toBe('Podpor nás');
+      await tick(1_000);
+      expect(title()).toBe('Práve pri stole');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('SPN-013 AC1, DSH-007 AC4: while support is off the rotation is as before', async () => {
+    const { tick, title, container } = await open(null);
+    await tick(140_000);
+    expect(title()).toBe('Práve pri stole');
+    expect(container.querySelector('.tv-support')).toBeNull();
+  });
+
+  it('SPN-013 AC1: switching support off reaches the TV with the next read; a failed read keeps the last details', async () => {
+    const { tick, title, container } = await open(SUPPORT);
+    await tick(140_000);
+    expect(title()).toBe('Podpor nás');
+    const reads = tournamentGet.mock.calls.length;
+    tournamentGet.mockResolvedValue({ ok: false, json: async () => ({}) });
+    await tick(0, 60_000);
+    expect(tournamentGet.mock.calls.length).toBeGreaterThan(reads);
+    expect(title()).toBe('Podpor nás');
+    tournamentGet.mockResolvedValue(read(null));
+    await tick(0, 60_000);
+    await waitFor(() => expect(container.querySelector('.tv-support')).toBeNull());
+    expect(title()).not.toBe('Podpor nás');
+  });
+});
