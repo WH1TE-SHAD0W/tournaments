@@ -75,6 +75,7 @@ and manage every tournament.
      (`hover: hover` only); a fade of about 150 ms, none under reduced motion (settled by default,
      2026-12-19, #1281).
   7. The sponsors panel on the setup screen: SPN-006.
+  8. The support panel on the setup screen: SPN-011.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
@@ -91,6 +92,7 @@ and manage every tournament.
   2026-12-22: item 1's Default extended (the locked text shows once when a division starts with its format editor open) settled by default, 2026-12-22, #1448.
   2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors panel (SPN-006).
   2026-12-22: item 7 delivered by #1392.
+  2026-12-24: owner's decision (#1490, epic #1489): item 8 refers to the support panel (SPN-011).
 
 ### ADM-003 Players list
 - **Status:** accepted
