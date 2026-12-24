@@ -187,7 +187,7 @@ describe('DSH-001 AC3: public fields only', () => {
     const { result } = renderHook(() => useTournament(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     // The TV timeout-icon setting (ADM-002 item 1) is not personal; absent from the answer, it reads as on.
-    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'registrationOpen', 'tvTimeoutIcon', 'venue']);
+    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'registrationOpen', 'support', 'tvTimeoutIcon', 'venue']);
     expect(result.current.data?.tvTimeoutIcon).toBe(true);
     // REG-001 item 6: absent means closed.
     expect(result.current.data?.registrationOpen).toBe(false);

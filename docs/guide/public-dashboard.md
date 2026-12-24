@@ -1,7 +1,7 @@
 # Spectators and players: the public site's tabs
 
 For everyone at the venue. The public site needs no login. It shows each player's full name, or only the nickname of a player who chose one (REG-008), never age or sex
-(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
+(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs, and Podpora.
 
 **The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
 needs no login (DSH-008). It is a showcase in seven full-screen sections (DSH-013): the hero, registration by QR
@@ -48,6 +48,11 @@ buffet page is described in `buffet.md`.
 **Partneri turnaja.** When the tournament has sponsors, the Stoly, Zápasy, Skupiny and Play-off tabs end with a card of
 them: logo, name and text, grouped by category. A sponsor with a website opens it in a new tab. Without sponsors there
 is no card, and the Hráč tab never has one (SPN-007).
+
+**Podpora.** While the organiser has support switched on ([admin-support.md](admin-support.md)), there is one more tab,
+the last: the organiser's text, a QR code to scan in a bank app, and the recipient's name and IBAN with **Kopírovať**
+buttons for the phone you pay with, which cannot scan its own screen. You enter the amount in your bank app. The payment
+goes straight to the organiser; the app does not process it. A change reaches open pages within a minute (SPN-012).
 
 **Signing out from the header.** While this browser holds a referee, buffet or admin session of the tournament, the
 header also offers **Odhlásiť sa (rozhodca)**, **Odhlásiť sa (bufet)** or **Odhlásiť sa (admin)**: in the **Menu** on a
