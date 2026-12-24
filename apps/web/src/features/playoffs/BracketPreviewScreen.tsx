@@ -29,9 +29,9 @@ import {
   previewKey,
   qualifiersKey,
   type BracketMode,
-  type TieDecider,
+  type DeciderChoice,
 } from './playoffs-api';
-import { confirmBlock, countText, lastSpotTieOpen, seedLabel } from './playoffs-model';
+import { confirmBlock, countText, drawPending, openTies, seedLabel } from './playoffs-model';
 import { PlayerName } from '@/components/PlayerName';
 import type { NamedPlayer } from '@/lib/player-name';
 
@@ -167,7 +167,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
     },
   });
   const deciderMutation = useMutation({
-    mutationFn: (decider: TieDecider) => chooseTieDecider(queryClient, divisionId, decider),
+    mutationFn: (choice: DeciderChoice) => chooseTieDecider(queryClient, divisionId, choice),
     onSuccess: () => {
       setNotice({ tone: 'ok', text: t('tie.saved') });
       refresh();
@@ -251,7 +251,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
   }
 
   const members = membershipQuery.data ? membersByDivision(membershipQuery.data).get(divisionId) : undefined;
-  const tieOpen = lastSpotTieOpen(view);
+  const ties = openTies(view);
   const block = confirmBlock(view, preview);
   const activeMode = mode ?? preview.defaultMode;
   const brackets = preview.brackets;
@@ -295,9 +295,9 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
           <span>{t('preview.confirmedDetail')}</span>
         </div>
       )}
-      {tieOpen && (
+      {ties.length > 0 && (
         <TieNotice
-          waiting={view.lastSpotTie?.decider?.status === 'waiting'}
+          ties={ties}
           onOpen={() => {
             setResolutionOpen(true);
             setFocusTie((n) => n + 1);
@@ -305,7 +305,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
         />
       )}
 
-      {view.status === 'seed_draw_pending' && (
+      {drawPending(view) && (
         <div className="admin-panel bracket-seed-draw">
           <div>
             <strong>{t('seedDraw.title')}</strong>
@@ -345,13 +345,13 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
 
       <QualifiersPanel view={view} />
 
-      {resolutionOpen && tieOpen && (
+      {resolutionOpen && ties.length > 0 && (
         <TieResolution
           ref={tieHeading}
-          view={view}
+          ties={ties}
           busy={deciderMutation.isPending}
-          error={deciderMutation.isError ? failureText(t, deciderMutation.error) : null}
-          onChoose={(decider) => deciderMutation.mutate(decider)}
+          error={deciderMutation.isError ? { tieKey: deciderMutation.variables.groupId ?? 'last-spot', text: failureText(t, deciderMutation.error) } : null}
+          onChoose={(tie, decider) => deciderMutation.mutate(tie.groupId === null ? { decider } : { decider, groupId: tie.groupId })}
           onClose={() => setResolutionOpen(false)}
         />
       )}

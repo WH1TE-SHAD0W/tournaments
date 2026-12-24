@@ -1,5 +1,5 @@
 import type { Bracket, BracketMatch, MatchCount, SlotSource } from '@tournaments/rules';
-import type { BracketPreviewView, QualifiersView } from './playoffs-api';
+import type { BracketPreviewView, LastSpotDecider, PlayerRef, QualifiersView } from './playoffs-api';
 import type { LayoutMatch } from '../dashboard/playoffs/bracket-layout';
 import type { NamedPlayer } from '@/lib/player-name';
 
@@ -8,6 +8,8 @@ import type { NamedPlayer } from '@/lib/player-name';
  * server's answers; every rule (who qualifies, the seeds, the brackets, the counts) is decided by the server and
  * `packages/rules`.
  */
+
+const collator = new Intl.Collator('sk');
 
 /**
  * BRK-003 item 1: the tie for the last spot is open while the qualifiers wait on it and no decider has taken the spot.
@@ -30,12 +32,48 @@ export function canChooseDecider(view: QualifiersView): boolean {
   return tie.decider === null || tie.decider.status === 'still_tied';
 }
 
+/** A tie the admin has to decide, as the notice and the resolution show it. `groupId` is null for the last spot between groups. */
+export interface OpenTie {
+  key: string;
+  groupId: string | null;
+  groupName: string | null;
+  players: PlayerRef[];
+  spots: number | null;
+  decider: LastSpotDecider | null;
+  /** The server accepts a decider now. */
+  choosable: boolean;
+}
+
+/**
+ * BRK-003 item 1, RUL-010 item 5: every tie the admin decides. The ties inside groups come first, by group name; the tie
+ * for the last spot between groups depends on them.
+ */
+export function openTies(view: QualifiersView): OpenTie[] {
+  if (view.status !== 'ties_to_settle') return [];
+  const inGroups = view.groupTies
+    .filter((g) => g.heldBack)
+    .map((g): OpenTie => ({
+      key: g.groupId, groupId: g.groupId, groupName: g.groupName, players: g.players, spots: g.spots, decider: g.decider,
+      choosable: g.decider === null || g.decider.status === 'still_tied',
+    }))
+    .sort((a, b) => collator.compare(a.groupName ?? '', b.groupName ?? ''));
+  const last = view.lastSpotTie;
+  if (!last || !lastSpotTieOpen(view)) return inGroups;
+  return [...inGroups, { key: 'last-spot', groupId: null, groupName: null, players: last.players, spots: last.spots, decider: last.decider, choosable: canChooseDecider(view) }];
+}
+
+/** RUL-010 items 4 and 5: level players wait for the recorded draw. */
+export function drawPending(view: QualifiersView): boolean {
+  return view.drawPending ?? view.status === 'seed_draw_pending';
+}
+
 /** Why Confirm is off (BRK-003 item 2, BRK-004 item 3): one reason, the first that applies, or null when it may be confirmed. */
 export type ConfirmBlock =
   | 'provisional'
   | 'noGroups'
   | 'tie'
   | 'deciderWaiting'
+  | 'groupDeciderWaiting'
   | 'groupTie'
   | 'seedDraw'
   | 'confirmed'
@@ -54,10 +92,16 @@ export function confirmBlock(view: QualifiersView | undefined, preview: BracketP
       return 'provisional';
     case 'seed_draw_pending':
       return 'seedDraw';
-    case 'ties_to_settle':
-      if (view.lastSpotTie?.decider?.status === 'waiting') return 'deciderWaiting';
-      if (view.lastSpotTie && lastSpotTieOpen(view)) return view.groupTies.length > 0 ? 'groupTie' : 'tie';
-      return 'groupTie';
+    case 'ties_to_settle': {
+      // What the admin can do now comes first; waiting for matches is said only when nothing else is left to do.
+      const ties = openTies(view);
+      const next = ties.find((tie) => tie.choosable);
+      if (next) return next.groupId === null ? 'tie' : 'groupTie';
+      if (drawPending(view)) return 'seedDraw';
+      const waiting = ties.find((tie) => tie.decider?.status === 'waiting');
+      if (waiting) return waiting.groupId === null ? 'deciderWaiting' : 'groupDeciderWaiting';
+      return view.groupTies.length > 0 ? 'groupTie' : 'tie';
+    }
     case 'settled':
       break;
   }
@@ -157,7 +201,8 @@ export function ruleLimit(view: QualifiersView, mode: QualifiersView['rule']['mo
  * or a decider for the last spot has created its matches.
  */
 export function ruleReadOnly(view: QualifiersView): boolean {
-  return view.status === 'confirmed' || (view.lastSpotTie?.decider?.matchIds.length ?? 0) > 0;
+  const deciders = [view.lastSpotTie, ...view.groupTies, ...(view.settledGroupTies ?? [])].map((tie) => tie?.decider);
+  return view.status === 'confirmed' || deciders.some((d) => (d?.matchIds.length ?? 0) > 0);
 }
 
 /**

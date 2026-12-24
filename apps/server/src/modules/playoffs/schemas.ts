@@ -13,8 +13,10 @@ export type QualifiersRuleInput = z.infer<typeof qualifiersRuleSchema>;
 
 export const divisionParamSchema = z.object({ divisionId: z.string().min(1).max(100) });
 
-/** `POST /api/admin/playoffs/:divisionId/tie-decider` (BRK-003 AC1, PLT-001): the admin's decider for the last spot. */
-export const tieDeciderSchema = z.object({ decider: z.enum(['play_in', 'mini_round_robin', 'draw']) }).strict();
+/** `POST /api/admin/playoffs/:divisionId/tie-decider` (BRK-003 AC1, PLT-001): the admin's decider for the last spot, or with
+ * `groupId` for the tie inside that group that crosses the cut (RUL-010 item 5; a group has at most one).
+ */
+export const tieDeciderSchema = z.object({ decider: z.enum(['play_in', 'mini_round_robin', 'draw']), groupId: z.string().min(1).max(100).optional() }).strict();
 export type TieDeciderInput = z.infer<typeof tieDeciderSchema>;
 
 /**
@@ -22,8 +24,9 @@ export type TieDeciderInput = z.infer<typeof tieDeciderSchema>;
  * `key` names the tie the draw belongs to (see `tieKey` in `drawStore.ts`): a draw is used only for a tie with
  * exactly that key. Ids only, no names. The column is read entry by entry (`readStoredDraws`): an entry of
  * another shape or kind is ignored but kept.
- * - `seed_order` (RUL-010 Default): a seed and the drawn order of the level players, `chosen` is the whole order.
- * - `tie_decider` (BRK-003, RUL-010 item 1): the admin's decider for the last spot. `decider` is its kind; a
+ * - `seed_order` (RUL-010 items 4 and 5): a seed and the drawn order of the level players, `chosen` is the whole order.
+ * - `tie_decider` (BRK-003, RUL-010 item 1): the admin's decider for the last spot, or for a tie inside one group (item 5:
+ *   every player is of that group, and a draw's `chosen` is their whole order). `decider` is its kind; a
  *   `draw` keeps its `seed` and the `chosen` players who take the spots; a `play_in` or `mini_round_robin`
  *   keeps the `matchIds` it created and has no seed.
  */

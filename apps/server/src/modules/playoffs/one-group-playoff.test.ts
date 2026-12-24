@@ -391,14 +391,17 @@ describe('RUL-010 item 4: an exact tie in a one-group playoff (#1525)', () => {
 
   it('RUL-010 AC4 Default: with a smaller number the draw is only for a tie above the cut; a tie across it is not drawn', async () => {
     await withApp(async (ctx) => {
-      const { bottom } = await twoLevelTrios(ctx, 5);
+      const { top, bottom } = await twoLevelTrios(ctx, 5);
       const view = (await ctx.get('d1/qualifiers')).body;
       expect(view).toMatchObject({ status: 'ties_to_settle', everyone: false });
       expect(view.groupTies).toHaveLength(1);
       expect(view.groupTies[0]).toMatchObject({ positionFrom: 4, positionTo: 6, heldBack: true });
       expect(idsOf(view.groupTies[0].players).sort()).toEqual([...bottom].sort());
+      // Item 5 (#1533): the trio above the cut can be drawn while the one across it waits for the organiser's decider.
+      expect((await ctx.send('POST', 'd1/seed-draw')).body).toEqual({ drawn: 1 });
+      expect((await drawsOf(ctx.db)).map((d) => [...d.chosen].sort())).toEqual([[...top].sort()]);
+      expect((await ctx.get('d1/qualifiers')).body).toMatchObject({ status: 'ties_to_settle', drawPending: false });
       expect((await ctx.send('POST', 'd1/seed-draw')).res.status).toBe(409);
-      expect(await drawsOf(ctx.db)).toEqual([]);
     });
     await withApp(async (ctx) => {
       // Four players go through and only x, y and z are level.

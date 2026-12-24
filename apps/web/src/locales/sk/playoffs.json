@@ -41,7 +41,9 @@
     "through": "Postupuje",
     "cutLine": "Hranica postupu · postupujúci: {{n}}",
     "tieLabel": "Zhoda o posledné miesto",
+    "groupTieLabel": "Zhoda o postup",
     "tieBlock": "Nerozhodnutá zhoda · voľné miesta: {{spots}}",
+    "tieBlockOpen": "Nerozhodnutá zhoda",
     "seed": "Nasadenie {{seed}}",
     "seedRange": "Nasadenie {{from}}–{{to}} · rozhodne los",
     "withdrawn": "odhlásený",
@@ -60,15 +62,23 @@
       "draw": "Žreb o posledné miesto rozhodol: postupuje {{names}}.",
       "play_in": "Zápas o postup rozhodol: postupuje {{names}}.",
       "mini_round_robin": "Minikolo každý s každým rozhodlo: postupuje {{names}}."
+    },
+    "groupDeciderResult": {
+      "draw": "{{group}}: o zhode rozhodol žreb. Postup: {{names}}.",
+      "play_in": "{{group}}: o zhode rozhodol zápas o postup. Postup: {{names}}.",
+      "mini_round_robin": "{{group}}: o zhode rozhodlo minikolo. Postup: {{names}}."
     }
   },
   "tie": {
     "noticeTitle": "Zhoda o posledné miesto čaká na rozhodnutie",
+    "noticeGroupTitle": "Zhoda v skupine čaká na rozhodnutie: {{groups}}",
     "noticeDetail": "Ťuknite a vyberte, ako sa o postupe rozhodne. Pavúk sa dovtedy nedá potvrdiť.",
     "noticeWaitingDetail": "Rozhodujúce zápasy sa hrajú. Ťuknite pre podrobnosti.",
     "eyebrow": "ZHODA O POSLEDNÉ MIESTO",
+    "eyebrowGroup": "ZHODA O POSTUP",
     "title": "Rozhodnutie zhody",
     "players": "Hráči v zhode · voľné miesta: {{spots}}",
+    "playersOnly": "Hráči v zhode · počet voľných miest závisí od ostatných skupín",
     "chooseHint": "Kritérium kategórie ich nerozdelilo. Vyberte, ako sa rozhodne o postupe.",
     "groupTieFirst": "Najprv treba rozhodnúť zhodu vnútri skupiny; potom sa dá vybrať rozhodnutie o poslednom mieste.",
     "criterionOpen": "Kritérium kategórie ešte nerozhodlo o všetkých hráčoch. Rozhodnutie sa dá vybrať, keď ostanú v zhode len oni.",
@@ -82,7 +92,7 @@
       },
       "mini_round_robin": {
         "label": "Minikolo každý s každým",
-        "detail": "Hráči v zhode odohrajú zápasy každý s každým; postupuje najlepší."
+        "detail": "Hráči v zhode odohrajú zápasy každý s každým; poradie rozhodne, kto postupuje."
       },
       "draw": {
         "label": "Žreb",
@@ -144,6 +154,7 @@
       "noGroups": "Kategória nemá zamknuté skupiny.",
       "tie": "Najprv rozhodnite zhodu o posledné miesto.",
       "deciderWaiting": "Čaká sa na výsledok rozhodujúcich zápasov o posledné miesto.",
+      "groupDeciderWaiting": "Čaká sa na výsledok rozhodujúcich zápasov v skupine.",
       "groupTie": "Najprv treba rozhodnúť zhodu v skupine.",
       "seedDraw": "Najprv vylosujte nasadenie hráčov s rovnakým poradím.",
       "confirmed": "Pavúk je už potvrdený.",
@@ -186,7 +197,7 @@
     "errorStage": "Vyraďovacia časť sa už začala, pravidlo postupu už nemožno zmeniť.",
     "errorNetwork": "Server neodpovedal. Pravidlo sa možno neuložilo, skúste to znova.",
     "readOnly": "Pavúk je potvrdený, pravidlo postupu už nemožno zmeniť.",
-    "readOnlyDecider": "Hrajú sa rozhodujúce zápasy o posledné miesto, pravidlo postupu už nemožno zmeniť."
+    "readOnlyDecider": "Rozhodujúce zápasy sú už vytvorené, pravidlo postupu už nemožno zmeniť."
   },
   "placings": {
     "eyebrow": "{{division}} · KONEČNÉ PORADIE",

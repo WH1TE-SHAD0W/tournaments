@@ -78,7 +78,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue; item 4 by #1323 (the same `ineligible` list keeps club players out of every tie)
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue; item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1). A tie
@@ -99,6 +99,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added.
   2026-12-24: owner asked for the fix (#1533): item 1 also covers a tie inside a group that crosses the cut (RUL-010
   item 5), with a Default for how several ties are shown.
+  2026-12-24: that part of item 1 implemented via #1533.
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
