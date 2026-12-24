@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { tables, type Table } from './schema.js';
 import type { CreateTableInput, UpdateTableInput } from './validation.js';
 import { matches } from '../scoring/schema.js';
-import { eq, count, and, inArray, isNull, sql } from 'drizzle-orm';
+import { eq, count, and, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { tournaments } from '../tournament/schema.js';
@@ -571,22 +571,28 @@ async function dealIntoQueues(
     .from(matches)
     .where(and(inArray(matches.divisionId, divisionIds), eq(matches.stage, 'group')));
   const dealable = groupStageMatches.filter((m) => m.status === 'scheduled' && m.tableId === null && m.groupId && m.playerAId && m.playerBId);
-  // BRK-004 item 3 (#412): a division in its playoffs deals its bracket matches whose two players are known; a match
-  // still waiting for a winner has an empty slot and waits in the pool. Lower rounds first, then division, then id.
-  const playoffUnqueued = playoffDivisionIds.length === 0 ? [] : await tx
+  // RUL-012 item 7: matches of no group. A division in its group stage deals its tie deciders (BRK-003 item 2, #1557);
+  // one in its playoffs its bracket matches whose two players are known (BRK-004 item 3, #412), while a match still
+  // waiting for a winner has an empty slot and waits in the pool. Deciders first, because their division's bracket waits
+  // for them; then lower rounds, then division, then id.
+  const noGroupUnqueued = await tx
     .select()
     .from(matches)
     .where(
       and(
-        inArray(matches.divisionId, playoffDivisionIds),
-        eq(matches.stage, 'playoff'),
+        or(
+          and(inArray(matches.divisionId, divisionIds), eq(matches.stage, 'decider')),
+          and(inArray(matches.divisionId, playoffDivisionIds), eq(matches.stage, 'playoff')),
+        ),
         eq(matches.status, 'scheduled'),
         isNull(matches.tableId),
       ),
     );
-  const playoffDealable = playoffUnqueued
+  const playoffDealable = noGroupUnqueued
     .filter((m) => m.playerAId && m.playerBId)
-    .sort((x, y) => x.round - y.round || x.divisionId.localeCompare(y.divisionId) || x.id.localeCompare(y.id));
+    .sort((x, y) =>
+      Number(y.stage === 'decider') - Number(x.stage === 'decider') || x.round - y.round ||
+      x.divisionId.localeCompare(y.divisionId) || x.id.localeCompare(y.id));
 
   // The groups of the divisions in their group stage, each with its matches not finished in Berger order (RUL-004):
   // the stored round first (so later membership changes never reorder matches), inside a round the Berger order

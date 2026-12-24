@@ -275,9 +275,10 @@ function groupTieTarget(view: QualifiersView, groupId: string): DeciderTarget | 
  * BRK-003 AC1-AC3, PLT-001: the admin chooses the decider for the spot a tie still holds, or for a tie inside a
  * group that crosses the cut (`groupId`, RUL-010 item 5), once the criterion
  * has not broken it (RUL-010 item 1). A play-in or a mini round-robin creates its matches (stage `decider`,
- * no group, dealt into the table queues like any match; #398 does not deal them yet, see the PR); a draw is
+ * no group) and deals them into the table queues like any match (RUL-012 item 7, #1557); a draw is
  * made now with a server seed, stored in `divisions.tie_draw` and audited with the players. Refused (409)
- * while another decider is waiting for its matches, and when no spot is open. Lock order: the division lock first.
+ * while another decider is waiting for its matches, and when no spot is open. Lock order: the division lock first,
+ * then the reads; the table queue lock comes last, inside the refill.
  */
 export async function chooseTieDecider(
   db: Db,
@@ -346,6 +347,7 @@ export async function chooseTieDecider(
         playerId: p.playerId,
       });
     }
+    if (matchIds.length > 0) await refillTableQueues(tx, { tournamentId, actorWho: actor });
     await emitBracketChanged(t, { tournamentId });
     return { divisionId, decider: input.decider, matchIds, seed, chosen };
   });
