@@ -30,6 +30,9 @@ export interface AdminPlayer {
   divisionId: string | null;
   /** DIV-012 item 1, ADM-003 item 1: the player's phase ("Fáza"); 1 when the answer leaves it out. */
   phase?: number;
+  /** Moved by hand, and placed in a group: both decide where the player counts (DIV-001 item 7), so who is in no category. */
+  divisionManual?: boolean;
+  inGroup?: boolean;
   phone: string | null;
   email: string | null;
   /** When the player registered (`players.created_at`, ISO text): the waitlist and review order (REG-005 AC2). */
@@ -50,6 +53,8 @@ export interface AdminPlayer {
 export interface AdminDivisionOption {
   id: string;
   name: string;
+  /** The division's stage: in `started` a move names one of its groups, which are not locked yet (DIV-014 item 3). */
+  stage?: string;
 }
 
 /**
@@ -117,6 +122,8 @@ interface PlayerAnswer {
   phone: string | null;
   email: string | null;
   phase?: number;
+  divisionManual?: boolean;
+  inGroup?: boolean;
   /** The server's Date, sent as text; typed loosely here because the typed client reads it as JSON. */
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -138,6 +145,8 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     source: player.source as PlayerSource,
     divisionId: player.divisionId,
     phase: typeof player.phase === 'number' ? player.phase : 1,
+    divisionManual: player.divisionManual === true,
+    inGroup: player.inGroup === true,
     phone: player.phone,
     email: player.email,
     createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,
@@ -273,14 +282,14 @@ export async function fetchDivisionOptions(): Promise<AdminDivisionOption[]> {
   const res = await api.api.public.tournament.$get();
   const body = await res.json();
   if (!('divisions' in body)) return [];
-  return body.divisions.map((division) => ({ id: division.id, name: division.name }));
+  return body.divisions.map((division) => ({ id: division.id, name: division.name, stage: division.stage }));
 }
 
 /** The body of `POST /api/admin/divisions/move-players` (DIV-003 AC1 and AC2). Players are sent in id order. */
 export interface BulkMoveInput {
   playerIds: string[];
   targetDivisionId: string;
-  /** Required when the target division has locked groups (DIV-003 Default). */
+  /** Required when the target division has started (DIV-003 Default, DIV-014 item 3). */
   targetGroupId?: string;
 }
 

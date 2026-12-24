@@ -155,6 +155,7 @@ type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' |
  * - A player stored in a started division (any stage after `pool`) counts there.
  * - Otherwise the player's phase is the phase of the pool division they are in, or their own phase when in no division.
  *   A player the admin moved by hand, or without an age or a sex, counts where stored (nowhere when in no division).
+ * - A player who did not state their sex ("Neuvádzať") has a sex, which fits only a division for any sex, as at the start.
  * - Everyone else goes to the pool division of their phase whose age and sex fit (narrowest range, tie: first by Slovak
  *   name; `suggestSplit` from the rules package); a player who fits none counts where stored.
  * - A player who is not present (ADM-021 item 8, #1478) counts nowhere, also when stored, moved or placed by hand; only a
@@ -174,7 +175,7 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
     rulesOf.set(phase, list);
   }
   const placed = new Map<string, string | null>();
-  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female'; clubPlayer: boolean }>>();
+  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female' | 'other'; clubPlayer: boolean }>>();
   for (const player of players) {
     if (player.status !== 'active') continue;
     const stored = player.divisionId !== null ? byId.get(player.divisionId) : undefined;
@@ -185,7 +186,7 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
       placed.set(player.id, null);
       continue;
     }
-    const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : null;
+    const sex = player.sex === 'M' || player.sex === 'male' ? 'male' : player.sex === 'F' || player.sex === 'female' ? 'female' : player.sex === null ? null : 'other';
     if (player.divisionManual || (stored && player.inGroup) || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
     const phase = stored ? stored.phase ?? 1 : player.phase ?? 1;
     const list = profilesOf.get(phase) ?? [];

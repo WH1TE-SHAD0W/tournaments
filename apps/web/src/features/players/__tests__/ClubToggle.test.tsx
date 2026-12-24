@@ -32,6 +32,7 @@ function fakeServer(refuse = false) {
       p.clubPlayer = body.clubPlayer;
       return reply(200, { player: { ...p } });
     }
+    if (url.pathname === '/api/admin/divisions') return reply(200, []);
     if (url.pathname.startsWith('/api/admin/divisions') || url.pathname.startsWith('/api/admin/tournament')) return reply(200, { divisions: [] });
     throw new Error(`unexpected ${method} ${url.pathname}`);
   }));

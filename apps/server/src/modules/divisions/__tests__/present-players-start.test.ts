@@ -204,7 +204,8 @@ describe('ADM-021 item 8 (#1478): a player who is not present counts in no categ
       await service.movePlayersDivision(db, { playerIds: [second], targetDivisionId: 'muzi' }, ADMIN);
       expect((await row(db, second)).divisionId).toBe('muzi');
       await setArrived(db, late, true, ADMIN, T);
-      await service.movePlayersDivision(db, { playerIds: [late], targetDivisionId: 'deti' }, ADMIN);
+      const [group] = await db.select().from(groups).where(eq(groups.divisionId, 'deti'));
+      await service.movePlayersDivision(db, { playerIds: [late], targetDivisionId: 'deti', targetGroupId: group!.id }, ADMIN);
       expect((await row(db, late)).divisionId).toBe('deti');
     }));
 

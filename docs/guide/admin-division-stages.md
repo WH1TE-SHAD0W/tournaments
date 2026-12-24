@@ -31,15 +31,15 @@ Then:
 - the groups are generated now, and players who already have a place keep it;
 - seeds (DIV-011): the start may name some of the division's players, in order, as seeds. They are spread over the groups in snake order (seed 1 to A, 2 to B, … then back) and take the first places in their group. Everyone else is drawn at random around them; pinned and hand-placed players keep their place. Hand-placed and pinned players cannot be seeds. With seeds, the start draws the unpinned players again even if the groups were drawn before. Seeds stay pinned in their group, so a later re-shuffle keeps them. The seed order is kept only in the audit log;
 - registration stays as you set it: a start does not close it. A player who registers later is never put into a started
-  division by the app: they count as **Neprítomní** until you tick them, then as **Nepriradení** until the next phase or until you move
-  them into a group by hand once the group matches have started;
+  division by the app: they count as **Neprítomní** until you tick them, then as **Nepriradení** until the next phase or until you place
+  them into a group by hand ([how](admin-players.md#place-a-left-out-player-by-hand));
 - the start time is recorded;
 - groups can still be changed (players moved, swapped or pinned) until the lock; the name can still be changed (**Premenovať**) until the lock; age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
 
 **Začať zápasy v skupinách** (started to group stage, DIV-008; the dialog asks **Začať zápasy v skupinách kategórie …?** and confirms with **Začať zápasy**):
 - the round-robin matches of every group are created and go into the table queues; the first match on each free table is called, the others follow as tables free up;
 - then the groups lock: players can no longer be swapped or pinned, and only a player who has not played yet can be moved;
-- every active player must have a group first.
+- every active player must have a group first; the filter **Bez skupiny** on **Hráči** lists those who have none.
 
 When it succeeds, the screen says **Zápasy v skupinách kategórie … sa začali** and how many matches were created. The
 step used to be called "Zamknúť skupiny"; the audit log still records it as **Uzamknutie skupín**, and a division past

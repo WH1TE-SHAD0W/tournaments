@@ -68,9 +68,10 @@ while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
 A locked group is shown with **ZAMKNUTÁ** and its players cannot be swapped or moved on this board. A player who has
 not played yet can be moved out of a locked group: in the **Presun hráča zo zamknutej skupiny** panel pick the player,
 pick the target under **Cieľ presunu**, press **Pokračovať k presunu** and confirm in the dialog. The target is a locked
-group of any division (the same one included), or a division whose groups are not locked; the player then joins that
+group of any division (the same one included), a group of a started division whose matches have not begun (the player
+joins it as the last one, with no matches yet), or a division that has not started; the player then joins that
 division without a group. For a locked group the player's unplayed matches are deleted and new matches are made against
-the target group; for a division without a locked group the unplayed matches are deleted and the player joins the
+the target group; for a division that has not started the unplayed matches are deleted and the player joins the
 division without a group. A player who has played (a walkover win counts) cannot be moved, and neither can a player who
 is not active. A group left with fewer than two players is refused. The move is sent at once and is not
 part of the preview. If a group is locked while you have the board open, the board shows that the change was not saved

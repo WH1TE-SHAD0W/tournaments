@@ -15,6 +15,7 @@ import {
   type PlayerComparison,
   ONE_GROUP_BRACKET_MIN,
   groupPlacings,
+  oneGroupAdvancing,
 } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -196,6 +197,47 @@ export async function setQualifiersRule(
     await emitStandingsChanged(t, { tournamentId: division.tournamentId });
     return { divisionId, mode: input.mode, count: input.count };
   });
+}
+
+/** DIV-014 item 9: the eligible players in the division's groups when it is one group, else null. */
+async function eligibleOfOneGroup(tx: Db, divisionId: string): Promise<number | null> {
+  const rows = await tx
+    .select({ groupId: groups.id, status: players.status, clubPlayer: players.clubPlayer })
+    .from(groups)
+    .leftJoin(groupMemberships, eq(groupMemberships.groupId, groups.id))
+    .leftJoin(players, eq(groupMemberships.playerId, players.id))
+    .where(eq(groups.divisionId, divisionId));
+  if (new Set(rows.map((r) => r.groupId)).size !== 1) return null;
+  return rows.filter((r) => r.status !== null && r.status !== 'withdrawn' && r.clubPlayer !== true).length;
+}
+
+/** DIV-014 item 9: a division of one group where every eligible player advances ("Všetci", BRK-002 item 4). */
+export async function everyoneAdvances(tx: Db, divisionId: string): Promise<boolean> {
+  const eligible = await eligibleOfOneGroup(tx, divisionId);
+  if (eligible === null) return false;
+  const [division] = await tx.select({ count: divisions.qualifiersCount }).from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  return division !== undefined && oneGroupAdvancing(division.count, eligible) === eligible;
+}
+
+/**
+ * DIV-014 item 9: after a player was placed by hand into a group where everyone advanced, everyone still does. "Všetci"
+ * chosen after a smaller number is stored as a number of players, so that number grows with the group; a stored number
+ * under 4 means everyone already. The caller holds the division lock.
+ */
+export async function keepEveryoneAdvancing(tx: Db, divisionId: string, actor: string): Promise<void> {
+  const eligible = await eligibleOfOneGroup(tx, divisionId);
+  if (eligible === null || (await everyoneAdvances(tx, divisionId))) return;
+  const [division] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  if (!division) return;
+  await tx.update(divisions).set({ qualifiersCount: eligible }).where(eq(divisions.id, divisionId));
+  await auditService.record(tx, {
+    who: actor,
+    divisionId,
+    what: 'division.qualifiers',
+    before: { divisionId, mode: division.qualifiersMode, count: division.qualifiersCount },
+    after: { divisionId, mode: division.qualifiersMode, count: eligible },
+  });
+  await emitStandingsChanged(tx, { tournamentId: division.tournamentId });
 }
 
 /** BRK-003 AC2: the matches of a decider, as pure data for the scheduler (no id yet). */
