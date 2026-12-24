@@ -204,7 +204,8 @@
   .tv-mode .tv-footer { flex: 0 0 auto; min-height: 44px; padding-top: 12px; }
   /* The room is the screen's height: the page and each card sit tighter so the content needs little or no scaling. */
   .tv-mode { padding-top: clamp(20px, 2vw, 32px); }
-  .tv-header { padding-bottom: 14px; }
+  /* Never squeezed by tall content (a large bracket), so the room for the cards keeps one height (#1318). */
+  .tv-header { flex-shrink: 0; padding-bottom: 14px; }
   .tv-title { margin: 16px 0 14px; }
   .tv-title h1 { margin-top: 4px; }
   .tv-court-card { padding: 14px 18px; }
