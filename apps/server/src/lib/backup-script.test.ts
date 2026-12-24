@@ -92,8 +92,9 @@ cp "$src" "$FAKE_BUCKET/$path"
 const FAKE_CURL = `#!/bin/sh
 echo "$*" >> "$FAKE_DIR/curl-args.log"
 cat >> "$FAKE_DIR/curl-stdin.log"
-if [ -e "$FAKE_DIR/monitor-down" ]; then echo "curl: (22) error for made-up-monitor.example.test" >&2; exit 22; fi
-echo OK
+if [ -e "$FAKE_DIR/monitor-down" ]; then echo "curl: (22) error for made-up-monitor.example.test" >&2; printf 404; exit 22; fi
+if [ -e "$FAKE_DIR/monitor-redirects" ]; then printf 302; exit 0; fi
+printf 200
 `;
 const HEARTBEAT = 'https://made-up-monitor.example.test/ping/made-up-secret-path';
 
@@ -633,7 +634,7 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
         expect(read(lab, 'curl-stdin.log')).toBe(`url = "${HEARTBEAT}"\n`);
         // The exact arguments: no body, no header, no name of the stack, the dump or the host.
         expect(read(lab, 'curl-args.log')).toBe(
-          '-q --config - --silent --fail --proto =https --max-time 10 --output /dev/null\n',
+          '-q --config - --silent --fail --proto =https --max-time 10 --output /dev/null --write-out %{http_code}\n',
         );
         expect(result.stdout + result.stderr).not.toContain('made-up-monitor');
         expect(result.stderr).not.toContain('heartbeat');
@@ -678,8 +679,19 @@ describe.skipIf(process.platform === 'win32' || !HAS_AGE)(
       const lines = result.stderr.trim().split('\n');
       expect(lines).toHaveLength(2);
       expect(lines[0]).toContain('backup: ok: staging-');
-      expect(lines[1]).toContain('heartbeat not sent: the monitor did not answer (curl exit code 22)');
+      expect(lines[1]).toContain(
+        'heartbeat not sent: the monitor did not accept the call (curl exit code 22, HTTP status 404)',
+      );
       expect(result.stdout + result.stderr).not.toContain('made-up');
+    });
+
+    it('PLT-007 AC3 Default: an answer that redirects is not a counted call, so it is logged too', () => {
+      const lab = makeLab('staging', withMonitor);
+      flag(lab, 'monitor-redirects');
+      const result = single(lab);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toContain('did not accept the call (curl exit code 0, HTTP status 302)');
+      expect(result.stderr).not.toContain('made-up');
     });
 
     it('PLT-007 AC3 Default: without the setting no call is made and nothing is said about it', () => {

@@ -107,7 +107,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   default, 2026-12-24. 2026-12-24: item 3 built by #1545.
 
 ### PLT-006 Error reporting without personal data
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`. #1539 (item 1, server): an error nobody caught is logged without its message, reported once and ends the process with code 1 (`apps/server/src/lib/crash.ts`); Sentry gets a copy of each error without its message (`safeError` in `apps/server/src/lib/error-info.ts`), test `apps/server/src/lib/crash.test.ts`. #1538 (item 1, server): a failure behind a public read reaches the shared handler, so it is logged and reported once; an answer that fails its schema with issue codes and paths only (`publicRoute` in `apps/server/src/modules/public/respond.ts`), tests `apps/server/src/lib/unexpected-errors.test.ts` and `apps/server/src/modules/public/__tests__/public-tournament.test.ts`. The report limit by #1541: `createReportLimit` in `apps/web/src/lib/sentry-limit.ts` (test `apps/web/src/lib/sentry.test.tsx`) and in `apps/server/src/lib/sentry.ts` (test `apps/server/src/lib/sentry.test.ts`). The log lines of failures that were silent by #1542, with the reporter passed to the buffet and tournament routers: test `apps/server/src/lib/silent-failures.test.ts`; item 3 by #1545: `APP_RELEASE` in each Compose file, `releaseOf` in `apps/server/src/lib/release.ts`, tests `apps/server/src/lib/sentry.test.ts`, `apps/web/src/lib/sentry.test.tsx` and `apps/server/src/lib/compose.test.ts`; its check on staging is still to run
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
@@ -136,7 +136,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default. 2026-12-24: log lines for silent failures settled by default.
   2026-12-24: owner asked (#1545, 2026-12-24): item 3 added,
-  its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: item 3 delivered by #1545.
+  its Default settled by default, 2026-12-24. Status back to accepted until it is built. 2026-12-24: item 3 built by #1545; status stays accepted until its check on staging has run.
 
 ### PLT-007 Backups on event day
 - **Status:** accepted

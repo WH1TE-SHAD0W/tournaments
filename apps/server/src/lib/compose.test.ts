@@ -100,6 +100,21 @@ describe('The app knows its version (PLT-006 item 3, #1545)', () => {
   }
 });
 
+describe('Both Sentry set-ups get the version (PLT-006 item 3, #1545)', () => {
+  // The entry files start a server and a page, so a unit test cannot load them.
+  const source = (file: string) => readFileSync(resolve(REPO_ROOT, file), 'utf8').replace(/\s+/g, ' ');
+
+  it('PLT-006 AC3: the server passes APP_RELEASE to its reporter', () => {
+    expect(source('apps/server/src/index.ts')).toMatch(
+      /createSentryReporter\(\{[^}]*release: releaseOf\(process\.env\.APP_RELEASE\)/,
+    );
+  });
+
+  it('PLT-006 AC3: the web app passes the version from GET /api/config', () => {
+    expect(source('apps/web/src/main.tsx')).toMatch(/initSentry\(\{[^}]*release: releaseFor\(state\)/);
+  });
+});
+
 describe('Every container limits its own log (PLT-005 item 3, #1545)', () => {
   const composeDir = resolve(REPO_ROOT, 'compose');
   const files = [

@@ -355,9 +355,14 @@ heartbeat() {
   fi
   code=0
   # The address goes in on standard input, so no process list shows it. -q: no curlrc of the user.
-  printf 'url = "%s"\n' "$url" |
-    curl -q --config - --silent --fail --proto '=https' --max-time 10 --output /dev/null >/dev/null 2>&1 || code=$?
-  [ "$code" = 0 ] || say "heartbeat not sent: the monitor did not answer (curl exit code $code)"
+  status=$(printf 'url = "%s"\n' "$url" |
+    curl -q --config - --silent --fail --proto '=https' --max-time 10 --output /dev/null --write-out '%{http_code}' 2>/dev/null) ||
+    code=$?
+  # A redirect is not followed and ends with exit code 0, but the monitor has not counted it.
+  case $code:$status in
+    0:2??) ;;
+    *) say "heartbeat not sent: the monitor did not accept the call (curl exit code $code, HTTP status ${status:-none})" ;;
+  esac
 }
 heartbeat
 exit 0
