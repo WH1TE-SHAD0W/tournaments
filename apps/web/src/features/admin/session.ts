@@ -6,7 +6,7 @@ export const SESSION_KEY = ['admin', 'session'] as const;
 
 /**
  * For the admin screens' own requests: when one answers 401 the session has ended, so say so
- * and the guard sends the visitor to sign-in and back (ADM-001 item 2).
+ * and the guard sends the visitor to sign-in (ADM-001 item 2, ADM-011 item 9).
  */
 export function reportUnauthorized(queryClient: QueryClient): void {
   // Only while a guard is mounted (its query exists). A late 401 after the guard is gone must not leave a
