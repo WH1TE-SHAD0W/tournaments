@@ -58,6 +58,8 @@ export const SWEEP_ROUTES: SweepRoute[] = [
   { path: '/t/$tournamentId/groups', audience: 'public', url: () => '/t/current/groups', ready: (p) => p.locator('h1') },
   { path: '/t/$tournamentId/matches', audience: 'public', url: () => '/t/current/matches', ready: (p) => p.locator('h1') },
   { path: '/t/$tournamentId/playoffs', audience: 'public', url: () => '/t/current/playoffs', ready: (p) => p.locator('h1') },
+  // SPN-012: support is off in the sweep's tournament, so the address leads back to the tables.
+  { path: '/t/$tournamentId/support', audience: 'public', url: () => '/t/current/support', landsOn: /\/t\/current\/tables$/ },
   {
     path: '/t/$tournamentId/player-view',
     audience: 'public',

@@ -38,8 +38,10 @@
 
 .content-wrap { flex: 1; padding-top: 17px; padding-bottom: 24px; }
 .dashboard-panel { min-height: 390px; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
-/* Five tabs share the row, so nothing scrolls sideways at 390 px. */
-.tabs-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--border); padding: 0 6px; }
+/* The tabs share the row, each as wide as its word, so up to six fit from 320 px (SPN-012); with more the row itself
+   scrolls, never the page. */
+.tabs-row { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); padding: 0 6px; }
+.tabs-row > .tab-button { flex: 1 0 auto; white-space: nowrap; }
 .tab-button { min-height: 48px; position: relative; display: flex; align-items: center; justify-content: center; border: 0; border-bottom: 2px solid transparent; padding: 1px 2px 0; color: var(--muted-foreground); background: transparent; text-decoration: none; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; text-align: center; }
 .tab-button:hover { color: var(--foreground); }
 .tab-button.tab-active { border-color: var(--primary); color: var(--foreground); }
@@ -73,7 +75,8 @@
   .event-meta { margin-left: 22px; gap: 23px; }
   .outline-action { margin-left: auto; }
   .content-wrap { padding-top: 26px; }
-  .tabs-row { display: flex; gap: 24px; padding: 0 17px; }
+  .tabs-row { gap: 24px; padding: 0 17px; }
+  .tabs-row > .tab-button { flex: 0 0 auto; }
   .tab-button { padding-inline: 4px; }
 }
 

@@ -299,8 +299,9 @@ much.
   2026-12-24: implemented (#1491); defaults added for the diacritics in the QR code, player data and the audit.
 
 ### SPN-012 The public page has a "Podpora" tab with the QR code
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** #1492 (`apps/web/src/features/support/SupportTab.tsx`, `CopyField.tsx`, the tab in
+  `apps/web/src/features/dashboard/PublicShell.tsx`; tests `SupportTab.test.tsx`, `e2e/public-support.spec.ts`)
 - **Acceptance:**
   1. While support is on, the public site (DSH-001) has one more tab, **Podpora**, always the last, at `/t/<id>/support`. While it is
      off there is no such tab and the address leads to the Tables tab.
@@ -315,6 +316,7 @@ much.
   shows on open pages within a minute (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1490, epic #1489).
   2026-12-24: wording fitted to the Winners tab (#1505, DSH-017): the last tab, no longer counted as the sixth.
+  2026-12-24: implemented (#1492).
 
 ### SPN-013 The TV rotation has a support page with a large QR code
 - **Status:** accepted
