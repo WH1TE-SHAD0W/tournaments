@@ -207,7 +207,8 @@ export function PlayerRegistration({
         if (!document.getElementById(TURNSTILE_SCRIPT_ID)) {
           const tag = document.createElement("script");
           tag.id = TURNSTILE_SCRIPT_ID;
-          // Without it the browser reports an error inside Cloudflare's script only as "Script error." (PLT-006 AC1, #1548).
+          // Without it the browser reports an error inside Cloudflare's script only as "Script error."
+          // (PLT-006 AC1, #1548). WebKit still does so for an error thrown after the script has loaded.
           tag.crossOrigin = "anonymous";
           tag.src = turnstileScriptUrl();
           tag.async = true;
