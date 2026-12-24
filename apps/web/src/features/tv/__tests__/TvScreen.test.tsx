@@ -90,6 +90,30 @@ function standings(groups = 1) {
   });
 }
 
+/** Standings of several divisions, one group of two each unless `groups` says otherwise. */
+function divisionStandings(list: Array<{ id: string; name: string; groups?: number; stage?: string }>) {
+  return okJson({
+    divisions: list.map((d, order) => ({
+      id: d.id,
+      name: d.name,
+      stage: d.stage ?? 'group_stage',
+      order,
+      groups: Array.from({ length: d.groups ?? 1 }, (_, i) => ({
+        id: `${d.id}-g${i}`,
+        name: `Skupina ${String.fromCharCode(65 + i)}`,
+        standings: [
+          { position: 1, tied: false, playerId: `${d.id}-a`, name: 'Ján Varga', played: 1, won: 1, lost: 0, points: 2, setsFor: 2, setsAgainst: 0, pointsFor: 22, pointsAgainst: 9 },
+          { position: 2, tied: false, playerId: `${d.id}-b`, name: 'Martin Tóth', played: 1, won: 0, lost: 1, points: 1, setsFor: 0, setsAgainst: 2, pointsFor: 9, pointsAgainst: 22 },
+        ],
+        fixtures: [],
+      })),
+    })),
+  });
+}
+
+/** `Ženy` (in its playoff in `brackets()`) beside a category still in its groups. */
+const WITH_GROUPS = [{ id: 'd9', name: 'Deti' }, { id: 'd1', name: 'Ženy' }];
+
 /** A bracket match of the public route; extra private-looking fields must never reach the screen. */
 function bm(id: string, round: number, over: Record<string, unknown> = {}) {
   return {
@@ -473,7 +497,8 @@ describe('DSH-007 AC3: more than 6 tables are split evenly over two alternating 
 });
 
 describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)', () => {
-  async function openWith(bracket: Response) {
+  async function openWith(bracket: Response, divisions = WITH_GROUPS) {
+    standingsGet.mockResolvedValue(divisionStandings(divisions));
     bracketGet.mockResolvedValue(bracket);
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let clock = 0;
@@ -491,18 +516,18 @@ describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)
     return { ...view, tick, title };
   }
 
-  it('DSH-007 AC4: tables for 2 min, standings for 20 s, then the bracket for 20 s, then back to the tables', async () => {
+  it('DSH-007 AC4: tables for 2 min, standings for 20 s, then the bracket for 40 s, then back to the tables', async () => {
     const { tick, title, container } = await openWith(brackets());
     await tick(119_000);
     expect(title()).toBe('Práve pri stole');
     await tick(1_000);
-    expect(title()).toBe('Ženy — skupiny');
+    expect(title()).toBe('Deti — skupiny');
     await tick(19_000);
-    expect(title()).toBe('Ženy — skupiny');
+    expect(title()).toBe('Deti — skupiny');
     await tick(1_000);
     expect(title()).toBe('Pavúk play-off');
     expect(container.querySelector('.tv-courts')).toBeNull();
-    await tick(19_000);
+    await tick(39_000);
     expect(title()).toBe('Pavúk play-off');
     await tick(1_000);
     expect(title()).toBe('Práve pri stole');
@@ -526,7 +551,7 @@ describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)
   });
 
   it('DSH-007 AC4: with no division in the playoffs there is no bracket: the tables follow the standings', async () => {
-    const { tick, title, container } = await openWith(brackets(['groups']));
+    const { tick, title, container } = await openWith(brackets(['groups']), [{ id: 'd1', name: 'Ženy' }]);
     await tick(140_000);
     expect(title()).toBe('Práve pri stole');
     expect(container.querySelector('.tv-bracket')).toBeNull();
@@ -539,10 +564,10 @@ describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)
     const shownDivision = () => container.querySelector('.tv-bracket')?.getAttribute('data-division-id');
     await tick(140_000);
     expect(shownDivision()).toBe('d1');
-    await tick(160_000);
+    await tick(180_000);
     expect(shownDivision()).toBe('d2');
     expect(screen.getByText('Ján Varga')).toBeTruthy();
-    await tick(160_000);
+    await tick(180_000);
     expect(shownDivision()).toBe('d1');
   });
 
@@ -562,6 +587,75 @@ describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)
     expect(section.textContent).toContain('Mária Kováčová');
     expect(section.textContent).toContain('Zuzana Balážová');
     expect(container.textContent ?? '').not.toMatch(/\bF\b|\b15\b|2011|pohlavie|vek\b/i);
+  });
+});
+
+describe('DSH-007 AC4 (#1503): a category in its playoff shows its bracket and no group tables', () => {
+  async function open(divisions: Parameters<typeof divisionStandings>[0], bracket: Response) {
+    standingsGet.mockResolvedValue(divisionStandings(divisions));
+    bracketGet.mockResolvedValue(bracket);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    const view = renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(bracketGet).toHaveBeenCalled());
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    const tick = async (ms: number) => {
+      clock += ms;
+      await act(async () => {
+        vi.advanceTimersByTime(TV_TICK_MS);
+      });
+    };
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+    const pill = () => view.container.querySelector('.tv-page-pill')?.textContent ?? null;
+    return { ...view, tick, title, pill };
+  }
+
+  it('DSH-007 AC4: only the category still in groups has standings pages, and the pill counts only those', async () => {
+    const { tick, title, pill } = await open([{ id: 'd1', name: 'Ženy', groups: 12 }, { id: 'd9', name: 'Deti', groups: 12 }], brackets());
+    await tick(120_000);
+    expect(title()).toBe('Deti — skupiny');
+    expect(pill()).toBe('STRANA 1 / 2');
+    await tick(20_000);
+    expect(title()).toBe('Deti — skupiny');
+    expect(pill()).toBe('STRANA 2 / 2');
+    await tick(20_000);
+    expect(title()).toBe('Pavúk play-off');
+  });
+
+  it('DSH-007 AC4: with every category in its playoff there is no standings page: the bracket follows the tables', async () => {
+    const { tick, title, container } = await open([{ id: 'd1', name: 'Ženy', stage: 'playoffs' }], brackets());
+    await tick(120_000);
+    expect(title()).toBe('Pavúk play-off');
+    expect(container.querySelector('.tv-group-card')).toBeNull();
+    await tick(39_000);
+    expect(title()).toBe('Pavúk play-off');
+    await tick(1_000);
+    expect(title()).toBe('Práve pri stole');
+  });
+
+  it('DSH-007 AC4: a category that completed without a bracket keeps its group tables', async () => {
+    const { tick, title } = await open(
+      [{ id: 'd3', name: 'Muži 36–65', stage: 'completed' }, { id: 'd1', name: 'Ženy', stage: 'completed' }],
+      brackets(['zeny', 'groups']),
+    );
+    await tick(120_000);
+    expect(title()).toBe('Muži 36–65 — skupiny');
+    await tick(20_000);
+    expect(title()).toBe('Pavúk play-off');
+  });
+
+  it('DSH-007 AC4: a bracket confirmed while the TV is on takes its group tables away without a reload or a blank page', async () => {
+    const { tick, title, container, queryClient } = await open([{ id: 'd1', name: 'Ženy' }], okJson({ divisions: [] }));
+    await tick(120_000);
+    expect(title()).toBe('Ženy — skupiny');
+    bracketGet.mockResolvedValue(brackets());
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: liveKeys.bracket() });
+    });
+    await waitFor(() => expect(title()).toBe('Pavúk play-off'));
+    expect(container.querySelector('.tv-group-card')).toBeNull();
+    expect(container.querySelector('.tv-bracket [data-match-id="s1"]')).not.toBeNull();
   });
 });
 
@@ -591,6 +685,7 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
   const up = { connected: true, since: 1, wanted: true };
 
   async function openOnline() {
+    standingsGet.mockResolvedValue(divisionStandings(WITH_GROUPS));
     bracketGet.mockResolvedValue(brackets());
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let clock = 0;
@@ -649,8 +744,8 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     bracketGet.mockResolvedValue(failed);
     act(() => live.setConnection(down));
     await tick(120_000);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ženy — skupiny');
-    expect(screen.getByRole('table', { name: 'Tabuľka: Ženy, Skupina A' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Deti — skupiny');
+    expect(screen.getByRole('table', { name: 'Tabuľka: Deti, Skupina A' })).toBeTruthy();
     expect(screen.getByText('BEZ SPOJENIA')).toBeTruthy();
     await tick(20_000);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Pavúk play-off');
