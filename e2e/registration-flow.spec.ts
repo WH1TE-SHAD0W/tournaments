@@ -206,8 +206,8 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window;
   await expect(row).toContainText('Žena');
   await expect(row).toContainText('QR kód');
   // The division cell shows the empty mark and the words for "not set", never a division name.
-  // Cells: the bulk-select box, name, age, sex, status, source, division, actions.
-  const divisionCell = row.getByRole('cell').nth(6);
+  // Cells: the bulk-select box, attendance, name, age, sex, status, source, division, actions.
+  const divisionCell = row.getByRole('cell').nth(7);
   await expect(divisionCell).toContainText('nie je uvedené');
   expect(state.players).toEqual([expect.objectContaining({ name: PLAYER_NAME, divisionId: null, status: 'active' })]);
 });

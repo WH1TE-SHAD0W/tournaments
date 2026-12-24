@@ -211,6 +211,13 @@
       "when": 1797902305870,
       "tag": "0029_complete_mantis",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798116808994,
+      "tag": "0030_mute_banshee",
+      "breakpoints": true
     }
   ]
 }

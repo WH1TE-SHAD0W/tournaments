@@ -15,11 +15,28 @@ red and the name struck through) and the category as a small chip. Nothing about
 - An empty age or sex means not given; a dash in the division column means no division yet. Phone and email show only when you edit.
 - **Fáza**, next to the division, is the player's phase (1, 2, …). A new player is in the latest phase; **Vytvoriť ďalšiu fázu** on the divisions screen moves everyone not yet playing to the next one (see `admin-divisions.md`).
 
+## The check-in desk: who has arrived
+Registering is not enough: a player must also turn up (ADM-021). At the desk the player says their name.
+1. Find the player in the list (type a part of the name) and press **Prítomný** beside the name. The button turns green
+   and shows the time of arrival. Nothing asks for a confirmation, and the player gets no message.
+2. A wrong tick: press the button again and the mark is gone.
+3. **Prítomní X / Y** above the list says how many of all active players are here, whatever the search and filters show.
+4. The filter **Prítomní aj neprítomní** can show **Len prítomní** or **Len neprítomní**; the second one is the list of
+   people to call before a category starts.
+
+- Two organisers can tick at the same time; the first time of arrival stays.
+- A player you add with **Pridať hráča** is present at once, because they stand in front of you; press the button to take
+  the mark back. Players from the QR code and from an import are not present until you tick them.
+- A waiting or withdrawn player has no button. Accept a waiting player first, then tick them; accepting does not mark them.
+- Taking the mark back after the player's category has started changes no group and no match. Someone who leaves the
+  tournament is withdrawn instead ([withdraw](admin-withdraw-player.md)).
+- Only the organiser's console shows who is present. The referee, buffet and public pages do not.
+
 ## Add a player
 1. Press **Pridať hráča**; the cursor starts in **Meno a priezvisko**.
 2. Fill in name, age (4 to 100) and sex. Phone and email are optional.
 3. Under 16, tick **Mám súhlas zákonného zástupcu**; the form does not save without it.
-4. Press **Pridať hráča**. The player joins the pool without a division. If the tournament is full and the waitlist is on, the player goes to the waitlist instead, and the notice says so.
+4. Press **Pridať hráča**. The player joins the pool without a division and is marked present. If the tournament is full and the waitlist is on, the player goes to the waitlist instead, and the notice says so.
 5. A same name, age and sex as someone listed is marked as a possible duplicate; the player is saved either way. Two different people can share all three; such a pair can be left alone.
 
 ## Show a nickname in public
