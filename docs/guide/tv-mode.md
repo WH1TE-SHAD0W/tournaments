@@ -65,18 +65,21 @@ under the score (SCO-003 item 3); after a referee takes the match over, the new 
 name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
 
 **Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then the locked groups' tables (place, wins, sets, points)
-show, one division at a time: each page holds the groups of one division only, headed with its name (**Deti — skupiny**,
+show, one division at a time, for the divisions still playing their groups: each page holds the groups of one division only, headed with its name (**Deti — skupiny**,
 **Ženy — skupiny**), and the divisions come in the order of the divisions screen (youngest first). Each page stays
 20 seconds. When a division's groups do not fit one screen they are split into several pages of whole groups, as many
 as fit. Every page is shown in the same round, one after another, so the standings part of a round lasts 20 seconds
 times the number of pages; with more than one page a **STRANA 3 / 5** pill under the title counts the pages across the
 divisions (DSH-007 items 3 and 4, #1310, #1318). On a screen smaller than the TV layout the standings are one page to
 scroll, grouped per division under the same headings. Then, once a division has playoffs, **Pavúk play-off** shows
-its bracket for 20 seconds: the same tournament sheet as the **Play-off** tab (rounds as columns, a box per player,
+its bracket for 40 seconds (twice a standings page): the same tournament sheet as the **Play-off** tab (rounds as columns, a box per player,
 elbow lines, the match in play marked **NAŽIVO**, the final placings and the third-place match under the final),
 scaled to fit the screen without cutting anything off. With brackets in
 several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
-item 4). Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors.
+item 4). Once a division's bracket is confirmed the TV shows its bracket and no longer its group tables, also after the
+division is completed; when every division is in its playoff there is no standings page, and the bracket follows the
+tables. A division that finishes from its groups without a bracket keeps its tables. The change happens on the screen by
+itself. Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors.
 
 **Partneri turnaja.** When the tournament has sponsors, each round ends with one page of them for 20 seconds, after the
 standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and
