@@ -67,7 +67,7 @@ describe('The support panel on the setup screen (SPN-011, ADM-002 item 8)', () =
     expect(screen.getByLabelText('IBAN')).toHaveValue('');
     expect(screen.getByLabelText('Meno príjemcu')).toHaveValue('');
     expect(screen.getByLabelText('Váš text', { exact: false })).toHaveValue('');
-    expect(screen.getByText('IBAN a meno príjemcu budú verejné.')).toBeInTheDocument();
+    expect(screen.getByText('IBAN, meno príjemcu a váš text budú verejné.')).toBeInTheDocument();
     expect(screen.getByText('Pred zapnutím overte QR kód vo svojej bankovej aplikácii.')).toBeInTheDocument();
     expect(screen.queryByTestId('pay-qr')).toBeNull();
   });

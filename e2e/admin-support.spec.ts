@@ -35,5 +35,10 @@ test.describe('SPN-011: the support panel', () => {
     for (const control of [panel.getByLabel('IBAN', { exact: true }), panel.getByRole('button', { name: 'Uložiť podporu' })]) {
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+    // The switch's box stands beside its label, on one row.
+    const box = (await panel.getByRole('checkbox').boundingBox())!;
+    const label = (await panel.getByText('Zobraziť podporu na verejnej stránke a na TV').boundingBox())!;
+    expect(label.x).toBeGreaterThan(box.x + box.width);
+    expect(label.y).toBeLessThan(box.y + box.height);
   });
 });

@@ -4,7 +4,8 @@ For the panel **Podpora** on the setup screen, **Nastavenie** (SPN-011). It hold
 direct bank transfer by QR code. The app takes no payment and never learns who paid or how much. Each tournament has its
 own details, and they can be changed in every state of the tournament.
 
-The **IBAN** and the **recipient's name become public** while support is on.
+The **IBAN**, the **recipient's name** and your text **become public** while support is on. Do not name players in the
+text: "Delete this player" does not search these details.
 
 ## Set it up
 1. Open **Nastavenie** and go to **Podpora**.

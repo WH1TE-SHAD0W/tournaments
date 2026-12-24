@@ -33,7 +33,8 @@ export function tidySupport(form: SupportForm): SupportForm {
 export function checkSupportForm(form: SupportForm): SupportField | null {
   const { enabled, iban, recipient, text } = tidySupport(form);
   if (iban === '' ? enabled : !isValidIban(iban)) return 'iban';
-  if (recipient === '' ? enabled : [...recipient].length > MAX_RECIPIENT_LENGTH || /\p{Cc}/u.test(recipient)) return 'recipient';
+  const badName = [...recipient].length > MAX_RECIPIENT_LENGTH || /\p{Cc}/u.test(recipient) || !/[\p{L}\p{N}]/u.test(recipient);
+  if (recipient === '' ? enabled : badName) return 'recipient';
   if ([...text].length > MAX_SUPPORT_TEXT_LENGTH) return 'text';
   return null;
 }

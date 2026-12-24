@@ -110,6 +110,7 @@ describe('Support settings (SPN-011, #1491)', () => {
       [{ ...DETAILS, iban: 'SK31 1200 0000 1987 4263 754' }, 'iban'],
       [{ ...DETAILS, enabled: false, iban: 'SK00' }, 'iban'],
       [{ ...DETAILS, recipient: 'Klub\tPríklad' }, 'recipient'],
+      [{ ...DETAILS, recipient: '\u0301\u0301' }, 'recipient'],
     ] as const) {
       const res = await save(id, change);
       expect(res.status, JSON.stringify(change)).toBe(400);
@@ -172,7 +173,20 @@ describe('Support settings (SPN-011, #1491)', () => {
       .where(and(eq(auditEntries.what, 'tournament.update'), eq(auditEntries.tournamentId, id)));
     expect(entries).toHaveLength(2);
     expect(entries.every((entry) => entry.who === accounts.jozef!.email)).toBe(true);
-    expect(JSON.stringify(entries.map((entry) => entry.after))).toContain(IBAN);
+    type Logged = { settings: { support?: { enabled: boolean } }; supportTextChanged?: boolean };
+    const logged = entries.map((entry) => ({
+      before: (typeof entry.before === 'string' ? JSON.parse(entry.before) : entry.before) as Logged,
+      after: (typeof entry.after === 'string' ? JSON.parse(entry.after) : entry.after) as Logged,
+    }));
+    const on = logged.find((entry) => entry.after.settings.support?.enabled === true)!;
+    const off = logged.find((entry) => entry.after.settings.support?.enabled === false)!;
+    expect(on.before.settings.support).toBeUndefined();
+    expect(on.after.settings.support).toEqual({ enabled: true, iban: IBAN, recipient: 'Klub Príklad' });
+    expect(on.after.supportTextChanged).toBe(true);
+    expect(off.before.settings.support).toEqual({ enabled: true, iban: IBAN, recipient: 'Klub Príklad' });
+    expect(off.after.supportTextChanged).toBeUndefined();
+    // The organiser's free text is in no entry (SPN-011 Default).
+    expect(JSON.stringify(logged)).not.toContain('Ďakujeme');
   });
 
   it('SPN-011 AC1: saving other settings keeps the support details, and the other way round', async () => {

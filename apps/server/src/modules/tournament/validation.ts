@@ -100,7 +100,9 @@ export function checkSupport(value: Record<string, unknown>): { support: Support
   const text = typeof value.text === 'string' ? value.text.trim() : '';
   if (iban === '' ? enabled : !isValidIban(iban)) return { field: 'iban' };
   // Control characters are refused: the name is a field of the payment order.
-  if (recipient === '' ? enabled : [...recipient].length > MAX_RECIPIENT_LENGTH || /\p{Cc}/u.test(recipient)) return { field: 'recipient' };
+  // A name of marks or signs only would leave the code's beneficiary empty once diacritics are removed.
+  const badName = [...recipient].length > MAX_RECIPIENT_LENGTH || /\p{Cc}/u.test(recipient) || !/[\p{L}\p{N}]/u.test(recipient);
+  if (recipient === '' ? enabled : badName) return { field: 'recipient' };
   if ([...text].length > MAX_SUPPORT_TEXT_LENGTH) return { field: 'text' };
   return { support: { enabled, iban, recipient, text } };
 }

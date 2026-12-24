@@ -142,18 +142,18 @@
    row-label font (best-of-table.css, `.admin-best-of-table tbody th`); the hints keep `.admin-field-hint`. The cap input is
    narrow (a few digits and the spin arrows) with its hint on the same line, wrapping under it when the row is too narrow.
    Every checkbox is the same 44 px box on the left with its label beside it, the explanation under the label. */
-.admin-setup .admin-setup-regsettings .admin-setup-reg-label { color: var(--foreground); font: 600 14px 'Geist', sans-serif; letter-spacing: 0; }
+.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-label { color: var(--foreground); font: 600 14px 'Geist', sans-serif; letter-spacing: 0; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-cap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-cap-row input { flex: 0 0 auto; width: 96px; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-cap-row .admin-field-hint { flex: 1 1 160px; min-width: 0; }
-.admin-setup .admin-setup-regsettings .admin-setup-reg-check {
+.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-check {
   display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 4px 12px; min-width: 0;
 }
-.admin-setup .admin-setup-regsettings .admin-setup-reg-check input[type='checkbox'] {
+.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-check input[type='checkbox'] {
   width: 44px; height: 44px; margin: 0; padding: 0; accent-color: var(--primary); cursor: pointer;
 }
-.admin-setup .admin-setup-regsettings .admin-setup-reg-check input[type='checkbox']:disabled { cursor: not-allowed; }
-.admin-setup .admin-setup-regsettings .admin-setup-reg-check .admin-field-hint { grid-column: 2; }
+.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-check input[type='checkbox']:disabled { cursor: not-allowed; }
+.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-check .admin-field-hint { grid-column: 2; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-contacts { gap: 8px; margin: 0; border: 0; padding: 0; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-contacts legend { margin-bottom: 8px; padding: 0; }
 /* The support panel (SPN-011): the organiser's text and the preview of the QR code. */

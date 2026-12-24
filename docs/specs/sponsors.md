@@ -289,10 +289,14 @@ much.
   tournament's settings (key `support`), so there is no migration. The panel shows a preview of the QR code, says that the
   IBAN and the recipient's name will be public, and asks the organiser to check the code with their own bank app before
   switching support on. Support can be changed in every tournament state. The QR code writes the recipient's name and the
-  note without diacritics, because some banking apps cannot read them (settled by default, 2026-12-24).
+  note without diacritics, because some banking apps cannot read them. The details hold no player data, and the panel says
+  not to name players in the text; the recipient may be a person (the organiser). "Delete this player" (PRV-004) does not
+  search them: the organiser edits or clears them. The audit entry holds the switch, the IBAN and the recipient before and
+  after, and only that the text changed, never the text (an exception to ADM-005 item 1, as SPN-002 item 9) (settled by
+  default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1490, epic #1489): a direct bank transfer to the organiser by QR, with no
   amount, not a platform payment; switched on or off in the tournament's settings.
-  2026-12-24: implemented (#1491); default added for the diacritics in the QR code.
+  2026-12-24: implemented (#1491); defaults added for the diacritics in the QR code, player data and the audit.
 
 ### SPN-012 The public page has a "Podpora" tab with the QR code
 - **Status:** accepted

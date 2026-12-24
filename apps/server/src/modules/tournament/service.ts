@@ -87,6 +87,23 @@ function pinHashIsSet(hash: string | null): boolean {
   return Boolean(salt && key);
 }
 
+/** The organiser's support text in the stored settings ('' without one). */
+function supportTextOf(settings: string): string {
+  const support = (JSON.parse(settings) as { support?: { text?: unknown } }).support;
+  return typeof support?.text === 'string' ? support.text : '';
+}
+
+/**
+ * The settings as an audit entry keeps them: without the organiser's free support text (SPN-011 Default, as SPN-002
+ * item 9), so the log never holds a sentence that could name a player.
+ */
+function auditSettings(settings: string): unknown {
+  const parsed = JSON.parse(settings) as { support?: Record<string, unknown> };
+  if (!parsed.support) return parsed;
+  const { text: _text, ...support } = parsed.support;
+  return { ...parsed, support };
+}
+
 /** An update that carried an expected version which is no longer the current one. Carries the current row. */
 export class StaleTournamentError extends AppError {
   constructor(readonly current: typeof tournaments.$inferSelect) {
@@ -250,7 +267,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       date: state.date,
       venue: state.venue,
       status: state.status,
-      settings: JSON.parse(state.settings) as unknown,
+      settings: auditSettings(state.settings),
       registrationOpen: state.registrationKeyHash !== null,
     });
     await auditService.record(tx as unknown as Db, {
@@ -258,7 +275,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       what: 'tournament.update',
       tournamentId,
       before: auditState(beforeState),
-      after: auditState(afterState),
+      after: { ...auditState(afterState), ...(supportTextOf(beforeState.settings) !== supportTextOf(afterState.settings) ? { supportTextChanged: true } : {}) },
     });
     if (input.refereePin !== undefined) {
       // ADM-004 AC3: its own entry; only the version number of the referees' sign-in is written, never the PIN.
