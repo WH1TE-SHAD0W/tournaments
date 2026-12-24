@@ -23,6 +23,24 @@ const BARE_QUERY_RE = /\?[\w.%[\]-]+=[^\s"'`<>)]*/g;
 const OPAQUE_RUN_RE = /[A-Za-z0-9_-]{20,}/g;
 /** Whole path segment that is opaque (base64url-like, 20+ chars). */
 const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
+/** Record and request ids are UUIDs: they name no one and help find the failing record, so they stay (#1540). */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_RE.test(value);
+}
+
+/** Apply `mask` to everything but the UUIDs that stand alone: a run of digits in one looks like a phone number. */
+function maskAroundUuids(input: string, mask: (part: string) => string): string {
+  let out = '';
+  let from = 0;
+  for (const run of input.matchAll(OPAQUE_RUN_RE)) {
+    if (!isUuid(run[0])) continue;
+    out += mask(input.slice(from, run.index)) + run[0];
+    from = run.index + run[0].length;
+  }
+  return out + mask(input.slice(from));
+}
 
 /** Mask JSON parse errors, which quote a snippet of the parsed body. */
 function redactJsonSnippets(input: string): string {
@@ -45,19 +63,19 @@ function redactStructure(input: string): string {
 
 /** Used for URL paths: no opaque-run rule, so long hashed asset names survive. */
 function redactBasic(input: string): string {
-  return redactStructure(input)
-    .replace(EMAIL_RE, '[redacted-email]')
-    .replace(PHONE_RE, '[redacted-phone]');
+  return maskAroundUuids(redactStructure(input).replace(EMAIL_RE, '[redacted-email]'), (part) =>
+    part.replace(PHONE_RE, '[redacted-phone]'),
+  );
 }
 
 /** Mask URLs' queries, tokens, emails, phones and JSON body snippets in free text. */
 export function redactText(input: string): string {
   // Order matters: emails before tokens (a long domain would split the address), tokens before
   // phones (a token with 9+ digits in a row would be split).
-  return redactStructure(redactJsonSnippets(input))
-    .replace(EMAIL_RE, '[redacted-email]')
-    .replace(OPAQUE_RUN_RE, '[redacted-token]')
-    .replace(PHONE_RE, '[redacted-phone]');
+  const masked = redactStructure(redactJsonSnippets(input)).replace(EMAIL_RE, '[redacted-email]');
+  return maskAroundUuids(masked, (part) =>
+    part.replace(OPAQUE_RUN_RE, '[redacted-token]').replace(PHONE_RE, '[redacted-phone]'),
+  );
 }
 
 /**
@@ -74,7 +92,7 @@ export function scrubUrl(url: string): string {
   const masked = path
     .replace(PATH_SECRET_RE, `$1${REDACTED}`)
     .split('/')
-    .map((segment) => (OPAQUE_SEGMENT_RE.test(segment) ? REDACTED : segment))
+    .map((segment) => (OPAQUE_SEGMENT_RE.test(segment) && !isUuid(segment) ? REDACTED : segment))
     .join('/');
   return redactBasic(masked);
 }
@@ -126,11 +144,29 @@ function scrubFrames(frames: Frame): Frame {
 }
 
 /**
+ * The id of the request behind an error (`RpcError`, `RpcNetworkError`), its own or that of an error it wraps: the
+ * server's log has the same one (#1540). Only a UUID counts, so no other text can get into a report this way.
+ */
+export function requestIdOf(error: unknown): string | undefined {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current !== null && typeof current === 'object'; depth += 1) {
+    const { requestId, cause } = current as { requestId?: unknown; cause?: unknown };
+    if (isUuid(requestId)) return requestId;
+    current = cause;
+  }
+  return undefined;
+}
+
+/**
  * `beforeSend`: builds the outgoing event from allowed fields only, so names,
  * tokens, query strings, cookies and request bodies cannot pass through.
+ * `error` is the thrown value, read only for its request id.
  */
-export function scrubEvent(event: ErrorEvent): ErrorEvent {
+export function scrubEvent(event: ErrorEvent, error?: unknown): ErrorEvent {
   const out: ErrorEvent = { type: undefined };
+
+  const requestId = requestIdOf(error);
+  if (requestId) out.tags = { request_id: requestId };
 
   if (event.event_id) out.event_id = event.event_id;
   if (event.timestamp !== undefined) out.timestamp = event.timestamp;

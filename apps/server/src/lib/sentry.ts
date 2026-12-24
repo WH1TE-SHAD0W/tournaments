@@ -17,6 +17,7 @@ import { errorClass, errorCode, PublicAnswerError, safeError } from './error-inf
 import type { ErrorReporter } from './errors.js';
 import { redact } from './redact.js';
 import { releaseOf } from './release.js';
+import { currentRequestId } from './request-id.js';
 
 /**
  * Server-side Sentry (PLT-006 item 1, server half; PRV-005 item 3).
@@ -33,7 +34,7 @@ import { releaseOf } from './release.js';
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
  * stack frames' file, function and line go out, for a public answer that fails its schema the issue
  * codes and field paths, with the request's method and its path without a query
- * string (token paths masked by `redact`).
+ * string (token paths masked by `redact`) and the request's id, the one its log lines carry (#1540).
  */
 
 const REDACTED = '[redacted]';
@@ -47,7 +48,7 @@ const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tags the reporter sets; anything else on an event is dropped. */
-const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues']);
+const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues', 'request_id']);
 
 /** A request path for an error report: no query string or fragment, no tokens, emails or phone numbers. */
 export function scrubPath(path: string): string {
@@ -174,7 +175,7 @@ export interface SentryReporterOptions {
 
 export interface SentryReporter {
   report: ErrorReporter;
-  /** The error that ends the process: no request, so only its class, code, stack and which way it escaped. */
+  /** The error that ends the process: its class, code, stack, which way it escaped and, when it is known, the request's id. */
   reportCrash(err: unknown, origin: CrashOrigin): void;
   /** Send what is queued (tests and shutdown). */
   flush(timeoutMs?: number): Promise<boolean>;
@@ -262,7 +263,8 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
       const scope = new Scope();
       scope.setClient(client);
-      scope.setTags({ method: c.req.method, path, ...(code ? { code } : {}) });
+      const requestId = currentRequestId();
+      scope.setTags({ method: c.req.method, path, ...(code ? { code } : {}), ...(requestId ? { request_id: requestId } : {}) });
       if (err instanceof PublicAnswerError) {
         // Sentry takes tags of up to 200 characters.
         const issues = err.issues.map((issue) => `${issue.code} ${issue.path}`.trim()).join(', ').slice(0, 200);
@@ -277,7 +279,8 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       scope.setClient(client);
       scope.setLevel('fatal');
       const code = errorCode(err);
-      scope.setTags({ origin, ...(code ? { code } : {}) });
+      const requestId = currentRequestId();
+      scope.setTags({ origin, ...(code ? { code } : {}), ...(requestId ? { request_id: requestId } : {}) });
       scope.captureException(safeError(err), { mechanism: { type: origin, handled: false } });
     },
     async flush(timeoutMs = 2000) {

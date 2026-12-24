@@ -2,6 +2,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from '../db/schema.js';
 import { createLogger, type Logger } from './logger.js';
+import { outsideRequests } from './request-id.js';
 
 /** Drizzle database instance bound to the combined module schema. */
 export type Db = NodePgDatabase<typeof schema> & {
@@ -43,12 +44,12 @@ export function createPool(connectionString: string, logger: Logger = createLogg
     keepAlive: true,
   });
   pool.on('error', (err) => {
-    logger.warn('database pool connection error', { code: errorCode(err) });
+    outsideRequests(() => logger.warn('database pool connection error', { code: errorCode(err) }));
   });
   pool.on('connect', (client) => {
     // pg-pool only listens to idle clients; this covers one that is checked out between two queries
     client.on('error', (err) => {
-      logger.warn('database client connection error', { code: errorCode(err) });
+      outsideRequests(() => logger.warn('database client connection error', { code: errorCode(err) }));
     });
   });
   return pool;
