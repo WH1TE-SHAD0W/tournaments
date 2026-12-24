@@ -1,14 +1,17 @@
 import type { Logger } from '../../lib/logger.js';
+import { releaseOf } from '../../lib/release.js';
 import { sentryIngestOrigin } from '../../lib/security-headers.js';
 
 /**
  * The only settings the browser may learn from the server (REG-002 AC3, PLT-006).
- * Both are public by nature. Adding a name here makes it public: never add a
+ * All are public by nature. Adding a name here makes it public: never add a
  * secret, and never build this object by looping over the environment.
  */
 export interface PublicConfig {
   turnstileSiteKey: string | null;
   sentryDsn: string | null;
+  /** The running version, the full commit SHA of the image; the repository is public. */
+  release: string | null;
 }
 
 type ConfigEnv = Readonly<Record<string, string | undefined>>;
@@ -47,6 +50,7 @@ export function getPublicConfig(env: ConfigEnv = process.env): PublicConfig {
   return {
     turnstileSiteKey: clean(env.TURNSTILE_SITE_KEY),
     sentryDsn: publicSentryDsn(clean(env.SENTRY_DSN)),
+    release: releaseOf(env.APP_RELEASE),
   };
 }
 

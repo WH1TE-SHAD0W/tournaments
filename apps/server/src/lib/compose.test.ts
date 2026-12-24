@@ -88,3 +88,14 @@ describe('SMTP settings in every Compose file (ADM-001 AC1, #698)', () => {
     }
   });
 });
+
+describe('The app knows its version (PLT-006 item 3, #1545)', () => {
+  for (const file of ['compose.yml', 'staging.yml', 'production.yml', 'cluster/cluster.yml']) {
+    it(`PLT-006 AC3: compose/${file} passes the image tag to the app, and only to it`, () => {
+      const text = readFileSync(resolve(REPO_ROOT, 'compose', file), 'utf8');
+      const app = /^ {2}app:\r?\n([\s\S]*?)(?=^ {2}[a-z])/m.exec(text)?.[1] ?? '';
+      expect(app).toMatch(/^ {6}APP_RELEASE: \$\{IMAGE_TAG\}\r?$/m);
+      expect(text.match(/APP_RELEASE/g)).toHaveLength(1);
+    });
+  }
+});

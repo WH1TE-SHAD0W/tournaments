@@ -10,6 +10,7 @@ import { seedAdmins } from './modules/auth/seed.js';
 import { installCrashHandlers } from './lib/crash.js';
 import { errorClass, errorCode } from './lib/error-info.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
+import { releaseOf } from './lib/release.js';
 import { combineReporters, createSentryReporter } from './lib/sentry.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
@@ -29,7 +30,11 @@ try {
 
 /** PLT-006 item 1: unexpected errors go to the log and, when SENTRY_DSN is set, to Sentry (scrubbed, PRV-005). */
 const logger = createLogger();
-const sentry = createSentryReporter({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
+const sentry = createSentryReporter({
+  dsn: env.SENTRY_DSN,
+  environment: env.NODE_ENV,
+  release: releaseOf(process.env.APP_RELEASE),
+});
 // Before anything that can fail: an error nobody catches is logged without its values, reported, and ends the process.
 installCrashHandlers({ logger, sentry });
 

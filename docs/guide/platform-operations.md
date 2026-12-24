@@ -68,6 +68,11 @@ requests answer `503` and are only logged (`database not available for a request
 the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
 the server's log by the time and the path.
 
+Every report carries the version that was running, as its **release** in Sentry: the full commit SHA of the deployed
+image (PLT-006 item 3). Filter by it to see whether an error came with a deploy or went away after a rollback. A browser
+learns the version from the server when the page loads, so an error reported around a deploy can carry the version before
+or after. In development reports have no release.
+
 Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
 how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
 a server at most 5 a minute for the same failure; every server failure still has its log line. A reload of the page

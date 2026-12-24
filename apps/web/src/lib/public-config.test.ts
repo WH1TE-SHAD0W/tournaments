@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TURNSTILE_TEST_SITE_KEY,
   loadPublicConfig,
+  releaseFor,
   reloadPublicConfig,
   resetPublicConfig,
   sentryDsnFor,
@@ -13,7 +14,7 @@ function answer(body: unknown, ok = true) {
   return vi.fn<FetchConfig>().mockResolvedValue({ ok, json: () => Promise.resolve(body) });
 }
 
-const READY_EMPTY = { status: 'ready', config: { turnstileSiteKey: null, sentryDsn: null } };
+const READY_EMPTY = { status: 'ready', config: { turnstileSiteKey: null, sentryDsn: null, release: null } };
 
 describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
   beforeEach(() => {
@@ -27,12 +28,14 @@ describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
     const fetchConfig = answer({
       turnstileSiteKey: 'made-up-site-key',
       sentryDsn: 'https://k@o0.ingest.example.test/1',
+      release: 'abcdef1234567890abcdefabcdefabcdefabcdef',
     });
     await expect(loadPublicConfig(fetchConfig)).resolves.toEqual({
       status: 'ready',
       config: {
         turnstileSiteKey: 'made-up-site-key',
         sentryDsn: 'https://k@o0.ingest.example.test/1',
+        release: 'abcdef1234567890abcdefabcdefabcdefabcdef',
       },
     });
   });
@@ -128,7 +131,7 @@ describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
   it('REG-002 AC3: a key from the server wins in both builds', () => {
     const state = {
       status: 'ready',
-      config: { turnstileSiteKey: 'made-up-site-key', sentryDsn: null },
+      config: { turnstileSiteKey: 'made-up-site-key', sentryDsn: null, release: null },
     } as const;
     expect(turnstileKeyFor(state, null)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
     expect(turnstileKeyFor(state, TURNSTILE_TEST_SITE_KEY)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
@@ -137,9 +140,17 @@ describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
   it('PLT-006: the Sentry address is read only from a ready state', () => {
     const dsn = 'https://k@o0.ingest.example.test/1';
     expect(
-      sentryDsnFor({ status: 'ready', config: { turnstileSiteKey: null, sentryDsn: dsn } }),
+      sentryDsnFor({ status: 'ready', config: { turnstileSiteKey: null, sentryDsn: dsn, release: null } }),
     ).toBe(dsn);
     expect(sentryDsnFor({ status: 'unavailable' })).toBeNull();
     expect(sentryDsnFor(READY_EMPTY as never)).toBeNull();
+  });
+
+  it('PLT-006 AC3: the version is read only from a ready state', () => {
+    const release = 'abcdef1234567890abcdefabcdefabcdefabcdef';
+    expect(
+      releaseFor({ status: 'ready', config: { turnstileSiteKey: null, sentryDsn: null, release } }),
+    ).toBe(release);
+    expect(releaseFor({ status: 'unavailable' })).toBeNull();
   });
 });

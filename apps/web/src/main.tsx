@@ -1,6 +1,6 @@
 import './lib/i18n';
 import { dropEarlyReports, flushEarlyReports, initSentry, reactRootOptions, startEarlyCapture } from './lib/sentry';
-import { loadPublicConfig, sentryDsnFor } from './lib/public-config';
+import { loadPublicConfig, releaseFor, sentryDsnFor } from './lib/public-config';
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -16,7 +16,8 @@ import './index.css';
 // errors before that are kept and sent then, or dropped if Sentry stays off.
 startEarlyCapture();
 void loadPublicConfig().then((state) => {
-  if (initSentry({ dsn: sentryDsnFor(state), MODE: (import.meta as unknown as { env: { MODE?: string } }).env.MODE })) {
+  const mode = (import.meta as unknown as { env: { MODE?: string } }).env.MODE;
+  if (initSentry({ dsn: sentryDsnFor(state), MODE: mode, release: releaseFor(state) })) {
     flushEarlyReports();
   } else {
     dropEarlyReports();

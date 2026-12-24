@@ -58,6 +58,8 @@ services:
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # The version error reports carry (PLT-006 item 3): the tag of the image above.
+      APP_RELEASE: ${IMAGE_TAG}
       REGISTRATION_RATE_LIMIT: ${REGISTRATION_RATE_LIMIT:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
