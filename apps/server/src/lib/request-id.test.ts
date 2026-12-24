@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { Hono } from 'hono';
@@ -34,6 +37,8 @@ function sentry() {
   const bodies: string[] = [];
   const reporter = createSentryReporter({
     dsn: 'https://testkey@o0.ingest.example.test/42',
+    logger: createLogger(() => {}),
+    countFile: join(mkdtempSync(join(tmpdir(), 'request-id-')), 'count.json'),
     transport: (options) =>
       createTransport(options, async (request) => {
         bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));

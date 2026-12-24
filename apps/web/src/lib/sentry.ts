@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react';
-import { createReportLimit } from './sentry-limit';
+import { limitReport } from './sentry-limit';
 import { scrubBreadcrumb, scrubEvent } from './sentry-scrub';
 
 interface SentryEnv {
@@ -32,8 +32,8 @@ function isHttpDsn(value: string): boolean {
  * run time (`GET /api/config`, #699), not from the build; with none (or an invalid one)
  * Sentry stays completely off.
  * Default data collection, tracing and session replay are disabled; every event
- * passes the privacy filter in `sentry-scrub.ts` (PLT-006 AC2), then the per-page-load
- * limit in `sentry-limit.ts`.
+ * passes the privacy filter in `sentry-scrub.ts` (PLT-006 AC2), then the daily limit
+ * in `sentry-limit.ts`.
  */
 export function initSentry(
   env: SentryEnv = {},
@@ -43,7 +43,6 @@ export function initSentry(
   if (!dsn || !isHttpDsn(dsn)) {
     return false;
   }
-  const limit = createReportLimit();
   Sentry.init({
     dsn,
     environment: env.MODE,
@@ -67,10 +66,10 @@ export function initSentry(
       Sentry.httpContextIntegration(),
       Sentry.breadcrumbsIntegration({ dom: false }),
     ],
-    tracesSampleRate: 0,
+    // Errors only: no tracesSampleRate, as setting it at all (even 0) turns span handling on.
     sendClientReports: false,
     attachStacktrace: true,
-    beforeSend: (event, hint) => limit(scrubEvent(event, hint.originalException)),
+    beforeSend: (event, hint) => limitReport(scrubEvent(event, hint.originalException), hint.originalException),
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
     ...(options.transport ? { transport: options.transport } : {}),
   });

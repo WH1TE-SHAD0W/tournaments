@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { mkdtempSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -209,6 +212,8 @@ describe('#1539 PLT-006 AC1, PRV-005 AC3: the real server', () => {
           PORT: String(port),
           DATABASE_URL: database.connectionString,
           SENTRY_DSN: `http://testkey@127.0.0.1:${(sentry.address() as AddressInfo).port}/42`,
+          // Its own temporary folder, so its report count starts new.
+          TMPDIR: mkdtempSync(join(tmpdir(), 'crash-test-')),
           CRASH_TEST_KIND: kind,
           CRASH_TEST_NAME: NAME,
         },

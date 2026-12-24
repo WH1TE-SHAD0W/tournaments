@@ -87,11 +87,24 @@ image (PLT-006 item 3). Filter by it to see whether an error came with a deploy 
 learns the version from the server when the page loads, so an error reported around a deploy can carry the version before
 or after. In development reports have no release.
 
-Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
-how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
-a server at most 5 a minute for the same failure; every server failure still has its log line. A reload of the page
-starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
-`cross_origin`.
+Reports are limited, so that all servers and browsers together fit Sentry's free plan (5,000 errors a month). A count in
+Sentry is therefore not how often something happened; the server's log has a line for every server failure.
+
+- **Each browser** sends at most 3 reports in 24 hours, also after a reload, and each error once: the same class at the
+  same place (failed API calls with a different status or code count apart). Errors from another site's script show as one issue, "Script error.", tagged `cross_origin`; it is
+  sent once a day and is one of the 3. A browser that cannot store its count sends nothing.
+- **Each server** sends at most 10 reports in an hour and 20 in 24 hours, crashes included. Of one kind (the same class,
+  code and route, or for a crash the same place) it sends at most 3 in an hour and 6 in 24 hours. The count is the file
+  `tournaments-sentry-reports.json` in the container's temporary folder: it survives a restart, and a deploy starts it
+  again.
+
+Three lines in the server's log are about these limits:
+
+| `msg` | What it means |
+|---|---|
+| `sentry reports held back` | `count` failures were not sent to Sentry since the last such line (at most one line an hour); look in the log for `unexpected error` and `server crashed` |
+| `sentry report count was damaged, nothing is reported for a day` | the file could not be read and was replaced; a deploy starts a new count |
+| `sentry report count cannot be written, nothing is reported` | the disk is full or the folder is not writable; reports start again when it can be written |
 
 **Warnings in the app's log.** Some failures do not show as an error on any screen; each writes one line with a
 `code` and no player data:
