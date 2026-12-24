@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase } from './test-db.js';
@@ -16,6 +16,8 @@ import { tournaments, verification } from '../db/schema.js';
 
 /** In the error's class name (which a log line shows) and in its message (which it does not). */
 const MARKER = 'Marker1581Error';
+/** The counter of Sentry reports (item 7), the only file the server may write. */
+const COUNTER_FILE = 'tournaments-sentry-reports.json';
 const WRITE_LINE = 'test-saw-a-file-write ';
 
 /**
@@ -188,10 +190,11 @@ describe('PLT-006 item 4: the app keeps no log of its own', () => {
       .split('\n')
       .filter((line) => line.startsWith(WRITE_LINE))
       .map((line) => line.slice(WRITE_LINE.length));
-    // Item 7: one small file in the temporary folder. It may be written beside itself first and then renamed.
-    expect(written.filter((file) => file !== 'fd' && dirname(file) !== temp)).toEqual([]);
+    // Item 7: one small file in the temporary folder, written beside itself first and then renamed (#1578).
+    const allowed = [join(temp, COUNTER_FILE), join(temp, `${COUNTER_FILE}.tmp`)];
+    expect(written.filter((file) => !allowed.includes(file))).toEqual([]);
     const left = readdirSync(temp);
-    expect(left.length).toBeLessThanOrEqual(1);
+    expect(left.filter((name) => name !== COUNTER_FILE)).toEqual([]);
     for (const name of left) expect(readFileSync(join(temp, name), 'utf8')).not.toContain(MARKER);
   });
 
