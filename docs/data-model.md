@@ -359,8 +359,9 @@ No other index exists; foreign-key columns have no index of their own.
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
 | `refreshments` | each time a player received food | with the player's data (PRV-004) or the tournament |
-| `rate_limits.key` | client IP address | counters whose window ended over a day ago are purged (on about 1 in 100 sign-in attempts) |
-| `user.email`, `user.name`, `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
+| `rate_limits.key` | client IP address | 24 hours after the window started, by a timer that runs every 10 minutes (PRV-003 item 4) |
+| `user.email`, `user.name` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
+| `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | once the session or the code has expired, by the same timer (PRV-003 item 4) |
 
 Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 asks that backups taken
 after a deletion do not hold the data.
