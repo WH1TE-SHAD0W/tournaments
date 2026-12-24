@@ -139,6 +139,8 @@ export interface TournamentSettingsChange {
   tapToConfirm?: boolean;
   /** ADM-002 item 1: whether the TV card shows a player's used timeout (on when absent). */
   tvTimeoutIcon?: boolean;
+  /** SPN-011: the support switch and bank details. */
+  support?: { enabled?: boolean; iban?: string; recipient?: string; text?: string };
 }
 
 /**

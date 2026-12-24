@@ -1,6 +1,6 @@
 import type { Db } from '../../lib/db.js';
 import { getTournamentSummary } from '../tournament/service.js';
-import { resolveTvTimeoutIcon } from '../tournament/validation.js';
+import { resolveSupport, resolveTvTimeoutIcon } from '../tournament/validation.js';
 import { divisionsService } from '../divisions/service.js';
 import type { PublicTournament } from './schemas.js';
 
@@ -26,6 +26,7 @@ export async function getPublicTournament(db: Db, tournamentId?: string): Promis
     venue: row.venue,
     divisions: sorted.map((d) => ({ id: d.id, name: d.name, stage: d.stage })),
     tvTimeoutIcon: resolveTvTimeoutIcon(row.settings),
+    support: resolveSupport(row.settings),
     // REG-001 item 6, DSH-012 items 6-8: whether the registration window is open, a yes or no only.
     registrationOpen: row.registrationOpen,
   };
