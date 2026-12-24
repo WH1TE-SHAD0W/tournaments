@@ -55,6 +55,12 @@ Follow it step by step. The owner sets the defaults and vetoes by exception (AGE
    - every requirement starting as `accepted`;
    - every unsettled item as an **Open:** line.
 
+   **A new feature gets a new spec PR:** its own spec issue, its own branch from `main` and its own
+   PR. Never add a second feature to a spec PR that is still open, also when both come up in one
+   session. Only changes to the same feature go into its open PR. When a feature changes
+   requirements that another open spec PR adds, tell the owner which PR to merge first, and open the
+   second one from the `main` that contains it.
+
    The owner merges it, or tells you to.
 4. **Draft the task list** from the merged spec, and show it to the owner before filing. These are
    the layers of a module; bundle coupled ones into one task, within the size cap (*Conventions*):
