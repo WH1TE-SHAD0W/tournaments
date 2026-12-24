@@ -25,6 +25,7 @@ declare global {
         theme?: 'light' | 'dark' | 'auto';
       }) => string;
       reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
     };
   }
 }
@@ -132,32 +133,17 @@ export function PlayerRegistration({
     };
   }, []);
 
-  useEffect(() => {
-    if (!siteKey) return;
-    const widgetSiteKey: string = siteKey;
-    // Load Cloudflare Turnstile script dynamically
-    const scriptId = "cloudflare-turnstile-script";
-    if (window.turnstile) {
-      renderWidget();
-    } else if (!document.getElementById(scriptId)) {
-      const script = document.createElement("script");
-      script.id = scriptId;
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      script.async = true;
-      script.defer = true;
-      script.onload = () => {
-        renderWidget();
-      };
-      document.body.appendChild(script);
-    } else {
-      renderWidget();
-    }
-
-    function renderWidget() {
-      if (window.turnstile) {
+  // The Turnstile widget lives exactly as long as its container (REG-002 AC3, #1529): a ref callback, because its
+  // clean-up runs while the element is still on the page, which `turnstile.remove` needs; an effect's runs too late.
+  const turnstileContainer = useCallback(
+    (container: HTMLDivElement | null) => {
+      if (!container || !siteKey) return;
+      let widgetId: string | undefined;
+      const renderWidget = () => {
+        if (!window.turnstile) return;
         try {
-          widgetIdRef.current = window.turnstile.render("#turnstile-container", {
-            sitekey: widgetSiteKey,
+          widgetId = window.turnstile.render(container, {
+            sitekey: siteKey,
             callback: (token: string) => {
               setTurnstileToken(token);
               setErrors(curr => ({ ...curr, turnstile: undefined }));
@@ -171,12 +157,47 @@ export function PlayerRegistration({
             },
             theme: 'auto',
           });
+          widgetIdRef.current = widgetId;
         } catch (_err) {
           // Ignore duplicate renders or container issues during hot reload
         }
+      };
+
+      // Load Cloudflare's script once. Every visit listens for it itself, so that a form left and reopened while
+      // it is still loading gets its widget (#1530).
+      let script: HTMLElement | null = null;
+      if (window.turnstile) {
+        renderWidget();
+      } else {
+        const scriptId = "cloudflare-turnstile-script";
+        script = document.getElementById(scriptId);
+        const added = !script;
+        if (!script) {
+          const tag = document.createElement("script");
+          tag.id = scriptId;
+          tag.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          tag.async = true;
+          tag.defer = true;
+          script = tag;
+        }
+        script.addEventListener("load", renderWidget);
+        if (added) document.body.appendChild(script);
       }
-    }
-  }, [siteKey, t]);
+
+      return () => {
+        script?.removeEventListener("load", renderWidget);
+        setTurnstileToken("");
+        widgetIdRef.current = undefined;
+        if (widgetId === undefined) return;
+        try {
+          window.turnstile?.remove(widgetId);
+        } catch (_err) {
+          // Cloudflare no longer knows the widget: nothing is left to remove.
+        }
+      };
+    },
+    [siteKey, t],
+  );
 
   // When a closed or full page replaces the form, focus moves to its heading; after "try again" it goes back to the form.
   useEffect(() => {
@@ -563,7 +584,7 @@ export function PlayerRegistration({
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
               {keyState.status === "key" || keyState.status === "loading" ? (
-                <div id="turnstile-container" className="flex justify-center" />
+                <div id="turnstile-container" ref={turnstileContainer} className="flex justify-center" />
               ) : (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
                   <span className="text-sm text-destructive">{t(keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>

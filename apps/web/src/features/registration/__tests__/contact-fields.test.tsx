@@ -63,6 +63,7 @@ describe('REG-002 AC1: optional phone and email fields', () => {
       },
       // A real widget hands out a fresh token on reset (a refused attempt used the first one up).
       reset: () => issue('test-turnstile-token-2'),
+      remove: () => {},
     };
     mockRegisterPost.mockResolvedValue({ ok: true, json: async () => ({ personalToken: 'test-token-not-real' }) });
   });

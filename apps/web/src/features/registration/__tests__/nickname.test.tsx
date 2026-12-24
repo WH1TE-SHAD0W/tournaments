@@ -52,6 +52,7 @@ describe('REG-008: the public name on the registration form', () => {
         return 'widget-1';
       },
       reset: () => issue('test-turnstile-token-2'),
+      remove: () => {},
     };
     mockPost.mockResolvedValue({ ok: true, json: async () => ({ player: { name: 'Kubo', status: 'active' }, personalToken: 'example-not-a-secret' }) });
   });

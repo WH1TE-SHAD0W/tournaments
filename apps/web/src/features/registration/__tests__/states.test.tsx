@@ -60,6 +60,7 @@ let widgetDrawn = 0;
         return 'widget-1';
       },
       reset: () => issue('test-turnstile-token-2'),
+      remove: () => {},
     };
   });
   afterEach(() => {
@@ -233,7 +234,7 @@ describe('REG-005 AC3: the confirmation page says which status the player has', 
     stubGet(open);
     window.history.pushState({}, '', '/register?t=test-key-not-real');
     let drawn = 0;
-    window.turnstile = { render: (_c, o) => { drawn += 1; o.callback('t'); return 'w'; }, reset: () => {} };
+    window.turnstile = { render: (_c, o) => { drawn += 1; o.callback('t'); return 'w'; }, reset: () => {}, remove: () => {} };
     mockRegisterPost.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ personalToken: 'test-token-not-real', player: { status: 'waitlist' } }),

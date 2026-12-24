@@ -41,7 +41,7 @@ describe('REG-003 AC1: from the form to the link on the confirmation page when t
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
     // The site key arrives from the server first; the widget (and its token) is drawn after it.
     let drawn = 0;
-    window.turnstile = { render: (_c, o) => { drawn += 1; o.callback('test-turnstile-token'); return 'w'; }, reset: () => {} };
+    window.turnstile = { render: (_c, o) => { drawn += 1; o.callback('test-turnstile-token'); return 'w'; }, reset: () => {}, remove: () => {} };
     mockRegisterPost.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ personalToken: 'tok_memory_only_1', player: { status: 'pending' } }),
