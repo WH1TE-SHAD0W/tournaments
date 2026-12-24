@@ -126,6 +126,11 @@ change a workflow to ask for the `staging` runner; the approval is the second ba
 stops with its exit code; the script's own output and its way back are in
 `/srv/tournaments/deploy-logs/<sha>.log` on the VM (mode 600, the deploy user only), never in the public workflow
 log. That file is private (PRV-005 item 6, section 2.2): read it on the VM, never paste a line of it anywhere.
+Each deploy from the pipeline keeps the newest 5 of these files and deletes the older ones (PLT-005 item 4), so copy
+nothing off the VM to save it: look at a failed deploy's file before 5 more deploys. A VM that already runs needs
+nothing by hand: the first deploy with this change (#1583) deletes the old files. To check, as `deploy` on the staging VM:
+`ls -lt /srv/tournaments/deploy-logs` shows at most 5 files, the newest one of the last deploy (*not tried yet*).
+After going back to a SHA from before #1583 there can be more, until the next deploy that has it.
 
 Runs of the main entry queue one at a time and a running one is never cancelled (concurrency group `pipeline-main`).
 A run deploys its own SHA once it has pushed that SHA's image, even when `main` has moved on by bot-only commits
