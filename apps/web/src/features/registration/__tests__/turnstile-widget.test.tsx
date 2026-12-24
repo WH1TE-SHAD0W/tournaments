@@ -324,3 +324,14 @@ describe('REG-002 AC3: the Turnstile script stalls (#1576)', () => {
     expect(await sentToken()).toBe('token-1');
   });
 });
+
+describe('PLT-006 AC1: errors inside the Turnstile script can be read (#1548)', () => {
+  it('PLT-006 AC1: #1548 every script tag, also after "try again", asks for the script with crossorigin', async () => {
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    expect(script()!.getAttribute('crossorigin')).toBe('anonymous');
+    act(() => void script()!.dispatchEvent(new Event('error')));
+    fireEvent.click(screen.getByRole('button', { name: 'tryAgainBtn' }));
+    expect(script()!.getAttribute('crossorigin')).toBe('anonymous');
+  });
+});

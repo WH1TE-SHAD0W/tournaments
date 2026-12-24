@@ -91,7 +91,8 @@ Reports are limited, so that one repeating error cannot use up the Sentry plan's
 how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place; failed API calls with a different status or code count apart) and 2 more "Script error.", and
 a server at most 5 a minute for the same failure; every server failure still has its log line. A reload of the page
 starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
-`cross_origin`.
+`cross_origin`. An error inside Cloudflare's Turnstile script is not one of them: its report has the message and the
+file, `/turnstile/v0/api.js`.
 
 **Warnings in the app's log.** Some failures do not show as an error on any screen; each writes one line with a
 `code` and no player data:
