@@ -142,11 +142,16 @@ describe('DSH-016: the public progress read', () => {
       await addPlayers(ctx.db, ['a1', 'a2']);
       await match(ctx.db, 'completed');
       await ctx.db.insert(tournaments).values({ id: 'other', name: 'Druhý', date: '2026-12-30', venue: 'Košice', status: 'Running', settings: '{}', registrationKeyHash: 'h2', refereePinHash: 'h', pinVersion: 1 });
+      // A different number present in each, so a count over every tournament would show.
+      await ctx.db.update(players).set({ arrivedAt: ARRIVED });
+      for (const n of [1, 2, 3]) {
+        await ctx.db.insert(players).values({ tournamentId: 'other', name: `Peter Novák ${n}`, personalTokenHash: `test-token-not-real-other-${n}`, arrivedAt: ARRIVED });
+      }
       const own = await progress(ctx.db);
       const other = await progress(ctx.db, 'other');
       expectPublicResponse(own.body, publicProgressSchema);
-      expect(own.body).toEqual({ presentPlayers: 0, playingPlayers: 2, playedMatches: 1, totalMatches: 1, playoffsPending: false });
-      expect(other.body).toEqual({ presentPlayers: 0, playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false });
+      expect(own.body).toEqual({ presentPlayers: 2, playingPlayers: 2, playedMatches: 1, totalMatches: 1, playoffsPending: false });
+      expect(other.body).toEqual({ presentPlayers: 3, playingPlayers: 0, playedMatches: 0, totalMatches: 0, playoffsPending: false });
       const unknown = await progress(ctx.db, 'nope000000');
       expect(unknown.res.status).toBe(404);
       expect(unknown.body).toEqual({ code: 'NOT_FOUND' });
