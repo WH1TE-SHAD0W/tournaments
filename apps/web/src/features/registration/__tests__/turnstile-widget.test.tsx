@@ -252,6 +252,8 @@ describe('REG-002 AC3: the Turnstile script stalls (#1576)', () => {
     expect(screen.getByText('turnstileLoading')).toBeTruthy();
     expect(script()).not.toBeNull();
     expect(script()).not.toBe(stalled);
+    // Its own address: the browser would join the same address to the request that hangs.
+    expect((script() as HTMLScriptElement).src).not.toBe((stalled as HTMLScriptElement).src);
     act(() => loadScript(turnstile.api));
     expect((screen.getByLabelText(/nameLabel/) as HTMLInputElement).value).toBe('Jakub Kováč');
     fireEvent.submit(document.querySelector('form')!);

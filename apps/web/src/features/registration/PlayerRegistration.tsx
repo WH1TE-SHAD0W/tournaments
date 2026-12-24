@@ -35,6 +35,13 @@ const TURNSTILE_SCRIPT_ID = "cloudflare-turnstile-script";
 const TURNSTILE_SCRIPT_DONE = "turnstile-script-done";
 // A request that hangs gives no event for minutes, so after this long the form says so and offers to try again (#1576).
 const TURNSTILE_WAIT_MS = 10_000;
+// Each new try has its own address: a browser joins a request for the same address to the one that still hangs.
+let scriptTries = 0;
+const turnstileScriptUrl = () => {
+  const url = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  scriptTries += 1;
+  return scriptTries === 1 ? url : `${url}&try=${scriptTries}`;
+};
 
 type ContactFields = { phone: boolean; email: boolean };
 const NO_CONTACT_FIELDS: ContactFields = { phone: false, email: false };
@@ -200,7 +207,7 @@ export function PlayerRegistration({
         if (!document.getElementById(TURNSTILE_SCRIPT_ID)) {
           const tag = document.createElement("script");
           tag.id = TURNSTILE_SCRIPT_ID;
-          tag.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          tag.src = turnstileScriptUrl();
           tag.async = true;
           tag.defer = true;
           const done = () => {
@@ -627,9 +634,8 @@ export function PlayerRegistration({
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
               {widgetPossible && <div key={widgetAttempt} id="turnstile-container" ref={turnstileContainer} className="flex justify-center" />}
-              {widgetPossible && widget === "loading" && (
-                <span className="registration-check-loading text-sm text-muted-foreground text-center" role="status">{t("turnstileLoading")}</span>
-              )}
+              {/* Always there, so that a screen reader announces the text when it changes. */}
+              <span className="registration-check-loading text-sm text-muted-foreground text-center" role="status">{widgetPossible && widget === "loading" ? t("turnstileLoading") : null}</span>
               {(!widgetPossible || widget === "failed") && (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
                   <span className="text-sm text-destructive">{t(keyState.status === "not-set-up" ? "notSetUpText" : "notReadyText")}</span>

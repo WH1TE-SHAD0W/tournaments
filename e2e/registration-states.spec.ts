@@ -118,7 +118,8 @@ test('REG-002 AC3: #1576 a Turnstile script that hangs shows a loading text, the
   // Never answered: the request hangs until the page is closed.
   const hang = () => {};
   await page.route(script, hang);
-  await page.goto('/t/e2e/register');
+  // Not the `load` event: the hanging script may hold it back.
+  await page.goto('/t/e2e/register', { waitUntil: 'domcontentloaded' });
   const loading = page.getByText('Načítava sa overenie proti robotom…');
   await expect(loading).toBeVisible();
   await page.getByLabel(/Meno a priezvisko/).fill('Jakub Kováč');
