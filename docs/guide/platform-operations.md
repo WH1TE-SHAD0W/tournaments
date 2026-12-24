@@ -151,7 +151,8 @@ key and uploaded to a **private EU bucket** outside DkIT (Cloudflare R2 with EU 
   bucket, is in `backup_rclone.conf` next to the `.env` (mode 600); the script only uploads with it.
 - It never starts the database and skips its run while a deploy holds the deploy lock (the deploy takes its own
   backup; the cluster's deploy uploads one first).
-- One log line per run (single node: `/srv/tournaments/backup.log`; cluster: `journalctl -u tournaments-backup.service`):
+- One log line per run (single node: `/srv/tournaments/backup.log`, at most 1 MB, with the lines before it in
+  `backup.log.1`, PLT-005 item 4; cluster: `journalctl -u tournaments-backup.service`):
   `ok: ...` (exit code 0), `FAILED: ...` (exit code 1, nothing new kept) or `NOT UPLOADED: ...` (exit code 2, the dump
   is on the VM only; the next run tries again). No secret, key, bucket, host name or player data is printed.
 - **When backups stop, the owner's phone is alerted** (PLT-007 item 3): each run that uploaded its dump calls

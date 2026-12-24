@@ -42,11 +42,10 @@ The server side is `GET /api/admin/accounts/pending` and `POST /api/admin/accoun
   tournament answers as if it did not exist.
 
 ## Sign in
-1. Open `/admin/sign-in` (any address under `/admin` sends you there when you are signed out, and brings you
-   back to the page you asked for after you sign in). **Pre organizátorov** in the header of `/`, `/turnaje` and `/navod`
+1. Open `/admin/sign-in`. After sign-in you land on your tournament list. (Any address under `/admin` sends you there
+   when you are signed out, and brings you back to the page you asked for after you sign in.) **Pre organizátorov** in the header of `/`, `/turnaje` and `/navod`
    opens the same screen (DSH-014). **Admin** in a tournament's header (`/t/<id>/admin`)
-   signs you in straight to that tournament's console. With exactly one active tournament, a signed-out
-   `/admin` does the same; signed in, `/admin` stays the tournament list (PLT-014).
+   signs you in straight to that tournament's console. `/admin` itself always leads to the tournament list (PLT-014).
 2. Enter your email and password and press **Prihlásiť sa**.
 3. A wrong email and a wrong password give the same message on purpose. After too many wrong tries the screen
    shows how long to wait.
@@ -54,8 +53,8 @@ The server side is `GET /api/admin/accounts/pending` and `POST /api/admin/accoun
 
 **Sign out** with **Odhlásiť sa** at the top of the console (under 1200 px it is the last entry of **Menu**), with **Odhlásiť sa** in the header of `/`, `/turnaje` or `/navod`,
 or with **Odhlásiť sa (admin)** in a tournament's header (DSH-015). If your session ends while a page is open (for
-example because it expired, or because the password was reset elsewhere), you are sent to the sign-in screen with a message and brought back to
-the same page after signing in.
+example because it expired, or because the password was reset elsewhere), you are sent to the sign-in screen with a message; after signing in you
+land on your tournament list.
 
 ## Forgotten password
 1. On the sign-in screen press **Zabudli ste heslo?** and enter your email.

@@ -35,6 +35,9 @@ whose key is `PIN_ENCRYPTION_KEY` in the server's `.env` (PLT-013).
 - **Uložený PIN sa nedá zobraziť. Nastavte nový PIN; nahradí ten starý.** The PIN was set before the copy existed, or the
   key in `.env` changed. Referees can still sign in with it; set a new PIN to be able to show it again.
 
+While a change to the tournament's details, PINs, settings, registration or status is still saving, the button waits;
+press it once the save is done (the same for the buffet PIN).
+
 ## Set, change or show the buffet PIN
 Next to the referee PIN (below it on a phone), **SPOLOČNÝ PIN BUFETU** works the same way (BUF-001): 4 to 8 digits,
 **Uložiť PIN bufetu** (**Zmeniť PIN bufetu** with the warning on it once one is set, BUF-001 item 7), and

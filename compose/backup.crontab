@@ -4,5 +4,6 @@
 # This replaces an earlier backup line instead of adding a second one:
 #   (crontab -l 2>/dev/null | grep -v 'compose/backup.sh'; grep -v '^#' /srv/tournaments/repo/compose/backup.crontab) | crontab -
 # Turn it off with: crontab -l | grep -v 'compose/backup.sh' | crontab -
-# The log is next to the .env (that folder always exists); it holds no secrets or player data.
+# The log is next to the .env (that folder always exists); it holds no secrets or player data. backup.sh keeps it at
+# 2 files of 1 MB at most, backup.log and backup.log.1 (PLT-005 item 4).
 */5 * * * * /bin/sh /srv/tournaments/repo/compose/backup.sh production --env-file /srv/tournaments/.env >>/srv/tournaments/backup.log 2>&1

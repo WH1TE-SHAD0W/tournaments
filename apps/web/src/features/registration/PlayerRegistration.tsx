@@ -30,6 +30,19 @@ declare global {
   }
 }
 
+const TURNSTILE_SCRIPT_ID = "cloudflare-turnstile-script";
+// Sent on the document when a script tag is done, so that the open form hears of any tag, also one it did not add.
+const TURNSTILE_SCRIPT_DONE = "turnstile-script-done";
+// A request that hangs gives no event for minutes, so after this long the form says so and offers to try again (#1576).
+const TURNSTILE_WAIT_MS = 10_000;
+// Each new try has its own address: a browser joins a request for the same address to the one that still hangs.
+let scriptTries = 0;
+const turnstileScriptUrl = () => {
+  const url = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  scriptTries += 1;
+  return scriptTries === 1 ? url : `${url}&try=${scriptTries}`;
+};
+
 type ContactFields = { phone: boolean; email: boolean };
 const NO_CONTACT_FIELDS: ContactFields = { phone: false, email: false };
 // Same limits as the server (REG-002 AC1): phone 6 to 20 characters of digits, spaces, +, - and brackets; email up to 254.
@@ -85,8 +98,10 @@ export function PlayerRegistration({
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const wasBlockedRef = useRef(false);
   const widgetIdRef = useRef<string | undefined>(undefined);
-  // Cloudflare's script did not arrive (#1531): the form says so in place of the widget and offers to load it again.
-  const [scriptFailed, setScriptFailed] = useState(false);
+  // What stands in the widget's place: a loading text, the widget, or, when it did not arrive in time (#1531, #1576),
+  // the "could not load" message with a button to try again. A late script still replaces the message with the widget.
+  const [widget, setWidget] = useState<"loading" | "drawn" | "failed">("loading");
+  const [widgetAttempt, setWidgetAttempt] = useState(0);
   // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
   // nothing is shown in their place (no invented values).
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
@@ -109,6 +124,7 @@ export function PlayerRegistration({
     askForKey(true);
   };
   const siteKey = keyState.status === "key" ? keyState.siteKey : null;
+  const widgetPossible = keyState.status === "key" || keyState.status === "loading";
 
   useEffect(() => {
     let cancelled = false;
@@ -141,8 +157,14 @@ export function PlayerRegistration({
     (container: HTMLDivElement | null) => {
       if (!container || !siteKey) return;
       let widgetId: string | undefined;
+      let drawn = false;
+      const widgetFailed = () => {
+        setWidget("failed");
+        setErrors(curr => ({ ...curr, turnstile: undefined }));
+      };
       const renderWidget = () => {
-        if (!window.turnstile) return;
+        // Two tags can both arrive (a stalled one and its replacement): one widget is enough.
+        if (!window.turnstile || drawn) return;
         try {
           widgetId = window.turnstile.render(container, {
             sitekey: siteKey,
@@ -160,48 +182,53 @@ export function PlayerRegistration({
             theme: 'auto',
           });
           widgetIdRef.current = widgetId;
+          drawn = true;
+          setWidget("drawn");
         } catch (_err) {
-          // Ignore duplicate renders or container issues during hot reload
+          widgetFailed();
         }
       };
 
       // Load Cloudflare's script once. Every visit listens for it itself, so that a form left and reopened while
       // it is still loading gets its widget (#1530).
-      let script: HTMLElement | null = null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       // The script is done, with or without Turnstile: an error, or a blocker's empty answer (#1531).
       const scriptSettled = () => {
-        if (window.turnstile) return renderWidget();
-        setScriptFailed(true);
-        setErrors(curr => ({ ...curr, turnstile: undefined }));
+        clearTimeout(timer);
+        if (window.turnstile) renderWidget();
+        else widgetFailed();
       };
       if (window.turnstile) {
         renderWidget();
       } else {
-        const scriptId = "cloudflare-turnstile-script";
-        script = document.getElementById(scriptId);
-        const added = !script;
-        if (!script) {
+        document.addEventListener(TURNSTILE_SCRIPT_DONE, scriptSettled);
+        // Only the message changes: the form keeps listening, so a script that arrives later still gives its widget.
+        timer = setTimeout(widgetFailed, TURNSTILE_WAIT_MS);
+        if (!document.getElementById(TURNSTILE_SCRIPT_ID)) {
           const tag = document.createElement("script");
-          tag.id = scriptId;
-          tag.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          tag.id = TURNSTILE_SCRIPT_ID;
+          tag.src = turnstileScriptUrl();
           tag.async = true;
           tag.defer = true;
-          // A tag that brought no Turnstile goes, also when no form is open any more, so the next try loads it afresh.
-          const dropUseless = () => {
-            if (!window.turnstile) tag.remove();
+          const done = () => {
+            if (!window.turnstile) {
+              // A tag that "try again" replaced says nothing about the new one.
+              if (!tag.isConnected) return;
+              // A tag that brought no Turnstile goes, also when no form is open any more, so the next try loads it afresh.
+              tag.remove();
+            }
+            document.dispatchEvent(new Event(TURNSTILE_SCRIPT_DONE));
           };
-          tag.addEventListener("load", dropUseless);
-          tag.addEventListener("error", dropUseless);
-          script = tag;
+          tag.addEventListener("load", done);
+          tag.addEventListener("error", done);
+          document.body.appendChild(tag);
         }
-        script.addEventListener("load", scriptSettled);
-        script.addEventListener("error", scriptSettled);
-        if (added) document.body.appendChild(script);
       }
 
       return () => {
-        script?.removeEventListener("load", scriptSettled);
-        script?.removeEventListener("error", scriptSettled);
+        clearTimeout(timer);
+        document.removeEventListener(TURNSTILE_SCRIPT_DONE, scriptSettled);
+        setWidget("loading");
         setTurnstileToken("");
         widgetIdRef.current = undefined;
         if (widgetId === undefined) return;
@@ -214,6 +241,13 @@ export function PlayerRegistration({
     },
     [siteKey, t],
   );
+
+  const retryWidget = () => {
+    // A tag that hangs is replaced; if it arrives after all, it still counts.
+    if (!window.turnstile) document.getElementById(TURNSTILE_SCRIPT_ID)?.remove();
+    // A new container: the ref callback cleans up the old try and starts the next.
+    setWidgetAttempt((attempt) => attempt + 1);
+  };
 
   // When a closed or full page replaces the form, focus moves to its heading; after "try again" it goes back to the form.
   useEffect(() => {
@@ -599,18 +633,19 @@ export function PlayerRegistration({
             )}
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
-              {!scriptFailed && (keyState.status === "key" || keyState.status === "loading") ? (
-                <div id="turnstile-container" ref={turnstileContainer} className="flex justify-center" />
-              ) : (
+              {widgetPossible && <div key={widgetAttempt} id="turnstile-container" ref={turnstileContainer} className="flex justify-center" />}
+              {/* Always there, so that a screen reader announces the text when it changes. */}
+              <span className="registration-check-loading text-sm text-muted-foreground text-center" role="status">{widgetPossible && widget === "loading" ? t("turnstileLoading") : null}</span>
+              {(!widgetPossible || widget === "failed") && (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
-                  <span className="text-sm text-destructive">{t(scriptFailed || keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
-                  <button type="button" className="registration-not-ready-retry min-h-11 px-4 text-sm underline" onClick={scriptFailed ? () => setScriptFailed(false) : retryKey}>{t("tryAgainBtn")}</button>
+                  <span className="text-sm text-destructive">{t(keyState.status === "not-set-up" ? "notSetUpText" : "notReadyText")}</span>
+                  <button type="button" className="registration-not-ready-retry min-h-11 px-4 text-sm underline" onClick={widgetPossible ? retryWidget : retryKey}>{t("tryAgainBtn")}</button>
                 </div>
               )}
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
             </div>
 
-            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting || !siteKey || scriptFailed} aria-busy={submitting}>
+            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting || !siteKey || widget === "failed"} aria-busy={submitting}>
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>

@@ -61,8 +61,10 @@ everything else is kept to the minimum and removed when no longer needed.
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
   `apps/web/src/features/exports/EventDataCard.tsx`, tests `apps/web/src/features/exports/__tests__/EventData.test.tsx` and
-  `e2e/admin-event-data.spec.ts`); item 3's test and item 4 wait for their issue
-  (item 4's stored replies are removed since #705)
+  `e2e/admin-event-data.spec.ts`); item 3's table list and item 4 by #1580 (`startExpiredRowCleanup`
+  in `apps/server/src/lib/expired-rows.ts`, tests `apps/server/src/lib/expired-rows.test.ts` and `apps/server/src/db/schema-tables.test.ts`;
+  item 4's stored replies are removed since #705, test `apps/server/src/modules/idempotency/stored-replies.test.ts`); item 3's
+  look for an error in every table waits for PLT-006 item 4's test (#1581)
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.

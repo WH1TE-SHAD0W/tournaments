@@ -268,6 +268,37 @@ export async function sweepSql(stack: SweepStack, text: string, params: unknown[
   });
 }
 
+/**
+ * Test only: makes the real server's next tournament save slow. A connection of its own locks the stack's tournament rows,
+ * so a save waits for them (reads and audit entries do not) until the returned function is called. Nothing of the server
+ * is faked (#733).
+ */
+export async function holdTournamentSaves(stack: SweepStack): Promise<() => Promise<void>> {
+  const script = [
+    "import pg from 'pg';",
+    'const client = new pg.Client({ connectionString: process.env.E2E_SQL_DB });',
+    'await client.connect();',
+    "await client.query('BEGIN');",
+    "await client.query('SELECT id FROM tournaments FOR NO KEY UPDATE');",
+    "console.log('locked');",
+    "process.stdin.on('end', async () => { await client.query('COMMIT'); await client.end(); }).resume();",
+  ].join(' ');
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: resolve(ROOT, 'apps/server'),
+    env: { ...process.env, E2E_SQL_DB: stack.databaseUrl },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const exited = new Promise<number | null>((done) => child.once('exit', done));
+  await new Promise<void>((done, fail) => {
+    child.stdout!.once('data', () => done());
+    void exited.then((code) => fail(new Error(`holdTournamentSaves stopped (exit ${code})`)));
+  });
+  return async () => {
+    child.stdin!.end();
+    expect(await exited, 'the lock is released').toBe(0);
+  };
+}
+
 async function freePort(): Promise<number> {
   return new Promise((done, fail) => {
     const probe = createNetServer();

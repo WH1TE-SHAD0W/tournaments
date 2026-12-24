@@ -184,12 +184,14 @@ describe('PLT-014 items 1, 3 and 5: each tournament has its buffet and admin sig
     },
   );
 
-  it('PLT-014 AC2: a signed-out visit to /admin with exactly one active tournament signs in to that tournament', async () => {
+  it('PLT-014 AC2: a signed-out visit to /admin with exactly one active tournament signs in to the tournament list', async () => {
     publicList = [{ id: 't-archived', name: 'Vianočný turnaj', venue: 'Bratislava', date: '2026-12-29' }];
     signedOut();
     const router = renderAt('/admin', { browser: true });
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/sign-in'));
-    expect(router.state.location.search).toEqual({ next: '/admin/t/t-archived/setup' });
+    expect(router.state.location.search).toEqual({ next: '/admin' });
+    // The list of public tournaments is not asked for `/admin`.
+    expect(requests).not.toContain('/api/public/tournaments');
   });
 
   it('PLT-014 AC2: with several active tournaments a signed-out /admin signs in to the tournament list, never guessing', async () => {
@@ -278,7 +280,7 @@ describe('PLT-014 item 4 and DSH-012 item 3: registration per tournament; the li
 });
 
 describe('PLT-014 item 2: the signed-in /admin and a stalled list', () => {
-  it('PLT-014 AC2 (Default): a signed-in admin at /admin keeps the tournament list, even with exactly one active tournament', async () => {
+  it('PLT-014 AC2: a signed-in admin at /admin keeps the tournament list, even with exactly one active tournament', async () => {
     publicList = [{ id: 't-archived', name: 'Vianočný turnaj', venue: 'Bratislava', date: '2026-12-29' }];
     const base = vi.mocked(fetch);
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
