@@ -11,6 +11,11 @@ dashboard's Tables tab (#1000); you can also close the tab.
 nothing cut off and nothing to scroll. When a page holds more than fits (6 cards with long matches and their queues,
 a large bracket), it is drawn slightly smaller as a whole rather than cut off (DSH-007 item 1).
 
+**How far the tournament is.** On every page, on the right under the title, the TV shows the matches played with
+a bar and a percentage ("45 / 120 zápasov"), **Prítomní** and **Hrajú** (DSH-007 item 7, DSH-016). Before the
+first match it says "Zápasy ešte nezačali". While the connection is down it keeps the last numbers. The block
+takes no room from the cards.
+
 **What it shows.** The header names the tournament and the venue. Under **Práve pri stole** there is one
 card per table: its label (STÔL 1, STÔL 2, …) and, while a match is in play, the match format (NAJLEPŠÍ Z 5) and
 the score laid out like a tennis TV overlay (see **Score** below), and the status: **SET PREBIEHA** while the match is on (the

@@ -1,0 +1,19 @@
+/*
+ * DSH-007 item 7: the TV's progress block. Below the TV layout it stands under the title. In it, it is absolute in the
+ * title row's lower right corner: no height of its own, so the room `TvFit` measures for the cards is unchanged.
+ */
+.tv-progress { width: min(100%, 520px); margin-top: 10px; font-variant-numeric: tabular-nums; }
+.tv-progress-players { display: flex; gap: 28px; margin: 0; }
+.tv-progress-players div { display: flex; align-items: baseline; gap: 9px; }
+.tv-progress-players dt { color: var(--muted-foreground); font-size: 15px; }
+.tv-progress-players dd { margin: 0; font-size: 26px; font-weight: 750; line-height: 1.15; }
+.tv-progress-none { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.tv-progress-matches { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.tv-progress-matches .progress-line { flex: 1; min-width: 0; margin: 0; gap: 12px; }
+.tv-progress-matches .progress-line strong { font-size: 24px; }
+.tv-progress-matches .progress-track { height: 9px; }
+.tv-progress-matches > span { white-space: nowrap; font-size: 18px; font-weight: 600; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tv-title { position: relative; }
+  .tv-progress { position: absolute; right: 0; bottom: 0; margin: 0; }
+}

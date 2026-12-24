@@ -3,7 +3,6 @@ import type { PublicProgress } from '../../../../server/src/modules/public/schem
 import { api } from '@/lib/api';
 import { useTournamentId } from '@/lib/tournament-path';
 import { dashboardKeys } from './public-api';
-import { usePublicLive } from './usePublicLive';
 
 /** DSH-016: the tournament's progress in numbers, shared by the public page and the TV. */
 export type Progress = PublicProgress & { presentPlayers: number };
@@ -23,16 +22,14 @@ async function fetchProgress(tournamentId: string, signal?: AbortSignal): Promis
 }
 
 /**
- * The progress, kept live like the tabs (DSH-001 item 2) and read again every minute. A failed read keeps the last
- * numbers; before the first good one there are none.
+ * The progress, read again every minute; the screen calls `refetch` on its live events (`usePublicLive`). A failed read
+ * keeps the last numbers; before the first good one there are none.
  */
-export function useProgress(): Progress | undefined {
+export function useProgress() {
   const tournamentId = useTournamentId();
-  const { data, refetch } = useQuery({
+  return useQuery({
     queryKey: dashboardKeys.progress(tournamentId),
     queryFn: ({ signal }) => fetchProgress(tournamentId, signal),
     refetchInterval: PROGRESS_RELOAD_MS,
   });
-  usePublicLive(() => void refetch({ cancelRefetch: false }));
-  return data;
 }
