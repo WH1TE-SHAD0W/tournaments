@@ -84,7 +84,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 2's public-name search implemented via #1411; status back to implemented.
 
 ### DSH-004 Groups tab
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab); item 3 by #1323 (`ineligible` on the public standings row, "MIMO POSTUPU" in `GroupsTab.tsx`); item 4 by #1326 (`cutLineAfter`, ADM-019 item 6); item 5 by #1501 (`GroupsTab.tsx`)
 - **Acceptance:**
   1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
@@ -93,10 +93,10 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      and is never marked as going through; the mark itself and the word "klub" are not shown.
   4. The cut line is drawn under the last eligible qualifier, not under a fixed row, so a skipped
      club player sits above or below it by their rank (ADM-019 item 6).
-  5. The table's columns are, in this order: player with position, matches played (**Z**), lost (**P**), won (**V**), sets
-     and points; the console's groups page shows the same (DIV-013 item 4). They count matches, not sets, and played is lost
-     plus won. Default: a walkover counts as played for both players (RUL-008 item 1) and a cancelled match for nobody; the
-     letters carry their full names (Odohrané zápasy, Prehry, Výhry) as a title and for a screen reader; at 390 px and at
+  5. The table's columns are, in this order: player with position, matches played (**Z**), won (**V**), lost (**P**), sets
+     and points; the console's groups page shows the same (DIV-013 item 4). They count matches, not sets, and played is won
+     plus lost. Default: a walkover counts as played for both players (RUL-008 item 1) and a cancelled match for nobody; the
+     letters carry their full names (Odohrané zápasy, Výhry, Prehry) as a title and for a screen reader; at 390 px and at
      320 px no column is cut off and the page does not scroll sideways (settled by default, 2026-12-24). The TV standings
      page (DSH-007) keeps its columns.
 - **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
@@ -110,6 +110,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-24: owner's decision (#1501): item 5 added: played, lost and won in this order, the same as in the console. Until
   now the tab showed only the wins. Status back to accepted until #1501's build.
   2026-12-24: item 5 delivered by #1501.
+  2026-12-24: the owner corrected the order to Z, V, P (#1614). Status back to accepted until #1614's build.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
