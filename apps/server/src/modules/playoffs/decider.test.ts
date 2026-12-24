@@ -99,7 +99,7 @@ describe('BRK-003 AC2: a play-in or mini round-robin is dealt as matches, and th
       const p = await lastSpotScenario(db);
       await send('POST', 'd1/tie-decider', { decider: 'play_in' });
       const [m] = await deciderMatches(db);
-      expect(m).toMatchObject({ stage: 'decider', groupId: null, status: 'scheduled' });
+      expect(m).toMatchObject({ stage: 'decider', groupId: null, status: 'called' }); // first in its queue (TAB-005 AC1)
       expect([m!.playerAId, m!.playerBId].sort()).toEqual([p.a2, p.b2].sort());
     });
   });

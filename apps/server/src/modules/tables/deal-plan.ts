@@ -22,7 +22,7 @@ export type PlanStatus = 'scheduled' | 'called' | 'in_play';
 export interface PlanMatch {
   id: string;
   divisionId: string;
-  /** Null for a playoff match. */
+  /** Null for a bracket match or a tie decider. */
   groupId: string | null;
   round: number;
   playerAId: string | null;
@@ -79,7 +79,7 @@ export function planDeal(input: {
   tables: readonly PlanTable[];
   /** Matches on the tables and dealable matches in the pool (both players known). */
   matches: readonly PlanMatch[];
-  /** Playoff matches in the pool, in dealing order (BRK-004 item 3). */
+  /** Tie deciders and bracket matches in the pool, in dealing order (BRK-003 item 2, BRK-004 item 3). */
   playoffOrder: readonly string[];
   groups: readonly PlanGroup[];
   depth: number;

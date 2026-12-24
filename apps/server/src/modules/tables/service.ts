@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { tables, type Table } from './schema.js';
 import type { CreateTableInput, UpdateTableInput } from './validation.js';
 import { matches } from '../scoring/schema.js';
-import { eq, count, and, inArray, isNull, sql } from 'drizzle-orm';
+import { eq, count, and, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { tournaments } from '../tournament/schema.js';
@@ -108,9 +108,9 @@ export async function refillTableQueues(
     const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
     if (resolveTapToConfirm(tournament?.settings)) {
       // Giving a group its table is not a refill (TAB-007 item 1): it is done at once, the queues wait.
-      await dealIntoQueues(tx, { ...options, assignOnly: true });
+      const { affectedTableIds } = await dealIntoQueues(tx, { ...options, assignOnly: true });
       const { called } = await callCurrentMatches(tx, { tournamentId, actorWho: options.actorWho });
-      return { assigned: [], affectedTableIds: [], called, swapped: [], blocked: [], held: true };
+      return { assigned: [], affectedTableIds, called, swapped: [], blocked: [], held: true };
     }
   }
   // Both steps stay silent; the refill sends ONE `queue` event per table that was dealt into or swapped.
@@ -533,21 +533,74 @@ export async function releaseResetMatches(
   return { freedTableIds, affectedTableIds: [...new Set([...tableIds, ...refill.affectedTableIds])].sort() };
 }
 
+/** The tournament's decider matches not started yet, in any of its divisions (or only in `divisionId`). */
+async function waitingDeciders(tx: DbTransaction, tournamentId: string, divisionId?: string): Promise<Match[]> {
+  const rows = await tx
+    .select({ match: matches })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .where(and(
+      eq(divisions.tournamentId, tournamentId),
+      eq(matches.stage, 'decider'),
+      inArray(matches.status, ['scheduled', 'called']),
+      divisionId === undefined ? undefined : eq(matches.divisionId, divisionId),
+    ));
+  return rows.map((r) => r.match);
+}
+
+/**
+ * BRK-003 (#1557): a decider whose tie is no longer open (`openDeciderMatchIds`) decides nothing. Its waiting matches
+ * leave their queues, back to the pool; one in play stays until it ends. Returns the tables they left and the ids the
+ * deal must skip. Runs under the queue lock and reads the divisions only while such matches exist.
+ */
+async function releaseClosedDeciders(tx: DbTransaction, tournamentId: string, actorWho: string): Promise<{ tableIds: string[]; closedIds: Set<string> }> {
+  const waiting = await waitingDeciders(tx, tournamentId);
+  if (waiting.length === 0) return { tableIds: [], closedIds: new Set() };
+  // Imported when needed: the playoffs service imports this one.
+  const { openDeciderMatchIds } = await import('../playoffs/service.js');
+  const open = new Set<string>();
+  for (const id of new Set(waiting.map((m) => m.divisionId))) for (const matchId of await openDeciderMatchIds(tx as unknown as Db, id)) open.add(matchId);
+  const closed = waiting.filter((m) => !open.has(m.id));
+  const released = new Set(await releaseMatches(tx, closed.filter((m) => m.tableId !== null), actorWho));
+  return {
+    tableIds: [...new Set(closed.filter((m) => released.has(m.id)).map((m) => m.tableId as string))].sort(),
+    closedIds: new Set(closed.map((m) => m.id)),
+  };
+}
+
+/**
+ * For a change that can open or close a tie of a division (a corrected result, a club player, a withdrawal), or of any
+ * division of the tournament (the standings settings, no `divisionId`): takes the queue lock when there are deciders not
+ * started yet, and says so. Call it where the queue lock belongs in the lock order (after the division lock, before
+ * match rows), then `refillTableQueues` after the change (BRK-003, #1557).
+ */
+export async function lockQueuesForDeciders(tx: DbTransaction, tournamentId: string, divisionId?: string): Promise<boolean> {
+  if ((await waitingDeciders(tx, tournamentId, divisionId)).length === 0) return false;
+  await lockTableQueues(tx, tournamentId);
+  return true;
+}
+
 async function dealIntoQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions & { assignOnly?: boolean } = {},
 ): Promise<DealTableQueuesResult> {
   const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
   const actorWho = options.actorWho ?? 'system';
-  const empty: DealTableQueuesResult = { assigned: [], affectedTableIds: [] };
 
   await lockTableQueues(tx, tournamentId);
+
+  // Deciders whose tie is no longer open leave their queues and are not dealt (BRK-003, #1557).
+  const deciders = await releaseClosedDeciders(tx, tournamentId, actorWho);
+  const nothingDealt = async (): Promise<DealTableQueuesResult> => {
+    if (options.announce !== false && deciders.tableIds.length > 0) await emitQueueChanged(tx, deciders.tableIds);
+    return { assigned: [], affectedTableIds: deciders.tableIds };
+  };
 
   const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
   const depth = options.queueDepth ?? resolveQueueDepth(tournament?.settings);
 
   const tableRows = await tx.select().from(tables).where(eq(tables.tournamentId, tournamentId));
-  if (tableRows.length === 0) return empty;
+  if (tableRows.length === 0) return nothingDealt();
   const tableIds = tableRows.map((t) => t.id);
 
   // Everything already on a table, whatever its stage, occupies it and its players.
@@ -560,7 +613,7 @@ async function dealIntoQueues(
     .select({ id: divisions.id, stage: divisions.stage })
     .from(divisions)
     .where(and(eq(divisions.tournamentId, tournamentId), inArray(divisions.stage, ['group_stage', 'playoffs'])));
-  if (divisionRows.length === 0) return empty;
+  if (divisionRows.length === 0) return nothingDealt();
   const divisionIds = divisionRows.filter((d) => d.stage === 'group_stage').map((d) => d.id).sort();
   const playoffDivisionIds = divisionRows.filter((d) => d.stage === 'playoffs').map((d) => d.id).sort();
 
@@ -571,22 +624,28 @@ async function dealIntoQueues(
     .from(matches)
     .where(and(inArray(matches.divisionId, divisionIds), eq(matches.stage, 'group')));
   const dealable = groupStageMatches.filter((m) => m.status === 'scheduled' && m.tableId === null && m.groupId && m.playerAId && m.playerBId);
-  // BRK-004 item 3 (#412): a division in its playoffs deals its bracket matches whose two players are known; a match
-  // still waiting for a winner has an empty slot and waits in the pool. Lower rounds first, then division, then id.
-  const playoffUnqueued = playoffDivisionIds.length === 0 ? [] : await tx
+  // RUL-012 item 7: matches of no group. A division in its group stage deals its tie deciders (BRK-003 item 2, #1557);
+  // one in its playoffs its bracket matches whose two players are known (BRK-004 item 3, #412), while a match still
+  // waiting for a winner has an empty slot and waits in the pool. Deciders first, because their division's bracket waits
+  // for them; then lower rounds, then division, then id.
+  const noGroupUnqueued = await tx
     .select()
     .from(matches)
     .where(
       and(
-        inArray(matches.divisionId, playoffDivisionIds),
-        eq(matches.stage, 'playoff'),
+        or(
+          and(inArray(matches.divisionId, divisionIds), eq(matches.stage, 'decider')),
+          and(inArray(matches.divisionId, playoffDivisionIds), eq(matches.stage, 'playoff')),
+        ),
         eq(matches.status, 'scheduled'),
         isNull(matches.tableId),
       ),
     );
-  const playoffDealable = playoffUnqueued
-    .filter((m) => m.playerAId && m.playerBId)
-    .sort((x, y) => x.round - y.round || x.divisionId.localeCompare(y.divisionId) || x.id.localeCompare(y.id));
+  const playoffDealable = noGroupUnqueued
+    .filter((m) => m.playerAId && m.playerBId && !deciders.closedIds.has(m.id))
+    .sort((x, y) =>
+      Number(y.stage === 'decider') - Number(x.stage === 'decider') || x.round - y.round ||
+      x.divisionId.localeCompare(y.divisionId) || x.id.localeCompare(y.id));
 
   // The groups of the divisions in their group stage, each with its matches not finished in Berger order (RUL-004):
   // the stored round first (so later membership changes never reorder matches), inside a round the Berger order
@@ -634,7 +693,7 @@ async function dealIntoQueues(
     });
   }
   if (dealable.length === 0 && playoffDealable.length === 0 && !planGroups.some((g) => g.bergerOrder.length > 0 && !g.tableId)) {
-    return empty;
+    return nothingDealt();
   }
 
   const toPlan = (m: Match): PlanMatch => ({
@@ -655,7 +714,7 @@ async function dealIntoQueues(
     keepGroupIds: options.keepGroupIds,
   });
 
-  const affected = new Set<string>();
+  const affected = new Set<string>(deciders.tableIds);
   // The group's table (TAB-007 items 1, 5 and 7): written first, each change audited with the group id.
   for (const c of plan.groupChanges) {
     await tx.update(groups).set({ tableId: c.toTableId, updatedAt: new Date(c.assignedAt) }).where(eq(groups.id, c.groupId));
@@ -699,7 +758,7 @@ async function dealIntoQueues(
   }
 
   const affectedTableIds = [...affected].sort();
-  if (affectedTableIds.length === 0) return empty;
+  if (affectedTableIds.length === 0) return nothingDealt();
   if (options.announce !== false) await emitQueueChanged(tx, affectedTableIds);
   return { assigned, affectedTableIds };
 }
@@ -817,6 +876,11 @@ async function releaseTableQueue(tx: DbTransaction, tableId: string, actorWho: s
     .select()
     .from(matches)
     .where(and(eq(matches.tableId, tableId), inArray(matches.status, ['scheduled', 'called'])));
+  return releaseMatches(tx, waiting, actorWho);
+}
+
+/** Takes the given waiting matches off their tables, back to the pool, as `releaseTableQueue` says. Returns their ids. */
+async function releaseMatches(tx: DbTransaction, waiting: readonly Match[], actorWho: string): Promise<string[]> {
   const released: string[] = [];
   for (const m of waiting) {
     const [row] = await tx
@@ -830,7 +894,7 @@ async function releaseTableQueue(tx: DbTransaction, tableId: string, actorWho: s
       who: actorWho,
       what: 'table.release_match',
       matchId: m.id,
-      before: { tableId, queuePosition: m.queuePosition, status: m.status },
+      before: { tableId: m.tableId, queuePosition: m.queuePosition, status: m.status },
       after: { tableId: null, queuePosition: null, status: 'scheduled' },
     });
   }

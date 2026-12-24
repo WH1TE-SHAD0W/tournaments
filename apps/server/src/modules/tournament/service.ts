@@ -5,7 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../../lib/current-tournament.js';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
-import { refillTableQueues, lockTableQueues } from '../tables/service.js';
+import { lockQueuesForDeciders, refillTableQueues, lockTableQueues } from '../tables/service.js';
 import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standingsPointsSchema, storedRankingCriterionEnum, checkSupport } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
@@ -301,7 +301,9 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     // TAB-003 AC1: a changed queue depth refills in the same transaction; lowering never removes queued matches.
     // TAB-003 item 4: switching tap-to-confirm off applies what was waiting for the admin, in the same transaction.
     const tapToConfirmOff = resolveTapToConfirm(beforeState.settings) && !resolveTapToConfirm(afterState.settings);
-    if (tapToConfirmOff || resolveQueueDepth(beforeState.settings) !== resolveQueueDepth(afterState.settings)) {
+    // BRK-003 (#1557): the standings settings decide who is level, so they can close the tie of deciders still to play.
+    const tiesMayChange = beforeState.settings !== afterState.settings && (await lockQueuesForDeciders(tx, afterState.id));
+    if (tapToConfirmOff || tiesMayChange || resolveQueueDepth(beforeState.settings) !== resolveQueueDepth(afterState.settings)) {
       await refillTableQueues(tx, { tournamentId: afterState.id, actorWho });
     }
 

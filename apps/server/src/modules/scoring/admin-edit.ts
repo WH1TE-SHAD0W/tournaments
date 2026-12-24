@@ -10,7 +10,7 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { lockDivisions } from '../divisions/service.js';
 import { emitBracketChanged, emitMatchFinished, emitQueueChanged, emitStandingsChanged } from '../live/service.js';
-import { endMatchAtTable, lockTableQueues } from '../tables/service.js';
+import { endMatchAtTable, lockQueuesForDeciders, lockTableQueues, refillTableQueues } from '../tables/service.js';
 import { advanceBracket } from './advance-bracket.js';
 import { isLockTimeout } from './live-guard.js';
 import { liveMatchStates } from './live-schema.js';
@@ -216,7 +216,11 @@ export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, i
     await applyKnockOn(tx, knock, { matchId, tournamentId: scope.tournamentId, actor: admin });
     await advanceBracket(tx, scope.tournamentId); // BRK-005/BRK-006: the bracket and its placings follow the result
     await emitBracketChanged(tx, target);
-  } else await emitStandingsChanged(tx, target);
+  } else {
+    await emitStandingsChanged(tx, target);
+    // The new result may open or close the tie of deciders still to play (BRK-003, #1557).
+    if (await lockQueuesForDeciders(tx, scope.tournamentId, m.divisionId)) await refillTableQueues(tx, { tournamentId: scope.tournamentId, actorWho: admin });
+  }
 
   // The sets each side won: a walkover counts the sets needed (RUL-014 AC3), otherwise the stored sets that ended.
   const needed = setsNeededToWin(bestOf);

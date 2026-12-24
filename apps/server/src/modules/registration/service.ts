@@ -8,7 +8,7 @@ import { createIdempotencyService, routeKey, type IdempotencyService } from '../
 import { divisionsService, lockDivisions } from '../divisions/service.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
-import { lockTableQueues } from '../tables/service.js';
+import { lockQueuesForDeciders, lockTableQueues, refillTableQueues } from '../tables/service.js';
 import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalWalkovers, type WithdrawalWalkoverCounts } from '../scoring/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
@@ -121,7 +121,7 @@ async function withdrawInTx(db: Db, playerId: string, actorWho: string, tourname
     if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
     divisionIds = again;
   }
-  await lockTableQueues(tx);
+  await lockTableQueues(tx, tournamentId);
 
   const [existing] = await db.select().from(players).where(playerOf(playerId, tournamentId)).for('update').limit(1);
   if (!existing) return null;
@@ -154,6 +154,8 @@ async function withdrawInTx(db: Db, playerId: string, actorWho: string, tourname
     .where(eq(players.id, playerId));
 
   const counts = await recordWithdrawalWalkovers(tx, playerId, actorWho);
+  // His tie may be closed now, also when none of his matches was on a table (BRK-003, #1557).
+  if (existing.divisionId && (await lockQueuesForDeciders(tx, tournamentId, existing.divisionId))) await refillTableQueues(tx, { tournamentId, actorWho });
 
   const [updated] = await db.select().from(players).where(eq(players.id, playerId)).limit(1);
   await auditService.record(db, {
@@ -531,10 +533,14 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
     const [peek] = await tx.select({ divisionId: players.divisionId }).from(players).where(playerOf(playerId, tid)).limit(1);
     if (!peek) return null;
     await lockDivisions(t, [peek.divisionId]);
+    // A move between the first read and the lock would leave the wrong division locked: take the new one too.
+    const [now] = await tx.select({ divisionId: players.divisionId }).from(players).where(playerOf(playerId, tid)).limit(1);
+    if (!now) return null;
+    if (now.divisionId !== peek.divisionId) await lockDivisions(t, [now.divisionId]);
+    // A tie is among eligible players only (BRK-003 item 4): the mark may close the tie of deciders still to play.
+    const deciders = now.divisionId !== null && (await lockQueuesForDeciders(tx, tid, now.divisionId));
     const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
     if (!existing) return null;
-    // A move between the first read and the lock would leave the wrong division locked: take the new one too.
-    if (existing.divisionId !== peek.divisionId) await lockDivisions(t, [existing.divisionId]);
     if (existing.divisionId) {
       const [division] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, existing.divisionId)).limit(1);
       if (division && (division.stage === 'playoffs' || division.stage === 'completed')) {
@@ -550,6 +556,7 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
       after: { clubPlayer },
       playerId,
     });
+    if (deciders) await refillTableQueues(tx, { tournamentId: tid, actorWho });
     return sanitizePlayerRecord(updated);
   });
 }
