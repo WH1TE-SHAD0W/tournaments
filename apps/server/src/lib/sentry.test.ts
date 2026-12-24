@@ -1,11 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createTransport, type ErrorEvent } from '@sentry/core';
 import { createTestDatabase, type TestDatabase } from './test-db.js';
 import { ERROR_CODES, registerErrorHandlers } from './errors.js';
-import { createLogReporter, createLogger } from './logger.js';
-import { combineReporters, createSentryReporter, dropBreadcrumb, scrubPath, scrubServerEvent } from './sentry.js';
+import { createLogReporter, createLogger, requestLogger } from './logger.js';
+import { combineReporters, createSentryReporter, dropBreadcrumb, scrubPath, scrubServerEvent, type SentryReporterOptions } from './sentry.js';
 import { publicRoute } from '../modules/public/respond.js';
 import { createRegistrationRoutes } from '../modules/registration/routes.js';
 
@@ -25,14 +28,27 @@ const TOKEN = crypto.randomUUID().replaceAll('-', '');
 const PIN = '482915';
 const KEY = `key-${crypto.randomUUID()}`;
 
+/** The report counts of this file's tests. */
+let folder: string;
+let files = 0;
+beforeAll(() => {
+  folder = mkdtempSync(join(tmpdir(), 'sentry-test-'));
+});
+afterAll(() => {
+  rmSync(folder, { recursive: true, force: true });
+});
+/** A count of its own for each reporter, unless the test gives one. */
+const newCountFile = () => join(folder, `count-${(files += 1)}.json`);
+const silent = createLogger(() => {});
+
 /** A Sentry reporter whose transport keeps every envelope body. */
-function captured(now?: () => number, release?: string) {
-  const bodies: string[] = [];
+function captured(options: Partial<SentryReporterOptions> = {}, bodies: string[] = []) {
   const reporter = createSentryReporter({
     dsn: DSN,
     environment: 'test',
-    now,
-    release,
+    logger: silent,
+    countFile: newCountFile(),
+    ...options,
     transport: (options) =>
       createTransport(options, async (request) => {
         bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
@@ -66,9 +82,11 @@ function expectNoPersonalData(text: string) {
 
 describe('#124 PLT-006 item 1: Sentry on the server is optional', () => {
   it('PLT-006 AC1: with no SENTRY_DSN (unset, empty or blanks) no reporter is created and nothing is sent', () => {
-    expect(createSentryReporter({})).toBeNull();
-    expect(createSentryReporter({ dsn: null })).toBeNull();
-    expect(createSentryReporter({ dsn: '   ' })).toBeNull();
+    const off = { logger: silent, countFile: newCountFile() };
+    expect(createSentryReporter(off)).toBeNull();
+    expect(createSentryReporter({ ...off, dsn: null })).toBeNull();
+    expect(createSentryReporter({ ...off, dsn: '   ' })).toBeNull();
+    expect(existsSync(off.countFile)).toBe(false);
   });
 
   it('PLT-006 AC1: with a DSN the reporter installs no process handlers or module hooks', () => {
@@ -293,74 +311,227 @@ describe('#124 PLT-006 AC1, PRV-005 AC3: an unexpected error reaches Sentry once
   });
 });
 
-describe('PLT-006 AC1: one repeating server failure cannot use up the Sentry quota (#1541)', () => {
+describe('PLT-006 AC7: a server sends at most 10 reports an hour and 20 a day (#1578)', () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
   const FIRST = '1b4e28ba-2fa1-4d3b-8e5a-6c1f0d9a7b32';
   const SECOND = '9c858901-8a57-4791-81fe-4c455b099bc9';
 
-  function failingApp() {
-    let at = 0;
-    const lines: string[] = [];
-    const { reporter, bodies } = captured(() => at);
-    const app = registerErrorHandlers(
-      new Hono()
-        .get('/api/matches/:id', (c) => {
-          if (c.req.query('kind') === 'type') throw new TypeError('boom');
-          throw Object.assign(new Error('boom'), c.req.query('code') ? { code: c.req.query('code') } : {});
-        })
-        .get('/api/public/tournaments/:id', () => {
-          throw new Error('boom');
-        })
-        .get('/api/other', () => {
-          throw new Error('boom');
-        }),
-      { report: combineReporters(createLogReporter(createLogger((line) => lines.push(line))), reporter.report) },
-    );
-    const sent = async () => {
-      await reporter.flush();
-      return sentEvents(bodies).length;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.parse('2026-12-29T08:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Every report on its way has arrived (`flush` would wait for the test clock). */
+  const delivered = () => new Promise((done) => setImmediate(done));
+
+  /** One container: `restart()` is a new process on the same count file. */
+  function server(countFile = newCountFile()) {
+    const lines: Array<Record<string, unknown>> = [];
+    const bodies: string[] = [];
+    const logger = createLogger((line) => lines.push(JSON.parse(line) as Record<string, unknown>));
+    let current: ReturnType<typeof captured>;
+    let app: Hono;
+    const restart = () => {
+      // The old process's timers ended with it.
+      vi.clearAllTimers();
+      current = captured({ countFile, logger }, bodies);
+      app = registerErrorHandlers(
+        new Hono()
+          .use(requestLogger(silent))
+          .get('/api/matches/:id', (c) => {
+            if (c.req.query('kind') === 'type') throw new TypeError('boom');
+            throw Object.assign(new Error('boom'), c.req.query('code') ? { code: c.req.query('code') } : {});
+          })
+          .get('/api/other', () => {
+            throw new Error('boom');
+          }),
+        { report: combineReporters(createLogReporter(logger), current.reporter.report) },
+      );
     };
+    restart();
     return {
+      countFile,
       lines,
-      sent,
-      call: (path: string) => app.request(path),
-      later: (ms: number) => {
-        at += ms;
+      restart,
+      crash: (err: unknown) => current.reporter.reportCrash(err, 'uncaughtException'),
+      fail: async (path: string) => {
+        expect((await app.request(path)).status).toBe(500);
       },
+      later: (ms: number) => vi.advanceTimersByTime(ms),
+      sent: async () => {
+        await delivered();
+        return sentEvents(bodies).length;
+      },
+      held: () => lines.filter((line) => line.msg === 'sentry reports held back'),
     };
   }
 
-  it('PLT-006 AC1: 100 equal failures in a minute send 5 reports and write 100 log lines', async () => {
-    const { call, later, sent, lines } = failingApp();
-    for (let i = 0; i < 100; i += 1) {
-      // Another record's id is the same failure.
-      expect((await call(`/api/matches/${i % 2 ? FIRST : SECOND}`)).status).toBe(500);
-      later(500);
+  it('PLT-006 AC7: 500 failing requests of 20 kinds within an hour send 10 reports, and the log says how many were held back', async () => {
+    const { fail, later, sent, lines, held } = server();
+    for (let i = 0; i < 500; i += 1) {
+      await fail(`/api/matches/${i % 2 ? FIRST : SECOND}?code=KIND${i % 20}`);
+      later(7000);
     }
-    expect(await sent()).toBe(5);
-    expect(lines).toHaveLength(100);
+    expect(await sent()).toBe(10);
+    expect(lines.filter((line) => line.msg === 'unexpected error')).toHaveLength(500);
+    expect(held()).toEqual([]);
+    later(HOUR);
+    // Written by the clock alone, about no request.
+    expect(held()).toMatchObject([{ level: 'warn', count: 490 }]);
+    expect(held()[0]).not.toHaveProperty('requestId');
+    later(3 * HOUR);
+    expect(held()).toHaveLength(1);
   });
 
-  it('PLT-006 AC1: a different id in the same route is the same failure, whatever its form', async () => {
-    const { call, sent, lines } = failingApp();
-    for (let i = 0; i < 30; i += 1) await call(`/api/public/tournaments/abc${i}%00`);
-    expect(await sent()).toBe(5);
-    expect(lines).toHaveLength(30);
+  it('PLT-006 AC7: a server that fails in many ways all day sends 20, and starts again a day after each report', async () => {
+    const { fail, later, sent } = server();
+    const hours = async (from: number, to: number) => {
+      for (let i = from; i < to; i += 1) {
+        await fail(`/api/matches/${FIRST}?code=KIND${i}`);
+        later(HOUR / 4);
+      }
+    };
+    await hours(0, 96);
+    expect(await sent()).toBe(20);
+    await hours(96, 100);
+    expect(await sent()).toBe(24);
   });
 
-  it('PLT-006 AC1: another class, code or path has its own limit, and a new minute starts again', async () => {
-    const { call, later, sent } = failingApp();
-    for (let i = 0; i < 6; i += 1) await call(`/api/matches/${FIRST}`);
-    expect(await sent()).toBe(5);
-    await call(`/api/matches/${FIRST}?kind=type`);
-    await call(`/api/matches/${FIRST}?code=23505`);
-    await call('/api/other');
-    expect(await sent()).toBe(8);
-    later(59_999);
-    await call(`/api/matches/${FIRST}`);
-    expect(await sent()).toBe(8);
+  it('PLT-006 AC7: one fault sends 3 an hour and 6 a day, whatever the id in the path, and a different one is still sent', async () => {
+    const { fail, later, sent } = server();
+    for (let i = 0; i < 30; i += 1) await fail(`/api/matches/abc${i}%00`);
+    expect(await sent()).toBe(3);
+    later(HOUR - 1);
+    await fail(`/api/matches/${FIRST}`);
+    expect(await sent()).toBe(3);
     later(1);
-    await call(`/api/matches/${FIRST}`);
+    for (let hour = 0; hour < 5; hour += 1) {
+      for (let i = 0; i < 5; i += 1) await fail(`/api/matches/${FIRST}`);
+      later(HOUR);
+    }
+    expect(await sent()).toBe(6);
+    await fail(`/api/matches/${FIRST}?kind=type`);
+    await fail(`/api/matches/${FIRST}?code=23505`);
+    await fail('/api/other');
     expect(await sent()).toBe(9);
+  });
+
+  it('PLT-006 AC7: a server that crashes and restarts 50 times within an hour sends 3 reports and says how many were held back', async () => {
+    const { crash, restart, later, sent, held } = server();
+    for (let i = 0; i < 50; i += 1) {
+      crash(new TypeError(`boom ${i}`));
+      later(MINUTE);
+      restart();
+    }
+    expect(await sent()).toBe(3);
+    expect(held()).toEqual([]);
+    later(HOUR);
+    expect(held()).toMatchObject([{ count: 47 }]);
+  });
+
+  it('PLT-006 AC7: a burst within one second is in the held-back number after a crash or a restart', async () => {
+    const { fail, crash, restart, later, held } = server();
+    for (let i = 0; i < 50; i += 1) await fail('/api/other');
+    for (let i = 0; i < 4; i += 1) crash(new TypeError('boom'));
+    restart();
+    for (let i = 0; i < 20; i += 1) await fail('/api/other');
+    later(1000);
+    restart();
+    later(HOUR);
+    expect(held()).toMatchObject([{ count: 47 + 1 + 20 }]);
+  });
+
+  it('PLT-006 AC7: a clock set back by hours keeps the count, by more than a day starts a new one', async () => {
+    const { fail, sent } = server();
+    const start = Date.now();
+    for (let i = 0; i < 4; i += 1) await fail('/api/other');
+    vi.setSystemTime(start - 5 * HOUR);
+    await fail('/api/other');
+    expect(await sent()).toBe(3);
+    vi.setSystemTime(start - 30 * HOUR);
+    await fail('/api/other');
+    expect(await sent()).toBe(4);
+  });
+
+  it('PLT-006 AC7: a crash at another place is another kind, and the count is in the file before the report is sent', async () => {
+    const { crash, sent, countFile } = server();
+    const at = (line: number) => {
+      const err = new Error(NAME);
+      err.stack = `Error: ${NAME}\n    at run (/app/apps/server/dist/a.js:${line}:1)`;
+      return err;
+    };
+    for (let i = 0; i < 5; i += 1) crash(at(1));
+    crash(at(2));
+    expect(await sent()).toBe(4);
+
+    const seen: string[] = [];
+    const file = newCountFile();
+    const reporter = createSentryReporter({
+      dsn: DSN,
+      logger: silent,
+      countFile: file,
+      transport: (options) =>
+        createTransport(options, async () => {
+          seen.push(readFileSync(file, 'utf8'));
+          return { statusCode: 200 };
+        }),
+    })!;
+    reporter.reportCrash(at(1), 'uncaughtException');
+    await delivered();
+    expect(seen.map((text) => (JSON.parse(text) as { sent: unknown[] }).sent.length)).toEqual([1]);
+
+    // Numbers, times and hashes only.
+    const text = readFileSync(countFile, 'utf8');
+    expect(text).toMatch(/^\{"sent":\[(\[\d+,"[0-9a-f]{16}"\],?)+\],"held":\{"since":\d+,"count":\d+\}\}$/);
+  });
+
+  it('PLT-006 AC7: a damaged file is replaced, counts as a day used up and is said once', async () => {
+    for (const damaged of ['', '{"sent":[', '{"sent":[["x","y"]],"held":{"since":0,"count":0}}']) {
+      const countFile = newCountFile();
+      writeFileSync(countFile, damaged);
+      const { fail, later, sent, lines, restart } = server(countFile);
+      restart();
+      const said = () => lines.filter((line) => String(line.msg).startsWith('sentry report count')).map((line) => line.msg);
+      await fail('/api/other');
+      expect(said()).toEqual(['sentry report count was damaged, nothing is reported for a day']);
+      expect(await sent()).toBe(0);
+      later(DAY);
+      await fail('/api/other');
+      expect(await sent()).toBe(1);
+      expect(said()).toHaveLength(1);
+    }
+  });
+
+  it('PLT-006 AC7: with a file that cannot be written nothing is sent and one log line says so', async () => {
+    const missing = join(folder, 'made-later');
+    const { fail, crash, later, sent, lines, held } = server(join(missing, 'count.json'));
+    for (let i = 0; i < 5; i += 1) await fail('/api/other');
+    crash(new Error('boom'));
+    expect(await sent()).toBe(0);
+    expect(lines.filter((line) => String(line.msg).startsWith('sentry report count'))).toMatchObject([
+      { level: 'warn', msg: 'sentry report count cannot be written, nothing is reported', code: 'ENOENT' },
+    ]);
+    // It is writable again: reports start again, and the number holds what was lost.
+    mkdirSync(missing);
+    await fail('/api/other');
+    expect(await sent()).toBe(1);
+    later(HOUR);
+    expect(held()).toMatchObject([{ count: 6 }]);
+  });
+
+  it('PLT-006 AC7: only error events are sent, and no setting turns on tracing, replay, profiling, logs or attachments', async () => {
+    const { reporter, bodies } = captured();
+    reporter.reportCrash(new Error('boom'), 'uncaughtException');
+    await delivered();
+    // An envelope is a header line, then a header and a body for each item.
+    const types = bodies.flatMap((body) => body.split('\n').filter((_, i) => i % 2 === 1).map((line) => (JSON.parse(line) as { type: string }).type));
+    expect(types).toEqual(['event']);
+    const source = readFileSync(new URL('./sentry.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/^\s*(traces\w*|enable\w*|profil\w*|replays\w*|beforeSendLog|attachments):/m);
   });
 });
 
@@ -369,7 +540,7 @@ describe('#1545 PLT-006 item 3: server reports carry the running version', () =>
   const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';
 
   async function releasesOf(release?: string) {
-    const { reporter, bodies } = captured(undefined, release);
+    const { reporter, bodies } = captured({ release });
     const app = registerErrorHandlers(
       new Hono().get('/api/fails', () => {
         throw new Error('boom');
