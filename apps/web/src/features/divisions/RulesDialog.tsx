@@ -95,7 +95,7 @@ export function RulesDialog({ division, caption, activeCount, busy, failure, onS
   const own = divisionOwnFormat(division.bestOfOverrides);
   const formatValue = (key: FormatKey): FormatChoice => (key in typedFormat ? (typedFormat[key] as FormatChoice) : own[key]);
 
-  const plan = activeCount === undefined ? null : groupPlan(activeCount, mode, sizeText, countText, division.smallDivisionChoice);
+  const plan = activeCount === undefined ? null : groupPlan(activeCount, mode, sizeText, countText);
 
   const ids = {
     title: `rules-${division.id}-title`,

@@ -218,6 +218,13 @@
       "when": 1798116808994,
       "tag": "0030_mute_banshee",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798119508901,
+      "tag": "0031_peaceful_blade",
+      "breakpoints": true
     }
   ]
 }

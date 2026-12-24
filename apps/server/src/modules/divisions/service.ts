@@ -58,7 +58,6 @@ export interface DivisionsService {
   getDivisionGroupSizes(db: Db, divisionId: string): Promise<{
     playerCount: number;
     groupSizes: readonly number[];
-    smallDivisionOptions: readonly rules.SmallDivisionOption[];
   }>;
   runDivisionDraw(db: Db, divisionId: string, input?: RunDrawInput, actorWho?: string): Promise<{
     groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
@@ -539,12 +538,12 @@ async function generateDivisionGroupsAndDraw(
   };
 }
 
-/** DIV-005 item 3: a division with fewer than this many active players may choose its small-division layout. */
+/** DIV-005 item 3: a division with fewer than this many active players always plays one group. */
 export const SMALL_DIVISION_LIMIT = rules.SMALL_DIVISION_LIMIT;
 
 /**
  * The group count a draw uses (DIV-005 item 3, #1321): under the limit the division always plays one group, whatever
- * its target size, group count or stored small-division choice; otherwise the stored group count (or the target size)
+ * its target size or group count; otherwise the stored group count (or the target size)
  * decides, as before.
  */
 function effectiveGroupCount(div: Pick<Division, 'groupCount'>, playerCount: number): number | undefined {
@@ -754,11 +753,18 @@ export function createDivisionsService(): DivisionsService {
 
         // DIV-003 AC1 (#794): a rename works in stage `pool` and `started` until the groups lock; every other
         // field (age range, sex rule, format, stage) is refused once the division has left `pool`.
-        const renameOnly = Object.keys(input).every((key) => key === 'name' || input[key as keyof typeof input] === undefined);
+        // DIV-005 item 5: the one-group playoff alone stays open after that, until the bracket is confirmed or the
+        // division is completed.
+        if (input.oneGroupPlayoff !== undefined && (current.stage === 'playoffs' || current.stage === 'completed')) {
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'oneGroupPlayoff');
+        }
+        const otherFields = Object.keys(input).filter((key) => key !== 'oneGroupPlayoff' && input[key as keyof typeof input] !== undefined);
+        const playoffOnly = input.oneGroupPlayoff !== undefined && otherFields.length === 0;
+        const renameOnly = otherFields.every((key) => key === 'name');
         const groupRows = await tx.select().from(groups).where(eq(groups.divisionId, id));
         const locked =
           current.stage === 'group_stage' || current.stage === 'playoffs' || current.stage === 'completed' || groupRows.some((g) => g.locked);
-        if (locked || (current.stage !== 'pool' && !(current.stage === 'started' && renameOnly))) {
+        if (!playoffOnly && (locked || (current.stage !== 'pool' && !(current.stage === 'started' && renameOnly)))) {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 
@@ -766,21 +772,6 @@ export function createDivisionsService(): DivisionsService {
         const nextMaxAge = input.maxAge !== undefined ? input.maxAge : current.maxAge;
         if (nextMinAge > nextMaxAge) {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, input.minAge !== undefined ? 'minAge' : 'maxAge');
-        }
-
-        if (input.smallDivisionChoice !== undefined) {
-          // DIV-005 item 3: the choice is offered only under the limit, and not from the group lock on.
-          const activeRows = await tx
-            .select({ id: players.id })
-            .from(players)
-            .where(and(eq(players.divisionId, id), eq(players.status, 'active')));
-          if (activeRows.length >= SMALL_DIVISION_LIMIT) {
-            throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
-          }
-          const lockedGroups = await tx.select({ id: groups.id }).from(groups).where(and(eq(groups.divisionId, id), eq(groups.locked, true)));
-          if (lockedGroups.length > 0) {
-            throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
-          }
         }
 
         const updateData: Record<string, unknown> = {};
@@ -795,7 +786,7 @@ export function createDivisionsService(): DivisionsService {
         if (input.tieDecider !== undefined) updateData.tieDecider = input.tieDecider;
         if (input.bestOfOverrides !== undefined) updateData.bestOfOverrides = input.bestOfOverrides;
         if (input.stage !== undefined) updateData.stage = input.stage;
-        if (input.smallDivisionChoice !== undefined) updateData.smallDivisionChoice = input.smallDivisionChoice;
+        if (input.oneGroupPlayoff !== undefined) updateData.oneGroupPlayoff = input.oneGroupPlayoff;
 
         await tx.update(divisions).set(updateData).where(eq(divisions.id, id));
 
@@ -807,13 +798,10 @@ export function createDivisionsService(): DivisionsService {
           before: current as unknown as Record<string, unknown>,
           after: afterState as unknown as Record<string, unknown>,
         });
-        if (input.smallDivisionChoice !== undefined) {
-          await auditService.record(tx as unknown as Db, {
-            who: actorWho,
-            what: 'division.small_choice',
-            before: { smallDivisionChoice: current.smallDivisionChoice },
-            after: { smallDivisionChoice: afterState.smallDivisionChoice },
-          });
+        if (input.oneGroupPlayoff !== undefined && input.oneGroupPlayoff !== current.oneGroupPlayoff) {
+          // Loaded on use: the playoffs service imports this module, so a static import would close a cycle at load time.
+          const { applyOneGroupPlayoff } = await import('../playoffs/service.js');
+          await applyOneGroupPlayoff(tx as unknown as Db, id, actorWho);
         }
         if (reassigns) await reassignByAge(tx as unknown as Db, afterState.tournamentId, actorWho, afterState.phase);
 
@@ -1072,7 +1060,7 @@ export function createDivisionsService(): DivisionsService {
         // BRK-006 item 1 (#936): `completed` only once the final placings are fixed. The playoffs module reads its own
         // bracket; `completeDivision` fixes the placings before it calls this, so its check passes.
         // Loaded on use: the playoffs service imports this module, so a static import would close a cycle at load time.
-        // BRK-001 item 4 (#1321): a division whose groups hold fewer than 6 players has no bracket and never enters it.
+        // BRK-001 item 4 (#1498): one group without a bracket (DIV-005 items 4 to 6) never enters `playoffs`.
         if (input.stage === 'playoffs' && current.stage !== 'playoffs') {
           const { skipsBracketDivision } = await import('../playoffs/service.js');
           if (await skipsBracketDivision(tx as unknown as Db, id)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
@@ -1089,10 +1077,6 @@ export function createDivisionsService(): DivisionsService {
         if (isStarting) {
           const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' }, current.tournamentId);
           const divisionPlayers = playersList.filter((p) => p.divisionId === id);
-          if (current.smallDivisionChoice === 'straight_to_bracket') {
-            // DIV-005 item 3 (#1321): a stored legacy choice is ignored and cleared at the start; the groups are drawn as before.
-            await tx.update(divisions).set({ smallDivisionChoice: null }).where(eq(divisions.id, id));
-          }
           if (divisionPlayers.length > 0) {
             // Keep every existing place; only players without one are drawn in.
             await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {}, ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw');
@@ -1165,11 +1149,9 @@ export function createDivisionsService(): DivisionsService {
         );
 
         const startTime = current.startTime ?? new Date();
-        // DIV-005 item 3 (#1321): a stored legacy `straight_to_bracket` is ignored and cleared at the start, so
-        // the division's screens follow its groups. The start's audit entry holds the choice before and after.
         await tx
           .update(divisions)
-          .set({ stage: 'started', startTime, ...(current.smallDivisionChoice === 'straight_to_bracket' ? { smallDivisionChoice: null } : {}) })
+          .set({ stage: 'started', startTime })
           .where(eq(divisions.id, divisionId));
 
         const [afterState] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
@@ -1221,13 +1203,9 @@ export function createDivisionsService(): DivisionsService {
         groupCount: effectiveGroupCount(div, playerCount),
       });
 
-      const smallDivisionOptions = rules.getSmallDivisionOptions(playerCount);
-
       return {
         playerCount,
         groupSizes: groupSizesResult,
-        smallDivisionOptions,
-        smallDivisionChoice: div.smallDivisionChoice,
       };
     },
     async runDivisionDraw(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {

@@ -81,7 +81,8 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
   const marks = group.standings.map((row) => markOf(row.playerId));
   // DSH-004 items 2 and 4 (ADM-019 item 6): the rules package says which row the line is drawn under, so it follows
   // the last eligible qualifier and a skipped club player (ADM-018) sits above or below it by their rank.
-  const cutAfter = shown ? cutLineAfter(group.standings.map((row) => row.playerId), qualified, tied) : -1;
+  // BRK-002 item 4: when everyone advances from one group there is no line, also above a club or withdrawn player.
+  const cutAfter = shown && !q.everyone ? cutLineAfter(group.standings.map((row) => row.playerId), qualified, tied) : -1;
   const [tieOpen, setTieOpen] = useState(false);
   return (
     <article className="group-card" aria-labelledby={headingId} data-group-id={group.id}>

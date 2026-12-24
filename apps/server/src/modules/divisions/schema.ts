@@ -23,9 +23,9 @@ export const divisions = pgTable('divisions', {
   bestOfOverrides: text('best_of_overrides').notNull().default('{}'), // Stored JSON configuration for stage/round best-of overrides
   stage: text('stage', { enum: ['pool', 'started', 'group_stage', 'playoffs', 'completed'] }).notNull().default('pool'),
   startTime: timestamp('start_time', { withTimezone: true }),
-  // DIV-005 item 3: the admin's choice for a division under 6 players (null = not chosen yet). No default, no index.
-  // Since #1321 only `one_group` is accepted; a stored legacy `straight_to_bracket` is ignored and cleared at the start.
-  smallDivisionChoice: text('small_division_choice', { enum: ['one_group', 'straight_to_bracket'] }),
+  // DIV-005 items 5 and 7: whether one group is followed by a bracket; null = automatic. No default, no index. Renamed
+  // from the unused `small_division_choice` (migration 0031, #1498).
+  oneGroupPlayoff: text('one_group_playoff', { enum: ['on', 'off'] }),
   // Unused since BRK-004 item 4 was retired (#1321, code removed by #1338): it held a straight bracket's seed draw
   // (`{ seed, order }`, ids only). The column stays in the database (no migration after the freeze); nothing reads it.
   bracketDraw: jsonb('bracket_draw'),

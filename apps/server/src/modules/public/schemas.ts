@@ -109,6 +109,8 @@ export const publicStandingsSchema = z.strictObject({
     qualifiers: z.strictObject({
       mode: z.enum(['per_group', 'total']),
       count: z.number().int(),
+      /** BRK-002 item 4: one group with a bracket sends every eligible player on, so there is no cut line. */
+      everyone: z.boolean(),
       status: z.enum(['none', 'provisional', 'tie', 'final']),
       qualified: z.array(z.string()),
       tied: z.array(z.string()),

@@ -8,7 +8,7 @@ import { SMALL_DIVISION_LIMIT, type AdminDivision } from './divisions-model';
  * `buildSeedPreviewRows`).
  */
 
-export type PlanDivision = Pick<AdminDivision, 'groupSize' | 'groupCount' | 'qualifiersCount' | 'qualifiersMode' | 'smallDivisionChoice'>;
+export type PlanDivision = Pick<AdminDivision, 'groupSize' | 'groupCount' | 'qualifiersCount' | 'qualifiersMode'>;
 
 export interface GroupPlan {
   /** Players in each group, group A first; empty when the division has no player. */
@@ -28,13 +28,13 @@ export interface GroupPlan {
 
 /**
  * The server's start (`generateDivisionGroupsAndDraw`): `groupSizes` with the division's target size and group count (one
- * group for a small "one group"), then `fitGroupSizes` around the kept places. With `keepGroups` (keep-and-fill: no seeds
+ * group under 6 players), then `fitGroupSizes` around the kept places. With `keepGroups` (keep-and-fill: no seeds
  * over a drawn division, or everyone already placed) the existing groups stay and only the unplaced players are spread in.
  */
 export function groupPlan(division: PlanDivision, playerCount: number, fixedPerGroup: readonly number[] = [], keepGroups = 0): GroupPlan {
   const small = playerCount < SMALL_DIVISION_LIMIT;
   if (playerCount <= 0) return { sizes: [], matches: 0, qualifiers: 0, uneven: false, blocked: false };
-  // DIV-005 item 3 (#1321): under the limit the server always makes one group, whatever the stored choice or group count.
+  // DIV-005 item 3 (#1321): under the limit the server always makes one group, whatever its group count.
   const groupCount = small ? 1 : (division.groupCount ?? undefined);
   const base = keepGroups > 0 ? Array.from({ length: keepGroups }, () => 0) : groupSizes(playerCount, { targetSize: division.groupSize ?? 4, groupCount });
   // A kept player in a group past the new count makes the server refuse the start.

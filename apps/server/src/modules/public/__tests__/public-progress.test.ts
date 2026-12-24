@@ -122,6 +122,24 @@ describe('DSH-016: the public progress read', () => {
     });
   });
 
+  it('DSH-016 AC4, DIV-005 AC5, AC6: the organiser\'s choice for one group decides, with at least 4 eligible players', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db);
+      const pending = async (oneGroupPlayoff: 'on' | 'off' | null) => {
+        await ctx.db.update(divisions).set({ oneGroupPlayoff }).where(eq(divisions.id, 'd1'));
+        return (await progress(ctx.db)).body.playoffsPending;
+      };
+      const five = await addPlayers(ctx.db, ['a1', 'a2', 'a3', 'a4', 'a5']);
+      const choices = async () => [await pending(null), await pending('on'), await pending('off')];
+      expect(await choices(), 'five, no groups yet').toEqual([false, true, false]);
+      const sixth = await addPlayers(ctx.db, ['a6']);
+      await addGroup(ctx.db, 'ga', [...Object.values(five), sixth.a6!]);
+      expect(await choices(), 'one group of six').toEqual([true, true, false]);
+      for (const id of [five.a1!, five.a2!, five.a3!]) await ctx.db.update(players).set({ clubPlayer: true }).where(eq(players.id, id));
+      expect(await choices(), 'three eligible').toEqual([false, false, false]);
+    });
+  });
+
   it('DSH-016 AC4: a started division of six or more says so before its groups exist; a pool and a completed one do not', async () => {
     await withApp(async (ctx) => {
       await seedBase(ctx.db);
