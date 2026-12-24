@@ -209,6 +209,19 @@ describe('REG-005 AC3: the confirmation page says which status the player has', 
     expect(screen.queryByText('eyebrow_active')).toBeNull();
   });
 
+  it('REG-003 AC6: a confirmed (active) registration is told to check in; waitlist, pending and unknown are not', () => {
+    render(<RegistrationConfirmation player={{ ...player, status: 'active' }} />);
+    expect(screen.getByRole('heading', { name: 'checkInTitle' })).toBeTruthy();
+    expect(screen.getByText('checkInText')).toBeTruthy();
+    cleanup();
+    for (const status of ['waitlist', 'pending', null, undefined] as const) {
+      render(<RegistrationConfirmation player={{ ...player, status }} />);
+      expect(screen.queryByText('checkInTitle')).toBeNull();
+      expect(screen.queryByText('checkInText')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('REG-005 AC3: the form hands the status the server gave to the confirmation page', async () => {
     stubGet(open);
     window.history.pushState({}, '', '/register?t=test-key-not-real');

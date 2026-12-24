@@ -49,8 +49,8 @@ test('REG-005 AC1: a full registration shows the full page and "try again" retur
   await expect(page.getByLabel('Meno a priezvisko')).toHaveValue('Jakub Kováč');
 });
 
-for (const [status, text] of [['active', 'V žrebe'], ['waitlist', 'Na čakacej listine'], ['pending', 'Čaká na schválenie']] as const) {
-  test(`REG-005 AC3: the confirmation page says "${text}" for ${status}`, async ({ page }) => {
+for (const [status, text] of [['active', 'Prihláška potvrdená'], ['waitlist', 'Na čakacej listine'], ['pending', 'Čaká na schválenie']] as const) {
+  test(`REG-005 AC3, REG-003 AC6: the confirmation page says "${text}" for ${status}`, async ({ page }) => {
     await stubPage(page, { open: true });
     await page.route((url) => url.pathname === '/api/public/t/e2e/register', (route) =>
       route.request().method() === 'POST'
@@ -63,7 +63,22 @@ for (const [status, text] of [['active', 'V žrebe'], ['waitlist', 'Na čakacej 
     await page.getByLabel('Pohlavie').selectOption('Muž');
     await page.getByRole('button', { name: 'Prihlásiť do žrebu' }).click();
     await expect(page.getByText(text, { exact: true })).toBeVisible();
+    // REG-003 AC6: only a confirmed registration is told to check in, on the first screen of the phone.
+    const checkIn = page.getByRole('heading', { name: 'Nezabudni sa prihlásiť na mieste' });
+    const checkInText = page.getByText('Keď prídeš na turnaj, nahlás sa menom u organizátora. Kto sa nenahlási pred začiatkom svojej kategórie, nebude zaradený do skupiny.', { exact: true });
+    if (status === 'active') {
+      await expect(checkIn).toBeInViewport({ ratio: 1 });
+      await expect(checkInText).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText(/v žrebe/i)).toHaveCount(0);
+    } else {
+      await expect(checkIn).toHaveCount(0);
+      await expect(checkInText).toHaveCount(0);
+    }
     await expect(page.getByText('REGISTRÁCIA POTVRDENÁ')).toHaveCount(status === 'active' ? 1 : 0);
     await noOverflow(page);
+    // REG-003 AC6: after a reload the status is not known, so the page asks for nothing.
+    await page.reload();
+    await expect(page.getByText('PRIHLÁŠKA ZAZNAMENANÁ').first()).toBeVisible();
+    await expect(checkIn).toHaveCount(0);
   });
 }

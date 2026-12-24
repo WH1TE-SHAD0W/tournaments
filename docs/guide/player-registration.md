@@ -10,6 +10,9 @@ The form a player fills in from the QR code, the **Registrácia** button in the 
   - The organisers, the referees and the buffet still see your real name, and the diplomas and the downloaded results use it.
 - After you send the form, the confirmation page shows the name the public will see (**NA WEBE A NA TV**).
 
+## Check in on the day
+When the registration is confirmed (**Prihláška potvrdená**), the confirmation page says **Nezabudni sa prihlásiť na mieste**: when you arrive, give your name to the organiser. Whoever has not reported before their category starts is not put into a group. A player on the waiting list or waiting for approval does not see this message, and neither does the page after a reload.
+
 ## The data-use notice
 Under the submit button, the form says:
 - why each field is collected: the name is shown on the website and the TV (with the box unticked: the nickname is shown there, and the notice says who still sees the name); the age and the sex place you in the right division; the age is never shown publicly and the sex is visible to the admin only;
