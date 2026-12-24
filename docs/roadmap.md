@@ -8,7 +8,7 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Generated from live GitHub Issues: **539 wave/factory tasks** across **48 epics** (**508 done**, **10 startable**, **6 needs the owner's decision**, **15 locked**).
+Generated from live GitHub Issues: **540 wave/factory tasks** across **48 epics** (**508 done**, **11 startable**, **6 needs the owner's decision**, **15 locked**).
 
 | Wave | Milestone | Total | Done | Startable | Needs owner | Locked |
 |---|---|---|---|---|---|---|
@@ -18,12 +18,12 @@ Generated from live GitHub Issues: **539 wave/factory tasks** across **48 epics*
 | 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 85 | 85 | 0 | 0 | 0 |
 | 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 52 | 52 | 0 | 0 | 0 |
 | 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 67 | 67 | 0 | 0 | 0 |
-| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 80 | 67 | 9 | 1 | 3 |
+| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 81 | 67 | 10 | 1 | 3 |
 | 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 23 | 17 | 1 | 0 | 5 |
 | — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 16 | 16 | 0 | 0 | 0 |
-| **Total** | **Waves 0–7 + Factory** | **539** | **508** | **10** | **6** | **15** |
+| **Total** | **Waves 0–7 + Factory** | **540** | **508** | **11** | **6** | **15** |
 
-- **Startable (10):**
+- **Startable (11):**
   - Wave 6: [#1548](https://github.com/WH1TE-SHAD0W/tournaments/issues/1548) Sentry shows only "Script error." when the Turnstile script throws
   - Wave 6: [#1575](https://github.com/WH1TE-SHAD0W/tournaments/issues/1575) Moving players between divisions reads them before it takes the locks
   - Wave 6: [#1578](https://github.com/WH1TE-SHAD0W/tournaments/issues/1578) Limit Sentry reports per browser and per server so they fit the free plan
@@ -33,6 +33,7 @@ Generated from live GitHub Issues: **539 wave/factory tasks** across **48 epics*
   - Wave 6: [#1582](https://github.com/WH1TE-SHAD0W/tournaments/issues/1582) Put Cloudflare's Ray ID on log lines and in Sentry reports
   - Wave 6: [#1584](https://github.com/WH1TE-SHAD0W/tournaments/issues/1584) Add a script that reads the logs of all nodes together
   - Wave 6: [#1594](https://github.com/WH1TE-SHAD0W/tournaments/issues/1594) Correct PRV-005: the confirmation page no longer holds a token in its address
+  - Wave 6: [#1597](https://github.com/WH1TE-SHAD0W/tournaments/issues/1597) bug(playoffs): a mini round-robin that places some players clear sends all of them into the next decider
   - Wave 7: [#682](https://github.com/WH1TE-SHAD0W/tournaments/issues/682) docs: write the event-day runbook
 - **Needs the owner's decision (6):**
   - Wave 0 (5): [#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50) (`owner:action`), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52) (`owner:action`), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53) (`owner:action`; open: I18N-007), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54) (`owner:action`), [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) (`owner:action`)
@@ -137,7 +138,7 @@ flowchart TB
     direction LR
     g69["#8 Slovak language throughout (1/1)"]
     g70["#17 QR registration and the personal link (4/5)"]
-    g71["#29 Playoffs: qualifiers, tie decider, bracke... (1/1)"]
+    g71["#29 Playoffs: qualifiers, tie decider, bracke... (1/2)"]
     g72["#30 Public dashboard and player view (5/5)"]
     g73["#31 Audit log in the admin console (3/3)"]
     g74["#32 Exports and diplomas (6/6)"]
@@ -402,8 +403,8 @@ flowchart TB
   classDef needsOwner fill:#FF6A13,color:#0B0B10,stroke:#2563EB,stroke-width:3px
   classDef locked fill:#334155,color:#CBD5E1,stroke:#475569
   classDef lockedOwner fill:#7C2D12,color:#FED7AA,stroke:#9A3412
-  class g1,g3,g4,g6,g7,g8,g9,g11,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g38,g39,g40,g41,g42,g43,g44,g45,g46,g47,g48,g49,g50,g51,g52,g53,g54,g55,g56,g57,g58,g59,g60,g61,g62,g63,g64,g65,g66,g67,g68,g69,g71,g72,g73,g74,g76,g78,g79,g80,g82,g83,g84,g85,g86,g87,g88,g89,g90,g91,g98,g100,g101,g102,g104,g105,g106,g107,g112,g113,g114,g115,g116,g117,g118 done
-  class g70,g75,g92,g93,g94,g95,g96,g97,g99,g109 startable
+  class g1,g3,g4,g6,g7,g8,g9,g11,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g38,g39,g40,g41,g42,g43,g44,g45,g46,g47,g48,g49,g50,g51,g52,g53,g54,g55,g56,g57,g58,g59,g60,g61,g62,g63,g64,g65,g66,g67,g68,g69,g72,g73,g74,g76,g78,g79,g80,g82,g83,g84,g85,g86,g87,g88,g89,g90,g91,g98,g100,g101,g102,g104,g105,g106,g107,g112,g113,g114,g115,g116,g117,g118 done
+  class g70,g71,g75,g92,g93,g94,g95,g96,g97,g99,g109 startable
   class g0,g2,g77 needsOwner
   class g111 locked
   class g5,g10,g12,g17,g18,g81,g103,g108,g110 lockedOwner
