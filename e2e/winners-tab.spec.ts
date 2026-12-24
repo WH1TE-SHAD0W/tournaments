@@ -306,9 +306,9 @@ test.describe('DSH-017: the Winners tab', () => {
     for (const theme of ['dark', 'light']) {
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
+        // Set before the page loads: a reload right after the first load was often refused by WebKit ("Frame load interrupted").
+        await page.addInitScript((t) => localStorage.setItem('rally-theme', t), theme);
         await page.goto(`${stack!.web}/t/current/winners`);
-        await page.evaluate((t) => localStorage.setItem('rally-theme', t), theme);
-        await page.reload();
         await expect(page.locator('.winners-card')).toHaveCount(2, { timeout: 30_000 });
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
         await expectPodium(page, 'Muži 18–35');
