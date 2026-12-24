@@ -486,6 +486,7 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (reactivated) {
       const [place] = await tx.select({ id: groupMemberships.id }).from(groupMemberships).where(eq(groupMemberships.playerId, playerId)).limit(1);
       if (place) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+      await assertPlaceUnderCap(tx as unknown as Db, tid);
     }
 
     // REG-008 items 2 and 14: a field left out keeps its stored value; a shown name clears the nickname. A nickname equal
@@ -1010,6 +1011,25 @@ export async function executeBulkImport(
 }
 
 /**
+ * REG-005 item 1: refuses one more active player when the cap is full (409 `REGISTRATION_FULL`; the admin raises the cap
+ * first). The caller holds the registration lock, so two of them cannot both take the last place.
+ */
+async function assertPlaceUnderCap(txDb: Db, tid: string): Promise<void> {
+  const tournament = await scopeTournament(txDb, tid);
+  const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
+  const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
+  if (playerCap !== null) {
+    const [res] = await txDb
+      .select({ count: sql<number>`count(*)` })
+      .from(players)
+      .where(and(eq(players.status, 'active'), eq(players.tournamentId, tid)));
+    if (Number(res?.count ?? 0) >= playerCap) {
+      throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
+    }
+  }
+}
+
+/**
  * REG-005 AC2: accepts a pending or waitlisted player: status `active`, in the shared pool
  * (divisionId stays null until a division is assigned). Lock first, then read the player and the
  * active count. Returns null when the player does not exist; an already active player is returned
@@ -1032,18 +1052,7 @@ export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@t
       throw new AppError(409, ERROR_CODES.INVALID_STATE);
     }
 
-    const tournament = await scopeTournament(txDb, tid);
-    const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
-    const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
-    if (playerCap !== null) {
-      const [res] = await txDb
-        .select({ count: sql<number>`count(*)` })
-        .from(players)
-        .where(and(eq(players.status, 'active'), eq(players.tournamentId, tid)));
-      if (Number(res?.count ?? 0) >= playerCap) {
-        throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
-      }
-    }
+    await assertPlaceUnderCap(txDb, tid);
 
     // DIV-012 item 1 (#1317): a pending or waitlisted player becomes active in the latest phase, like a new one.
     await txDb.update(players).set({ status: 'active', phase: await latestPhase(txDb, existing.tournamentId), updatedAt: new Date() }).where(eq(players.id, playerId));

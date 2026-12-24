@@ -127,15 +127,19 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
-- **Delivered by:** #144; the cap, waitlist and approval mode settings on the setup screen: #245 (`apps/web/src/features/setup/RegistrationSettingsPanel.tsx`); item 1's "registration full" page: #309; item 2's accepting: #327; item 3, the status on the confirmation page: #332; item 2's review screen (the waiting players, accept and refuse): #347
+- **Delivered by:** #144; the cap, waitlist and approval mode settings on the setup screen: #245 (`apps/web/src/features/setup/RegistrationSettingsPanel.tsx`); item 1's "registration full" page: #309; item 2's accepting: #327; item 3, the status on the confirmation page: #332; item 2's review screen (the waiting players, accept and refuse): #347; item 1 for a withdrawn player made active again: #1603 (`editPlayer`, `assertPlaceUnderCap`; test `reactivate-player.test.ts`)
 - **Acceptance:**
   1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
      `waitlist`, otherwise they are refused with a "registration full" message.
   2. In approval mode, new registrations get status `pending` and join the pool only when the admin
      accepts them. The default is instant entry (`active`).
   3. The player's confirmation page says which status they have.
+- **Default:** a withdrawn player is made active again (REG-007) only while the cap has room, as when a waiting player is
+  accepted; otherwise it is refused (`REGISTRATION_FULL`) and nothing changes: the admin raises the cap first.
+  This holds with the waitlist on too: the player is not put on it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.3.
   2026-12-17: **Default:** accepting a pending or waitlisted player (#327): refused when the cap is full (`REGISTRATION_FULL`; the admin raises the cap first), when the player is withdrawn (`INVALID_STATE`); an already active player is returned unchanged. 2026-12-17: **Default:** the review of the waiting players (#347) lists pending and waitlisted players, oldest registration first; a refusal there uses the withdraw dialog, worded for a player who was never in the pool.
+  2026-12-24: reactivating a withdrawn player keeps to the cap, settled by default, 2026-12-24 (#1603).
 
 ### REG-006 Everyone goes into one shared pool
 - **Status:** implemented
@@ -179,7 +183,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      fourth cell empty. The optional header row's fifth cell may read "Prezývka".
   7. A player added by hand is marked present at once; an imported player is not (ADM-021 item 4).
 - **Default:** a withdrawn player without a group place who is made active again (item 1) comes back like a new player: in the tournament's latest phase
-  (DIV-012 item 1), in no division and not placed by hand; the arrival time is kept (ADM-021).
+  (DIV-012 item 1), in no division and not placed by hand; the arrival time is kept (ADM-021). Only while the player cap
+  has room (REG-005).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
   withdraw their own registration; they ask at the desk and the admin does it here.
@@ -207,7 +212,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   the row has none); settled by default, 2026-12-22.
   2026-12-24: owner's decision (#1476, epic #1475): item 7 added. Status back to accepted until
   #1477's build. 2026-12-24: item 7 delivered by #1477; status implemented.
-  2026-12-24: what a withdrawn player made active again starts with, settled by default (#1573).
+  2026-12-24: what a withdrawn player made active again starts with, settled by default (#1573). 2026-12-24: that Default names the player cap (#1603).
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented
