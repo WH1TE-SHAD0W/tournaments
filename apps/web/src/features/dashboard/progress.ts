@@ -6,7 +6,7 @@ import { dashboardKeys } from './public-api';
 import { usePublicLive } from './usePublicLive';
 
 /** DSH-016: the tournament's progress in numbers, shared by the public page and the TV. */
-export type Progress = PublicProgress & { presentPlayers: number };
+export type Progress = PublicProgress;
 
 /** DSH-016 item 6: the player numbers are at most this old (no live event announces them). */
 export const PROGRESS_RELOAD_MS = 60_000;

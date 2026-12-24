@@ -495,10 +495,23 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
       const card = page.getByRole('region', { name: 'PRIEBEH TURNAJA' });
       await expect(card).toContainText('Zápasy ešte nezačali', { timeout: 30_000 });
       const scorer = await startFirstMatch(context.request, s);
-      const played = card.locator('dt', { hasText: 'Odohrané zápasy' }).locator('+ dd');
+      const number = (label: string) => card.locator('dt', { hasText: label }).locator('+ dd');
+      const played = number('Odohrané zápasy');
+      // Three of the four players arrive (ADM-021).
+      const roster = (await (await context.request.get(`${s.web}/api/admin/players`)).json()) as { players: { id: string }[] };
+      for (const { id } of roster.players.slice(0, 3)) {
+        const res = await context.request.put(`${s.web}/api/admin/players/${id}/arrived`, {
+          headers: { 'x-request-id': randomUUID(), origin: s.web },
+          data: { arrived: true },
+        });
+        expect(res.status(), 'mark present').toBe(200);
+      }
       await page.reload();
       await expect(card.getByRole('progressbar', { name: 'Priebeh turnaja' })).toHaveAttribute('aria-valuenow', '0', { timeout: 30_000 });
       await expect(played).toHaveText('0');
+      await expect(number('Prítomní')).toHaveText('3');
+      await expect(number('Hrajú')).toHaveText('4');
+      await expect(number('Zápasy spolu')).toHaveText('6');
 
       let won = false;
       while (!won) {
