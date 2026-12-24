@@ -68,6 +68,12 @@ requests answer `503` and are only logged (`database not available for a request
 the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
 the server's log by the time and the path.
 
+Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
+how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
+a server at most 5 a minute for the same failure; every server failure still has its log line. A reload of the page
+starts the browser's count again. Errors from another site's script show as one issue, "Script error.", tagged
+`cross_origin`.
+
 **The server restarted by itself.** Look for the line `server crashed` in the app's log: it holds the error's class, its
 code and the places in the code (`stack`), never the message or any player's data. With `SENTRY_DSN` set, Sentry has the
 same error, marked `fatal`. Docker starts the server again by itself.
