@@ -315,6 +315,14 @@ describe('BRK-004: the bracket in both modes, the match counts and the confirmat
     expect(await screen.findByText('Postupujúci alebo nasadenie sa medzitým zmenili. Skontrolujte náhľad a potvrďte znova.')).toBeInTheDocument();
   });
 
+  it('RUL-010 AC4: the notice of the seed draw fits level players of one group too: it names no groups', async () => {
+    fakeServer({ view: { ...settledView(), status: 'seed_draw_pending' } });
+    renderScreen();
+    const notice = (await screen.findByRole('button', { name: 'Vylosovať nasadenie' })).closest('.bracket-seed-draw');
+    expect(notice).toHaveTextContent('Hráči majú rovnaké poradie');
+    expect(notice).not.toHaveTextContent('skupín');
+  });
+
   it('BRK-004 AC3: Confirm is refused while the seeds wait for their draw, and offers the draw', async () => {
     const view = settledView();
     view.status = 'seed_draw_pending';

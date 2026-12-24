@@ -203,7 +203,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted
-- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`)
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Not built: item 5 (#1533), the admin's decider for a tie across the cut inside a group; until then the server reports it as `ties_to_settle` and `POST tie-decider` answers `409` `no_open_tie`
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -279,9 +279,10 @@ server is the authority; the phone uses the same functions for prompts and offli
   ordered by a recorded random draw, one seed per tie; the admin's decider stays for the last spot only. Until now
   nothing settled such a tie and the bracket could not be confirmed. A tie wholly above a smaller cut is treated the
   same (settled by default, 2026-12-24, #1525). Status back to accepted until #1525's build.
+  2026-12-24: the seed order inside one group implemented via #1525; status implemented.
   2026-12-24: owner asked for the fix (#1533): item 5 added, a tie inside a group that crosses the cut gets the admin's
   decider. Until now nothing settled it and the bracket could not be confirmed. Its Defaults, the draw for level players of
-  one group in a division of several groups included, are settled by default, 2026-12-24. Status stays accepted until
+  one group in a division of several groups included, are settled by default, 2026-12-24. Status back to accepted until
   #1533's build.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
