@@ -24,12 +24,15 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   5. A tournament's site and its public read endpoints show that tournament's data only.
   6. Default: the public read endpoints of a tournament live under `/api/public/t/<id>/…`.
   7. The sponsors card at the bottom of the tabs: SPN-007.
+  8. While the organiser has support switched on, the site has a sixth tab, "Podpora": SPN-012.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
   (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
   2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
   2026-12-22: owner's decision (#1406, epic #1405): item 3 shows the public name (REG-008) instead of the full name.
   2026-12-22: owner's decision (#1387, epic #1386): item 7 refers to the sponsors card (SPN-007).
   2026-12-22: item 3's public name implemented via #1411. 2026-12-22: item 7 delivered by #1393.
+  2026-12-24: owner's decision (#1490, epic #1489): item 8 refers to the optional support tab
+  (SPN-012).
 
 ### DSH-002 Tables tab
 - **Status:** implemented
@@ -138,7 +141,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: the back link's target in the Default line settled by default, 2026-12-22, #1442; delivered by #1442.
 
 ### DSH-007 TV mode
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250); the fullscreen toggle and the fit to 1920×1080 of item 1, each table page fitting of item 3, and the standings pages of whole groups (one per rotation round) and the brackets scaled to fit of item 4, by #1310 (`fullscreen.ts`, `TvFit.tsx`, `tvFitScale` and `tvStandingsPages` in `rotation.ts`, `TvScreen.tsx`); every standings page in the same round, per division under its name in the divisions screen's order, and the "STRANA x / y" pill on the standings (items 3 and 4) by #1318 (`tvSlideAt` and `tvDivisionStandingsPages` in `rotation.ts`, `TvScreen.tsx`, `order` on each division of `GET /api/public/standings`); items 2 and 5's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 4's sponsors page by #1394 (SPN-008)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except two in the
@@ -186,7 +189,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      counts pages within the standings view across divisions (e.g. "STRANA 3 / 5"), with the division name in
      the page heading. Below the TV layout (no fit), the standings stay one scrolling page, grouped per division
      with headings.
-     After the standings and the brackets, each round ends with the sponsors page (SPN-008).
+     After the standings and the brackets, each round ends with the sponsors page (SPN-008) and then the support page
+     (SPN-013), each only when the tournament has it.
   5. Each player's public name is shown (REG-008 item 5). No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
@@ -236,6 +240,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: owner's decision (#1387, epic #1386): item 4 adds the sponsors page (SPN-008).
   2026-12-22: items 2 and 5's public name implemented via #1411.
   2026-12-22: item 4's sponsors page delivered by #1394, the last open part.
+  2026-12-24: owner's decision (#1490, epic #1489): item 4 adds the support page (SPN-013) at
+  the end of a round. Status back to accepted until #1493's build.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented

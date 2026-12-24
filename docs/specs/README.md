@@ -19,7 +19,7 @@ cite IDs; tests name them; the PR that delivers one sets its status. Owned by `s
 | [i18n.md](i18n.md) | I18N | Slovak strings, plurals, formats, collation, search | [#8](https://github.com/WH1TE-SHAD0W/tournaments/issues/8) |
 | [platform.md](platform.md) | PLT | API conventions, headers, rate limits, health, monitoring, backups, deploy, CI, theme, seed | [#4](https://github.com/WH1TE-SHAD0W/tournaments/issues/4), [#5](https://github.com/WH1TE-SHAD0W/tournaments/issues/5), [#6](https://github.com/WH1TE-SHAD0W/tournaments/issues/6), [#7](https://github.com/WH1TE-SHAD0W/tournaments/issues/7), [#34](https://github.com/WH1TE-SHAD0W/tournaments/issues/34), [#35](https://github.com/WH1TE-SHAD0W/tournaments/issues/35), [#36](https://github.com/WH1TE-SHAD0W/tournaments/issues/36) |
 | [buffet.md](buffet.md) | BUF | buffet role and PIN, refreshments, buffet page, QR on the player card, scanner | [#1088](https://github.com/WH1TE-SHAD0W/tournaments/issues/1088) |
-| [sponsors.md](sponsors.md) | SPN | sponsors and logos, public card, TV page, thank-you after a serving | [#1386](https://github.com/WH1TE-SHAD0W/tournaments/issues/1386) |
+| [sponsors.md](sponsors.md) | SPN | sponsors and logos, public card, TV page, thank-you after a serving, support page with a bank-transfer QR | [#1386](https://github.com/WH1TE-SHAD0W/tournaments/issues/1386), [#1489](https://github.com/WH1TE-SHAD0W/tournaments/issues/1489) |
 | [factory.md](factory.md) | FAC | how a change is specified, built, reviewed and merged | [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) |
 
 ## Format
