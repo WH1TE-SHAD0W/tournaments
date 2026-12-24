@@ -23,6 +23,8 @@ Details: [admin-registration.md](admin-registration.md).
    ([player-registration.md](player-registration.md)).
 2. Gets a personal link on the confirmation page. The link opens the player's own page with their group, next
    match, table and the call to the table ([player-page.md](player-page.md)). Ask players to keep it.
+3. With a confirmed registration, the same page says **Nezabudni sa prihlásiť na mieste**: whoever does not report
+   to the organiser before their category starts is left out of the groups ([the check-in desk](admin-players.md)).
 
 Players cannot change or withdraw their own registration: they ask at the desk.
 
