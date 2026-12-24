@@ -157,7 +157,9 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
     divisions: divisionRows.map((d) => {
       const input = computeInputOf(d);
       const qualifiers = publicQualifiers(input);
-      const order: TableOrder = { ...recordedOrder(input), through: new Set(qualifiers.qualified), tied: new Set(qualifiers.tied) };
+      // While group matches are left the line only follows the table, so it does not reorder the players who are level.
+      const final = qualifiers.status === 'final' || qualifiers.status === 'tie';
+      const order: TableOrder = { ...recordedOrder(input), through: new Set(final ? qualifiers.qualified : []), tied: new Set(final ? qualifiers.tied : []) };
       return {
       id: d.id,
       name: d.name,

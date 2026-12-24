@@ -6,7 +6,7 @@ import { divisions } from '../divisions/schema.js';
 import { getPublicStandings } from '../public/service.js';
 import { players } from '../registration/schema.js';
 import { games, matches } from '../scoring/schema.js';
-import { addGroup, addPlayers, beat, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
+import { addGroup, addPlayers, beat, pendingMatch, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 /** RUL-010 item 5, BRK-003 item 1 (#1533): players of one group level on everything, some of whom go through. */
 
@@ -371,6 +371,19 @@ describe('RUL-010 item 5: a tie inside a group that crosses the cut', () => {
       const other = tied.find((id) => id !== first)!;
       await ctx.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, other));
       expect(idsOf(await groupTable(ctx.db, 'ga'))[0]).toBe(first);
+    });
+  });
+
+  it('RUL-008 AC5: before play is finished level players stay in name order, a club player among them', async () => {
+    await withApp(async (ctx) => {
+      await seedBase(ctx.db, { count: 1 });
+      const p = await addPlayers(ctx.db, keysOf('a', 3));
+      const ids = keysOf('a', 3).map((k) => p[k]!);
+      await addGroup(ctx.db, 'ga', ids);
+      for (const [i, j] of [[0, 1], [0, 2], [1, 2]] as const) await pendingMatch(ctx.db, 'ga', ids[i]!, ids[j]!);
+      const before = idsOf(await groupTable(ctx.db, 'ga'));
+      await ctx.db.update(players).set({ clubPlayer: true }).where(eq(players.id, before[0]!));
+      expect(idsOf(await groupTable(ctx.db, 'ga'))).toEqual(before);
     });
   });
 
