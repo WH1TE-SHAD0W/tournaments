@@ -59,6 +59,7 @@ Several groups work as follows.
   - **Zápas o postup**: the tied players play a match; the winner goes through.
   - **Minikolo každý s každým**: the tied players play each other; the best goes through. If only the players
     who miss out are level at the end, the tie is decided. If the level players all go through, the seed draw orders them.
+    If a spot is still open, those already placed clear keep their place, and you choose again only for the players still level.
   - **Žreb**: the server draws at once who goes through. The result is shown under the list and written to the audit log.
 - Match deciders go into the table queues at once, each to the table that will be free soonest when both players
   are free, ahead of the bracket and

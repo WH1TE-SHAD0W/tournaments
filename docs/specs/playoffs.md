@@ -79,7 +79,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** implemented
-- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) by #1557 (`chooseTieDecider` in `apps/server/src/modules/playoffs/service.ts`, through `refillTableQueues`); item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533; item 2 when a mini round-robin leaves only losers, or only winners, level by #1577
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) by #1557 (`chooseTieDecider` in `apps/server/src/modules/playoffs/service.ts`, through `refillTableQueues`); item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533; item 2 when a mini round-robin leaves only losers, or only winners, level by #1577, and when it places only some players clear by #1597
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1). A tie
@@ -107,6 +107,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: item 2's dealing implemented via #1557. Default under item 2: decider matches are dealt ahead of the bracket
   and group matches still waiting, because their division's bracket waits for them, and leave the queues when their tie is no longer open. (settled by default, 2026-12-24)
   2026-12-24: fix (#1577): a mini round-robin with a clear winner but level losers decides the tie (item 2, RUL-010 item 2).
+  2026-12-24: fix (#1597): after a mini round-robin that places some players clear, the open tie is only the players still
+  level and the spots left (item 1, RUL-010 item 2).
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
