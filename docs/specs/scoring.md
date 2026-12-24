@@ -312,6 +312,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. If a correction changes who advances, the app shows the knock-on effect before confirming.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7. 2026-12-18: items 1 and 2 delivered on the phone by #418.
   2026-12-18: item 3 delivered by #415.
+  2026-12-24: fix (#1609): the text of a refused correction no longer blames the winner; it holds for every reason of the refusal.
 
 ### SCO-013 Taps survive a bad connection
 - **Status:** implemented

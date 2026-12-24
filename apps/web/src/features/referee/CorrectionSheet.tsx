@@ -152,7 +152,7 @@ export function CorrectionSheet({
       return;
     }
     if (answer.code === "CORRECTION_WINNER_BLOCKED") {
-      // The match is still open for a correction, but this one would change its winner: the referee is told why and keeps the input.
+      // The match is still open for a correction, but other matches rest on its result: the referee is told why and keeps the input.
       setError(t("correction.winner_blocked"));
       return;
     }

@@ -136,8 +136,9 @@ the match shows the new result. Each correction is recorded with your name, the 
   The screen then says the correction is not possible, and the list is read again.
 - If the answer does not come, the screen keeps what you typed and **Odoslať znova** sends the same correction again.
   A correction that was already saved is not saved twice.
-- If the correction would change the winner of a match that later matches depend on, the screen says so in its own
-  line and keeps what you typed. The knock-on effect on who advances is not shown yet: it waits for a later update.
+- If the correction changes who advances, the sheet first shows the effect and asks you to confirm it.
+- If other matches already rest on the result (a tie decider, or a bracket match that has started or finished) and the
+  correction would affect them, it is refused: the screen says so and keeps what you typed.
 
 **Offline taps (SCO-013).** A tap is shown at once and counts on the phone, but the server counts it only when
 it answers. While taps wait for the server, the scoring screen shows the badge **Offline · bez synchronizácie** and
