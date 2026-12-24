@@ -13,6 +13,7 @@ import { tables } from '../tables/schema.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
 import { toFinishedMatch } from './results.js';
 import { publicQualifiers } from './cut-line.js';
+import { recordedOrder, type ComputeInput } from '../playoffs/service.js';
 import type { PublicStandings } from './schemas.js';
 import type { StandingsQuery } from './queries.js';
 
@@ -25,6 +26,7 @@ type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][n
  * package. Only groups the admin has locked are shown (a draw that is not final, or matches that are not
  * dealt yet, stay hidden). A tie the criteria cannot break is returned as a tie (same position, `tied`),
  * never separated by list order; tied players are listed by name only to keep the output deterministic.
+ * Players a tie decider has ordered (RUL-010 item 5) share their position too, in the decided order.
  * Nine queries in all (tournament, settings, divisions, groups, members, group matches, the divisions' decider and
  * playoff matches, sets, the completed divisions' places), none per division, group or match. The cut line (DSH-004 AC2) is computed from the same rows.
  */
@@ -128,7 +130,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       .map((p) => ({ place: p.place!, playerId: p.playerId, name: p.name }))
       .sort((a, b) => a.place - b.place || collator.compare(a.name, b.name) || collator.compare(a.playerId, b.playerId));
 
-  const qualifiersOf = (d: (typeof divisionRows)[number]) => {
+  const computeInputOf = (d: (typeof divisionRows)[number]): ComputeInput => {
     const inDivision = (groupId: string | null) => groupId !== null && groupDivision.get(groupId) === d.id;
     const bracketPlayers = new Set<string>();
     for (const m of knockoutRows) {
@@ -136,7 +138,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       if (m.playerAId) bracketPlayers.add(m.playerAId);
       if (m.playerBId) bracketPlayers.add(m.playerBId);
     }
-    return publicQualifiers({
+    return {
       division: {
         id: d.id, name: d.name, stage: d.stage, qualifiersMode: d.qualifiersMode, qualifiersCount: d.qualifiersCount,
         tieDecider: d.tieDecider, tieDraw: d.tieDraw, oneGroupPlayoff: d.oneGroupPlayoff,
@@ -148,16 +150,22 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       games: gameRows,
       settings,
       bracketPlayers,
-    });
+    };
   };
 
   return {
-    divisions: divisionRows.map((d) => ({
+    divisions: divisionRows.map((d) => {
+      const input = computeInputOf(d);
+      const qualifiers = publicQualifiers(input);
+      // While group matches are left the line only follows the table, so it does not reorder the players who are level.
+      const final = qualifiers.status === 'final' || qualifiers.status === 'tie';
+      const order: TableOrder = { ...recordedOrder(input), through: new Set(final ? qualifiers.qualified : []), tied: new Set(final ? qualifiers.tied : []) };
+      return {
       id: d.id,
       name: d.name,
       stage: d.stage,
       order: screenOrder.get(d.id) ?? 0,
-      qualifiers: qualifiersOf(d),
+      qualifiers,
       placings: placingsOf(d.id),
       groups: groupRows
         .filter((g) => g.divisionId === d.id)
@@ -174,18 +182,23 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
           return {
             id: g.id,
             name: g.name,
-            standings: standingsFor(members, finished, settings),
+            standings: standingsFor(members, finished, settings, order),
             fixtures: groupMatches.map((m) => buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? [])),
           };
         }),
-    })),
+      };
+    }),
   };
 }
+
+/** What decides the order of players who share a position in the group table. */
+type TableOrder = ReturnType<typeof recordedOrder> & { through: ReadonlySet<string>; tied: ReadonlySet<string> };
 
 function standingsFor(
   members: ReadonlyArray<{ playerId: string; name: string; clubPlayer: boolean }>,
   finished: readonly FinishedMatch[],
   settings: Awaited<ReturnType<typeof getStandingsSettings>>,
+  order: TableOrder,
 ): Row[] {
   const nameById = new Map(members.map((m) => [m.playerId, m.name]));
   // DSH-004 item 3, PRV-001 item 5: only the derived "mimo postupu" mark leaves the server, never the club flag itself.
@@ -224,13 +237,21 @@ function standingsFor(
 
   const ranked = rankGroup(stats, settings.criteria);
   const tiedBlocks = ranked.tiedGroups.map((g) => new Set(g));
+  // RUL-010 item 5: when the cut falls between players who share a position, those who go through stand first, then those
+  // still tied, so the line falls between them. That, or a decider, also puts them in the recorded order; else by name.
+  const sideOf = (id: string) => (order.through.has(id) ? 0 : order.tied.has(id) ? 1 : 2);
+  const listed = (ids: readonly string[]) => {
+    const recorded = new Set(ids.map(sideOf)).size > 1 || ids.some((id) => order.decided.has(id));
+    const rankOf = (id: string) => (recorded ? (order.rankOf.get(id) ?? 0) : 0);
+    return [...ids].sort((a, b) => sideOf(a) - sideOf(b) || rankOf(a) - rankOf(b) || collator.compare(nameById.get(a) ?? '', nameById.get(b) ?? ''));
+  };
   const out: Row[] = [];
   let i = 0;
   while (i < ranked.ranking.length) {
     const id = ranked.ranking[i]!;
     const block = tiedBlocks.find((b) => b.has(id));
     const blockIds = block ? ranked.ranking.slice(i, i + block.size) : [id];
-    const ordered = block ? [...blockIds].sort((a, b) => collator.compare(nameById.get(a) ?? '', nameById.get(b) ?? '')) : blockIds;
+    const ordered = block ? listed(blockIds) : blockIds;
     for (const pid of ordered) {
       const r = rowById.get(pid)!;
       out.push({

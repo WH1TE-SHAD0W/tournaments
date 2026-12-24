@@ -202,8 +202,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-24: wording of `seed_ties` under item 3 follows RUL-010 (#1525, #1533): the level players can be of one group.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** accepted
-- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Not built: item 5 (#1533), the admin's decider for a tie across the cut inside a group; until then the server reports it as `ties_to_settle` and `POST tie-decider` answers `409` `no_open_tie`
+- **Status:** implemented
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -284,6 +284,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   decider. Until now nothing settled it and the bracket could not be confirmed. Its Defaults, the draw for level players of
   one group in a division of several groups included, are settled by default, 2026-12-24. Status back to accepted until
   #1533's build.
+  2026-12-24: item 5 implemented via #1533; status implemented.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented

@@ -225,7 +225,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /matches/:id/edit/preview` | what an edit would change (standings, qualifiers, bracket); writes nothing (ADM-006 item 2) |
 | `GET /flags`, `POST /flags/:id/resolve` | open issue flags and resolving one (TAB-006 item 2) |
 | `GET /playoffs/:divisionId/qualifiers`, `PUT …/qualifiers-rule` | qualifiers and how many advance (BRK-002) |
-| `POST /playoffs/:divisionId/seed-draw`, `POST …/tie-decider` | draws and tie deciders (RUL-010, BRK-003) |
+| `POST /playoffs/:divisionId/seed-draw`, `POST …/tie-decider` | draws and tie deciders (RUL-010, BRK-003); `groupId` in the decider's body names a tie inside that group (RUL-010 item 5) |
 | `GET /playoffs/:divisionId/group-stage`, `GET …/unplayed-matches` | is the group stage finished; its unplayed matches (BRK-001) |
 | `POST /playoffs/:divisionId/unplayed-matches/:matchId/walkover`, `…/cancel` | close an unplayed group match (BRK-001 item 2) |
 | `GET /playoffs/:divisionId/bracket-preview`, `POST …/bracket` | preview and confirm the bracket (BRK-001, BRK-004) |

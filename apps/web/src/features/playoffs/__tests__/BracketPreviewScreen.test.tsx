@@ -8,7 +8,7 @@ import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
 import { BracketPreviewScreen } from '../BracketPreviewScreen';
 import type { BracketPreviewView, QualifiersView } from '../playoffs-api';
-import { previewFor, settledView, tiedView } from './fixtures';
+import { groupTiedView, player, previewFor, settledView, tiedView } from './fixtures';
 
 interface Call {
   method: string;
@@ -189,6 +189,77 @@ describe('BRK-003 item 1: the flashing notice opens the tie resolution', () => {
     await screen.findByRole('list', { name: 'Zhoda o posledné miesto' });
     expect(confirmButton()).toBeDisabled();
     expect(confirmButton()).toHaveAccessibleDescription('Najprv rozhodnite zhodu o posledné miesto.');
+  });
+});
+
+describe('RUL-010 item 5: ties inside a group in the admin preview', () => {
+  const groupNotice = () => screen.findByRole('button', { name: /Zhoda v skupine čaká na rozhodnutie: Skupina A, Skupina B/ });
+
+  it('RUL-010 AC5, BRK-003 AC1: the notice names the groups, and each tie has its own choice, sent with its group', async () => {
+    const server = fakeServer({ view: groupTiedView() });
+    renderScreen();
+    fireEvent.click(await groupNotice());
+    const a = await screen.findByRole('group', { name: 'Skupina A' });
+    const b = screen.getByRole('group', { name: 'Skupina B' });
+    expect(within(a).getByText('Hráči v zhode · voľné miesta: 2')).toBeInTheDocument();
+    expect(within(a).getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(within(a).getByRole('radio', { name: /Minikolo/ }));
+    // The choice of one tie does not touch the other.
+    expect(within(b).getByRole('radio', { name: /Minikolo/ })).not.toBeChecked();
+    expect(within(b).getByRole('button', { name: 'Potvrdiť rozhodnutie' })).toBeDisabled();
+    fireEvent.click(within(a).getByRole('button', { name: 'Potvrdiť rozhodnutie' }));
+    await screen.findByText('Rozhodnutie je uložené.');
+    expect(server.calls.find((c) => c.url.endsWith('/tie-decider'))?.body).toEqual({ decider: 'mini_round_robin', groupId: 'g-a' });
+  });
+
+  it('RUL-010 AC5: a refusal is shown at the tie it was for', async () => {
+    fakeServer({ view: groupTiedView(), decider: () => json(409, { code: 'INVALID_STATE' }) });
+    renderScreen();
+    fireEvent.click(await groupNotice());
+    const b = await screen.findByRole('group', { name: 'Skupina B' });
+    fireEvent.click(within(b).getByRole('radio', { name: /Žreb/ }));
+    fireEvent.click(within(b).getByRole('button', { name: 'Potvrdiť rozhodnutie' }));
+    expect(await within(b).findByRole('alert')).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Skupina A' })).queryByRole('alert')).toBeNull();
+  });
+
+  it('RUL-010 AC5: a decider that waits for its matches does not hold up the other tie', async () => {
+    const view = groupTiedView();
+    view.groupTies[0]!.decider = { kind: 'play_in', status: 'waiting', matchIds: ['m-9'], seed: null, chosen: null };
+    fakeServer({ view });
+    renderScreen();
+    fireEvent.click(await groupNotice());
+    const b = await screen.findByRole('group', { name: 'Skupina B' });
+    expect(within(b).queryByRole('radio')).toBeNull();
+    expect(within(b).getByText('Rozhodujúce zápasy sa hrajú (Zápas o postup). Postup sa určí po ich dohratí.')).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Skupina A' })).getAllByRole('radio')).toHaveLength(3);
+    expect(confirmButton()).toHaveAccessibleDescription('Najprv treba rozhodnúť zhodu v skupine.');
+  });
+
+  it('BRK-002 AC2, BRK-003 AC1: the tied players carry the orange mark with a label until their tie is settled', async () => {
+    fakeServer({ view: groupTiedView() });
+    renderScreen();
+    const rows = within(await screen.findByRole('list', { name: 'Zhoda o postup: Skupina A' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row).toHaveClass('bracket-tied');
+      expect(within(row).getByText('Zhoda o postup')).toBeInTheDocument();
+    }
+  });
+
+  it('BRK-003 AC3, RUL-010 AC5: a settled tie shows how it was decided and who goes through', async () => {
+    const view = settledView();
+    view.settledGroupTies = [{ groupId: 'g-a', groupName: 'Skupina A', players: [player(4), player(0), player(2)], decider: { kind: 'draw', status: 'settled', matchIds: [], seed: 7, chosen: ['p-5', 'p-1'] } }];
+    fakeServer({ view });
+    renderScreen();
+    expect(await screen.findByText('Skupina A: o zhode rozhodol žreb. Postup: Martin Tóth, Jozef Horváth.')).toBeInTheDocument();
+  });
+
+  it('RUL-010 AC5: the draw is offered also while a tie waits for its decider', async () => {
+    fakeServer({ view: { ...groupTiedView(), drawPending: true } });
+    renderScreen();
+    await groupNotice();
+    expect(screen.getByRole('button', { name: 'Vylosovať nasadenie' })).toBeEnabled();
   });
 });
 

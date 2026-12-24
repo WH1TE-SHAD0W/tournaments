@@ -54,6 +54,25 @@ export function tiedView(): QualifiersView {
   };
 }
 
+/** RUL-010 item 5: two players of Skupina B and three of Skupina A are level across the cut; Lucia Szabová goes through. */
+export function groupTiedView(): QualifiersView {
+  const base = settledView(6);
+  return {
+    ...base,
+    status: 'ties_to_settle',
+    qualifiersFinal: false,
+    seedsFinal: false,
+    qualifiers: [{ ...base.qualifiers[3]!, seed: 1, seedTo: 1 }],
+    cutLine: { ...base.cutLine, total: 1 },
+    drawPending: false,
+    settledGroupTies: [],
+    groupTies: [
+      { groupId: 'g-b', groupName: 'Skupina B', players: [player(5), player(7)], positionFrom: 2, positionTo: 3, spots: 1, heldBack: true, decider: null },
+      { groupId: 'g-a', groupName: 'Skupina A', players: [player(0), player(2), player(4)], positionFrom: 1, positionTo: 3, spots: 2, heldBack: true, decider: null },
+    ],
+  };
+}
+
 /** The preview the server sends for a settled view: both brackets from the rules package, as the server builds them. */
 export function previewFor(view: QualifiersView): BracketPreviewView {
   const qualifiers = view.qualifiers.map((q) => ({ seed: q.seed, playerId: q.playerId, name: q.name, groupId: q.groupId, groupName: q.groupName }));
