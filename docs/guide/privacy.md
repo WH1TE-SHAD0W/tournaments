@@ -13,6 +13,9 @@ This page says what the app already does by itself, what the admin does on reque
   has no key: its QR code is the tournament's plain address, and only the open window lets anyone register. The referee PIN is the one exception (PRV-005 item 1): besides its hash it has an encrypted copy, whose
   key is only in the server's `.env`, so the setup screen can show it on **Zobraziť aktuálny PIN** ([admin-tournament.md](admin-tournament.md)).
   The audit log never holds any of them.
+- **The log of `cloudflared`**, the tunnel to the internet, is the one place that can hold such a token (PRV-005 item 6):
+  it notes the full address of a request that failed. It stays on the VM and is never pasted anywhere. After the first
+  event the pages will send the token outside the address (item 7).
 - **Exports and diplomas** hold names and results only ([exports-and-diplomas.md](exports-and-diplomas.md)).
 
 ## Deleting a player on request

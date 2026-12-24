@@ -545,6 +545,10 @@ sudo docker logs --tail 50 tournaments_cluster_patroni
 | A container `Exited` | `ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass` starts what is not running, in order. |
 | Patroni log: `demoting self because DCS is not accessible` on the remaining node | etcd has lost its quorum: two nodes are gone (section 9). |
 
+The tunnel's own log: `sudo docker logs --tail 50 tournaments_cluster_cloudflared`. **That log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
+player's personal link or of an admin's password reset. Read it on the VM; never paste a line of it into an issue, a chat,
+a document or a support request.
+
 ## 9. Two nodes lost (no quorum)
 *Not tried yet.* With only one node left, etcd has no quorum. Patroni cannot hold the leader lock, so the last node
 **demotes its Postgres to read-only**. HAProxy then has no leader to send connections to, so every app turns
@@ -575,7 +579,8 @@ Postgres without changing its configuration under pressure.
 *Not tried yet.* The fallback stays until the drill passes and the VM placement is confirmed (2.1), and after that for
 section 9. It is the one-VM stack staging also runs: [server-setup.md](server-setup.md) (the VM and the `.env` from
 `compose/init-env.sh production`, with its own `.env`, not `prod.env`) and
-[deploy-and-rollback.md](deploy-and-rollback.md) (`compose/deploy.sh production <full-sha>`).
+[deploy-and-rollback.md](deploy-and-rollback.md) (`compose/deploy.sh production <full-sha>`). If the
+deploy fails, its output is private (PRV-005 item 6): never paste it anywhere.
 
 - **The tunnel.** It can reuse the production tunnel and its token. Its public hostname must then point at
   `http://app:3000`, the single-node service, instead of `http://localhost:3000`. Never run both stacks' tunnels at
