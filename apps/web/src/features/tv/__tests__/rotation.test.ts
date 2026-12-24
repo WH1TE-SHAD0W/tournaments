@@ -73,8 +73,40 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
   });
 
   it('DSH-007 AC4: the timings are the owner’s (#47, #1503): 2 min, 15 s pages, 20 s each, the bracket 40 s', () => {
-    expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 40_000, sponsorsMs: 20_000 });
+    expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 40_000, sponsorsMs: 20_000, supportMs: 20_000 });
     expect(tvSlideAt(-5, { standings: true, bracket: true }).view).toBe('tables');
+  });
+});
+
+describe('SPN-013: the support page ends each round', () => {
+  const flags = [false, true];
+  const combinations = flags.flatMap((standings) =>
+    flags.flatMap((bracket) => flags.flatMap((sponsors) => flags.map((support) => ({ standings, bracket, sponsors, support })))),
+  );
+
+  it.each(combinations)(
+    'SPN-013 AC1, SPN-008 AC1, DSH-007 AC4: one round with standings=$standings bracket=$bracket sponsors=$sponsors support=$support',
+    (options) => {
+      // Every part that exists, in order, after the 2 minutes of tables: one entry per 20 s it stays on screen.
+      const after = (['standings', 'bracket', 'sponsors', 'support'] as const)
+        .filter((view) => options[view])
+        .flatMap((view) => Array<string>(TV_TIMING[`${view}Ms`] / (20 * s)).fill(view));
+      const expected = [...Array<string>(6).fill('tables'), ...after];
+      const round = expected.length;
+      const seen = Array.from({ length: round * 2 }, (_, slot) => tvSlideAt(slot * 20 * s, options).view);
+      expect(seen).toEqual([...expected, ...expected]);
+      expect(tvCycleAt((round * 20 - 1) * s, options)).toBe(0);
+      expect(tvCycleAt(round * 20 * s, options)).toBe(1);
+    },
+  );
+
+  it('SPN-013 AC1: the support page lasts 20 s, and without it the rotation is unchanged', () => {
+    const opts = { standings: 1, bracket: false, support: true };
+    expect(TV_TIMING.supportMs).toBe(20_000);
+    expect(tvSlideAt(140 * s, opts)).toEqual({ view: 'support', page: 0 });
+    expect(tvSlideAt(159 * s, opts).view).toBe('support');
+    expect(tvSlideAt(160 * s, opts).view).toBe('tables');
+    for (let t = 0; t < 400; t += 1) expect(tvSlideAt(t * s, { ...opts, support: false })).toEqual(tvSlideAt(t * s, { standings: 1, bracket: false }));
   });
 });
 

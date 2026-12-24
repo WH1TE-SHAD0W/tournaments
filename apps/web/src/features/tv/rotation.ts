@@ -2,7 +2,8 @@
  * What the TV shows at a moment (DSH-007 item 4), as a pure function of the time since the screen opened. The
  * tables come first for 2 minutes (with two pages they alternate every 15 s, DSH-007 item 3); then every page of the
  * group standings, one after another, for 20 s each (#1318); then the bracket for 40 s when playoffs exist; then the
- * sponsors for 20 s when there are any (SPN-008); then the tables again.
+ * sponsors for 20 s when there are any (SPN-008); then the support page for 20 s while support is on (SPN-013); then
+ * the tables again.
  */
 const STANDINGS_MS = 20_000;
 
@@ -13,13 +14,14 @@ export const TV_TIMING = {
   // A bracket takes longer to read than a page of tables: twice the time (DSH-007 item 4).
   bracketMs: 2 * STANDINGS_MS,
   sponsorsMs: 20_000,
+  supportMs: 20_000,
 } as const;
 
-export type TvView = 'tables' | 'standings' | 'bracket' | 'sponsors';
+export type TvView = 'tables' | 'standings' | 'bracket' | 'sponsors' | 'support';
 
 export interface TvSlide {
   view: TvView;
-  /** The page on screen, 0-based: of the tables, or of the standings (#1318); 0 on the bracket and the sponsors. */
+  /** The page on screen, 0-based: of the tables, or of the standings (#1318); 0 on the bracket, the sponsors and support. */
   page: number;
 }
 
@@ -30,6 +32,8 @@ export interface TvRotationOptions {
   bracket: boolean;
   /** Whether the tournament has sponsors to show (SPN-008); none by default. */
   sponsors?: boolean;
+  /** Whether the tournament's support is on (SPN-013); off by default. */
+  support?: boolean;
   /** How many pages of tables there are (1 or 2). */
   pages?: number;
 }
@@ -42,7 +46,8 @@ function cycleMs(options: TvRotationOptions): number {
     TV_TIMING.tablesMs +
     standingsCount(options) * TV_TIMING.standingsMs +
     (options.bracket ? TV_TIMING.bracketMs : 0) +
-    (options.sponsors ? TV_TIMING.sponsorsMs : 0)
+    (options.sponsors ? TV_TIMING.sponsorsMs : 0) +
+    (options.support ? TV_TIMING.supportMs : 0)
   );
 }
 
@@ -55,8 +60,10 @@ export function tvSlideAt(elapsedMs: number, options: TvRotationOptions): TvSlid
   const standings = standingsCount(options);
   if (rest < standings * TV_TIMING.standingsMs) return { view: 'standings', page: Math.floor(rest / TV_TIMING.standingsMs) };
   const afterStandings = rest - standings * TV_TIMING.standingsMs;
-  if (options.bracket && afterStandings < TV_TIMING.bracketMs) return { view: 'bracket', page: 0 };
-  return { view: 'sponsors', page: 0 };
+  const bracketMs = options.bracket ? TV_TIMING.bracketMs : 0;
+  if (afterStandings < bracketMs) return { view: 'bracket', page: 0 };
+  if (options.sponsors && afterStandings - bracketMs < TV_TIMING.sponsorsMs) return { view: 'sponsors', page: 0 };
+  return { view: 'support', page: 0 };
 }
 
 /**

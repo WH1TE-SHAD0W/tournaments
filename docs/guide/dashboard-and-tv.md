@@ -24,7 +24,8 @@ is `/t/<id>/…`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, *
    alone for the day.
 3. It shows one card per table under **Práve pri stole** (players, points, sets, the referee once the match has started, **VYHLÁSENÝ** when the
    next match is called, each finished set with its time, the running set and match time, **ODDYCHOVÝ ČAS** with a one-minute countdown during a time-out), and every 2 minutes the group tables (**Tabuľky skupín**) of the divisions still in their groups for 20 seconds a page, then, once playoffs exist, the
-   bracket (**Pavúk play-off**) for 40 seconds, then the sponsors (**Partneri turnaja**), when there are any, for 20 seconds.
+   bracket (**Pavúk play-off**) for 40 seconds, then the sponsors (**Partneri turnaja**), when there are any, for 20 seconds, and the support page (**Podpor nás**), while
+   support is on, for 20 seconds.
 
 Details: [tv-mode.md](tv-mode.md).
 
