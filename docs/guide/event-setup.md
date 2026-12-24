@@ -47,7 +47,7 @@ panel and the sponsors.
   again.
 - **Spojenie zlyhalo.** or a message that the answer was lost: press the same button again. The server applies a
   repeated request once.
-- **Relácia skončila. Prihláste sa znova.** Sign in again; you come back to the same page.
+- **Relácia skončila. Prihláste sa znova.** Sign in again; you land on your tournament list.
 - **Spojenie zlyhalo a nevieme, či sa PIN uložil.** Save the PIN again and tell the referees; they may have to sign in
   once more.
 - Starting and completing the tournament cannot be undone. Completing it changes only the status: registration
