@@ -1,0 +1,197 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { createTransport } from '@sentry/core';
+import { createApp } from '../app.js';
+import { createTestDatabase, type TestDatabase } from './test-db.js';
+import { ownPosition } from './error-info.js';
+import { registerErrorHandlers } from './errors.js';
+import { createLogger, createLogReporter, requestLogger } from './logger.js';
+import { createPool } from './db.js';
+import { withRequestId } from './request-id.js';
+import { combineReporters, createSentryReporter } from './sentry.js';
+
+/** #1540, PLT-006 item 1, PRV-005 item 3: one id ties together the log lines, the report and the answer of a request. */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Digits only in its first groups: the phone number rule must not garble it.
+const SENT = '12345678-1234-4234-8234-123456789012';
+// Synthetic (docs/05-slovak.md).
+const NAME = 'Mária Kováčová';
+
+type Line = Record<string, unknown>;
+
+/** A logger, and what it wrote. */
+function recorder() {
+  const raw: string[] = [];
+  return { logger: createLogger((line) => raw.push(line)), raw, lines: () => raw.map((line) => JSON.parse(line) as Line) };
+}
+
+/** A Sentry reporter on a test transport, and the tags of the events it sent. */
+function sentry() {
+  const bodies: string[] = [];
+  const reporter = createSentryReporter({
+    dsn: 'https://testkey@o0.ingest.example.test/42',
+    transport: (options) =>
+      createTransport(options, async (request) => {
+        bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
+        return { statusCode: 200 };
+      }),
+  })!;
+  const tags = async () => {
+    await reporter.flush();
+    return bodies.flatMap((body) =>
+      body
+        .split('\n')
+        .map((line) => JSON.parse(line) as { exception?: unknown; tags?: Record<string, string> })
+        .filter((item) => item.exception)
+        .map((item) => item.tags ?? {}),
+    );
+  };
+  return { reporter, bodies, tags };
+}
+
+describe('#1540 PLT-006: one id per request', () => {
+  let failing: TestDatabase;
+  beforeAll(async () => {
+    // Without the migrations every query fails with "relation does not exist".
+    failing = await createTestDatabase({ migrate: false });
+  });
+  afterAll(async () => {
+    await failing?.cleanup();
+  });
+
+  function failingApp() {
+    const log = recorder();
+    const reports = sentry();
+    const app = createApp({
+      db: failing.db,
+      staticDir: '__nonexistent_static_dir__',
+      logger: log.logger,
+      reportError: combineReporters(createLogReporter(log.logger), reports.reporter.report),
+    });
+    return { app, log, reports };
+  }
+
+  it('PLT-006 AC1: for one failing request the request line, the error line, the Sentry tag and the answer header hold the same id', async () => {
+    const { app, log, reports } = failingApp();
+    const res = await app.request('/api/register', { headers: { 'x-request-id': SENT } });
+
+    expect(res.status).toBe(500);
+    expect(res.headers.get('x-request-id')).toBe(SENT);
+    const lines = log.lines();
+    expect(lines.map((line) => [line.msg, line.status, line.requestId])).toEqual([
+      ['unexpected error', undefined, SENT],
+      [undefined, 500, SENT],
+    ]);
+    expect((await reports.tags()).map((tags) => tags.request_id)).toEqual([SENT]);
+  });
+
+  it('PLT-006 AC1, PRV-005 AC3: an incoming id that is not a UUID is never logged, reported or answered; a new one is used everywhere', async () => {
+    const notUuids = [
+      encodeURIComponent(NAME),
+      'maria.kovacova@example.test',
+      SENT.replaceAll('-', ''),
+      `${SENT}x`,
+      `x ${SENT}`,
+      `{${SENT}}`,
+    ];
+    for (const sent of notUuids) {
+      const { app, log, reports } = failingApp();
+      const res = await app.request('/api/register', { headers: { 'x-request-id': sent } });
+
+      const id = res.headers.get('x-request-id')!;
+      expect(id, sent).toMatch(UUID);
+      expect(id).not.toBe(SENT);
+      expect(log.lines().map((line) => line.requestId)).toEqual([id, id]);
+      expect((await reports.tags()).map((tags) => tags.request_id)).toEqual([id]);
+      expect(log.raw.join()).not.toContain(sent);
+      expect(reports.bodies.join()).not.toContain(sent);
+    }
+  });
+
+  it('PLT-006 AC1: a request without an id gets a new one, also when it was answered well and wrote no line', async () => {
+    const { app, log } = failingApp();
+    const first = (await app.request('/api/config')).headers.get('x-request-id');
+    const second = (await app.request('/api/config')).headers.get('x-request-id');
+    expect(first).toMatch(UUID);
+    expect(second).toMatch(UUID);
+    expect(first).not.toBe(second);
+    expect(log.raw).toEqual([]);
+  });
+
+  it('PLT-006 AC1: the error line names the place in our own code', async () => {
+    const { app, log } = failingApp();
+    await app.request('/api/register');
+    expect(log.lines()[0]).toMatchObject({ msg: 'unexpected error', at: expect.stringMatching(/\/apps\/server\/src\/.+\.ts:\d+:\d+$/) });
+
+    const at = (...frames: string[]) => Object.assign(new Error(NAME), { stack: [`Error: ${NAME}`, ...frames].join('\n') });
+    const packages = ['    at query (/app/node_modules/pg/lib/client.js:1:2)', '    at node:internal/process/task_queues:105:5'];
+    expect(ownPosition(at(...packages, '    at async load (file:///app/dist/service.js:7:3)'))).toBe('/app/dist/service.js:7:3');
+    expect(ownPosition(at(...packages))).toBeUndefined();
+    expect(ownPosition(Object.assign(at(...packages), { cause: at('    at save (/app/dist/save.js:4:9)') }))).toBe('/app/dist/save.js:4:9');
+    expect(ownPosition(NAME)).toBeUndefined();
+  });
+});
+
+describe('#1540 PLT-006: every log line about a request', () => {
+  it('PLT-006 AC1: the line of a database that is away (503) carries the id of its request', async () => {
+    const log = recorder();
+    const app = registerErrorHandlers(new Hono().use('*', requestLogger(log.logger)), { logger: log.logger });
+    app.post('/x', () => {
+      throw Object.assign(new Error('down'), { code: '57P01' });
+    });
+    const res = await app.request('/x', { method: 'POST', headers: { 'x-request-id': SENT } });
+    expect(res.status).toBe(503);
+    expect(res.headers.get('x-request-id')).toBe(SENT);
+    expect(log.lines().map((line) => [line.msg ?? 'request', line.requestId])).toEqual([
+      ['database not available for a request', SENT],
+      ['request', SENT],
+    ]);
+  });
+
+  it('PLT-006 AC1: a module logs with the id without being given it, and requests at the same moment keep their own', async () => {
+    const log = recorder();
+    const app = new Hono().use('*', requestLogger(log.logger));
+    let release!: () => void;
+    const bothIn = new Promise<void>((resolve) => (release = resolve));
+    let waiting = 0;
+    app.post('/:n', async (c) => {
+      waiting += 1;
+      if (waiting === 2) release();
+      await bothIn;
+      log.logger.warn('module line', { n: c.req.param('n') });
+      return c.body(null, 204);
+    });
+    const ids = await Promise.all(['1', '2'].map(async (n) => (await app.request(`/${n}`, { method: 'POST' })).headers.get('x-request-id')));
+
+    const lines = log.lines();
+    expect(lines).toHaveLength(4);
+    for (const [i, n] of ['1', '2'].entries()) {
+      expect(lines.find((line) => line.n === n)?.requestId).toBe(ids[i]);
+      expect(lines.find((line) => line.path === `/${n}`)?.requestId).toBe(ids[i]);
+    }
+    expect(ids[0]).not.toBe(ids[1]);
+
+    log.logger.info('outside a request');
+    expect(log.lines().at(-1)).not.toHaveProperty('requestId');
+  });
+
+  it('PLT-006 AC1: what a pooled connection says later is not logged under the request that opened it', async () => {
+    const log = recorder();
+    const pool = createPool(process.env.DATABASE_URL ?? 'postgres://tournaments:tournaments@localhost:5432/tournaments', log.logger);
+    try {
+      await withRequestId(SENT, async () => {
+        const client = await pool.connect();
+        client.emit('error', Object.assign(new Error('cut'), { code: '57P01' }));
+        pool.emit('error', Object.assign(new Error('cut'), { code: '57P01' }), client);
+        client.release(true);
+      });
+      expect(log.lines().map((line) => [line.msg, line.requestId])).toEqual([
+        ['database client connection error', undefined],
+        ['database pool connection error', undefined],
+      ]);
+    } finally {
+      await pool.end();
+    }
+  });
+});

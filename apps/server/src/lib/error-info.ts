@@ -64,6 +64,20 @@ export function stackPositions(err: unknown, limit = 10): string[] {
 }
 
 /**
+ * The innermost position in our own code: not in a package, not in Node. A database error is often thrown where only the
+ * driver is on the stack, so the errors it wraps are read too.
+ */
+export function ownPosition(err: unknown): string | undefined {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    const own = stackPositions(current, Infinity).find((at) => !at.startsWith('node:') && !/[\\/]node_modules[\\/]/.test(at));
+    if (own) return own;
+    current = current.cause;
+  }
+  return undefined;
+}
+
+/**
  * A copy of the error for Sentry with only what may leave: the class, the code in place of the message, the stack's own
  * lines, and the same for its causes. Sentry reads frames from the whole stack text, message included, so a value in
  * the message (`params: Donat Kováč`) would be sent as a file name if it were given the error itself.

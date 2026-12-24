@@ -66,7 +66,14 @@ masked. A public answer that does not match its own rules is not sent; its repor
 never their values. While the database is away or too busy (no free connection, or a query longer than 5 seconds),
 requests answer `503` and are only logged (`database not available for a request`), not reported. A report never holds
 the error's message, the request body, the query string, cookies, headers or the host name, so look up the details in
-the server's log by the time and the path.
+the server's log.
+
+**From a report to the log.** Every request has an id. A report about a request has it in the tag `request_id`, the
+server's log has it as `requestId` on each line about that request, and the browser shows it in the answer's
+`X-Request-ID` header. Search the log for the id to find all lines of one failure; the line `unexpected error` also names
+the place in the code (`at`). When a phone sends the same change again after no answer came, it uses the same id, so
+one id can have several requests. An error in the browser that no API call caused has no such tag; a read that got no
+answer at all has none either.
 
 Reports are limited, so that one repeating error cannot use up the Sentry plan's quota: a count in Sentry is not
 how often something happened. A browser sends at most 10 per page load (2 of the same error at the same place) and 2 more "Script error.", and
