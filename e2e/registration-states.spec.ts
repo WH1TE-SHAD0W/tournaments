@@ -136,3 +136,33 @@ test('REG-002 AC3: #1576 a Turnstile script that hangs shows a loading text, the
   await expect(page.locator('button[type="submit"]')).toBeEnabled();
   await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Jakub Kováč');
 });
+
+test('PLT-006 AC1: #1548 an error while the Turnstile script runs reaches the page with its message, file and stack', async ({ page }) => {
+  await stubPage(page, { open: true });
+  // Thrown while the script runs. WebKit hides the details of an error thrown later (a timer in the script), also
+  // with `crossorigin`; Chromium gives them for both.
+  await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      // Cloudflare answers with this header.
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: `window.turnstile = { render: function(_c, o) { o.callback('mock-cf-token'); return 'w1'; }, reset: function() {}, remove: function() {} };
+throw new Error('synthetic widget fault');`,
+    }),
+  );
+  await page.addInitScript(() => {
+    window.addEventListener('error', (event) => {
+      // Any other error on the page is not what this test is about.
+      if (!event.filename.includes('/turnstile/') && !event.message.startsWith('Script error')) return;
+      const stack = (event.error as Error | null)?.stack ?? '';
+      document.documentElement.dataset.fault = `${event.message} | ${event.filename} | ${stack ? 'stack' : 'no stack'}`;
+    });
+  });
+  await page.goto('/t/e2e/register');
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-fault',
+    /synthetic widget fault \| https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js.* \| stack$/,
+  );
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+});

@@ -111,16 +111,21 @@ async function tournamentDivisionIds(db: Db, tournamentId: string): Promise<stri
   return rows.map((d) => d.id).sort();
 }
 
-async function withdrawInTx(db: Db, playerId: string, actorWho: string, tournamentId: string): Promise<WithdrawPlayerResult | null> {
-  const tx = db as unknown as DbTransaction;
-  await lockRegistrations(db);
+/** Takes every division lock of the tournament in sorted order, again until the list read under the locks is the locked one. */
+async function lockAllDivisions(db: Db, tournamentId: string): Promise<void> {
   let divisionIds = await tournamentDivisionIds(db, tournamentId);
   for (;;) {
     await lockDivisions(db, divisionIds);
     const again = await tournamentDivisionIds(db, tournamentId);
-    if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
+    if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) return;
     divisionIds = again;
   }
+}
+
+async function withdrawInTx(db: Db, playerId: string, actorWho: string, tournamentId: string): Promise<WithdrawPlayerResult | null> {
+  const tx = db as unknown as DbTransaction;
+  await lockRegistrations(db);
+  await lockAllDivisions(db, tournamentId);
   await lockTableQueues(tx, tournamentId);
 
   const [existing] = await db.select().from(players).where(playerOf(playerId, tournamentId)).for('update').limit(1);
@@ -527,7 +532,7 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
 /**
  * ADM-018 (#1323): marks or unmarks a club player. Allowed while the player's division has not started and, after
  * the start, until the bracket is confirmed (the qualifiers are computed from then on): a division in stage
- * `playoffs` or `completed` refuses it (409 `INVALID_STATE`, field `clubPlayer`). The division lock is the one the
+ * `playoffs` or `completed` refuses it (409 `INVALID_STATE`, field `clubPlayer`). The division locks include the one the
  * bracket confirmation takes, so the two cannot cross. The audit entry holds the flag only, never the name
  * (ADM-018 Default). Returns null for an unknown player.
  */
@@ -535,13 +540,11 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
   return await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     const tid = await scopeTournamentId(t, tournamentId);
-    const [peek] = await tx.select({ divisionId: players.divisionId }).from(players).where(playerOf(playerId, tid)).limit(1);
-    if (!peek) return null;
-    await lockDivisions(t, [peek.divisionId]);
-    // A move between the first read and the lock would leave the wrong division locked: take the new one too.
+    // Every division lock, in the one order (see lockDivisions): a move this waits for can change the player's division, and
+    // locking the new one while holding the old one could deadlock.
+    await lockAllDivisions(t, tid);
     const [now] = await tx.select({ divisionId: players.divisionId }).from(players).where(playerOf(playerId, tid)).limit(1);
     if (!now) return null;
-    if (now.divisionId !== peek.divisionId) await lockDivisions(t, [now.divisionId]);
     // A tie is among eligible players only (BRK-003 item 4): the mark may close the tie of deciders still to play.
     const deciders = now.divisionId !== null && (await lockQueuesForDeciders(tx, tid, now.divisionId));
     const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');

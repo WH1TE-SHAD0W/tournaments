@@ -515,6 +515,31 @@ describe('PLT-006 AC7: a browser sends at most 3 reports a day (#1578)', () => {
   });
 });
 
+describe('PLT-006 AC1: errors inside the Turnstile script (#1548)', () => {
+  it('PLT-006 AC1: #1548 the report has the message and the file, and 30 of them, from a first try or a later one, send 1', async () => {
+    start();
+    for (let i = 0; i < 30; i += 1) {
+      const url = `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit${i % 2 ? '&try=2' : ''}`;
+      const error = Object.assign(new Error('[Cloudflare Turnstile] Unable to find a container.'), { name: 'TurnstileError' });
+      error.stack = `TurnstileError: ${error.message}\n    at render (${url}:1:2345)`;
+      window.dispatchEvent(new ErrorEvent('error', { message: `Uncaught ${error.message}`, filename: url, lineno: 1, colno: 2345, error }));
+    }
+    await Sentry.flush(2000);
+    const events = sentEvents();
+    expect(events).toHaveLength(1);
+    for (const event of events) {
+      const sent = JSON.stringify(event.exception);
+      expect(sent).toContain('Unable to find a container.');
+      expect(sent).toContain('/turnstile/v0/api.js');
+      expect(event.tags).toBeUndefined();
+    }
+  });
+
+  it('PLT-006 AC1: #1548 the file stays readable when the browser names the address Cloudflare redirects to', () => {
+    expect(scrubUrl('https://challenges.cloudflare.com/turnstile/v0/g/17ee31ac63b7/api.js')).toBe('/turnstile/v0/g/17ee31ac63b7/api.js');
+  });
+});
+
 describe('PLT-006 AC3: browser reports carry the running version (#1545)', () => {
   /** A made-up commit SHA with ten digits in a row. */
   const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';

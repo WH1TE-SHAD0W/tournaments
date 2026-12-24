@@ -259,13 +259,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-007 Manual swaps and moves with a preview
 - **Status:** implemented
-- **Delivered by:** item 1 by #254; items 2 and 3 by #278; item 4 is delivered by the server's swap and move audit (#254), tested in divisions-crud.test.ts "DIV-007 AC1, AC2, AC4"
+- **Delivered by:** item 1 by #254; items 2 and 3 by #278; item 4 is delivered by the server's swap and move audit (#254), tested in divisions-crud.test.ts "DIV-007 AC1, AC2, AC4"; item 1, a swap takes its locks before it reads, by #1601 (`swapPlayers`; `__tests__/move-players-locks.test.ts`)
 - **Acceptance:**
   1. The admin swaps two players between groups by tap or drag, or moves one player to another group.
   2. Uneven sizes after a move show a warning but are allowed.
   3. The preview shows every change since the last saved state before it is saved.
   4. Every manual change writes an audit entry.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-17: moving a pinned or pre-assigned player by hand settled by default (#254).
+  2026-12-24: a swap locks every division of the tournament before it reads who is where (#1601); no change to the rule.
 - **Default:** A pinned or pre-assigned player can be moved by hand; the pin protects only from a re-shuffle (DIV-006) and travels with the player.
 
 ### DIV-008 Locking the groups generates the fixtures

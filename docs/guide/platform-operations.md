@@ -103,7 +103,11 @@ Sentry is therefore not how often something happened; the server's log has a lin
   `tournaments-sentry-reports.json` in the container's temporary folder: it survives a restart, and a deploy starts it
   again.
 
-Three lines in the server's log are about these limits:
+An error inside Cloudflare's Turnstile script comes with its message and the file, an address that starts with
+`/turnstile/v0/` and ends in `api.js`. The exception is Safari (every browser on an iPhone): an error thrown after that
+script has loaded still shows there as "Script error.".
+
+Three lines in the server's log are about the report limits:
 
 | `msg` | What it means |
 |---|---|
