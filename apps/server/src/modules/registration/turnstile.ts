@@ -10,7 +10,8 @@ export const TURNSTILE_TIMEOUT_MS = 5000;
 
 /**
  * Whether Cloudflare accepts the token. Every `false` for a token that was sent writes one line (#1542), so an outage
- * (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`: warnings) does not look like visitors failing
+ * (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`,
+ * `turnstile_timeout`: warnings) does not look like visitors failing
  * the check (`turnstile_refused`). Never the token, the address or the secret.
  */
 export async function verifyTurnstileToken(

@@ -38,6 +38,7 @@ afterAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 function capture() {
@@ -94,7 +95,6 @@ describe('#1542 PLT-006 AC1: Turnstile', () => {
     expect(await verifyTurnstileToken(`token-${SECRET}`, undefined, log.logger)).toBe(false);
     expect(waits).toEqual([5000]);
     expect(log.read()).toEqual([{ level: 'warn', msg: 'turnstile check failed', code: 'turnstile_timeout' }]);
-    vi.restoreAllMocks();
   });
 
   it('PLT-006 AC1: a refused token has its own code and is not a warning', async () => {
@@ -163,9 +163,9 @@ describe('#1542 PLT-006 AC1: sponsor file storage', () => {
     ]);
   });
 
-  it('PLT-006 AC1: a replaced diploma file that is not deleted writes the same line', async () => {
+  it('PLT-006 AC1: replaced diploma files that are not deleted write the same line once, however many', async () => {
     const log = capture();
-    await afterSave(database.db, 'silent0001', { store, analyzer: null }, [`diplomas/${SECRET}.png`], log.logger);
+    await afterSave(database.db, 'silent0001', { store, analyzer: null }, [`diplomas/${SECRET}-1.png`, `diplomas/${SECRET}-2.png`, `diplomas/${SECRET}-3.png`], log.logger);
     expect(log.read()).toEqual([{ level: 'warn', msg: 'diploma files not deleted', code: 'BLOB_STORE_FAILED' }]);
   });
 });

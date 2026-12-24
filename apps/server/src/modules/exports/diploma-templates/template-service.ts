@@ -221,7 +221,10 @@ function logNotDeleted(logger: Logger, err: unknown) {
 
 /** Removes files no longer used; a failure leaves an orphan in the private bucket, never a broken template. */
 async function removeFiles(store: BlobStore, keys: Iterable<string>, logger: Logger = createLogger()) {
-  for (const key of keys) await store.delete(key).catch((err: unknown) => logNotDeleted(logger, err));
+  const failures: unknown[] = [];
+  for (const key of keys) await store.delete(key).catch((err: unknown) => failures.push(err));
+  // One line however many files stayed: with the store down every one of them fails the same way.
+  if (failures.length > 0) logNotDeleted(logger, failures[0]);
 }
 
 /**
