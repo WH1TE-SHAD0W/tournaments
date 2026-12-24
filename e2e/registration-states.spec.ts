@@ -107,5 +107,7 @@ test('REG-002 AC3: #1531 a Turnstile script that cannot load is said, and trying
   await page.getByRole('button', { name: 'Skúsiť znova' }).click();
   await expect(page.locator('button[type="submit"]')).toBeEnabled();
   await expect(message).toBeHidden();
+  // The script was really asked for again: only its arrival defines `window.turnstile`.
+  await page.waitForFunction(() => 'turnstile' in window);
   await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Jakub Kováč');
 });
