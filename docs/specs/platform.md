@@ -104,7 +104,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   sends at most 10 per page load, and at most 2 with the same error class and first stack position. A
   browser's "Script error." (another site's script, no details) is still sent, tagged and grouped as one
   issue, at most 2 per page load, outside the 10. The server sends at most 5 a minute with the same error
-  class, database code and path (record ids not counted), for each running server; its log line is
+  class, database code and route (a different id in the path is the same route), for each running server; its log line is
   always written.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-24: report limits settled by
   default.

@@ -247,6 +247,9 @@ describe('PLT-006 AC1: one repeating server failure cannot use up the Sentry quo
           if (c.req.query('kind') === 'type') throw new TypeError('boom');
           throw Object.assign(new Error('boom'), c.req.query('code') ? { code: c.req.query('code') } : {});
         })
+        .get('/api/public/tournaments/:id', () => {
+          throw new Error('boom');
+        })
         .get('/api/other', () => {
           throw new Error('boom');
         }),
@@ -275,6 +278,13 @@ describe('PLT-006 AC1: one repeating server failure cannot use up the Sentry quo
     }
     expect(await sent()).toBe(5);
     expect(lines).toHaveLength(100);
+  });
+
+  it('PLT-006 AC1: a different id in the same route is the same failure, whatever its form', async () => {
+    const { call, sent, lines } = failingApp();
+    for (let i = 0; i < 30; i += 1) await call(`/api/public/tournaments/abc${i}%00`);
+    expect(await sent()).toBe(5);
+    expect(lines).toHaveLength(30);
   });
 
   it('PLT-006 AC1: another class, code or path has its own limit, and a new minute starts again', async () => {

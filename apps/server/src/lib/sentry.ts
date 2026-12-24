@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { routePath } from 'hono/route';
 import {
   Scope,
   createStackParser,
@@ -187,14 +188,6 @@ function sqlStateOf(err: unknown): string | undefined {
   return typeof cause === 'string' ? cause : undefined;
 }
 
-/** Record ids do not make a different kind of failure: every match's tap route shares one limit. */
-function limitPath(path: string): string {
-  return path
-    .split('/')
-    .map((segment) => (UUID_SEGMENT_RE.test(segment) ? ':id' : segment))
-    .join('/');
-}
-
 /** Whether one more report of this kind may go out: a fixed window per kind, in this process only. */
 function createReportLimit(now: () => number): (key: string) => boolean {
   const windows = new Map<string, { start: number; sent: number }>();
@@ -257,7 +250,9 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       const code = sqlStateOf(err);
       const path = scrubPath(c.req.path);
       const kind = (err as object | null | undefined)?.constructor?.name ?? typeof err;
-      if (!mayReport(`${kind}|${code ?? ''}|${limitPath(path)}`)) return;
+      // The route's pattern, not the path: a tournament's or record's id (or junk sent in its place) does not
+      // make another kind of failure.
+      if (!mayReport(`${kind}|${code ?? ''}|${routePath(c)}`)) return;
       const scope = new Scope();
       scope.setClient(client);
       scope.setTags({
