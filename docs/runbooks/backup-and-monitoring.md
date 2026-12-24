@@ -29,6 +29,7 @@ with a name, `backup_rclone.conf` or an `.env` value into an issue, a chat or a 
 | `<age-public-key>` | The owner's age public key, `age1...` ([cluster.md, 2.5](cluster.md#25-the-age-key-pair)). |
 | `<offline-key>` | The file with the age **private** key, kept offline, never on a VM. |
 | `<rclone-conf>` | `backup_rclone.conf` on your machine, next to `prod.env` (`init-prod-env.sh` writes it), mode 600. |
+| `<prod-env>` | `prod.env` of the production cluster on your machine ([cluster.md, 3.1](cluster.md#31-prodenv)). |
 | `<event-host>` | The stack's public address (`APP_ORIGIN` without `https://`). |
 
 ## How it works, in one paragraph
@@ -209,6 +210,58 @@ that check and make sure the two real ones show "up".
   that Cloudflare does not challenge the monitor (a `403` or `503` from Cloudflare instead of the app). See
   [server-setup.md](server-setup.md) for the edge rules.
 
+### 5.1 The backup alert (PLT-007 item 3)
+*Not tried yet.* Each backup that reached the bucket calls one address at the monitoring service. When the calls stop, the
+service alerts your phone. Do this once per stack, after step 4 shows good backups.
+
+1. The stack must run a version that has this call. On the VM (on the cluster, on every node) this must **not** print `0`:
+
+   ```bash
+   sudo grep -c BACKUP_HEARTBEAT_URL /srv/tournaments/repo/compose/cluster/backup/backup-cluster.sh
+   ```
+
+   `0`: deploy a newer version first (the cluster: [cluster.md, 5.2](cluster.md#52-deploy-plt-008-item-3)).
+2. In the monitoring service, create a **heartbeat** check (also called a *cron* or *push* monitor) for the stack, with a
+   call expected every 5 minutes and an alert after **15 minutes** without one, to your phone. It gives you an `https`
+   address. Use it exactly as given: an address that redirects to another one does not count. **Treat the address as a
+   password:** whoever has it can make missing backups look good.
+3. Put the address into the settings as one line, with the quotes:
+
+   ```
+   BACKUP_HEARTBEAT_URL='<the address>'
+   ```
+
+   - **A single node:** as `<deploy-user>` on its VM, open `/srv/tournaments/.env` in an editor (`nano`), add the line at
+     the end and save.
+   - **The cluster:** add the line to `<prod-env>` on your machine, never to a node's `.env`, which Ansible writes. Then
+     run `cluster.yml` again ([cluster.md, section 4](cluster.md#4-create-the-cluster-plt-015-item-8)); it copies the
+     setting to every node and leaves the running containers as they are. Not during play.
+
+   Check it on the VM (on the cluster, on every node), without showing the address:
+
+   ```bash
+   sudo grep -c '^BACKUP_HEARTBEAT_URL=' /srv/tournaments/.env
+   sudo grep -c "^BACKUP_HEARTBEAT_URL='https://" /srv/tournaments/.env
+   sudo stat -c '%a' /srv/tournaments/.env
+   ```
+
+   You see `1`, `1` and `600`. `0`: the line is missing, has no quotes or stands behind another setting on the same
+   line. More than `1`: keep only the line with the address.
+4. Wait 6 minutes. The check shows "up", and the backup's log (step 4) has its `ok` line with no `heartbeat not sent`
+   line after it. A check that was never called may never alert, so do not skip this.
+5. **Try the alert on staging:** turn the dumps off with the command of step 7, point 3, and leave the check on. Within
+   about 20 minutes the phone gets an alert. Turn the dumps on again (step 3); after the next backup the alert clears.
+
+| What you see in the backup's log | What to do |
+|---|---|
+| `ok`, no `heartbeat` line, and the check never shows "up" | The setting is missing or the version is too old: points 1 and 3. |
+| `heartbeat not sent: BACKUP_HEARTBEAT_URL must be an https address` | Correct the line (point 3). |
+| `heartbeat not sent: curl is not installed` | `sudo apt-get install -y curl`. |
+| `heartbeat not sent: the monitor did not accept the call (curl exit code N, HTTP status S)` | The backup itself is good. Exit code `22`, or `0` with a status that starts with 3: the address is deleted, mistyped or redirects. `6`, `7` or `28`: the service or the network is away; the next run calls again. |
+
+An alert means that no backup reached the bucket for 15 minutes: go to step 4. During a deploy no backup runs, so a deploy
+longer than 15 minutes also alerts.
+
 ## 6. Test a restore (#252, PLT-007 item 2)
 *Not tried yet.* A restore needs the dump unencrypted. Take it from the VM's own folder when the VM is fine, or from the
 bucket when it is not:
@@ -260,7 +313,7 @@ so these are the steps by hand.
 2. Keep that one: copy it from the bucket to your offline storage (6.1, without decrypting). It keeps the names and
    results for the tournament's history; it holds no age, sex, phone or email, but it is still personal data. The
    lifecycle rule would delete it from the bucket within 7 days.
-3. Turn the job off. **Cluster**, on each node: `sudo systemctl disable --now tournaments-backup.timer`; then
+3. First delete the backup check at the monitoring service (5.1), or it alerts. Then turn the job off. **Cluster**, on each node: `sudo systemctl disable --now tournaments-backup.timer`; then
    `systemctl is-active tournaments-backup.timer` prints `inactive`. **Single node**, as `<deploy-user>`:
    `crontab -l | grep -v 'compose/backup.sh' | crontab -`; then `crontab -l | grep -c backup.sh` prints `0`.
 4. Delete the dumps in the bucket, from your machine (all of that stack's objects; the one of step 2 is offline now):

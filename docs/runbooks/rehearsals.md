@@ -257,7 +257,7 @@ check the prompt and the helper before each command.**
 | `database "tournaments" is being accessed by other users` | Something is still connected (seen locally while the app ran). `dc ps -a`: stop `app`; close any tunnel of step 2.1; run step 3 again. Nothing was changed. |
 | `database "tournaments_rehearsal_<yyyymmdd>" already exists` | Use another name, for example with a suffix `_2`. |
 | `ALTER DATABASE` but then an error on `CREATE DATABASE` | There is no `tournaments` database now. Run `dc exec postgres psql -U tournaments -d postgres -c "CREATE DATABASE tournaments"`. To go back instead: `... -c "ALTER DATABASE tournaments_rehearsal_<yyyymmdd> RENAME TO tournaments"` and `dc start app`. |
-| The deploy fails | Read the deploy script's message in [deploy-and-rollback 2.2](deploy-and-rollback.md#22-deploy). |
+| The deploy fails | Read the deploy script's message in [deploy-and-rollback 2.2](deploy-and-rollback.md#22-deploy). Its output is private (PRV-005 item 6): in an issue, copy only the `DEPLOY FAILED: ...` line. |
 
 The set-aside databases stay on the staging VM. They hold synthetic data only, as long as nobody typed a real
 person's details into staging. Removing them is not part of this page.

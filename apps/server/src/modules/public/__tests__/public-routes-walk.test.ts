@@ -222,9 +222,9 @@ const EXACT_SHAPES: Record<string, (body: unknown) => void> = {
   '/api/register': (body) => expect(body).toEqual({ open: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
   '/api/public/t/:tournamentId/register': (body) =>
     expect(body).toEqual({ open: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
-  // PLT-002 AC3: the two public settings, each a text or null.
+  // PLT-002 AC3: the three public settings, each a text or null.
   '/api/config': (body) => {
-    expect(Object.keys(body as object).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);
+    expect(Object.keys(body as object).sort()).toEqual(['release', 'sentryDsn', 'turnstileSiteKey']);
     for (const v of Object.values(body as object)) expect(v === null || typeof v === 'string').toBe(true);
   },
 };

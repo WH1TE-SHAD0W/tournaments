@@ -15,7 +15,8 @@ mail, Turnstile, Sentry and `.env` are there, and this page links to them.
    after `Way back to the last healthy tag` in a failure output.
 2. If the script says `Nothing was changed`, **do not roll back.** The running version is unchanged.
 3. **Check out that SHA first** (section 2.1 with `<last-good-sha>`). Clone and tag must match.
-4. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`.
+4. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`. If it fails, its output is private
+   (PRV-005 item 6, section 2.2): never paste it anywhere.
 5. If the newer version ran a migration, read section 5.2 before anything else.
 6. A first production deploy has no earlier tag: **no way back** from it (section 4).
 7. **The production cluster** rolls back with `cluster-deploy.yml -e image_tag=previous` (or the older full SHA),
@@ -70,7 +71,8 @@ refuses a short one, a branch name, `latest` and `previous`.
 
 You should see `Deployed staging with tag <full-commit-sha>. /health answered 200 inside the VM.` and
 `PLAY RECAP` with `failed=0`. On a failure the playbook stops and shows the script's own output, including
-the way back. The table in section 2.2 says what each message means.
+the way back. The table in section 2.2 says what each message means. **That output is private** (PRV-005 item 6, section
+2.2): never paste it anywhere.
 
 The manual route (2.1 and 2.2) does the same by hand and is the fallback.
 
@@ -123,7 +125,7 @@ from outside collaborators" to **Require approval for all outside collaborators*
 change a workflow to ask for the `staging` runner; the approval is the second barrier, after the job guard. A deploy that fails
 stops with its exit code; the script's own output and its way back are in
 `/srv/tournaments/deploy-logs/<sha>.log` on the VM (mode 600, the deploy user only), never in the public workflow
-log.
+log. That file is private (PRV-005 item 6, section 2.2): read it on the VM, never paste a line of it anywhere.
 
 Runs of the main entry queue one at a time and a running one is never cancelled (concurrency group `pipeline-main`).
 A run deploys its own SHA once it has pushed that SHA's image, even when `main` has moved on by bot-only commits
@@ -163,6 +165,12 @@ On a first deploy you should see, in this order:
 On a later good deploy, line 3 is `Backing up the database to ...`, and two more lines follow line 7:
 `Go back to the previous healthy tag with: sh ... previous ...` (ignore it: use section 5) and
 `Old code must cope with the new database schema: ...`. A retry after a failed first deploy takes a backup.
+
+**The output of a failed deploy is private (PRV-005 item 6).** After `DEPLOY FAILED` it shows the last lines of the
+containers' logs. `cloudflared`'s lines can hold the full address of a failed request, with the token of a player's
+personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste it into an issue, a chat, a document or a
+support request. To ask for help, copy only the `DEPLOY FAILED: ...` line. An admin whose reset link failed to open asks
+for a new one and finishes the reset.
 
 | You see | What to do |
 |---|---|
@@ -251,7 +259,8 @@ Only after staging passed section 3 with the same SHA.
 fallback (`compose/production.yml`, [cluster.md, section 10](cluster.md#10-the-single-node-fallback-composeproductionyml)).
 
 1. Check out the SHA on the production VM (2.1 with `<stack>` = `production`).
-2. Run `sh /srv/tournaments/repo/compose/deploy.sh production <full-commit-sha>`.
+2. Run `sh /srv/tournaments/repo/compose/deploy.sh production <full-commit-sha>`. If it fails, its output is private
+   (PRV-005 item 6, section 2.2).
 3. Check with section 3, using the production helper.
 
 **The first production deploy has no earlier healthy tag.** If it fails, the script says
@@ -274,6 +283,8 @@ If the script says `this .env was made for the stack 'staging'`, you are on the 
   -e release_sha=<last-good-full-sha> --ask-become-pass
 ```
 
+If it fails, the output it shows is private (PRV-005 item 6, section 2.2): never paste it anywhere.
+
 The playbook requires the full SHA (`previous` is refused) and runs the same steps as deploy, including the
 backup. It never restores a database. It skips the backup only if you add `-e release_skip_backup=true`, which
 the owner must ask for; the script then allows it only for a tag it recorded as healthy.
@@ -281,7 +292,8 @@ the owner must ask for; the script then allows it only for a tag it recorded as 
 **Manual route:**
 
 1. Check out the SHA of the last good deploy (2.1 with `<last-good-sha>`).
-2. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`.
+2. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`. If it fails, its output is private
+   (PRV-005 item 6, section 2.2).
 
 The script takes a new backup first (`compose/deploy.sh:264-278`). Each dump in `/srv/tournaments/backups/` holds
 personal data. The state file `/srv/tournaments/.deploy-<stack>.tags` lists `healthy`, `previous_healthy` and
@@ -295,7 +307,8 @@ happened since the newest dump is then not backed up:
 sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha> --skip-backup
 ```
 
-The script allows it only for the last healthy tag or the one before it (`compose/deploy.sh:172-174`).
+The script allows it only for the last healthy tag or the one before it (`compose/deploy.sh:172-174`). If it fails, its
+output is private (PRV-005 item 6, section 2.2).
 
 ### 5.2 When the newer version ran a migration
 

@@ -191,4 +191,22 @@ describe('PLT-001 Typed RPC Client', () => {
     await api.test.$post({ json: { foo: 'bar' } });
     expect([0, 1].map((i) => idOf(fetchMock, i))).toEqual(['req-uuid-1', 'req-uuid-2']);
   });
+
+  it('PLT-006 AC1: a failed call carries the id the server answered with, or the one it sent when none came back (#1540)', async () => {
+    const [server, sent] = [randomRequestId(), randomRequestId()];
+    const withId = errReply(500, { code: ERROR_CODES.INTERNAL_ERROR });
+    withId.headers.set('X-Request-ID', server);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(withId)
+      .mockResolvedValueOnce(errReply(504, {}))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = createTypedApiClient('http://localhost:3000', { generateRequestId: () => sent });
+    const api = wrapper.client.api as unknown as PostApi & { test: { $get: () => Promise<unknown> } };
+
+    await expect(api.test.$get()).rejects.toMatchObject({ status: 500, requestId: server });
+    await expect(api.test.$post({ json: { a: 1 } })).rejects.toMatchObject({ status: 504, requestId: sent });
+    await expect(api.test.$post({ json: { a: 1 } })).rejects.toMatchObject({ name: 'RpcNetworkError', requestId: sent });
+  });
 });

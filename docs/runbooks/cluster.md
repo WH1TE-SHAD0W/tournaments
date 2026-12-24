@@ -364,33 +364,66 @@ Back: `dcc up -d --no-deps cloudflared` and `sudo systemctl start tournaments-wa
 the watchdog's changes: `sudo journalctl -u tournaments-watchdog -n 20 --no-pager` (`app unhealthy: tunnel off`,
 `app healthy: tunnel on`).
 
-### 5.6 Apply a changed Postgres setting to the running cluster (PRV-005 item 5)
+### 5.6 Apply a changed Postgres setting or log limit to the running cluster (PRV-005 item 5, PLT-005 item 3)
 *Not tried yet.* A deploy (5.2) brings the new files to each node but never restarts Patroni, so a setting changed in
 `compose/cluster/patroni/patroni.yml.tmpl`, such as `log_error_verbosity`, waits until its container starts again.
-A new cluster (section 4) has it from the start. Do this before the freeze or after the event, **never during play**.
+The same goes for the log limits of `patroni`, `etcd` and `haproxy` in `cluster.yml`; a deploy renews only the app and
+`cloudflared`. A new cluster (section 4) has it from the start. Do this before the freeze or after the event, **never during play**.
 
 1. Deploy the version that holds the change (5.2).
 2. Run `cluster-status.yml` (5.1). Go on only with `cluster ready ... 3/3 serving` and no `WARNING`, a fresh backup, and
    a `pctl list` with one `Leader`, one `Sync Standby` and both standbys `streaming`. Write down the leader's name.
-3. On one node that is **not** the leader:
+3. On one node that is **not** the leader, do a to d **in this order**, one block at a time. Each block waits for the
+   check before it.
+
+   a. Patroni. Saving a score can pause for a few seconds:
 
    ```bash
    dcc up -d --no-deps --force-recreate patroni
    pctl list
    ```
 
-   Repeat `pctl list` until this node is `streaming` again with a lag of 0, and one node is `Sync Standby`. Then do the
-   other standby. Saving a score can pause for a few seconds while this happens.
+   Repeat `pctl list` until this node is `streaming` again with a lag of 0, and one node is `Sync Standby`. **Not so after
+   5 minutes: stop, and touch no other node.** Read this node's Patroni log (section 8), then rebuild it with 6.2.
 
-   **Not `streaming` after 5 minutes: stop, and touch no other node.** Read this node's Patroni log (section 8), then
-   rebuild it with 6.2.
-4. Last, the node you wrote down in step 2, the **old** leader. Move the leader to the `Sync Standby` first (5.4). Repeat
-   `pctl list` until the old leader is no longer `Leader` and is `streaming` with a lag of 0. Then do step 3 on it, never
-   on the node that is `Leader` now.
-5. On **every** node, this answers `terse`:
+   b. etcd. Nobody should notice while the other two members are healthy:
+
+   ```bash
+   sudo docker exec tournaments_cluster_etcd etcdctl --endpoints=http://127.0.0.1:2379 endpoint health --cluster
+   ```
+
+   Only when it says `is healthy` three times, once per node:
+
+   ```bash
+   dcc up -d --no-deps etcd
+   ```
+
+   Then repeat the health command until it says `is healthy` three times again. **Not so after 1 minute: stop, and touch
+   no other node**: with a second member down the cluster has no quorum and refuses every write (section 9). Read
+   `sudo docker logs --tail 50 tournaments_cluster_etcd`, then use 6.2.
+
+   c. HAProxy. This cuts the database connections of **this node's** app: its requests can fail for a few seconds, and the
+   watchdog may take the node out of the tunnel until the app is healthy again:
+
+   ```bash
+   dcc up -d --no-deps haproxy
+   ```
+
+   Wait 15 seconds, then run `dcc ps -a`: the app is `healthy` and `cloudflared` is up. **Not so after 2 minutes: stop**
+   and use section 8.
+
+   d. Run `cluster-status.yml`. It must say `cluster ready ... 3/3 serving` with no `WARNING`, as in step 2.
+
+   Only now do all of step 3 on the other standby.
+4. Last, the node you wrote down in step 2, the **old** leader. If `pctl list` still shows it as `Leader`, move the leader
+   to the `Sync Standby` first (5.4); if it does not, skip the move. Repeat `pctl list` until the old leader is
+   `streaming` with a lag of 0. Then do step 3 on it, never on the node that is `Leader` now.
+5. On **every** node, the first command answers `terse`; the second shows `json-file`, `"max-file":"3"` and
+   `"max-size":"10m"` for every container:
 
    ```bash
    dcc exec -T -u postgres patroni psql -d tournaments -Atc "SHOW log_error_verbosity"
+   sudo docker inspect -f '{{.Name}} {{json .HostConfig.LogConfig}}' $(sudo docker ps -aq)
    ```
 
 6. Find the leader with `pctl list`, which has changed in step 4. On that node only (a standby refuses every write), check
@@ -593,6 +626,10 @@ sudo docker logs --tail 50 tournaments_cluster_patroni
 | A container `Exited` | `ap -i <inventory> cluster.yml -e env_file=<prod.env> --ask-become-pass` starts what is not running, in order. |
 | Patroni log: `demoting self because DCS is not accessible` on the remaining node | etcd has lost its quorum: two nodes are gone (section 9). |
 
+The tunnel's own log: `sudo docker logs --tail 50 tournaments_cluster_cloudflared`. **That log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
+a document or a support request.
+
 ## 9. Two nodes lost (no quorum)
 *Not tried yet.* With only one node left, etcd has no quorum. Patroni cannot hold the leader lock, so the last node
 **demotes its Postgres to read-only**. HAProxy then has no leader to send connections to, so every app turns
@@ -623,7 +660,8 @@ Postgres without changing its configuration under pressure.
 *Not tried yet.* The fallback stays until the drill passes and the VM placement is confirmed (2.1), and after that for
 section 9. It is the one-VM stack staging also runs: [server-setup.md](server-setup.md) (the VM and the `.env` from
 `compose/init-env.sh production`, with its own `.env`, not `prod.env`) and
-[deploy-and-rollback.md](deploy-and-rollback.md) (`compose/deploy.sh production <full-sha>`).
+[deploy-and-rollback.md](deploy-and-rollback.md) (`compose/deploy.sh production <full-sha>`). If the
+deploy fails, its output is private (PRV-005 item 6): never paste it anywhere.
 
 - **The tunnel.** It can reuse the production tunnel and its token. Its public hostname must then point at
   `http://app:3000`, the single-node service, instead of `http://localhost:3000`. Never run both stacks' tunnels at

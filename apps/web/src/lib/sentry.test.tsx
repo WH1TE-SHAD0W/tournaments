@@ -20,7 +20,7 @@ import {
   reactRootOptions,
   startEarlyCapture,
 } from './sentry';
-import { RpcError } from './rpc';
+import { RpcError, RpcNetworkError } from './rpc';
 import { redactText, scrubBreadcrumb, scrubEvent, scrubUrl } from './sentry-scrub';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -259,6 +259,50 @@ describe('PLT-006 AC2: free-text redaction', () => {
   });
 });
 
+describe('PLT-006: record and request ids in reports (#1540)', () => {
+  // The first has nine digits in a row across its groups, which looks like a phone number.
+  const IDS = ['12345678-1234-4234-8234-123456789012', '7c9e6679-7425-40de-944b-e07fc1f90ae7'];
+
+  it('PLT-006 AC2: a UUID in a breadcrumb address stays; a personal token is still masked', () => {
+    for (const id of IDS) {
+      const url = (address: string) => scrubBreadcrumb({ category: 'fetch', data: { url: address } })?.data?.url;
+      expect(url(`/api/public/t/${id}/tables?token=${TOKEN}`)).toBe(`/api/public/t/${id}/tables`);
+      expect(url(`/t/${id}/player/${TOKEN}`)).toBe(`/t/${id}/player/[redacted]`);
+      expect(url(`/t/${id}/register/confirmation/${TOKEN}`)).toBe(`/t/${id}/register/confirmation/[redacted]`);
+      // A place that holds a token is masked whatever is in it.
+      expect(url(`/p/${id}`)).toBe('/p/[redacted]');
+    }
+  });
+
+  it('PLT-006 AC2: a UUID in text stays; tokens, phones and text joined to a UUID are still masked', () => {
+    for (const id of IDS) {
+      expect(redactText(`table ${id} failed`)).toBe(`table ${id} failed`);
+      expect(redactText(`${id} ${TOKEN} +421 900 123 456 ${id}`)).toBe(`${id} [redacted-token] [redacted-phone] ${id}`);
+      expect(redactText(`x-${id}`)).toBe('[redacted-token]');
+      expect(redactText(`/x?id=${id}`)).toBe('/x');
+    }
+  });
+
+  it('PLT-006 AC1: the report of a failed API call carries the id of its request, also when another error wraps it', async () => {
+    start();
+    const [first, second] = IDS;
+    Sentry.captureException(new RpcError(409, 'CONFLICT', undefined, undefined, { requestId: first }));
+    Sentry.captureException(new Error('wrapped', { cause: new RpcNetworkError(true, second) }));
+    Sentry.captureException(new TypeError('no request'));
+    await Sentry.flush(2000);
+    expect(sentEvents().map((event) => event.tags)).toEqual([{ request_id: first }, { request_id: second }, undefined]);
+  });
+
+  it('PRV-005 AC3: an id that is not a UUID is not sent', async () => {
+    start();
+    Sentry.captureException(new RpcError(409, 'CONFLICT', undefined, undefined, { requestId: NAME }));
+    Sentry.captureException(new RpcNetworkError(false, TOKEN));
+    await Sentry.flush(2000);
+    expect(sentEvents().map((event) => event.tags)).toEqual([undefined, undefined]);
+    expect(JSON.stringify(sentEvents())).not.toContain(TOKEN);
+  });
+});
+
 describe('PLT-006 AC1: errors swallowed by the router error boundary are reported once', () => {
   async function renderRouter(routes: (root: AnyRootRoute) => AnyRoute[]) {
     const root = createRootRoute();
@@ -408,5 +452,30 @@ describe('PLT-006 AC1: API failures are counted by their status and code (#1563)
 
   it('PLT-006 AC1: 30 different answers in one page load send at most 10', async () => {
     expect(await send(Array.from({ length: 30 }, (_, i) => answer(500, `CODE_${i}`)))).toBe(10);
+  });
+});
+
+describe('PLT-006 AC3: browser reports carry the running version (#1545)', () => {
+  /** A made-up commit SHA with ten digits in a row. */
+  const RELEASE = 'abcdef1234567890abcdefabcdefabcdefabcdef';
+
+  async function releaseSent(release?: string | null): Promise<unknown> {
+    bodies = [];
+    expect(initSentry({ dsn: TEST_DSN, release }, { transport })).toBe(true);
+    Sentry.captureException(new Error('boom'));
+    await Sentry.flush(500);
+    const events = sentEvents();
+    expect(events).toHaveLength(1);
+    await Sentry.close();
+    return events[0]!.release;
+  }
+
+  it('PLT-006 AC3: the full commit SHA arrives unchanged', async () => {
+    expect(await releaseSent(RELEASE)).toBe(RELEASE);
+  });
+
+  it('PLT-006 AC3: without a version, or with one that is not a commit SHA, the report has no release', async () => {
+    expect(await releaseSent(null)).toBeUndefined();
+    expect(await releaseSent('latest')).toBeUndefined();
   });
 });

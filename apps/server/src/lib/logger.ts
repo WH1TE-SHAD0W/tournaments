@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { redact, redactObject } from './redact.js';
-import { errorClass, errorCode, PublicAnswerError } from './error-info.js';
+import { errorClass, errorCode, ownPosition, PublicAnswerError } from './error-info.js';
+import { currentRequestId, requestIdFrom, withRequestId } from './request-id.js';
 import type { ErrorReporter } from './errors.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -21,12 +22,15 @@ const defaultSink: LogSink = (line) => {
 
 /**
  * Create a structured JSON logger that redacts all logged messages and object
- * fields before writing each entry to the sink.
+ * fields before writing each entry to the sink. A line written while a request is
+ * handled carries that request's id (#1540).
  */
 export function createLogger(sink: LogSink = defaultSink): Logger {
   function log(level: LogLevel, fields: Record<string, unknown>): void {
     const safeFields = redactObject(fields);
+    const requestId = currentRequestId();
     const entry = {
+      ...(requestId ? { requestId } : {}),
       ...safeFields,
       ts: new Date().toISOString(),
       level,
@@ -63,58 +67,56 @@ const EMAILED_LINK_RE = /^\/api\/auth\/(?:verify-email$|reset-password\/)/;
  * `requestId`) and omits query strings, cookies, and bodies. One line per change, per answer of 400 or more and per
  * request of `SLOW_REQUEST_MS` or more; a good and faster `GET` or `HEAD` writes none, except the links in
  * the sign-in emails (#1537).
+ *
+ * It also gives the request its id (`lib/request-id.ts`, #1540), so it must be the first middleware: the same id is on
+ * every line about the request and in the answer's `X-Request-ID` header.
  */
 export function requestLogger(logger: Logger = createLogger()): MiddlewareHandler {
-  return async (c, next) => {
-    const start = performance.now();
-    const rawRequestId = c.req.header('x-request-id')?.trim();
-    const requestId =
-      rawRequestId && rawRequestId.length > 0
-        ? redact(rawRequestId)
-        : globalThis.crypto.randomUUID();
+  return (c, next) => {
+    const requestId = requestIdFrom(c.req.header('x-request-id'));
+    return withRequestId(requestId, async () => {
+      const start = performance.now();
+      try {
+        await next();
+      } finally {
+        const durationMs = Math.round((performance.now() - start) * 100) / 100;
+        // Not `c.header()`: after the answer exists it makes Hono move the body into a new Response (#1174).
+        if (c.finalized) c.res.headers.set('X-Request-ID', requestId);
+        const status = c.res?.status ?? 500;
+        const level: LogLevel = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+        const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
+        const path = redact(pathWithoutQuery);
+        // Good, fast reads are about 97 % of all requests and would push everything else out of the log within minutes.
+        const routineRead =
+          (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+          status < 400 &&
+          durationMs < SLOW_REQUEST_MS &&
+          !EMAILED_LINK_RE.test(pathWithoutQuery);
 
-    try {
-      await next();
-    } finally {
-      const durationMs = Math.round((performance.now() - start) * 100) / 100;
-      const status = c.res?.status ?? 500;
-      const level: LogLevel = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
-      const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
-      const path = redact(pathWithoutQuery);
-      // Good, fast reads are about 97 % of all requests and would push everything else out of the log within minutes.
-      const routineRead =
-        (c.req.method === 'GET' || c.req.method === 'HEAD') &&
-        status < 400 &&
-        durationMs < SLOW_REQUEST_MS &&
-        !EMAILED_LINK_RE.test(pathWithoutQuery);
-
-      if (!routineRead) {
-        logger.log(level, {
-          method: c.req.method,
-          path,
-          status,
-          durationMs,
-          requestId,
-        });
+        if (!routineRead) {
+          logger.log(level, { method: c.req.method, path, status, durationMs });
+        }
       }
-    }
+    });
   };
 }
 
 /**
  * The log reporter (PLT-006 item 1): the app's default, and in `index.ts` it runs next to the Sentry
  * reporter (`lib/sentry.ts`, #124) when `SENTRY_DSN` is set. One `error` log line per unexpected error with
- * the error's class name and, for a database error, its SQLSTATE code; for a public answer that fails its schema the
- * issue codes and paths; the method and the path without
+ * the error's class name, for a database error its SQLSTATE code, the first place in our own code its stack names (`at`,
+ * #1540); for a public answer that fails its schema the issue codes and paths; the method and the path without
  * its query string. Never the message, which can hold names or the connection string.
  */
 export function createLogReporter(logger: Logger): ErrorReporter {
   return (err, c) => {
     const code = errorCode(err);
+    const at = ownPosition(err);
     logger.error('unexpected error', {
       error: errorClass(err),
       ...(code ? { code } : {}),
       ...(err instanceof PublicAnswerError ? { issues: err.issues } : {}),
+      ...(at ? { at } : {}),
       method: c.req.method,
       path: redact(c.req.path.split(/[?#]/, 1)[0] ?? '/'),
     });

@@ -96,7 +96,7 @@ module copies.
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
 | `live` | the LISTEN connection, the WebSocket hub, table snapshots for the public reads (LIV-*) | `/ws` |
 | `public` | public reads: tournament, tables, standings, matches, bracket, the player's own page (PLT-002, DSH-*) | `/api/public`, `/api/player` |
-| `config` | the two public settings the browser needs at start (PLT-002 item 3) | `/api/config` |
+| `config` | the three public settings the browser needs at start (PLT-002 item 3) | `/api/config` |
 | `audit` | audit entries: write helper and the admin list (ADM-005) | `/api/admin/audit` |
 | `admin` | the all-matches CSV export (ADM-007) | `/api/admin/export/matches.csv` |
 | `exports` | per-division placings CSV, results PDF, diplomas PDF (ADM-007, ADM-008); diploma templates (ADM-015 to ADM-017) | `/api/admin/export/divisions/…`, `/api/admin/t/:tournamentId/diploma-template` |
@@ -127,7 +127,7 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 |---|---|
 | `GET /health` | `200 {"status":"ok"}` when Postgres answers, every migration is applied and the LISTEN connection is up, else `503` (PLT-005) |
 | `GET /ws` (upgrade) | the WebSocket hub, read-only, `Origin` checked against `APP_ORIGIN` (LIV-004; below) |
-| `GET /api/config` | the Turnstile site key and the browser's Sentry address, nothing else (PLT-002 item 3) |
+| `GET /api/config` | the Turnstile site key, the browser's Sentry address and the running version, nothing else (PLT-002 item 3) |
 | `GET /api/public/tournament` | the tournament summary |
 | `GET /api/public/tournaments` | `/turnaje`: id, name, venue and date of every tournament that is not archived, newest first (DSH-009, PRV-001 item 4) |
 | `GET /api/public/tournaments/:tournamentId` | one tournament's id, name, venue and date, archived ones included; `404 NOT_FOUND` for an unknown or deleted id (DSH-010) |

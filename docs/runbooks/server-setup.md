@@ -413,6 +413,10 @@ connectors.
 If it fails: a token copied with a character missing, or outbound port 7844 blocked on the VM. Read
 `dc logs --tail 50 cloudflared-1` (step 8.2).
 
+**This log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
+a document or a support request.
+
 ---
 
 ## Step 4. The SMTP mailbox for admin emails (#83)
@@ -566,6 +570,7 @@ same tag (step 8.1). Do not run `init-env.sh` for a change: it never overwrites.
 | `REGISTRATION_RATE_LIMIT` | Empty: 600 attempts per address per 10 minutes. Leave it empty at the venue, where all players share one address; a number only overrides it. | VM (optional) |
 | `SIGNUP_RATE_LIMIT` | Empty: 10 organiser sign-ups per address per hour (PLT-004 item 4); a number only overrides it. Not asked by `init-env.sh`: it writes the line empty. | VM (optional) |
 | `BACKUP_AGE_RECIPIENT`, `BACKUP_BUCKET` | The 5-minute encrypted backups (PLT-007, `compose/backup.sh`): the owner's age public key (`age1…`, never the private key) and `r2:<bucket>`. `init-env.sh` asks for the bucket's endpoint, name, token and the age key, and writes the token to `backup_rclone.conf` next to the `.env` (mode 600), never to the `.env` (#1466). Empty: the dumps stay on the VM only. Turning the dumps on: [backup-and-monitoring.md](backup-and-monitoring.md#3-turn-the-5-minute-dumps-on). | VM (optional) |
+| `BACKUP_HEARTBEAT_URL` | The address of the check that alerts your phone when backups stop (PLT-007 item 3). `init-env.sh` does not ask for it; add it by hand: [backup-and-monitoring.md, 5.1](backup-and-monitoring.md#51-the-backup-alert-plt-007-item-3). A secret. Empty: no alert. | VM (optional) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Step 4. `SMTP_FROM` is `noreply@<domain>`; the default `noreply@tournaments.local` is refused by mail servers. | VM |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Step 3. | VM |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | The private Cloudflare R2 bucket of uploaded diploma templates (ADM-017; created by the owner, #1130) and sponsor logos (SPN-003). All four or none: a partial set stops the app at start and names the missing variables. `R2_ACCOUNT_ID` is the 32-hex account id; `R2_BUCKET` the bucket name. Create the bucket private (no public access, no r2.dev address) and its API token with **Object Read & Write** on that bucket only. Empty: no template or sponsor logo uploads. `init-env.sh` asks for them (#1466); a `.env` made before that lacks them: add the four lines, then deploy. | VM (optional) |
@@ -690,6 +695,10 @@ After the staging deploy, `tournaments-staging` must have two connectors and `to
 Four connectors mean the token of the other tunnel is on this VM: stop this stack
 (`dc stop`), check step 3, and tell us. If it shows no connector, read
 `dc logs --tail 50 cloudflared-1`.
+
+**This log is private (PRV-005 item 6):** it can hold the full address of a failed request, with the token of a
+player's personal link or of an admin's emailed password-reset or verification link. Read it on the VM; never paste a line of it into an issue, a chat,
+a document or a support request.
 
 ### 8.7 From outside
 

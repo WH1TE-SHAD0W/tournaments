@@ -9,6 +9,9 @@ import { createLogger, requestLogger, SLOW_REQUEST_MS } from './logger.js';
 import { redact, redactObject } from './redact.js';
 import { createTestDatabase } from './test-db.js';
 
+/** The id the web app sends is a UUID; any other text is replaced (#1540, `request-id.test.ts`). */
+const REQUEST_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
 describe('redact and structured request logger (PRV-005)', () => {
   it('PRV-005 AC3: redact masks emails, phone numbers, query tokens and path tokens while keeping Slovak diacritics intact', () => {
     const input =
@@ -159,7 +162,7 @@ describe('redact and structured request logger (PRV-005)', () => {
           'content-type': 'application/json',
           cookie: 'ref_pin=4321; sid=cookie-secret-555',
           authorization: 'Bearer auth-secret-666',
-          'x-request-id': 'req-103-register',
+          'x-request-id': REQUEST_ID,
         },
         body: JSON.stringify({
           name: 'Ján Novák',
@@ -197,7 +200,7 @@ describe('redact and structured request logger (PRV-005)', () => {
     assert.equal(registerLog.method, 'POST');
     assert.equal(registerLog.path, '/api/register');
     assert.equal(registerLog.status, 201);
-    assert.equal(registerLog.requestId, 'req-103-register');
+    assert.equal(registerLog.requestId, REQUEST_ID);
     assert.equal(typeof registerLog.durationMs, 'number');
     assert.equal(typeof registerLog.ts, 'string');
 
@@ -242,7 +245,7 @@ describe('redact and structured request logger (PRV-005)', () => {
       {
         headers: {
           cookie: 'sid=secret-cookie',
-          'x-request-id': 'req-app-404',
+          'x-request-id': REQUEST_ID,
         },
       },
     );
@@ -255,7 +258,7 @@ describe('redact and structured request logger (PRV-005)', () => {
     assert.equal(entry.method, 'GET');
     assert.equal(entry.path, '/api/missing');
     assert.equal(entry.status, 404);
-    assert.equal(entry.requestId, 'req-app-404');
+    assert.equal(entry.requestId, REQUEST_ID);
     assert.equal(lines[0]!.includes('secret-tok-123'), false);
     assert.equal(lines[0]!.includes('secret-cookie'), false);
     assert.equal(lines[0]!.includes('Ján Novák'), false);
