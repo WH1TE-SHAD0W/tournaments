@@ -84,7 +84,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run); items 4 and 5 wait for their issues
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue; item 3 by #1545 (`x-log-limit` in every Compose file, test `apps/server/src/lib/compose.test.ts`; its check with `docker inspect` is still to run); item 4 by #1583 (`compose/ansible/roles/release/tasks/main.yml` and `compose/backup.sh`, test `apps/server/src/lib/log-limits.test.ts`; its check on staging is still to run); item 5 waits for its issue
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
@@ -131,7 +131,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   numbers and what a deploy deletes settled by default, 2026-12-24. 2026-12-24: owner answered #1564, 2026-12-24: Docker keeps
   the newest 30 MB of each container and a failed deploy's output stays on the VM, limited (items 3 and 4 as written); a
   script reads the logs of all nodes now, a central store is decided later: item 5 added, its Default settled by default,
-  2026-12-24.
+  2026-12-24. 2026-12-24: item 4 built by #1583.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted

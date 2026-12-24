@@ -160,6 +160,27 @@
   no_log: true
   when: release_public_log | default(false) | bool
 
+# PLT-005 item 4. This deploy's file is touched first: when its text did not change, Ansible left the old date on it.
+# A failure here never hides the deploy's own result. The script is inline, so the role does not depend
+# on which commit the VM's clone holds. apps/server/src/lib/log-limits.test.ts runs exactly this script.
+- name: Keep the output of the newest 5 deploys
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        cd "$1" && touch -c -- "$2" || exit 1
+        ls -1t -- *.log | tail -n +6 | while IFS= read -r old; do
+          rm -f -- "$old" && printf 'removed %s\n' "$old"
+        done
+      - keep-newest-deploy-logs
+      - "{{ app_root }}/deploy-logs"
+      - "{{ release_sha }}.log"
+  register: release_old_logs
+  changed_when: release_old_logs.stdout | length > 0
+  failed_when: false
+  when: release_public_log | default(false) | bool
+
 - name: Stop without the script's output when the deploy failed (public log)
   ansible.builtin.fail:
     msg: >-

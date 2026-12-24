@@ -19,7 +19,7 @@ For the panel **Registrácia hráčov** on the setup screen, **Nastavenie** (REG
 - On localhost the screen says: **Telefóny túto adresu z localhostu neotvoria. Otvorte stránku z adresy, ktorú uvidia hráči.** Phones cannot open that address.
 
 ## What protects the form
-Opening and closing the window is the only gate. While it is open, anyone with the address can register; the form is still protected by the Turnstile check, the limit of attempts per internet address, and the player cap and waitlist. Close the window when registration is over. If a phone cannot load the Turnstile check (a lost connection, a content blocker), the form says "Registrácia ešte nie je pripravená" with a button "Skúsiť znova"; a player who still sees it can turn the blocker off or change the connection.
+Opening and closing the window is the only gate. While it is open, anyone with the address can register; the form is still protected by the Turnstile check, the limit of attempts per internet address, and the player cap and waitlist. Close the window when registration is over. While the Turnstile check loads, its place says "Načítava sa overenie proti robotom…". If a phone cannot load it (a lost connection, a content blocker) or it has not arrived after 10 seconds, the form says "Registrácia ešte nie je pripravená" with a button "Skúsiť znova"; a player who still sees it can turn the blocker off or change the connection.
 
 ## When an answer is lost
 - The screen says **Spojenie zlyhalo a nevieme, či sa zmena uložila.** and shows only **Skúsiť znova**. Press it: the same change is sent again with the same request, so it is applied once. Nothing else can be pressed until the answer comes. The QR code stays on screen.

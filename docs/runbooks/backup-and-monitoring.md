@@ -1,7 +1,7 @@
 # Runbook: backups and monitoring
 
 For the owner. Serves #1352 (the 5-minute encrypted backup to the bucket, which replaced #91's backup host and #205's
-15-minute copy), #252 (testing a restore) and #282 (the uptime monitor). Requirements: PLT-005 item 2 and PLT-007 items 1
+15-minute copy), #252 (testing a restore) and #282 (the uptime monitor). Requirements: PLT-005 items 2 and 4 and PLT-007 items 1
 and 2 (`docs/specs/platform.md`), PRV-006 item 2 (`docs/specs/privacy.md`). Nothing is marked delivered by this page.
 
 Read first: [server-setup.md](server-setup.md) (placeholders, the `dc` helper, the deploy user in the `docker` group) and
@@ -160,6 +160,15 @@ again replaces the line (also an old `*/15` one); it never adds a second one.
 ```sh
 tail -n 3 /srv/tournaments/backup.log
 ```
+
+The log keeps itself small (PLT-005 item 4): once `backup.log` nears 1 MB (900 kB), the next run moves its lines to
+`backup.log.1`, replacing the older ones there, and starts `backup.log` again. So there are never more than these two
+files, of 1 MB at most each; an `ok` line you miss just after that is at the end of `backup.log.1`.
+
+**A VM that already runs** needs nothing by hand: the crontab line stays as it is, and the first run after a deploy
+that has this change (#1583) shortens a log that is already too long. Until then the old log keeps growing. To check:
+`ls -l /srv/tournaments/backup.log*` shows at most two files, none over 1000000 bytes.
+After going back to a SHA from before #1583 the log grows again, until a newer SHA is deployed.
 
 **The cluster**, on any node (only the node that backs up logs lines; the others end silently):
 
