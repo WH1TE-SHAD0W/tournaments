@@ -1,7 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { redact, redactObject } from './redact.js';
 import { errorClass, errorCode, ownPosition, PublicAnswerError } from './error-info.js';
-import { currentRequestId, requestIdFrom, withRequestId } from './request-id.js';
+import { currentRayId, currentRequestId, rayIdFrom, requestIdFrom, withRequestId } from './request-id.js';
 import type { ErrorReporter } from './errors.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -23,14 +23,17 @@ const defaultSink: LogSink = (line) => {
 /**
  * Create a structured JSON logger that redacts all logged messages and object
  * fields before writing each entry to the sink. A line written while a request is
- * handled carries that request's id (#1540).
+ * handled carries that request's id (#1540) and Cloudflare's Ray ID (#1582), both outside the redaction: its phone rule
+ * would garble a Ray ID with a long run of digits.
  */
 export function createLogger(sink: LogSink = defaultSink): Logger {
   function log(level: LogLevel, fields: Record<string, unknown>): void {
     const safeFields = redactObject(fields);
     const requestId = currentRequestId();
+    const rayId = currentRayId();
     const entry = {
       ...(requestId ? { requestId } : {}),
+      ...(rayId ? { rayId } : {}),
       ...safeFields,
       ts: new Date().toISOString(),
       level,
@@ -64,8 +67,8 @@ const EMAILED_LINK_RE = /^\/api\/auth\/(?:verify-email$|reset-password\/)/;
 /**
  * Hono request-logging middleware that emits only safe metadata (`ts`, `level`,
  * `method`, redacted `path` without query string, `status`, `durationMs`,
- * `requestId`) and omits query strings, cookies, and bodies. One line per change, per answer of 400 or more and per
- * request of `SLOW_REQUEST_MS` or more; a good and faster `GET` or `HEAD` writes none, except the links in
+ * `requestId`, `rayId`) and omits query strings, cookies, and bodies. One line per change, per answer of 400 or more
+ * and per request of `SLOW_REQUEST_MS` or more; a good and faster `GET` or `HEAD` writes none, except the links in
  * the sign-in emails (#1537).
  *
  * It also gives the request its id (`lib/request-id.ts`, #1540), so it must be the first middleware: the same id is on
@@ -74,7 +77,8 @@ const EMAILED_LINK_RE = /^\/api\/auth\/(?:verify-email$|reset-password\/)/;
 export function requestLogger(logger: Logger = createLogger()): MiddlewareHandler {
   return (c, next) => {
     const requestId = requestIdFrom(c.req.header('x-request-id'));
-    return withRequestId(requestId, async () => {
+    const rayId = rayIdFrom(c.req.header('cf-ray'));
+    const handle = async () => {
       const start = performance.now();
       try {
         await next();
@@ -97,7 +101,8 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
           logger.log(level, { method: c.req.method, path, status, durationMs });
         }
       }
-    });
+    };
+    return withRequestId(requestId, handle, rayId);
   };
 }
 

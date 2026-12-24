@@ -18,7 +18,7 @@ import { classifyDbError, REPORT_ROUTE, type ErrorReporter } from './errors.js';
 import type { Logger } from './logger.js';
 import { redact } from './redact.js';
 import { releaseOf } from './release.js';
-import { currentRequestId } from './request-id.js';
+import { currentRayId, currentRequestId, rayIdFrom } from './request-id.js';
 import { createReportLimit, OUTAGE_KIND } from './sentry-limit.js';
 
 /**
@@ -36,7 +36,8 @@ import { createReportLimit, OUTAGE_KIND } from './sentry-limit.js';
  * failed, and a name in free prose cannot be recognised. Only its class name, its SQLSTATE code and the
  * stack frames' file, function and line go out, for a public answer that fails its schema the issue
  * codes and field paths, with the request's method and its path without a query
- * string (token paths masked by `redact`) and the request's id, the one its log lines carry (#1540).
+ * string (token paths masked by `redact`) and the request's id and Cloudflare's Ray ID, the ones its log lines
+ * carry (#1540, #1582).
  */
 
 const REDACTED = '[redacted]';
@@ -45,7 +46,7 @@ const OPAQUE_SEGMENT_RE = /^[A-Za-z0-9_-]{20,}$/;
 /** Record ids are UUIDs: they name no one and help find the failing record, so they stay. */
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tags the reporter sets; anything else on an event is dropped. */
-const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues', 'request_id']);
+const ALLOWED_TAGS = new Set(['method', 'path', 'code', 'origin', 'issues', 'request_id', 'ray_id']);
 
 /** A request path for an error report: no query string or fragment, no tokens, emails or phone numbers. */
 export function scrubPath(path: string): string {
@@ -124,7 +125,12 @@ export function scrubServerEvent(event: ErrorEvent): ErrorEvent {
   if (event.tags) {
     const tags: Record<string, string> = {};
     for (const [key, value] of Object.entries(event.tags)) {
-      if (ALLOWED_TAGS.has(key) && typeof value === 'string') {
+      if (!ALLOWED_TAGS.has(key) || typeof value !== 'string') continue;
+      if (key === 'ray_id') {
+        // A Ray ID or nothing, never masked, like the release above.
+        const rayId = rayIdFrom(value);
+        if (rayId) tags[key] = rayId;
+      } else {
         tags[key] = key === 'path' ? scrubPath(value) : redact(value);
       }
     }
@@ -178,7 +184,7 @@ export interface SentryReporter {
   report: ErrorReporter;
   /** The database is away or too busy: at most one report a minute, all routes and codes as one Sentry issue (item 5). */
   reportOutage: ErrorReporter;
-  /** The error that ends the process: its class, code, stack, which way it escaped and, when it is known, the request's id. */
+  /** The error that ends the process: its class, code, stack, which way it escaped and, when it is known, the request's ids. */
   reportCrash(err: unknown, origin: CrashOrigin): void;
   /** Send what is queued (tests and shutdown). */
   flush(timeoutMs?: number): Promise<boolean>;
@@ -188,6 +194,13 @@ export interface SentryReporter {
 function routeOf(c: Context): string {
   const named: unknown = c.get(REPORT_ROUTE);
   return typeof named === 'string' ? named : routePath(c);
+}
+
+/** The ids of the request being handled, as tags; none outside a request. */
+function requestIdTags(): Record<string, string> {
+  const requestId = currentRequestId();
+  const rayId = currentRayId();
+  return { ...(requestId ? { request_id: requestId } : {}), ...(rayId ? { ray_id: rayId } : {}) };
 }
 
 /** Send envelopes with Node's `fetch`; a failed send is dropped (the log line is the record). */
@@ -244,12 +257,11 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
   function requestScope(c: Context, code: string | undefined): Scope {
     const scope = new Scope();
     scope.setClient(client);
-    const requestId = currentRequestId();
     scope.setTags({
       method: c.req.method,
       path: scrubPath(c.req.path),
       ...(code ? { code } : {}),
-      ...(requestId ? { request_id: requestId } : {}),
+      ...requestIdTags(),
     });
     return scope;
   }
@@ -285,8 +297,7 @@ export function createSentryReporter(options: SentryReporterOptions): SentryRepo
       scope.setClient(client);
       scope.setLevel('fatal');
       const code = errorCode(err);
-      const requestId = currentRequestId();
-      scope.setTags({ origin, ...(code ? { code } : {}), ...(requestId ? { request_id: requestId } : {}) });
+      scope.setTags({ origin, ...(code ? { code } : {}), ...requestIdTags() });
       scope.captureException(safeError(err), { mechanism: { type: origin, handled: false } });
     },
     async flush(timeoutMs = 2000) {
