@@ -5,9 +5,13 @@ import { createLogger, type Logger } from '../../lib/logger.js';
 /** Cloudflare's `error-codes` that mean the check itself is broken (our secret, their side), not that a visitor failed it. */
 const BROKEN_CHECK = new Set(['missing-input-secret', 'invalid-input-secret', 'internal-error']);
 
+/** The longest a registration waits for Cloudflare's answer (#1558). */
+export const TURNSTILE_TIMEOUT_MS = 5000;
+
 /**
  * Whether Cloudflare accepts the token. Every `false` for a token that was sent writes one line (#1542), so an outage
- * (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`: warnings) does not look like visitors failing
+ * (`turnstile_unreachable`, `turnstile_bad_status`, `turnstile_broken`,
+ * `turnstile_timeout`: warnings) does not look like visitors failing
  * the check (`turnstile_refused`). Never the token, the address or the secret.
  */
 export async function verifyTurnstileToken(
@@ -43,6 +47,8 @@ export async function verifyTurnstileToken(
     const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       body: formData,
+      // Also covers reading the answer's body.
+      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
@@ -63,7 +69,11 @@ export async function verifyTurnstileToken(
     }
     return false;
   } catch (err) {
-    logger.warn('turnstile check failed', { code: 'turnstile_unreachable', reason: errorCode(err) ?? errorClass(err) });
+    const timedOut = (err as { name?: unknown } | null)?.name === 'TimeoutError';
+    logger.warn('turnstile check failed', {
+      code: timedOut ? 'turnstile_timeout' : 'turnstile_unreachable',
+      ...(timedOut ? {} : { reason: errorCode(err) ?? errorClass(err) }),
+    });
     return false;
   }
 }

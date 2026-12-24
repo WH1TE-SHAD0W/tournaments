@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { afterSave, deleteDiplomaFiles } from '../modules/exports/diploma-templates/template-service.js';
 import { DiplomaAnalysisUnavailableError } from '../modules/exports/diploma-templates/analyzer.js';
 import { createGeminiAnalyzer, type GeminiModels } from '../modules/exports/diploma-templates/gemini-analyzer.js';
 import { createIdempotencyMiddleware } from '../modules/idempotency/service.js';
@@ -37,6 +38,7 @@ afterAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 function capture() {
@@ -75,6 +77,24 @@ describe('#1542 PLT-006 AC1: Turnstile', () => {
     expect(await check(json({ success: false, 'error-codes': ['invalid-input-secret'] }))).toEqual([
       { level: 'warn', msg: 'turnstile check failed', code: 'turnstile_broken' },
     ]);
+  });
+
+  it('REG-002 AC3: a Cloudflare that does not answer is given up after 5 seconds: a failed check, logged as an outage', async () => {
+    // The real 5-second signal would make the test slow: the same signal, shortened.
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const waits: number[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      waits.push(ms);
+      return real(20);
+    });
+    vi.stubEnv('TURNSTILE_SECRET_KEY', SECRET);
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason))),
+    );
+    const log = capture();
+    expect(await verifyTurnstileToken(`token-${SECRET}`, undefined, log.logger)).toBe(false);
+    expect(waits).toEqual([5000]);
+    expect(log.read()).toEqual([{ level: 'warn', msg: 'turnstile check failed', code: 'turnstile_timeout' }]);
   });
 
   it('PLT-006 AC1: a refused token has its own code and is not a warning', async () => {
@@ -131,6 +151,22 @@ describe('#1542 PLT-006 AC1: sponsor file storage', () => {
       { level: 'warn', msg: 'sponsor logo not removed', code: 'BLOB_STORE_FAILED' },
       { level: 'warn', msg: 'sponsor files not deleted', code: 'Error' },
     ]);
+  });
+
+  it('PLT-006 AC1: diploma files that are not deleted write one line, without a key', async () => {
+    const log = capture();
+    await deleteDiplomaFiles(store, 'silent0001', log.logger);
+    await deleteDiplomaFiles(broken(new Error(`lost diplomas/${SECRET}.png`)), 'silent0001', log.logger);
+    expect(log.read()).toEqual([
+      { level: 'warn', msg: 'diploma files not deleted', code: 'BLOB_STORE_FAILED' },
+      { level: 'warn', msg: 'diploma files not deleted', code: 'Error' },
+    ]);
+  });
+
+  it('PLT-006 AC1: replaced diploma files that are not deleted write the same line once, however many', async () => {
+    const log = capture();
+    await afterSave(database.db, 'silent0001', { store, analyzer: null }, [`diplomas/${SECRET}-1.png`, `diplomas/${SECRET}-2.png`, `diplomas/${SECRET}-3.png`], log.logger);
+    expect(log.read()).toEqual([{ level: 'warn', msg: 'diploma files not deleted', code: 'BLOB_STORE_FAILED' }]);
   });
 });
 
