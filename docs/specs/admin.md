@@ -96,7 +96,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 wait for #1480
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 wait for #1480; item 8 waits for #1527
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted by name with Slovak collation (I18N-005) until another order is
@@ -115,6 +115,12 @@ and manage every tournament.
      to a screen reader. Default: equal values follow by name; empty values come last in both directions; words sort by
      their Slovak label (I18N-005); the headers are buttons at least 44 px tall. The order stays when the search or a
      filter changes and the ticked rows stay ticked; leaving the screen returns to the order by name.
+  8. The list has a filter for players who are in no category or group ("Zaradenie"): all, **"Bez kategórie"** and
+     **"Bez skupiny"**, each of the two with its number of players over the whole tournament. "Bez kategórie" lists the
+     active, present players (ADM-021) counted in no division: the same players as "Nepriradení" (DIV-012 item 2). "Bez
+     skupiny" lists the active players of a division in stage `started` or `group_stage` who have no place in its groups.
+     It works together with the search and the other filters (item 6); from it the players are placed by hand (DIV-014). Default: "Bez skupiny" also lists a
+     player whose attendance mark was taken back, because they too keep the group matches from starting.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
@@ -126,6 +132,8 @@ and manage every tournament.
   settled by default, 2026-12-24.
   2026-12-24: item 1's attendance button and item 6's attendance filter delivered by #1477; status stays accepted
   (item 6's status filter and item 7, #1480).
+  2026-12-24: owner's answer (#1527): item 8 added ("in the players list there shall be a way to filter in people on site
+  that are not in category"). "Bez skupiny", the numbers and item 8's Default settled by default, 2026-12-24.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented

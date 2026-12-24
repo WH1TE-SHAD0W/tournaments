@@ -58,12 +58,14 @@ division of two or more groups always has a bracket.
 - **Automatic**, until the organiser chooses: no bracket with fewer than 6 players in the group (withdrawn players do not
   count), a bracket from 6.
 - **On or off**: the organiser's choice, which can change until the bracket is confirmed or the division is completed,
-  also after the groups are locked. Switching the bracket on clears places already fixed from the standings. The server
-  takes the choice (`oneGroupPlayoff` in `PATCH /api/admin/divisions/:id`); its switch in the rules window comes with #1499.
+  also after the groups are locked. Switching the bracket on clears places already fixed from the standings. Set it with
+  the switch **Play-off aj pri jednej skupine** in the division's rules window (**Kategórie** → **Upraviť pravidlá**);
+  after the start that switch is the only thing the window still changes. With several groups it has no effect. The
+  confirmation of the start says whether a playoff follows and how many advance.
 - With fewer than 4 players who can go through (not withdrawn, not club players) there is never a bracket.
 
 **With a bracket** every player of the group who can go through advances, so the standings show no cut line. To send
-fewer, set a number from 4 under **Koľko hráčov postupuje**; a smaller one is refused, and the usual 2 per group counts
+fewer, choose a number from 4 instead of **Všetci** under **Koľko hráčov postupuje**; a smaller one is refused, and the usual 2 per group counts
 as everyone.
 
 **Without a bracket** nobody goes through, so the public standings mark no one and show no cut line:

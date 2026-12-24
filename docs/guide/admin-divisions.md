@@ -95,6 +95,9 @@ mode is only a view setting; nothing about it is saved. Switching back to **Prep
   final (**Finále a zápas o 3. miesto**, **Semifinále a štvrťfinále**, **Osemfinále a šestnásťfinále**, **1/32 a 1/64
   finále**). **Ako turnaj** uses the tournament's setting from the setup screen; its button shows that value. See
   [admin-match-formats.md](admin-match-formats.md).
+- **Play-off aj pri jednej skupine** (DIV-005 items 5 and 6), under **Play-off fáza**: whether one group is followed
+  by a bracket ([playoffs.md](playoffs.md#a-division-of-one-group-with-or-without-a-bracket)). After the start it is the
+  only thing the pop-up changes.
 - **Uložiť pravidlá** saves only what you changed; **Zrušiť** closes without saving.
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
   new rule; the cards count by the new rule, and the start takes the players it fits.
@@ -130,5 +133,5 @@ While the division has not started, a row at the bottom of the card offers:
 A division with fewer than 3 active players shows a warning. Merge it with another division.
 
 ## When the actions are closed
-Split, merge and the age and sex rule are possible only while the division is in its first stage. Rename works until the groups lock. After its groups are generated (stage **Začatá**) the screen says **Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov možno zmeniť, kým sa skupiny nezamknú. Skupiny možno upravovať, kým ich nezamknete.**; the card offers only **Premenovať** and the stage move. After the lock (**Skupiny sú zamknuté.**) it cannot be renamed, split, merged or re-ruled. A merge target must still be in its first stage: the server refuses one whose groups exist. Players can still
+Split, merge and the age and sex rule are possible only while the division is in its first stage. Rename works until the groups lock. After its groups are generated (stage **Začatá**) the screen says **Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov možno zmeniť, kým sa skupiny nezamknú. Skupiny možno upravovať, kým ich nezamknete.**; the card offers only **Premenovať**, **Upraviť pravidlá** (for the one-group playoff alone, [playoffs.md](playoffs.md#a-division-of-one-group-with-or-without-a-bracket)) and the stage move. After the lock (**Skupiny sú zamknuté.**) it cannot be renamed, split or merged, and in its rules only the one-group playoff can change, until the bracket is confirmed or the division is completed. A merge target must still be in its first stage: the server refuses one whose groups exist. Players can still
 be moved: see [admin-players.md](admin-players.md).

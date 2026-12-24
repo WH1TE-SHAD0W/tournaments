@@ -21,7 +21,7 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
   const nameById = new Map<string, string>();
   for (const p of [...view.qualifiers, ...(tie?.players ?? [])]) nameById.set(p.playerId, playerNameText(p));
 
-  const rule = view.rule.mode === 'per_group' ? t('qualifiers.rulePerGroup', { n: view.rule.count }) : t('qualifiers.ruleTotal', { n: view.rule.count });
+  const rule = view.everyone ? t('qualifiers.ruleEveryone') : view.rule.mode === 'per_group' ? t('qualifiers.rulePerGroup', { n: view.rule.count }) : t('qualifiers.ruleTotal', { n: view.rule.count });
 
   return (
     <section className="admin-panel bracket-qualifiers" aria-label={t('qualifiers.title')}>
@@ -51,9 +51,12 @@ export function QualifiersPanel({ view }: { view: QualifiersView }) {
         ))}
       </ol>
 
-      <div className="bracket-cut-line" role="separator" aria-label={t('qualifiers.cutLine', { n: view.cutLine.total })}>
-        <span>{t('qualifiers.cutLine', { n: view.cutLine.total })}</span>
-      </div>
+      {/* BRK-002 item 4: with everyone advancing there is no cut line. */}
+      {!view.everyone && (
+        <div className="bracket-cut-line" role="separator" aria-label={t('qualifiers.cutLine', { n: view.cutLine.total })}>
+          <span>{t('qualifiers.cutLine', { n: view.cutLine.total })}</span>
+        </div>
+      )}
 
       {tie && tieOpen && (
         <div className="bracket-tie-block">

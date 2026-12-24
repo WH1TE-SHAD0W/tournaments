@@ -12,7 +12,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
-import { countByRange, divisionColour, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent, sharePool } from './timeline-model';
+import { countByRange, divisionColour, eligibleByRange, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent, sharePool } from './timeline-model';
 import { OPEN_END_AGE } from './divisions-model';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PhaseStatsBlock } from './PhaseStatsBlock';
@@ -37,6 +37,7 @@ type OpenAction = { kind: ActionKind; divisionId: string } | null;
 type Notice = { tone: 'status' | 'error'; text: string } | null;
 type ErrorKey =
   | 'screen.error.locked'
+  | 'screen.error.playoffClosed'
   | 'screen.error.stale'
   | 'screen.error.retry'
   | 'screen.error.network'
@@ -72,6 +73,8 @@ function ruleFailureOf(error: unknown): Failure & { closeForm: boolean } {
   // and the form follows what is stored (RuleForm). The form stays open with what was typed, and a retry keeps its request id.
   if (isNoAnswer(error)) return { ...failureOf(error), refresh: true, closeForm: false };
   if (error instanceof RpcError) {
+    // DIV-005 item 5: the bracket was confirmed or the division completed meanwhile.
+    if (error.status === 409 && error.field === 'oneGroupPlayoff') return { key: 'screen.error.playoffClosed', refresh: true, closeForm: true };
     if (error.code === 'MATCH_LOCKED') return { key: 'screen.error.ruleLocked', refresh: true, closeForm: true };
     if (error.status === 404) return { code: error.code, refresh: true, closeForm: true };
     if (error.code === 'VALIDATION_ERROR' && (error.field === 'minAge' || error.field === 'maxAge')) {
@@ -319,6 +322,7 @@ export function DivisionsScreen() {
   // the stored placement; the rule works per phase (DIV-012 item 4), like the server's start set.
   const rangeCounts = useMemo(() => countByRange(shownDivisions, membership), [shownDivisions, membership]);
   const countOf = (id: string) => (countKnown(id) ? rangeCounts.get(id) ?? 0 : undefined);
+  const rangeEligible = useMemo(() => eligibleByRange(shownDivisions, membership), [shownDivisions, membership]);
   // DIV-012 items 2 and 3: the stats block and what the next phase would move, from the saved ranges.
   const stats = useMemo(() => phaseStats(divisions, membership), [divisions, membership]);
   const moves = useMemo(() => nextPhaseMoves(divisions, membership), [divisions, membership]);
@@ -558,6 +562,7 @@ export function DivisionsScreen() {
                           division={division}
                           members={countKnown(division.id) ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
                           rangeCount={countOf(division.id)}
+                          rangeEligible={countKnown(division.id) ? rangeEligible.get(division.id) ?? 0 : undefined}
                           membersFailed={membershipQuery.isError && (!membersLoaded || settlingNow(division.id))}
                           otherNames={others.map((other) => other.name)}
                           targets={others.filter((other) => !isDivisionClosed(other) && phaseOf(other) === phase)}
@@ -708,7 +713,7 @@ export function DivisionsScreen() {
   );
 }
 
-const EMPTY_MEMBERS: DivisionMembers = { active: 0, movable: [], everyone: 0 };
+const EMPTY_MEMBERS: DivisionMembers = { active: 0, eligible: 0, movable: [], everyone: 0 };
 const EMPTY_PLAYERS: PlayerMembership[] = [];
 const NEXT_PHASE_ID = 'next-phase-button';
 
