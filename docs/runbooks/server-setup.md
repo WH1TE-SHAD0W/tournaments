@@ -655,6 +655,24 @@ dc exec postgres psql -U tournaments -d tournaments -c "select extname from pg_e
 
 You should see one row `unaccent` and one row `sk_sk_icu`. *Not tried yet on a VM.*
 
+**The database's log holds no personal data (PRV-005 item 5).** *Not tried yet on a VM.* The block makes a temporary
+table that is gone at once, and two rows in it are refused on purpose; it touches no app table:
+
+```
+dc exec postgres psql -U tournaments -d tournaments -Atc "SHOW log_error_verbosity"
+dc exec -T postgres psql -q -U tournaments -d tournaments <<'SQL'
+CREATE TEMP TABLE log_check (email text UNIQUE, age int CHECK (age > 3));
+INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 14 \g
+INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 15 \g
+INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 1 \g
+SQL
+dc logs --since 5m postgres 2>&1 | grep -c 'ERROR:.*log_check'
+dc logs --since 5m postgres 2>&1 | grep -c 'jakub.kovac'
+```
+
+You should see `terse`, two errors with a `DETAIL` line on your screen (only the log leaves it out), then `2` and `0`.
+Type no real name or email into `psql`: a statement typed by hand with values in it is logged as it is when it fails.
+
 ### 8.5 The app inside the VM
 
 ```

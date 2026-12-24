@@ -364,6 +364,46 @@ Back: `dcc up -d --no-deps cloudflared` and `sudo systemctl start tournaments-wa
 the watchdog's changes: `sudo journalctl -u tournaments-watchdog -n 20 --no-pager` (`app unhealthy: tunnel off`,
 `app healthy: tunnel on`).
 
+### 5.6 Apply a changed Postgres setting to the running cluster (PRV-005 item 5)
+*Not tried yet.* A deploy (5.2) brings the new files to each node but never recreates Patroni, so a setting changed in
+`compose/cluster/patroni/patroni.yml.tmpl`, such as `log_error_verbosity`, waits until its container is created again.
+A new cluster (section 4) has it from the start. Do this before the freeze or after the event, **never during play**.
+
+1. Deploy the version that holds the change (5.2), and check that a fresh backup arrived (5.1).
+2. `pctl list`: one `Leader`, and both others `streaming`. If not, stop here.
+3. On one **standby**:
+
+   ```bash
+   dcc up -d --no-deps --force-recreate patroni
+   pctl list
+   ```
+
+   Repeat `pctl list` until this node is `streaming` again with a lag of 0, then do the other standby.
+4. Last, the leader: move the leader away first (5.4), then do step 3 on it. Writes pause for a few seconds once.
+5. On **every** node, this answers `terse`:
+
+   ```bash
+   dcc exec -T -u postgres patroni psql -d tournaments -Atc "SHOW log_error_verbosity"
+   ```
+
+6. On the **leader** only (a standby refuses every write), check that a refused row leaves its error but no values in
+   the log. The table is temporary and gone at once; no app table is touched:
+
+   ```bash
+   dcc exec -T -u postgres patroni psql -q -d tournaments <<'SQL'
+   CREATE TEMP TABLE log_check (email text UNIQUE, age int CHECK (age > 3));
+   INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 14 \g
+   INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 15 \g
+   INSERT INTO log_check VALUES ($1, $2) \bind 'jakub.kovac@example.test' 1 \g
+   SQL
+   dcc logs --since 5m patroni 2>&1 | grep -c 'ERROR:.*log_check'
+   dcc logs --since 5m patroni 2>&1 | grep -c 'jakub.kovac'
+   ```
+
+   You see two errors on your screen with a `DETAIL` line (only the log leaves it out), then `2` and `0`.
+
+If a node does not come back as `streaming`, leave the others as they are and go to section 8.
+
 ## 6. Failover and rejoin
 *Not tried yet.*
 
