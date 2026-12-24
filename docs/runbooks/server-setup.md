@@ -655,7 +655,7 @@ dc exec postgres psql -U tournaments -d tournaments -c "select extname from pg_e
 
 You should see one row `unaccent` and one row `sk_sk_icu`. *Not tried yet on a VM.*
 
-**The database's log holds no personal data (PRV-005 item 5).** *Not tried yet on a VM.* The block makes a temporary
+**A refused row leaves no values in the database's log (PRV-005 item 5).** *Not tried yet on a VM.* The block makes a temporary
 table that is gone at once, and two rows in it are refused on purpose; it touches no app table:
 
 ```

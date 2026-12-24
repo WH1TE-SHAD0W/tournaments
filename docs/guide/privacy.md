@@ -13,8 +13,9 @@ This page says what the app already does by itself, what the admin does on reque
   has no key: its QR code is the tournament's plain address, and only the open window lets anyone register. The referee PIN is the one exception (PRV-005 item 1): besides its hash it has an encrypted copy, whose
   key is only in the server's `.env`, so the setup screen can show it on **Zobraziť aktuálny PIN** ([admin-tournament.md](admin-tournament.md)).
   The audit log never holds any of them.
-- **The database's own log** names the error when it refuses a row, but not the row's values (PRV-005 item 5), so nothing
-  about a player stays there after a deletion.
+- **The database's own log** names the error when it refuses a row, but not the row's values (PRV-005 item 5).
+  Two rare errors can still show a value, so that log is private: never paste its lines anywhere. A cluster that was
+  already running gets this only with [cluster.md, 5.6](../runbooks/cluster.md).
 - **Exports and diplomas** hold names and results only ([exports-and-diplomas.md](exports-and-diplomas.md)).
 
 ## Deleting a player on request
