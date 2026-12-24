@@ -1,0 +1,23 @@
+/*
+ * DSH-016: the prototype's overview card and progress track (design/v0, app/globals.css), written phone first: at
+ * 390 px the card stays under 160 px.
+ */
+.overview-card { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 9px; padding: 11px 12px; background: var(--surface); }
+.overview-head { display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .1em; }
+.overview-head svg { width: 13px; height: 13px; }
+.progress-line { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.progress-line strong { min-width: 2.4em; font-size: 27px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.progress-line strong span { font-size: .5em; color: var(--muted-foreground); }
+.progress-track { height: 5px; flex: 1; overflow: hidden; border-radius: 5px; background: var(--surface-2); }
+.progress-track span { height: 100%; display: block; border-radius: inherit; background: var(--primary-gradient); }
+.progress-none { margin: 9px 0 0; font-size: 13px; font-weight: 600; }
+.progress-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; }
+.progress-numbers div { display: flex; min-width: 0; flex-direction: column-reverse; justify-content: flex-end; }
+.progress-numbers dt { color: var(--muted-foreground); font-size: 10px; line-height: 1.25; }
+.progress-numbers dd { margin: 0; font-size: 17px; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.progress-note { margin: 6px 0 0; color: var(--muted-foreground); font-size: 10px; line-height: 1.3; }
+@media (min-width: 621px) {
+  .overview-card { padding: 16px 17px; }
+  .progress-numbers dt { font-size: 11px; }
+  .progress-numbers dd { font-size: 22px; }
+}

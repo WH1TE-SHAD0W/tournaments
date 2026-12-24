@@ -203,6 +203,17 @@ describe('DSH-001 AC3: public fields only', () => {
   });
 });
 
+describe('DSH-016: the progress card never blocks the tabs', () => {
+  it('DSH-016 AC1: with the progress read failing the card is left out and the tabs work', async () => {
+    // This file's API stand-in has no progress read, so it fails as a broken server would.
+    renderShell('/tables');
+    await screen.findByText('Bratislava');
+    expect(screen.getByRole('link', { name: 'Zápasy' }).getAttribute('href')).toBe('/t/t1/matches');
+    expect(screen.getByRole('link', { name: 'Stoly' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('region', { name: 'PRIEBEH TURNAJA' })).toBeNull();
+  });
+});
+
 describe('PLT-012 items 1 and 4: dark by default, light on the toggle, kept', () => {
   it('PLT-012 item 1: the site opens dark when nothing is stored', async () => {
     renderShell('/tables');

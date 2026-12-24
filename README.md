@@ -85,6 +85,7 @@ full acceptance criteria.
 
 #### Dashboard and player view ([`docs/specs/dashboard.md`](docs/specs/dashboard.md))
 - **Implemented:**
+  - `DSH-016`: every tab of the public site starts with a **PRIEBEH TURNAJA** card: played matches with a bar and a percentage, and the numbers Prítomní, Hrajú, Odohrané zápasy and Zápasy spolu, from `GET /api/public/t/<id>/progress` (counts only), live with the tabs (`apps/web/src/features/dashboard/ProgressWidget.tsx`, #1484, #1485).
   - `DSH-008`: `/` is the start page: what the app is, a link to `/turnaje` and a **Pre organizátorov** button to `/admin/sign-in`; it no longer redirects to the Tables tab (`apps/web/src/features/start/StartPage.tsx`, #1031).
   - `DSH-013`: the start page is a showcase of seven full-screen sections (hero, QR registration, tap-to-score, live everywhere, groups to bracket, run the day, closing), stepped through by previous/next buttons, the arrow keys or normal scrolling, with a labelled section indicator; no animation under `prefers-reduced-motion`; the closing section links to `/turnaje`, `/navod` and `/admin/sign-in`; static, no data (`apps/web/src/features/start/StartPage.tsx`, `useShowcase.ts`, #913).
   - `DSH-011`: `/navod` is the "How to use it" page: numbered walkthroughs for the organiser, the player, the referee and the buffet server, linked from the start page; static, no login, no data (`apps/web/src/features/start/GuidePage.tsx`, #914, #1404).
