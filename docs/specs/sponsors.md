@@ -1,6 +1,6 @@
-# Spec: sponsors
+# Spec: sponsors and support
 
-- **Module:** the tournament's sponsors, their logos, the public card, the TV page and the buffet thank-you; `apps/server/src/modules/sponsors`, `apps/web/src/features/sponsors` · **Prefix:** SPN · **Epic:** #1386
+- **Module:** the tournament's sponsors, their logos, the public card, the TV page and the buffet thank-you; the support page with a bank-transfer QR; `apps/server/src/modules/sponsors`, `apps/web/src/features/sponsors` · **Prefix:** SPN · **Epic:** #1386, #1489
 - **Intent:** `context.md` §2 (roles), §6 (privacy) · **ADRs:** 0006, 0010, 0015 · **Design:** composed from the prototype's parts (ADR 0015)
 
 ## Purpose
@@ -9,6 +9,10 @@ TV show them, and a player who has just been served at the buffet sees who suppl
 2026-12-21 and 2026-12-22 on #1387). Sponsor data is public by design (company names and logos) and holds no player
 data. Out of scope: payments or contracts, which meal a serving was, click statistics, sponsors on diplomas or exports,
 organiser-defined categories.
+
+The organiser may also show how to support them with a direct bank transfer (SPN-011 to SPN-013, owner's decision of
+2026-12-24 on #1490). The app shows bank details and a QR code only: it takes no payment, and never learns who paid or how
+much.
 
 ## Requirements
 
@@ -153,12 +157,12 @@ organiser-defined categories.
 - **History:** 2026-12-22: new, owner's decisions 3 and 6 on #1387. Item 5 settled by default, 2026-12-22. 2026-12-22: delivered by #1393.
 
 ### SPN-008 The TV rotation has a sponsors page
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1394 (`apps/web/src/features/tv/TvSponsors.tsx`, `TvScreen.tsx`, `rotation.ts`; tests
   `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-sponsors.spec.ts`)
 - **Acceptance:**
   1. The TV rotation (DSH-007 item 4) shows one sponsors page for 20 s in each round, after the group standings and the
-     brackets, then returns to the tables.
+     brackets, then shows the support page when it is on (SPN-013) and returns to the tables.
   2. The page is a grid headed **Partneri turnaja**, grouped by category as in SPN-007 item 3. All sponsors are on this
      one page, which fits 1920×1080 with no scrollbars, clipped cards or overflowing text (DSH-007 item 1), also with
      the 24 sponsors of SPN-002 item 6.
@@ -166,6 +170,8 @@ organiser-defined categories.
   4. Default: when there are no standings or no bracket, the page follows whichever part comes last. Links are not
      shown. The TV asks for the sponsors again every minute; when that fails it keeps the last list (DSH-007 item 6).
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
+  2026-12-24: owner's decision (#1490, epic #1489): item 1 names the support page after this one.
+  Status back to accepted until #1493's build.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
 - **Status:** implemented
@@ -257,3 +263,63 @@ organiser-defined categories.
   2026-12-22: the popup delivered by #1455 through the 5 s check; status stays accepted until #1457 delivers the live
   opening.
   2026-12-22: the live opening delivered by #1457; status to implemented.
+
+### SPN-011 The organiser enters the support details and switches support on or off
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. The setup screen (`/admin/t/<id>/setup`, ADM-002) has a panel **Podpora** with an on/off switch, the IBAN, the
+     recipient's name and a short text of the organiser's own. Each tournament has its own details. Support is off until the
+     organiser switches it on.
+  2. The IBAN is checked by its country's length and its checksum; spaces and lower case are accepted and stored without
+     spaces in upper case. The recipient's name is required, 1 to 70 characters. The text is optional, at most 300
+     characters, shown as plain text. Invalid input is `400` with the failing field (PLT-001 item 1).
+  3. Support cannot be switched on without a valid IBAN and a recipient's name (`400`, the missing field named). Switching
+     it off keeps the details for the next time.
+  4. Only the tournament's organiser and platform admins can read or change the settings (ADM-011 item 4). Every change
+     writes an audit entry (ADM-005).
+  5. While support is on, the public tournament summary (`GET /api/public/t/<id>/tournament`, PLT-002) carries the IBAN, the
+     recipient's name and the text; while it is off it carries none of them, only that there is no support.
+  6. The QR code is a **PAY by square** payment order with the IBAN, the recipient's name, the currency EUR and a note, and
+     **no amount**: the person enters it in their bank app. It is made on our own pages and the details are sent to no
+     other service.
+- **Default:** the note is "Podpora: " and the tournament's name, cut to 140 characters. The details are stored in the
+  tournament's settings (key `support`), so there is no migration. The panel shows a preview of the QR code, says that the
+  IBAN and the recipient's name will be public, and asks the organiser to check the code with their own bank app before
+  switching support on. Support can be changed in every tournament state (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1490, epic #1489): a direct bank transfer to the organiser by QR, with no
+  amount, not a platform payment; switched on or off in the tournament's settings.
+
+### SPN-012 The public page has a "Podpora" tab with the QR code
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. While support is on, the public site (DSH-001) has a sixth and last tab **Podpora** at `/t/<id>/support`. While it is
+     off there are five tabs as before and the address leads to the Tables tab.
+  2. The page shows the heading **Podpor nás**, the organiser's text, the QR code centred, the caption "Naskenuj v bankovej
+     aplikácii", the recipient's name and the IBAN in groups of four.
+  3. People reading on the phone they pay with cannot scan it, so the IBAN and the recipient's name each have a
+     **Kopírovať** button that confirms the copy; the IBAN is copied without spaces.
+  4. The page says that the payment goes straight to the organiser and that the app does not process it.
+- **Default:** the QR code is at least 240 px wide on a phone, always dark on a white field with its quiet margin, in both
+  themes. When the browser refuses the clipboard, the text can be selected by hand. The six tabs fit from 320 px up without
+  horizontal scrolling, each at least 44 px tall. The sponsors card (SPN-007) is not on this tab. A change of the settings
+  shows on open pages within a minute (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1490, epic #1489).
+
+### SPN-013 The TV rotation has a support page with a large QR code
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. While support is on, each round of the TV rotation (DSH-007 item 4) ends with one support page for 20 s, after the
+     sponsors page. While it is off, the rotation is as before.
+  2. The QR code stands in the centre of the page and is the largest thing on it: at least 480 × 480 px at 1920×1080,
+     without its white margin. Under it stand the caption "Naskenuj v bankovej aplikácii", the recipient's name and the IBAN
+     in groups of four, in type readable from across the hall; the page is headed **Podpor nás**.
+  3. The page fits 1920×1080 with no scrollbars, clipped parts or overflowing text (DSH-007 item 1), also with the longest
+     recipient's name and text. The other views and their timings do not change.
+- **Default:** when the round has no sponsors page, the support page follows whichever part comes last. The organiser's text
+  is shown above the code on at most two lines and is left out when it does not fit; the code never gets smaller for it.
+  Switching support on or off reaches the TV within a minute without a reload; when a read fails the TV keeps the last
+  details (DSH-007 item 6) (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1490, epic #1489): on the TV too, centred, with a big enough QR.
