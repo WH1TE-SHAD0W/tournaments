@@ -137,6 +137,30 @@ describe('DSH-017 and DSH-001 AC1: the Winners tab', () => {
     expect(await podium('Muži 18–35')).toBeTruthy();
   });
 
+  it('DSH-017 AC4: the first completed division brings the tab to an open page within a minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      tournamentGet.mockImplementation(async () => info({ anyCompleted: false }));
+      open('/tables');
+      await screen.findByText('tab Stoly');
+      expect(await tabTexts()).not.toContain('Víťazi');
+      tournamentGet.mockImplementation(async () => info());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      await waitFor(async () => expect(await tabTexts()).toContain('Víťazi'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('DSH-017 AC3: a completed division where nobody took a place says there are no winners, not that it is loading', async () => {
+    standingsGet.mockImplementation(async () => standings(WOMEN_OPEN));
+    open();
+    expect(await screen.findByText('Zatiaľ tu nie sú žiadni víťazi.')).toBeTruthy();
+    expect(screen.queryByText('Načítavame víťazov…')).toBeNull();
+  });
+
   it('DSH-017 AC4: a failed read is an error with a retry, and the retry shows the podium', async () => {
     standingsGet.mockRejectedValueOnce(new Error('down'));
     open();

@@ -90,6 +90,7 @@
   },
   "winners": {
     "loading": "Načítavame víťazov…",
+    "empty": "Zatiaľ tu nie sú žiadni víťazi.",
     "error": "Víťazov sa nepodarilo načítať.",
     "retry": "Skúsiť znova",
     "place": "{{place}}. miesto"

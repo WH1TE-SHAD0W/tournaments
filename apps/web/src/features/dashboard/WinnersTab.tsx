@@ -52,8 +52,12 @@ export function WinnersTab() {
       </div>
     );
   }
-  if (!tournament.data || divisions.length === 0) {
+  if (!tournament.data || !standings.data) {
     return <p className="tab-state" role="status">{t('winners.loading')}</p>;
+  }
+  // A completed division may have no places: nobody in it was eligible (BRK-006 items 3 and 4).
+  if (divisions.length === 0) {
+    return <p className="tab-state" role="status">{t('winners.empty')}</p>;
   }
   return (
     <div className="winners-list">
