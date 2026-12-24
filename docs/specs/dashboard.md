@@ -184,8 +184,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      (item 1). Every TV view that has more than one page (the table pages and the standings pages of item 4)
      shows the same "STRANA x / y" page pill.
   4. The screen rotates: the tables (with two pages, they alternate every 15 s); every 2 minutes the
-     group standings for 20 s, then, when playoffs exist, the bracket diagram (DSH-005) for 20 s;
-     then back to the tables. The standings are shown per division: a standings page holds the groups of one
+     group standings for 20 s, then, when playoffs exist, the bracket diagram (DSH-005) for 40 s, twice the time of
+     a standings page; then back to the tables. A division whose bracket is confirmed (BRK-004) shows its bracket and no
+     longer its group standings, also after the division is completed; the other divisions keep their standings, and with
+     every division in its playoff there is no standings page. A division that completes without a bracket (DIV-005 item 4)
+     keeps its standings, which are its final placings. The standings are shown per division: a standings page holds the groups of one
      division only, headed with that division's name (e.g. "Deti — skupiny"), readable from across the hall; pages
      run in the division order of the divisions screen (DIV-001 item 9). When a division's groups do not fit on
      one 1920×1080 page, they split into several pages of whole groups (a group is never split across pages), as
@@ -193,7 +196,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      before the rotation moves on to the bracket. Each division with playoffs shows its bracket in turn,
      one division per rotation round, scaled to fit the screen and never cut off.
      Default: each standings page stays on screen for the standings slot (20 s), so the standings part of a round
-     lasts 20 s × the number of pages; the tables' 2 minutes and the bracket slot are unchanged. The page pill
+     lasts 20 s × the number of pages; the tables' 2 minutes are unchanged. The page pill
      counts pages within the standings view across divisions (e.g. "STRANA 3 / 5"), with the division name in
      the page heading. Below the TV layout (no fit), the standings stay one scrolling page, grouped per division
      with headings.
@@ -259,6 +262,9 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   card gets smaller). Its place and Defaults settled by default, 2026-12-24. Status back to accepted until #1486's build.
   2026-12-24: owner's decision (#1490, epic #1489): item 4 adds the support page (SPN-013) at
   the end of a round. Status back to accepted until #1493's build.
+  2026-12-24: owner's decision (#1503): item 4: no group standings of a division in its playoff, and the bracket for 40 s
+  (was 20 s), double a standings page. Counting this per division, and the division without a bracket, settled by default,
+  2026-12-24. Status back to accepted until #1503's build.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
