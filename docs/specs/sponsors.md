@@ -294,18 +294,19 @@ much.
 - **Status:** accepted
 - **Delivered by:** —
 - **Acceptance:**
-  1. While support is on, the public site (DSH-001) has a sixth and last tab **Podpora** at `/t/<id>/support`. While it is
-     off there are five tabs as before and the address leads to the Tables tab.
+  1. While support is on, the public site (DSH-001) has one more tab, **Podpora**, always the last, at `/t/<id>/support`. While it is
+     off there is no such tab and the address leads to the Tables tab.
   2. The page shows the heading **Podpor nás**, the organiser's text, the QR code centred, the caption "Naskenuj v bankovej
      aplikácii", the recipient's name and the IBAN in groups of four.
   3. People reading on the phone they pay with cannot scan it, so the IBAN and the recipient's name each have a
      **Kopírovať** button that confirms the copy; the IBAN is copied without spaces.
   4. The page says that the payment goes straight to the organiser and that the app does not process it.
 - **Default:** the QR code is at least 240 px wide on a phone, always dark on a white field with its quiet margin, in both
-  themes. When the browser refuses the clipboard, the text can be selected by hand. The six tabs fit from 320 px up without
-  horizontal scrolling, each at least 44 px tall. The sponsors card (SPN-007) is not on this tab. A change of the settings
+  themes. When the browser refuses the clipboard, the text can be selected by hand. The tabs fit from 320 px up without
+  horizontal scrolling, each at least 44 px tall; only together with the Winners tab may the tab bar scroll (DSH-017). The sponsors card (SPN-007) is not on this tab. A change of the settings
   shows on open pages within a minute (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decision (#1490, epic #1489).
+  2026-12-24: wording fitted to the Winners tab (#1505, DSH-017): the last tab, no longer counted as the sixth.
 
 ### SPN-013 The TV rotation has a support page with a large QR code
 - **Status:** accepted

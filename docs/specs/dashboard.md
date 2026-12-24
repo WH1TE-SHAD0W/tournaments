@@ -14,7 +14,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Status:** accepted
 - **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain; item 3's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 7 by #1393 (SPN-007)
 - **Acceptance:**
-  1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
+  1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view,
+     and a Winners tab once a division is completed (DSH-017).
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
   3. It shows each player's public name (REG-008 item 5: the nickname when the player chose one, otherwise the full
      name) and never age or sex (PRV-001).
@@ -24,7 +25,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   5. A tournament's site and its public read endpoints show that tournament's data only.
   6. Default: the public read endpoints of a tournament live under `/api/public/t/<id>/…`.
   7. The sponsors card at the bottom of the tabs: SPN-007.
-  8. While the organiser has support switched on, the site has a sixth tab, "Podpora": SPN-012.
+  8. While the organiser has support switched on, the site has one more tab, "Podpora", always the last: SPN-012.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
   (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
   2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
@@ -33,6 +34,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-22: item 3's public name implemented via #1411. 2026-12-22: item 7 delivered by #1393.
   2026-12-24: owner's decision (#1490, epic #1489): item 8 refers to the optional support tab
   (SPN-012).
+  2026-12-24: owner's decision (#1505): item 1 names the Winners tab (DSH-017).
 
 ### DSH-002 Tables tab
 - **Status:** implemented
@@ -528,3 +530,28 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   and the tabs work either way (settled by default, 2026-12-24).
 - **History:** 2026-12-24: new, owner's decisions (#1483, epic #1482): the public sees the number of present players only;
   "playing" is players in a started division, not only those at a table; the total may change when playoffs start.
+
+### DSH-017 A Winners tab shows the winners of each completed division
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. The public site (DSH-001) has a tab **Víťazi** at `/t/<id>/winners`, right after Play-off, once at least one division
+     is `completed` (BRK-006). Until then there is no such tab and the address leads to the Tables tab.
+  2. The tab has one winners' podium per completed division, headed with its name, in the order of the divisions screen
+     (DIV-001 item 9). It is drawn as a real podium, not as a table or a list: three steps side by side, the winner in the
+     middle on the highest one, 2nd place on the left on a lower one and 3rd place on the right on the lowest, each step
+     with its place number and the player's name above it (places from BRK-006). Divisions still being played are not shown.
+  3. A division that took its placings from its one group (BRK-006 item 4) has its podium too. Players who share a
+     place stand together on its step, and the step of a place nobody took is left out.
+  4. The tab and a new podium appear on open pages without a reload when the admin completes a division.
+  5. Names are the public names (REG-008 item 5); no public response gives a division's `placings` before it is completed.
+- **Default:** "completed" is the admin's step in BRK-006 item 1, not the last point of the final, so a wrong score can be
+  corrected before the winners are announced; the podium in the Play-off tab (DSH-005) stays and fills in at once as before.
+  Open pages catch up within a minute at the latest. The steps use the
+  app's colours, the winner's step in the orange accent, in both themes. At 390 px and at 320 px the three steps stay side by
+  side, one podium per row, and long names wrap. A screen reader hears the places in the order 1, 2, 3. When all
+  tabs do not fit a phone, the tab bar scrolls sideways with the current tab in view, and the page itself does not. The
+  sponsors card (SPN-007) is on this tab. The TV has no winners page. No new route: the public standings carry the places
+  and the public tournament says whether a division is completed (settled by default, 2026-12-24).
+- **History:** 2026-12-24: new, owner's decision (#1505): a winners tab per category, shown only once a category is done.
+  2026-12-24: owner's decision (#1505): item 2 is a winners' podium with steps, not a table.
