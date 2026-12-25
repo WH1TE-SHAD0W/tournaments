@@ -13,7 +13,7 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 const LINK = { personalToken: TOKEN, tournamentId: 'zimny' };
 const REPEAT = { ...LINK, personalToken: null };
 
-type Step = Response | 'lost';
+type Step = Response | 'lost' | Promise<Response>;
 function fakeServer({ add = [], renew = [], show = [] }: { add?: Step[]; renew?: Step[]; show?: Step[] } = {}) {
   const db = [person('p1', 'Ján Varga'), person('p2', 'Peter Novák', 'withdrawn'), person('p3', 'Lucia Sokolová', 'waitlist'), person('p4', 'Anonymný hráč', 'active', { deleted: true })];
   const posts: Array<{ path: string; requestId: string | null }> = [];
@@ -259,7 +259,9 @@ describe('REG-007: the player\'s personal link in the players list', () => {
   });
 
   it('REG-007 AC13: a failed read says so and can be tried again; a player who is gone leaves a notice', async () => {
-    fakeServer({ show: ['lost', 'lost', reply(200, LINK), reply(404, { code: 'NOT_FOUND' })] });
+    let lose = () => {};
+    const slow = new Promise<Response>((_, reject) => { lose = () => reject(new TypeError('Failed to fetch')); });
+    fakeServer({ show: ['lost', slow, reply(200, LINK), reply(404, { code: 'NOT_FOUND' })] });
     renderScreen();
     fireEvent.click(await showButton('Ján Varga'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Odkaz sa nepodarilo načítať. Nie je spojenie so serverom.');
@@ -268,6 +270,8 @@ describe('REG-007: the player\'s personal link in the players list', () => {
     fireEvent.click(retry);
     // The button goes while the link is read again; the focus stays in the dialog, also after a second failure.
     await waitFor(() => expect(retry).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+    lose();
     await screen.findByRole('button', { name: 'Skúsiť znova' });
     expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
     fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
