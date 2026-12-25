@@ -159,8 +159,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** implemented
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`)
+- **Status:** accepted
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 wait for #1632
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -182,9 +182,34 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      nickname), because the fourth is already "Klub" (item 4); a row with a nickname and no club mark leaves the
      fourth cell empty. The optional header row's fifth cell may read "Prezývka".
   7. A player added by hand is marked present at once; an imported player is not (ADM-021 item 4).
+  8. Right after the admin adds a player by hand, whatever status the player got, the screen shows the player's personal
+     link (the shape of REG-003 item 1) as text, as a QR code and with a copy button. It is shown once.
+     It is not stored in the admin's browser (unlike REG-003 item 1): the browser's storage never holds its token.
+  9. Each player in the list has the action "Nový odkaz". It makes a new personal link and shows it as in item 8. The
+     old link stops working at once: it answers "link not valid" (`404`, REG-003 item 4), and only the new one opens
+     the player's page. This is how a player gets a link who was imported, was added before item 8, or lost theirs.
+  10. "Nový odkaz" is for the signed-in organiser of that tournament or a platform admin only (`401` without a console
+      session, `403` for an organiser of another tournament), with validated input: a player id
+      that is not a UUID, or a missing request id, gets `400` `VALIDATION_ERROR`. It works for a player of every
+      status, a withdrawn one too. An unknown player, one of another tournament and one whose data was deleted (PRV-004)
+      get `404`, and nothing changes. It writes an audit entry with the player's id, without the name, the link or
+      its token. Made at the same moment as the player's deletion, it never leaves a deleted player with a working link;
+      of two made at the same moment, only the one saved last works.
+  11. The link leaves the server only in the first answer to an add or a "Nový odkaz" (PRV-005 item 10). The same request
+      id sent again changes nothing and answers success without the link. The screen then says that the change is saved
+      but its link can no longer be shown, and that "Nový odkaz" makes another one.
+  12. A player cannot get a link or find their page by themselves: there is no public way to ask for one, and no public
+      search or answer returns a personal link or opens a player's page by name. They ask at the desk.
 - **Default:** a withdrawn player without a group place who is made active again (item 1) comes back like a new player: in the tournament's latest phase
   (DIV-012 item 1), in no division and not placed by hand; the arrival time is kept (ADM-021). Only while the player cap
   has room (REG-005).
+- **Default:** items 8 and 9: the panel with the link says that it is shown only now and asks the admin to let the
+  player scan the QR code. Once it is closed it cannot be opened again; "Nový odkaz" makes another link. The panel and
+  the action work on a phone (390×844). "Nový odkaz" asks first, with the text "Starý odkaz prestane fungovať.". A
+  player's page that is already open with the old link shows "link not valid" the next time it loads its data; it is
+  not told of the change, and until then its open live connection can still receive the times of the player's own
+  servings (LIV-011). The result of an import shows no links, because there are too many at once; the admin uses "Nový odkaz"
+  for each player at the desk. "Nový odkaz" does not change the version of the player's record.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
   withdraw their own registration; they ask at the desk and the admin does it here.
@@ -213,6 +238,10 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-24: owner's decision (#1476, epic #1475): item 7 added. Status back to accepted until
   #1477's build. 2026-12-24: item 7 delivered by #1477; status implemented.
   2026-12-24: what a withdrawn player made active again starts with, settled by default (#1573). 2026-12-24: that Default names the player cap (#1603).
+  2026-12-25: owner's decision, 2026-12-25 (#1632): items 8 to 12 added (the link is shown once after an add; "Nový odkaz"
+  replaces it; only the hash is kept; no self-service). Their Default, the refusals of item 10 and the answer to a
+  repeated request id (item 11, which follows from keeping only the hash) settled by default, 2026-12-25. Status back to
+  accepted until #1632's build.
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented

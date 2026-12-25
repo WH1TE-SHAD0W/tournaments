@@ -103,7 +103,8 @@ and manage every tournament.
      picked (item 7), and the attendance button of ADM-021 beside the name.
   2. Search by name ignores diacritics (I18N-006).
   3. From the list the admin can edit, withdraw, merge duplicates (REG-004), move between divisions
-     (DIV-003), import (REG-007), export (ADM-007) and delete a player's data (PRV-004).
+     (DIV-003), import (REG-007), export (ADM-007), delete a player's data (PRV-004) and make a player a new personal
+     link ("Nový odkaz", REG-007 item 9).
   4. From the list the admin marks or unmarks a club player (ADM-018).
   5. The list has a "Klub" filter, a count of the marked players and a badge next to a marked
      player's name, admin only (ADM-019 item 1).
@@ -136,6 +137,7 @@ and manage every tournament.
   that are not in category"). "Bez skupiny", the numbers and item 8's Default settled by default, 2026-12-24.
   2026-12-24: item 6's status filter and item 7 delivered by #1480; status stays accepted (item 3).
   2026-12-24: item 8 delivered by #1527; status stays accepted (item 3).
+  2026-12-25: owner's decision, 2026-12-25 (#1632): item 3 names "Nový odkaz".
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
