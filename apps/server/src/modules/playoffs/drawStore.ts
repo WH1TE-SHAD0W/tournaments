@@ -14,16 +14,18 @@ export function tieKey(position: number, players: readonly TiedPlayer[]): string
   return `${position}|${ids.join(',')}`;
 }
 
+const departureSchema = z.object({ decider: z.string(), playerId: z.string(), because: z.string() });
 /**
- * The deciders (`deciderId`) that were not finished when a player left their tie (RUL-010 item 2), noted each time a player
- * withdraws or gets a club mark. Undefined in a column written before #1622, or when nobody has left since: then no
- * decider made for other players is used, as before #1622.
+ * A player who left the tie of a finished decider (RUL-010 item 2, #1622), noted when it happens: they withdrew or got a
+ * club mark (`because` is the player), or moved up in the group because `because` did. `decider` is a `deciderId`. A
+ * decider is used for a smaller tie only when every missing player is noted, so without notes (a column written before
+ * #1622, a decider that was waiting or set aside by a corrected result) it decides only its own tie, as before.
  */
-export type LeftUnfinished = readonly string[] | undefined;
+export type Departure = z.infer<typeof departureSchema>;
 
 /** What the column holds, entry by entry: the entries that can be read, and the ones that cannot. */
 export type StoredDrawsRead =
-  | { readonly ok: true; readonly draws: StoredDraw[]; readonly unreadable: unknown[]; readonly leftUnfinished: LeftUnfinished }
+  | { readonly ok: true; readonly draws: StoredDraw[]; readonly unreadable: unknown[]; readonly departures: readonly Departure[] }
   | { readonly ok: false };
 
 /**
@@ -32,9 +34,9 @@ export type StoredDrawsRead =
  * `{ version: 1, draws: [...] }` envelope at all is `ok: false`: it is never overwritten.
  */
 export function readStoredDraws(raw: unknown): StoredDrawsRead {
-  if (raw === null || raw === undefined) return { ok: true, draws: [], unreadable: [], leftUnfinished: undefined };
+  if (raw === null || raw === undefined) return { ok: true, draws: [], unreadable: [], departures: [] };
   const envelope = z
-    .object({ version: z.literal(1), draws: z.array(z.unknown()), leftUnfinished: z.array(z.string()).optional().catch(undefined) })
+    .object({ version: z.literal(1), draws: z.array(z.unknown()), departures: z.array(departureSchema).catch([]).default([]) })
     .safeParse(raw);
   if (!envelope.success) return { ok: false };
   const draws: StoredDraw[] = [];
@@ -44,7 +46,7 @@ export function readStoredDraws(raw: unknown): StoredDrawsRead {
     if (one.success) draws.push(one.data);
     else unreadable.push(entry);
   }
-  return { ok: true, draws, unreadable, leftUnfinished: envelope.data.leftUnfinished };
+  return { ok: true, draws, unreadable, departures: envelope.data.departures };
 }
 
 /**
@@ -78,45 +80,35 @@ export function groupTieEntry(draws: readonly StoredDraw[], kind: StoredDraw['ki
   return draws.find((d) => d.kind === kind && tieKey(1, d.players) === key);
 }
 
-/** How `leftUnfinished` names a decider: its first match, or for a draw the key of its tie. */
+/** How a departure names a decider: its first match, or for a draw the key of its tie. */
 export const deciderId = (d: Pick<StoredDraw, 'matchIds' | 'key'>): string => d.matchIds?.[0] ?? d.key;
 
 /**
- * The recorded decider that still decides the tie of `players` although it was made for more of them (RUL-010 item 2: the
- * result of a finished decider stands), the newest first; undefined when there is none, or when one was chosen for exactly
- * these players (that one comes first). Every player of it who is not in the tie must have left it (`gone`): withdrawn,
- * a club player, or moved up in the group; anything else means another result changed who is level. `position` is the tie's
+ * The finished decider that still decides the tie of `players` although it was made for more of them (RUL-010 item 2), the
+ * newest first, or undefined. Every player of it who is not in the tie must be noted as departed. `position` is the tie's
  * finishing position, or null for a tie inside one group, which is found by its players alone.
  */
 export function standingEntry(
-  read: { draws: readonly StoredDraw[]; leftUnfinished: LeftUnfinished },
+  read: { draws: readonly StoredDraw[]; departures: readonly Departure[] },
   position: number | null,
   players: readonly TiedPlayer[],
-  gone: (player: TiedPlayer, position: number) => boolean,
 ): StoredDraw | undefined {
   const inTie = new Set(players.map((p) => `${p.groupId}:${p.playerId}`));
-  const covers = (d: StoredDraw) => {
-    const others = d.players.filter((p) => !inTie.has(`${p.groupId}:${p.playerId}`));
-    return d.players.length - others.length === players.length && { others };
-  };
-  const candidates = read.draws.filter((d) => d.kind === 'tie_decider' && (position === null || d.position === position));
-  let found: StoredDraw | undefined;
-  for (const d of candidates) {
-    const cover = covers(d);
-    if (!cover) continue;
-    if (cover.others.length === 0) return undefined;
-    if (!read.leftUnfinished || read.leftUnfinished.includes(deciderId(d))) continue;
-    if (cover.others.every((p) => gone(p, d.position))) found = d;
-  }
-  return found;
+  return [...read.draws].reverse().find((d) => {
+    if (d.kind !== 'tie_decider' || (position !== null && d.position !== position)) return false;
+    const missing = d.players.filter((p) => !inTie.has(`${p.groupId}:${p.playerId}`));
+    if (missing.length === 0 || d.players.length - missing.length !== players.length) return false;
+    const id = deciderId(d);
+    return missing.every((p) => read.departures.some((x) => x.decider === id && x.playerId === p.playerId));
+  });
 }
 
 /** The column value to write: the entries that could not be read stay exactly as they were. */
 export function serializeDraws(
-  read: { unreadable: readonly unknown[]; leftUnfinished: LeftUnfinished },
+  read: { unreadable: readonly unknown[]; departures: readonly Departure[] },
   draws: readonly StoredDraw[],
-): { version: 1; draws: unknown[]; leftUnfinished?: string[] } {
+): { version: 1; draws: unknown[]; departures?: Departure[] } {
   const known = new Set(draws.map(deciderId));
-  const leftUnfinished = read.leftUnfinished?.filter((id) => known.has(id));
-  return { version: 1, draws: [...read.unreadable, ...draws], ...(leftUnfinished ? { leftUnfinished } : {}) };
+  const departures = read.departures.filter((x) => known.has(x.decider));
+  return { version: 1, draws: [...read.unreadable, ...draws], ...(departures.length > 0 ? { departures } : {}) };
 }

@@ -71,6 +71,9 @@ describe('RUL-010 item 5: the criterion among the eligible players', () => {
     // d beat e and a, e beat a.
     expect(eligibleTiesOnly(g, 'head_to_head', decided)).toMatchObject({ ranking: ['b', 'd', 'e', 'a', 'c'], unresolvedTies: [] });
     expect(eligibleTiesOnly(g, 'points_diff', decided)).toMatchObject({ ranking: ['b', 'a', 'd', 'e', 'c'], unresolvedTies: [['a', 'd', 'e']] });
+    // Players with a decider of their own stay a tie for it, before the criterion.
+    const own = (players: ReadonlyArray<{ playerId: string }>, leftLevel: boolean) => (leftLevel ? [players.map((x) => x.playerId)] : decided(players));
+    expect(eligibleTiesOnly(g, 'head_to_head', own)).toMatchObject({ ranking: ['b', 'a', 'd', 'e', 'c'], unresolvedTies: [['a', 'd', 'e']] });
   });
 });
 

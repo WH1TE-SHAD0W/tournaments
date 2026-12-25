@@ -2,7 +2,6 @@ import {
   applyDecidedOrders,
   applyTieCriterion,
   cutPositions,
-  eligibleRanking,
   drawTie,
   eligibleTiesOnly,
   groupTable,
@@ -30,7 +29,7 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 // A pure helper (no queries) that turns stored matches and sets into the rules package's `FinishedMatch`,
 // shared with the public standings so that both count a walkover and a retirement the same way.
 import { toFinishedMatch, type GameRow, type MatchRow } from '../public/results.js';
-import { deciderEntry, drawnOrder, groupTieEntry, readStoredDraws, standingEntry } from './drawStore.js';
+import { deciderEntry, deciderId, drawnOrder, groupTieEntry, readStoredDraws, standingEntry, type Departure } from './drawStore.js';
 import type { StoredDraw } from './schemas.js';
 
 const UNFINISHED = new Set(['scheduled', 'called', 'in_play']);
@@ -436,7 +435,7 @@ function gamesOf(input: ComputeInput): Map<string, GameRow[]> {
 function rankGroups(
   input: ComputeInput,
   gamesByMatch: ReadonlyMap<string, GameRow[]>,
-  standing: (players: readonly TiedPlayer[]) => Ranks | null,
+  standing: (players: readonly TiedPlayer[], leftLevel: boolean) => Ranks | null,
 ): RankedGroup[] {
   const { division, settings } = input;
   const ranked: RankedGroup[] = [];
@@ -466,29 +465,50 @@ function rankGroups(
   return ranked;
 }
 
+/**
+ * RUL-010 item 2 (#1622): who leaves the tie of a finished decider in use now when `playerId` withdraws or gets a club mark:
+ * the player, and in a tie between groups also the player of their group who moves up behind them. Call it before the change.
+ */
+export function departuresOf(input: ComputeInput, playerId: string): Departure[] {
+  const groupId = input.members.find((m) => m.playerId === playerId)?.groupId;
+  const read = readStoredDraws(input.division.tieDraw);
+  if (groupId === undefined || !read.ok) return [];
+  const used = computeQualifiers(input).deciders.filter((d) => d.status !== 'waiting');
+  const ranking = applyRecords(input, gamesOf(input)).ranked.find((g) => g.groupId === groupId)?.ranking ?? [];
+  const isUsed = (d: StoredDraw) => used.some((u) => (d.matchIds?.length ? u.matchIds[0] === d.matchIds[0] : u.kind === 'draw' && u.seed === d.seed));
+  return read.draws
+    .filter((d) => d.kind === 'tie_decider' && isUsed(d))
+    .flatMap((d) => {
+      const between = d.players.some((p) => p.groupId !== groupId);
+      const movesUp = (id: string) => between && ranking.indexOf(playerId) < ranking.indexOf(id);
+      return d.players
+        .filter((p) => p.groupId === groupId && (p.playerId === playerId || movesUp(p.playerId)))
+        .map((p) => ({ decider: deciderId(d), playerId: p.playerId, because: playerId }));
+    });
+}
+
 /** The groups ranked, with the recorded orders of the ties inside them (RUL-010 item 5), and what each decider settled. */
 function applyRecords(input: ComputeInput, gamesByMatch: ReadonlyMap<string, GameRow[]>) {
   const read = readStoredDraws(input.division.tieDraw);
-  const records = read.ok ? read : { draws: [], leftUnfinished: undefined };
+  const records = read.ok ? read : { draws: [], departures: [] };
   const { draws } = records;
   const finishedOf = finishedDeciders(input, gamesByMatch);
-  const memberOf = new Map(input.members.map((m) => [m.playerId, m]));
-  /** Withdrawn, a club player, or no longer in the division: this player takes no place and is in no tie. */
-  const left = (p: TiedPlayer) => {
-    const m = memberOf.get(p.playerId);
-    return !m || m.status === 'withdrawn' || m.clubPlayer === true;
-  };
   // A record is looked up by its players, so it stays valid when only the cut moves.
   const outcomeOf = (kind: StoredDraw['kind'], players: readonly TiedPlayer[]) => {
     const entry = groupTieEntry(draws, kind, players);
     return entry ? groupTieOutcome(entry, players, finishedOf, input.settings.criteria) : null;
   };
   const decided: Array<{ players: readonly TiedPlayer[]; decider: LastSpotDecider }> = [];
-  const standing = (players: readonly TiedPlayer[]): Ranks | null => {
-    const entry = standingEntry(records, null, players, left);
+  const standing = (players: readonly TiedPlayer[], leftLevel: boolean): Ranks | null => {
+    const own = groupTieEntry(draws, 'tie_decider', players);
+    const level: Ranks = [players.map((p) => p.playerId)];
+    if (own && leftLevel) return level; // an earlier decider left them level and this one was chosen for them: applied below
+    const entry = standingEntry(records, null, players);
     const order = entry ? wholeOrder(entry, finishedOf, input.settings.criteria) : null;
     const stands = order && settleDecided(order, { players, spots: players.length });
-    if (!stands || !stands.ok || stands.settled.length < 2) return null;
+    if (!stands || !stands.ok) return null;
+    if (own) return level;
+    if (stands.settled.length < 2) return null;
     decided.push({ players, decider: { kind: entry!.decider!, status: 'settled', matchIds: entry!.matchIds ?? [], seed: entry!.seed ?? null, chosen: null } });
     return idRanks(stands.settled);
   };
@@ -503,14 +523,8 @@ function applyRecords(input: ComputeInput, gamesByMatch: ReadonlyMap<string, Gam
     }),
   );
   /** The decider of a tie between groups: the one chosen for exactly its players, or one whose result stands (item 2). */
-  const lastSpotEntry = (position: number, players: readonly TiedPlayer[]): StoredDraw | undefined => {
-    const movedUp = (p: TiedPlayer) => {
-      const group = ranked.find((g) => g.groupId === p.groupId);
-      const at = group ? eligibleRanking(group).indexOf(p.playerId) : -1;
-      return at >= 0 && at + 1 < position;
-    };
-    return deciderEntry(draws, position, players) ?? standingEntry(records, position, players, (p) => left(p) || movedUp(p));
-  };
+  const lastSpotEntry = (position: number, players: readonly TiedPlayer[]): StoredDraw | undefined =>
+    deciderEntry(draws, position, players) ?? standingEntry(records, position, players);
   return { draws, finishedOf, outcomeOf, lastSpotEntry, decided, ranked };
 }
 

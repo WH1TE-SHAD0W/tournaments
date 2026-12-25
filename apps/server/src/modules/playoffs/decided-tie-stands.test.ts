@@ -63,10 +63,10 @@ async function leave(ctx: Ctx, playerId: string, how: Way) {
   expect(res.status).toBe(200);
 }
 
-/** The column as it was written before #1622: no note of the deciders left unfinished. */
+/** The column as it was written before #1622: no note of who left a decided tie. */
 async function dropNote(db: Db) {
   const [row] = await db.select().from(divisions).where(eq(divisions.id, 'd1'));
-  const { leftUnfinished: _, ...old } = row!.tieDraw as Record<string, unknown>;
+  const { departures: _, ...old } = row!.tieDraw as Record<string, unknown>;
   await db.update(divisions).set({ tieDraw: old }).where(eq(divisions.id, 'd1'));
 }
 
@@ -284,6 +284,41 @@ describe('RUL-010 item 2: the old decider is not used', () => {
     });
   });
 
+  /** The stored match of two players ends the other way round. */
+  const turn = async (db: Db, winner: string, loser: string) => {
+    const [m] = await db.select().from(matches).where(and(eq(matches.playerAId, loser), eq(matches.playerBId, winner), eq(matches.stage, 'group')));
+    await db.update(matches).set({ winnerId: winner }).where(eq(matches.id, m!.id));
+    await db.update(games).set({ pointsA: 5, pointsB: 11 }).where(eq(games.matchId, m!.id));
+  };
+
+  it.each([false, true])('RUL-010 AC2 Default: a player corrected up out of the tie has not left it: no old decider (another mark before: %s)', async (earlier) => {
+    await withApp(async (ctx) => {
+      const p = await levelSeconds(ctx, ['a', 'b', 'c'], 1);
+      await choose(ctx, 'mini_round_robin');
+      await play(ctx.db, inOrder([p.a2, p.c2, p.b2]));
+      if (earlier) await leave(ctx, p.b3!, 'club');
+      await turn(ctx.db, p.a2!, p.a1!); // a2 now wins the group
+      const open = await view(ctx);
+      expect(open.lastSpotTie.decider).toBeNull();
+      expect(open.status).toBe('ties_to_settle');
+    });
+  });
+
+  it.each(WAYS)('RUL-010 AC2 Default: a player corrected out of the tie who leaves later (%s) does not bring the old decider back', async (how) => {
+    await withApp(async (ctx) => {
+      const p = await levelSeconds(ctx, ['a', 'b', 'c', 'd'], 1);
+      await choose(ctx, 'mini_round_robin');
+      await play(ctx.db, inOrder([p.d2, p.c2, p.b2, p.a2]));
+      await leave(ctx, p.a3!, 'club');
+      const [m] = await ctx.db.select().from(matches).where(and(eq(matches.playerAId, p.d2!), eq(matches.playerBId, p.d3!)));
+      await ctx.db.insert(games).values({ id: randomUUID(), matchId: m!.id, index: 3, pointsA: 2, pointsB: 11, endedAt: T });
+      await leave(ctx, p.d2!, how);
+      const open = await view(ctx);
+      expect(open.lastSpotTie.decider).toBeNull();
+      expect(sorted(idsOf(open.lastSpotTie.players))).toEqual(sorted([p.a2, p.b2, p.c2]));
+    });
+  });
+
   it('RUL-010 AC2: a record from before #1622, without the note, reads as before: it decides its own tie and no smaller one', async () => {
     await withApp(async (ctx) => {
       const p = await levelSeconds(ctx, ['a', 'b', 'c'], 1);
@@ -305,20 +340,21 @@ describe('RUL-010 item 2: the note in divisions.tie_draw', () => {
   const entry = (id: string) => ({ kind: 'tie_decider' as const, key: `2|${id}`, position: 2, players: [{ playerId: 'x', groupId: 'ga' }, { playerId: 'y', groupId: 'gb' }], chosen: [], decider: 'play_in' as const, matchIds: [id] });
 
   it('RUL-010 AC2: a column without the field, or with a broken one, is readable, and a write adds no field', () => {
-    for (const extra of [{}, { leftUnfinished: 'broken' }, { leftUnfinished: [1] }]) {
+    for (const extra of [{}, { departures: 'broken' }, { departures: [1] }]) {
       const read = readStoredDraws({ version: 1, draws: [entry('m1')], ...extra });
       expect(read).toMatchObject({ ok: true, draws: [{ matchIds: ['m1'] }], unreadable: [] });
       if (!read.ok) return;
-      expect(read.leftUnfinished).toBeUndefined();
+      expect(read.departures).toEqual([]);
       expect(serializeDraws(read, read.draws)).toEqual({ version: 1, draws: [entry('m1')] });
     }
   });
 
-  it('RUL-010 AC2: a write keeps the note for the deciders still stored, also when it is empty', () => {
-    const read = readStoredDraws({ version: 1, draws: [entry('m1'), entry('m2')], leftUnfinished: ['m1', 'm2'] });
+  it('RUL-010 AC2: a write keeps the notes of the deciders still stored', () => {
+    const note = (decider: string) => ({ decider, playerId: 'x', because: 'x' });
+    const read = readStoredDraws({ version: 1, draws: [entry('m1'), entry('m2')], departures: [note('m1'), note('m2')] });
     if (!read.ok) throw new Error('unreadable');
-    expect(serializeDraws(read, [entry('m2')]).leftUnfinished).toEqual(['m2']);
-    expect(serializeDraws(read, []).leftUnfinished).toEqual([]);
+    expect(serializeDraws(read, [entry('m2')]).departures).toEqual([note('m2')]);
+    expect(serializeDraws(read, []).departures).toBeUndefined();
   });
 });
 
@@ -378,6 +414,45 @@ describe('RUL-010 item 5: a player leaves a decided tie inside one group', () =>
       // Without e, head-to-head among all four would put a first (a beat b); the decider put a last, and b beat c and d.
       expect((await view(ctx)).qualifiers.map((q: { playerId: string }) => q.playerId)).toEqual(expect.arrayContaining([p.b]));
       expect(await qualified(ctx)).not.toContain(p.a);
+    });
+  });
+
+  /** Five level players, two go through: e comes first in the decider, b, c and d are level, a is last. */
+  async function chainOfTwo(ctx: Ctx, second: (p: Ids) => (a: string, b: string) => boolean | null) {
+    await seedBase(ctx.db, { count: 2 });
+    const p = await addPlayers(ctx.db, ['a', 'b', 'c', 'd', 'e', 'o1', 'o2', 'o3']);
+    const ids = ['a', 'b', 'c', 'd', 'e'].map((k) => p[k]!);
+    await addGroup(ctx.db, 'ga', ids);
+    for (let i = 0; i < 5; i++) for (const step of [1, 2]) await beat(ctx.db, 'ga', ids[i]!, ids[(i + step) % 5]!);
+    await symmetricGroup(ctx.db, 'gb', [p.o1!, p.o2!, p.o3!]);
+    await choose(ctx, 'mini_round_robin', 'ga');
+    await play(ctx.db, circleBetween(p.e!, [p.b!, p.c!, p.d!], p.a!));
+    const { matchIds } = await choose(ctx, 'mini_round_robin', 'ga'); // b, c and d
+    await play(ctx.db, second(p));
+    return { p, matchIds };
+  }
+  const throughA = async (ctx: Ctx, p: Ids) => (await qualified(ctx)).filter((id) => ['a', 'b', 'c', 'd', 'e'].some((k) => p[k] === id));
+
+  it.each([
+    [['a'], ['e', 'd']], [['e'], ['d', 'c']], [['a', 'e'], ['d', 'c']], [['e', 'a'], ['d', 'c']], [['d'], ['e', 'c']], [['e', 'd'], ['c', 'b']], [['a', 'd', 'e'], ['c', 'b']],
+  ])('RUL-010 AC5: two deciders in a row both stand when %j leave: %j go through', async (leavers, through) => {
+    await withApp(async (ctx) => {
+      const { p } = await chainOfTwo(ctx, (x) => inOrder([x.d, x.c, x.b])); // head-to-head would say b, c, d
+      for (const [i, k] of leavers.entries()) await leave(ctx, p[k]!, i % 2 ? 'withdraw' : 'club');
+      expect(await throughA(ctx, p)).toEqual(through.map((k) => p[k]));
+      expect((await view(ctx)).groupTies).toEqual([]);
+    });
+  });
+
+  it('RUL-010 AC5: a second decider still waiting goes on when only a player of the first one leaves', async () => {
+    await withApp(async (ctx) => {
+      const { p, matchIds } = await chainOfTwo(ctx, () => () => null);
+      await leave(ctx, p.a!, 'club');
+      const open = await view(ctx);
+      expect(open.groupTies).toHaveLength(1);
+      expect(open.groupTies[0].decider).toMatchObject({ status: 'waiting', matchIds });
+      await play(ctx.db, inOrder([p.d, p.c, p.b]));
+      expect(await throughA(ctx, p)).toEqual([p.e, p.d]);
     });
   });
 });
