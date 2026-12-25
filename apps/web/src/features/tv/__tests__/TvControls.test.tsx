@@ -177,7 +177,7 @@ describe('DSH-007 AC9: the dots', () => {
 
   it('DSH-007 AC9: hovering a dot previews the real page with its name and time, hidden from a screen reader', async () => {
     const { queryClient } = await open();
-    fireEvent.pointerMove(window, { screenX: 5, screenY: 5 });
+    fireEvent.pointerMove(window, { clientX: 5, clientY: 5 });
     expect(preview()).toBeNull();
     fireEvent.pointerEnter(button(/Deti/).parentElement!);
     const shown = preview()!;
@@ -377,18 +377,23 @@ describe('DSH-007 AC14: the controls fade out', () => {
   it('DSH-007 AC14: they show for 5 s after the last move, touch or key', async () => {
     await open();
     expect(awake()).toBe('false');
-    fireEvent.pointerMove(window, { screenX: 1, screenY: 1 });
+    fireEvent.pointerMove(window, { clientX: 1, clientY: 1 });
     expect(awake()).toBe('true');
     await wait(TV_CONTROLS_MS - 500);
-    fireEvent.pointerMove(window, { screenX: 2, screenY: 1 });
+    fireEvent.pointerMove(window, { clientX: 2, clientY: 1 });
     await wait(TV_CONTROLS_MS - 500);
     expect(awake()).toBe('true');
     await wait(600);
     expect(awake()).toBe('false');
     // A mouse that stands still while the page changes under it wakes nothing.
-    fireEvent.pointerMove(window, { screenX: 2, screenY: 1 });
+    fireEvent.pointerMove(window, { clientX: 2, clientY: 1 });
     expect(awake()).toBe('false');
     fireEvent.pointerDown(window);
+    expect(awake()).toBe('true');
+    await wait(TV_CONTROLS_MS + 100);
+    expect(awake()).toBe('false');
+    // Asleep again, a real move wakes them.
+    fireEvent.pointerMove(window, { clientX: 3, clientY: 1 });
     expect(awake()).toBe('true');
     await wait(TV_CONTROLS_MS + 100);
     fireEvent.keyDown(window, { key: 'a' });

@@ -51,7 +51,7 @@ function useAwake(bar: RefObject<HTMLElement | null>, fits: boolean): { awake: b
     };
     // A browser can report a move when the page changes under a mouse that stands still.
     const move = (event: PointerEvent) => {
-      const place = `${event.screenX},${event.screenY}`;
+      const place = `${event.clientX},${event.clientY}`;
       if (place !== last) wake();
       last = place;
     };
