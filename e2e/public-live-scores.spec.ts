@@ -401,8 +401,8 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   await expect(card.locator('.table-points')).toHaveText(['0', '0']);
   await expect(row).toHaveAttribute('data-status', 'in_play', { timeout: 30_000 });
   await expect(tabs.groups.page.locator('.standings-row')).toHaveCount(NAMES.length, { timeout: 30_000 });
-  // The cells are the player, then Z, P, V, sets and points (DSH-004 item 5).
-  for (const name of NAMES) await expect(cells(name).nth(3)).toHaveText('0');
+  // The cells are the player, then Z, V, P, sets and points (DSH-004 item 5).
+  for (const name of NAMES) await expect(cells(name).nth(2)).toHaveText('0');
 
   // Points: each tap shows on the Tables card without a reload. (The match's row on Matches has its own case below.)
   const points: Array<['A' | 'B', number, number]> = [
@@ -447,9 +447,9 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   await expect(row).toHaveAttribute('data-status', 'completed', { timeout: within });
   await expect(scoresA).toHaveText(['11', '11', ...Array(setsPlayed - 2).fill('11')], { timeout: within });
   await expect(scoresB).toHaveText(['1', '2', ...Array(setsPlayed - 2).fill('0')], { timeout: within });
-  await expect(cells(match.playerA.name).nth(3)).toHaveText('1', { timeout: within });
+  await expect(cells(match.playerA.name).nth(2)).toHaveText('1', { timeout: within });
   await expect(cells(match.playerA.name).nth(4)).toHaveText(`${setsPlayed}–0`, { timeout: within });
-  await expect(cells(match.playerB.name).nth(3)).toHaveText('0');
+  await expect(cells(match.playerB.name).nth(2)).toHaveText('0');
   await expect(cells(match.playerB.name).nth(4)).toHaveText(`0–${setsPlayed}`, { timeout: within });
   await expect(standing(match.playerA.name).locator('b').first()).toHaveText('1', { timeout: within });
   // The Tables card no longer shows the finished match in play.
