@@ -1,9 +1,9 @@
 /**
- * What the TV shows at a moment (DSH-007 item 4), as a pure function of the time since the screen opened. The
- * tables come first for 2 minutes (with two pages they alternate every 15 s, DSH-007 item 3); then every page of the
- * group standings, one after another, for 20 s each (#1318); then the bracket for 40 s when playoffs exist; then the
- * sponsors for 20 s when there are any (SPN-008); then the support page for 20 s while support is on (SPN-013); then
- * the tables again.
+ * The TV's rotation (DSH-007 items 4 and 8 to 15) as pure functions: the steps of a round, and a position that moves
+ * through them as time passes or as a person at the TV opens, skips, pauses or hides a page. A round is the tables for
+ * 2 minutes (with two pages they alternate every 15 s, item 3); every page of the group standings, 20 s each (#1318);
+ * the bracket for 40 s when playoffs exist; the sponsors for 20 s when there are any (SPN-008); the support page for
+ * 20 s while support is on (SPN-013); then the tables again. The times are the ones a TV starts with (item 11).
  */
 const STANDINGS_MS = 20_000;
 
@@ -17,7 +17,12 @@ export const TV_TIMING = {
   supportMs: 20_000,
 } as const;
 
-export type TvView = 'tables' | 'standings' | 'bracket' | 'sponsors' | 'support';
+/** DSH-007 item 11: how far a page's time can be changed, and by how much at once. */
+export const TV_TIME = { minMs: 10_000, maxMs: 300_000, stepMs: 10_000 } as const;
+
+/** The kinds of page, in the order of a round. */
+export const TV_VIEWS = ['tables', 'standings', 'bracket', 'sponsors', 'support'] as const;
+export type TvView = (typeof TV_VIEWS)[number];
 
 export interface TvSlide {
   view: TvView;
@@ -25,53 +30,183 @@ export interface TvSlide {
   page: number;
 }
 
+/** A step of a round. Its key names what it shows, so a page is found again when others appear or go (item 8). */
+export interface TvStep extends TvSlide {
+  key: string;
+}
+
 export interface TvRotationOptions {
-  /** How many standings pages there are to show (#1318); 0 or `false` with no group standings, `true` for one page. */
-  standings: number | boolean;
-  /** Whether a bracket exists to show (playoffs started and the TV has a bracket view). */
-  bracket: boolean;
-  /** Whether the tournament has sponsors to show (SPN-008); none by default. */
-  sponsors?: boolean;
-  /** Whether the tournament's support is on (SPN-013); off by default. */
-  support?: boolean;
+  /** The standings pages there are to show (#1318), a key each that names the division and its page. */
+  standings: string[];
+  /** The divisions with a bracket to show; one of them has its turn per round. */
+  brackets: string[];
+  /** Whether the tournament has sponsors to show (SPN-008). */
+  sponsors: boolean;
+  /** Whether the tournament's support is on (SPN-013). */
+  support: boolean;
   /** How many pages of tables there are (1 or 2). */
-  pages?: number;
+  pages: number;
 }
 
-const standingsCount = ({ standings }: TvRotationOptions) =>
-  typeof standings === 'boolean' ? (standings ? 1 : 0) : Math.max(0, Math.floor(standings));
-
-function cycleMs(options: TvRotationOptions): number {
-  return (
-    TV_TIMING.tablesMs +
-    standingsCount(options) * TV_TIMING.standingsMs +
-    (options.bracket ? TV_TIMING.bracketMs : 0) +
-    (options.sponsors ? TV_TIMING.sponsorsMs : 0) +
-    (options.support ? TV_TIMING.supportMs : 0)
-  );
+/** What a person changed on this TV (items 11 to 13): the time and the hiding belong to the kind of page. */
+export interface TvPrefs {
+  times: Partial<Record<TvView, number>>;
+  hidden: TvView[];
 }
 
-export function tvSlideAt(elapsedMs: number, options: TvRotationOptions): TvSlide {
-  const pages = Math.max(1, Math.floor(options.pages ?? 1));
-  const t = Math.max(0, elapsedMs);
-  const at = t % cycleMs(options);
-  if (at < TV_TIMING.tablesMs) return { view: 'tables', page: Math.floor(at / TV_TIMING.tablePageMs) % pages };
-  const rest = at - TV_TIMING.tablesMs;
-  const standings = standingsCount(options);
-  if (rest < standings * TV_TIMING.standingsMs) return { view: 'standings', page: Math.floor(rest / TV_TIMING.standingsMs) };
-  const afterStandings = rest - standings * TV_TIMING.standingsMs;
-  const bracketMs = options.bracket ? TV_TIMING.bracketMs : 0;
-  if (afterStandings < bracketMs) return { view: 'bracket', page: 0 };
-  if (options.sponsors && afterStandings - bracketMs < TV_TIMING.sponsorsMs) return { view: 'sponsors', page: 0 };
-  return { view: 'support', page: 0 };
+export const TV_NO_PREFS: TvPrefs = { times: {}, hidden: [] };
+
+/** Everything the rotation runs on: what there is to show, and this TV's settings. */
+export interface TvPlan extends TvRotationOptions {
+  prefs: TvPrefs;
+}
+
+/** Where the rotation stands. */
+export interface TvPosition {
+  /** The step on screen; `page` is the standings page, 0 for every other view. */
+  view: TvView;
+  page: number;
+  key: string;
+  /** How long the step has been on screen, in ms. */
+  elapsed: number;
+  /** The round, from 0. */
+  round: number;
+  /** The division whose bracket has its turn in this round; the next round has the next one (item 4). */
+  turn: string | null;
+  /** Counts the times a step came on screen or started again, so the bar can start again with it. */
+  visit: number;
+  /** Whether a person opened this page: an opened hidden page stays for its time (item 12). */
+  opened: boolean;
+  /** Whether there was no other page to switch to (item 8). */
+  alone: boolean;
+  paused: boolean;
+}
+
+export const TV_START: TvPosition = { view: 'tables', page: 0, key: 'tables', elapsed: 0, round: 0, turn: null, visit: 0, opened: false, alone: true, paused: false };
+
+/** The steps of a round, one dot each (item 8). The tables are one step, their pages alternate inside it. */
+export function tvSteps({ standings, brackets, sponsors, support }: TvRotationOptions, turn: string | null = null): TvStep[] {
+  const division = turnOf(turn, brackets);
+  return [
+    { view: 'tables', page: 0, key: 'tables' },
+    ...standings.map((key, page): TvStep => ({ view: 'standings', page, key })),
+    ...(division !== null ? [{ view: 'bracket', page: 0, key: division } as const] : []),
+    ...(sponsors ? [{ view: 'sponsors', page: 0, key: 'sponsors' } as const] : []),
+    ...(support ? [{ view: 'support', page: 0, key: 'support' } as const] : []),
+  ];
+}
+
+/** The division whose turn it is, or the first one when it has no bracket (any more). */
+const turnOf = (turn: string | null, brackets: string[]) => (turn !== null && brackets.includes(turn) ? turn : (brackets[0] ?? null));
+
+const same = (a: TvStep, b: TvStep) => a.view === b.view && a.key === b.key;
+
+/** Item 12: whether a kind of page is left out of the rotation. When every kind there is is hidden, the tables show. */
+export function tvIsHidden(view: TvView, plan: TvPlan): boolean {
+  const { hidden } = plan.prefs;
+  if (!hidden.includes(view)) return false;
+  return view !== 'tables' || tvSteps(plan).some((s) => !hidden.includes(s.view));
+}
+
+/** Item 12: the last kind shown cannot be hidden. */
+export function tvCanHide(view: TvView, plan: TvPlan): boolean {
+  return tvSteps(plan).some((s) => s.view !== view && !tvIsHidden(s.view, plan));
+}
+
+/** Item 11: the shortest time of a kind; two pages of tables need 30 s to be seen both. */
+export function tvMinMs(view: TvView, plan: TvPlan): number {
+  return view === 'tables' && plan.pages > 1 ? plan.pages * TV_TIMING.tablePageMs : TV_TIME.minMs;
+}
+
+/** Item 11: how long a page of this kind stays on this TV. */
+export function tvPageMs(view: TvView, plan: TvPlan): number {
+  const ms = plan.prefs.times[view] ?? TV_TIMING[`${view}Ms`];
+  return Math.min(TV_TIME.maxMs, Math.max(tvMinMs(view, plan), ms));
+}
+
+/** Item 11: the settings with this kind's time changed by `deltaMs`, within its limits. */
+export function tvWithTime(view: TvView, deltaMs: number, plan: TvPlan): TvPrefs {
+  const ms = Math.min(TV_TIME.maxMs, Math.max(tvMinMs(view, plan), tvPageMs(view, plan) + deltaMs));
+  return { ...plan.prefs, times: { ...plan.prefs.times, [view]: ms } };
+}
+
+/** Item 12: the settings with this kind hidden, or put back; unchanged when it is the last kind shown. */
+export function tvWithHiddenToggled(view: TvView, plan: TvPlan): TvPrefs {
+  const { hidden } = plan.prefs;
+  if (tvIsHidden(view, plan)) return { ...plan.prefs, hidden: hidden.filter((v) => v !== view) };
+  if (!tvCanHide(view, plan)) return plan.prefs;
+  return { ...plan.prefs, hidden: [...hidden, view] };
+}
+
+/** Whether there is another page to switch to; with only the brackets shown, the next division's is one (item 8). */
+function isAlone(at: TvStep, plan: TvPlan): boolean {
+  if (at.view === 'bracket' && plan.brackets.length > 1 && !tvIsHidden('bracket', plan)) return false;
+  return !tvSteps(plan).some((s) => !same(s, at) && !tvIsHidden(s.view, plan));
+}
+
+/** The next (or previous) step that is not hidden. Only passing the end of a round going forward starts a new one. */
+function move(p: TvPosition, direction: 1 | -1, plan: TvPlan): TvPosition {
+  const { brackets } = plan;
+  const steps = tvSteps(plan, p.turn);
+  const order = (s: TvSlide) => TV_VIEWS.indexOf(s.view) * 1_000 + s.page;
+  let from = steps.findIndex((s) => same(s, p));
+  // The step is gone: count from its place in the round.
+  if (from < 0) from = steps.filter((s) => order(s) < order(p)).length - (direction === 1 ? 1 : 0);
+  for (let i = 1; i <= steps.length; i += 1) {
+    const raw = from + direction * i;
+    const index = ((raw % steps.length) + steps.length) % steps.length;
+    if (tvIsHidden(steps[index]!.view, plan)) continue;
+    const newRound = raw >= steps.length;
+    const now = turnOf(p.turn, brackets);
+    const turn = newRound && now !== null ? brackets[(brackets.indexOf(now) + 1) % brackets.length]! : now;
+    const step = tvSteps(plan, turn)[index]!;
+    return { ...p, ...step, elapsed: 0, round: p.round + (newRound ? 1 : 0), turn, visit: p.visit + 1, opened: false, alone: isAlone(step, plan) };
+  }
+  return p;
 }
 
 /**
- * Which round of the rotation is on screen, counted from 0 when the screen opened. With brackets in several divisions
- * the TV shows one division's bracket per round, in turn (DSH-007 item 4): a whole bracket at TV scale fills the screen.
+ * Fits the position to what there is to show now (item 8): the page on screen stays with its time; when it is gone, or
+ * was hidden without a person opening it, the next one shows; a page that was the only one starts its time again when
+ * another appears.
  */
-export function tvCycleAt(elapsedMs: number, options: TvRotationOptions): number {
-  return Math.floor(Math.max(0, elapsedMs) / cycleMs(options));
+export function tvSettle(position: TvPosition, plan: TvPlan): TvPosition {
+  const present = tvSteps(plan, position.turn).find((s) => same(s, position));
+  if (!present || (tvIsHidden(position.view, plan) && !position.opened)) return move(position, 1, plan);
+  const turn = turnOf(position.turn, plan.brackets);
+  const p = present.page === position.page && turn === position.turn ? position : { ...position, page: present.page, turn };
+  const alone = isAlone(p, plan);
+  if (alone === p.alone) return p;
+  return alone ? { ...p, alone } : { ...p, alone, elapsed: 0, visit: p.visit + 1 };
+}
+
+/** The position after `ms` more on screen. A paused TV stays where it is (item 10). */
+export function tvAdvance(position: TvPosition, ms: number, plan: TvPlan): TvPosition {
+  let p = tvSettle(position, plan);
+  let left = Math.max(0, ms);
+  while (!p.paused && !p.alone) {
+    const rest = tvPageMs(p.view, plan) - p.elapsed;
+    if (left < rest) break;
+    left -= Math.max(0, rest);
+    p = move(p, 1, plan);
+  }
+  return p.paused ? p : { ...p, elapsed: p.elapsed + left };
+}
+
+/** Item 9: a person opens a page: its time starts from zero, in the same round, and a paused TV stays paused. */
+export function tvOpen(p: TvPosition, step: TvStep, plan: TvPlan): TvPosition {
+  return { ...p, view: step.view, page: step.page, key: step.key, elapsed: 0, visit: p.visit + 1, opened: true, alone: isAlone(step, plan) };
+}
+
+/** Item 15: the next or previous page that is not hidden. */
+export function tvSkip(p: TvPosition, direction: 1 | -1, plan: TvPlan): TvPosition {
+  return p.alone ? p : move(p, direction, plan);
+}
+
+/** What is on screen: the step, with the page of the tables that shows now (item 3). */
+export function tvSlide(p: TvPosition, plan: TvPlan): TvSlide {
+  if (p.view !== 'tables') return { view: p.view, page: p.page };
+  return { view: 'tables', page: Math.floor(p.elapsed / TV_TIMING.tablePageMs) % Math.max(1, plan.pages) };
 }
 
 /** Up to this many tables fit on one page; more are split evenly over two pages that alternate (DSH-007 item 3). */

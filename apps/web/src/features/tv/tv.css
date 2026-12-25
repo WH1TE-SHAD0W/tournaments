@@ -260,7 +260,7 @@
 .tv-support-recipient { font-size: clamp(20px, 1.5vw, 29px); font-weight: 700; line-height: 1.2; }
 .tv-support-iban { font: 700 clamp(22px, 1.9vw, 36px) 'Geist Mono', monospace; letter-spacing: .02em; line-height: 1.2; }
 @media (min-width: 1024px) and (min-height: 600px) {
-  .tv-mode[data-view='support'] .tv-title { margin-block: 4px 0; }
-  .tv-mode[data-view='support'] .tv-title p { display: none; }
+  .tv-mode[data-view='support'] > .tv-title { margin-block: 4px 0; }
+  .tv-mode[data-view='support'] > .tv-title p { display: none; }
   .tv-mode[data-view='support'] .tv-footer { padding-top: 0; }
 }

@@ -309,7 +309,7 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     // Full names in large type; the one button on the TV is the fullscreen toggle, where the browser supports it
     // (DSH-007 AC1, AC5, #1310).
     const fullscreen = await page.evaluate(() => Boolean(document.fullscreenEnabled));
-    await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(fullscreen ? 1 : 0);
+    await expect(page.locator('main.tv-mode button:not(.tv-controls button)')).toHaveCount(fullscreen ? 1 : 0);
     const size = page.viewportSize();
     expect(size).toEqual({ width: 1920, height: 1080 });
 

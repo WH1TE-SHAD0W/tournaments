@@ -1,7 +1,7 @@
 import { useTournamentId } from '@/lib/tournament-path';
 import '../dashboard/dashboard.css';
 import './tv.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
@@ -14,7 +14,9 @@ import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
 import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
 import { tvBracketZoom } from './bracket-zoom';
-import { TV_STAGE, tvCycleAt, tvDivisionStandingsPages, tvSlideAt, tvTablePages, type TvView } from './rotation';
+import { TV_STAGE, tvDivisionStandingsPages, tvSlide, tvTablePages, type TvSlide } from './rotation';
+import { useTvRotation } from './useTvRotation';
+import { TvControls } from './TvControls';
 import { usePublicSponsors } from '../sponsors/public-sponsors';
 import { TvSponsors } from './TvSponsors';
 import { TvSupport } from './TvSupport';
@@ -28,8 +30,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 
 /** While a read fails the TV asks again this often: it has no retry button, so nobody can press "retry" (DSH-007 item 1). */
 export const TV_RETRY_MS = 3_000;
-/** How often the screen looks at the clock to move the rotation on. */
-export const TV_TICK_MS = 1_000;
+export { TV_TICK_MS } from './useTvRotation';
 
 export interface TvScreenProps {
   /** The clock, injected so tests can drive the rotation; `Date.now` by default. */
@@ -38,22 +39,19 @@ export interface TvScreenProps {
 
 const retryOnError = (query: { state: { status: string } }) => (query.state.status === 'error' ? TV_RETRY_MS : false);
 
-/** The injected clock, read once a second: the time since the screen opened and the latest reading. */
-function useClock(now: () => number): { elapsed: number; at: number } {
-  const [start] = useState(now);
-  const [at, setAt] = useState(start);
-  useEffect(() => {
-    const id = setInterval(() => setAt(now()), TV_TICK_MS);
-    return () => clearInterval(id);
-  }, [now]);
-  return { elapsed: at - start, at };
+/**
+ * A button pressed with the mouse or a finger gives the focus back, so Space pauses the TV and does not press that button
+ * again (DSH-007 item 15). A press from the keyboard has no click count and keeps its focus.
+ */
+function releaseFocus(event: MouseEvent) {
+  if (event.detail > 0 && event.target instanceof Element) event.target.closest('button')?.blur();
 }
 
 /**
  * TV mode (DSH-007), ported from the prototype's `LiveTvMode` for a plain browser at 1920×1080: large type, high
- * contrast and two controls in the footer, the "Späť na turnaj" exit link (#1000) and a fullscreen toggle where the
- * browser supports it (item 1, #1310); no sound. Every view sits in `TvFit`, scaled down when it would not fit the
- * screen; the group standings are split per division into pages of whole groups, in the divisions screen's order,
+ * contrast and its controls in the footer: the "Späť na turnaj" exit link (#1000), a fullscreen toggle where the browser
+ * supports it (item 1, #1310) and the rotation controls (`TvControls`, items 8 to 16, #1626); no sound. Every view sits
+ * in `TvFit`, scaled down when it would not fit the screen; the group standings are split per division into pages of whole groups, in the divisions screen's order,
  * each page headed with its division's name, and every page shows in the same round, 20 s each (item 4, #1310, #1318).
  * One card per table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the
  * shared socket (`lib/live`). More than 6 tables are split evenly over two pages that alternate every 15 s on the
@@ -109,10 +107,6 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const groupDivisions = divisions.filter((d) => !inPlayoff.has(d.id));
   const groups = groupDivisions.flatMap((division) => division.groups.map((group) => ({ division, group })));
   const pages = tvTablePages(tables.data?.tables ?? []);
-  const clock = useClock(now);
-  const elapsed = clock.elapsed;
-  // The cards' countdowns tick in server time: the injected clock plus the offset from the tables read (tv-clock.ts).
-  const serverNow = clock.at + tvClockOffset();
   // DSH-007 item 4 (#1310, #1318): each division's groups split into pages of whole groups that fit the room, one
   // division per page; every page shows in the same round, one after another. Below the TV layout the page scrolls,
   // so all the groups are one page, grouped per division (`null` from TvFit).
@@ -128,24 +122,31 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     ? tvDivisionStandingsPages(groupDivisions, (d) => d.groups, (g) => g.standings.length, area)
     : [];
   const standingsCount = area ? standingsPages.length : groups.length > 0 ? 1 : 0;
-  const rotation = { standings: standingsCount, bracket: brackets.length > 0, sponsors: sponsors.length > 0, support: !!support, pages: pages.length };
-  const slide = tvSlideAt(elapsed, rotation);
-  const view: TvView = slide.view;
+  // Each page is named by its division and its place among that division's pages, so the rotation finds it again when
+  // another division's pages appear or go (item 8).
+  const standingsKeys = area
+    ? standingsPages.map((p, i) => `${p.division.id}:${i - standingsPages.findIndex((first) => first.division.id === p.division.id)}`)
+    : groups.length > 0 ? ['all'] : [];
+  const rotation = useTvRotation(
+    { standings: standingsKeys, brackets: brackets.map((d) => d.id), sponsors: sponsors.length > 0, support: !!support, pages: pages.length },
+    tournamentId,
+    now,
+  );
+  // The cards' countdowns tick in server time: the injected clock plus the offset from the tables read (tv-clock.ts).
+  const serverNow = rotation.at + tvClockOffset();
+  const slide = tvSlide(rotation.position, rotation.plan);
+  const { view, page } = slide;
   // Set before the browser reports the room's new size.
   useLayoutEffect(() => {
     supportShown.current = view === 'support';
   }, [view]);
-  const page = Math.min(slide.page, pages.length - 1);
-  const cycle = tvCycleAt(elapsed, rotation);
-  const shownBracket = brackets.length > 0 ? brackets[cycle % brackets.length] : undefined;
-  const standingsPage = view === 'standings' ? Math.min(slide.page, Math.max(0, standingsCount - 1)) : 0;
-  const shownStandings = area ? standingsPages[standingsPage] : undefined;
+  const shownBracket = brackets.find((d) => d.id === rotation.position.turn);
   // The page pill (#1318): the tables' pages, or the standings pages counted across the divisions.
   const pill =
     view === 'tables' && pages.length > 1
       ? { page: page + 1, pages: pages.length }
       : view === 'standings' && standingsCount > 1
-        ? { page: standingsPage + 1, pages: standingsCount }
+        ? { page: page + 1, pages: standingsCount }
         : null;
   const fullscreen = useFullscreen();
 
@@ -154,6 +155,39 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const offline = connection.wanted && !connection.connected;
 
   const upper = (text: string) => text.toLocaleUpperCase('sk');
+  /** A page's heading; a standings page is headed with its division (item 4). */
+  const titleOf = (s: TvSlide) => {
+    const division = s.view === 'standings' ? standingsPages[s.page]?.division : undefined;
+    return division ? t('title.standingsDivision', { division: division.name }) : t(`title.${s.view}`);
+  };
+  /** A page's name on the controls (item 9). */
+  const nameOf = (s: TvSlide) => {
+    if (s.view === 'tables') return t('controls.names.tables');
+    if (s.view === 'bracket' && shownBracket) return t('controls.names.bracket', { title: titleOf(s), division: shownBracket.name });
+    if (s.view === 'standings' && standingsCount > 1) return t('controls.names.standings', { title: titleOf(s), page: s.page + 1, pages: standingsCount });
+    return titleOf(s);
+  };
+  /** A page's content, for the screen and for the controls' previews (item 9). */
+  const contentOf = (s: TvSlide) => {
+    if (s.view === 'standings') {
+      const shown = standingsPages[s.page];
+      if (shown) return <TvStandings division={shown.division} groups={shown.groups} />;
+      return (
+        <div className="tv-standings-divisions">
+          {groupDivisions.filter((d) => d.groups.length > 0).map((division) => (
+            <section key={division.id} className="tv-standings-division" data-division-id={division.id}>
+              <h2 className="tv-standings-division-title">{t('title.standingsDivision', { division: division.name })}</h2>
+              <TvStandings division={division} groups={division.groups} />
+            </section>
+          ))}
+        </div>
+      );
+    }
+    if (s.view === 'bracket' && shownBracket) return <TvBracket division={shownBracket} live={live} />;
+    if (s.view === 'sponsors') return <TvSponsors sponsors={sponsors} />;
+    if (s.view === 'support' && tournament && support) return <TvSupport support={support} tournamentName={tournament.name} />;
+    return <TvTables query={tables} tables={pages[s.page] ?? []} live={live} now={serverNow} />;
+  };
   const year = tournament ? tournament.date.slice(0, 4) : '';
 
   return (
@@ -183,48 +217,34 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             {eventDateLabel(tournament.date)} {t('separator')} {upper(tournament.venue)}
           </span>
         )}
-        <h1>{view === 'standings' && shownStandings ? t('title.standingsDivision', { division: shownStandings.division.name }) : t(`title.${view}`)}</h1>
+        <h1>{titleOf(slide)}</h1>
         <p>{t('subtitle')}</p>
         {pill ? (
           <span className="tv-game-pill tv-page-pill" data-page={pill.page}>
             {t('page', pill)}
           </span>
-        ) : (
+        ) : rotation.position.paused ? null : (
           // The pill's room is kept on every view (tv.css), so the room for the cards, and with it the number of
           // standings pages and the length of a round, never changes when the pill comes or goes (#1318).
           <span className="tv-game-pill tv-page-pill-slot" aria-hidden="true">{'\u00a0'}</span>
         )}
+        {rotation.position.paused && <span className="tv-game-pill tv-page-pill tv-paused">{t('controls.paused')}</span>}
         <TvProgress progress={progress} />
       </section>
 
-      <TvFit onArea={onArea}>
-        {view === 'standings' ? (
-          shownStandings ? (
-            <TvStandings division={shownStandings.division} groups={shownStandings.groups} />
-          ) : (
-            <div className="tv-standings-divisions">
-              {groupDivisions.filter((d) => d.groups.length > 0).map((division) => (
-                <section key={division.id} className="tv-standings-division" data-division-id={division.id}>
-                  <h2 className="tv-standings-division-title">{t('title.standingsDivision', { division: division.name })}</h2>
-                  <TvStandings division={division} groups={division.groups} />
-                </section>
-              ))}
-            </div>
-          )
-        ) : view === 'bracket' && shownBracket ? (
-          <TvBracket division={shownBracket} live={live} />
-        ) : view === 'sponsors' ? (
-          <TvSponsors sponsors={sponsors} />
-        ) : view === 'support' && tournament && support ? (
-          <TvSupport support={support} tournamentName={tournament.name} />
-        ) : (
-          <TvTables query={tables} tables={pages[page] ?? []} live={live} now={serverNow} />
-        )}
-      </TvFit>
+      <TvFit onArea={onArea}>{contentOf(slide)}</TvFit>
 
-      <footer className="tv-footer">
+      <footer className="tv-footer" onClick={releaseFocus}>
         <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
+        <TvControls
+          rotation={rotation}
+          fits={area !== null}
+          room={area ?? TV_STAGE}
+          nameOf={nameOf}
+          titleOf={titleOf}
+          contentOf={contentOf}
+        />
         {fullscreen.supported && (
           <button type="button" className="tv-exit tv-fullscreen" onClick={fullscreen.toggle}>
             {fullscreen.active ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}

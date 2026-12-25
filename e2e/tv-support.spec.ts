@@ -223,8 +223,9 @@ test.describe('SPN-013: the support page on the TV', () => {
     const reread = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/tournament'));
     await page.clock.fastForward(60_000);
     await reread;
-    // The clock stands about 205 s after the screen opened. Without support a round is 140 s (with it, 160 s).
-    const views = ['tables', 'tables', 'standings', 'tables', 'tables', 'tables', 'tables', 'tables', 'tables'];
+    // The clock stands about 205 s after the screen opened: the round with support took 160 s, so the tables have been on
+    // for about 45 s, and they keep that time (DSH-007 item 8). Without support a round is 140 s.
+    const views = ['tables', 'tables', 'tables', 'standings', 'tables', 'tables', 'tables', 'tables', 'tables'];
     for (const view of views) {
       await page.clock.fastForward(20_000);
       await expect(main).toHaveAttribute('data-view', view);

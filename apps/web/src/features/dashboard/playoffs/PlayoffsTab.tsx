@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import './playoffs.css';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, Trophy } from 'lucide-react';
@@ -85,7 +86,8 @@ export function DivisionBracket({ division, live }: { division: PublicBracketDiv
   const geometry = sheetGeometry(rounds);
   const paths = finalistPaths(rounds);
   const lastRound = Math.max(...geometry.layout.columns);
-  const headingId = `bracket-${division.id}`;
+  // The TV can draw a division's bracket twice: on screen and in a preview (DSH-007 item 9).
+  const headingId = useId();
   const label = (round: number) => {
     const name = roundName(round, lastRound);
     return name === 'round' ? t('playoffs.round.round', { round }) : t(`playoffs.round.${name}`);

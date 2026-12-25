@@ -86,6 +86,31 @@
     "points": "BODY",
     "setsValue": "{{won}}–{{lost}}"
   },
+  "controls": {
+    "label": "Ovládanie rotácie",
+    "paused": "POZASTAVENÉ",
+    "pause": "Pozastaviť",
+    "resume": "Pokračovať",
+    "steps": "Strany rotácie",
+    "goTo": "Prejsť na: {{name}}",
+    "goToHidden": "Prejsť na: {{name}} (skrytá v rotácii)",
+    "hiddenName": "{{name}} · skrytá",
+    "next": "o {{seconds}} s",
+    "standing": "stojí",
+    "time": "ČAS STRANY",
+    "seconds": "{{seconds}} s",
+    "shorter": "−10 s",
+    "shorterLabel": "−10 s: skrátiť čas strany {{name}}",
+    "longer": "+10 s",
+    "longerLabel": "+10 s: predĺžiť čas strany {{name}}",
+    "hide": "Skryť stranu z rotácie: {{name}}",
+    "show": "Vrátiť stranu do rotácie: {{name}}",
+    "names": {
+      "tables": "Stoly",
+      "standings": "{{title}}, strana {{page}} / {{pages}}",
+      "bracket": "{{title}} — {{division}}"
+    }
+  },
   "progress": {
     "label": "Priebeh turnaja",
     "matches": "{{played}} / {{count}} zápasov",
