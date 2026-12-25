@@ -141,7 +141,12 @@ export function TvControls({ rotation, fits, room, nameOf, titleOf, contentOf }:
       role="group"
       aria-label={t('controls.label')}
       data-awake={awake}
-      onClickCapture={(event) => event.detail > 0 && asleepAtPress.current && event.stopPropagation()}
+      onClickCapture={(event) => {
+        if (event.detail === 0 || !asleepAtPress.current) return;
+        event.stopPropagation();
+        // The press may have focused a button nobody saw: Space must pause, not press it (item 15).
+        if (event.target instanceof Element) event.target.closest('button')?.blur();
+      }}
     >
       <button type="button" className="tv-control" onClick={rotation.togglePause} aria-label={position.paused ? t('controls.resume') : t('controls.pause')}>
         {position.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}

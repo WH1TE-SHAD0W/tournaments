@@ -215,7 +215,8 @@ describe('DSH-007 AC10: pause', () => {
     fireEvent.click(button('Pozastaviť'));
     const shown = () => document.querySelector('.tv-bracket')?.getAttribute('data-division-id');
     expect(shown()).toBe('d-Muži 36–65');
-    const body = await brackets('Muži 18–35', 'Muži 36–65').json();
+    // The second round: a page found by its place would now be the new division's.
+    const body = await brackets('Muži 36–65', 'Muži 18–35').json();
     act(() => queryClient.setQueryData(liveKeys.bracket(), body));
     await tick(1_000);
     expect(shown()).toBe('d-Muži 36–65');
@@ -242,6 +243,18 @@ describe('DSH-007 AC10: pause', () => {
     expect(countdown()).toBe('o 20 s');
     await tick(20_000);
     expect(title()).toBe('Deti — skupiny');
+  });
+
+  it('DSH-007 AC8, AC10: a paused standings page stays that division’s when an earlier division gets its bracket', async () => {
+    const { tick, queryClient } = await open();
+    fireEvent.click(button(/Ženy/));
+    fireEvent.click(button('Pozastaviť'));
+    const body = await brackets('Muži 18–35', 'Deti').json();
+    act(() => queryClient.setQueryData(liveKeys.bracket(), body));
+    await waitFor(() => expect(dots()).toHaveLength(4));
+    await tick(1_000);
+    expect([title(), active()]).toEqual(['Ženy — skupiny', 'standings-0']);
+    expect(badge()).not.toBeNull();
   });
 
   it('DSH-007 AC10: another page opened while paused stays paused, and a reload runs', async () => {
@@ -386,10 +399,11 @@ describe('DSH-007 AC14: the controls fade out', () => {
     await open();
     const tap = () => {
       fireEvent.pointerDown(button('Pozastaviť'), { pointerType: 'touch' });
+      act(() => button('Pozastaviť').focus());
       fireEvent.click(button('Pozastaviť'), { detail: 1 });
     };
     tap();
-    expect([awake(), badge()]).toEqual(['true', null]);
+    expect([awake(), badge(), document.activeElement]).toEqual(['true', null, document.body]);
     tap();
     expect(badge()).not.toBeNull();
   });
