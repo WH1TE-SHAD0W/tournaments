@@ -79,13 +79,15 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-24: the server's 5-second limit on the Turnstile check settled by default (#1558).
 
 ### REG-003 A registered player gets a personal link
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027; item 1's `/t/<id>/player?token=` link and item 5 in the browser (the link is kept per tournament, `apps/web/src/lib/personal-link.ts`): #1030; item 6 (the check-in message on the confirmation page, `RegistrationConfirmation.tsx`; tests `states.test.tsx`, `e2e/registration-states.spec.ts`): #1479; item 6's Default for the registration form's wording: #1520
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link
      `/t/<id>/player?token=<token>` under the tournament they registered for,
      shown as a URL and a QR code, and the link is stored in the browser.
-  2. The token is 128 bits of randomness; only its hash is stored.
+  2. The token is 128 bits of randomness. The server stores its hash, which is the only way a link is looked up, and an
+     encrypted copy, which only the admin's "Odkaz a QR" reads (REG-007 item 13, PRV-005 item 1). It never stores the
+     token readable.
   3. The link opens the player view (DSH-006): group, matches, table calls, and a banner when called
      (TAB-005).
   4. An unknown or deleted token shows a neutral "link not valid" page (`404`) that reveals nothing.
@@ -104,6 +106,9 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-24: owner's decision (#1476, epic #1475): item 6 added (the check-in message). Its
   wording, when it is hidden and the "Prihláška potvrdená" status text settled by default, 2026-12-24. 2026-12-24: item 6 delivered by #1479. 2026-12-24: the form's wording
   (#1520) settled by default.
+  2026-12-25: owner's decision, 2026-12-25 (#1643, "yes the link is stored and can be opened it is public info anyways and only the
+  admin can show that link again"): item 2 adds the encrypted
+  copy. Status back to accepted until #1643's build.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
@@ -159,8 +164,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** implemented
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`)
+- **Status:** accepted
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`); items 13 to 15 and the changes to items 8 and 11 wait for #1643
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -183,7 +188,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      fourth cell empty. The optional header row's fifth cell may read "Prezývka".
   7. A player added by hand is marked present at once; an imported player is not (ADM-021 item 4).
   8. Right after the admin adds a player by hand, whatever status the player got, the screen shows the player's personal
-     link (the shape of REG-003 item 1) as text, as a QR code and with a copy button. It is shown once.
+     link (the shape of REG-003 item 1) as text, as a QR code and with a copy button.
+     It can be opened again with "Odkaz a QR" (item 13).
      It is not stored in the admin's browser (unlike REG-003 item 1): the browser's storage never holds its token.
   9. Each player in the list has the action "Nový odkaz". It makes a new personal link and shows it as in item 8. The
      old link stops working at once: it answers "link not valid" (`404`, REG-003 item 4), and only the new one opens
@@ -195,17 +201,29 @@ can add anyone by hand. Each player gets a personal link that shows their group,
       get `404`, and nothing changes. It writes an audit entry with the player's id, without the name, the link or
       its token. Made at the same moment as the player's deletion, it never leaves a deleted player with a working link;
       of two made at the same moment, only the one saved last works.
-  11. The link leaves the server only in the first answer to an add or a "Nový odkaz" (PRV-005 item 10). The same request
+  11. For the admin the link is only in the first answer to an add or a "Nový odkaz" and in the answer of
+      "Odkaz a QR" (item 13; PRV-005 item 10). The same request
       id sent again changes nothing and answers success without the link. The screen then says that the change is saved
-      but its link can no longer be shown, and that "Nový odkaz" makes another one.
+      and that "Odkaz a QR" shows the link.
   12. A player cannot get a link or find their page by themselves: there is no public way to ask for one, and no public
       search or answer returns a personal link or opens a player's page by name. They ask at the desk.
+  13. Each player in the list has the action "Odkaz a QR". It shows the player's current link as in item 8, without making a
+      new one: the link keeps working. The link is read only when the action is pressed
+      (`GET /api/admin/t/<id>/players/<player>/personal-link`, `Cache-Control: no-store`); no other answer about players
+      holds it. Who may use it, for which players, and the refusals (`401`, `403`, `404`, and `400` for an id that is not a
+      UUID) are those of "Nový odkaz" (item 10).
+  14. A player whose link has no readable copy (made before #1643, or the key in `.env` was changed) gets
+      `409` `LINK_COPY_UNAVAILABLE`. The screen then says that the link cannot be shown and offers "Nový odkaz", with its
+      confirmation (item 9). The player's old link keeps working until then.
+  15. Each link shown with "Odkaz a QR" writes an audit entry with who, when and the player's id, without the name, the link
+      or its token. A refused request writes none.
 - **Default:** a withdrawn player without a group place who is made active again (item 1) comes back like a new player: in the tournament's latest phase
   (DIV-012 item 1), in no division and not placed by hand; the arrival time is kept (ADM-021). Only while the player cap
   has room (REG-005).
-- **Default:** items 8 and 9: the panel with the link says that it is shown only now and asks the admin to let the
-  player scan the QR code. Once it is closed it cannot be opened again; "Nový odkaz" makes another link. The panel and
-  the action work on a phone (390×844). "Nový odkaz" asks first, with the text "Starý odkaz prestane fungovať.". A
+- **Default:** items 8 and 9: the panel with the link asks the admin to let the player scan the QR code. It
+  looks the same after an add, after "Nový odkaz" and with "Odkaz a QR", which stands before "Nový odkaz" in the player's
+  row. The panel and the actions work on a phone (390×844). "Nový odkaz" asks first, with the text "Starý
+  odkaz prestane fungovať.". A
   player's page that is already open with the old link shows "link not valid" the next time it loads its data; it is
   not told of the change, and until then its open live connection can still receive the times of the player's own
   servings (LIV-011). The result of an import shows no links, because there are too many at once; the admin uses "Nový odkaz"
@@ -243,6 +261,10 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   repeated request id (item 11, which follows from keeping only the hash) settled by default, 2026-12-25. Status back to
   accepted until #1632's build.
   2026-12-25: items 8 to 12 delivered by #1632; status implemented.
+  2026-12-25: owner's decision, 2026-12-25 (#1643, "yes the link is stored and can be opened it is public info anyways and only the
+  admin can show that link again"): items 13 to 15 added, and
+  items 8 and 11 changed: a link is no longer shown only once. The error code, the place of the action and the rest of the
+  Default settled by default, 2026-12-25. Status back to accepted until #1643's build.
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented

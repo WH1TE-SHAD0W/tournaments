@@ -430,18 +430,21 @@ The conventions every module follows, and what it takes to run the app reliably 
   logo placement, the brand-only scope and the logo-only green settled by default, 2026-12-20. Item 4
   changed.
 
-### PLT-013 A server key encrypts the referee PIN copy
-- **Status:** implemented
+### PLT-013 A server key encrypts the copies of the PINs and of the personal links
+- **Status:** accepted
 - **Delivered by:** #1067 (`PIN_ENCRYPTION_KEY` in `lib/env.ts`, the Compose files, `compose/init-env.sh` and `compose/deploy.sh`)
 - **Acceptance:**
-  1. The key that encrypts the stored PIN copy (ADM-004) is read from the server's `.env` (documented in
+  1. The key that encrypts the stored copies, of the PINs (ADM-004, BUF-001) and of the personal links (REG-007
+     item 13), is read from the server's `.env` (documented in
      `.env.example` with no real value); it is never in the repository, a log, an error report or an audit
      entry.
   2. The server refuses to start in production when the key is missing or not 32 bytes (clear message
      without the key); in tests a fixed test key is used.
   3. A copy that cannot be decrypted with the current key (changed key, damaged data) is treated as
-     unavailable (ADM-004 item 9), never as a server error that leaks the data.
+     unavailable (ADM-004 item 9, REG-007 item 14), never as a server error that leaks the data.
 - **History:** 2026-12-18: added for #1067 (settled by default, 2026-12-18).
+  2026-12-25: the key also encrypts the copies of the personal links, each purpose with its own derived key (#1643), settled
+  by default, 2026-12-25; no new variable in `.env`. Status back to accepted until #1643's build.
 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted

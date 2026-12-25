@@ -85,7 +85,9 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
   once the event is over and its divisions are final.
 - A "delete this player" action removes or anonymises everything about that player, including
   audit entries and backups taken afterwards.
-- Personal-link tokens are stored only as hashes. Registration has no key: the open or closed window is
+- Personal-link tokens are stored as hashes and, as a documented exception like the PIN's below, also as an
+  encrypted copy (the same encryption and key, PLT-013) so the admin can show a player's link again (REG-007).
+  Registration has no key: the open or closed window is
   the gate (REG-001). The referee PIN is stored
   as a hash and, as the one documented exception, also as an encrypted copy (authenticated
   encryption, key only in the server's `.env`, PLT-013) so the admin can show it (ADM-004); no
