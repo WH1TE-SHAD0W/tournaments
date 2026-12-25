@@ -1,0 +1,15 @@
+# Managed by Ansible (compose/hetzner, hetzner_host). Do not edit by hand.
+[Unit]
+Description=Host firewall of the tournaments VM (SSH and ICMP only from outside)
+DefaultDependencies=no
+Before=network-pre.target docker.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/tournaments-host.nft
+ExecReload=/usr/sbin/nft -f /etc/tournaments-host.nft
+
+[Install]
+WantedBy=multi-user.target

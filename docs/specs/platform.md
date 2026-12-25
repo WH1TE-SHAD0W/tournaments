@@ -558,8 +558,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   at most once a minute from each server; the Default changed. Status back to accepted until it is built. 2026-12-24: built by #1579.
 
 ### PLT-018 Production falls back to one Hetzner VM, set up from its own folder
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** `compose/hetzner/` (playbooks, role `hetzner_host`, `scripts/hetzner.sh`) and `docs/runbooks/hetzner.md` (#1629)
 - **Acceptance:**
   1. While the PLT-015 cluster cannot run, production is the single-node stack `compose/production.yml` on **one VM
      at Hetzner Cloud in an EU location**. Everything on that VM is done from the folder `compose/hetzner/`: its
@@ -579,4 +579,4 @@ The conventions every module follows, and what it takes to run the app reliably 
   asked. The script reads the inventory from `~/.config/tournaments/inventory.hetzner.yml` unless told otherwise, and
   uses the pinned Ansible of `compose/ansible/requirements.txt`.
 - **History:** 2026-12-25: added at the owner's request (#1629), after the DkIT cluster and its platform were lost on
-  2026-12-25; the Default settled by default, 2026-12-25.
+  2026-12-25; the Default settled by default, 2026-12-25. 2026-12-25: implemented by the PR for #1629.

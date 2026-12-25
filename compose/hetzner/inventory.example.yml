@@ -1,0 +1,20 @@
+---
+# Example inventory for the Hetzner production VM (PLT-018): placeholders only. Copy it OUTSIDE the repository, to
+# ~/.config/tournaments/inventory.hetzner.yml (scripts/hetzner.sh reads it from there), and replace every
+# <placeholder>. Hetzner logs you in as root with your SSH key, so no become password is asked.
+all:
+  children:
+    tournaments_hetzner:
+      hosts:
+        hetzner-production:
+          ansible_host: <vm-address>
+          ansible_user: root
+          ansible_ssh_private_key_file: <path-to-private-key-outside-the-repository>
+          repo_url: https://github.com/<github-owner>/tournaments.git
+          # app_image must match the image name in the Compose files (the APP_IMAGE default), in lowercase, no tag.
+          app_image: ghcr.io/<github-owner>/tournaments
+# Or, to run on the VM itself (clone the repository there, install the pinned Ansible, then run scripts/hetzner.sh):
+#        hetzner-production:
+#          ansible_connection: local
+#          repo_url: https://github.com/<github-owner>/tournaments.git
+#          app_image: ghcr.io/<github-owner>/tournaments

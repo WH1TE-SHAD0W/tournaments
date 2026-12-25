@@ -1,0 +1,28 @@
+---
+# Show the state of the Hetzner production VM (PLT-018 item 1). Read only: changes nothing.
+# Usage: sh scripts/hetzner.sh status
+# Shows the deployed commit, the containers, the host firewall, the backup line and the last backup log lines (that
+# log holds no secrets or player data, compose/backup.crontab). It never reads the .env.
+- name: Show the state of the Hetzner production VM
+  hosts: tournaments_hetzner
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read the state
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          echo "commit:   $(runuser -u {{ deploy_user }} -- git -C {{ repo_dir }} rev-parse HEAD 2>/dev/null || echo 'no clone')"
+          echo "firewall: $(systemctl is-active tournaments-host-firewall.service)"
+          echo "docker:   $(systemctl is-active docker)"
+          docker ps -a --filter label=com.docker.compose.project=tournaments-{{ stack }} \
+            --format '  {{ "{{" }}.Names{{ "}}" }}  {{ "{{" }}.Status{{ "}}" }}'
+          echo "backup line: $(crontab -u {{ deploy_user }} -l 2>/dev/null | grep -c 'compose/backup.sh') installed"
+          tail -n 3 {{ app_root }}/backup.log 2>/dev/null | sed 's/^/  /' || echo "  no backup log yet"
+      register: status_out
+      changed_when: false
+
+    - name: Report the state
+      ansible.builtin.debug:
+        msg: "{{ status_out.stdout_lines }}"

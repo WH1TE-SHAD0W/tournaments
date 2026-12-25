@@ -1,0 +1,82 @@
+---
+# The Hetzner VM has a public address (PLT-018 items 2 and 4). Every check runs before the first change, and SSH is
+# checked before it reloads, so a mistake here never locks the owner out. Runs after the shared vm_setup role.
+
+- name: Refuse to turn SSH passwords off unless this run logs in with a key
+  ansible.builtin.assert:
+    that: ansible_ssh_private_key_file is defined and (ansible_ssh_private_key_file | length > 0)
+    fail_msg: >-
+      The inventory names no ansible_ssh_private_key_file, so this run may log in with a password that would stop
+      working. Set the key in the inventory first. Nothing was changed.
+  when: ansible_connection | default('ssh') != 'local'
+
+# Run on the VM itself (ansible_connection: local), there is no login to check: root's authorized_keys must hold a
+# key instead, so SSH still lets the owner in once passwords are off.
+- name: Read root's authorized_keys on a local run
+  ansible.builtin.stat:
+    path: /root/.ssh/authorized_keys
+  register: hetzner_host_root_keys
+  when: ansible_connection | default('ssh') == 'local'
+
+- name: Refuse to turn SSH passwords off on a local run unless root has an authorized key
+  ansible.builtin.assert:
+    that: hetzner_host_root_keys.stat.exists and hetzner_host_root_keys.stat.size > 0
+    fail_msg: >-
+      /root/.ssh/authorized_keys is missing or empty, so SSH would let nobody in once passwords are off. Add your
+      public key there first. Nothing was changed.
+  when: ansible_connection | default('ssh') == 'local'
+
+- name: Refuse an SSH port that is not a number from 1 to 65535
+  ansible.builtin.assert:
+    that: (hetzner_host_ssh_port | int) >= 1 and (hetzner_host_ssh_port | int) <= 65535
+    fail_msg: "hetzner_host_ssh_port must be a port number. Nothing was changed."
+
+- name: Install age, rclone, cron and nftables for the backups and the host firewall
+  ansible.builtin.apt:
+    name: [age, cron, nftables, rclone]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# sshd uses the first value it reads; files in sshd_config.d are read in name order, so 10- wins over the
+# 50-cloud-init.conf that cloud images (Hetzner's too) ship with PasswordAuthentication yes.
+- name: Turn SSH password and keyboard-interactive login off
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-tournaments.conf
+    content: |
+      # Managed by Ansible (compose/hetzner, hetzner_host). Keys only (PLT-018 item 2).
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: [Check the whole SSH configuration, Reload SSH]
+
+- name: Write the host firewall rules (loopback, replies, ICMP, DHCP replies and SSH only)
+  ansible.builtin.template:
+    src: tournaments-host.nft.j2
+    dest: /etc/tournaments-host.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  register: hetzner_host_nft_rules
+
+- name: Install the host firewall's systemd unit
+  ansible.builtin.template:
+    src: tournaments-host-firewall.service.j2
+    dest: /etc/systemd/system/tournaments-host-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: hetzner_host_nft_unit
+
+# The rules admit replies (ct state established), so this run's SSH connection stays open when they apply.
+- name: Apply the host firewall now and at every boot, before Docker starts
+  ansible.builtin.systemd_service:
+    name: tournaments-host-firewall.service
+    daemon_reload: "{{ hetzner_host_nft_unit is changed }}"
+    state: "{{ 'restarted' if (hetzner_host_nft_rules is changed) else 'started' }}"
+    enabled: true

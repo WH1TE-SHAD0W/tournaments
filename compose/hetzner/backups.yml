@@ -1,0 +1,109 @@
+---
+# Turn on the 5-minute encrypted backups of the Hetzner production VM (PLT-018 item 4, PLT-007). Safe to run again.
+# Usage: sh scripts/hetzner.sh backups
+#
+# Run it after setup.yml, the .env (compose/init-env.sh, with the backup questions answered) and the first deploy.
+# It checks the .env and backup_rclone.conf next to it (mode 600, the deploy user's; their contents are never read
+# or shown), runs compose/backup.sh once and stops unless that run uploaded its dump, and only then installs the
+# stack's line of compose/backup.crontab for the deploy user, replacing an earlier backup line.
+# The cluster uses tournaments-backup.timer (cluster.yml) instead: never run this against a cluster node.
+- name: Turn on the 5-minute backups of the stack
+  hosts: tournaments_hetzner
+  gather_facts: false
+  become: true
+  become_user: "{{ deploy_user }}"
+  vars:
+    backups_env: "{{ app_root }}/.env"
+    backups_rclone: "{{ app_root }}/backup_rclone.conf"
+    backups_script: "{{ repo_dir }}/compose/backup.sh"
+  tasks:
+    - name: Refuse a host without a known stack
+      ansible.builtin.assert:
+        that: stack in ['staging', 'production']
+        fail_msg: "The host's stack in the inventory must be staging or production. Nothing was changed."
+
+    - name: Look for the .env, backup_rclone.conf and the backup script (their contents are never read)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+      loop: ["{{ backups_env }}", "{{ backups_rclone }}", "{{ backups_script }}"]
+      register: backups_files
+
+    - name: Stop unless each file is there, and the two settings files are mode 600 and the deploy user's
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.item == backups_script or (item.stat.mode == '0600' and item.stat.pw_name == deploy_user)
+        fail_msg: >-
+          {{ item.item }} is missing, or is not mode 600 and owned by {{ deploy_user }}. Run setup.yml and
+          compose/init-env.sh (with the backup questions answered) first. Nothing was changed.
+        quiet: true
+      loop: "{{ backups_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # grep -c prints only a count, never a value.
+    - name: Count the backup settings in the .env
+      ansible.builtin.command:
+        argv: [grep, -cE, "^(BACKUP_AGE_RECIPIENT|BACKUP_BUCKET)=", "{{ backups_env }}"]
+      register: backups_settings
+      changed_when: false
+      failed_when: false
+
+    - name: Stop unless the .env sets BACKUP_AGE_RECIPIENT and BACKUP_BUCKET once each
+      ansible.builtin.assert:
+        that: backups_settings.stdout | trim == '2'
+        fail_msg: >-
+          The .env must set BACKUP_AGE_RECIPIENT and BACKUP_BUCKET once each (found {{ backups_settings.stdout | trim }}
+          lines). See docs/runbooks/backup-and-monitoring.md, 2.3. Nothing was changed.
+
+    # Its output names the dump and the object only, never a secret or a row (backup-cluster.sh).
+    - name: Run one backup now
+      ansible.builtin.command:
+        argv: [/bin/sh, "{{ backups_script }}", "{{ stack }}", --env-file, "{{ backups_env }}"]
+      register: backups_run
+      changed_when: true
+      failed_when: false
+
+    - name: Stop unless that backup was uploaded
+      ansible.builtin.assert:
+        that:
+          - backups_run.rc == 0
+          - "'uploaded encrypted as' in (backups_run.stdout ~ backups_run.stderr)"
+        fail_msg: >-
+          The backup did not upload (exit code {{ backups_run.rc }}): {{ (backups_run.stdout ~ ' ' ~ backups_run.stderr) | trim }}
+          See the table in docs/runbooks/backup-and-monitoring.md, 2.4. The 5-minute line was not installed.
+        success_msg: "{{ (backups_run.stdout ~ ' ' ~ backups_run.stderr) | trim }}"
+
+    - name: Read the deploy user's crontab
+      ansible.builtin.command:
+        argv: [crontab, -l]
+      register: backups_crontab
+      changed_when: false
+      failed_when: false
+
+    - name: Build the stack's backup line from compose/backup.crontab
+      ansible.builtin.set_fact:
+        backups_line: >-
+          {{ lookup('ansible.builtin.file', playbook_dir ~ '/../backup.crontab').splitlines()
+             | reject('match', '^\s*(#|$)') | first | regex_replace('backup\.sh production', 'backup.sh ' ~ stack) }}
+
+    # The same as the runbook's command: keeps every other line, drops earlier backup.sh lines, adds this one.
+    - name: Install the 5-minute line, replacing an earlier backup line
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          { crontab -l 2>/dev/null | grep -v 'compose/backup.sh' || true; printf '%s\n' "$LINE"; } | crontab -
+      environment:
+        LINE: "{{ backups_line }}"
+      when: >-
+        (backups_crontab.stdout_lines | select('search', 'compose/backup\.sh') | list) != [backups_line]
+      changed_when: true
+
+    - name: Show the installed backup line
+      ansible.builtin.command:
+        argv: [crontab, -l]
+      register: backups_after
+      changed_when: false
+      failed_when: backups_after.stdout_lines | select('equalto', backups_line) | list | length != 1

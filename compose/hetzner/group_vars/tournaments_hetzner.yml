@@ -1,0 +1,5 @@
+---
+# The Hetzner production VM (PLT-018). The shared settings are group_vars/all.yml (a link to compose/ansible's).
+stack: production
+# The SSH port the host firewall admits; it must be the port SSH listens on.
+hetzner_host_ssh_port: 22
