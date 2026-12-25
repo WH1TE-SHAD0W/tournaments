@@ -5,6 +5,7 @@ import { auditEntries } from '../audit/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { getPublicStandings } from '../public/service.js';
 import { players } from '../registration/schema.js';
+import { setClubPlayer } from '../registration/service.js';
 import { games, matches } from '../scoring/schema.js';
 import { addGroup, addPlayers, beat, pendingMatch, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
@@ -271,7 +272,7 @@ describe('RUL-010 item 5: a tie inside a group that crosses the cut', () => {
     });
   });
 
-  it('RUL-010 AC5, BRK-003 AC4: club and withdrawn players who were level are not in the tie, and a changed mark drops the old decider', async () => {
+  it('RUL-010 AC5, BRK-003 AC4: club and withdrawn players who were level are not in the tie, and a mark set after the decider leaves its order to the others', async () => {
     await withApp(async (ctx) => {
       await seedBase(ctx.db, { count: 1 });
       const [a, b, c, d, e] = await fiveLevel(ctx) as [string, string, string, string, string];
@@ -286,10 +287,11 @@ describe('RUL-010 item 5: a tie inside a group that crosses the cut', () => {
       await playDecider(ctx.db, body.matchIds, inOrder([d, a, b]));
       expect(idsOf((await view(ctx)).qualifiers)).toContain(d);
       expect(idsOf(await groupTable(ctx.db, 'ga')).slice(0, 3)).toEqual([d, a, b]);
-      // d becomes a club player: a and b are left, and a beat b, so nobody has to decide.
-      await ctx.db.update(players).set({ clubPlayer: true }).where(eq(players.id, d));
+      // d becomes a club player: a and b are left in the decided order, so nobody has to decide (RUL-010 item 2, #1622).
+      await setClubPlayer(ctx.db, d, true, 'admin@example.test', 'current');
       const after = await view(ctx);
-      expect(after).toMatchObject({ groupTies: [], settledGroupTies: [], status: 'settled' });
+      expect(after).toMatchObject({ groupTies: [], status: 'settled' });
+      expect(after.settledGroupTies.map((t: { players: Array<{ playerId: string }> }) => idsOf(t.players))).toEqual([[a, b]]);
       expect(idsOf(after.qualifiers)).toContain(a);
     });
   });

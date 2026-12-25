@@ -38,15 +38,27 @@ function separate(group: RankedGroup, ids: readonly string[], criterion: TieCrit
 /**
  * RUL-010 item 5, last Default: only eligible players are in a tie. When a club or withdrawn player is level with the
  * others, those others are tried on the criterion again on their own, and the players who take no place stand after them.
+ * `decidedOf` gives the order of a finished decider that one of its players has left since (item 2: its result stands), or
+ * null. It comes before the criterion, which is then tried only on the players the decider left level.
  */
-export function eligibleTiesOnly(group: RankedGroup, criterion: TieCriterion): RankedGroup {
+export function eligibleTiesOnly(
+  group: RankedGroup,
+  criterion: TieCriterion,
+  decidedOf: (players: readonly TiedPlayer[]) => Ranks | null = () => null,
+): RankedGroup {
+  const order = (ids: readonly string[]): Ranks => {
+    if (ids.length < 2) return [ids];
+    const decided = decidedOf(ids.map((playerId) => ({ playerId, groupId: group.groupId })));
+    if (!decided || decided.length < 2) return separate(group, ids, criterion);
+    return decided.flatMap(order); // every rank is smaller than the tie, so this ends
+  };
   const out = notEligible(group);
   let result = group;
   for (const tie of group.unresolvedTies) {
     const others = tie.filter((id) => out.has(id));
     if (others.length === 0) continue;
     const eligible = tie.filter((id) => !out.has(id));
-    const ranks = eligible.length > 0 ? separate(group, eligible, criterion) : [];
+    const ranks = eligible.length > 0 ? order(eligible) : [];
     // One by one: they take no place, so their order among themselves decides nothing and is no tie to settle.
     result = orderGroupTie(result, tie, [...ranks, ...others.map((id) => [id])]);
   }

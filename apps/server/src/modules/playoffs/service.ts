@@ -43,7 +43,7 @@ import { advanceDecidedMatches } from './advance.js';
 import { previewResultChange as previewKnockOn, type KnockOnPreview, type ResultChange } from './knock-on.js';
 import { resetAfterWinnerChange } from './reset.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
-import { groupTieEntry, readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
+import { deciderId, groupTieEntry, readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, writePlacings, type PlacingsOutcome } from './placings.js';
 // BRK-001 item 2: forcing the group stage complete (list, walkover, cancel); the logic lives in forceGroupStage.ts.
 export { forceCancel, forceWalkover, listUnplayedGroupMatches, type CancelResult, type UnplayedMatch, type UnplayedMatchesView } from './forceGroupStage.js';
@@ -366,6 +366,31 @@ export async function openDeciderMatchIds(db: Db, divisionId: string): Promise<S
   if (input.division.stage !== 'group_stage' || skipsBracketOf(input)) return new Set();
   const { view } = computeQualifiers(input);
   return new Set([view.lastSpotTie?.decider, ...view.groupTies.map((t) => t.decider)].flatMap((d) => d?.matchIds ?? []));
+}
+
+/**
+ * RUL-010 item 2 (#1622): call before a player of the division withdraws or gets a club mark, under the division lock. The
+ * result of a finished decider stands afterwards; one that still waits for a result does not, whatever happens to its
+ * matches later (the walkovers of the withdrawal, a match in play that ends). So the deciders waiting now are noted in
+ * `divisions.tie_draw` (`leftUnfinished`); one that is in use at the next call is judged again. The first call also notes
+ * the deciders nobody uses any more: they were given up before #1622 and stay so.
+ */
+export async function noteUnfinishedDeciders(db: Db, divisionId: string): Promise<void> {
+  const [division] = await db.select({ tieDraw: divisions.tieDraw, stage: divisions.stage }).from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  if (!division || division.tieDraw === null || division.stage !== 'group_stage') return;
+  const read = readStoredDraws(division.tieDraw);
+  if (!read.ok) return;
+  const { input } = await load(db, divisionId);
+  const used = computeQualifiers(input).deciders;
+  const open = new Set(input.deciderMatches.filter((m) => ['scheduled', 'called', 'in_play'].includes(m.status)).map((m) => m.id));
+  const unfinished = (d: StoredDraw): boolean => {
+    const now = used.find((u) => (d.matchIds?.length ? u.matchIds[0] === d.matchIds[0] : u.kind === 'draw' && u.seed === d.seed));
+    if (now) return now.status === 'waiting';
+    // Not used now: a corrected result set it aside, or its players left before.
+    return !read.leftUnfinished || read.leftUnfinished.includes(deciderId(d)) || (d.matchIds ?? []).some((id) => open.has(id));
+  };
+  const leftUnfinished = read.draws.filter((d) => d.kind === 'tie_decider' && unfinished(d)).map(deciderId);
+  await db.update(divisions).set({ tieDraw: serializeDraws({ ...read, leftUnfinished }, read.draws) }).where(eq(divisions.id, divisionId));
 }
 
 /** One draw of a level rank: a seed from the server, the rules' result, ready to store. */
@@ -810,7 +835,7 @@ export async function previewResultChange(db: Db, change: ResultChange): Promise
 
 export const playoffsService = {
   getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches,
-  getFinalPlacings, completeDivision, placingsFixed, previewResultChange, resetAfterWinnerChange,
+  getFinalPlacings, completeDivision, placingsFixed, previewResultChange, resetAfterWinnerChange, noteUnfinishedDeciders,
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */

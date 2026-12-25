@@ -202,8 +202,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-24: wording of `seed_ties` under item 3 follows RUL-010 (#1525, #1533): the level players can be of one group.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** accepted
-- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577; when only some are placed clear: #1597 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`)
+- **Status:** implemented
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577; when only some are placed clear: #1597 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`). A finished decider stands (items 2 and 5): #1622 (`settleDecided`, `packages/rules/src/decidedTie.ts`; `standingEntry` in `apps/server/src/modules/playoffs/drawStore.ts`; `noteUnfinishedDeciders` in `apps/server/src/modules/playoffs/service.ts`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -315,6 +315,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   means, the draw's order, the seeds, several deciders in a row and the second try of the criterion are Defaults under items
   2, 4 and 5 (settled by default, 2026-12-25). Status back to
   accepted until #1622's build.
+  2026-12-25: implemented via #1622; status implemented.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented

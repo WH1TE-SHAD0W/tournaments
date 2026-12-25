@@ -62,6 +62,16 @@ describe('RUL-010 item 5: the criterion among the eligible players', () => {
     const g = eligibleTiesOnly({ ...group('A', ids, [ids], matches), ineligible: ['c'] }, 'head_to_head');
     expect(g).toMatchObject({ ranking: ['d', 'e', 'a', 'b', 'c'], unresolvedTies: [] }); // d beat e, a beat b
   });
+
+  it('RUL-010 AC5: a finished decider comes before it, and it is tried again only on the players the decider left level', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    const matches = ids.flatMap((id, i) => [beat(id, ids[(i + 1) % 5]!), beat(id, ids[(i + 2) % 5]!)]);
+    const g = { ...group('A', ids, [ids], matches), ineligible: ['c'] };
+    const decided = (players: ReadonlyArray<{ playerId: string }>) => (players.length === 4 ? [['b'], ['a', 'd', 'e']] : null);
+    // d beat e and a, e beat a.
+    expect(eligibleTiesOnly(g, 'head_to_head', decided)).toMatchObject({ ranking: ['b', 'd', 'e', 'a', 'c'], unresolvedTies: [] });
+    expect(eligibleTiesOnly(g, 'points_diff', decided)).toMatchObject({ ranking: ['b', 'a', 'd', 'e', 'c'], unresolvedTies: [['a', 'd', 'e']] });
+  });
 });
 
 describe('RUL-010 item 5: which side of the cut a tie is on', () => {

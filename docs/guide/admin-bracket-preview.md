@@ -72,6 +72,10 @@ Several groups work as follows.
   bracket cannot be confirmed.
 - If the tie changes before they are played (a player is withdrawn or marked as a club player, or a result of the
   group or of an earlier decider is corrected), the old deciders leave the queues by themselves. Choose a decider for the new tie.
+- Once every match of the decider has a result, or the draw is made, the result stands. A player you withdraw or mark as
+  a club player afterwards is taken out of the order, and the others keep it: the winner stays through, and if the winner
+  leaves, the next one takes the place. You choose again only for players who are still level for a spot.
+- A club player is never in the tie, and never in a decider match in a queue.
 - If the tie waits on a tie inside a group first, the panel says so and offers no choice yet.
 
 ### A tie inside one group
@@ -86,7 +90,8 @@ It is rare: players of one group are level on everything, and only some of them 
 - If a mini round-robin leaves players level again, choose again for those still level across the line. If they all go
   through, the seed draw orders them.
 - The result is shown under the list, for example **Skupina A: o zhode rozhodol žreb. Postup: …**
-- A decided order stays when you change how many go through. Once a decider has created matches, that number cannot change.
+- A decided order also stays when one of the tied players is withdrawn or marked as a club player.
+- It stays when you change how many go through. Once a decider has created matches, that number cannot change.
 
 ## The seed draw
 When players of different groups are level on everything, **Hráči majú rovnaké poradie** appears. The same happens

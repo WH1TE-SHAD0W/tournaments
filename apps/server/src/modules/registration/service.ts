@@ -122,6 +122,12 @@ async function lockAllDivisions(db: Db, tournamentId: string): Promise<void> {
   }
 }
 
+/** Imported when needed: the playoffs module imports modules that import this one. */
+async function noteUnfinishedDeciders(db: Db, divisionId: string): Promise<void> {
+  const { playoffsService } = await import('../playoffs/service.js');
+  await playoffsService.noteUnfinishedDeciders(db, divisionId);
+}
+
 async function withdrawInTx(db: Db, playerId: string, actorWho: string, tournamentId: string): Promise<WithdrawPlayerResult | null> {
   const tx = db as unknown as DbTransaction;
   await lockRegistrations(db);
@@ -149,6 +155,7 @@ async function withdrawInTx(db: Db, playerId: string, actorWho: string, tourname
   // Before the lock (DIV-009 AC1): out of his group and out of his division, as before.
   if (!locked) await divisionsService.removePlayerFromUnlockedGroup(db, playerId);
 
+  if (locked && existing.divisionId) await noteUnfinishedDeciders(db, existing.divisionId);
   await db
     .update(players)
     .set({
@@ -557,6 +564,7 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
       }
     }
     if (existing.clubPlayer === clubPlayer) return sanitizePlayerRecord(existing);
+    if (clubPlayer && existing.divisionId) await noteUnfinishedDeciders(t, existing.divisionId);
     const [updated] = await tx.update(players).set({ clubPlayer, updatedAt: new Date() }).where(eq(players.id, playerId)).returning();
     await auditService.record(t, {
       who: actorWho,

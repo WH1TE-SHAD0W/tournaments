@@ -78,8 +78,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: item 4's last Default follows DIV-014 item 9 (#1527): "Všetci" covers a player placed later.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
-- **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) by #1557 (`chooseTieDecider` in `apps/server/src/modules/playoffs/service.ts`, through `refillTableQueues`); item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533; item 2 when a mini round-robin leaves only losers, or only winners, level by #1577, and when it places only some players clear by #1597
+- **Status:** implemented
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) by #1557 (`chooseTieDecider` in `apps/server/src/modules/playoffs/service.ts`, through `refillTableQueues`); item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533; item 2 when a mini round-robin leaves only losers, or only winners, level by #1577, and when it places only some players clear by #1597; a finished decider that stands (item 2), and item 4 while a decider is chosen or waits, by #1622
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1). A tie
@@ -114,6 +114,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   level and the spots left (item 1, RUL-010 item 2).
   2026-12-25: owner's answer, 2026-12-25 (#1622): a finished decider's result stands after a withdrawal or a club mark (item
   2, RUL-010 item 2), and a club player never starts a decider (item 4). Status back to accepted until #1622's build.
+  2026-12-25: implemented via #1622; status implemented.
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
