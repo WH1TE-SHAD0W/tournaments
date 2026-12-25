@@ -3,6 +3,7 @@ import { DELETED_TOKEN_HASH, players } from './schema.js';
 import { eq, sql, inArray, and, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
+import { decryptSecretCopy, encryptSecretCopy } from '../../lib/secret-copy.js';
 import { auditService } from '../audit/service.js';
 import { createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { divisionsService, lockDivisions } from '../divisions/service.js';
@@ -185,9 +186,15 @@ export function hashPersonalToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-/** REG-003 item 2: 128 bits of randomness; only its SHA-256 hash is ever stored. */
-function newPersonalToken(): string {
-  return randomBytes(16).toString('hex');
+/**
+ * A new personal link (REG-003 item 2): 128 bits of randomness, and what is stored of it. The hash is how the link is
+ * looked up; the encrypted copy, bound to that hash, is only for the admin's "Odkaz a QR" (REG-007 item 13). Both columns
+ * are always written together, in one statement.
+ */
+function newPersonalToken(): { personalToken: string; stored: { personalTokenHash: string; personalTokenEncrypted: string } } {
+  const personalToken = randomBytes(16).toString('hex');
+  const personalTokenHash = hashPersonalToken(personalToken);
+  return { personalToken, stored: { personalTokenHash, personalTokenEncrypted: encryptSecretCopy('personal-link', personalTokenHash, personalToken) } };
 }
 
 interface CreatePlayerOptions {
@@ -352,9 +359,8 @@ async function createPlayerInPool(
     // REG-008 item 2: under the registration lock, so two players cannot take one nickname at the same moment.
     await assertNicknameFree(tx as unknown as Db, tournament.id, nameChoice.nickname);
 
-    // REG-003 AC2: 128-bit random token; only its SHA-256 hash is stored.
-    const rawToken = newPersonalToken();
-    const personalTokenHash = hashPersonalToken(rawToken);
+    // REG-003 AC2: 128-bit random token; its SHA-256 hash and an encrypted copy are stored.
+    const { personalToken, stored: storedToken } = newPersonalToken();
 
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
     const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age, sex: input.sex ?? null }, tournament.id);
@@ -374,7 +380,7 @@ async function createPlayerInPool(
       tournamentId: tournament.id, // ADM-011 item 7
       divisionId: null, // REG-006 AC1: new players always enter the shared pool
       phase: await latestPhase(tx as unknown as Db, tournament.id), // REG-006 item 1, DIV-012 item 1: the latest phase
-      personalTokenHash,
+      ...storedToken,
       isDuplicate: possibleDuplicates.length > 0,
       arrivedAt,
     }).returning({
@@ -421,7 +427,7 @@ async function createPlayerInPool(
         createdAt: inserted.createdAt,
         updatedAt: inserted.updatedAt,
       },
-      personalToken: rawToken,
+      personalToken,
     };
   });
 }
@@ -620,7 +626,7 @@ export interface PersonalLinkAnswer {
 
 /**
  * REG-007 items 9 and 10 (#1632): replaces the player's personal link. The old token stops working because its hash is
- * gone; the new one is returned once and only its hash is kept (PRV-005 item 10). The row is locked first, so a deletion
+ * gone; the new one is returned, and its hash and encrypted copy replace the old ones (PRV-005 items 1 and 10). The row is locked first, so a deletion
  * at the same moment is either seen here (null, as for an unknown player) or runs afterwards and removes the new hash
  * too. `updatedAt`, the record's version, stays: nothing an admin's open screen shows has changed.
  */
@@ -630,9 +636,33 @@ export async function renewPersonalLink(db: Db, playerId: string, actorWho = 'ad
     const tid = await scopeTournamentId(t, tournamentId);
     const [existing] = await tx.select({ hash: players.personalTokenHash }).from(players).where(playerOf(playerId, tid)).limit(1).for('update');
     if (!existing || existing.hash === DELETED_TOKEN_HASH) return null;
-    const personalToken = newPersonalToken();
-    await tx.update(players).set({ personalTokenHash: hashPersonalToken(personalToken) }).where(eq(players.id, playerId));
+    const { personalToken, stored } = newPersonalToken();
+    await tx.update(players).set(stored).where(eq(players.id, playerId));
     await auditService.record(t, { who: actorWho, what: 'player.personal_link', before: null, after: null, playerId });
+    return { personalToken, tournamentId: tid };
+  });
+}
+
+/**
+ * REG-007 items 13 to 15 (#1643), "Odkaz a QR": the player's current link, read from its encrypted copy; nothing about the
+ * link changes. Null for an unknown or deleted player; no readable copy is `409 LINK_COPY_UNAVAILABLE`. The audit entry
+ * (the player's id only) is written in the same transaction, so a link is never shown without one. The row is locked, so
+ * a deletion at the same moment is either seen here or runs afterwards and cleans the entry too.
+ */
+export async function showPersonalLink(db: Db, playerId: string, actorWho = 'admin@tournaments.sk', tournamentId?: string): Promise<{ personalToken: string; tournamentId: string } | null> {
+  return await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    const tid = await scopeTournamentId(t, tournamentId);
+    const [existing] = await tx
+      .select({ hash: players.personalTokenHash, copy: players.personalTokenEncrypted })
+      .from(players)
+      .where(playerOf(playerId, tid))
+      .limit(1)
+      .for('update');
+    if (!existing || existing.hash === DELETED_TOKEN_HASH) return null;
+    const personalToken = decryptSecretCopy('personal-link', existing.hash, existing.copy);
+    if (personalToken === null) throw new AppError(409, ERROR_CODES.LINK_COPY_UNAVAILABLE);
+    await auditService.record(t, { who: actorWho, what: 'player.personal_link_show', before: null, after: null, playerId });
     return { personalToken, tournamentId: tid };
   });
 }
@@ -1002,7 +1032,7 @@ export async function executeBulkImport(
           sex: row.sex!,
           status,
           source: 'admin',
-          personalTokenHash: hashPersonalToken(newPersonalToken()),
+          ...newPersonalToken().stored,
           isDuplicate: row.status === 'possible_duplicate',
           // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
           clubPlayer: row.clubPlayer,

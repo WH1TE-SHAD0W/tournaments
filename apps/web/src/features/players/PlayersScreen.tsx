@@ -17,7 +17,7 @@ import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { DeleteDialog, type DeleteOutcome } from './DeleteDialog';
-import { NewLinkDialog, PersonalLinkDialog, type ShownLink } from './PersonalLinkDialogs';
+import { CurrentLinkDialog, NewLinkDialog, PersonalLinkDialog, type ShownLink } from './PersonalLinkDialogs';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
 import { OddNicknames } from './OddNicknames';
@@ -84,9 +84,11 @@ export function PlayersScreen() {
   const [deleting, setDeleting] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   /** The "Nový odkaz" confirmation, and the link being shown after it or after an add (REG-007 items 8 and 9). */
   const [renewing, setRenewing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
+  /** "Odkaz a QR": whose current link is open (REG-007 item 13). */
+  const [showing, setShowing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   const [shownLink, setShownLink] = useState<{ link: ShownLink; opener: HTMLElement | null } | null>(null);
   /** A row dialog is open: the other actions that open a dialog are off. */
-  const rowDialogOpen = withdrawing !== null || deleting !== null || renewing !== null || shownLink !== null;
+  const rowDialogOpen = withdrawing !== null || deleting !== null || renewing !== null || showing !== null || shownLink !== null;
   const restoreFocusTo = useRef<HTMLElement | null>(null);
   /** Changes on every new action: the review clears its accepted notice then (REG-005 AC2). */
   const [actionToken, setActionToken] = useState(0);
@@ -336,7 +338,31 @@ export function PlayersScreen() {
     focusNoticeNext.current = true;
   }
 
-  /** The link leaves the page with its dialog: it cannot be opened again (REG-007 item 8). */
+  function openCurrentLink(player: AdminPlayer, opener: HTMLElement) {
+    clearNotices();
+    setShowing({ player, opener });
+  }
+
+  function closeCurrentLink() {
+    restoreFocusTo.current = showing?.opener ?? null;
+    setShowing(null);
+  }
+
+  /** The player is no longer in the tournament. */
+  function currentLinkGone() {
+    setShowing(null);
+    refreshAfterChange();
+    setNotice(t('link.show.gone'));
+    focusNoticeNext.current = true;
+  }
+
+  /** No readable copy (item 14): the "Nový odkaz" confirmation takes the dialog's place. */
+  function renewInstead() {
+    setRenewing(showing);
+    setShowing(null);
+  }
+
+  /** The link leaves the page with its dialog; "Odkaz a QR" reads it again (REG-007 items 8 and 13). */
   function closeShownLink() {
     restoreFocusTo.current = shownLink?.opener ?? null;
     setShownLink(null);
@@ -368,7 +394,7 @@ export function PlayersScreen() {
       // The server says where the player went: the pool, or the waitlist when the tournament is full.
       const text = result.status === 'waitlist' ? t('notice.waitlist') : t('notice.added');
       setNotice(result.isDuplicate ? `${text} ${t('notice.duplicate')}` : text);
-      // REG-007 item 8: the player's link, once. The focus goes to its dialog now and to the add button when it closes.
+      // REG-007 item 8: the player's link. The focus goes to its dialog now and to the add button when it closes.
       setShownLink({ link: { ...result.link, name: playerNameText(result.player), after: 'add' }, opener: form?.opener ?? null });
       setForm(null);
       return;
@@ -425,6 +451,7 @@ export function PlayersScreen() {
         onEdit={(player, opener) => openEdit(player, opener)}
         onWithdraw={openWithdraw}
         onDelete={openDelete}
+        onShowLink={openCurrentLink}
         onNewLink={openNewLink}
         selectedIds={selection}
         onToggle={toggleOne}
@@ -590,6 +617,7 @@ export function PlayersScreen() {
         {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawingNow ?? withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
         {deleting && <DeleteDialog key={deleting.player.id} player={deletingNow ?? deleting.player} onCancel={cancelDelete} onDone={deleteDone} onRefresh={refreshAfterChange} />}
         {renewing && <NewLinkDialog key={renewing.player.id} player={renewing.player} onCancel={cancelNewLink} onDone={newLinkDone} />}
+        {showing && <CurrentLinkDialog key={showing.player.id} player={showing.player} onClose={closeCurrentLink} onGone={currentLinkGone} onRenew={renewInstead} />}
         {shownLink && <PersonalLinkDialog link={shownLink.link} onClose={closeShownLink} />}
         {importing && (
           <ImportDialog

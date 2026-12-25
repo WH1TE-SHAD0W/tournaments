@@ -6,6 +6,8 @@ import { createLogger } from './logger.js';
 import { createTestDatabase } from './test-db.js';
 import { session, user, verification } from '../modules/auth/schema.js';
 import { rateLimits } from '../modules/rate-limit/schema.js';
+import { DELETED_TOKEN_HASH, players } from '../modules/registration/schema.js';
+import { getOrCreateTournament } from '../modules/tournament/service.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -82,6 +84,18 @@ describe('PRV-003 item 4: rows that are no longer needed go by themselves', () =
     await vi.waitFor(() => expect(lines.length).toBeGreaterThan(1), { timeout: 5000 });
     await t.db.execute(sql`ALTER TABLE rate_limits_moved RENAME TO rate_limits`);
     await vi.waitFor(async () => expect(await counters()).toEqual(['valid']), { timeout: 5000 });
+  });
+
+  it('PRV-004 AC1: a link copy that an older version of the app left on a deleted player goes, every other copy stays', async () => {
+    const tournamentId = (await getOrCreateTournament(t.db)).id;
+    await t.db.insert(players).values([
+      { tournamentId, name: 'Anonymný hráč', personalTokenHash: DELETED_TOKEN_HASH, personalTokenEncrypted: 'left-over-not-real' },
+      { tournamentId, name: 'Jana Kováčová', personalTokenHash: 'hash-not-real', personalTokenEncrypted: 'copy-not-real' },
+      { tournamentId, name: 'Peter Novák', personalTokenHash: 'hash-not-real-2' },
+    ]);
+    timer = startExpiredRowCleanup(t.db, { firstAfterMs: 10, everyMs: HOUR });
+    const copies = async () => Object.fromEntries((await t.db.select().from(players)).map((p) => [p.name, p.personalTokenEncrypted]));
+    await vi.waitFor(async () => expect(await copies()).toEqual({ 'Anonymný hráč': null, 'Jana Kováčová': 'copy-not-real', 'Peter Novák': null }), { timeout: 5000 });
   });
 
   it('PRV-003 item 4: nothing is removed at the very moment it stops being valid, and it is right after', async () => {

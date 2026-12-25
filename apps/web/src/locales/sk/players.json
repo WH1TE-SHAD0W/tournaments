@@ -221,6 +221,15 @@
     "row": "Nový odkaz",
     "rowLabel": "Nový odkaz pre hráča {{name}}",
     "close": "Zavrieť",
+    "show": {
+      "row": "Odkaz a QR",
+      "rowLabel": "Odkaz a QR hráča {{name}}",
+      "loading": "Načítava sa odkaz…",
+      "failed": "Odkaz sa nepodarilo načítať.",
+      "retry": "Skúsiť znova",
+      "unavailable": "Tento odkaz sa nedá zobraziť, lebo server nemá jeho kópiu. Hráčovi, ktorý ho má, funguje ďalej. Ak ho nemá, vytvorte mu nový.",
+      "gone": "Hráč sa v turnaji nenašiel. Zoznam sa obnovuje."
+    },
     "confirm": {
       "title": "Vytvoriť nový odkaz pre hráča {{name}}?",
       "text": "Starý odkaz prestane fungovať. Hráč bude potrebovať nový.",
@@ -230,7 +239,7 @@
     },
     "shown": {
       "title": "Osobný odkaz hráča {{name}}",
-      "onlyNow": "Odkaz sa zobrazí iba teraz. Nechajte hráča naskenovať QR kód telefónom.",
+      "scan": "Nechajte hráča naskenovať QR kód telefónom.",
       "qr": "QR kód s osobným odkazom hráča",
       "linkLabel": "Osobný odkaz",
       "copy": "Kopírovať odkaz",
@@ -239,8 +248,8 @@
       "done": "Hotovo"
     },
     "lost": {
-      "add": "Hráč je uložený, ale jeho odkaz sa už nedá zobraziť. Ďalší vytvoríte tlačidlom Nový odkaz v zozname hráčov.",
-      "renew": "Nový odkaz je uložený a starý už nefunguje, ale nový sa už nedá zobraziť. Ďalší vytvoríte tlačidlom Nový odkaz v zozname hráčov."
+      "add": "Hráč je uložený. Jeho odkaz zobrazíte tlačidlom Odkaz a QR v zozname hráčov.",
+      "renew": "Nový odkaz je uložený a starý už nefunguje. Nový zobrazíte tlačidlom Odkaz a QR v zozname hráčov."
     },
     "gone": "Hráč sa v turnaji nenašiel, nový odkaz sa nevytvoril. Zoznam sa obnovuje.",
     "noAnswer": "Nie je isté, či sa nový odkaz vytvoril: odpoveď servera nedorazila. Skúste to znova.",

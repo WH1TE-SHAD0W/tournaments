@@ -7,7 +7,7 @@ const MUST_PASS = ['id', 'name', 'date', 'venue', 'stage', 'divisions', 'pinned'
 const MUST_REFUSE = [
   'ages', 'tokens', 'emails', 'playerage', 'birthday', 'lockedBy', 'locked_by', 'hashes', 'phones',
   'age', 'minAge', 'maxAge', 'playerAge', 'sex', 'sexRule', 'gender', 'birthYear', 'birth_date', 'phone', 'phoneNumber',
-  'email', 'contactEmail', 'parentConsent', 'personalToken', 'tokenHash', 'registrationKey', 'refereePin', 'pinVersion',
+  'email', 'contactEmail', 'parentConsent', 'personalToken', 'personalTokenEncrypted', 'personal_token_encrypted', 'tokenHash', 'registrationKey', 'refereePin', 'pinVersion',
   'refereeDeviceId', 'lock_device_id', 'lockExpiry', 'settings', 'password', 'secret',
   // ADM-019 items 1 and 5 (PRV-001 item 5): no public endpoint returns the club-player mark.
   'clubPlayer', 'club_player', 'clubPlayers', 'club',

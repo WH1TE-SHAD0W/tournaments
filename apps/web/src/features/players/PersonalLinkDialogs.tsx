@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Link2, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTranslation } from 'react-i18next';
@@ -7,11 +7,11 @@ import { translateErrorCode } from '@/lib/i18n';
 import { buildPersonalLink } from '@/lib/personal-link';
 import { playerNameText } from '@/lib/player-name';
 import { RpcError, isUnanswered } from '@/lib/rpc';
-import { adminRequest } from '../admin/admin-api';
-import { renewPersonalLink, type AdminPlayer, type PersonalLink } from './players-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
+import { fetchPersonalLink, renewPersonalLink, type AdminPlayer, type PersonalLink } from './players-api';
 
-/** A link to show once: whose it is and what made it; a null token means its first answer was lost (REG-007 item 11). */
-export type ShownLink = PersonalLink & { name: string; after: 'add' | 'renew' };
+/** A link to show: whose it is and what made it; a null token means its first answer was lost (REG-007 item 11). */
+export type ShownLink = PersonalLink & { name: string; after: 'add' | 'renew' | 'show' };
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -133,13 +133,14 @@ export function NewLinkDialog({
 }
 
 /**
- * The player's personal link, once (REG-007 item 8): text, QR code and a copy button, the parts of the registration's
+ * The player's personal link (REG-007 items 8 and 13): text, QR code and a copy button, the parts of the registration's
  * confirmation page. The link lives only in this dialog's props: never in the browser's storage or the address.
  */
 export function PersonalLinkDialog({ link, onClose }: { link: ShownLink; onClose: () => void }) {
   const { t } = useTranslation('players');
   const done = useRef<HTMLButtonElement>(null);
   const [copy, setCopy] = useState<'copied' | 'failed' | null>(null);
+  const lost = link.after === 'add' ? 'link.lost.add' : 'link.lost.renew';
   const url = link.token === null ? null : `${window.location.origin}${buildPersonalLink(link.token, link.tournamentId)}`;
 
   async function copyLink(text: string) {
@@ -154,7 +155,7 @@ export function PersonalLinkDialog({ link, onClose }: { link: ShownLink; onClose
   return (
     <DialogShell title={t('link.shown.title', { name: link.name })} busy={false} first={done} onClose={onClose}>
       <div id="personal-link-text" className="admin-dialog-text">
-        <p>{url === null ? t(`link.lost.${link.after}`) : t('link.shown.onlyNow')}</p>
+        <p>{url === null ? t(lost) : t('link.shown.scan')}</p>
       </div>
       {url !== null && (
         <>
@@ -182,6 +183,78 @@ export function PersonalLinkDialog({ link, onClose }: { link: ShownLink; onClose
         <button type="button" className="admin-primary-button" ref={done} onClick={onClose}>
           {t('link.shown.done')}
         </button>
+      </div>
+    </DialogShell>
+  );
+}
+
+/**
+ * "Odkaz a QR" (REG-007 items 13 and 14): reads the player's current link once, when the dialog opens, because every read
+ * is audited: no refetch on focus or reconnect, and the answer is dropped from the cache when the dialog closes. Without a
+ * readable copy it offers "Nový odkaz" instead.
+ */
+export function CurrentLinkDialog({
+  player,
+  onClose,
+  onGone,
+  onRenew,
+}: {
+  player: AdminPlayer;
+  onClose: () => void;
+  /** The player is no longer in the tournament. */
+  onGone: () => void;
+  onRenew: () => void;
+}) {
+  const { t } = useTranslation('players');
+  const queryClient = useQueryClient();
+  const close = useRef<HTMLButtonElement>(null);
+  const name = playerNameText(player);
+  const link = useQuery({
+    queryKey: [...adminKey('players', 'personal-link'), player.id],
+    queryFn: () => adminRequest(queryClient, () => fetchPersonalLink(player.id)),
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const code = link.error instanceof RpcError ? link.error.code : null;
+  const gone = code === 'NOT_FOUND';
+  useEffect(() => {
+    if (gone) onGone();
+    // Once, when the answer says so: `onGone` is a new function on every render of the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
+
+  if (link.data) return <PersonalLinkDialog link={{ ...link.data, name, after: 'show' }} onClose={onClose} />;
+
+  const unavailable = code === 'LINK_COPY_UNAVAILABLE';
+  const failure = !link.isError || unavailable || gone ? null : code ? `${t('link.show.failed')} ${translateErrorCode(code)}` : `${t('link.show.failed')} ${t('states.error.network')}`;
+  return (
+    <DialogShell title={t('link.shown.title', { name })} busy={false} first={close} onClose={onClose}>
+      <div id="personal-link-text" className="admin-dialog-text">
+        {link.isFetching && <p role="status">{t('link.show.loading')}</p>}
+        {unavailable && <p>{t('link.show.unavailable')}</p>}
+        {failure && !link.isFetching && (
+          <p className="admin-form-error" role="alert">
+            {failure}
+          </p>
+        )}
+      </div>
+      <div className="admin-dialog-actions">
+        <button type="button" className="admin-secondary-button" ref={close} onClick={onClose}>
+          {t('link.close')}
+        </button>
+        {unavailable && (
+          <button type="button" className="admin-primary-button" onClick={onRenew}>
+            {t('link.row')}
+          </button>
+        )}
+        {failure && (
+          <button type="button" className="admin-primary-button" onClick={() => void link.refetch()} disabled={link.isFetching}>
+            {t('link.show.retry')}
+          </button>
+        )}
       </div>
     </DialogShell>
   );

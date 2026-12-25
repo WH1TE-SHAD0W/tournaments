@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournamentId, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournamentId, showPersonalLink, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
 import { addPlayerSchema, adminPlayersQuerySchema, arrivedSchema, clubPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
 import { getEventDataStatus, removeEventData } from './event-data.js';
@@ -162,6 +162,18 @@ export function createRegistrationRoutes(db: Db) {
         const updated = await setArrived(db, c.req.param('id'), arrived, actorOf(c), routeTournamentId(c));
         if (!updated) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         return c.json({ player: updated });
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
+        throw err;
+      }
+    })
+    // REG-007 items 13 to 15 (#1643), "Odkaz a QR": the current link, audited. A GET, so its answer is never a stored reply.
+    .get('/:id/personal-link', validateRequest({ param: playerIdParamSchema }), async (c) => {
+      try {
+        c.header('Cache-Control', 'no-store');
+        const link = await showPersonalLink(db, c.req.param('id'), actorOf(c), routeTournamentId(c));
+        if (!link) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+        return c.json(link);
       } catch (err) {
         if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
         throw err;

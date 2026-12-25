@@ -43,9 +43,9 @@ match and table, and a banner **VYHLÁSENÝ** when they are called to a table ([
 - **A list says it could not be loaded**, with **Skúsiť znova**: press it. A failed list is never shown as empty.
 - **Pavúk zatiaľ nie je** on **Play-off**: no bracket is confirmed yet ([playoffs.md](playoffs.md)).
 - **A player lost their personal link.** The phone they registered on keeps it, so the **Hráč** tab there still works.
-  The desk cannot show the link again: only its hash is stored, and issuing a new one is not in the spec (REG-003). The
-  player can follow everything on the public tabs.
-- **A player's link says it is not valid.** Their registration was removed or merged; ask them to come to the desk.
+  At the desk, **Odkaz a QR** in the players list shows the link again ([how](admin-players.md#show-a-players-link-odkaz-a-qr)).
+- **A player's link says it is not valid.** The desk replaced it with a new one, or their registration was removed or
+  merged; ask them to come to the desk.
 
 ## Not built yet
 - Highlighting the live match and the finalists' paths on the bracket (#440).

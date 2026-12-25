@@ -79,8 +79,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-24: the server's 5-second limit on the Turnstile check settled by default (#1558).
 
 ### REG-003 A registered player gets a personal link
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027; item 1's `/t/<id>/player?token=` link and item 5 in the browser (the link is kept per tournament, `apps/web/src/lib/personal-link.ts`): #1030; item 6 (the check-in message on the confirmation page, `RegistrationConfirmation.tsx`; tests `states.test.tsx`, `e2e/registration-states.spec.ts`): #1479; item 6's Default for the registration form's wording: #1520
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027; item 1's `/t/<id>/player?token=` link and item 5 in the browser (the link is kept per tournament, `apps/web/src/lib/personal-link.ts`): #1030; item 6 (the check-in message on the confirmation page, `RegistrationConfirmation.tsx`; tests `states.test.tsx`, `e2e/registration-states.spec.ts`): #1479; item 6's Default for the registration form's wording: #1520; item 2's encrypted copy by #1643 (`players.personal_token_encrypted`, migration 0032; test `personal-link.test.ts`)
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link
      `/t/<id>/player?token=<token>` under the tournament they registered for,
@@ -109,6 +109,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-25: owner's decision, 2026-12-25 (#1643, "yes the link is stored and can be opened it is public info anyways and only the
   admin can show that link again"): item 2 adds the encrypted
   copy. Status back to accepted until #1643's build.
+  2026-12-25: item 2's encrypted copy delivered by #1643; status implemented.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
@@ -164,8 +165,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`); items 13 to 15 and the changes to items 8 and 11 wait for #1643
+- **Status:** implemented
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`); items 13 to 15 and the changes to items 8, 9 and 11 by #1643 (`showPersonalLink` in `service.ts`, `CurrentLinkDialog` in `PersonalLinkDialogs.tsx`; the same tests)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -269,6 +270,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   admin can show that link again"): items 13 to 15 added, and
   items 8, 9 and 11 changed: a link is no longer shown only once. The error code, the place of the action and the rest of the
   Default settled by default, 2026-12-25. Status back to accepted until #1643's build.
+  2026-12-25: items 13 to 15 and the changes to items 8, 9 and 11 delivered by #1643; status implemented.
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented

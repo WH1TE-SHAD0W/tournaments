@@ -7,9 +7,9 @@ const COPY_PREFIX = 'pc1.';
 /**
  * What a copy is for. Each purpose gets its own key derived from the one `.env` key (HKDF with its own label), so a
  * copy of one secret cannot be read as a copy of another (PLT-013): the referee PIN (ADM-004) and the buffet PIN
- * (BUF-001 item 2).
+ * (BUF-001 item 2), and the token of a player's personal link (REG-007 item 13).
  */
-export type SecretCopyPurpose = 'referee-pin' | 'buffet-pin';
+export type SecretCopyPurpose = 'referee-pin' | 'buffet-pin' | 'personal-link';
 
 function keyFor(purpose: SecretCopyPurpose): Buffer {
   return Buffer.from(hkdfSync('sha256', getPinEncryptionKey(), Buffer.alloc(0), `tournaments/secret-copy/${purpose}-v1`, 32));
@@ -17,8 +17,8 @@ function keyFor(purpose: SecretCopyPurpose): Buffer {
 
 /**
  * An encrypted copy of a short secret (ADM-004 item 4, PRV-005 item 1): AES-256-GCM with a fresh random 12-byte nonce.
- * `scope` (the tournament id) is the additional authenticated data, so a copy moved to another tournament's row does
- * not open. The plaintext is never logged or returned from here.
+ * `scope` is the additional authenticated data, so a copy moved elsewhere does not open: the tournament id for a PIN,
+ * the token's hash for a personal link (so a copy beside another hash, left by an older version of the app, is unreadable). The plaintext is never logged or returned from here.
  */
 export function encryptSecretCopy(purpose: SecretCopyPurpose, scope: string, plaintext: string): string {
   const nonce = randomBytes(12);
@@ -29,7 +29,7 @@ export function encryptSecretCopy(purpose: SecretCopyPurpose, scope: string, pla
 }
 
 /**
- * The plaintext of a copy, or null when it cannot be read: no copy, another key in `.env`, another tournament, or
+ * The plaintext of a copy, or null when it cannot be read: no copy, another key in `.env`, another scope, or
  * damaged data (PLT-013 item 3). Never throws, so an unreadable copy is never a server error that leaks the data.
  */
 export function decryptSecretCopy(purpose: SecretCopyPurpose, scope: string, stored: string | null | undefined): string | null {

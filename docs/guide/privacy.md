@@ -9,9 +9,11 @@ This page says what the app already does by itself, what the admin does on reque
 - **The registration form explains the data use**: why each field is asked, that names and results stay in the
   tournament history, and how to ask for deletion ([player-registration.md](player-registration.md)). Under 16, a parent
   or guardian ticks the consent box.
-- **Secrets are stored as hashes**: the personal-link tokens, which the admin screens cannot show again. Registration
-  has no key: its QR code is the tournament's plain address, and only the open window lets anyone register. The referee PIN is the one exception (PRV-005 item 1): besides its hash it has an encrypted copy, whose
-  key is only in the server's `.env`, so the setup screen can show it on **Zobraziť aktuálny PIN** ([admin-tournament.md](admin-tournament.md)).
+- **Secrets are stored as hashes.** Two of them also have an encrypted copy, whose key is only in the server's `.env`, so
+  the console can show them again (PRV-005 item 1): the referee PIN, on **Zobraziť aktuálny PIN**
+  ([admin-tournament.md](admin-tournament.md)), and a player's personal link, on **Odkaz a QR**
+  ([admin-players.md](admin-players.md#show-a-players-link-odkaz-a-qr)). A copy of the database alone reveals neither.
+  Registration has no key: its QR code is the tournament's plain address, and only the open window lets anyone register.
   The audit log never holds any of them.
 - **The log of `cloudflared`**, the tunnel to the internet, can hold the token of a personal link or of an admin's emailed
   link (PRV-005 item 6): it notes the full address of a request that failed or was cancelled. The output of a failed

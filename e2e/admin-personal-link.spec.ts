@@ -1,7 +1,7 @@
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test';
 import { signInAdminPage, startSweepStack, SWEEP_PLAYER_NAMES, type SweepStack } from './route-sweep';
 
-// REG-007 items 8 and 9 (#1632): the player's personal link at the desk, at phone (390x844) and TV (1920x1080) size, on
+// REG-007 items 8, 9 and 13 (#1632, #1643): the player's personal link at the desk, at phone (390x844) and TV (1920x1080) size, on
 // the real server (route sweep stack, #733). Names are synthetic (docs/05-slovak.md).
 const expect = baseExpect.configure({ timeout: 15000 });
 
@@ -34,7 +34,7 @@ test.describe('REG-007: the personal link at the desk, on the real server', () =
     await stack?.stop();
   });
 
-  test('REG-007 AC8, AC9: the admin adds a player and sees the link with its QR code; "Nový odkaz" replaces it', async ({ page, browser }) => {
+  test('REG-007 AC8, AC9, AC13: the admin adds a player and sees the link with its QR code; "Odkaz a QR" shows it again; "Nový odkaz" replaces it', async ({ page, browser }) => {
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     await page.goto(`${web}/admin/t/current/players`);
@@ -57,6 +57,12 @@ test.describe('REG-007: the personal link at the desk, on the real server', () =
     await phone.goto(first);
     await expect(phone.getByText('Zuzana Bieliková').first()).toBeVisible();
 
+    // The desk shows the same link again, also after a reload, and it keeps working.
+    await page.goto(`${web}/admin/t/current/players`);
+    await page.getByRole('button', { name: 'Odkaz a QR hráča Zuzana Bieliková' }).click();
+    expect((await linkOf(page, dialog)) === first).toBe(true);
+    await dialog.getByRole('button', { name: 'Hotovo' }).click();
+
     await page.getByRole('button', { name: 'Nový odkaz pre hráča Zuzana Bieliková' }).click();
     await expect(dialog.getByText(/^Starý odkaz prestane fungovať\./)).toBeVisible();
     await dialog.getByRole('button', { name: 'Vytvoriť nový odkaz' }).click();
@@ -76,12 +82,14 @@ test.describe('REG-007: the personal link at the desk, on the real server', () =
     await Promise.all([phone, stranger, again].map((p) => p.context().close()));
   });
 
-  test('REG-007 AC9: the row action is a 44 px button for a player who was already in the list', async ({ page }) => {
+  test('REG-007 AC9, AC13: the row actions are 44 px buttons for a player who was already in the list', async ({ page }) => {
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     await page.goto(`${web}/admin/t/current/players`);
-    const button = page.getByRole('button', { name: `Nový odkaz pre hráča ${SWEEP_PLAYER_NAMES[0]!}` });
-    await button.scrollIntoViewIfNeeded();
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const label of ['Nový odkaz pre hráča', 'Odkaz a QR hráča']) {
+      const button = page.getByRole('button', { name: `${label} ${SWEEP_PLAYER_NAMES[0]!}` });
+      await button.scrollIntoViewIfNeeded();
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
   });
 });

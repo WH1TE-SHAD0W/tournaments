@@ -178,6 +178,8 @@ describe('PRV-003: age, sex, phone and email are removed after the event (#438)'
   });
 
   it('PRV-003 AC1: confirmed, it removes every player\'s age, sex, phone and email, also from audit entries and stored replies', async () => {
+    const links = () => db.select({ id: players.id, hash: players.personalTokenHash, copy: players.personalTokenEncrypted }).from(players).orderBy(players.id);
+    const linksBefore = await links();
     const requestId = randomUUID();
     const res = await asOwner('/event-data/remove', post({ confirm: true }, requestId));
     expect(res.status).toBe(200);
@@ -188,6 +190,9 @@ describe('PRV-003: age, sex, phone and email are removed after the event (#438)'
 
     const own = await db.select().from(players).where(eq(players.tournamentId, ids.a));
     for (const p of own) expect(p).toMatchObject({ age: null, sex: null, phone: null, email: null });
+    // PRV-003 AC2 (#1643): the link stays, with its hash and its encrypted copy.
+    expect(linksBefore.every((link) => link.copy !== null)).toBe(true);
+    expect(await links()).toEqual(linksBefore);
     // Her phone and email are nowhere in the database any more.
     expect(await rowsContaining(db, PHONE)).toEqual([]);
     expect(await rowsContaining(db, EMAIL)).toEqual([]);
