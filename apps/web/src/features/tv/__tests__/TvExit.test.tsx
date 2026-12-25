@@ -148,7 +148,7 @@ describe('DSH-007 AC1 (#1310): the fullscreen toggle in the TV footer', () => {
   it('DSH-007 AC1: Default: a browser without fullscreen support shows no toggle, only the exit link', async () => {
     renderTvRoute();
     expect(await screen.findByRole('link', { name: 'Späť na turnaj' })).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.querySelectorAll('button:not(.tv-controls button)')).toHaveLength(0);
     expect(fullscreenSupported(document as never)).toBe(false);
   });
 });

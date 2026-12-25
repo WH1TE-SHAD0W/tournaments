@@ -441,6 +441,52 @@ async function progressProblems(page: Page): Promise<string[]> {
   });
 }
 
+/** Moves the mouse over the page's title, so the rotation controls show and no dot is pointed at. */
+let nudge = 0;
+async function wakeControls(page: Page) {
+  nudge = (nudge + 1) % 50;
+  await page.mouse.move(300 + nudge, 150);
+  await expect(page.locator('.tv-controls')).toHaveAttribute('data-awake', 'true');
+}
+
+/**
+ * DSH-007 AC14, AC16: what is wrong with the rotation controls on the view on screen: shown, they must stand inside the
+ * footer without meeting its other controls or cutting off their own, every control large enough, and the page's room
+ * and cards must be exactly where they are without them.
+ */
+async function controlsProblems(page: Page): Promise<string[]> {
+  await wakeControls(page);
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const bar = document.querySelector<HTMLElement>('.tv-controls')!;
+    const own = bar.getBoundingClientRect();
+    const footer = document.querySelector('.tv-footer')!.getBoundingClientRect();
+    if (own.top < footer.top - 1 || own.bottom > footer.bottom + 1) out.push('the controls leave the footer');
+    if (Math.abs((own.left + own.right) / 2 - window.innerWidth / 2) > 1) out.push('the controls are not centred');
+    document.querySelectorAll('.tv-footer > .tv-exit').forEach((el) => {
+      if (el.getBoundingClientRect().left < own.right) out.push(`the controls meet "${el.textContent}"`);
+    });
+    bar.querySelectorAll('button').forEach((el) => {
+      const b = el.getBoundingClientRect();
+      // The dots get narrower than 44 px only when there are too many for the footer.
+      const width = el.matches('.tv-dot') && bar.querySelectorAll('.tv-dot').length > 8 ? 24 : 44;
+      if (b.width < width - 0.5 || b.height < 43.5) out.push(`${el.getAttribute('aria-label')} is ${b.width}×${b.height}`);
+      if (b.left < own.left - 1 || b.right > own.right + 1) out.push(`${el.getAttribute('aria-label')} is outside the row`);
+    });
+    const places = () =>
+      [...document.querySelectorAll('.tv-fit, .tv-fit-inner .tv-court-card, .tv-fit-inner .tv-bracket')].map((el) => {
+        const b = el.getBoundingClientRect();
+        return [b.x, b.y, b.width, b.height].map(Math.round).join(',');
+      });
+    const shown = places();
+    bar.style.display = 'none';
+    const without = places();
+    bar.style.display = '';
+    if (shown.join(';') !== without.join(';')) out.push('the controls move or shrink the page');
+    return out;
+  });
+}
+
 test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
   test.describe.configure({ mode: 'serial' });
   let stack: Stack | null = null;
@@ -495,19 +541,21 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     await expect(page.locator('.tv-page-pill')).toHaveText('STRANA 1 / 2');
     expect(await overflows(page), 'table page 1').toEqual([]);
     expect(await progressProblems(page), 'progress on table page 1').toEqual([]);
+    expect(await controlsProblems(page), 'controls on table page 1').toEqual([]);
     await testInfo.attach('tv-tables-page-1', { body: await page.screenshot(), contentType: 'image/png' });
     await page.clock.fastForward(15_000);
     await expect(page.locator('.tv-page-pill')).toHaveText('STRANA 2 / 2');
     await expect(page.locator('article.tv-court-card[data-state="in_play"]')).toHaveCount(6);
     expect(await overflows(page), 'table page 2').toEqual([]);
     expect(await progressProblems(page), 'progress on table page 2').toEqual([]);
+    expect(await controlsProblems(page), 'controls on table page 2').toEqual([]);
     await testInfo.attach('tv-tables-page-2', { body: await page.screenshot(), contentType: 'image/png' });
 
-    // DSH-007 AC1 (#1310): the footer's two controls; the fullscreen toggle only where the browser supports it.
+    // DSH-007 AC1 (#1310): the footer's own two controls; the fullscreen toggle only where the browser supports it.
     const footer = page.locator('footer.tv-footer');
     await expect(footer.getByRole('link', { name: 'Späť na turnaj' })).toBeVisible();
     const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled));
-    await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(supported ? 1 : 0);
+    await expect(page.locator('main.tv-mode button:not(.tv-controls button)')).toHaveCount(supported ? 1 : 0);
     if (supported) await expect(footer.getByRole('button', { name: 'Na celú obrazovku' })).toBeVisible();
 
     // Every group match is played; the brackets are confirmed after the group pages have been walked.
@@ -538,6 +586,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
       });
       expect(await overflows(page), `standings page ${i + 1}`).toEqual([]);
       expect(await progressProblems(page), `progress on standings page ${i + 1}`).toEqual([]);
+      expect(await controlsProblems(page), `controls on standings page ${i + 1}`).toEqual([]);
       await testInfo.attach(`tv-standings-page-${i + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
       await page.clock.fastForward(20_000);
     }
@@ -589,6 +638,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
       bracketDivisions.push((await bracket.getAttribute('data-division-id')) ?? '');
       expect(await overflows(page), `bracket round ${r + 1}`).toEqual([]);
       expect(await progressProblems(page), `progress on bracket round ${r + 1}`).toEqual([]);
+      expect(await controlsProblems(page), `controls on bracket round ${r + 1}`).toEqual([]);
       await testInfo.attach(`tv-bracket-round-${r + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
       await page.clock.fastForward(round);
     }
@@ -629,4 +679,105 @@ test.describe('DSH-007 AC7: the progress block takes no room from the table card
       }
     });
   }
+});
+
+test.describe('DSH-007: the rotation controls (#1626)', () => {
+  test('DSH-007 AC8 to AC16: dots, preview, pause, page time, hiding, keys and a reload on the TV', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
+    test.setTimeout(180_000);
+    const s = await startStack();
+    try {
+      const request = page.context().request;
+      await signInAdmin(request, s);
+      for (const division of [MEN, WOMEN]) {
+        await admin(request, s, 'POST', `/divisions/${division}/start`, {});
+        await admin(request, s, 'POST', `/divisions/${division}/lock`, {});
+      }
+      const saves: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() !== 'GET') saves.push(`${r.method()} ${r.url()}`);
+      });
+      await page.clock.install();
+      await page.goto(`${s.web}/t/current/tv`);
+      const bar = page.locator('.tv-controls');
+      const title = page.getByRole('heading', { level: 1 });
+      const badge = page.getByText('POZASTAVENÉ', { exact: true });
+      const time = bar.locator('.tv-time');
+      const women = bar.getByRole('button', { name: /^Prejsť na: Ženy — skupiny, strana/ });
+      await expect(women).toBeAttached({ timeout: 30_000 });
+      const steps = await bar.locator('.tv-dot').count();
+      expect(steps).toBeGreaterThan(3);
+      expect(await controlsProblems(page)).toEqual([]);
+
+      // AC9: the preview is the real page, inside the screen, and moves nothing.
+      await women.hover();
+      const preview = bar.locator('.tv-preview');
+      await expect(preview.locator('.tv-group-card')).toHaveCount(1);
+      await expect(preview).toContainText('Mária Kováčová');
+      const box = (await preview.boundingBox())!;
+      expect(box.x).toBeGreaterThan(0);
+      expect(box.y).toBeGreaterThan(0);
+      expect(box.x + box.width).toBeLessThan(1920);
+      await expect(title).toHaveText('Práve pri stole');
+      await testInfo.attach('tv-controls-preview', { body: await page.screenshot(), contentType: 'image/png' });
+
+      // AC9, AC10: a click opens the page; Space then pauses, although a button was clicked last.
+      await women.click();
+      await expect(title).toHaveText('Ženy — skupiny');
+      await page.keyboard.press('Space');
+      await expect(badge).toBeVisible();
+      await page.clock.fastForward(60_000);
+      await expect(title).toHaveText('Ženy — skupiny');
+      expect(await controlsProblems(page), 'paused').toEqual([]);
+      expect(await progressProblems(page), 'paused').toEqual([]);
+      await testInfo.attach('tv-controls-paused', { body: await page.screenshot(), contentType: 'image/png' });
+
+      // AC11, AC12: the standings for 30 s, then hidden.
+      await bar.getByRole('button', { name: /^\+10 s/ }).click();
+      await expect(time).toHaveText('30 s');
+      await wakeControls(page);
+      await bar.getByRole('button', { name: /^Skryť stranu z rotácie/ }).click();
+      await expect(title).toHaveText('Práve pri stole');
+      await expect(bar.locator('.tv-dot[data-hidden="true"]')).toHaveCount(steps - 1);
+      await expect(bar.getByRole('button', { name: /^Skryť stranu z rotácie/ })).toBeDisabled();
+
+      // AC13: a reload runs, with the same settings, and nothing was sent.
+      await page.goto(`${s.web}/t/current/tv`);
+      await expect(bar.locator('.tv-dot[data-hidden="true"]')).toHaveCount(steps - 1, { timeout: 30_000 });
+      await expect(badge).toHaveCount(0);
+      await wakeControls(page);
+      await bar.locator('.tv-dot').last().click();
+      await expect(title).toHaveText('Ženy — skupiny');
+      await expect(time).toHaveText('30 s');
+      await bar.getByRole('button', { name: /^Vrátiť stranu do rotácie/ }).click();
+      await expect(bar.locator('.tv-dot[data-hidden="true"]')).toHaveCount(0);
+      expect(saves).toEqual([]);
+
+      // AC15: the arrows; AC14: the controls fade 5 s after the last key or move.
+      await page.keyboard.press('ArrowRight');
+      await expect(title).toHaveText('Práve pri stole');
+      await expect(bar).toHaveAttribute('data-awake', 'true');
+      await page.clock.fastForward(6_000);
+      await expect(bar).toHaveAttribute('data-awake', 'false');
+      await expect(bar).toHaveCSS('opacity', '0');
+      await expect(bar).toHaveCSS('pointer-events', 'none');
+
+      // AC16: on a narrower screen the row stands above the footer, inside the screen.
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await wakeControls(page);
+      const narrow = (await bar.boundingBox())!;
+      const footer = (await page.locator('.tv-footer').boundingBox())!;
+      expect(narrow.y + narrow.height).toBeLessThanOrEqual(footer.y + 1);
+      expect(narrow.x).toBeGreaterThanOrEqual(0);
+      expect(narrow.x + narrow.width).toBeLessThanOrEqual(1280);
+      expect(await overflows(page), '1280×720').toEqual([]);
+
+      // AC16: with reduced motion nothing slides or fades.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(bar).toHaveCSS('transition-duration', '0s');
+      await expect(bar.locator('.tv-dot-fill')).toHaveCSS('transition-duration', '0s');
+    } finally {
+      await s.stop();
+    }
+  });
 });

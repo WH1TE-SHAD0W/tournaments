@@ -198,8 +198,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls but the exit link', () => {
-  it('DSH-007 AC1: shows one card per table and nothing a viewer could press or type into but the exit link', async () => {
+describe('DSH-007 AC1: TV mode at 1920×1080 with large type and its controls in the footer', () => {
+  it('DSH-007 AC1: shows one card per table and nothing a viewer could press or type into but the exit link and the rotation controls', async () => {
     const { container } = renderTab(<TvScreen />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Práve pri stole' })).toBeTruthy();
     const cards = await screen.findAllByRole('article');
@@ -209,7 +209,8 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls but
     expect(within(cards[1]).getByText('Stôl je voľný')).toBeTruthy();
     expect(within(cards[2]).getByText('Stôl je mimo prevádzky')).toBeTruthy();
     expect((await screen.findAllByText(/RALLY — SLOVENSKÝ POHÁR/)).length).toBeGreaterThan(0);
-    expect(container.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [role="link"]')).toHaveLength(1);
+    const pressable = [...container.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [role="link"]')];
+    expect(pressable.filter((el) => !el.closest('footer .tv-controls'))).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Späť na turnaj' }).getAttribute('href')).toBe('/t/$tournamentId/tables');
   });
 
@@ -222,9 +223,9 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls but
   it('DSH-007 AC1: a failed read shows an error and is asked again by itself, with no retry button', async () => {
     tablesGet.mockResolvedValueOnce({ ok: false, json: async () => ({}) } as unknown as Response);
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true });
-    renderTab(<TvScreen />);
+    const { container } = renderTab(<TvScreen />);
     expect((await screen.findByRole('alert')).textContent).toBe('Stoly sa nepodarilo načítať. Skúšame to znova.');
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.querySelectorAll('button:not(.tv-controls button)')).toHaveLength(0);
     await waitFor(() => expect(screen.getByText('Mária Kováčová')).toBeTruthy(), { timeout: TV_RETRY_MS * 3 });
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -724,7 +725,7 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     expect(badge.getAttribute('data-state')).toBe('offline');
     expect(badge.querySelector('.sync-dot')).toBeTruthy();
     expect(screen.queryByText('NAŽIVO')).toBeNull();
-    expect(container.querySelectorAll('button, [role="button"]')).toHaveLength(0);
+    expect(container.querySelectorAll('button:not(.tv-controls button), [role="button"]')).toHaveLength(0);
     expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Späť na turnaj']);
   });
 

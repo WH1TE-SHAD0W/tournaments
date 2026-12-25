@@ -4,7 +4,8 @@ Open `/t/<id>/tv` (`<id>` is the tournament's address, as in its row on `/turnaj
 and press **Na celú obrazovku** at the bottom right (or F11) for full screen. The button then reads **Zrušiť celú
 obrazovku**; pressing it or Esc leaves full screen, and the label follows either way. A browser that cannot go full
 screen shows no such button (DSH-007 item 1, #1310). The screen is made for 1920×1080 and needs no login. It has no
-other button and no sound: nobody touches it during the day (DSH-007 items 1 and 5). Its link, **Späť na turnaj** at the bottom right, goes back to the
+sound, and it runs by itself: nobody has to touch it during the day (DSH-007 items 1 and 5). When you do want to steer it, see
+**Steering the rotation** below. Its link, **Späť na turnaj** at the bottom right, goes back to the
 dashboard's Tables tab (#1000); you can also close the tab.
 
 **Everything fits the screen.** Every page (the tables, the group standings, the brackets, the sponsors and support) fits 1920×1080 with
@@ -69,7 +70,7 @@ item 3). At full HD width the cards sit three to a row.
 under the score (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
 name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
 
-**Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then the locked groups' tables (place, wins, sets, points)
+**Rotation.** (The times are the ones a TV starts with; see **Steering the rotation** to change them.) The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then the locked groups' tables (place, wins, sets, points)
 show, one division at a time, for the divisions still playing their groups: each page holds the groups of one division only, headed with its name (**Deti — skupiny**,
 **Ženy — skupiny**), and the divisions come in the order of the divisions screen (youngest first). Each page stays
 20 seconds. When a division's groups do not fit one screen they are split into several pages of whole groups, as many
@@ -85,6 +86,26 @@ item 4). Once a division's bracket is confirmed the TV shows its bracket and no 
 division is completed; when every division is in its playoff there is no standings page, and the bracket follows the
 tables. A division that finishes from its groups without a bracket keeps its tables. The change happens on the screen by
 itself. Before any group is locked and with no bracket, the tables stay on screen all the time, unless there are sponsors or support is on.
+
+**Steering the rotation.** Move the mouse or press a key on the TV's computer and the controls appear in the middle of the
+bottom line; they fade out 5 seconds after the last move or key and never take room from the cards (DSH-007 items 8 to 16, #1626).
+
+- **Pause.** The first button stops on the page on screen; its scores stay live and **POZASTAVENÉ** shows under the title.
+  Press it again to go on from the same point. A reload always starts running.
+- **The dots** are the pages of the round, in order: the tables (one dot, also with two pages), each page of the group
+  tables, the bracket, the sponsors and support. The dot of the page on screen is a bar that fills until the switch, with the
+  countdown beside it (**o 12 s**). Point at a dot to see its page small, live, with its name and time. Click it to go there:
+  that page starts its time again and the rotation goes on from it.
+- **The eye** takes the page on screen out of the rotation; the TV goes to the next one. It works by kind of page, so hiding
+  one page of group tables hides all of them. A hidden page has a dashed dot: click the dot and press the eye again to put it
+  back. The last kind of page still shown cannot be hidden.
+- **ČAS STRANY** with **−10 s** and **+10 s** sets how long this kind of page stays, from 10 seconds to 5 minutes. With two pages
+  of tables the shortest is 30 seconds, so that both are seen.
+- **Keys**, also from a presenter's clicker: the right arrow or Page Down shows the next page, the left arrow or Page Up the
+  previous one (both skip hidden pages), and Space pauses or resumes.
+
+The page times and the hidden pages are remembered on this computer only, in its browser, also after a reload. Another TV or
+a phone is not changed. A private window forgets them when it is closed. If a page is missing from the TV, look for a dashed dot.
 
 **Partneri turnaja.** When the tournament has sponsors, each round has one page of them for 20 seconds, after the
 standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and

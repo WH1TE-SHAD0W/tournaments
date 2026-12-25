@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { PublicSponsor } from '../sponsors/public-sponsors';
 import { SponsorCategoryName, SponsorMark } from '../sponsors/SponsorParts';
 import { groupByCategory } from '../sponsors/sponsors-model';
@@ -21,11 +22,13 @@ function sizeOf(sponsors: PublicSponsor[]): 'large' | 'medium' | 'small' {
  * texts would not fit.
  */
 export function TvSponsors({ sponsors }: { sponsors: PublicSponsor[] }) {
+  // The page can be on screen twice: a dot's preview (DSH-007 item 9) draws it too.
+  const id = useId();
   return (
     <div className="tv-sponsors" data-size={sizeOf(sponsors)}>
       {groupByCategory(sponsors).map(({ category, sponsors: group }) => (
-        <section key={category} aria-labelledby={`tv-sponsors-${category}`}>
-          <h2 id={`tv-sponsors-${category}`}><SponsorCategoryName category={category} count={group.length} /></h2>
+        <section key={category} aria-labelledby={`${id}-${category}`}>
+          <h2 id={`${id}-${category}`}><SponsorCategoryName category={category} count={group.length} /></h2>
           <ul>
             {group.map((sponsor) => (
               <li className="tv-sponsor-card" key={sponsor.id}>

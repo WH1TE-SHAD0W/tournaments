@@ -20,8 +20,8 @@ is `/t/<id>/…`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, *
 ## The TV on the projector
 1. On the computer connected to the projector, open the tournament's TV address, `/t/<id>/tv`, in a plain browser. A signed-in
    organiser can use **TV režim** in the console (ADM-020).
-2. Press **Na celú obrazovku** at the bottom right, or F11, for full screen. The screen is made for 1920×1080: leave it
-   alone for the day.
+2. Press **Na celú obrazovku** at the bottom right, or F11, for full screen. The screen is made for 1920×1080 and runs by
+   itself all day. To pause it, open a page or leave one out, move the mouse: the controls appear at the bottom (DSH-007).
 3. It shows one card per table under **Práve pri stole** (players, points, sets, the referee once the match has started, **VYHLÁSENÝ** when the
    next match is called, each finished set with its time, the running set and match time, **ODDYCHOVÝ ČAS** with a one-minute countdown during a time-out), and every 2 minutes the group tables (**Tabuľky skupín**) of the divisions still in their groups for 20 seconds a page, then, once playoffs exist, the
    bracket (**Pavúk play-off**) for 40 seconds, then the sponsors (**Partneri turnaja**), when there are any, for 20 seconds, and the support page (**Podpor nás**), while
