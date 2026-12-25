@@ -202,7 +202,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-24: wording of `seed_ties` under item 3 follows RUL-010 (#1525, #1533): the level players can be of one group.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577; when only some are placed clear: #1597 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
@@ -213,8 +213,20 @@ server is the authority; the phone uses the same functions for prompts and offli
      when they are all in, they take their spots and a recorded random draw orders their seeds (item 4), with no extra
      matches (settled by default, 2026-12-24).
      Default: when a spot is still open, the players it placed clear within the spots keep them and their seeds, those
-     below the level ones are out, and only the players still level go to the next decider, for the spots left. A withdrawal or a changed
-     club mark still changes the tie (BRK-003 item 2), and the new tie gets its own decider (settled by default, 2026-12-24).
+     below the level ones are out, and only the players still level go to the next decider, for the spots left (settled by default, 2026-12-24).
+     **The result of a finished decider stands.** A player who withdraws or gets a club mark afterwards is taken out of its
+     order. Their played matches still count in it, the others keep their order and fill the spots open then, and only
+     players still level across the cut play another decider (owner's answer, 2026-12-25).
+     Default: what counts is whether every match of the decider had a result when the player left. The walkovers the
+     withdrawal itself gives, or a match that ends later, do not finish it. A random draw is finished at once, and its
+     whole drawn order counts, so the next one drawn takes a place that becomes free (settled by default, 2026-12-25).
+     Default: the result also stands when a player leaves the tie because someone ahead of them in their group withdrew or got
+     a club mark and they moved up. When everyone who is left goes through, the order gives their seeds; players still level
+     get the recorded draw (item 4) (settled by default, 2026-12-25).
+     Default: with several deciders in a row each finished one stands, and a later one orders the players the earlier one left
+     level. A decider chosen for exactly the players now in the tie comes first (settled by default, 2026-12-25).
+     Default: when the decider was not finished, a corrected result changes who is level, or a player who was not in it joins
+     the tie, the old decider is not used and the new tie gets its own (settled by default, 2026-12-25).
   3. A random draw with the same seed gives the same result.
   4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
      point difference. Head-to-head applies only when the tied players have all played each other; the
@@ -232,7 +244,7 @@ server is the authority; the phone uses the same functions for prompts and offli
      with the seed, and the seed and the chosen ids are what is stored. Every decider returns the same
      result, with a status: settled, order open (level players are all in or all out) or still tied.
      Default (seed order): when everyone in a tie qualifies and only the seed order between players of
-     different groups is open, the division's criterion is tried first (it separates nothing here: they are
+     different groups is open, and no finished decider already ordered them (item 2), the division's criterion is tried first (it separates nothing here: they are
      already level on sets and points, and head-to-head does not apply because they have not met); what it
      leaves level is ordered by a random draw, with no extra matches. Each such tie gets its own seed, made by the server, and each draw is recorded
      (`drawTie`). The admin's choice of decider stays for the last spot only. The seed is a whole number from
@@ -271,9 +283,12 @@ server is the authority; the phone uses the same functions for prompts and offli
      draws and deciders can be made while other ties are open; the qualifiers are then computed again, which may open a
      new tie. A recorded order stays valid for the same players when only the cut moves (settled by default, 2026-12-24).
      Default: only eligible players are in the tie and in its decider (RUL-009 item 4, BRK-002 item 1). When a club player
-     or a withdrawn player was level with them, the criterion is tried again among the eligible players alone. When a
-     corrected result, a withdrawal or a changed club mark changes who is level, the old decider is not used, its
-     matches count for nothing, and the new tie gets its own (settled by default, 2026-12-24).
+     or a withdrawn player was level with them, the criterion is tried again among the eligible players alone (settled by
+     default, 2026-12-24). A finished decider comes before that second try: when a player of it withdraws or gets a club
+     mark, its result stands as in item 2 (owner's answer, 2026-12-25). The criterion is then tried again only among the players
+     the decider left level (settled by default, 2026-12-25). When a corrected result changes who is level, or the
+     decider was not finished, the old decider is not used, its matches count for nothing, and the new tie gets its own
+     (settled by default, 2026-12-24).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
@@ -295,6 +310,11 @@ server is the authority; the phone uses the same functions for prompts and offli
   decider. Default under item 2: level players who are all out or all in leave no spot open. (settled by default, 2026-12-24)
   2026-12-24: fix (#1597): the next decider was among all the tied players, also those already placed clear. Default under
   item 2, as item 4 already reports it: only the players still level go on. (settled by default, 2026-12-24)
+  2026-12-25: owner's answer, 2026-12-25 (#1622): the result of a finished decider stands when one of its players withdraws
+  or gets a club mark (items 2 and 5). Until now the tie reopened and a clear winner could lose the place. What finished
+  means, the draw's order, the seeds, several deciders in a row and the second try of the criterion are Defaults under items
+  2, 4 and 5 (settled by default, 2026-12-25). Status back to
+  accepted until #1622's build.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented

@@ -78,7 +78,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: item 4's last Default follows DIV-014 item 9 (#1527): "Všetci" covers a player placed later.
 
 ### BRK-003 A tie for the last spot is decided before the bracket
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) by #1557 (`chooseTieDecider` in `apps/server/src/modules/playoffs/service.ts`, through `refillTableQueues`); item 4 by #1323 (the same `ineligible` list keeps club players out of every tie); a tie inside a group (item 1) by #1533; item 2 when a mini round-robin leaves only losers, or only winners, level by #1577, and when it places only some players clear by #1597
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
@@ -95,8 +95,11 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      Default: the matches are dealt as RUL-012 item 7 says, ahead of the bracket matches and group matches still
      waiting for a queue, lower rounds first; a match already in a queue keeps its place. When the tie changes (a withdrawal, a club
      player, a corrected result, another decider), the matches of the old tie that have not started leave the queues.
+     The result of a finished decider stands when one of its players withdraws or gets a club mark (RUL-010 item 2).
   3. A random draw is shown with its result and written to the audit log.
   4. The tie and its decider are among eligible players only; a club player (ADM-018) is never in it.
+     So a club player never starts a decider: no decider match with one is dealt into a queue, also when the mark is set
+     while the decider is being chosen or waits to be played (owner's answer, 2026-12-25).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
   owner's change to RUL-010 (#186).
   2026-12-18: Default under item 1: a flashing notice while the tie is open opens its resolution, the choice of decider. (owner's answer, 2026-12-18 (#413))
@@ -109,6 +112,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-24: fix (#1577): a mini round-robin with a clear winner but level losers decides the tie (item 2, RUL-010 item 2).
   2026-12-24: fix (#1597): after a mini round-robin that places some players clear, the open tie is only the players still
   level and the spots left (item 1, RUL-010 item 2).
+  2026-12-25: owner's answer, 2026-12-25 (#1622): a finished decider's result stands after a withdrawal or a club mark (item
+  2, RUL-010 item 2), and a club player never starts a decider (item 4). Status back to accepted until #1622's build.
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
