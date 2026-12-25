@@ -41,6 +41,19 @@ h() { sh compose/hetzner/scripts/hetzner.sh "$@"; }
 h setup | h env | h deploy <full-sha|latest> | h rollback <full-sha> | h backups | h status | h latest
 ```
 
+**Or run it all on the VM itself** (no WSL needed), logged in as `root` with your key:
+
+```sh
+apt-get update && apt-get install -y git python3-venv
+git clone https://github.com/<github-owner>/tournaments.git /root/tournaments && cd /root/tournaments
+python3 -m venv ~/.venvs/tournaments-ansible
+~/.venvs/tournaments-ansible/bin/pip install -r compose/ansible/requirements.txt
+```
+
+In step 3 use the inventory example's commented local host (`ansible_connection: local`, no address or key file).
+`h setup` then checks that `/root/.ssh/authorized_keys` holds a key before it turns passwords off, and `h env` runs
+`init-env.sh` directly. This clone in `/root` only runs Ansible; the stack runs from `/srv/tournaments/repo`.
+
 ## 1. A new age key pair, kept twice
 
 *Not tried yet.* On your machine:

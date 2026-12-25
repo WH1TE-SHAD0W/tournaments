@@ -89,6 +89,9 @@ case $cmd in
   status) play status.yml "$@" ;;
   latest) latest_sha ;;
   env)
+    if [ "$(host_var ansible_connection)" = local ]; then
+      exec sudo -u deploy sh /srv/tournaments/repo/compose/init-env.sh
+    fi
     address=$(host_var ansible_host)
     user=$(host_var ansible_user)
     key=$(host_var ansible_ssh_private_key_file)

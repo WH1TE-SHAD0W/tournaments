@@ -13,3 +13,8 @@ all:
           repo_url: https://github.com/<github-owner>/tournaments.git
           # app_image must match the image name in the Compose files (the APP_IMAGE default), in lowercase, no tag.
           app_image: ghcr.io/<github-owner>/tournaments
+# Or, to run on the VM itself (clone the repository there, install the pinned Ansible, then run scripts/hetzner.sh):
+#        hetzner-production:
+#          ansible_connection: local
+#          repo_url: https://github.com/<github-owner>/tournaments.git
+#          app_image: ghcr.io/<github-owner>/tournaments
