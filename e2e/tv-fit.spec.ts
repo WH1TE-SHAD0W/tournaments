@@ -466,6 +466,17 @@ async function controlsProblems(page: Page): Promise<string[]> {
     document.querySelectorAll('.tv-footer > .tv-exit').forEach((el) => {
       if (el.getBoundingClientRect().left < own.right) out.push(`the controls meet "${el.textContent}"`);
     });
+    // The widest the row can get, with many steps, beside the longer label the toggle has in fullscreen.
+    const toggle = document.querySelector('.tv-fullscreen');
+    if (toggle) {
+      const label = [...toggle.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+      const was = label.nodeValue;
+      label.nodeValue = 'Zrušiť celú obrazovku';
+      bar.style.width = '100%';
+      if (toggle.getBoundingClientRect().left < bar.getBoundingClientRect().right) out.push('the widest row meets the fullscreen toggle');
+      bar.style.width = '';
+      label.nodeValue = was;
+    }
     bar.querySelectorAll('button').forEach((el) => {
       const b = el.getBoundingClientRect();
       // The dots get narrower than 44 px only when there are too many for the footer.
@@ -761,6 +772,19 @@ test.describe('DSH-007: the rotation controls (#1626)', () => {
       await expect(bar).toHaveAttribute('data-awake', 'false');
       await expect(bar).toHaveCSS('opacity', '0');
       await expect(bar).toHaveCSS('pointer-events', 'none');
+
+      // AC14: a press on the faded-out controls only shows them.
+      const touch = await (await page.context().browser()!.newContext({ viewport: { width: 1920, height: 1080 }, hasTouch: true })).newPage();
+      await touch.goto(`${s.web}/t/current/tv`);
+      await expect(touch.locator('.tv-dot')).toHaveCount(steps, { timeout: 30_000 });
+      const pause = (await touch.locator('.tv-controls').getByRole('button', { name: 'Pozastaviť' }).boundingBox())!;
+      const [x, y] = [pause.x + pause.width / 2, pause.y + pause.height / 2];
+      await touch.touchscreen.tap(x, y);
+      await expect(touch.locator('.tv-controls')).toHaveAttribute('data-awake', 'true');
+      await expect(touch.getByText('POZASTAVENÉ', { exact: true })).toHaveCount(0);
+      await touch.touchscreen.tap(x, y);
+      await expect(touch.getByText('POZASTAVENÉ', { exact: true })).toBeVisible();
+      await touch.context().close();
 
       // AC16: on a narrower screen the row stands above the footer, inside the screen.
       await page.setViewportSize({ width: 1280, height: 720 });

@@ -122,8 +122,13 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     ? tvDivisionStandingsPages(groupDivisions, (d) => d.groups, (g) => g.standings.length, area)
     : [];
   const standingsCount = area ? standingsPages.length : groups.length > 0 ? 1 : 0;
+  // Each page is named by its division and its place among that division's pages, so the rotation finds it again when
+  // another division's pages appear or go (item 8).
+  const standingsKeys = area
+    ? standingsPages.map((p, i) => `${p.division.id}:${i - standingsPages.findIndex((first) => first.division.id === p.division.id)}`)
+    : groups.length > 0 ? ['all'] : [];
   const rotation = useTvRotation(
-    { standings: standingsCount, brackets: brackets.length, sponsors: sponsors.length > 0, support: !!support, pages: pages.length },
+    { standings: standingsKeys, brackets: brackets.map((d) => d.id), sponsors: sponsors.length > 0, support: !!support, pages: pages.length },
     tournamentId,
     now,
   );
@@ -135,7 +140,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   useLayoutEffect(() => {
     supportShown.current = view === 'support';
   }, [view]);
-  const shownBracket = brackets.length > 0 ? brackets[rotation.position.round % brackets.length] : undefined;
+  const shownBracket = brackets.find((d) => d.id === rotation.position.turn);
   // The page pill (#1318): the tables' pages, or the standings pages counted across the divisions.
   const pill =
     view === 'tables' && pages.length > 1

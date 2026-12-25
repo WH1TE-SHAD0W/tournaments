@@ -207,6 +207,24 @@ describe('DSH-007 AC9: the dots', () => {
 });
 
 describe('DSH-007 AC10: pause', () => {
+  it('DSH-007 AC8, AC10: a paused bracket stays that division’s when another division’s bracket is confirmed', async () => {
+    reads.bracket.mockResolvedValue(brackets('Muži 36–65'));
+    const { tick, queryClient } = await open();
+    await tick(120_000 + 40_000 + 40_000 + 20_000);
+    fireEvent.click(button(/Pavúk/));
+    fireEvent.click(button('Pozastaviť'));
+    const shown = () => document.querySelector('.tv-bracket')?.getAttribute('data-division-id');
+    expect(shown()).toBe('d-Muži 36–65');
+    const body = await brackets('Muži 18–35', 'Muži 36–65').json();
+    act(() => queryClient.setQueryData(liveKeys.bracket(), body));
+    await tick(1_000);
+    expect(shown()).toBe('d-Muži 36–65');
+    fireEvent.click(button('Pokračovať'));
+    await tick(60_000);
+    expect(title()).toBe('Práve pri stole');
+    expect(button('Prejsť na: Pavúk play-off — Muži 18–35')).toBeTruthy();
+  });
+
   it('DSH-007 AC10: the page stays with POZASTAVENÉ and live data until resumed, and goes on from the same point', async () => {
     const { tick, queryClient } = await open();
     await tick(100_000);
@@ -362,6 +380,18 @@ describe('DSH-007 AC14: the controls fade out', () => {
     await wait(TV_CONTROLS_MS + 100);
     fireEvent.keyDown(window, { key: 'a' });
     expect(awake()).toBe('true');
+  });
+
+  it('DSH-007 AC14: a touch on faded-out controls only shows them; the next one presses', async () => {
+    await open();
+    const tap = () => {
+      fireEvent.pointerDown(button('Pozastaviť'), { pointerType: 'touch' });
+      fireEvent.click(button('Pozastaviť'), { detail: 1 });
+    };
+    tap();
+    expect([awake(), badge()]).toEqual(['true', null]);
+    tap();
+    expect(badge()).not.toBeNull();
   });
 
   it('DSH-007 AC14: they stay while a control reached with the keyboard has the focus', async () => {

@@ -39,7 +39,7 @@
 .tv-preview-name > span:last-child { flex: none; color: var(--muted-foreground); font-family: 'Geist Mono', monospace; }
 
 @media (min-width: 1024px) and (min-height: 600px) {
-  .tv-controls { position: absolute; bottom: 0; left: 50%; z-index: 2; box-sizing: border-box; width: max-content; max-width: calc(100% - 680px); padding: 0 14px; background: var(--background); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .tv-controls { position: absolute; bottom: 0; left: 50%; z-index: 2; box-sizing: border-box; width: max-content; max-width: calc(100% - 720px); padding: 0 14px; background: var(--background); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .3s; }
   .tv-controls[data-awake='true'] { opacity: 1; pointer-events: auto; }
 }
 @media (min-width: 1024px) and (max-width: 1799px) and (min-height: 600px) {

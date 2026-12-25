@@ -23,19 +23,28 @@ function focusVisible(element: Element | null | undefined): boolean {
   }
 }
 
-/** Whether the controls show: for a while after somebody moves, touches or types, and while the keyboard is on them. */
-function useAwake(bar: RefObject<HTMLElement | null>, fits: boolean): boolean {
+/**
+ * Whether the controls show: for a while after somebody moves, touches or types, and while the keyboard is on them.
+ * `asleepAtPress` says whether they were faded out when the last press began: such a press only shows them (item 14).
+ */
+function useAwake(bar: RefObject<HTMLElement | null>, fits: boolean): { awake: boolean; asleepAtPress: RefObject<boolean> } {
+  const asleepAtPress = useRef(false);
   const [awake, setAwake] = useState(false);
   useEffect(() => {
     if (!fits) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: string | null = null;
+    let shown = false;
     const sleep = () => {
       const focused = document.activeElement;
       if (focused && bar.current?.contains(focused) && focusVisible(focused)) timer = setTimeout(sleep, TV_CONTROLS_MS);
-      else setAwake(false);
+      else {
+        shown = false;
+        setAwake(false);
+      }
     };
     const wake = () => {
+      shown = true;
       setAwake(true);
       clearTimeout(timer);
       timer = setTimeout(sleep, TV_CONTROLS_MS);
@@ -46,17 +55,22 @@ function useAwake(bar: RefObject<HTMLElement | null>, fits: boolean): boolean {
       if (place !== last) wake();
       last = place;
     };
+    const press = () => {
+      asleepAtPress.current = !shown;
+      wake();
+    };
     window.addEventListener('pointermove', move);
-    window.addEventListener('pointerdown', wake);
+    window.addEventListener('pointerdown', press);
     window.addEventListener('keydown', wake);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('pointerdown', press);
+      asleepAtPress.current = false;
       window.removeEventListener('keydown', wake);
     };
   }, [bar, fits]);
-  return awake || !fits;
+  return { awake: awake || !fits, asleepAtPress };
 }
 
 /** The keys of item 15: arrows and Page Up/Down change the page, Space pauses unless a control has the keyboard. */
@@ -99,14 +113,19 @@ export interface TvControlsProps {
 export function TvControls({ rotation, fits, room, nameOf, titleOf, contentOf }: TvControlsProps) {
   const { t } = useTranslation('tv');
   const bar = useRef<HTMLDivElement>(null);
-  const awake = useAwake(bar, fits);
+  const { awake, asleepAtPress } = useAwake(bar, fits);
   useKeys(rotation, fits);
   const [pointed, setPointed] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
 
   const { position, plan } = rotation;
+  const steps = tvSteps(plan, position.turn);
   const keyOf = (step: TvSlide) => `${step.view}-${step.page}`;
   const current = keyOf(position);
+  // A dot that went away under the mouse sends no leave event: its preview must not come back with it.
+  const gone = (key: string | null) => key !== null && !steps.some((step) => keyOf(step) === key);
+  if (gone(pointed)) setPointed(null);
+  if (gone(focused)) setFocused(null);
   const name = nameOf(position);
   const ms = tvPageMs(position.view, plan);
   const hidden = tvIsHidden(position.view, plan);
@@ -116,12 +135,19 @@ export function TvControls({ rotation, fits, room, nameOf, titleOf, contentOf }:
   const filled = position.alone ? 1 : Math.min(1, (position.elapsed + TV_TICK_MS) / ms);
 
   return (
-    <div ref={bar} className="tv-controls" role="group" aria-label={t('controls.label')} data-awake={awake}>
+    <div
+      ref={bar}
+      className="tv-controls"
+      role="group"
+      aria-label={t('controls.label')}
+      data-awake={awake}
+      onClickCapture={(event) => event.detail > 0 && asleepAtPress.current && event.stopPropagation()}
+    >
       <button type="button" className="tv-control" onClick={rotation.togglePause} aria-label={position.paused ? t('controls.resume') : t('controls.pause')}>
         {position.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
       </button>
       <div className="tv-dots" role="group" aria-label={t('controls.steps')}>
-        {tvSteps(plan).map((step) => {
+        {steps.map((step) => {
           const key = keyOf(step);
           const active = key === current;
           const stepHidden = tvIsHidden(step.view, plan);

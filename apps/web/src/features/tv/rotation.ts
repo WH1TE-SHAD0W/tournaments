@@ -30,11 +30,16 @@ export interface TvSlide {
   page: number;
 }
 
+/** A step of a round. Its key names what it shows, so a page is found again when others appear or go (item 8). */
+export interface TvStep extends TvSlide {
+  key: string;
+}
+
 export interface TvRotationOptions {
-  /** How many standings pages there are to show (#1318). */
-  standings: number;
-  /** How many divisions have a bracket to show; one of them has its turn per round. */
-  brackets: number;
+  /** The standings pages there are to show (#1318), a key each that names the division and its page. */
+  standings: string[];
+  /** The divisions with a bracket to show; one of them has its turn per round. */
+  brackets: string[];
   /** Whether the tournament has sponsors to show (SPN-008). */
   sponsors: boolean;
   /** Whether the tournament's support is on (SPN-013). */
@@ -61,10 +66,13 @@ export interface TvPosition {
   /** The step on screen; `page` is the standings page, 0 for every other view. */
   view: TvView;
   page: number;
+  key: string;
   /** How long the step has been on screen, in ms. */
   elapsed: number;
-  /** The round, from 0. With several brackets each round shows the next division's (item 4). */
+  /** The round, from 0. */
   round: number;
+  /** The division whose bracket has its turn in this round; the next round has the next one (item 4). */
+  turn: string | null;
   /** Counts the times a step came on screen or started again, so the bar can start again with it. */
   visit: number;
   /** Whether a person opened this page: an opened hidden page stays for its time (item 12). */
@@ -74,20 +82,24 @@ export interface TvPosition {
   paused: boolean;
 }
 
-export const TV_START: TvPosition = { view: 'tables', page: 0, elapsed: 0, round: 0, visit: 0, opened: false, alone: true, paused: false };
+export const TV_START: TvPosition = { view: 'tables', page: 0, key: 'tables', elapsed: 0, round: 0, turn: null, visit: 0, opened: false, alone: true, paused: false };
 
 /** The steps of a round, one dot each (item 8). The tables are one step, their pages alternate inside it. */
-export function tvSteps({ standings, brackets, sponsors, support }: TvRotationOptions): TvSlide[] {
+export function tvSteps({ standings, brackets, sponsors, support }: TvRotationOptions, turn: string | null = null): TvStep[] {
+  const division = turnOf(turn, brackets);
   return [
-    { view: 'tables', page: 0 },
-    ...Array.from({ length: standings }, (_, page): TvSlide => ({ view: 'standings', page })),
-    ...(brackets > 0 ? [{ view: 'bracket', page: 0 } as const] : []),
-    ...(sponsors ? [{ view: 'sponsors', page: 0 } as const] : []),
-    ...(support ? [{ view: 'support', page: 0 } as const] : []),
+    { view: 'tables', page: 0, key: 'tables' },
+    ...standings.map((key, page): TvStep => ({ view: 'standings', page, key })),
+    ...(division !== null ? [{ view: 'bracket', page: 0, key: division } as const] : []),
+    ...(sponsors ? [{ view: 'sponsors', page: 0, key: 'sponsors' } as const] : []),
+    ...(support ? [{ view: 'support', page: 0, key: 'support' } as const] : []),
   ];
 }
 
-const same = (a: TvSlide, b: TvSlide) => a.view === b.view && a.page === b.page;
+/** The division whose turn it is, or the first one when it has no bracket (any more). */
+const turnOf = (turn: string | null, brackets: string[]) => (turn !== null && brackets.includes(turn) ? turn : (brackets[0] ?? null));
+
+const same = (a: TvStep, b: TvStep) => a.view === b.view && a.key === b.key;
 
 /** Item 12: whether a kind of page is left out of the rotation. When every kind there is is hidden, the tables show. */
 export function tvIsHidden(view: TvView, plan: TvPlan): boolean {
@@ -127,24 +139,28 @@ export function tvWithHiddenToggled(view: TvView, plan: TvPlan): TvPrefs {
 }
 
 /** Whether there is another page to switch to; with only the brackets shown, the next division's is one (item 8). */
-function isAlone(at: TvSlide, plan: TvPlan): boolean {
-  if (at.view === 'bracket' && plan.brackets > 1 && !tvIsHidden('bracket', plan)) return false;
+function isAlone(at: TvStep, plan: TvPlan): boolean {
+  if (at.view === 'bracket' && plan.brackets.length > 1 && !tvIsHidden('bracket', plan)) return false;
   return !tvSteps(plan).some((s) => !same(s, at) && !tvIsHidden(s.view, plan));
 }
 
 /** The next (or previous) step that is not hidden. Only passing the end of a round going forward starts a new one. */
 function move(p: TvPosition, direction: 1 | -1, plan: TvPlan): TvPosition {
-  const steps = tvSteps(plan);
+  const { brackets } = plan;
+  const steps = tvSteps(plan, p.turn);
   const order = (s: TvSlide) => TV_VIEWS.indexOf(s.view) * 1_000 + s.page;
   let from = steps.findIndex((s) => same(s, p));
   // The step is gone: count from its place in the round.
   if (from < 0) from = steps.filter((s) => order(s) < order(p)).length - (direction === 1 ? 1 : 0);
   for (let i = 1; i <= steps.length; i += 1) {
     const raw = from + direction * i;
-    const step = steps[((raw % steps.length) + steps.length) % steps.length]!;
-    if (tvIsHidden(step.view, plan)) continue;
-    const round = p.round + (raw >= steps.length ? 1 : 0);
-    return { ...p, ...step, elapsed: 0, round, visit: p.visit + 1, opened: false, alone: isAlone(step, plan) };
+    const index = ((raw % steps.length) + steps.length) % steps.length;
+    if (tvIsHidden(steps[index]!.view, plan)) continue;
+    const newRound = raw >= steps.length;
+    const now = turnOf(p.turn, brackets);
+    const turn = newRound && now !== null ? brackets[(brackets.indexOf(now) + 1) % brackets.length]! : now;
+    const step = tvSteps(plan, turn)[index]!;
+    return { ...p, ...step, elapsed: 0, round: p.round + (newRound ? 1 : 0), turn, visit: p.visit + 1, opened: false, alone: isAlone(step, plan) };
   }
   return p;
 }
@@ -154,9 +170,11 @@ function move(p: TvPosition, direction: 1 | -1, plan: TvPlan): TvPosition {
  * was hidden without a person opening it, the next one shows; a page that was the only one starts its time again when
  * another appears.
  */
-export function tvSettle(p: TvPosition, plan: TvPlan): TvPosition {
-  const present = tvSteps(plan).some((s) => same(s, p));
-  if (!present || (tvIsHidden(p.view, plan) && !p.opened)) return move(p, 1, plan);
+export function tvSettle(position: TvPosition, plan: TvPlan): TvPosition {
+  const present = tvSteps(plan, position.turn).find((s) => same(s, position));
+  if (!present || (tvIsHidden(position.view, plan) && !position.opened)) return move(position, 1, plan);
+  const turn = turnOf(position.turn, plan.brackets);
+  const p = present.page === position.page && turn === position.turn ? position : { ...position, page: present.page, turn };
   const alone = isAlone(p, plan);
   if (alone === p.alone) return p;
   return alone ? { ...p, alone } : { ...p, alone, elapsed: 0, visit: p.visit + 1 };
@@ -176,8 +194,8 @@ export function tvAdvance(position: TvPosition, ms: number, plan: TvPlan): TvPos
 }
 
 /** Item 9: a person opens a page: its time starts from zero, in the same round, and a paused TV stays paused. */
-export function tvOpen(p: TvPosition, step: TvSlide, plan: TvPlan): TvPosition {
-  return { ...p, view: step.view, page: step.page, elapsed: 0, visit: p.visit + 1, opened: true, alone: isAlone(step, plan) };
+export function tvOpen(p: TvPosition, step: TvStep, plan: TvPlan): TvPosition {
+  return { ...p, view: step.view, page: step.page, key: step.key, elapsed: 0, visit: p.visit + 1, opened: true, alone: isAlone(step, plan) };
 }
 
 /** Item 15: the next or previous page that is not hidden. */

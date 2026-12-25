@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { TV_START, tvAdvance, tvOpen, tvSettle, tvSkip, tvWithHiddenToggled, tvWithTime, type TvPlan, type TvPosition, type TvPrefs, type TvRotationOptions, type TvSlide } from './rotation';
+import { TV_START, tvAdvance, tvOpen, tvSettle, tvSkip, tvWithHiddenToggled, tvWithTime, type TvPlan, type TvPosition, type TvPrefs, type TvRotationOptions, type TvStep } from './rotation';
 import { readTvPrefs, writeTvPrefs } from './tv-prefs';
 
 /** How often the screen looks at the clock to move the rotation on. */
@@ -11,7 +11,7 @@ export interface TvRotation {
   plan: TvPlan;
   /** The clock's latest reading. */
   at: number;
-  open: (step: TvSlide) => void;
+  open: (step: TvStep) => void;
   skip: (direction: 1 | -1) => void;
   togglePause: () => void;
   /** Changes the time of the page on screen (DSH-007 item 11). */
