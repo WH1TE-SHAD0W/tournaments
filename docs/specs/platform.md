@@ -310,14 +310,15 @@ The conventions every module follows, and what it takes to run the app reliably 
   2. Staging and production are separate Compose stacks on separate VMs. **Production is the three-VM cluster of
      PLT-015**, with one `cloudflared` per VM. Staging stays one VM with its own tunnel: the app, Postgres with a
      named volume, a one-off `migrate` container that runs before the app, and two `cloudflared` replicas; it also
-     tests the single-node fallback.
+     tests the single-node fallback. While the cluster cannot run, production is the Hetzner VM of PLT-018.
   3. Deploying staging is changing the image tag in Compose or Arcane; deploying production is `cluster-deploy.yml`,
      one node at a time; rollback is the previous tag.
   4. Secrets live in a `.env` on each VM outside the repository; the repository has only
      `.env.example`.
   5. No public inbound ports are open at DkIT. For the three-node production cluster (`PLT-015 item 5`),
      inter-node cluster ports (`5432`, `2379`, `2380`, `8008`) are reachable only from the three cluster
-     VMs' IPv4 addresses on the private LAN, enforced by each VM's host firewall (`nftables`).
+     VMs' IPv4 addresses on the private LAN, enforced by each VM's host firewall (`nftables`). The Hetzner VM's
+     inbound rules are PLT-018 item 2.
   6. Host names are configuration, not code: each stack's public host is set in its `.env` and its
      Cloudflare Tunnel by the owner, and the repository names none. The staging host is chosen; the
      production host is chosen once staging runs.
@@ -359,7 +360,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357.
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: items 2 and 5 point to PLT-018, the Hetzner fallback, added at the owner's request (#1629).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -555,3 +556,27 @@ The conventions every module follows, and what it takes to run the app reliably 
   catalogue; settled by default, 2026-12-21 (#1349). 2026-12-21: that wording delivered by #1368. 2026-12-24: public reads answer the same `503`;
   settled by default, 2026-12-24 (#1538). 2026-12-24: owner answered #1564, 2026-12-24: an outage is also reported to Sentry,
   at most once a minute from each server; the Default changed. Status back to accepted until it is built. 2026-12-24: built by #1579.
+
+### PLT-018 Production falls back to one Hetzner VM, set up from its own folder
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. While the PLT-015 cluster cannot run, production is the single-node stack `compose/production.yml` on **one VM
+     at Hetzner Cloud in an EU location**. Everything on that VM is done from the folder `compose/hetzner/`: its
+     Ansible playbooks and roles, and one script in `compose/hetzner/scripts/` with a command per step (prepare the
+     VM, deploy a full commit SHA, roll back to one, turn the backups on, show the state). Nothing is edited on the
+     VM by hand except the `.env`, which `compose/init-env.sh` writes. The shared single-node playbooks in
+     `compose/ansible/` stay as they are.
+  2. The VM has a public address, so its host firewall (`nftables`, applied at every boot before Docker starts)
+     drops every inbound connection except SSH, ICMP and DHCP replies; containers still reach out and reach each
+     other. SSH takes keys only, and the run refuses to turn passwords off unless it logs in with a key. No app or
+     database port is published.
+  3. Deploys and rollbacks take a full 40-character SHA and run `compose/deploy.sh` as on staging (PLT-008 item 3);
+     the app must answer `/health` with `200` inside the VM.
+  4. The backups are those of PLT-007 on a 5-minute cron. The cron line is installed only after one backup run on
+     the VM uploaded its dump; the runbook then has the owner decrypt that dump on their own machine the same day.
+- **Default:** the playbooks log in as `root` with the owner's SSH key (Hetzner's default), so no become password is
+  asked. The script reads the inventory from `~/.config/tournaments/inventory.hetzner.yml` unless told otherwise, and
+  uses the pinned Ansible of `compose/ansible/requirements.txt`.
+- **History:** 2026-12-25: added at the owner's request (#1629), after the DkIT cluster and its platform were lost on
+  2026-12-25; the Default settled by default, 2026-12-25.
