@@ -26,13 +26,15 @@ export class RpcError extends AppError {
   readonly refusal?: Readonly<Record<string, string>>;
   /** The id the server's log has for this request, for the error report (PLT-006, #1540). */
   readonly requestId?: string;
+  /** True when our server gave this answer, known by its `X-Request-ID` header; Cloudflare's own answers have none (#1612). */
+  readonly fromServer?: boolean;
 
   constructor(
     status: number,
     code: ErrorCode,
     field?: string,
     retryAfter?: number,
-    details?: { reason?: string; matchIds?: string[]; refusal?: Record<string, string>; requestId?: string },
+    details?: { reason?: string; matchIds?: string[]; refusal?: Record<string, string>; requestId?: string; fromServer?: boolean },
   ) {
     super(status as ConstructorParameters<typeof AppError>[0], code, field);
     this.name = 'RpcError';
@@ -43,6 +45,7 @@ export class RpcError extends AppError {
     if (details?.matchIds !== undefined) this.matchIds = details.matchIds;
     if (details?.refusal !== undefined) this.refusal = details.refusal;
     if (details?.requestId !== undefined) this.requestId = details.requestId;
+    if (details?.fromServer) this.fromServer = true;
   }
 }
 
@@ -228,11 +231,13 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
       const matchIds = Array.isArray(errorData.matchIds) ? errorData.matchIds.filter((id): id is string => typeof id === 'string') : undefined;
       const reason = typeof errorData.reason === 'string' ? errorData.reason : undefined;
       const refusal = readRefusal(errorData.reason);
+      const answeredId = response.headers.get('X-Request-ID');
       throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData), {
         reason,
         matchIds,
         refusal,
-        requestId: response.headers.get('X-Request-ID') ?? headers.get('X-Request-ID') ?? undefined,
+        requestId: answeredId ?? headers.get('X-Request-ID') ?? undefined,
+        fromServer: answeredId !== null,
       });
     }
     if (fingerprint !== undefined) {

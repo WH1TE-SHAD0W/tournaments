@@ -143,18 +143,40 @@ function scrubFrames(frames: Frame): Frame {
   }));
 }
 
+/** What is read of a thrown value: `RpcError` and `RpcNetworkError` have a request id, `RpcError` also the other two. */
+interface Thrown {
+  status?: unknown;
+  fromServer?: unknown;
+  requestId?: unknown;
+  cause?: unknown;
+}
+
+/** The error and the errors it wraps. */
+function errorChain(error: unknown): Thrown[] {
+  const chain: Thrown[] = [];
+  let current: unknown = error;
+  while (chain.length < 5 && current !== null && typeof current === 'object') {
+    chain.push(current);
+    current = (current as Thrown).cause;
+  }
+  return chain;
+}
+
 /**
  * The id of the request behind an error (`RpcError`, `RpcNetworkError`), its own or that of an error it wraps: the
  * server's log has the same one (#1540). Only a UUID counts, so no other text can get into a report this way.
  */
 export function requestIdOf(error: unknown): string | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && current !== null && typeof current === 'object'; depth += 1) {
-    const { requestId, cause } = current as { requestId?: unknown; cause?: unknown };
-    if (isUuid(requestId)) return requestId;
-    current = cause;
-  }
-  return undefined;
+  return errorChain(error).map((one) => one.requestId).find(isUuid);
+}
+
+/**
+ * True for our server's answer of `500`, or an error that wraps one: the server has reported it (PLT-006 item 5, #1612).
+ * Not for a `500` from in front of the server (Cloudflare), nor for the `RpcError` of 500 that the app throws itself when
+ * it cannot read a good answer: the server knows of neither.
+ */
+export function isReportedByServer(error: unknown): boolean {
+  return errorChain(error).some((one) => one.status === 500 && one.fromServer === true);
 }
 
 /**
