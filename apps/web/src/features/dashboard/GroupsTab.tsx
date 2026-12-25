@@ -101,7 +101,7 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
       <div className="standings-table" role="table" aria-label={t('groups.standings', { division: division.name, name: group.name })}>
         <div className="standings-head" role="row">
           <span role="columnheader">{t('groups.player')}</span>
-          {(['played', 'lost', 'won'] as const).map((column) => (
+          {(['played', 'won', 'lost'] as const).map((column) => (
             <span key={column} role="columnheader" title={t(`standings.${column}Title`, { ns: 'groups' })} aria-label={t(`standings.${column}Title`, { ns: 'groups' })}>
               {t(`standings.${column}`, { ns: 'groups' })}
             </span>
@@ -134,8 +134,8 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
               )}
             </span>
             <span role="cell">{row.played}</span>
-            <span role="cell">{row.lost}</span>
             <span role="cell">{row.won}</span>
+            <span role="cell">{row.lost}</span>
             <span role="cell">{t('groups.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</span>
             <strong role="cell">{row.points}</strong>
           </div>

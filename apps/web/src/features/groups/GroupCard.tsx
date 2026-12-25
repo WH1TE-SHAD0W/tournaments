@@ -169,7 +169,7 @@ export function GroupCard({
 }
 
 /**
- * A group's live standings (DIV-013 item 4): position, matches played, lost and won (DSH-004 item 5), sets and points, in the order and
+ * A group's live standings (DIV-013 item 4): position, matches played, won and lost (DSH-004 item 5), sets and points, in the order and
  * with the positions the server ranks (RUL-007, RUL-008). Composed from the admin board's table parts (ADR 0015): the
  * seed pill for the position and the theme's muted text for the head.
  */
@@ -182,7 +182,7 @@ function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly
         <tr>
           <th scope="col">{t('standings.position')}</th>
           <th scope="col">{t('standings.player')}</th>
-          {(['played', 'lost', 'won'] as const).map((column) => (
+          {(['played', 'won', 'lost'] as const).map((column) => (
             <th key={column} scope="col" title={t(`standings.${column}Title`)} aria-label={t(`standings.${column}Title`)}>
               {t(`standings.${column}`)}
             </th>
@@ -199,8 +199,8 @@ function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly
             </td>
             <th scope="row" className="groups-standings-name"><PlayerName player={row} /></th>
             <td>{row.played}</td>
-            <td>{row.lost}</td>
             <td>{row.won}</td>
+            <td>{row.lost}</td>
             <td>{t('standings.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</td>
             <td>
               <strong>{row.points}</strong>

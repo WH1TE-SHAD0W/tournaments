@@ -292,7 +292,7 @@ test.describe('RUL-008 and DSH-004: the Groups tab follows the group ranking', (
       await card.locator('.standings-row').first().locator('[role="cell"]').nth(4).evaluate((cell) => {
         cell.textContent = '12–10';
       });
-      for (const name of ['Odohrané zápasy', 'Prehry', 'Výhry']) await expect(card.getByRole('columnheader', { name })).toBeVisible();
+      for (const name of ['Odohrané zápasy', 'Výhry', 'Prehry']) await expect(card.getByRole('columnheader', { name })).toBeVisible();
       const cut = await card.evaluate((el) => {
         const edge = el.getBoundingClientRect().right;
         const cells = [...el.querySelectorAll('.standings-table [role="cell"], .standings-table [role="columnheader"], .standings-player em')];
