@@ -20,7 +20,7 @@ import {
   reactRootOptions,
   startEarlyCapture,
 } from './sentry';
-import { RpcError, RpcNetworkError } from './rpc';
+import { api, RpcError, RpcNetworkError } from './rpc';
 import { REPORT_COUNT_KEY } from './sentry-limit';
 import { redactText, scrubBreadcrumb, scrubEvent, scrubUrl } from './sentry-scrub';
 
@@ -306,25 +306,25 @@ describe('PLT-006: record and request ids in reports (#1540)', () => {
   });
 });
 
-describe('PLT-006 AC1: errors swallowed by the router error boundary are reported once', () => {
-  async function renderRouter(routes: (root: AnyRootRoute) => AnyRoute[]) {
-    const root = createRootRoute();
-    const router = createRouter({
-      routeTree: root.addChildren(routes(root)),
-      history: createMemoryHistory({ initialEntries: ['/boom'] }),
-    });
-    const container = document.createElement('div');
-    const reactRoot = createRoot(container, reactRootOptions());
-    await act(async () => {
-      reactRoot.render(createElement(RouterProvider, { router }));
-    });
-    await vi.waitFor(() => expect(container.textContent).not.toBe(''));
-    await Sentry.flush(2000);
-    await act(async () => {
-      reactRoot.unmount();
-    });
-  }
+async function renderRouter(routes: (root: AnyRootRoute) => AnyRoute[]) {
+  const root = createRootRoute();
+  const router = createRouter({
+    routeTree: root.addChildren(routes(root)),
+    history: createMemoryHistory({ initialEntries: ['/boom'] }),
+  });
+  const container = document.createElement('div');
+  const reactRoot = createRoot(container, reactRootOptions());
+  await act(async () => {
+    reactRoot.render(createElement(RouterProvider, { router }));
+  });
+  await vi.waitFor(() => expect(container.textContent).not.toBe(''));
+  await Sentry.flush(2000);
+  await act(async () => {
+    reactRoot.unmount();
+  });
+}
 
+describe('PLT-006 AC1: errors swallowed by the router error boundary are reported once', () => {
   it('PLT-006 AC1: a component throwing inside the router produces exactly one event', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     start();
@@ -353,6 +353,114 @@ describe('PLT-006 AC1: errors swallowed by the router error boundary are reporte
     ]);
     const events = sentEvents().filter((e) => JSON.stringify(e).includes('loader-boom'));
     expect(events).toHaveLength(1);
+  });
+});
+
+describe('PLT-006 AC5: an API answer of 500 is reported by the server only (#1612)', () => {
+  const ID = '12345678-1234-4234-8234-123456789012';
+
+  /** What the API client throws for an answer with this status, on a real call to a stubbed server. */
+  async function answered(status: number, code: string): Promise<unknown> {
+    vi.stubGlobal('fetch', async () => Response.json({ code }, { status, headers: { 'X-Request-ID': ID } }));
+    try {
+      return await api.api.config.$get().then(
+        () => expect.unreachable('the call must fail'),
+        (error: unknown) => error,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+  const rejection = (reason: unknown) => window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }));
+
+  /** The three ways in which an error nobody caught reaches Sentry. */
+  const WAYS: Record<string, (error: unknown) => void | Promise<void>> = {
+    'the error screen': async (error) => {
+      start();
+      await renderRouter((root) => [
+        createRoute({
+          getParentRoute: () => root,
+          path: '/boom',
+          loader: () => {
+            throw error;
+          },
+          component: () => createElement('p', null, 'ok'),
+        }),
+      ]);
+    },
+    'an unhandled rejection': (error) => {
+      start();
+      rejection(error);
+    },
+    'before Sentry started': (error) => {
+      startEarlyCapture();
+      rejection(error);
+      start();
+      flushEarlyReports();
+    },
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  for (const [way, fail] of Object.entries(WAYS)) {
+    it(`PLT-006 AC5, AC7: a 500 from ${way} sends no report and is not counted, also when another error wraps it`, async () => {
+      const error = await answered(500, 'INTERNAL_ERROR');
+      expect(error).toMatchObject({ name: 'RpcError', status: 500, requestId: ID, fromServer: true });
+      for (const thrown of [error, new Error('wrapped', { cause: error })]) {
+        await fail(thrown);
+        await Sentry.flush(2000);
+        await Sentry.close();
+      }
+      expect(sentEvents()).toEqual([]);
+      expect(localStorage.getItem(REPORT_COUNT_KEY)).toBeNull();
+    });
+
+    it(`PLT-006 AC5: another status from ${way} is reported, with its request id`, async () => {
+      await fail(await answered(409, 'CONFLICT'));
+      await Sentry.flush(2000);
+      expect(sentEvents().map((event) => event.tags)).toEqual([{ request_id: ID }]);
+    });
+  }
+
+  it('PLT-006 AC5: a good answer that the app cannot read is still reported, though the app throws it as a 500', async () => {
+    start();
+    // As the feature modules do, for example `sponsors-api.ts`: the server knows nothing of it.
+    Sentry.captureException(new RpcError(500, 'INTERNAL_ERROR'));
+    await Sentry.flush(2000);
+    expect(sentEvents()).toHaveLength(1);
+  });
+
+  it('PLT-006 AC5: a 500 that did not come from our server is still reported, for a read and for a change', async () => {
+    start();
+    // As an error page of Cloudflare: no X-Request-ID. A change has the id the browser sent.
+    vi.stubGlobal('fetch', async () => new Response('<h1>Error</h1>', { status: 500 }));
+    const errors = await Promise.all(
+      [api.api.config.$get(), api.api.config.$get(undefined, { init: { method: 'POST', headers: { 'X-Request-ID': ID } } })].map((call) =>
+        call.then(
+          () => expect.unreachable('the call must fail'),
+          (error: unknown) => error,
+        ),
+      ),
+    );
+    vi.unstubAllGlobals();
+    for (const error of errors) {
+      Sentry.captureException(error);
+      await Sentry.flush(2000);
+      localStorage.clear(); // the same kind twice would be held back
+    }
+    expect(sentEvents().map((event) => event.tags)).toEqual([undefined, { request_id: ID }]);
+  });
+
+  it('PLT-006 AC5: an answer of 503 is still reported', async () => {
+    start();
+    Sentry.captureException(await answered(503, 'DB_UNAVAILABLE'));
+    await Sentry.flush(2000);
+    expect(sentEvents().map((event) => event.tags)).toEqual([{ request_id: ID }]);
   });
 });
 
@@ -466,10 +574,10 @@ describe('PLT-006 AC7: a browser sends at most 3 reports a day (#1578)', () => {
 
   it('PLT-006 AC7: failed API calls with another status or code are different errors, within the 3 (#1563)', async () => {
     start();
-    for (const error of [answer(404, 'NOT_FOUND'), answer(404, 'NOT_FOUND'), answer(500, 'INTERNAL_ERROR')]) Sentry.captureException(error);
+    for (const error of [answer(404, 'NOT_FOUND'), answer(404, 'NOT_FOUND'), answer(409, 'CONFLICT')]) Sentry.captureException(error);
     await Sentry.flush(2000);
     expect(sentEvents()).toHaveLength(2);
-    for (let i = 0; i < 30; i += 1) Sentry.captureException(answer(500, `CODE_${i}`));
+    for (let i = 0; i < 30; i += 1) Sentry.captureException(answer(409, `CODE_${i}`));
     await Sentry.flush(2000);
     expect(sentEvents()).toHaveLength(3);
   });

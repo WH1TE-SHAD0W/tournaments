@@ -101,6 +101,10 @@ image (PLT-006 item 3). Filter by it to see whether an error came with a deploy 
 learns the version from the server when the page loads, so an error reported around a deploy can carry the version before
 or after. In development reports have no release.
 
+Our server's answer of `500` is reported by the server only: the browser sends no report of its own and does not count
+it (PLT-006 item 5). The browser still reports, as an `RpcError`, a `500` that did not come from our server (for example
+from Cloudflare) and a good answer that the app cannot read: the server knows of neither.
+
 Reports are limited, so that all servers and browsers together fit Sentry's free plan (5,000 errors a month). A count in
 Sentry is therefore not how often something happened; the server's log has a line for every server failure.
 

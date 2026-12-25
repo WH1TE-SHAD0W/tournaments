@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react';
 import { limitReport } from './sentry-limit';
-import { scrubBreadcrumb, scrubEvent } from './sentry-scrub';
+import { isReportedByServer, scrubBreadcrumb, scrubEvent } from './sentry-scrub';
 
 interface SentryEnv {
   /** The browser's Sentry address, from `GET /api/config` (#699). */
@@ -33,7 +33,7 @@ function isHttpDsn(value: string): boolean {
  * Sentry stays completely off.
  * Default data collection, tracing and session replay are disabled; every event
  * passes the privacy filter in `sentry-scrub.ts` (PLT-006 AC2), then the daily limit
- * in `sentry-limit.ts`.
+ * in `sentry-limit.ts`. Our server's answer of `500` is left to its own report (item 5) and not counted.
  */
 export function initSentry(
   env: SentryEnv = {},
@@ -69,7 +69,8 @@ export function initSentry(
     // Errors only: no tracesSampleRate, as setting it at all (even 0) turns span handling on.
     sendClientReports: false,
     attachStacktrace: true,
-    beforeSend: (event, hint) => limitReport(scrubEvent(event, hint.originalException), hint.originalException),
+    beforeSend: (event, { originalException: thrown }) =>
+      isReportedByServer(thrown) ? null : limitReport(scrubEvent(event, thrown), thrown),
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
     ...(options.transport ? { transport: options.transport } : {}),
   });
