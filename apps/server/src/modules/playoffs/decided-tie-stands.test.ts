@@ -43,8 +43,8 @@ async function choose(ctx: Ctx, decider: 'play_in' | 'mini_round_robin' | 'draw'
 }
 
 /** Ends the decider matches still to play; `wins(a, b)` says whether a beats b, or null to leave their match. */
-async function play(db: Db, wins: (a: string, b: string) => boolean | null) {
-  for (const m of (await deciderMatches(db)).filter((x) => ['scheduled', 'called', 'in_play'].includes(x.status))) {
+async function play(db: Db, wins: (a: string, b: string) => boolean | null, only?: string[]) {
+  for (const m of (await deciderMatches(db)).filter((x) => (only?.includes(x.id) ?? true) && ['scheduled', 'called', 'in_play'].includes(x.status))) {
     const aWins = wins(m.playerAId!, m.playerBId!);
     if (aWins === null) continue;
     await db.update(matches).set({ status: 'completed', winnerId: aWins ? m.playerAId : m.playerBId }).where(eq(matches.id, m.id));
@@ -55,6 +55,10 @@ const inOrder = (order: Array<string | undefined>) => (a: string, b: string) => 
 /** `first` beats all, `last` loses to all, the three between them beat each other in a circle. */
 const circleBetween = (first: string, [x, y, z]: [string, string, string], last: string) => (a: string, b: string) =>
   a === first || b === last || (b !== first && a !== last && [[x, y], [y, z], [z, x]].some(([w, l]) => a === w && b === l));
+
+async function unmark(ctx: Ctx, playerId: string) {
+  expect((await ctx.send('PUT', `../players/${playerId}/club-player`, { clubPlayer: false })).res.status).toBe(200);
+}
 
 async function leave(ctx: Ctx, playerId: string, how: Way) {
   const { res } = how === 'withdraw'
@@ -195,6 +199,23 @@ describe('RUL-010 item 2: a player leaves a tie whose decider is finished', () =
         expect(idsOf(after.qualifiers).slice(5)).toEqual(leaver === 'c2' ? [p.e2, p.d2] : [p.c2, p.d2]);
       });
     }
+  });
+
+  it.each([false, true])('RUL-010 AC2 Default: the decider chosen last counts, not an older one for exactly the players left (older one played: %s)', async (played) => {
+    await withApp(async (ctx) => {
+      const p = await levelSeconds(ctx, ['a', 'b', 'c'], 1);
+      await leave(ctx, p.c2!, 'club');
+      await choose(ctx, 'play_in'); // a2 and b2
+      if (played) await play(ctx.db, inOrder([p.b2, p.a2]));
+      await unmark(ctx, p.c2!);
+      const { matchIds } = await choose(ctx, 'mini_round_robin');
+      await play(ctx.db, inOrder([p.a2, p.b2, p.c2]), matchIds);
+      await leave(ctx, p.c2!, 'withdraw');
+      const after = await view(ctx);
+      expect(after.status).toBe('settled');
+      expect(after.qualifiers[3].playerId).toBe(p.a2);
+      expect(after.lastSpotTie.decider.matchIds).toEqual(matchIds);
+    });
   });
 
   it('RUL-010 AC2: the result comes back unchanged when the club mark is taken off again', async () => {
@@ -417,14 +438,19 @@ describe('RUL-010 item 5: a player leaves a decided tie inside one group', () =>
     });
   });
 
-  /** Five level players, two go through: e comes first in the decider, b, c and d are level, a is last. */
-  async function chainOfTwo(ctx: Ctx, second: (p: Ids) => (a: string, b: string) => boolean | null) {
+  /** Five level players in group ga, two go through. */
+  async function fiveLevel(ctx: Ctx) {
     await seedBase(ctx.db, { count: 2 });
     const p = await addPlayers(ctx.db, ['a', 'b', 'c', 'd', 'e', 'o1', 'o2', 'o3']);
     const ids = ['a', 'b', 'c', 'd', 'e'].map((k) => p[k]!);
     await addGroup(ctx.db, 'ga', ids);
     for (let i = 0; i < 5; i++) for (const step of [1, 2]) await beat(ctx.db, 'ga', ids[i]!, ids[(i + step) % 5]!);
     await symmetricGroup(ctx.db, 'gb', [p.o1!, p.o2!, p.o3!]);
+    return p;
+  }
+  /** e comes first in the decider, b, c and d are level, a is last. */
+  async function chainOfTwo(ctx: Ctx, second: (p: Ids) => (a: string, b: string) => boolean | null) {
+    const p = await fiveLevel(ctx);
     await choose(ctx, 'mini_round_robin', 'ga');
     await play(ctx.db, circleBetween(p.e!, [p.b!, p.c!, p.d!], p.a!));
     const { matchIds } = await choose(ctx, 'mini_round_robin', 'ga'); // b, c and d
@@ -441,6 +467,37 @@ describe('RUL-010 item 5: a player leaves a decided tie inside one group', () =>
       for (const [i, k] of leavers.entries()) await leave(ctx, p[k]!, i % 2 ? 'withdraw' : 'club');
       expect(await throughA(ctx, p)).toEqual(through.map((k) => p[k]));
       expect((await view(ctx)).groupTies).toEqual([]);
+    });
+  });
+
+  it('RUL-010 AC5 Default: inside a group too the decider chosen last counts, not an older one for the players left', async () => {
+    await withApp(async (ctx) => {
+      const p = await fiveLevel(ctx);
+      await leave(ctx, p.b!, 'club');
+      await leave(ctx, p.e!, 'club');
+      await choose(ctx, 'mini_round_robin', 'ga'); // a, c and d: never played
+      await unmark(ctx, p.b!);
+      await unmark(ctx, p.e!);
+      const { matchIds } = await choose(ctx, 'mini_round_robin', 'ga');
+      await play(ctx.db, inOrder([p.c, p.a, p.d, p.b, p.e]), matchIds);
+      for (const k of ['b', 'e']) {
+        await leave(ctx, p[k]!, 'withdraw');
+        expect(await throughA(ctx, p)).toEqual([p.c, p.a]);
+      }
+    });
+  });
+
+  it('RUL-010 AC5: a departure counts also while the decider leaves all the others level, when a mark is taken off later', async () => {
+    await withApp(async (ctx) => {
+      const p = await fiveLevel(ctx);
+      await choose(ctx, 'mini_round_robin', 'ga');
+      await play(ctx.db, circleBetween(p.e!, [p.b!, p.c!, p.d!], p.a!));
+      await leave(ctx, p.e!, 'club');
+      await leave(ctx, p.a!, 'club');
+      await leave(ctx, p.d!, 'withdraw');
+      expect(await throughA(ctx, p)).toEqual([p.b, p.c]);
+      await unmark(ctx, p.a!); // last in the decider: still behind b and c
+      expect(await throughA(ctx, p)).toEqual([p.b, p.c]);
     });
   });
 

@@ -474,8 +474,10 @@ export function departuresOf(input: ComputeInput, playerId: string): Departure[]
   const read = readStoredDraws(input.division.tieDraw);
   if (groupId === undefined || !read.ok) return [];
   const used = computeQualifiers(input).deciders.filter((d) => d.status !== 'waiting');
-  const ranking = applyRecords(input, gamesOf(input)).ranked.find((g) => g.groupId === groupId)?.ranking ?? [];
-  const isUsed = (d: StoredDraw) => used.some((u) => (d.matchIds?.length ? u.matchIds[0] === d.matchIds[0] : u.kind === 'draw' && u.seed === d.seed));
+  const { consulted, ranked } = applyRecords(input, gamesOf(input));
+  const consultedIds = new Set([...consulted].map(deciderId));
+  const ranking = ranked.find((g) => g.groupId === groupId)?.ranking ?? [];
+  const isUsed = (d: StoredDraw) => consultedIds.has(deciderId(d)) || used.some((u) => (d.matchIds?.length ? u.matchIds[0] === d.matchIds[0] : u.kind === 'draw' && u.seed === d.seed));
   return read.draws
     .filter((d) => d.kind === 'tie_decider' && isUsed(d))
     .flatMap((d) => {
@@ -490,7 +492,7 @@ export function departuresOf(input: ComputeInput, playerId: string): Departure[]
 /** The groups ranked, with the recorded orders of the ties inside them (RUL-010 item 5), and what each decider settled. */
 function applyRecords(input: ComputeInput, gamesByMatch: ReadonlyMap<string, GameRow[]>) {
   const read = readStoredDraws(input.division.tieDraw);
-  const records = read.ok ? read : { draws: [], departures: [] };
+  const records: { draws: StoredDraw[]; departures: readonly Departure[] } = read.ok ? read : { draws: [], departures: [] };
   const { draws } = records;
   const finishedOf = finishedDeciders(input, gamesByMatch);
   // A record is looked up by its players, so it stays valid when only the cut moves.
@@ -499,22 +501,28 @@ function applyRecords(input: ComputeInput, gamesByMatch: ReadonlyMap<string, Gam
     return entry ? groupTieOutcome(entry, players, finishedOf, input.settings.criteria) : null;
   };
   const decided: Array<{ players: readonly TiedPlayer[]; decider: LastSpotDecider }> = [];
+  /** Finished deciders looked at, also those that leave the players of the tie level. */
+  const consulted = new Set<StoredDraw>();
+  /** Of the decider for exactly these players and one that stands (item 2), the one chosen last: `draws` is in that order. */
+  const newest = (own: StoredDraw | undefined, stands: StoredDraw | undefined) =>
+    own && stands ? (draws.indexOf(own) > draws.indexOf(stands) ? own : stands) : (own ?? stands);
   const standing = (players: readonly TiedPlayer[], leftLevel: boolean): Ranks | null => {
     const own = groupTieEntry(draws, 'tie_decider', players);
     const level: Ranks = [players.map((p) => p.playerId)];
-    if (own && leftLevel) return level; // an earlier decider left them level and this one was chosen for them: applied below
     const entry = standingEntry(records, null, players);
     const order = entry ? wholeOrder(entry, finishedOf, input.settings.criteria) : null;
     const stands = order && settleDecided(order, { players, spots: players.length });
-    if (!stands || !stands.ok) return null;
-    if (own) return level;
-    if (stands.settled.length < 2) return null;
+    if (entry && stands?.ok) consulted.add(entry);
+    // An earlier decider left them level and this one was chosen for them: they stay a tie, and it is applied below.
+    if (own && (leftLevel || stands?.ok) && newest(own, entry) === own) return level;
+    if (!stands || !stands.ok || stands.settled.length < 2) return null;
     decided.push({ players, decider: { kind: entry!.decider!, status: 'settled', matchIds: entry!.matchIds ?? [], seed: entry!.seed ?? null, chosen: null } });
     return idRanks(stands.settled);
   };
   const ranked = rankGroups(input, gamesByMatch, standing).map((group) =>
     applyDecidedOrders(group, (players) => {
       const byAdmin = outcomeOf('tie_decider', players);
+      if (byAdmin && byAdmin.decider.status !== 'waiting') consulted.add(groupTieEntry(draws, 'tie_decider', players)!);
       if (byAdmin?.decider.status === 'settled') {
         decided.push({ players, decider: byAdmin.decider });
         return byAdmin.ranks;
@@ -522,10 +530,10 @@ function applyRecords(input: ComputeInput, gamesByMatch: ReadonlyMap<string, Gam
       return outcomeOf('seed_order', players)?.ranks ?? null;
     }),
   );
-  /** The decider of a tie between groups: the one chosen for exactly its players, or one whose result stands (item 2). */
+  /** The decider of a tie between groups. */
   const lastSpotEntry = (position: number, players: readonly TiedPlayer[]): StoredDraw | undefined =>
-    deciderEntry(draws, position, players) ?? standingEntry(records, position, players);
-  return { draws, finishedOf, outcomeOf, lastSpotEntry, decided, ranked };
+    newest(deciderEntry(draws, position, players), standingEntry(records, position, players));
+  return { draws, finishedOf, outcomeOf, lastSpotEntry, decided, consulted, ranked };
 }
 
 /**
@@ -622,8 +630,9 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
   const decidedSeeds = (position: number, rank: readonly TiedPlayer[]): (readonly TiedPlayer[])[] => {
     const entry = rank.length > 1 ? lastSpotEntry(position, rank) : undefined;
     const outcome = entry ? lastSpotOutcome(entry, { players: rank, spots: rank.length, position }, finishedOf, settings.criteria) : null;
-    if (!outcome || outcome.winners.length < 2) return [rank];
+    if (!outcome || outcome.decider.status === 'waiting') return [rank];
     lastSpotDeciders.push(outcome.decider);
+    if (outcome.winners.length < 2) return [rank];
     return outcome.winners.flatMap((r) => decidedSeeds(position, r));
   };
   for (const tie of picked.ties) {

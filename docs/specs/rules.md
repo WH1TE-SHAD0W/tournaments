@@ -224,7 +224,8 @@ server is the authority; the phone uses the same functions for prompts and offli
      a club mark and they moved up. When everyone who is left goes through, the order gives their seeds; players still level
      get the recorded draw (item 4) (settled by default, 2026-12-25).
      Default: with several deciders in a row each finished one stands, and a later one orders the players the earlier one left
-     level. A decider chosen for exactly the players now in the tie comes first (settled by default, 2026-12-25).
+     level. When more than one finished decider or a decider for exactly these players fits the tie, the one chosen last counts
+     (settled by default, 2026-12-25).
      Default: when the decider was not finished, a corrected result changes who is level, or a player who was not in it joins
      the tie, the old decider is not used and the new tie gets its own (settled by default, 2026-12-25).
   3. A random draw with the same seed gives the same result.
@@ -315,7 +316,9 @@ server is the authority; the phone uses the same functions for prompts and offli
   means, the draw's order, the seeds, several deciders in a row and the second try of the criterion are Defaults under items
   2, 4 and 5 (settled by default, 2026-12-25). Status back to
   accepted until #1622's build.
-  2026-12-25: implemented via #1622; status implemented.
+  2026-12-25: implemented via #1622; status implemented. Default under item 2: of several deciders that fit the tie the one
+  chosen last counts, not always the one for exactly its players, so that an older one, chosen before a club mark was taken
+  off, does not replace a newer finished result (settled by default, 2026-12-25).
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented
