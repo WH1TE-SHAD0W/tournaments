@@ -310,14 +310,18 @@ The conventions every module follows, and what it takes to run the app reliably 
   2. Staging and production are separate Compose stacks on separate VMs. **Production is the three-VM cluster of
      PLT-015**, with one `cloudflared` per VM. Staging stays one VM with its own tunnel: the app, Postgres with a
      named volume, a one-off `migrate` container that runs before the app, and two `cloudflared` replicas; it also
-     tests the single-node fallback.
+     tests the single-node fallback. **Disaster fallback:** while the cluster cannot run, production is that same
+     single-node stack (`compose/production.yml`) on **one VM at Hetzner Cloud in an EU location**, prepared by the
+     repository's Ansible (`setup.yml`) and with the backups of PLT-007 on a 5-minute cron.
   3. Deploying staging is changing the image tag in Compose or Arcane; deploying production is `cluster-deploy.yml`,
-     one node at a time; rollback is the previous tag.
+     one node at a time (on the disaster fallback, `deploy.yml`); rollback is the previous tag.
   4. Secrets live in a `.env` on each VM outside the repository; the repository has only
      `.env.example`.
   5. No public inbound ports are open at DkIT. For the three-node production cluster (`PLT-015 item 5`),
      inter-node cluster ports (`5432`, `2379`, `2380`, `8008`) are reachable only from the three cluster
-     VMs' IPv4 addresses on the private LAN, enforced by each VM's host firewall (`nftables`).
+     VMs' IPv4 addresses on the private LAN, enforced by each VM's host firewall (`nftables`). A VM with a public
+     address (the Hetzner fallback) has a host firewall (`nftables`) that drops every inbound connection except SSH
+     and ICMP; SSH takes keys only, and no app or database port is published.
   6. Host names are configuration, not code: each stack's public host is set in its `.env` and its
      Cloudflare Tunnel by the owner, and the repository names none. The staging host is chosen; the
      production host is chosen once staging runs.
@@ -359,7 +363,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357.
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: changed at the owner's request (#1629), after the DkIT cluster and its platform were lost: items 2, 3 and 5 add the disaster fallback, production on one Hetzner Cloud VM in the EU with `compose/production.yml`, deployed with `deploy.yml`, behind a host firewall that admits only SSH (keys only) and ICMP.
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
