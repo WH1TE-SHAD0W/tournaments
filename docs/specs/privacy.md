@@ -56,7 +56,7 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### PRV-003 Age and sex are removed after the event
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
@@ -68,7 +68,8 @@ everything else is kept to the minimum and removed when no longer needed.
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
-  2. Names and results stay until a player asks for deletion (PRV-004).
+  2. Names and results stay until a player asks for deletion (PRV-004). So does the player's personal link, with its hash
+     and its encrypted copy (PRV-005 item 1), because it opens their results.
   3. Postgres holds only business data, sign-in data, the audit log, two technical tables that a running server needs
      (stored request replies, PLT-001 item 2, and rate-limit counters, PLT-004 item 1) and the list of applied migrations.
      It never holds an application or error log, a stack trace, a request log or a browser's error report. The audit log
@@ -97,15 +98,20 @@ everything else is kept to the minimum and removed when no longer needed.
   Export screen, the screen used after the event. 2026-12-24: owner asked (#1559, 2026-12-24) that Postgres holds
   business data only and no logs; items 3 and 4 added, item 4's times settled by default, 2026-12-24 (owner answered
   #1564, 2026-12-24: yes to removing these rows). Status back to accepted until they are built.
+  2026-12-25: item 2 names the personal link and its encrypted copy (#1643), settled by default, 2026-12-25. Status back to
+  accepted until #1643's build.
 
 ### PRV-004 "Delete this player" removes everything about them
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 by #396 (a `pg_dump` taken after a deletion holds no trace of the player, `apps/server/src/modules/registration/__tests__/deletion-dump.test.ts`)
 - **Acceptance:**
   1. After a confirmation that names the player, the action removes or anonymises everything about
-     them: the player record, their personal-link hash, their name in matches, standings and exports
+     them: the player record, their personal link (its hash and its encrypted copy), their
+     name in matches, standings and exports
      (shown as an anonymous placeholder so results stay consistent), and every audit entry that holds
-     their data.
+     their data. No deleted player's record keeps a copy of the link: one left there by an older version of the app (after a
+     rollback or during a deploy) is removed by the server itself, on the timer of PRV-003 item 4. Checked by a test that
+     starts from such a record.
   2. Backups taken afterwards do not contain the player's data.
   3. The action writes an audit entry that names no personal data.
 - **Default:** a player with results (a group place, a match or a final placing) keeps their record's id with the name
@@ -113,15 +119,23 @@ everything else is kept to the minimum and removed when no longer needed.
   exports stay consistent; a player with none of these is deleted outright. A deleted player cannot be deleted again
   (not found), and a delete sent from a screen that read an older version of the record is refused (stale version).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the Default line settled by default (#372).
+  2026-12-25: item 1 names the encrypted copy of the link (#1643); that the server removes a left-over one settled by
+  default, 2026-12-25. Status back to accepted until #1643's build.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8's page by #1585 (`docs/runbooks/external-records.md`; checked by reading it; the owner's check in both dashboards is still to run); item 10 by #1632 (`answerInTransaction` in `apps/server/src/modules/idempotency/service.ts`; test `apps/server/src/modules/registration/__tests__/personal-link.test.ts`)
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8's page by #1585 (`docs/runbooks/external-records.md`; checked by reading it; the owner's check in both dashboards is still to run); item 1's copy of a link and item 10's last sentence wait for #1643; item 10 by #1632 (`answerInTransaction` in `apps/server/src/modules/idempotency/service.ts`; test `apps/server/src/modules/registration/__tests__/personal-link.test.ts`)
 - **Acceptance:**
-  1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
-     as a hash and, as the one documented exception, also as an encrypted copy (authenticated
-     encryption, key only in the server's `.env`, PLT-013) so the admin can show it (ADM-004); no
-     plaintext PIN is ever stored, and a database dump alone does not reveal it.
+  1. Personal-link tokens and the referee PIN are stored as hashes; registration has no key (REG-001). As the documented
+     exceptions, each is also stored as an encrypted copy (authenticated encryption, key only in the server's `.env`,
+     PLT-013) so the admin can show it again: the PIN (ADM-004) and a player's link (REG-007 item 13). Neither is ever
+     stored readable, and a database dump alone reveals neither. A link's copy opens only beside the hash it was
+     made with: a copy moved to another player, or left behind when the link was replaced, cannot be read. Every
+     way a link is made (registration by QR code, an add, an import, "Nový odkaz") writes the hash and the copy in one
+     transaction. The encrypted copy itself is in no answer (public, player, referee, buffet or admin), export, audit entry,
+     log or error report; the test of public fields refuses it.
+     The answer to a registration by QR code, with its link, is also kept encrypted for up to 48 hours (PLT-001 item 2),
+     so that a phone that lost the answer still gets it.
   2. Every page and response sends `Referrer-Policy: no-referrer`.
   3. Logs and error reports (Sentry, PLT-006) never contain player names, tokens, keys or the PIN; a
      test sends a request with a token and a name and checks what is logged. The documented
@@ -177,11 +191,14 @@ everything else is kept to the minimum and removed when no longer needed.
      repeated reads. Checked by a browser test that opens each of the three links, newly made, and finds the token in the
      address of no request. How each link carries its token then, and what happens to links that were already handed
      out, is settled in the specs of those links first (REG-003, ADM-001).
-  10. When the admin adds a player or makes a new link ("Nový odkaz", REG-007 items 8 to 11), the raw token is in that one
-      answer only (`Cache-Control: no-store`). These two actions keep it nowhere on the server, not even encrypted: not in
-      the stored reply for a repeated request id (PLT-001 item 2), an audit entry, the app's log or an error report. What
+  10. When the admin adds a player or makes a new link ("Nový odkaz", REG-007 items 8 to 11), the raw token is in the
+      first answer to that action only (`Cache-Control: no-store`). Besides the hash and the copy of item 1 these two actions keep it nowhere on
+      the server: not in the stored reply for a repeated request id (PLT-001 item 2), an audit entry, the app's log or an error
+      report. What
       `cloudflared` and Cloudflare record when the link is opened later stays as in items 6, 8 and 9. Checked by a test
       that opens the stored replies of both actions and searches the audit entries and the app's log output for the token.
+      The answer of "Odkaz a QR" (REG-007 item 13) also has `Cache-Control: no-store` and is never stored as a reply; the same
+      test searches the audit entries and the app's log output after it.
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
   type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
   hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
@@ -217,6 +234,11 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-24: corrected to match the code, 2026-12-24 (#1594): the confirmation page's address holds no token; only an
   old confirmation link, if somebody opens one, puts it in a request's address (items 7, 8 and 9). No behaviour change.
   2026-12-25: owner's decision, 2026-12-25 (#1632, "keep hash only"): item 10 added. 2026-12-25: item 10 delivered by #1632.
+  2026-12-25: owner's decision, 2026-12-25 (#1643, "yes the link is stored and can be opened it is public info anyways and only the
+  admin can show that link again"): item 1 adds the encrypted
+  copy of a link as a second exception beside the PIN, replacing #1632's "keep hash only". `context.md` §6 changed to match
+  with the owner's approval. Item 1 also names the encrypted reply to a registration by QR code, which existed before; that
+  a copy opens only beside its own hash settled by default, 2026-12-25.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
