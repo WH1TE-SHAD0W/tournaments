@@ -1,20 +1,23 @@
 # Runbook: production on one Hetzner VM (disaster fallback)
 
-For the owner. Serves #1629. Requirements: PLT-008 items 2, 3 and 5 and PLT-007 (`docs/specs/platform.md`).
+For the owner. Serves #1629. Requirements: PLT-018 and PLT-007 (`docs/specs/platform.md`).
 
 Use this page when the production cluster ([cluster.md](cluster.md)) cannot run. Production then runs as the
 single-node stack `compose/production.yml` (the app, Postgres with a named volume, the one-off `migrate` container,
-two `cloudflared` replicas) on **one VM at Hetzner Cloud in an EU location**. Ansible prepares the VM, deploys it and
-turns the backups on. It never touches Hetzner's console, Cloudflare or the bucket's settings: those are your steps.
+two `cloudflared` replicas) on **one VM at Hetzner Cloud in an EU location**. Everything is done from the folder
+`compose/hetzner/`: its Ansible playbooks prepare the VM, deploy it and turn the backups on, and one script,
+`compose/hetzner/scripts/hetzner.sh`, runs each step. Ansible It never touches Hetzner's console, Cloudflare or the bucket's settings: those are your steps.
 
 **What was tried (25 December 2026).** `ansible-lint` and `--syntax-check` of every playbook. The new firewall and SSH
-tasks (`roles/vm_setup/tasks/public_vm.yml`) ran against a throwaway Ubuntu 24.04 container with systemd and SSH, over
+tasks (role `hetzner_host`) ran against a throwaway Ubuntu 24.04 container with systemd and SSH, over
 SSH with a key, twice (the second run `changed=0`). After the first run, logging in with a key worked, a password
 login was refused, a port other than SSH was dropped, the VM's own outbound connections worked, and so did Docker
 containers on the VM (container to container, outbound, DNS). After a reboot the rules were back and the key still
-worked. `backups.yml` ran against the same container with a stand-in `backup.sh`: a failed upload stops the playbook
+worked. `hetzner.sh backups` and `hetzner.sh status` ran against the same container with a stand-in `backup.sh`: a failed upload stops the playbook
 and installs no line, a good one replaces the old `*/15` line with the `*/5` one and keeps the other lines, and a
-second run adds nothing. **Nothing on this page has run on a Hetzner VM**: every step is *not tried yet*.
+second run adds nothing; the script refuses a short SHA and a missing inventory, and `hetzner.sh latest` printed the
+same SHA as GitHub's newest green `main` run. The shared `vm_setup` role (Docker, the deploy user, the clone) runs as
+on staging but was not run here. **Nothing on this page has run on a Hetzner VM**: every step is *not tried yet*.
 
 Every dump and `.env` holds personal data or secrets. Never paste one, or a deploy's output, into an issue or a chat.
 
@@ -29,8 +32,14 @@ Every dump and `.env` holds personal data or secrets. Never paste one, or a depl
 | `<full-sha>` | a full 40-character commit SHA on `main` whose `main` run succeeded |
 | `<age-key-file>` | your **new** age private key file (step 1) |
 
-Commands run from Ubuntu in WSL, in `compose/ansible` of your WSL clone, with the pinned Ansible
-([server-setup.md, 2.0](server-setup.md#20-the-ansible-route-from-wsl-normal-way)).
+Commands run from Ubuntu in WSL, at the top of your WSL clone (not under `/mnt/c`), with the pinned Ansible in
+`~/.venvs/tournaments-ansible` ([server-setup.md, 2.0](server-setup.md#20-the-ansible-route-from-wsl-normal-way)).
+The script's commands:
+
+```sh
+h() { sh compose/hetzner/scripts/hetzner.sh "$@"; }
+h setup | h env | h deploy <full-sha|latest> | h rollback <full-sha> | h backups | h status | h latest
+```
 
 ## 1. A new age key pair, kept twice
 
@@ -65,20 +74,19 @@ the private key no dump can ever be read: that is how the cluster's dumps were l
 *Not tried yet.* Outside the repository:
 
 ```sh
-cp inventory.example.yml ~/.config/tournaments/inventory.hetzner.yml
+mkdir -p ~/.config/tournaments
+cp compose/hetzner/inventory.example.yml ~/.config/tournaments/inventory.hetzner.yml
 ```
 
-Keep only the `vm-production` host (delete `vm-staging`) and fill in `<vm-address>`, `<key-file>`, the GitHub owner
-and the image name. Leave `host_firewall: true` and `ssh_password_login: false`. Hetzner logs you in as `root`, so
-the playbooks need no `--ask-become-pass`.
+Fill in `<vm-address>`, `<key-file>`, the GitHub owner and the image name. Hetzner logs you in as `root`, so nothing
+asks for a become password. Another path: `INVENTORY=<path> h ...`.
 
 ## 4. Prepare the VM
 
 *Not tried yet.*
 
 ```sh
-ap() { ~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.hetzner.yml "$@"; }
-ap setup.yml
+h setup
 ```
 
 It installs Docker and the Compose plugin, `age`, `rclone` and `cron`, the log limits, the clock and the automatic
@@ -95,9 +103,9 @@ You see `active` twice.
 
 | What you see | What to do |
 |---|---|
-| `ssh_password_login is false, but the inventory names no ansible_ssh_private_key_file` | Set `ansible_ssh_private_key_file` in the inventory. Nothing was changed. |
+| `The inventory names no ansible_ssh_private_key_file` | Set `ansible_ssh_private_key_file` in the inventory. Nothing was changed. |
 | `This playbook supports Ubuntu 22.04, 24.04 and 26.04 LTS` | Rebuild the server with Ubuntu 24.04. |
-| SSH hangs after the run | The firewall port differs from the SSH port: you changed `host_firewall_ssh_port` or SSH's port. Use the Hetzner console's web terminal: `systemctl stop tournaments-host-firewall.service`, then fix the inventory and run again. |
+| SSH hangs after the run | The firewall port differs from the SSH port: you changed `hetzner_host_ssh_port` or SSH's port. Use the Hetzner console's web terminal: `systemctl stop tournaments-host-firewall.service`, then fix the inventory and run again. |
 
 ## 5. The tunnel and the `.env`
 
@@ -111,8 +119,10 @@ You see `active` twice.
 3. **The `.env`**, as the deploy user, on the VM:
 
    ```sh
-   ssh -t -i <key-file> root@<vm-address> sudo -u deploy sh /srv/tournaments/repo/compose/init-env.sh
+   h env
    ```
+
+   It opens SSH to the VM and runs `compose/init-env.sh` there as `deploy`; the answers never leave the VM.
 
    Answer `production`, `https://<production-host>`, the tunnel token, and the backup questions (the endpoint
    `https://<account-id>.eu.r2.cloudflarestorage.com`, the bucket, the token from 2 and the `age1...` line from
@@ -121,13 +131,12 @@ You see `active` twice.
 
 ## 6. Deploy
 
-*Not tried yet.* The newest SHA on `main` with a successful `main` run (its images are in GHCR):
+*Not tried yet.* `latest` is the newest SHA on `main` whose `main` run succeeded (its images are in GHCR); `h latest`
+only prints it.
 
 ```sh
-gh api "repos/<github-owner>/tournaments/actions/workflows/main.yml/runs?branch=main&status=success&per_page=1" \
-  --jq '.workflow_runs[0].head_sha'
-git -C ~/src/tournaments fetch origin && git -C ~/src/tournaments pull --ff-only
-ap deploy.yml -e release_sha=<full-sha>
+git pull --ff-only
+h deploy latest
 ```
 
 You should see `Deployed production with tag <full-sha>. /health answered 200 inside the VM.` and `failed=0`. The
@@ -137,8 +146,8 @@ the `.env` ([deploy-and-rollback.md, 2.4](deploy-and-rollback.md#24-the-two-admi
 From outside: `curl -s -o /dev/null -w '%{http_code}\n' https://<production-host>/health` prints `200`, and the tunnel
 shows **Healthy** with two connectors. Sign in at `https://<production-host>/admin/sign-in`.
 
-Later deploys: the same command with another SHA. The way back is
-`ap rollback.yml -e release_sha=<last-good-full-sha>`; it never restores the database
+`h status` shows the deployed commit, the containers, the firewall and the backup line. Later deploys: `h deploy
+latest` or `h deploy <full-sha>`. The way back is `h rollback <last-good-full-sha>`; it never restores the database
 ([deploy-and-rollback.md, section 5](deploy-and-rollback.md#5-roll-back)).
 
 ## 7. Turn the backups on, then prove you can read one
@@ -146,7 +155,7 @@ Later deploys: the same command with another SHA. The way back is
 *Not tried yet.*
 
 ```sh
-ap backups.yml
+h backups
 ```
 
 It checks the `.env` and `backup_rclone.conf`, runs one backup and stops unless it was uploaded, then installs the

@@ -1,5 +1,6 @@
-# Checks for the Ansible playbooks and the production cluster's Compose stack (PLT-008, PLT-015, #1357).
-# Runs only on pull requests that touch compose/ansible/ or compose/cluster/, so other PRs pay nothing.
+# Checks for the Ansible playbooks, the Hetzner fallback's folder and the production cluster's Compose stack
+# (PLT-008, PLT-015, PLT-018, #1357, #1629). Runs only on pull requests that touch compose/ansible/, compose/hetzner/
+# or compose/cluster/, so other PRs pay nothing.
 # The cluster's shell scripts (backup, watchdog, Patroni callbacks, init-prod-env.sh) are tested by the
 # server's Vitest suite in pipeline.yml (apps/server/src/lib/*-script(s).test.ts), which runs on every PR.
 name: Ansible
@@ -9,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'compose/ansible/**'
+      - 'compose/hetzner/**'
       - 'compose/cluster/**'
       - '.github/workflows/ansible.yml'
 
@@ -36,14 +38,14 @@ jobs:
         working-directory: compose/ansible
         run: >-
           ansible-lint
-          setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml backups.yml
+          setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml
           cluster.yml cluster-deploy.yml cluster-status.yml cluster-rejoin.yml cluster-import.yml
           roles/
 
       - name: Syntax check each single-node playbook against the example inventory
         working-directory: compose/ansible
         run: |
-          for playbook in setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml backups.yml; do
+          for playbook in setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml; do
             ansible-playbook -i inventory.example.yml "$playbook" --syntax-check
           done
 
@@ -53,6 +55,21 @@ jobs:
           for playbook in cluster.yml cluster-deploy.yml cluster-status.yml cluster-rejoin.yml cluster-import.yml; do
             ansible-playbook -i inventory.cluster.example.yml "$playbook" --syntax-check
           done
+
+      # The Hetzner folder uses the shared roles of compose/ansible through its own ansible.cfg (PLT-018).
+      - name: ansible-lint of the Hetzner playbooks and role
+        working-directory: compose/hetzner
+        run: ansible-lint setup.yml deploy.yml rollback.yml backups.yml status.yml roles/hetzner_host
+
+      - name: Syntax check of the Hetzner playbooks
+        working-directory: compose/hetzner
+        run: |
+          for playbook in setup.yml deploy.yml rollback.yml backups.yml status.yml; do
+            ansible-playbook -i inventory.example.yml "$playbook" --syntax-check
+          done
+
+      - name: The Hetzner script parses
+        run: sh -n compose/hetzner/scripts/hetzner.sh
 
   # The cluster stack must parse with the example env files (placeholders only), with every required
   # variable set, and every file it bind-mounts must exist in the repository (`config` alone does not

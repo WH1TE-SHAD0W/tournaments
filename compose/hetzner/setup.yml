@@ -1,0 +1,12 @@
+---
+# Prepare the Hetzner production VM (PLT-018 items 1 and 2). Safe to run again: a second run changes nothing.
+# Usage: sh scripts/hetzner.sh setup
+# The shared vm_setup role installs Docker, the log limits, the clock, the security updates, the deploy user and the
+# clone; hetzner_host then installs age, rclone and cron, turns SSH passwords off and applies the host firewall.
+- name: Prepare the Hetzner production VM
+  hosts: tournaments_hetzner
+  gather_facts: true
+  become: true
+  roles:
+    - vm_setup
+    - hetzner_host

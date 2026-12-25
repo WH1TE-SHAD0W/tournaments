@@ -1,0 +1,13 @@
+---
+# Roll the Hetzner production VM back to a known good commit (PLT-018 item 3), with the shared release role:
+# it checks out the SHA in the VM's clone, runs compose/deploy.sh as the deploy user and asks /health for 200.
+# Usage: sh scripts/hetzner.sh rollback <last-good-full-sha>
+- name: Roll the Hetzner production VM back to a known good commit
+  hosts: tournaments_hetzner
+  gather_facts: true
+  become: true
+  become_user: "{{ deploy_user }}"
+  vars:
+    release_mode: rollback
+  roles:
+    - release

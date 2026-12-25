@@ -1,0 +1,11 @@
+---
+# In this order: the whole configuration is checked before SSH reloads; a reload keeps open connections.
+- name: Check the whole SSH configuration
+  ansible.builtin.command:
+    argv: [/usr/sbin/sshd, -t]
+  changed_when: false
+
+- name: Reload SSH
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded

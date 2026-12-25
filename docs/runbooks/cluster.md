@@ -707,7 +707,7 @@ HAProxy sends connections only to a node whose Patroni answers `GET /primary`, s
 Postgres without changing its configuration under pressure.
 
 ## 10. The single-node fallback (`compose/production.yml`)
-**On a Hetzner VM, with Ansible:** [hetzner.md](hetzner.md) (#1629) does the set-up, the deploy and the backups of
+**On a Hetzner VM, with Ansible:** [hetzner.md](hetzner.md) (#1629, `compose/hetzner/scripts/hetzner.sh`) does the set-up, the deploy and the backups of
 this section in order. The notes below still apply.
 
 *Not tried yet.* The fallback stays until the drill passes and the VM placement is confirmed (2.1), and after that for

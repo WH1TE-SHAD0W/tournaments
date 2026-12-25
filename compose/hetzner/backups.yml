@@ -1,6 +1,6 @@
 ---
-# Turn on the 5-minute encrypted backups of a single-node stack (PLT-007 item 1, #1629). Safe to run again.
-# Usage: ansible-playbook -i <inventory> backups.yml --ask-become-pass
+# Turn on the 5-minute encrypted backups of the Hetzner production VM (PLT-018 item 4, PLT-007). Safe to run again.
+# Usage: sh scripts/hetzner.sh backups
 #
 # Run it after setup.yml, the .env (compose/init-env.sh, with the backup questions answered) and the first deploy.
 # It checks the .env and backup_rclone.conf next to it (mode 600, the deploy user's; their contents are never read
@@ -8,7 +8,7 @@
 # stack's line of compose/backup.crontab for the deploy user, replacing an earlier backup line.
 # The cluster uses tournaments-backup.timer (cluster.yml) instead: never run this against a cluster node.
 - name: Turn on the 5-minute backups of the stack
-  hosts: tournaments_vms
+  hosts: tournaments_hetzner
   gather_facts: false
   become: true
   become_user: "{{ deploy_user }}"

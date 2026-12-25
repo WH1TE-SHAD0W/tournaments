@@ -1,5 +1,5 @@
-# Managed by Ansible (compose/ansible, vm_setup). Do not edit by hand.
-# A VM with a public address (PLT-008 item 5, #1629): drops every inbound connection except SSH and ICMP. Its own
+# Managed by Ansible (compose/hetzner, hetzner_host). Do not edit by hand.
+# A VM with a public address (PLT-018 item 2): drops every inbound connection except SSH and ICMP. Its own
 # table, so Docker's rules stay as they are; containers reach out and talk to each other through the forward hook,
 # which this table leaves alone. No app or database port is published (the Compose files publish none).
 table inet tournaments_host
@@ -13,6 +13,6 @@ table inet tournaments_host {
     meta l4proto { icmp, ipv6-icmp } accept
     udp sport 67 udp dport 68 accept
     udp sport 547 udp dport 546 accept
-    tcp dport {{ host_firewall_ssh_port | int }} accept
+    tcp dport {{ hetzner_host_ssh_port | int }} accept
   }
 }

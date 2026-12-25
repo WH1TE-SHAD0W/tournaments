@@ -1,20 +1,25 @@
 ---
-# For a VM with a public address (PLT-008 item 5, #1629). Every check runs before the first change, and SSH
-# is checked before it is reloaded, so a mistake here never locks the owner out.
+# The Hetzner VM has a public address (PLT-018 items 2 and 4). Every check runs before the first change, and SSH is
+# checked before it reloads, so a mistake here never locks the owner out. Runs after the shared vm_setup role.
 
 - name: Refuse to turn SSH passwords off unless this run logs in with a key
   ansible.builtin.assert:
     that: ansible_ssh_private_key_file is defined and (ansible_ssh_private_key_file | length > 0)
     fail_msg: >-
-      ssh_password_login is false, but the inventory names no ansible_ssh_private_key_file, so this run may log in
-      with a password that would stop working. Set the key in the inventory first. Nothing was changed.
-  when: not (ssh_password_login | bool)
+      The inventory names no ansible_ssh_private_key_file, so this run may log in with a password that would stop
+      working. Set the key in the inventory first. Nothing was changed.
 
 - name: Refuse an SSH port that is not a number from 1 to 65535
   ansible.builtin.assert:
-    that: (host_firewall_ssh_port | int) >= 1 and (host_firewall_ssh_port | int) <= 65535
-    fail_msg: "host_firewall_ssh_port must be a port number. Nothing was changed."
-  when: host_firewall | bool
+    that: (hetzner_host_ssh_port | int) >= 1 and (hetzner_host_ssh_port | int) <= 65535
+    fail_msg: "hetzner_host_ssh_port must be a port number. Nothing was changed."
+
+- name: Install age, rclone, cron and nftables for the backups and the host firewall
+  ansible.builtin.apt:
+    name: [age, cron, nftables, rclone]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
 
 # sshd uses the first value it reads; files in sshd_config.d are read in name order, so 10- wins over the
 # 50-cloud-init.conf that cloud images (Hetzner's too) ship with PasswordAuthentication yes.
@@ -22,7 +27,7 @@
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/10-tournaments.conf
     content: |
-      # Managed by Ansible (compose/ansible, vm_setup). Keys only (PLT-008 item 5).
+      # Managed by Ansible (compose/hetzner, hetzner_host). Keys only (PLT-018 item 2).
       PasswordAuthentication no
       KbdInteractiveAuthentication no
       PermitRootLogin prohibit-password
@@ -31,7 +36,6 @@
     mode: "0644"
     validate: /usr/sbin/sshd -t -f %s
   notify: [Check the whole SSH configuration, Reload SSH]
-  when: not (ssh_password_login | bool)
 
 - name: Write the host firewall rules (loopback, replies, ICMP, DHCP replies and SSH only)
   ansible.builtin.template:
@@ -41,8 +45,7 @@
     group: root
     mode: "0644"
     validate: /usr/sbin/nft -c -f %s
-  register: vm_setup_nft_rules
-  when: host_firewall | bool
+  register: hetzner_host_nft_rules
 
 - name: Install the host firewall's systemd unit
   ansible.builtin.template:
@@ -51,14 +54,12 @@
     owner: root
     group: root
     mode: "0644"
-  register: vm_setup_nft_unit
-  when: host_firewall | bool
+  register: hetzner_host_nft_unit
 
 # The rules admit replies (ct state established), so this run's SSH connection stays open when they apply.
 - name: Apply the host firewall now and at every boot, before Docker starts
   ansible.builtin.systemd_service:
     name: tournaments-host-firewall.service
-    daemon_reload: "{{ vm_setup_nft_unit is changed }}"
-    state: "{{ 'restarted' if (vm_setup_nft_rules is changed) else 'started' }}"
+    daemon_reload: "{{ hetzner_host_nft_unit is changed }}"
+    state: "{{ 'restarted' if (hetzner_host_nft_rules is changed) else 'started' }}"
     enabled: true
-  when: host_firewall | bool
