@@ -50,13 +50,17 @@
   ansible.builtin.apt:
     name:
       - acl
+      - age
       - ca-certificates
+      - cron
       - curl
       - dnsutils
       - git
       - needrestart
+      - nftables
       - openssl
       - python3-debian
+      - rclone
       - tzdata
       - unattended-upgrades
     state: present
@@ -200,6 +204,11 @@
     owner: root
     group: root
     mode: "0644"
+
+# A VM with a public address (the Hetzner fallback, PLT-008 item 5) turns these on in its inventory.
+- name: Keep SSH to keys only and admit only SSH and ICMP from outside (opt-in)
+  ansible.builtin.include_tasks: public_vm.yml
+  when: (host_firewall | bool) or not (ssh_password_login | bool)
 
 - name: Create the deploy user, in the docker group
   ansible.builtin.user:

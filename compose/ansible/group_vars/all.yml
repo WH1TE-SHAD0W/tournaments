@@ -11,6 +11,11 @@ repo_dir: "{{ app_root }}/repo"
 timezone: Etc/UTC
 docker_log_max_size: 10m
 docker_log_max_file: "3"
+# A VM with a public address (the Hetzner fallback, PLT-008 item 5, #1629) sets these in its inventory:
+# host_firewall: true drops every inbound connection except SSH and ICMP; ssh_password_login: false allows keys only.
+host_firewall: false
+host_firewall_ssh_port: 22
+ssh_password_login: true
 # Self-hosted GitHub Actions runner for continuous delivery to staging (runner.yml). Pinned version
 # and checksums come from the actions/runner release notes; change them together.
 github_runner_version: "2.339.1"

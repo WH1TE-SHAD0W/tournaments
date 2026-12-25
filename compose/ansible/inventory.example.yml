@@ -15,3 +15,15 @@ all:
           # app_image must match the image name in the Compose files (the APP_IMAGE default), in
           # lowercase, without a tag. The cleanup removes local tags of this name only.
           app_image: ghcr.io/<github-owner>/tournaments
+        # Production on one Hetzner Cloud VM in the EU (the disaster fallback, PLT-008, #1629;
+        # docs/runbooks/hetzner.md). Hetzner logs you in as root with your SSH key, so no become password is asked.
+        vm-production:
+          stack: production
+          ansible_host: <vm-address>
+          ansible_user: root
+          ansible_ssh_private_key_file: <path-to-private-key-outside-the-repository>
+          repo_url: https://github.com/<github-owner>/tournaments.git
+          app_image: ghcr.io/<github-owner>/tournaments
+          # A public address: admit only SSH and ICMP from outside, and SSH with keys only.
+          host_firewall: true
+          ssh_password_login: false
