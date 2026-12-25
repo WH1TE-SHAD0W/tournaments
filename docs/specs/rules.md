@@ -202,8 +202,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-24: wording of `seed_ties` under item 3 follows RUL-010 (#1525, #1533): the level players can be of one group.
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** accepted
-- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577; when only some are placed clear: #1597 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`)
+- **Status:** implemented
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`), #1525 (item 4, seed order inside one group). Item 5 by #1533 (`applyDecidedOrders`, `groupTieSide`, `packages/rules/src/groupTies.ts`; `groupTieOutcome` in `apps/server/src/modules/playoffs/compute.ts`; the group table's order by `recordedOrder`; the admin screen in `apps/web/src/features/playoffs/TieResolution.tsx`). Item 2 for the last spot when level players are all in or all out: #1577; when only some are placed clear: #1597 (`lastSpotOutcome` in `apps/server/src/modules/playoffs/compute.ts`). A finished decider stands (items 2 and 5): #1622 (`settleDecided`, `packages/rules/src/decidedTie.ts`; `standingEntry` in `apps/server/src/modules/playoffs/drawStore.ts`; `noteTieDepartures` in `apps/server/src/modules/playoffs/service.ts`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -224,7 +224,11 @@ server is the authority; the phone uses the same functions for prompts and offli
      a club mark and they moved up. When everyone who is left goes through, the order gives their seeds; players still level
      get the recorded draw (item 4) (settled by default, 2026-12-25).
      Default: with several deciders in a row each finished one stands, and a later one orders the players the earlier one left
-     level. A decider chosen for exactly the players now in the tie comes first (settled by default, 2026-12-25).
+     level. When more than one finished decider or a decider for exactly these players fits the tie, the one chosen last counts
+     (settled by default, 2026-12-25).
+     Default: a departure counts only while the decider is in use. When a player leaves while the tie is open again (another
+     player had joined it, or a result was corrected), the older decider is not used for the players left: the criterion
+     (item 4), then a new decider, settles their tie (settled by default, 2026-12-25).
      Default: when the decider was not finished, a corrected result changes who is level, or a player who was not in it joins
      the tie, the old decider is not used and the new tie gets its own (settled by default, 2026-12-25).
   3. A random draw with the same seed gives the same result.
@@ -315,6 +319,10 @@ server is the authority; the phone uses the same functions for prompts and offli
   means, the draw's order, the seeds, several deciders in a row and the second try of the criterion are Defaults under items
   2, 4 and 5 (settled by default, 2026-12-25). Status back to
   accepted until #1622's build.
+  2026-12-25: implemented via #1622; status implemented. Default under item 2: of several deciders that fit the tie the one
+  chosen last counts, not always the one for exactly its players, so that an older one, chosen before a club mark was taken
+  off, does not replace a newer finished result; and a departure while the decider is out of use does not count for it (settled
+  by default, 2026-12-25).
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented

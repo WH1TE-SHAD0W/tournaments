@@ -31,7 +31,7 @@ import { refillTableQueues } from '../tables/service.js';
 import { getStandingsSettings } from '../tournament/service.js';
 import {
   bracketCanBeConfirmed,
-  computeQualifiers,
+  computeQualifiers, departuresOf,
   skipsBracketOf,
   type ComputeInput,
   type LastSpotDecider,
@@ -366,6 +366,27 @@ export async function openDeciderMatchIds(db: Db, divisionId: string): Promise<S
   if (input.division.stage !== 'group_stage' || skipsBracketOf(input)) return new Set();
   const { view } = computeQualifiers(input);
   return new Set([view.lastSpotTie?.decider, ...view.groupTies.map((t) => t.decider)].flatMap((d) => d?.matchIds ?? []));
+}
+
+/**
+ * RUL-010 item 2 (#1622): call under the division lock, before a player of the division withdraws or gets a club mark
+ * (`leaves`) or loses the mark (`returns`). The result of a finished decider stands after a departure, so who left its tie is
+ * noted in `divisions.tie_draw`. It has to be noted now: later the walkovers of the withdrawal, or a match in play that
+ * ends, make a decider that was waiting look finished.
+ */
+export async function noteTieDepartures(db: Db, divisionId: string, playerId: string, change: 'leaves' | 'returns'): Promise<void> {
+  const [division] = await db.select({ tieDraw: divisions.tieDraw, stage: divisions.stage }).from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  if (!division || division.tieDraw === null || division.stage !== 'group_stage') return;
+  const read = readStoredDraws(division.tieDraw);
+  if (!read.ok) return;
+  const { input } = await load(db, divisionId);
+  const member = input.members.find((m) => m.playerId === playerId);
+  // A withdrawn player is out whatever the mark says, and a club player who withdraws was out already.
+  if (!member || member.status === 'withdrawn' || (change === 'leaves' && member.clubPlayer === true)) return;
+  const others = read.departures.filter((x) => x.because !== playerId);
+  const departures = change === 'leaves' ? [...others, ...departuresOf(input, playerId)] : others;
+  if (departures.length === 0 && read.departures.length === 0) return;
+  await db.update(divisions).set({ tieDraw: serializeDraws({ ...read, departures }, read.draws) }).where(eq(divisions.id, divisionId));
 }
 
 /** One draw of a level rank: a seed from the server, the rules' result, ready to store. */
@@ -810,7 +831,7 @@ export async function previewResultChange(db: Db, change: ResultChange): Promise
 
 export const playoffsService = {
   getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches,
-  getFinalPlacings, completeDivision, placingsFixed, previewResultChange, resetAfterWinnerChange,
+  getFinalPlacings, completeDivision, placingsFixed, previewResultChange, resetAfterWinnerChange, noteTieDepartures,
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
