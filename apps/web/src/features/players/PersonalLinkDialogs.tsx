@@ -65,13 +65,25 @@ function DialogShell({ title, busy, first, onClose, children }: { title: string;
  * "Nový odkaz" asks first (REG-007 item 9): the old link stops working. A lost answer keeps the dialog open; the same
  * request sent again keeps its request id, so the server makes one link and answers the repeat without it (item 11).
  */
-export function NewLinkDialog({ player, onCancel, onDone }: { player: AdminPlayer; onCancel: () => void; /** The link to show, or null when the player is no longer in the tournament. */
-  onDone: (link: ShownLink | null) => void }) {
+export function NewLinkDialog({
+  player,
+  onCancel,
+  onDone,
+}: {
+  player: AdminPlayer;
+  onCancel: () => void;
+  /** The link to show, or null when the player is no longer in the tournament. */
+  onDone: (link: ShownLink | null) => void;
+}) {
   const { t } = useTranslation('players');
   const queryClient = useQueryClient();
   const cancel = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const name = playerNameText(player);
+  /** A double tap is one request: its repeat would be answered without the link and hide the one just shown. */
+  const inFlight = useRef(false);
+  /** An earlier attempt got no answer: it may have made the link, so a later refusal cannot say that the old one works. */
+  const unsure = useRef(false);
 
   const renew = useMutation({
     gcTime: 0, // the answer holds the link: not kept after the dialog has closed (REG-007 item 8)
@@ -81,11 +93,22 @@ export function NewLinkDialog({ player, onCancel, onDone }: { player: AdminPlaye
     onError: (error) => {
       if (error instanceof RpcError && error.code === 'NOT_FOUND') onDone(null);
       // CONFLICT: the stored reply cannot be read, so the first request may have made the link already.
-      else if (isUnanswered(error) || !(error instanceof RpcError) || error.code === 'CONFLICT') setFailure(t('link.noAnswer'));
-      else setFailure(`${t('link.refused')} ${translateErrorCode(error.code)}`);
+      else if (unsure.current || isUnanswered(error) || !(error instanceof RpcError) || error.code === 'CONFLICT') {
+        unsure.current = true;
+        setFailure(t('link.noAnswer'));
+      } else setFailure(`${t('link.refused')} ${translateErrorCode(error.code)}`);
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
   const busy = renew.isPending;
+
+  function submit() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    renew.mutate();
+  }
 
   return (
     <DialogShell title={t('link.confirm.title', { name })} busy={busy} first={cancel} onClose={onCancel}>
@@ -101,7 +124,7 @@ export function NewLinkDialog({ player, onCancel, onDone }: { player: AdminPlaye
         <button type="button" className="admin-secondary-button" ref={cancel} onClick={onCancel} disabled={busy}>
           {t('link.confirm.cancel')}
         </button>
-        <button type="button" className="admin-primary-button" onClick={() => renew.mutate()} disabled={busy}>
+        <button type="button" className="admin-primary-button" onClick={submit} disabled={busy}>
           {busy ? t('link.confirm.submitting') : t('link.confirm.submit')}
         </button>
       </div>

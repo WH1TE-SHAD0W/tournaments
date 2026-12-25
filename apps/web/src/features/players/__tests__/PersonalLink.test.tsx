@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
@@ -142,6 +142,31 @@ describe('REG-007: the player\'s personal link in the players list', () => {
     expect(await screen.findByText(/nový sa už nedá zobraziť\. Ďalší vytvoríte tlačidlom Nový odkaz/)).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'QR kód s osobným odkazom hráča' })).toBeNull();
     expect(new Set(posts.map((p) => p.requestId)).size).toBe(1);
+  });
+
+  it('REG-007 AC9: a double tap on the confirmation sends one request, so the link stays on the screen', async () => {
+    const { posts } = fakeServer({ renew: [reply(200, LINK), reply(200, REPEAT)] });
+    renderScreen();
+    fireEvent.click(await newLinkButton('Ján Varga'));
+    const submit = within(await dialog()).getByRole('button', { name: 'Vytvoriť nový odkaz' });
+    // Two native clicks before React draws the disabled button.
+    act(() => {
+      submit.click();
+      submit.click();
+    });
+    expect(await screen.findByText(URL_TEXT)).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
+  });
+
+  it('REG-007 AC11: a refusal after a lost answer stays uncertain, because the first request may have made the link', async () => {
+    fakeServer({ renew: ['lost', reply(500, { code: 'INTERNAL_ERROR' })] });
+    renderScreen();
+    fireEvent.click(await newLinkButton('Ján Varga'));
+    await confirm();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nie je isté');
+    await confirm();
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vytvoriť nový odkaz' })).toBeEnabled());
+    expect(screen.getByRole('alert')).toHaveTextContent('Nie je isté');
   });
 
   it('REG-007 AC11: an add repeated after a lost answer says the player is saved and points to "Nový odkaz"', async () => {

@@ -147,6 +147,22 @@ describe('REG-007: the personal link at the desk', () => {
     }
   });
 
+  it('REG-007 AC10, PRV-004 AC1: a "Nový odkaz" that waits for a deletion finds the player deleted and leaves the mark alone', async () => {
+    const { player } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    let renewing: ReturnType<typeof renewPersonalLink> | undefined;
+    let settled = false;
+    // The order that would hurt: the deletion has written its mark but not committed when the renewal starts.
+    await t.db.transaction(async (tx) => {
+      await tx.update(players).set({ personalTokenHash: DELETED_TOKEN_HASH }).where(eq(players.id, player.id));
+      renewing = renewPersonalLink(t.db, player.id, 'admin@example.test', tid).finally(() => { settled = true; });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(settled).toBe(false);
+    });
+    expect(await renewing).toBeNull();
+    expect((await stored(player.id)).personalTokenHash).toBe(DELETED_TOKEN_HASH);
+    expect(await audits()).toHaveLength(0);
+  });
+
   it('REG-007 AC10: of two made at the same moment, exactly one link works', async () => {
     const { player } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
     const answers = await Promise.all((await Promise.all([renew(player.id), renew(player.id)])).map((r) => r.json() as Promise<Answer>));

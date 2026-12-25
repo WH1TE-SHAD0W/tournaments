@@ -82,10 +82,10 @@ export function PlayersScreen() {
   const [withdrawing, setWithdrawing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   /** The delete confirmation and the row button that opened it (PRV-004 item 1). */
   const [deleting, setDeleting] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
-  /** A row dialog is open: the other actions that open a dialog are off. */
   /** The "Nový odkaz" confirmation, and the link being shown after it or after an add (REG-007 items 8 and 9). */
   const [renewing, setRenewing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   const [shownLink, setShownLink] = useState<{ link: ShownLink; opener: HTMLElement | null } | null>(null);
+  /** A row dialog is open: the other actions that open a dialog are off. */
   const rowDialogOpen = withdrawing !== null || deleting !== null || renewing !== null || shownLink !== null;
   const restoreFocusTo = useRef<HTMLElement | null>(null);
   /** Changes on every new action: the review clears its accepted notice then (REG-005 AC2). */

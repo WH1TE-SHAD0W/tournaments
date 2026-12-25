@@ -285,7 +285,7 @@ async function withSeed(fn: (ctx: Ctx) => Promise<void>) {
 }
 
 describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields only (#431)', () => {
-  it('PRV-001 AC2, PLT-002 AC2: every GET route outside the admin, referee and auth APIs answers 200 without a sign-in and holds no private key, seeded private value, player status or hash', () => withSeed(async (ctx) => {
+  it('PRV-001 AC2, PLT-002 AC2, REG-007 AC12: every GET route outside the admin, referee and auth APIs answers 200 without a sign-in and holds no private key, seeded private value, player status or hash', () => withSeed(async (ctx) => {
     const { app } = ctx;
     const publicGets = [...new Set(app.routes.filter((r) => r.method === 'GET' && isConcrete(r.path) && !isGuarded(r.path)).map((r) => r.path))];
     // The walk must find the endpoints PLT-002 AC1 names, so an empty or broken route list cannot pass.
@@ -394,7 +394,7 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
     }
   }));
 
-  it('PRV-001 AC2: no public route writes data unseen: every non-GET route outside the admin and auth APIs is a reviewed one', () => withSeed(async ({ app }) => {
+  it('PRV-001 AC2, REG-007 AC12: no public route writes data unseen, so none makes a personal link: every non-GET route outside the admin and auth APIs is a reviewed one', () => withSeed(async ({ app }) => {
     const writes = [...new Set(app.routes
       .filter((r) => r.method !== 'GET' && r.method !== 'ALL' && isConcrete(r.path) && !r.path.startsWith('/api/admin/') && !r.path.startsWith('/api/auth/'))
       // behind the referee session middleware (checked above for GET), also per tournament (#1029)
