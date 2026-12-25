@@ -213,6 +213,7 @@ export function CurrentLinkDialog({
     queryKey: [...adminKey('players', 'personal-link'), player.id],
     queryFn: () => adminRequest(queryClient, () => fetchPersonalLink(player.id)),
     retry: false,
+    networkMode: 'always', // without a network the read fails at once and says so, instead of waiting in silence
     gcTime: 0,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -230,6 +231,12 @@ export function CurrentLinkDialog({
 
   const unavailable = code === 'LINK_COPY_UNAVAILABLE';
   const failure = !link.isError || unavailable || gone ? null : code ? `${t('link.show.failed')} ${translateErrorCode(code)}` : `${t('link.show.failed')} ${t('states.error.network')}`;
+  /** The retry button goes while the link is read, so the focus moves to a button that stays. */
+  function retry() {
+    close.current?.focus();
+    void link.refetch();
+  }
+
   return (
     <DialogShell title={t('link.shown.title', { name })} busy={false} first={close} onClose={onClose}>
       <div id="personal-link-text" className="admin-dialog-text">
@@ -251,7 +258,7 @@ export function CurrentLinkDialog({
           </button>
         )}
         {failure && (
-          <button type="button" className="admin-primary-button" onClick={() => void link.refetch()} disabled={link.isFetching}>
+          <button type="button" className="admin-primary-button" onClick={retry}>
             {t('link.show.retry')}
           </button>
         )}

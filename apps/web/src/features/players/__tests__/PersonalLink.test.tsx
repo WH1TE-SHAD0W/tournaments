@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
 import { PlayersScreen } from '../PlayersScreen';
@@ -208,9 +208,12 @@ describe('REG-007: the player\'s personal link in the players list', () => {
     expect(screen.getByRole('img', { name: 'QR kód s osobným odkazom hráča' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hotovo' })).toHaveFocus();
     // Every read is audited: coming back to the tab does not read again.
-    fireEvent(window, new Event('focus'));
-    fireEvent(document, new Event('visibilitychange'));
-    fireEvent(window, new Event('online'));
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('offline'));
+      window.dispatchEvent(new Event('online'));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(reads).toEqual(['/api/admin/players/p1/personal-link']);
     expect(posts).toEqual([]);
 
@@ -241,11 +244,32 @@ describe('REG-007: the player\'s personal link in the players list', () => {
     await waitFor(() => expect(button).toHaveFocus());
   });
 
+  it('REG-007 AC13: without a network the dialog says so at once and offers to try again', async () => {
+    fakeServer({ show: ['lost'] });
+    renderScreen();
+    const button = await showButton('Ján Varga');
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(button);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nie je spojenie so serverom.');
+      expect(screen.getByRole('button', { name: 'Skúsiť znova' })).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it('REG-007 AC13: a failed read says so and can be tried again; a player who is gone leaves a notice', async () => {
-    fakeServer({ show: ['lost', reply(200, LINK), reply(404, { code: 'NOT_FOUND' })] });
+    fakeServer({ show: ['lost', 'lost', reply(200, LINK), reply(404, { code: 'NOT_FOUND' })] });
     renderScreen();
     fireEvent.click(await showButton('Ján Varga'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Odkaz sa nepodarilo načítať. Nie je spojenie so serverom.');
+    const retry = screen.getByRole('button', { name: 'Skúsiť znova' });
+    retry.focus();
+    fireEvent.click(retry);
+    // The button goes while the link is read again; the focus stays in the dialog, also after a second failure.
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    await screen.findByRole('button', { name: 'Skúsiť znova' });
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
     fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
     expect(await screen.findByText(URL_TEXT)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hotovo' }));
