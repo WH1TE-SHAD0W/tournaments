@@ -244,12 +244,12 @@ describe('ADM-003 AC1: the admin players list', () => {
     expect(names).toEqual(['Mária Kováčová', 'Peter Novák', 'Ján Varga']);
   });
 
-  it('ADM-003 AC1 / ADM-003 AC4: the attendance tick (ADM-021), edit, the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
+  it('ADM-003 AC1 / ADM-003 AC4: the attendance tick (ADM-021), edit, "Nový odkaz" (REG-007 AC9, #1632), the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
     fakeServer();
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     const buttons = within(row).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Prítomný: Mária Kováčová', 'Upraviť hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Prítomný: Mária Kováčová', 'Upraviť hráča Mária Kováčová', 'Nový odkaz pre hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
     expect(screen.queryByRole('button', { name: /zlúčiť|presunúť|exportovať/i })).toBeNull();
   });
 
@@ -539,6 +539,8 @@ describe('REG-007 AC1: the admin adds and edits a player', () => {
     expect(db.some((p) => p.name === 'Lucia Szabová')).toBe(true);
     expect(await screen.findByText('Lucia Szabová')).toBeInTheDocument();
     expect(formEl()).toBeNull();
+    // REG-007 AC8 (#1632): the player's link has the focus first; closing it gives the focus back.
+    fireEvent.click(screen.getByRole('button', { name: 'Hotovo' }));
     expect(document.activeElement).toBe(openAddButton());
   });
 

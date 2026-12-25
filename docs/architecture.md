@@ -200,7 +200,8 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `GET /tournament/pin` | the current referee PIN from its encrypted copy, `Cache-Control: no-store`, audited without the PIN; `404 PIN_NOT_SET`, `409 PIN_COPY_UNAVAILABLE` (ADM-004 items 5 to 9) |
 | `GET /tournament/buffet-pin` | the current buffet PIN, as `GET /tournament/pin` (BUF-001 item 2); `PATCH /tournament` takes `buffetPin` too (BUF-001 items 1, 3 to 5) |
 | `POST /tournament/start`, `POST /tournament/complete` | tournament lifecycle (ADM-002) |
-| `GET /players`, `POST /players`, `PATCH /players/:id` | list, add, edit players (ADM-003, REG-007) |
+| `GET /players`, `POST /players`, `PATCH /players/:id` | list, add, edit players (ADM-003, REG-007); an add answers with the player's personal link once |
+| `POST /players/:id/personal-link` | "Nový odkaz": a new personal link, in this one answer only; the old one stops working (REG-007 items 9 to 11, PRV-005 item 10) |
 | `GET /players/duplicates`, `POST /players/merge` | possible duplicates and merge (REG-004) |
 | `POST /players/:id/withdraw`, `POST /players/:id/accept` | withdraw (DIV-009); accept a pending or waiting player (REG-005) |
 | `POST /players/import/preview`, `POST /players/import/execute` | CSV import: a preview that changes nothing, then the import (REG-007) |

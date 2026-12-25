@@ -217,6 +217,35 @@
       "submitting": "Neprijíma sa…"
     }
   },
+  "link": {
+    "row": "Nový odkaz",
+    "rowLabel": "Nový odkaz pre hráča {{name}}",
+    "close": "Zavrieť",
+    "confirm": {
+      "title": "Vytvoriť nový odkaz pre hráča {{name}}?",
+      "text": "Starý odkaz prestane fungovať. Hráč bude potrebovať nový.",
+      "cancel": "Zrušiť",
+      "submit": "Vytvoriť nový odkaz",
+      "submitting": "Vytvára sa…"
+    },
+    "shown": {
+      "title": "Osobný odkaz hráča {{name}}",
+      "onlyNow": "Odkaz sa zobrazí iba teraz. Nechajte hráča naskenovať QR kód telefónom.",
+      "qr": "QR kód s osobným odkazom hráča",
+      "linkLabel": "Osobný odkaz",
+      "copy": "Kopírovať odkaz",
+      "copied": "Odkaz je skopírovaný.",
+      "copyFailed": "Odkaz sa nepodarilo skopírovať. Označte ho a skopírujte ručne.",
+      "done": "Hotovo"
+    },
+    "lost": {
+      "add": "Hráč je uložený, ale jeho odkaz sa už nedá zobraziť. Ďalší vytvoríte tlačidlom Nový odkaz v zozname hráčov.",
+      "renew": "Nový odkaz je uložený a starý už nefunguje, ale nový sa už nedá zobraziť. Ďalší vytvoríte tlačidlom Nový odkaz v zozname hráčov."
+    },
+    "gone": "Hráč sa v turnaji nenašiel, nový odkaz sa nevytvoril. Zoznam sa obnovuje.",
+    "noAnswer": "Nie je isté, či sa nový odkaz vytvoril: odpoveď servera nedorazila. Skúste to znova.",
+    "refused": "Nový odkaz sa nevytvoril. Starý funguje ďalej."
+  },
   "delete": {
     "row": "Vymazať",
     "rowLabel": "Vymazať údaje hráča {{name}}",

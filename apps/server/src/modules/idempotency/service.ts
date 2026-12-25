@@ -289,6 +289,10 @@ export function createIdempotencyService(db: Db, options: { ownClaim?: string; w
  * could run again. A mutation that throws rolls back everything (the middleware then stores the 4xx
  * or releases the claim on a 5xx, as before). Without the middleware on the context it only runs.
  * The only write to the claim row is the reply at the end, after every lock the service takes.
+ *
+ * `toStored` is for an answer that holds a secret which may be kept nowhere, not even encrypted (PRV-005
+ * item 10): it makes the body that is stored and that a repeat gets. The first caller still gets the full
+ * one. The middleware does not store the full answer afterwards: it only fills a claim that is still pending.
  */
 export async function answerInTransaction<T, B, S extends ContentfulStatusCode>(
   c: Context,
@@ -296,6 +300,7 @@ export async function answerInTransaction<T, B, S extends ContentfulStatusCode>(
   status: S,
   mutate: (tx: Db) => Promise<T>,
   toBody: (value: T) => B,
+  toStored: (body: B) => B = (body) => body,
 ): Promise<{ status: S; body: B }> {
   const service = c.get('idempotencyService' as never) as IdempotencyService | undefined;
   const requestId = c.get('requestId' as never) as string | undefined;
@@ -303,8 +308,12 @@ export async function answerInTransaction<T, B, S extends ContentfulStatusCode>(
   const route = routeKey(c.req.method, c.req.path);
   return db.transaction(async (tx) => {
     const txDb = tx as unknown as Db;
-    const out = await service.checkAndStore(requestId, route, async () => ({ status, body: toBody(await mutate(txDb)) }), txDb);
-    return { status: out.status as S, body: out.body as B };
+    let first: { body: B } | undefined;
+    const out = await service.checkAndStore(requestId, route, async () => {
+      first = { body: toBody(await mutate(txDb)) };
+      return { status, body: toStored(first.body) };
+    }, txDb);
+    return { status: out.status as S, body: !out.replayed && first ? first.body : (out.body as B) };
   });
 }
 

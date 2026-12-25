@@ -39,6 +39,7 @@ export const AUDIT_KINDS = [
   'player.edit',
   'player.club_player',
   'player.arrived',
+  'player.personal_link',
   'player.import',
   'player.accept',
   'player.merge',

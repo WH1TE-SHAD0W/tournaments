@@ -116,7 +116,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8's page by #1585 (`docs/runbooks/external-records.md`; checked by reading it; the owner's check in both dashboards is still to run); item 10 waits for #1632
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; item 3 for the server's Sentry reports by #124 (`apps/server/src/lib/sentry.test.ts` sends a request with a token, a name and the PIN and checks what is sent) and for an error that ends the server process by #1539 (`apps/server/src/lib/crash.test.ts`); AC2 waits for its issue; item 5 by #1543 (`log_error_verbosity=terse` in `compose/compose.yml`, `compose/staging.yml`, `compose/production.yml` and `compose/cluster/patroni/patroni.yml.tmpl`; test `apps/server/src/lib/compose.test.ts`; its checks on staging and the cluster are in `docs/runbooks/server-setup.md` 8.4 and `docs/runbooks/cluster.md` 5.6, not yet run); item 6's notes by #1544 (`docs/runbooks/server-setup.md`, `deploy-and-rollback.md` and `cluster.md`; test `apps/server/src/lib/cloudflared-log.test.ts`; its `docker inspect` check is still to run), items 7 and 9 wait for #1570 after the event; item 8's page by #1585 (`docs/runbooks/external-records.md`; checked by reading it; the owner's check in both dashboards is still to run); item 10 by #1632 (`answerInTransaction` in `apps/server/src/modules/idempotency/service.ts`; test `apps/server/src/modules/registration/__tests__/personal-link.test.ts`)
 - **Acceptance:**
   1. Personal-link tokens are stored only as hashes; registration has no key (REG-001). The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -216,7 +216,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-24: item 8's runbook page written by #1585.
   2026-12-24: corrected to match the code, 2026-12-24 (#1594): the confirmation page's address holds no token; only an
   old confirmation link, if somebody opens one, puts it in a request's address (items 7, 8 and 9). No behaviour change.
-  2026-12-25: owner's decision, 2026-12-25 (#1632, "keep hash only"): item 10 added.
+  2026-12-25: owner's decision, 2026-12-25 (#1632, "keep hash only"): item 10 added. 2026-12-25: item 10 delivered by #1632.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted

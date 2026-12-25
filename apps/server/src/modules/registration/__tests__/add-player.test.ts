@@ -134,7 +134,8 @@ describe('REG-007, PLT-001: Add player by hand API', () => {
       expect(repeatRes.headers.get('X-Idempotent-Replay')).toBe('true');
       const repeatJson = (await repeatRes.json()) as typeof addJson;
       expect(repeatJson.player.id).toBe(addJson.player.id);
-      expect(repeatJson.personalToken).toBe(addJson.personalToken);
+      // PRV-005 item 10, REG-007 item 11 (#1632): the link is in the first answer only.
+      expect(repeatJson.personalToken).toBeNull();
 
       // Verify no duplicate player inserted
       const allPlayers = await db.select().from(players);

@@ -66,7 +66,8 @@ describe('PLT-001 AC2 (#758): registration and adding a player store their reply
       const repeat = await app.request('/api/admin/players', json('req-758-add', body));
       expect(repeat.status).toBe(201);
       expect(repeat.headers.get('X-Idempotent-Replay')).toBe('true');
-      expect(await repeat.json()).toEqual(firstBody);
+      // PRV-005 item 10 (#1632): the first answer without the personal link, which is stored nowhere.
+      expect(await repeat.json()).toEqual({ ...(firstBody as object), personalToken: null });
       expect(await db.select().from(players)).toHaveLength(1);
     } finally {
       await cleanup();

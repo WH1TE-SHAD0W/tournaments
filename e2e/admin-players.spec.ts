@@ -163,6 +163,8 @@ test('REG-007 AC1: an admin adds a player; the list shows the new player and the
   await expect(page.getByText('Hráč bol pridaný.')).toBeVisible();
   await expect(page.getByRole('row', { name: /Lucia Szabová/ })).toBeVisible();
   await expect(page.locator('form.admin-form-grid')).toHaveCount(0);
+  // REG-007 AC8 (#1632): the player's link is shown first; closing it gives the focus back.
+  await page.getByRole('dialog').getByRole('button', { name: 'Hotovo' }).click();
   await expect(open).toBeFocused();
 });
 
