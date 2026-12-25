@@ -26,10 +26,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   `409 REQUEST_IN_PROGRESS`. When a request has stored no answer within about 10 minutes (it stopped),
   its claim is removed and the next repeat runs the mutation again. A repeat
   whose reply can no longer be read, or that uses another route, gets `409 CONFLICT`, and the
-  mutation never runs again.
+  mutation never runs again. A reply that holds a personal link made by the admin is stored without the link, so a
+  repeat answers the first result without it (REG-007 item 11, PRV-005 item 10).
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 2's storage
   and expiry settled by default (#705).
   2026-12-21: Delivered by no longer lists the straight bracket draw as a live route; it is retired per the owner's answer on #1321, 2026-12-20 (BRK-004 item 4).
+  2026-12-25: the Default names the replies stored without the personal link: adding a player and "Nový odkaz" (#1632).
 
 ### PLT-002 Public read endpoints
 - **Status:** implemented
