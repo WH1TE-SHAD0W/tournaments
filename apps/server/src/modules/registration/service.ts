@@ -185,6 +185,11 @@ export function hashPersonalToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** REG-003 item 2: 128 bits of randomness; only its SHA-256 hash is ever stored. */
+function newPersonalToken(): string {
+  return randomBytes(16).toString('hex');
+}
+
 interface CreatePlayerOptions {
   source: 'qr' | 'admin';
   actorWho: string;
@@ -348,7 +353,7 @@ async function createPlayerInPool(
     await assertNicknameFree(tx as unknown as Db, tournament.id, nameChoice.nickname);
 
     // REG-003 AC2: 128-bit random token; only its SHA-256 hash is stored.
-    const rawToken = randomBytes(16).toString('hex');
+    const rawToken = newPersonalToken();
     const personalTokenHash = hashPersonalToken(rawToken);
 
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
@@ -604,6 +609,31 @@ export async function setArrived(db: Db, playerId: string, arrived: boolean, act
       playerId,
     });
     return sanitizePlayerRecord(updated);
+  });
+}
+
+/** What "add a player" and "Nový odkaz" answer about the link: the raw token only in the first answer, null in a repeat. */
+export interface PersonalLinkAnswer {
+  personalToken: string | null;
+  tournamentId: string;
+}
+
+/**
+ * REG-007 items 9 and 10 (#1632): replaces the player's personal link. The old token stops working because its hash is
+ * gone; the new one is returned once and only its hash is kept (PRV-005 item 10). The row is locked first, so a deletion
+ * at the same moment is either seen here (null, as for an unknown player) or runs afterwards and removes the new hash
+ * too. `updatedAt`, the record's version, stays: nothing an admin's open screen shows has changed.
+ */
+export async function renewPersonalLink(db: Db, playerId: string, actorWho = 'admin@tournaments.sk', tournamentId?: string): Promise<PersonalLinkAnswer | null> {
+  return await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    const tid = await scopeTournamentId(t, tournamentId);
+    const [existing] = await tx.select({ hash: players.personalTokenHash }).from(players).where(playerOf(playerId, tid)).limit(1).for('update');
+    if (!existing || existing.hash === DELETED_TOKEN_HASH) return null;
+    const personalToken = newPersonalToken();
+    await tx.update(players).set({ personalTokenHash: hashPersonalToken(personalToken) }).where(eq(players.id, playerId));
+    await auditService.record(t, { who: actorWho, what: 'player.personal_link', before: null, after: null, playerId });
+    return { personalToken, tournamentId: tid };
   });
 }
 
@@ -972,7 +1002,7 @@ export async function executeBulkImport(
           sex: row.sex!,
           status,
           source: 'admin',
-          personalTokenHash: hashPersonalToken(randomBytes(16).toString('hex')),
+          personalTokenHash: hashPersonalToken(newPersonalToken()),
           isDuplicate: row.status === 'possible_duplicate',
           // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
           clubPlayer: row.clubPlayer,

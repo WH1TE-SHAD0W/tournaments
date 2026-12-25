@@ -279,7 +279,7 @@ The stored reply per request id (PLT-001 AC2). Index `idempotency_created_at_idx
 | `request_id` | text, PK | no | | the client's request id |
 | `route` | text | no | | method and path it was used on |
 | `status` | integer | no | | HTTP status of the first reply |
-| `response_body` | text | no | | the first reply, encrypted with a key derived from the server secret; may hold player names **PD** |
+| `response_body` | text | no | | the first reply, encrypted with a key derived from the server secret; may hold player names **PD**; a personal link made by the admin is left out (PRV-005 item 10) |
 | `created_at` | timestamptz | no | now | replies older than 48 hours are pruned |
 
 ### `rate_limits` (module `rate-limit`)

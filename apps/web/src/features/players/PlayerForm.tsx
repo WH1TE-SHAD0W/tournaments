@@ -6,7 +6,7 @@ import { nicknameProblem } from '@tournaments/rules';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
-import { createPlayer, playersListPrefix, updatePlayer, type AdminPlayer, type NewPlayerInput, type PlayerEditInput, type PlayerSex, type PlayerStatus } from './players-api';
+import { createPlayer, playersListPrefix, updatePlayer, type AdminPlayer, type NewPlayerInput, type PersonalLink, type PlayerEditInput, type PlayerSex, type PlayerStatus } from './players-api';
 
 /** One save: an add or an edit, as the routes take it. */
 type Plan = { kind: 'add'; body: NewPlayerInput } | { kind: 'edit'; id: string; body: PlayerEditInput };
@@ -14,7 +14,7 @@ type Plan = { kind: 'add'; body: NewPlayerInput } | { kind: 'edit'; id: string; 
 export type PlayerFormMode = { kind: 'add' } | { kind: 'edit'; player: AdminPlayer };
 
 /** What a save did, for the list's notice. */
-export type SaveResult = { kind: 'added'; isDuplicate: boolean; status: PlayerStatus } | { kind: 'edited' };
+export type SaveResult = { kind: 'added'; player: AdminPlayer; isDuplicate: boolean; status: PlayerStatus; link: PersonalLink } | { kind: 'edited' };
 
 type FieldName = 'name' | 'showName' | 'nickname' | 'age' | 'sex' | 'phone' | 'email' | 'parentConsent';
 
@@ -119,10 +119,11 @@ export function PlayerForm({
   }, [focusField]);
 
   const save = useMutation({
+    gcTime: 0, // the answer of an add holds the player's link: not kept after the form has closed (REG-007 item 8)
     mutationFn: async (plan: Plan): Promise<SaveResult> => {
       if (plan.kind === 'add') {
-        const { player, isDuplicate } = await adminRequest(queryClient, () => createPlayer(plan.body));
-        return { kind: 'added', isDuplicate, status: player.status };
+        const { player, isDuplicate, link } = await adminRequest(queryClient, () => createPlayer(plan.body));
+        return { kind: 'added', player, isDuplicate, status: player.status, link };
       }
       await adminRequest(queryClient, () => updatePlayer(plan.id, plan.body));
       return { kind: 'edited' };

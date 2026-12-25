@@ -17,6 +17,7 @@ import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { DeleteDialog, type DeleteOutcome } from './DeleteDialog';
+import { NewLinkDialog, PersonalLinkDialog, type ShownLink } from './PersonalLinkDialogs';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
 import { OddNicknames } from './OddNicknames';
@@ -81,8 +82,11 @@ export function PlayersScreen() {
   const [withdrawing, setWithdrawing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   /** The delete confirmation and the row button that opened it (PRV-004 item 1). */
   const [deleting, setDeleting] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
+  /** The "Nový odkaz" confirmation, and the link being shown after it or after an add (REG-007 items 8 and 9). */
+  const [renewing, setRenewing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
+  const [shownLink, setShownLink] = useState<{ link: ShownLink; opener: HTMLElement | null } | null>(null);
   /** A row dialog is open: the other actions that open a dialog are off. */
-  const rowDialogOpen = withdrawing !== null || deleting !== null;
+  const rowDialogOpen = withdrawing !== null || deleting !== null || renewing !== null || shownLink !== null;
   const restoreFocusTo = useRef<HTMLElement | null>(null);
   /** Changes on every new action: the review clears its accepted notice then (REG-005 AC2). */
   const [actionToken, setActionToken] = useState(0);
@@ -243,13 +247,13 @@ export function PlayersScreen() {
     }
   }, [form]);
 
-  // A cancelled withdraw or delete gives the focus back to its row button when that still exists, else to the search box.
+  // A closed row dialog gives the focus back to its button when that still exists, else to the search box.
   useEffect(() => {
-    if (withdrawing !== null || deleting !== null || restoreFocusTo.current === null) return;
+    if (rowDialogOpen || restoreFocusTo.current === null) return;
     const target = restoreFocusTo.current;
     restoreFocusTo.current = null;
     (target.isConnected ? target : document.getElementById('players-search'))?.focus();
-  }, [withdrawing, deleting]);
+  }, [rowDialogOpen]);
 
   function openWithdraw(player: AdminPlayer, opener: HTMLElement) {
     clearNotices();
@@ -310,6 +314,34 @@ export function PlayersScreen() {
     focusNoticeNext.current = true;
   }
 
+  function openNewLink(player: AdminPlayer, opener: HTMLElement) {
+    clearNotices();
+    setRenewing({ player, opener });
+  }
+
+  function cancelNewLink() {
+    restoreFocusTo.current = renewing?.opener ?? null;
+    setRenewing(null);
+  }
+
+  /** The new link takes the confirmation's place; a player who is gone leaves a notice (REG-007 items 9 and 10). */
+  function newLinkDone(link: ShownLink | null) {
+    setRenewing(null);
+    if (link) {
+      setShownLink({ link, opener: renewing?.opener ?? null });
+      return;
+    }
+    refreshAfterChange();
+    setNotice(t('link.gone'));
+    focusNoticeNext.current = true;
+  }
+
+  /** The link leaves the page with its dialog: it cannot be opened again (REG-007 item 8). */
+  function closeShownLink() {
+    restoreFocusTo.current = shownLink?.opener ?? null;
+    setShownLink(null);
+  }
+
   function openAdd(opener: HTMLElement) {
     clearNotices();
     setForm({ mode: { kind: 'add' }, opener });
@@ -336,6 +368,10 @@ export function PlayersScreen() {
       // The server says where the player went: the pool, or the waitlist when the tournament is full.
       const text = result.status === 'waitlist' ? t('notice.waitlist') : t('notice.added');
       setNotice(result.isDuplicate ? `${text} ${t('notice.duplicate')}` : text);
+      // REG-007 item 8: the player's link, once. The focus goes to its dialog now and to the add button when it closes.
+      setShownLink({ link: { ...result.link, name: playerNameText(result.player), after: 'add' }, opener: form?.opener ?? null });
+      setForm(null);
+      return;
     }
     closeForm();
   }
@@ -389,6 +425,7 @@ export function PlayersScreen() {
         onEdit={(player, opener) => openEdit(player, opener)}
         onWithdraw={openWithdraw}
         onDelete={openDelete}
+        onNewLink={openNewLink}
         selectedIds={selection}
         onToggle={toggleOne}
         onToggleAll={toggleShown}
@@ -552,6 +589,8 @@ export function PlayersScreen() {
         )}
         {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawingNow ?? withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
         {deleting && <DeleteDialog key={deleting.player.id} player={deletingNow ?? deleting.player} onCancel={cancelDelete} onDone={deleteDone} onRefresh={refreshAfterChange} />}
+        {renewing && <NewLinkDialog key={renewing.player.id} player={renewing.player} onCancel={cancelNewLink} onDone={newLinkDone} />}
+        {shownLink && <PersonalLinkDialog link={shownLink.link} onClose={closeShownLink} />}
         {importing && (
           <ImportDialog
             players={everyone.data ?? []}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Pencil, Trash2, UserMinus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Link2, Pencil, Trash2, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { hasAttendance, type AdminPlayer } from './players-api';
 import { ArrivedToggle } from './ArrivedToggle';
@@ -93,6 +93,7 @@ function PlayerRow({
   editDisabled,
   onWithdraw,
   onDelete,
+  onNewLink,
   selected,
   onToggle,
   selectionDisabled,
@@ -105,6 +106,8 @@ function PlayerRow({
   onWithdraw: (player: AdminPlayer, opener: HTMLElement) => void;
   /** Opens the delete confirmation (PRV-004 item 1); offered for every player whose version the list knows. */
   onDelete: (player: AdminPlayer, opener: HTMLElement) => void;
+  /** Opens the "Nový odkaz" confirmation (REG-007 item 9); offered in every status, not for a deleted player's row. */
+  onNewLink: (player: AdminPlayer, opener: HTMLElement) => void;
   selected: boolean;
   onToggle: (id: string) => void;
   selectionDisabled: boolean;
@@ -144,6 +147,18 @@ function PlayerRow({
           <Pencil aria-hidden="true" />
           {t('row.edit')}
         </button>
+        {player.deleted !== true && (
+          <button
+            type="button"
+            className="admin-secondary-button"
+            aria-label={t('link.rowLabel', { name: player.name })}
+            disabled={editDisabled || selectionDisabled}
+            onClick={(event) => onNewLink(player, event.currentTarget)}
+          >
+            <Link2 aria-hidden="true" />
+            {t('link.row')}
+          </button>
+        )}
         <ClubToggle player={player} disabled={editDisabled || selectionDisabled} />
         {!withdrawn && (
           <button
@@ -183,6 +198,7 @@ export function PlayersTable({
   editDisabled,
   onWithdraw,
   onDelete,
+  onNewLink,
   selectedIds,
   onToggle,
   onToggleAll,
@@ -198,6 +214,7 @@ export function PlayersTable({
   editDisabled: boolean;
   onWithdraw: (player: AdminPlayer, opener: HTMLElement) => void;
   onDelete: (player: AdminPlayer, opener: HTMLElement) => void;
+  onNewLink: (player: AdminPlayer, opener: HTMLElement) => void;
   /** The selection (DIV-003 AC1), by player id; it can hold players a filter hides. */
   selectedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
@@ -250,6 +267,7 @@ export function PlayersTable({
               editDisabled={editDisabled}
               onWithdraw={onWithdraw}
               onDelete={onDelete}
+              onNewLink={onNewLink}
               selected={selectedIds.has(player.id)}
               onToggle={onToggle}
               selectionDisabled={selectionDisabled}

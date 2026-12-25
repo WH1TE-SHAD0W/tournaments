@@ -159,8 +159,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 wait for #1632
+- **Status:** implemented
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -242,6 +242,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   replaces it; only the hash is kept; no self-service). Their Default, the refusals of item 10 and the answer to a
   repeated request id (item 11, which follows from keeping only the hash) settled by default, 2026-12-25. Status back to
   accepted until #1632's build.
+  2026-12-25: items 8 to 12 delivered by #1632; status implemented.
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented

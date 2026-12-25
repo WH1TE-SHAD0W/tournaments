@@ -46,6 +46,23 @@ comes after the start is ticked here, then taken into the next phase or [placed 
 4. Press **Pridať hráča**. The player joins the pool without a division and is marked present. If the tournament is full and the waitlist is on, the player goes to the waitlist instead, and the notice says so.
 5. A same name, age and sex as someone listed is marked as a possible duplicate; the player is saved either way. Two different people can share all three; such a pair can be left alone.
 
+6. **Osobný odkaz hráča …** opens with the player's personal link as a QR code and as text. Let the player scan it with
+   their phone, or press **Kopírovať odkaz** and send it to them. It is shown only this once: after **Hotovo** nobody can
+   open it again, but you can always make [a new one](#give-a-player-their-link-nový-odkaz).
+
+## Give a player their link: "Nový odkaz"
+Every player has [their own page](player-page.md), which opens only from their personal link. A player who registered by
+QR code already has it. Use **Nový odkaz** in the player's row for everybody else: players from an
+[import](admin-import.md) (its result shows no links), players added earlier, and anyone who lost their link or has a new phone.
+1. Find the player, press **Nový odkaz** and confirm with **Vytvoriť nový odkaz**.
+2. Let the player scan the QR code before you press **Hotovo**; it is shown only now.
+
+- The old link stops working at once. A phone that still has it says that the link is not valid.
+- It works for waiting and withdrawn players too. A player whose data was deleted has no link.
+- **… sa už nedá zobraziť**: the server saved the change but its first answer got lost. Press **Nový odkaz** again.
+- A player cannot get the link or find their page by name; they ask at the desk. We keep no copy of a link, so nobody can
+  look an old one up either. The audit log says who made a new link and for which player, never the link.
+
 ## Show a nickname in public
 Both forms have the tick **Zobraziť meno hráča verejne** (REG-008), ticked for a new player. Untick it and type a
 **Prezývka** (2 to 30 characters): the public pages and the TV then show only the nickname. The referee, buffet and

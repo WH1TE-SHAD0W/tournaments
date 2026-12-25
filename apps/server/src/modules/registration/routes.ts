@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, setArrived, setClubPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournamentId, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
 import { addPlayerSchema, adminPlayersQuerySchema, arrivedSchema, clubPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
 import { getEventDataStatus, removeEventData } from './event-data.js';
@@ -18,6 +18,9 @@ import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
 import { registrationRateLimitSchema, EnvValidationError } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
+
+/** PRV-005 item 10: what is stored of an answer that holds a personal link made by the admin. */
+const withoutToken = <T extends PersonalLinkAnswer>(answer: T): T => ({ ...answer, personalToken: null });
 
 // REG-001 item 2 (#1226): there is no key. A `t` from a link printed before the change is accepted and ignored.
 const publicCheckQuerySchema = z.object({
@@ -97,7 +100,20 @@ export function createRegistrationRoutes(db: Db) {
         const body = validBody(c, addPlayerSchema);
         const actorWho = actorOf(c);
         // PLT-001 item 2 (#758): the player and the stored reply commit together.
-        const out = await answerInTransaction(c, db, 201, (tx) => addPlayerByHand(tx, body, actorWho, false, routeTournamentId(c)), (result) => result);
+        // PRV-005 item 10: the stored reply leaves the link out, so a repeat never shows it again.
+        c.header('Cache-Control', 'no-store');
+        const out = await answerInTransaction(
+          c,
+          db,
+          201,
+          async (tx) => {
+            const { player, personalToken } = await addPlayerByHand(tx, body, actorWho, false, routeTournamentId(c));
+            const link: PersonalLinkAnswer = { personalToken, tournamentId: await scopeTournamentId(tx, routeTournamentId(c)) };
+            return { player, ...link };
+          },
+          (result) => result,
+          withoutToken,
+        );
         return c.json(out.body, out.status);
       } catch (err) {
         // AC: REGISTRATION_FULL (409) and other AppErrors reach the admin with their status, code and field.
@@ -146,6 +162,29 @@ export function createRegistrationRoutes(db: Db) {
         const updated = await setArrived(db, c.req.param('id'), arrived, actorOf(c), routeTournamentId(c));
         if (!updated) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         return c.json({ player: updated });
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
+        throw err;
+      }
+    })
+    // REG-007 items 9 to 11 (#1632), "Nový odkaz": a new personal link, the old one stops working. The raw token is in the
+    // first answer only; the stored reply and the audit entry do not hold it (PRV-005 item 10).
+    .post('/:id/personal-link', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
+      try {
+        c.header('Cache-Control', 'no-store');
+        const out = await answerInTransaction(
+          c,
+          db,
+          200,
+          async (tx) => {
+            const link = await renewPersonalLink(tx, c.req.param('id'), actorOf(c), routeTournamentId(c));
+            if (!link) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+            return link;
+          },
+          (link) => link,
+          withoutToken,
+        );
+        return c.json(out.body, out.status);
       } catch (err) {
         if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
         throw err;

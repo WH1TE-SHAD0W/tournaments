@@ -157,3 +157,9 @@
 .admin-shared-player > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--foreground); font-size: 14px; font-weight: 600; }
 .admin-shared-player .admin-review-meta { flex: 1 1 200px; }
 .admin-shared-player .admin-secondary-button { min-height: 44px; }
+
+/* REG-007 items 8 and 9 (#1632): the player's personal link, shown once. The whole link is readable and can be marked by hand. */
+.admin-link-dialog .admin-dialog-heading svg { color: var(--primary); }
+.admin-link-text { display: grid; gap: 4px; color: var(--muted-foreground); font-size: 12px; }
+.admin-link-text code { overflow-wrap: anywhere; color: var(--foreground); font-size: 13px; user-select: all; }
+.admin-link-copied { margin: 0; color: var(--foreground); font-size: 14px; }

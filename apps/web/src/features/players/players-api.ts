@@ -172,14 +172,39 @@ export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]
 }
 
 /**
+ * A player's personal link as an answer brings it: the token only in the first answer (REG-007 item 11), null when the
+ * same request was repeated. It stays in memory: it is never stored in the admin's browser (REG-007 item 8).
+ */
+export interface PersonalLink {
+  token: string | null;
+  tournamentId: string | null;
+}
+
+const toPersonalLink = (answer: { personalToken?: string | null; tournamentId?: string }): PersonalLink => ({
+  token: answer.personalToken ?? null,
+  tournamentId: answer.tournamentId ?? null,
+});
+
+/**
+ * "Nový odkaz" (REG-007 item 9): the old link stops working. No body: a repeat after a lost answer keeps the request id,
+ * so the server makes one link only and answers without it.
+ */
+export async function renewPersonalLink(id: string): Promise<PersonalLink> {
+  const res = await api.api.admin.players[':id']['personal-link'].$post({ param: { id } });
+  const answer = await res.json();
+  if ('code' in answer) throw new RpcError(res.status, answer.code, answer.field);
+  return toPersonalLink(answer);
+}
+
+/**
  * Adds a player to the shared pool (REG-007 AC1). The request id comes from the RPC client: the same request sent
  * again after a lost answer keeps its id, so the server saves it once. `isDuplicate` is the REG-004 flag.
  */
-export async function createPlayer(body: NewPlayerInput): Promise<{ player: AdminPlayer; isDuplicate: boolean }> {
+export async function createPlayer(body: NewPlayerInput): Promise<{ player: AdminPlayer; isDuplicate: boolean; link: PersonalLink }> {
   const res = await api.api.admin.players.$post({ json: body });
   const answer = await res.json();
   if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
-  return { player: toAdminPlayer(answer.player), isDuplicate: answer.player.isDuplicate };
+  return { player: toAdminPlayer(answer.player), isDuplicate: answer.player.isDuplicate, link: toPersonalLink(answer) };
 }
 
 /** Edits a player (REG-007 AC1). The division never changes here; the route refuses it. */
