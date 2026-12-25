@@ -32,6 +32,10 @@ tournament's plain `/t/<id>/register`, and the open or closed registration windo
 Personal-link tokens and the referee PIN are still stored only as hashes (the PIN also as an encrypted
 copy, PRV-005). Implemented by #1238.
 
+## Amendment (2026-12-25)
+Owner's decision (#1643): a personal-link token is also stored as an encrypted copy, like the referee PIN, so the admin
+can show a player's link again (PRV-005 item 1). "Delete this player" removes the copy with the hash (PRV-004).
+
 ## Alternatives considered
 - **Keep everything forever:** not lawful for age and sex once the divisions are final.
 - **Anonymise everything after the event:** loses the tournament history the organisers want.

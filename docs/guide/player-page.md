@@ -1,8 +1,8 @@
 # Player: your page from the personal link
 
 For the players. The page opens from the personal link you got when you registered (`/t/<id>/player?token=…`).
-If the organiser added you, or you lost your link, ask at the desk: they make you a new one with a QR code, and the old
-one stops working.
+If the organiser added you, or you lost your link, ask at the desk: they show it to you with a QR
+code. If they have to make you a new one, the old one stops working.
 It needs no login. Keep the link: it shows the same page on every visit (DSH-006, REG-003).
 
 **Your name and division.** The top of the page shows your name (your nickname, if you chose to be shown under one), your division and your group. If you have

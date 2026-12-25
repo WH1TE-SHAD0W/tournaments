@@ -22,6 +22,9 @@ export const players = pgTable('players', {
   divisionId: text('division_id'), // divisions.id is text (e.g. `current-women`); null in the pool until assigned
   divisionManual: boolean('division_manual').notNull().default(false),
   personalTokenHash: text('personal_token_hash').notNull(),
+  // REG-007 item 13, PRV-005 item 1 (#1643): the token once more, encrypted (lib/secret-copy.ts), so the admin can show the
+  // link again; it opens only beside `personal_token_hash`. Null: no copy (an older link, or a deleted player). In no answer.
+  personalTokenEncrypted: text('personal_token_encrypted'),
   isDuplicate: boolean('is_duplicate').notNull().default(false),
   // DIV-012 item 1 (#1317, owner's decision 2026-12-20): the player's phase ("Fáza"), 1, 2, …; no separate table.
   phase: integer('phase').notNull().default(1),

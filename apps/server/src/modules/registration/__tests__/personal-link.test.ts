@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../app.js';
 import { createLogger } from '../../../lib/logger.js';
@@ -13,9 +13,10 @@ import { getOrCreateTournament } from '../../tournament/service.js';
 import { tournaments } from '../../tournament/schema.js';
 import { deletePlayerData, playerVersion } from '../delete.js';
 import { DELETED_TOKEN_HASH, players } from '../schema.js';
-import { addPlayerByHand, executeBulkImport, hashPersonalToken, renewPersonalLink, withdrawPlayer } from '../service.js';
+import { decryptSecretCopy } from '../../../lib/secret-copy.js';
+import { addPlayerByHand, editPlayer, executeBulkImport, hashPersonalToken, registerPlayer, renewPersonalLink, setArrived, setClubPlayer, showPersonalLink, withdrawPlayer } from '../service.js';
 
-/** REG-007 items 8 to 12, PRV-005 item 10 (#1632), against a real Postgres. Synthetic Slovak names (docs/05-slovak.md). */
+/** REG-007 items 8 to 15, PRV-005 items 1 and 10 (#1632, #1643), against a real Postgres. Synthetic Slovak names (docs/05-slovak.md). */
 type Answer = { personalToken: string | null; tournamentId: string; player?: { id: string } };
 const NAME = 'Zuzana Bieliková';
 
@@ -52,6 +53,8 @@ describe('REG-007: the personal link at the desk', () => {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-request-id': randomUUID(), Cookie: cookie, ...headers }, ...(body ? { body: JSON.stringify(body) } : {}),
     });
   const renew = (id: string, headers?: Record<string, string>) => post(`/${id}/personal-link`, undefined, headers);
+  const show = (id: string, headers: Record<string, string> = {}) => app.request(`/api/admin/t/${tid}/players/${id}/personal-link`, { headers: { Cookie: cookie, ...headers } });
+  const shows = () => t.db.select().from(auditEntries).where(eq(auditEntries.what, 'player.personal_link_show'));
   const open = async (token: string) => (await app.request(`/api/public/t/${tid}/player?token=${token}`)).status;
   const stored = async (id: string) => (await t.db.select().from(players).where(eq(players.id, id)))[0]!;
   const audits = () => t.db.select().from(auditEntries).where(eq(auditEntries.what, 'player.personal_link'));
@@ -80,7 +83,8 @@ describe('REG-007: the personal link at the desk', () => {
     expect(await open(old)).toBe(404);
     expect(await open(answer.personalToken!)).toBe(200);
     // Default: the record's version stays, and so does everything else about the player.
-    expect({ ...after, personalTokenHash: '' }).toEqual({ ...before, personalTokenHash: '' });
+    const other = { personalTokenHash: '', personalTokenEncrypted: '' };
+    expect({ ...after, ...other }).toEqual({ ...before, ...other });
   });
 
   it('REG-007 AC9: an imported player gets a working link with "Nový odkaz"', async () => {
@@ -217,5 +221,158 @@ describe('REG-007: the personal link at the desk', () => {
 
     expect(lines.some((line) => line.includes('/personal-link'))).toBe(true);
     expect(holds(lines.join('\n'))).toBe(false);
+  });
+
+  it('REG-003 AC2, PRV-005 AC1: every way a link is made stores its hash and a copy that opens only beside that hash, never the token', async () => {
+    const added = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    const registered = await registerPlayer(t.db, { name: 'Ján Mrkvička', age: 30, sex: 'M' }, tid);
+    await executeBulkImport(t.db, 'Peter Novák, 31, M\nEva Kráľová, 29, F', 'admin@example.test', { tournamentId: tid });
+    const renewed = await renewPersonalLink(t.db, added.player.id, 'admin@example.test', tid);
+    const known = new Map([[added.player.id, renewed!.personalToken!], [registered.player.id, registered.personalToken]]);
+    const rows = await t.db.select().from(players);
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const token = decryptSecretCopy('personal-link', row.personalTokenHash, row.personalTokenEncrypted);
+      expect(token !== null && hashPersonalToken(token) === row.personalTokenHash, row.name).toBe(true);
+      if (known.has(row.id)) expect(token === known.get(row.id)).toBe(true);
+      expect(row.personalTokenEncrypted!.includes(token!)).toBe(false);
+      for (const other of rows) if (other.id !== row.id) expect(decryptSecretCopy('personal-link', other.personalTokenHash, row.personalTokenEncrypted)).toBeNull();
+      // Another purpose's key does not open it (PLT-013).
+      expect(decryptSecretCopy('referee-pin', row.personalTokenHash, row.personalTokenEncrypted)).toBeNull();
+    }
+  });
+
+  it('REG-007 AC13: "Odkaz a QR" answers with the current link, twice the same, and the link keeps working', async () => {
+    const { player, personalToken } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    const before = await stored(player.id);
+    for (let time = 0; time < 2; time += 1) {
+      const res = await show(player.id);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(await res.json()).toEqual({ personalToken, tournamentId: tid });
+    }
+    expect(await open(personalToken)).toBe(200);
+    expect(await stored(player.id)).toEqual(before);
+    const renewed = (await (await renew(player.id)).json()) as Answer;
+    expect(await (await show(player.id)).json()).toEqual(renewed);
+    await withdrawPlayer(t.db, player.id);
+    expect((await show(player.id)).status).toBe(200);
+  });
+
+  it('REG-007 AC13: 401 without a session, 403 for another organiser, 404 for an unknown, foreign or deleted player, 400 for a bad id; none is audited (AC15)', async () => {
+    await t.db.insert(tournaments).values({ id: 'iny', name: 'Iný pohár', date: '2026-12-30', venue: 'Nitra', status: 'Draft', settings: '{}', refereePinHash: 'x' });
+    const own = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    const foreign = await addPlayerByHand(t.db, { name: 'Lucia Sokolová', age: 31, sex: 'F' }, 'admin@example.test', false, 'iny');
+    const [deleted] = await t.db.insert(players).values({ tournamentId: tid, name: 'Anonymný hráč', personalTokenHash: DELETED_TOKEN_HASH }).returning();
+    const answers: Array<[Response, number]> = [
+      [await show(own.player.id, { Cookie: '' }), 401],
+      [await show(own.player.id, { Cookie: await signIn('iny@example.test', 'organiser') }), 403],
+      [await show(randomUUID()), 404],
+      [await show(foreign.player.id), 404],
+      [await show(deleted!.id), 404],
+      [await show('nie-je-id'), 400],
+    ];
+    for (const [res, status] of answers) {
+      expect(res.status).toBe(status);
+      const text = await res.text();
+      expect(text.includes(own.personalToken) || text.includes(foreign.personalToken)).toBe(false);
+    }
+    expect(await shows()).toHaveLength(0);
+  });
+
+  it('REG-007 AC14, PLT-013 AC3: with no copy, another key, damaged data or a copy left beside a newer hash the answer is 409, never an older link', async () => {
+    const { player, personalToken } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    const { personalTokenHash, personalTokenEncrypted } = await stored(player.id);
+    const put = (values: Partial<typeof players.$inferInsert>) => t.db.update(players).set({ personalTokenHash, personalTokenEncrypted, ...values }).where(eq(players.id, player.id));
+    const refused = async (label: string) => {
+      const res = await show(player.id);
+      expect(res.status, label).toBe(409);
+      expect(await res.json(), label).toEqual({ code: 'LINK_COPY_UNAVAILABLE' });
+    };
+    await put({ personalTokenEncrypted: null }); // a player from before the column
+    await refused('no copy');
+    expect(await open(personalToken)).toBe(200);
+    await put({ personalTokenEncrypted: `${personalTokenEncrypted!.slice(0, -4)}AAAA` });
+    await refused('damaged');
+    await put({ personalTokenHash: hashPersonalToken('newer-not-real') }); // "Nový odkaz" made by an older version of the app
+    await refused('left beside a newer hash');
+    await put({});
+    const oldKey = process.env.PIN_ENCRYPTION_KEY;
+    try {
+      process.env.PIN_ENCRYPTION_KEY = 'ab'.repeat(32);
+      await refused('another key');
+    } finally {
+      if (oldKey === undefined) delete process.env.PIN_ENCRYPTION_KEY;
+      else process.env.PIN_ENCRYPTION_KEY = oldKey;
+    }
+    expect(await shows()).toHaveLength(0);
+    // "Nový odkaz" repairs it.
+    await put({ personalTokenEncrypted: null });
+    const renewed = (await (await renew(player.id)).json()) as Answer;
+    expect(await (await show(player.id)).json()).toEqual(renewed);
+  });
+
+  it('REG-007 AC15, PRV-005 AC10: a shown link is audited by the player\'s id only; its token is in no audit entry, log line or stored reply', async () => {
+    const { player, personalToken } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    expect((await show(player.id, { 'x-request-id': randomUUID() })).status).toBe(200);
+    const entries = await shows();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ who: 'admin@example.test', playerId: player.id, tournamentId: tid, before: null, after: null });
+    expect(JSON.stringify(await t.db.select().from(auditEntries)).includes(personalToken)).toBe(false);
+    // A read that succeeds writes no log line; the same request refused (no copy) does.
+    await t.db.update(players).set({ personalTokenEncrypted: null }).where(eq(players.id, player.id));
+    expect((await show(player.id)).status).toBe(409);
+    expect(lines.some((line) => line.includes('/personal-link'))).toBe(true);
+    expect(lines.join('\n').includes(personalToken)).toBe(false);
+    expect(await t.db.select().from(idempotencyRequests)).toHaveLength(0);
+  });
+
+  it('REG-007 AC15: when the audit entry cannot be saved, no link is shown', async () => {
+    const { player, personalToken } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    await t.db.execute(sql`ALTER TABLE audit_entries ADD CONSTRAINT refuse_shows CHECK (what <> 'player.personal_link_show')`);
+    const res = await show(player.id);
+    expect(res.status).toBe(500);
+    expect((await res.text()).includes(personalToken)).toBe(false);
+  });
+
+  it('REG-007 AC15: pressed while the player is being deleted, it answers 404 and writes nothing', async () => {
+    const { player } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    let showing: ReturnType<typeof showPersonalLink> | undefined;
+    let settled = false;
+    await t.db.transaction(async (tx) => {
+      await tx.update(players).set({ personalTokenHash: DELETED_TOKEN_HASH, personalTokenEncrypted: null }).where(eq(players.id, player.id));
+      showing = showPersonalLink(t.db, player.id, 'admin@example.test', tid).finally(() => { settled = true; });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(settled).toBe(false);
+    });
+    expect(await showing).toBeNull();
+    expect(await shows()).toHaveLength(0);
+  });
+
+  it('PRV-004 AC1: deleting a player with results removes the copy with the hash', async () => {
+    const { player } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    const [row] = await t.db.update(players).set({ finalPlacing: 1 }).where(eq(players.id, player.id)).returning();
+    await deletePlayerData(t.db, player.id, playerVersion(row!.updatedAt), 'admin@example.test', { tournamentId: tid });
+    expect(await stored(player.id)).toMatchObject({ personalTokenHash: DELETED_TOKEN_HASH, personalTokenEncrypted: null });
+  });
+
+  it('PRV-005 AC1: the encrypted copy itself is in no answer about players and in no audit entry', async () => {
+    const { player } = await addPlayerByHand(t.db, { name: NAME, age: 28, sex: 'F' });
+    const answers = [
+      await post('', { name: 'Eva Kráľová', age: 29, sex: 'F' }),
+      await renew(player.id),
+      await show(player.id),
+      await app.request(`/api/admin/t/${tid}/players`, { headers: { Cookie: cookie } }),
+      await app.request(`/api/admin/t/${tid}/audit`, { headers: { Cookie: cookie } }),
+    ];
+    await editPlayer(t.db, player.id, { age: 29 }, 'admin@example.test', tid);
+    await setClubPlayer(t.db, player.id, true, 'admin@example.test', tid);
+    await setArrived(t.db, player.id, false, 'admin@example.test', tid);
+    await withdrawPlayer(t.db, player.id, 'admin@example.test', tid);
+    const copies = (await t.db.select({ copy: players.personalTokenEncrypted }).from(players)).map((p) => p.copy!);
+    expect(copies).toHaveLength(2);
+    const texts = [...(await Promise.all(answers.map((res) => res.text()))), JSON.stringify(await t.db.select().from(auditEntries))];
+    // `pc1.` begins every copy, so an older copy (before the renewal) is found too.
+    for (const text of texts) expect(copies.some((copy) => text.includes(copy)) || text.includes('pc1.') || /personal_?token_?encrypted/i.test(text)).toBe(false);
   });
 });

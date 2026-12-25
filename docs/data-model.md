@@ -13,8 +13,8 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
 - Migration `0000` creates the `unaccent` extension and the ICU collation `sk_sk_icu` (locale `sk-SK`).
   No column carries the collation: queries that sort by a name add `COLLATE "sk_sk_icu"` (I18N-005), and
   name search compares `unaccent(lower(…))` (I18N-006, `lib/search.ts`, `modules/registration/service.ts`).
-- Secrets are stored as hashes only: the referee PIN (scrypt, salted) and the personal-link token (SHA-256)
-  (PRV-005). There is no registration key any more (REG-001, #1226). Admin passwords are hashed by Better Auth.
+- Secrets are stored as hashes: the PINs (scrypt, salted) and the personal-link token (SHA-256), each with an encrypted
+  copy the console can show again (`lib/secret-copy.ts`, PLT-013, PRV-005). There is no registration key any more (REG-001, #1226). Admin passwords are hashed by Better Auth.
 - `live_match_states` is one row per match in play, overwritten on every tap and deleted when the match
   ends (finish, retirement or walkover); single points are never stored as history (ADR 0006, LIV-001).
 - Referees have no table; the name typed at match start is a column on the match (ADR 0007).
@@ -70,6 +70,7 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | `division_manual` | boolean | no | `false` | the admin placed the player by hand (DIV-003) |
 | `phase` | integer | no | `1` | the player's phase, "Fáza" (DIV-012, #1317); a new player is in the latest phase |
 | `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
+| `personal_token_encrypted` | text | yes | | the token encrypted, bound to `personal_token_hash`, for the admin's "Odkaz a QR" (REG-007 item 13; migration 0032, #1643); null: made before the column, or deleted; in no answer |
 | `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
 | `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark |
 | `arrived_at` | timestamptz | yes | | when the organiser ticked the player as present (ADM-021, #1477); null means not present; organiser's console only, never public (PRV-001 item 7) |
@@ -355,6 +356,7 @@ No other index exists; foreign-key columns have no index of their own.
 | `players.nickname` | the public name of a player who hides the full name (REG-008) | on "delete this player" (REG-008 item 9, built), from the record and every audit entry. Otherwise kept, like the name. |
 | `players.age`, `sex`, `phone`, `email` | admin-only data | on "delete this player" (built). After the event, once its divisions are final (PRV-003): **not built yet (#438)**. |
 | `players.personal_token_hash` | hash of the link | set to `deleted` on "delete this player" |
+| `players.personal_token_encrypted` | encrypted copy of the link | set to null on "delete this player"; one left by an older version of the app goes within 10 minutes (`lib/expired-rows.ts`) |
 | `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
@@ -399,7 +401,7 @@ every name and nickname of the tournament, which no index can hold.
 `issue_flags`: `id` uuid, `kind`, `referee_name` text, `table_id` and `match_id` (nullable, set null on delete), `created_at`, `resolved_at` (nullable; null means open). No note column (SCO-010 item 3).
 
 ### Nullable age and sex (migration 0014, #725)
-`players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). A player deleted under PRV-004 who has results keeps the row with `name` = `Anonymný hráč`, `age`, `sex`, `phone` and `email` null and `personal_token_hash` = `deleted` (no hash shape, so no link matches it; it also marks the row as deleted); a player without results loses the row. No column was added (#372). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
+`players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). A player deleted under PRV-004 who has results keeps the row with `name` = `Anonymný hráč`, `age`, `sex`, `phone`, `email` and `personal_token_encrypted` null, and `personal_token_hash` = `deleted` (no hash shape, so no link matches it; it also marks the row as deleted); a player without results loses the row. No column was added (#372). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
 
 ### The group's table (migration 0016, #926)
 `groups.table_id` (text, nullable, no default, no index beyond the foreign key; references `tables.id`, `ON DELETE SET NULL`). The table the whole group plays on (TAB-007 item 7, RUL-012 item 1). Empty until the division starts and the app assigns it; when the table is deleted, the field is cleared and the group is assigned again.

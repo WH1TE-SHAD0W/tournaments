@@ -96,7 +96,7 @@ and manage every tournament.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 by #1480 (`players-sort.ts`, `PlayersTable.tsx`, `PlayersScreen.tsx`; tests `players-sort.test.ts`, `PlayersSort.test.tsx`, `arrived.test.ts`); item 8 by #1527 (`placement-filter.ts`, `PlayersScreen.tsx`; tests `placement-filter.test.ts`, `Placement.test.tsx`, `e2e/admin-manual-placement.spec.ts`); item 3's "Nový odkaz" by #1632 (REG-007 item 9)
+- **Delivered by:** #246 (items 1 and 2); item 1's phase field on the server by #1317 (`getAdminPlayers`), its "Fáza" column by #1333 (`apps/web/src/features/players/PlayersTable.tsx`, `players-api.ts`; `apps/web/src/features/players/__tests__/PlayersScreen.test.tsx`); item 3 waits for its issues; item 4 by #1323 (`ClubToggle.tsx` in the row actions); item 5 by #1326 (ADM-019 item 1); item 1's attendance button and item 6's attendance filter by #1477 (`ArrivedToggle.tsx`, `PlayersScreen.tsx`; tests `ArrivedToggle.test.tsx`, `arrived.test.ts`), item 6's status filter and item 7 by #1480 (`players-sort.ts`, `PlayersTable.tsx`, `PlayersScreen.tsx`; tests `players-sort.test.ts`, `PlayersSort.test.tsx`, `arrived.test.ts`); item 8 by #1527 (`placement-filter.ts`, `PlayersScreen.tsx`; tests `placement-filter.test.ts`, `Placement.test.tsx`, `e2e/admin-manual-placement.spec.ts`); item 3's "Nový odkaz" by #1632 (REG-007 item 9) and "Odkaz a QR" by #1643 (REG-007 item 13)
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source, division and phase ("Fáza",
      DIV-012, next to the division), sorted by name with Slovak collation (I18N-005) until another order is
@@ -140,6 +140,7 @@ and manage every tournament.
   2026-12-25: owner's decision, 2026-12-25 (#1632): item 3 names "Nový odkaz".
   2026-12-25: "Nový odkaz" delivered by #1632; status stays accepted (item 3).
   2026-12-25: owner's decision, 2026-12-25 (#1643): item 3 names "Odkaz a QR".
+  2026-12-25: "Odkaz a QR" delivered by #1643; status stays accepted (item 3).
 
 ### ADM-004 Referee PIN
 - **Status:** implemented

@@ -185,6 +185,14 @@ const toPersonalLink = (answer: { personalToken?: string | null; tournamentId?: 
   tournamentId: answer.tournamentId ?? null,
 });
 
+/** "Odkaz a QR" (REG-007 item 13): the player's current link; each read writes an audit entry, so only on a tap. */
+export async function fetchPersonalLink(id: string): Promise<PersonalLink> {
+  const res = await api.api.admin.players[':id']['personal-link'].$get({ param: { id } });
+  const answer = await res.json();
+  if ('code' in answer) throw new RpcError(res.status, answer.code, answer.field);
+  return toPersonalLink(answer);
+}
+
 /**
  * "Nový odkaz" (REG-007 item 9): the old link stops working. No body: a repeat after a lost answer keeps the request id,
  * so the server makes one link only and answers without it.

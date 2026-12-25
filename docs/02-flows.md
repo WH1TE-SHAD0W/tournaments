@@ -12,13 +12,13 @@
 ## Registration (public)
 1. The admin opens registration. The QR code and short URL encode the tournament's stable `/t/<id>/register` (no key); the setup screen always shows them. While the window is open the public header shows a **Registrácia** button to the same form. Closing the window stops registrations at once; reopening uses the same address (REG-001, DSH-012).
 2. The form asks for name, age and sex, plus phone or email only if the admin turns them on (both optional). It states why the data is collected, that names and results are kept for the tournament history, and how to ask for deletion. Under 16, a parent or guardian must confirm with a checkbox (REG-002 AC1, AC2, AC6). Cloudflare Turnstile and per-IP rate limiting protect it (REG-002 AC3, AC4).
-3. The player lands on a confirmation page with a personal link `/player?token=...` (128-bit token, only its hash stored), shown as URL and QR code. It shows group, matches and table calls, and a banner when called (REG-003, DSH-006).
+3. The player lands on a confirmation page with a personal link `/player?token=...` (128-bit token, stored as a hash and an encrypted copy), shown as URL and QR code. It shows group, matches and table calls, and a banner when called (REG-003, DSH-006).
 4. Duplicate guard: a registration with the same name (ignoring case and diacritics), age and sex is accepted but flagged; the admin can merge the pair (keeping one record, the earlier one preset) or delete one (REG-004). Optional player cap, waitlist and approval mode (default instant entry) (REG-005).
 5. Everyone goes into the shared pool (REG-006).
 
 ## Admin console
 - Tournament setup: name, date, venue, divisions, match format per stage and per playoff row counted from the final (DIV-010), table numbers (2 to 10, picked as numbered buttons), tiebreakers, registration settings (ADM-002, TAB-001).
-- Players: list, search, edit, withdraw, make a new personal link, merge duplicates, bulk import, export, move between divisions, delete a player's data on request (ADM-003, REG-004, REG-007, PRV-004).
+- Players: list, search, edit, withdraw, show or replace a personal link, merge duplicates, bulk import, export, move between divisions, delete a player's data on request (ADM-003, REG-004, REG-007, PRV-004).
 - Referees: set and change the shared PIN, 4 to 8 digits. Changing it signs every referee out (ADM-004, SCO-001 AC2).
 - Divisions and groups: suggested splits from the pool, start a division, group size or count, random shuffle, pre-assigned and pinned players, swap, move, preview, lock (DIV-002 to DIV-008).
 - Bracket: qualifiers, cross-group ranking, tie decider, bye or play-in mode with match-count preview, confirm. There are no seed swaps (BRK-002 to BRK-004).

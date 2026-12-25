@@ -561,7 +561,7 @@ same tag (step 8.1). Do not run `init-env.sh` for a change: it never overwrites.
 | `DATABASE_URL` | Generated: `postgresql://<user>:<password>@postgres:5432/<db>`. | VM |
 | `BETTER_AUTH_SECRET` | Generated (64 hex characters). Signs admin sessions. | VM |
 | `REFEREE_COOKIE_SECRET` | Generated (64 hex characters). Signs referee sessions. | VM |
-| `PIN_ENCRYPTION_KEY` | Generated (64 hex characters). Encrypts the stored copy of the referee PIN so the console can show it (PLT-013). Required: the app does not start without it. A `.env` made before #1067 lacks it: add a line `PIN_ENCRYPTION_KEY='<openssl rand -hex 32>'`, then deploy. | VM |
+| `PIN_ENCRYPTION_KEY` | Generated (64 hex characters). Encrypts the stored copies of the PINs and of the players' personal links so the console can show them (PLT-013). Required: the app does not start without it. A `.env` made before #1067 lacks it: add a line `PIN_ENCRYPTION_KEY='<openssl rand -hex 32>'`, then deploy. | VM |
 | `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME` | You choose. Password 12 to 128 characters. | VM |
 | `ADMIN_2_EMAIL`, `ADMIN_2_PASSWORD`, `ADMIN_2_NAME` | As above. | VM |
 | `TURNSTILE_SECRET_KEY` | Step 5. | VM |
@@ -602,7 +602,7 @@ old value until the site works. *Not tried yet.*
 |---|---|---|
 | `BETTER_AUTH_SECRET` | `openssl rand -hex 32`, edit `.env`, deploy the same tag. | Admins are signed out. Stored replies cannot be replayed. Referees are not affected. |
 | `REFEREE_COOKIE_SECRET` | Same. | Every referee enters the PIN again. |
-| `PIN_ENCRYPTION_KEY` | Same. | The console can no longer show the referee PIN ("Uložený PIN sa nedá zobraziť") until an admin sets a new one. Referees keep signing in. |
+| `PIN_ENCRYPTION_KEY` | Same. | The console can no longer show the referee PIN ("Uložený PIN sa nedá zobraziť") until an admin sets a new one. Referees keep signing in. No player's link made before can be shown any more ("Tento odkaz sa nedá zobraziť"); the links keep working, but showing one needs **Nový odkaz**, which stops the old one. Do not change this key during an event. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Cloudflare: the tunnel, refresh the token. Edit `.env`, deploy. | Site down until the new token runs. |
 | `TURNSTILE_SECRET_KEY` | Widget: rotate the secret. Edit `.env`, deploy. | Registration refused until both match. |
 | SMTP password | Mail provider, then `.env`, deploy. | No mail until both match. |

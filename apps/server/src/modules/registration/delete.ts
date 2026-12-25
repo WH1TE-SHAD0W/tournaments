@@ -45,7 +45,7 @@ export function playerVersion(updatedAt: Date): string {
  *
  * - A record with no group place, no match and no final placing is deleted (with it, its personal-link hash).
  * - A record that holds results is anonymised in place: name → ANONYMISED_PLAYER_NAME, nickname → none, age, sex, phone and
- *   email → null, personal-link hash → DELETED_TOKEN_HASH, duplicate flag off. Its id stays, so its matches,
+ *   email → null, personal-link hash → DELETED_TOKEN_HASH, its encrypted copy → null, duplicate flag off. Its id stays, so its matches,
  *   group place, standings, bracket and exports stay consistent and show the placeholder.
  * - Every audit entry that holds the player's data is anonymised (anonymiseAuditEntries); stored request
  *   replies that mention the id, name, phone or email are cleared; other records' duplicate flags are
@@ -104,6 +104,7 @@ export async function deletePlayerData(
             email: null,
             arrivedAt: null, // ADM-021: when they came is about the person too
             personalTokenHash: DELETED_TOKEN_HASH,
+            personalTokenEncrypted: null,
             isDuplicate: false,
             updatedAt: when,
           })

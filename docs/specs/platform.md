@@ -431,8 +431,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   changed.
 
 ### PLT-013 A server key encrypts the copies of the PINs and of the personal links
-- **Status:** accepted
-- **Delivered by:** #1067 (`PIN_ENCRYPTION_KEY` in `lib/env.ts`, the Compose files, `compose/init-env.sh` and `compose/deploy.sh`)
+- **Status:** implemented
+- **Delivered by:** #1067 (`PIN_ENCRYPTION_KEY` in `lib/env.ts`, the Compose files, `compose/init-env.sh` and `compose/deploy.sh`); for the personal links by #1643 (the purpose `personal-link` in `lib/secret-copy.ts`; test `apps/server/src/modules/registration/__tests__/personal-link.test.ts`)
 - **Acceptance:**
   1. The key that encrypts the stored copies, of the PINs (ADM-004, BUF-001) and of the personal links (REG-007
      item 13), is read from the server's `.env` (documented in
@@ -445,6 +445,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-18: added for #1067 (settled by default, 2026-12-18).
   2026-12-25: the key also encrypts the copies of the personal links, each purpose with its own derived key (#1643), settled
   by default, 2026-12-25; no new variable in `.env`. Status back to accepted until #1643's build.
+  2026-12-25: delivered for the personal links by #1643; status implemented.
 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted

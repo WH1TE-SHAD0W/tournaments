@@ -1,0 +1,1 @@
+ALTER TABLE "players" ADD COLUMN "personal_token_encrypted" text;

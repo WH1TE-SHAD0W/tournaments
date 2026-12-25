@@ -244,12 +244,12 @@ describe('ADM-003 AC1: the admin players list', () => {
     expect(names).toEqual(['Mária Kováčová', 'Peter Novák', 'Ján Varga']);
   });
 
-  it('ADM-003 AC1 / ADM-003 AC4: the attendance tick (ADM-021), edit, "Nový odkaz" (REG-007 AC9, #1632), the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
+  it('ADM-003 AC1 / ADM-003 AC4: the attendance tick (ADM-021), edit, "Odkaz a QR" and "Nový odkaz" (REG-007 AC13 and AC9), the club-player toggle (ADM-018), withdraw (REG-007 AC1, #290) and delete (PRV-004, #397) are the row actions; merge, move and export are not built here (the import button is REG-007 AC2, #373)', async () => {
     fakeServer();
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     const buttons = within(row).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Prítomný: Mária Kováčová', 'Upraviť hráča Mária Kováčová', 'Nový odkaz pre hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Prítomný: Mária Kováčová', 'Upraviť hráča Mária Kováčová', 'Odkaz a QR hráča Mária Kováčová', 'Nový odkaz pre hráča Mária Kováčová', 'Registrovaný hráč klubu: Mária Kováčová', 'Odhlásiť hráča Mária Kováčová', 'Vymazať údaje hráča Mária Kováčová']);
     expect(screen.queryByRole('button', { name: /zlúčiť|presunúť|exportovať/i })).toBeNull();
   });
 

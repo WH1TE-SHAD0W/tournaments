@@ -137,7 +137,7 @@ export const ANONYMISED_AUDIT_MARKER = { anonymised: true } as const;
 
 // A nickname (REG-008) is only ever stored inside its player's own record, beside the id, so it is removed there and never
 // searched for by its text: it is free text and may equal another player's real name or a stored word such as `active`.
-const PERSONAL_KEYS = new Set(['nickname', 'age', 'sex', 'phone', 'email', 'personalTokenHash']);
+const PERSONAL_KEYS = new Set(['nickname', 'age', 'sex', 'phone', 'email', 'personalTokenHash', 'personalTokenEncrypted']);
 
 function sameText(a: unknown, b: string | null): boolean {
   return typeof a === 'string' && b !== null && b.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -156,7 +156,7 @@ function scrubJson(value: unknown, subject: AuditSubject, placeholder: string): 
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(obj)) {
       if (isSubject && PERSONAL_KEYS.has(k)) {
-        if (k !== 'personalTokenHash') out[k] = null;
+        if (!k.startsWith('personalToken')) out[k] = null;
         continue;
       }
       if (isSubject && k === 'name') {
