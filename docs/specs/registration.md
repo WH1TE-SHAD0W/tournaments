@@ -193,7 +193,9 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      It is not stored in the admin's browser (unlike REG-003 item 1): the browser's storage never holds its token.
   9. Each player in the list has the action "Nový odkaz". It makes a new personal link and shows it as in item 8. The
      old link stops working at once: it answers "link not valid" (`404`, REG-003 item 4), and only the new one opens
-     the player's page. This is how a player gets a link who was imported, was added before item 8, or lost theirs.
+     the player's page.
+     It is for a link that must stop working (for example, somebody else has it) and for one that cannot be shown (item 14).
+     A player who was imported or lost their link gets it with "Odkaz a QR" (item 13), and the link they had keeps working.
   10. "Nový odkaz" is for the signed-in organiser of that tournament or a platform admin only (`401` without a console
       session, `403` for an organiser of another tournament), with validated input: a player id
       that is not a UUID, or a missing request id, gets `400` `VALIDATION_ERROR`. It works for a player of every
@@ -212,11 +214,13 @@ can add anyone by hand. Each player gets a personal link that shows their group,
       (`GET /api/admin/t/<id>/players/<player>/personal-link`, `Cache-Control: no-store`); no other answer about players
       holds it. Who may use it, for which players, and the refusals (`401`, `403`, `404`, and `400` for an id that is not a
       UUID) are those of "Nový odkaz" (item 10).
-  14. A player whose link has no readable copy (made before #1643, or the key in `.env` was changed) gets
-      `409` `LINK_COPY_UNAVAILABLE`. The screen then says that the link cannot be shown and offers "Nový odkaz", with its
+  14. A player whose link has no readable copy (the link was made or replaced by a version of the app without copies, the
+      key in `.env` was changed, or the copy is damaged) gets `409` `LINK_COPY_UNAVAILABLE`, never an older link. The screen then says that the link cannot be shown and offers "Nový odkaz", with its
       confirmation (item 9). The player's old link keeps working until then.
   15. Each link shown with "Odkaz a QR" writes an audit entry with who, when and the player's id, without the name, the link
-      or its token. A refused request writes none.
+      or its token. A refused request writes none. The entry is saved before the link is sent; if it cannot be saved, no
+      link is shown. Pressed at the same moment as the player's deletion, the action either shows the link before the
+      deletion, which then cleans the entry too, or answers `404` and writes nothing.
 - **Default:** a withdrawn player without a group place who is made active again (item 1) comes back like a new player: in the tournament's latest phase
   (DIV-012 item 1), in no division and not placed by hand; the arrival time is kept (ADM-021). Only while the player cap
   has room (REG-005).
@@ -226,7 +230,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   odkaz prestane fungovať.". A
   player's page that is already open with the old link shows "link not valid" the next time it loads its data; it is
   not told of the change, and until then its open live connection can still receive the times of the player's own
-  servings (LIV-011). The result of an import shows no links, because there are too many at once; the admin uses "Nový odkaz"
+  servings (LIV-011). The result of an import shows no links, because there are too many at once; the admin uses "Odkaz a QR"
   for each player at the desk. "Nový odkaz" does not change the version of the player's record.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
@@ -263,7 +267,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-25: items 8 to 12 delivered by #1632; status implemented.
   2026-12-25: owner's decision, 2026-12-25 (#1643, "yes the link is stored and can be opened it is public info anyways and only the
   admin can show that link again"): items 13 to 15 added, and
-  items 8 and 11 changed: a link is no longer shown only once. The error code, the place of the action and the rest of the
+  items 8, 9 and 11 changed: a link is no longer shown only once. The error code, the place of the action and the rest of the
   Default settled by default, 2026-12-25. Status back to accepted until #1643's build.
 
 ### REG-008 A player can be shown publicly under a nickname

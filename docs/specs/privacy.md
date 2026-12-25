@@ -109,7 +109,9 @@ everything else is kept to the minimum and removed when no longer needed.
      them: the player record, their personal link (its hash and its encrypted copy), their
      name in matches, standings and exports
      (shown as an anonymous placeholder so results stay consistent), and every audit entry that holds
-     their data.
+     their data. No deleted player's record keeps a copy of the link: one left there by an older version of the app (after a
+     rollback or during a deploy) is removed by the server itself, on the timer of PRV-003 item 4. Checked by a test that
+     starts from such a record.
   2. Backups taken afterwards do not contain the player's data.
   3. The action writes an audit entry that names no personal data.
 - **Default:** a player with results (a group place, a match or a final placing) keeps their record's id with the name
@@ -117,7 +119,8 @@ everything else is kept to the minimum and removed when no longer needed.
   exports stay consistent; a player with none of these is deleted outright. A deleted player cannot be deleted again
   (not found), and a delete sent from a screen that read an older version of the record is refused (stale version).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the Default line settled by default (#372).
-  2026-12-25: item 1 names the encrypted copy of the link (#1643). Status back to accepted until #1643's build.
+  2026-12-25: item 1 names the encrypted copy of the link (#1643); that the server removes a left-over one settled by
+  default, 2026-12-25. Status back to accepted until #1643's build.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
@@ -128,7 +131,9 @@ everything else is kept to the minimum and removed when no longer needed.
      PLT-013) so the admin can show it again: the PIN (ADM-004) and a player's link (REG-007 item 13). Neither is ever
      stored readable, and a database dump alone reveals neither. A link's copy opens only beside the hash it was
      made with: a copy moved to another player, or left behind when the link was replaced, cannot be read. Every
-     way a link is made (registration by QR code, an add, an import, "Nový odkaz") writes the hash and the copy together.
+     way a link is made (registration by QR code, an add, an import, "Nový odkaz") writes the hash and the copy in one
+     transaction. The encrypted copy itself is in no answer (public, player, referee, buffet or admin), export, audit entry,
+     log or error report; the test of public fields refuses it.
      The answer to a registration by QR code, with its link, is also kept encrypted for up to 48 hours (PLT-001 item 2),
      so that a phone that lost the answer still gets it.
   2. Every page and response sends `Referrer-Policy: no-referrer`.
@@ -186,13 +191,14 @@ everything else is kept to the minimum and removed when no longer needed.
      repeated reads. Checked by a browser test that opens each of the three links, newly made, and finds the token in the
      address of no request. How each link carries its token then, and what happens to links that were already handed
      out, is settled in the specs of those links first (REG-003, ADM-001).
-  10. When the admin adds a player or makes a new link ("Nový odkaz", REG-007 items 8 to 11), the raw token is in that one
-      of their answers only (`Cache-Control: no-store`). Besides the hash and the copy of item 1 these two actions keep it nowhere on
+  10. When the admin adds a player or makes a new link ("Nový odkaz", REG-007 items 8 to 11), the raw token is in the
+      first answer to that action only (`Cache-Control: no-store`). Besides the hash and the copy of item 1 these two actions keep it nowhere on
       the server: not in the stored reply for a repeated request id (PLT-001 item 2), an audit entry, the app's log or an error
       report. What
       `cloudflared` and Cloudflare record when the link is opened later stays as in items 6, 8 and 9. Checked by a test
       that opens the stored replies of both actions and searches the audit entries and the app's log output for the token.
-      The same holds for the answer of "Odkaz a QR" (REG-007 item 13), which is not stored as a reply at all.
+      The answer of "Odkaz a QR" (REG-007 item 13) also has `Cache-Control: no-store` and is never stored as a reply; the same
+      test searches the audit entries and the app's log output after it.
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
   type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
   hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
