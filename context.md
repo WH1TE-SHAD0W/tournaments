@@ -89,7 +89,7 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
   encrypted copy (the same encryption and key, PLT-013) so the admin can show a player's link again (REG-007).
   Registration has no key: the open or closed window is
   the gate (REG-001). The referee PIN is stored
-  as a hash and, as the one documented exception, also as an encrypted copy (authenticated
+  as a hash and, as the other documented exception, also as an encrypted copy (authenticated
   encryption, key only in the server's `.env`, PLT-013) so the admin can show it (ADM-004); no
   plaintext PIN is ever stored, and a database dump alone does not reveal it. Pages send
   `Referrer-Policy: no-referrer`. Names and tokens are stripped from logs and error reports.

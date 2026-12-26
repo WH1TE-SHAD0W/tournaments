@@ -317,7 +317,7 @@ POSTGRES_DB=tournaments
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 REFEREE_COOKIE_SECRET=$(openssl rand -hex 32)
-# PLT-013: the key of the stored referee PIN copy, 32 bytes as 64 hex characters.
+# PLT-013: the key of the stored referee PIN copy and the stored personal-link copies, 32 bytes as 64 hex characters.
 PIN_ENCRYPTION_KEY=$(openssl rand -hex 32)
 [ "${#POSTGRES_PASSWORD}" -eq 48 ] && [ "${#BETTER_AUTH_SECRET}" -eq 64 ] && [ "${#REFEREE_COOKIE_SECRET}" -eq 64 ] &&
   [ "${#PIN_ENCRYPTION_KEY}" -eq 64 ] ||
