@@ -13,6 +13,7 @@ import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rp
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
+import { WaitingForCheck } from '../detection/WaitingForCheck';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
 import { countByRange, divisionColour, eligibleByRange, nextPhaseMoves, phasesOf, phaseStats, playersOfPhase, sharePercent, sharePool } from './timeline-model';
 import { OPEN_END_AGE } from './divisions-model';
@@ -581,6 +582,8 @@ function PoolDivisions({ pool }: { pool: PlayerPool }) {
       )}
 
       {divisionsLoaded && divisions.length === 0 && <EmptyState title={t('screen.empty.title')} detail={t('screen.empty.detail')} />}
+
+      {pool === 'sstz' && <WaitingForCheck />}
 
       {/* An empty phase still shows its timeline: its one gap is where a division is created ("+ Nová kategória"). */}
       {divisionsLoaded && (

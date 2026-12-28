@@ -1,0 +1,151 @@
+{
+  "title": "Detekcie",
+  "eyebrow": "REGISTER SSTZ",
+  "register": "Overovanie v registri",
+  "switch": "Overovanie zapnuté",
+  "off": "Overovanie je pre tento turnaj vypnuté. Nič sa neposiela a noví hráči sa neoverujú.",
+  "unavailable": "Register nie je na tomto serveri dostupný.",
+  "loading": "Načítavam…",
+  "loadFailed": "Detekcie sa nepodarilo načítať.",
+  "retry": "Skúsiť znova",
+  "stale": "Údaje sa nepodarilo obnoviť. Zobrazený je posledný známy stav.",
+  "progress": "Overených {{checked}} / {{total}}",
+  "progressLabel": "Priebeh overovania",
+  "queue": {
+    "idle": "Nič nečaká.",
+    "running": "Overuje sa.",
+    "waiting": "Čaká sa na register.",
+    "waitingUntil": "Čaká sa na register do {{time}}.",
+    "stopped": "Zastavené: register požiadavku odmietol. Spustite znova tlačidlom."
+  },
+  "run": "Spustiť teraz",
+  "checkAll": "Skontrolovať všetkých",
+  "checkAgain": "Skontrolovať znova",
+  "checkAgainFor": "Skontrolovať znova: {{name}}",
+  "search": "Hľadať hráča…",
+  "filter": {
+    "label": "Filter hráčov",
+    "marked": "Označení",
+    "all": "Všetci"
+  },
+  "licenceFilter": {
+    "label": "Filter licencie",
+    "all": "Všetky licencie",
+    "active": "Len aktívne",
+    "inactive": "Len neaktívne"
+  },
+  "column": {
+    "player": "HRÁČ",
+    "licence": "LICENCIA"
+  },
+  "group": {
+    "to_check": "Na kontrolu",
+    "confirmed": "Potvrdení",
+    "rejected": "Zamietnutí",
+    "none": "Bez zhody",
+    "waiting": "Čakajú na overenie"
+  },
+  "groupCount": "{{group}} · {{total}}",
+  "empty": {
+    "title": "Žiadni hráči",
+    "search": "Nikto nezodpovedá hľadanému menu.",
+    "filter": "Tomuto filtru nezodpovedá žiadny hráč."
+  },
+  "waitingLine_one": "{{count}} označený hráč čaká na kontrolu.",
+  "waitingLine_few": "{{count}} označení hráči čakajú na kontrolu.",
+  "waitingLine_many": "{{count}} označeného hráča čaká na kontrolu.",
+  "waitingLine_other": "{{count}} označených hráčov čaká na kontrolu.",
+  "age_one": "{{count}} rok",
+  "age_few": "{{count}} roky",
+  "age_many": "{{count}} roka",
+  "age_other": "{{count}} rokov",
+  "sex": {
+    "M": "muž",
+    "F": "žena",
+    "other": "iné"
+  },
+  "status": {
+    "pending": "čaká na schválenie",
+    "waitlist": "čakacia listina",
+    "withdrawn": "odhlásený"
+  },
+  "state": {
+    "off": "Off",
+    "club": "Klub",
+    "sstz": "SSTZ"
+  },
+  "markedByHand": "Označený ručne: {{state}}",
+  "byHand": "ručne",
+  "licence": {
+    "active": "Aktívna",
+    "activeDate": "Aktívna do {{date}}",
+    "inactive": "Neaktívna",
+    "inactiveDate": "Neaktívna od {{date}}",
+    "unknown": "Neznáma",
+    "several": "Viac osôb"
+  },
+  "checkedAt": "Overené {{time}}",
+  "check": {
+    "waiting": "Čaká na overenie",
+    "unchecked": "Ešte neoverený"
+  },
+  "reason": {
+    "RATE_LIMITED": "Register obmedzil počet požiadaviek.",
+    "SESSION_EXPIRED": "Spojenie s registrom vypršalo.",
+    "REFUSED": "Register požiadavku odmietol.",
+    "UNAVAILABLE": "Register nie je dostupný.",
+    "TIMEOUT": "Register neodpovedal včas.",
+    "FORMAT_CHANGED": "Stránka registra sa zmenila.",
+    "TOO_MANY": "Register našiel priveľa ľudí s týmto menom.",
+    "NAME_TOO_SHORT": "Meno má menej ako dve slová."
+  },
+  "openRegister": "Otvoriť v registri",
+  "flag": {
+    "clear": "SSTZ",
+    "unclear": "SSTZ?",
+    "verified": "SSTZ ✓"
+  },
+  "person": {
+    "licenceLine": "{{date}} · {{status}}",
+    "likely": "Najpravdepodobnejší",
+    "confirmed": "Potvrdená osoba",
+    "number": "č. {{number}}",
+    "licenceUntil": "licencia do {{date}}",
+    "licenceNoDate": "licencia bez dátumu",
+    "licence": {
+      "active": "aktívna",
+      "inactive": "neaktívna",
+      "unknown": "neznáma"
+    }
+  },
+  "note": {
+    "BIRTH_YEAR": "Ročník nesedí",
+    "SEX": "Pohlavie nesedí",
+    "PARTIAL_NAME": "Čiastočná zhoda mena"
+  },
+  "more_one": "Nájdený ešte {{count}} ďalší.",
+  "more_few": "Nájdení ešte {{count}} ďalší.",
+  "more_many": "Nájdených ešte {{count}} ďalšieho.",
+  "more_other": "Nájdených ešte {{count}} ďalších.",
+  "override": {
+    "group": "Licencia hráča {{name}}",
+    "register": "Podľa registra",
+    "active": "Aktívna",
+    "inactive": "Neaktívna"
+  },
+  "autoCheck": "Overovať automaticky",
+  "autoCheckFor": "Overovať automaticky: {{name}}",
+  "offer": {
+    "sstz": "Licencia je aktívna. Presunúť hráča do SSTZ? Vypadne z kategórie a skupiny.",
+    "off": "Licencia už nie je aktívna. Vrátiť hráča medzi bežných? Vypadne z kategórie a skupiny SSTZ.",
+    "sstzAccept": "Presunúť do SSTZ",
+    "offAccept": "Vrátiť medzi bežných",
+    "keep": "Nechať tak"
+  },
+  "error": {
+    "detectionOn": "Overovanie je vypnuté.",
+    "register": "Register nie je dostupný.",
+    "status": "Odhláseného hráča nemožno skontrolovať.",
+    "failed": "Nepodarilo sa to. Skúste to znova."
+  }
+}

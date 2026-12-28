@@ -11,7 +11,7 @@ when something goes wrong, and what is not built yet (with its issue). It links 
 | Module | Page | Detailed pages |
 |---|---|---|
 | Setting up the event (ADM-002, ADM-004, TAB-001, DIV-010, SPN-006, SPN-011) | [event-setup.md](event-setup.md) | [admin-tournament.md](admin-tournament.md), [admin-tables.md](admin-tables.md), [admin-match-formats.md](admin-match-formats.md), [admin-sponsors.md](admin-sponsors.md), [admin-support.md](admin-support.md), [admin-lifecycle.md](admin-lifecycle.md) |
-| Registration (REG) | [registration.md](registration.md) | [admin-registration.md](admin-registration.md), [player-registration.md](player-registration.md), [admin-players.md](admin-players.md), [admin-import.md](admin-import.md), [admin-review-waiting.md](admin-review-waiting.md), [admin-duplicates.md](admin-duplicates.md), [admin-withdraw-player.md](admin-withdraw-player.md) |
+| Registration (REG) | [registration.md](registration.md) | [admin-registration.md](admin-registration.md), [player-registration.md](player-registration.md), [admin-players.md](admin-players.md), [admin-detections.md](admin-detections.md), [admin-import.md](admin-import.md), [admin-review-waiting.md](admin-review-waiting.md), [admin-duplicates.md](admin-duplicates.md), [admin-withdraw-player.md](admin-withdraw-player.md) |
 | Divisions and groups (DIV) | [divisions-and-groups.md](divisions-and-groups.md) | [admin-divisions.md](admin-divisions.md), [admin-division-stages.md](admin-division-stages.md), [admin-groups.md](admin-groups.md) |
 | Tables and the control room (TAB) | [tables-and-control-room.md](tables-and-control-room.md) | [admin-control-room.md](admin-control-room.md), [admin-tables.md](admin-tables.md) |
 | Referee scoring (SCO) | [referee-scoring.md](referee-scoring.md) | [referee-matches.md](referee-matches.md) |
@@ -51,6 +51,7 @@ Pages:
 - `admin-match-formats.md`: the sets of a match, per stage and per playoff row counted from the final, and per division (DIV-010).
 - `admin-sign-in.md`: admin sign-in, organiser sign-up and the pending screen, platform-admin approvals, forgotten password, email verification.
 - `admin-groups.md`: the groups page: the multi-select division toggles and the stacked divisions (DIV-013 items 1 to 3), the live standings during the group stage (DIV-013 item 4), moving and swapping players with a preview and a save (DIV-007 AC1 to AC3), locking the groups and reading the schedule (DIV-008 AC1).
+- `admin-detections.md`: the console's **Detekcie**: who was found in the SSTZ register, the filters and search, the check's buttons and the manual switches (DET-006, DET-011).
 - `admin-players.md`: the players list: search, division filter, the check-in desk (marking who has arrived), adding and editing a player, showing or replacing a player's link ("Odkaz a QR", "Nový odkaz"), bulk moving, the filter for players in no category or group and placing them by hand (DIV-014), marking club players (ADM-003, REG-007, DIV-003, ADM-018, ADM-021).
 - `admin-import.md`: importing players from a pasted list or a CSV or text file: the preview of every row, the parent confirmation and the confirmed save (REG-007 AC2).
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).

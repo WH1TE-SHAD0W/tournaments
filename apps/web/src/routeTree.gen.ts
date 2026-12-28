@@ -41,6 +41,7 @@ import { Route as AdminTTournamentIdAuditRouteImport } from './routes/admin.t.$t
 import { Route as AdminTTournamentIdBracketRouteImport } from './routes/admin.t.$tournamentId.bracket'
 import { Route as AdminTTournamentIdControlRouteImport } from './routes/admin.t.$tournamentId.control'
 import { Route as AdminTTournamentIdDeleteRouteImport } from './routes/admin.t.$tournamentId.delete'
+import { Route as AdminTTournamentIdDetectionsRouteImport } from './routes/admin.t.$tournamentId.detections'
 import { Route as AdminTTournamentIdDivisionsRouteImport } from './routes/admin.t.$tournamentId.divisions'
 import { Route as AdminTTournamentIdExportRouteImport } from './routes/admin.t.$tournamentId.export'
 import { Route as AdminTTournamentIdGroupsRouteImport } from './routes/admin.t.$tournamentId.groups'
@@ -225,6 +226,12 @@ const AdminTTournamentIdDeleteRoute =
     path: '/delete',
     getParentRoute: () => AdminTTournamentIdRoute,
   } as any)
+const AdminTTournamentIdDetectionsRoute =
+  AdminTTournamentIdDetectionsRouteImport.update({
+    id: '/detections',
+    path: '/detections',
+    getParentRoute: () => AdminTTournamentIdRoute,
+  } as any)
 const AdminTTournamentIdDivisionsRoute =
   AdminTTournamentIdDivisionsRouteImport.update({
     id: '/divisions',
@@ -375,6 +382,7 @@ export interface FileRoutesByFullPath {
   '/admin/t/$tournamentId/bracket': typeof AdminTTournamentIdBracketRoute
   '/admin/t/$tournamentId/control': typeof AdminTTournamentIdControlRoute
   '/admin/t/$tournamentId/delete': typeof AdminTTournamentIdDeleteRoute
+  '/admin/t/$tournamentId/detections': typeof AdminTTournamentIdDetectionsRoute
   '/admin/t/$tournamentId/divisions': typeof AdminTTournamentIdDivisionsRoute
   '/admin/t/$tournamentId/export': typeof AdminTTournamentIdExportRoute
   '/admin/t/$tournamentId/groups': typeof AdminTTournamentIdGroupsRoute
@@ -423,6 +431,7 @@ export interface FileRoutesByTo {
   '/admin/t/$tournamentId/bracket': typeof AdminTTournamentIdBracketRoute
   '/admin/t/$tournamentId/control': typeof AdminTTournamentIdControlRoute
   '/admin/t/$tournamentId/delete': typeof AdminTTournamentIdDeleteRoute
+  '/admin/t/$tournamentId/detections': typeof AdminTTournamentIdDetectionsRoute
   '/admin/t/$tournamentId/divisions': typeof AdminTTournamentIdDivisionsRoute
   '/admin/t/$tournamentId/export': typeof AdminTTournamentIdExportRoute
   '/admin/t/$tournamentId/groups': typeof AdminTTournamentIdGroupsRoute
@@ -478,6 +487,7 @@ export interface FileRoutesById {
   '/admin/t/$tournamentId/bracket': typeof AdminTTournamentIdBracketRoute
   '/admin/t/$tournamentId/control': typeof AdminTTournamentIdControlRoute
   '/admin/t/$tournamentId/delete': typeof AdminTTournamentIdDeleteRoute
+  '/admin/t/$tournamentId/detections': typeof AdminTTournamentIdDetectionsRoute
   '/admin/t/$tournamentId/divisions': typeof AdminTTournamentIdDivisionsRoute
   '/admin/t/$tournamentId/export': typeof AdminTTournamentIdExportRoute
   '/admin/t/$tournamentId/groups': typeof AdminTTournamentIdGroupsRoute
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/admin/t/$tournamentId/bracket'
     | '/admin/t/$tournamentId/control'
     | '/admin/t/$tournamentId/delete'
+    | '/admin/t/$tournamentId/detections'
     | '/admin/t/$tournamentId/divisions'
     | '/admin/t/$tournamentId/export'
     | '/admin/t/$tournamentId/groups'
@@ -581,6 +592,7 @@ export interface FileRouteTypes {
     | '/admin/t/$tournamentId/bracket'
     | '/admin/t/$tournamentId/control'
     | '/admin/t/$tournamentId/delete'
+    | '/admin/t/$tournamentId/detections'
     | '/admin/t/$tournamentId/divisions'
     | '/admin/t/$tournamentId/export'
     | '/admin/t/$tournamentId/groups'
@@ -635,6 +647,7 @@ export interface FileRouteTypes {
     | '/admin/t/$tournamentId/bracket'
     | '/admin/t/$tournamentId/control'
     | '/admin/t/$tournamentId/delete'
+    | '/admin/t/$tournamentId/detections'
     | '/admin/t/$tournamentId/divisions'
     | '/admin/t/$tournamentId/export'
     | '/admin/t/$tournamentId/groups'
@@ -901,6 +914,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTTournamentIdDeleteRouteImport
       parentRoute: typeof AdminTTournamentIdRoute
     }
+    '/admin/t/$tournamentId/detections': {
+      id: '/admin/t/$tournamentId/detections'
+      path: '/detections'
+      fullPath: '/admin/t/$tournamentId/detections'
+      preLoaderRoute: typeof AdminTTournamentIdDetectionsRouteImport
+      parentRoute: typeof AdminTTournamentIdRoute
+    }
     '/admin/t/$tournamentId/divisions': {
       id: '/admin/t/$tournamentId/divisions'
       path: '/divisions'
@@ -1050,6 +1070,7 @@ interface AdminTTournamentIdRouteChildren {
   AdminTTournamentIdBracketRoute: typeof AdminTTournamentIdBracketRoute
   AdminTTournamentIdControlRoute: typeof AdminTTournamentIdControlRoute
   AdminTTournamentIdDeleteRoute: typeof AdminTTournamentIdDeleteRoute
+  AdminTTournamentIdDetectionsRoute: typeof AdminTTournamentIdDetectionsRoute
   AdminTTournamentIdDivisionsRoute: typeof AdminTTournamentIdDivisionsRoute
   AdminTTournamentIdExportRoute: typeof AdminTTournamentIdExportRoute
   AdminTTournamentIdGroupsRoute: typeof AdminTTournamentIdGroupsRoute
@@ -1066,6 +1087,7 @@ const AdminTTournamentIdRouteChildren: AdminTTournamentIdRouteChildren = {
   AdminTTournamentIdBracketRoute: AdminTTournamentIdBracketRoute,
   AdminTTournamentIdControlRoute: AdminTTournamentIdControlRoute,
   AdminTTournamentIdDeleteRoute: AdminTTournamentIdDeleteRoute,
+  AdminTTournamentIdDetectionsRoute: AdminTTournamentIdDetectionsRoute,
   AdminTTournamentIdDivisionsRoute: AdminTTournamentIdDivisionsRoute,
   AdminTTournamentIdExportRoute: AdminTTournamentIdExportRoute,
   AdminTTournamentIdGroupsRoute: AdminTTournamentIdGroupsRoute,

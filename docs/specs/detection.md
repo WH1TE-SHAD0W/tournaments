@@ -182,7 +182,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the screen (items 1 to 10) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`, `e2e/admin-detections.spec.ts`); the endpoints by #1660
 - **Acceptance:**
   1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
      message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without
@@ -375,7 +375,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the switches of items 2, 4 and 5 on "Detekcie" by #1662; the other items wait for their issues
 - **Acceptance:**
   1. **The player's state.** The toggle Off / Klub / SSTZ can be set by hand for every player, in the players list and in
      "Detekcie", whatever the check found or whether it ran (its own rules: ADM-018, #1648).

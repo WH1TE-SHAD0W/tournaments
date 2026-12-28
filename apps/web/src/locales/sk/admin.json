@@ -184,6 +184,13 @@
         "description": "Vyhľadaj prihlášky a uprav kategóriu hráča.",
         "help": "Všetci prihlásení hráči. Hľadaj podľa mena, pridaj hráča ručne, zmeň mu kategóriu alebo vyrieš duplicitné prihlášky."
       },
+      "detections": {
+        "label": "Detekcie",
+        "eyebrow": "REGISTER SSTZ",
+        "title": "Detekcie",
+        "description": "Kto z prihlásených je v registri SSTZ.",
+        "help": "Aplikácia vyhľadáva mená prihlásených vo verejnom registri SSTZ. Tu vidíš, koho našla, s licenciou a dôkazom. Overovanie, licenciu aj jedného hráča môžeš nastaviť ručne."
+      },
       "groups": {
         "label": "Skupiny",
         "eyebrow": "SKUPINOVÁ FÁZA",

@@ -1,7 +1,7 @@
-import { Activity, Braces, ClipboardList, FileSpreadsheet, Flag, LayoutDashboard, ListChecks, Settings2, Trophy, UserCheck, Users, type LucideIcon } from 'lucide-react';
+import { Activity, Braces, ClipboardList, FileSpreadsheet, Flag, LayoutDashboard, ListChecks, ScanSearch, Settings2, Trophy, UserCheck, Users, type LucideIcon } from 'lucide-react';
 
 /** The sections of one chosen tournament (ADM-011 item 3): each lives under `/admin/t/<id>/<section>` (item 8). */
-export type TournamentSectionId = 'setup' | 'divisions' | 'players' | 'groups' | 'bracket' | 'control' | 'issues' | 'audit' | 'export';
+export type TournamentSectionId = 'setup' | 'divisions' | 'players' | 'detections' | 'groups' | 'bracket' | 'control' | 'issues' | 'audit' | 'export';
 
 /** The sections that are not about one tournament: the tournament list (ADM-011 item 1) and the approvals (ADM-010). */
 export type PlatformSectionId = 'tournaments' | 'accounts';
@@ -34,6 +34,7 @@ export const TOURNAMENT_SECTIONS: readonly TournamentSection[] = [
   { id: 'setup', icon: Settings2 },
   { id: 'divisions', icon: Braces },
   { id: 'players', icon: Users },
+  { id: 'detections', icon: ScanSearch },
   { id: 'groups', icon: LayoutDashboard },
   { id: 'bracket', icon: Trophy },
   { id: 'control', icon: Activity },

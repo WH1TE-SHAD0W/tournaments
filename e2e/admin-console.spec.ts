@@ -20,6 +20,13 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
   });
   // The groups board reads the division list; an empty list shows its own empty state (DIV-007).
   await page.route('**/api/admin/t/*/divisions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/api/admin/t/*/detections', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"detectionOn":true,"available":true,"registerUrl":"https://register.example.test/","queue":{"state":"idle","waitUntil":null,"checked":0,"total":0},"players":[]}',
+    }),
+  );
   // The players list answers with no players, so its screen shows its empty state.
   await page.route('**/api/admin/t/*/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
   await page.route('**/api/admin/t/*/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
@@ -50,6 +57,7 @@ const SECTIONS = [
   ['setup', 'Nastavenie turnaja'],
   ['divisions', 'Vekové kategórie'],
   ['players', 'Hráči'],
+  ['detections', 'Detekcie'],
   ['groups', 'Náhľad skupín'],
   ['bracket', 'Play-off pavúk'],
   ['control', 'Živá réžia'],
@@ -72,13 +80,14 @@ test('ADM-001 AC2, ADM-011 AC8: a chosen tournament opens on its first section a
     await expect(page).toHaveURL(new RegExp(`/admin/t/t1/${id}$`));
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
-    // The players, divisions, groups, bracket, control room, audit log and export have their own screens; the other sections still show the placeholder.
+    // The players, divisions, groups, bracket, control room, detections, audit log and export have their own screens; the other sections still show the placeholder.
     if (id === 'divisions') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie.')).toBeVisible();
     else if (id === 'groups') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
     else if (id === 'bracket') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
     else if (id === 'setup') await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
     else if (id === 'control') await expect(page.getByRole('region', { name: 'Tabuľa stolov' })).toBeVisible();
     else if (id === 'audit') await expect(page.getByRole('region', { name: 'Nedávna aktivita' })).toBeVisible();
+    else if (id === 'detections') await expect(page.getByText('Overených 0 / 0')).toBeVisible();
     else if (id === 'export') await expect(page.getByRole('heading', { name: 'Rozpis zápasov' })).toBeVisible();
     else if (id !== 'players') await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
   }
@@ -89,7 +98,7 @@ test('ADM-001 AC2: targets are 44 px and the page does not scroll sideways', asy
   await page.goto('/admin/t/t1/setup');
   const phone = testInfo.project.name === 'phone-webkit';
   const links = page.locator(phone ? '.admin-mobile-nav a' : '.admin-navigation a');
-  await expect(links).toHaveCount(9);
+  await expect(links).toHaveCount(10);
   for (const box of await Promise.all([...Array(9).keys()].map((i) => links.nth(i).boundingBox()))) {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }

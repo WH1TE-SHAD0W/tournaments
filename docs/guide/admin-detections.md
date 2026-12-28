@@ -1,0 +1,33 @@
+# Admin: Detekcie (the SSTZ register)
+
+**What it is for.** Seeing which of the tournament's players are in the public player register of the Slovak Table Tennis
+Association (SSTZ), with the evidence, and overruling the check by hand (DET-006, DET-011). It is in the console after
+**Hráči**, for the tournament's organiser and a platform admin only; nothing on it is ever public.
+
+## What you see
+- **The check's progress**: **Overených X / Y**, and whether the queue is running, waiting for the register or stopped.
+  It updates by itself.
+- **Players in five groups**, each with the number of all players in it: **Na kontrolu** (open first, the unclear ones on
+  top), **Potvrdení**, **Zamietnutí**, **Bez zhody**, **Čakajú na overenie**.
+- **Filter and search.** At first only the flagged players are listed (**Označení**). The search looks through everybody,
+  ignoring accents; clear it to get the filter back. A second filter keeps only active or only inactive licences, and a
+  tap on the **LICENCIA** header sorts by the licence.
+- **Each player**: name, age and sex as registered, when they were last checked, and every person of the register that
+  matches: number, name, birth year, club, licence, notes (**Ročník nesedí**, **Pohlavie nesedí**, **Čiastočná zhoda
+  mena**) and a link to the register. A player the app could not check says why and links to the register, so you can
+  look by hand.
+
+## What you can do
+- **Spustiť teraz**: the queue starts its next search at once. It never searches faster than it may.
+- **Skontrolovať všetkých**: queues every player without a decision and without a fresh result.
+- **Skontrolovať znova**: checks one player again, without the cache.
+- **Overovanie zapnuté**: turns the automatic check of the whole tournament on or off. It is on by default.
+- **Podľa registra / Aktívna / Neaktívna**: your value wins over the register's. When it no longer fits a player you
+  confirmed, the screen offers to move them to or from SSTZ; nothing moves unless you accept.
+- **Overovať automaticky**: turns the automatic check of one player off; **Skontrolovať znova** still works.
+
+Confirming and rejecting a person is not on this screen yet.
+
+## When something goes wrong
+- **"Zastavené"**: the register refused a request. Press **Spustiť teraz** to try again.
+- **"Overovanie je vypnuté"**: the switch is off; the buttons that check are disabled.
