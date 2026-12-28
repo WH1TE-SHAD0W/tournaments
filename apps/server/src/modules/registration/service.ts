@@ -1,5 +1,5 @@
 import { type Db } from '../../lib/db.js';
-import { DELETED_TOKEN_HASH, players } from './schema.js';
+import { DELETED_TOKEN_HASH, memberStateColumns, players } from './schema.js';
 import { eq, sql, inArray, and, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
@@ -576,7 +576,7 @@ export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolea
     }
     if (existing.clubPlayer === clubPlayer) return sanitizePlayerRecord(existing);
     if (existing.divisionId) await noteTieDepartures(t, existing.divisionId, playerId, clubPlayer ? 'leaves' : 'returns');
-    const [updated] = await tx.update(players).set({ clubPlayer, updatedAt: new Date() }).where(eq(players.id, playerId)).returning();
+    const [updated] = await tx.update(players).set({ ...memberStateColumns(clubPlayer ? 'club' : 'off'), updatedAt: new Date() }).where(eq(players.id, playerId)).returning();
     await auditService.record(t, {
       who: actorWho,
       what: 'player.club_player',
@@ -1035,7 +1035,7 @@ export async function executeBulkImport(
           ...newPersonalToken().stored,
           isDuplicate: row.status === 'possible_duplicate',
           // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
-          clubPlayer: row.clubPlayer,
+          ...memberStateColumns(row.clubPlayer ? 'club' : 'off'),
           // REG-007 item 6: a nickname hides the real name; without one the real name is shown.
           showName: row.nickname === null,
           nickname: row.nickname,

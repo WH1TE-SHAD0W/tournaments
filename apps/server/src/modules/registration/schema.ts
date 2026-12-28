@@ -4,6 +4,9 @@ import { tournaments } from '../tournament/schema.js';
 
 export const playerStatusEnum = pgEnum('player_status', ['active', 'withdrawn', 'waitlist', 'pending']);
 export const playerSourceEnum = pgEnum('player_source', ['qr', 'admin']);
+// ADM-022 item 9 (#1668): the player's state, Off / Klub / SSTZ.
+export const memberStateEnum = pgEnum('member_state', ['off', 'club', 'sstz']);
+export type MemberState = (typeof memberStateEnum.enumValues)[number];
 
 export const players = pgTable('players', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -30,7 +33,11 @@ export const players = pgTable('players', {
   phase: integer('phase').notNull().default(1),
   // ADM-018 (#1323): a club player, marked by the admin only; ranked in the group but never advances. Admin-only:
   // public routes expose only the derived "mimo postupu" (ineligible) mark (PRV-001 item 5).
+  // Replaced by `member_state` (ADM-022 item 9, #1668) and dropped one release later: until then every write sets both
+  // columns with `memberStateColumns`, so the previous image still reads the right mark after a rollback.
   clubPlayer: boolean('club_player').notNull().default(false),
+  // ADM-022 (#1668): Off, Klub or SSTZ, set by the organiser only. Organiser's console only (PRV-001 item 5).
+  memberState: memberStateEnum('member_state').notNull().default('off'),
   // ADM-021 (#1477): when the organiser ticked the player as present; null means not present. Organiser's console only:
   // no public, personal-link, referee or buffet answer carries it (PRV-001 item 7).
   arrivedAt: timestamp('arrived_at', { withTimezone: true }),
@@ -50,6 +57,11 @@ export const players = pgTable('players', {
  * delete answers 404.
  */
 export const DELETED_TOKEN_HASH = 'deleted';
+
+/** ADM-022 item 9 (#1668): the state and the old club mark, always written together so the two columns never differ. */
+export function memberStateColumns(memberState: MemberState): { memberState: MemberState; clubPlayer: boolean } {
+  return { memberState, clubPlayer: memberState === 'club' };
+}
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

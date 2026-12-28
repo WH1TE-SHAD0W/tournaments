@@ -25,7 +25,8 @@ its drill, production runs on one VM instead (`compose/production.yml`, the fall
    [server-setup.md](../runbooks/server-setup.md); the production cluster from three empty VMs with one Ansible run:
    [cluster.md](../runbooks/cluster.md), sections 2 to 4.
 
-No database migrations after the 27 December freeze.
+No database migrations after the 27 December freeze, except the SSTZ ones (#1648), which only add tables and columns, so
+going back to the previous version still works.
 
 ## Is it healthy?
 `<event-address>/health` answers `200` when the database answers, the migrations are applied and the live connection to

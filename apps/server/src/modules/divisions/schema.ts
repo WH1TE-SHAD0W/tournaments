@@ -1,5 +1,8 @@
-import { pgTable, text, integer, timestamp, jsonb } from 'drizzle-orm/pg-core';
+import { pgEnum, pgTable, text, integer, timestamp, jsonb } from 'drizzle-orm/pg-core';
 import { tournaments } from '../tournament/schema.js';
+
+/** DIV-015 item 10 (#1668): the pool of players a category belongs to. */
+export const divisionPoolEnum = pgEnum('division_pool', ['regular', 'sstz']);
 
 /**
  * Division table (DIV-001, DIV-004, docs/03-data-and-api.md).
@@ -31,6 +34,9 @@ export const divisions = pgTable('divisions', {
   bracketDraw: jsonb('bracket_draw'),
   // DIV-012 item 1 (#1317, owner's decision 2026-12-20): the division's phase ("Fáza"), 1, 2, …; no separate table.
   phase: integer('phase').notNull().default(1),
+  // DIV-015 item 10 (#1668): the pool the category was created in; it never changes. A player's pool follows from
+  // `players.member_state` and is not stored.
+  pool: divisionPoolEnum('pool').notNull().default('regular'),
 });
 
 export type Division = typeof divisions.$inferSelect;

@@ -4,7 +4,7 @@ The schema **as built on `main`** (migrations `0000` to `0016`, checked against 
 2026, #684). Source of truth: the Drizzle schemas re-exported by `apps/server/src/db/schema.ts` and the
 SQL in `apps/server/migrations/`. Any change to a table, column, type, default, nullability, index,
 constraint or stored value is a gated decision (AGENTS.md §1 item 5), and there are no migrations after
-the 27 December freeze. Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
+the 27 December freeze, except the SSTZ ones of #1648 (owner's decision, 28 December 2026). Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
 
 ## Conventions (ADR 0010)
 - Drizzle, one schema file per module (`apps/server/src/modules/<module>/schema.ts`; `divisions` also
@@ -72,7 +72,8 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
 | `personal_token_encrypted` | text | yes | | the token encrypted, bound to `personal_token_hash`, for the admin's "Odkaz a QR" (REG-007 item 13; migration 0032, #1643); null: made before the column, or deleted; in no answer |
 | `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
-| `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark |
+| `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark; replaced by `member_state` and dropped one release later (#1668) |
+| `member_state` | `member_state` | no | `off` | the player's state (ADM-022, #1668): `off`, `club` or `sstz`; organiser's console only, never public (PRV-001 item 5) |
 | `arrived_at` | timestamptz | yes | | when the organiser ticked the player as present (ADM-021, #1477); null means not present; organiser's console only, never public (PRV-001 item 7) |
 | `final_placing` | integer | yes | | 1 to 4 once the division is final (BRK-006); check `players_final_placing_range` |
 | `created_at`, `updated_at` | timestamptz | no | now | `updated_at` is also the edit version the admin screens send back |
@@ -100,6 +101,7 @@ A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `
 | `start_time` | timestamptz | yes | | when the division started |
 | `one_group_playoff` | text | yes | | whether one group is followed by a bracket: `on`, `off`, or null for automatic (DIV-005 items 5 to 7, #1498) |
 | `phase` | integer | no | `1` | the division's phase, "Fáza" (DIV-012, #1317) |
+| `pool` | `division_pool` | no | `regular` | the pool of players the category belongs to, `regular` or `sstz`; never changes (DIV-015 item 10, #1668) |
 
 ### `groups` (module `divisions`, `group-schema.ts`)
 A group of a division (DIV-005 to DIV-008). FKs: `division_id` → `divisions.id` (cascade), `table_id` →
@@ -310,6 +312,8 @@ Changing one is a schema change.
 |---|---|---|
 | `players.status` | `active`, `withdrawn`, `waitlist`, `pending` | Postgres enum `player_status` |
 | `players.source` | `qr`, `admin` | Postgres enum `player_source` |
+| `players.member_state` | `off`, `club`, `sstz` | Postgres enum `member_state` |
+| `divisions.pool` | `regular`, `sstz` | Postgres enum `division_pool` |
 | `players.sex` | `M`, `F`, `other` | text, checked by zod |
 | `players.final_placing` | 1 to 4 | integer, check constraint |
 | `players.personal_token_hash` | a SHA-256 hex, or `deleted` | text |
@@ -422,6 +426,19 @@ name), refused once the player's division is in `playoffs` or `completed` (409 `
 A club player under 18 is counted and started only in an adult division, one whose whole range is 18 or over, never in 0–18 (DIV-001 items 6 and 7, DIV-004 item 3, ADM-018 Default); at qualification
 they are passed to the rules as `ineligible` (RUL-009 item 4). Public standings rows carry `ineligible` only
 (DSH-004 item 3, PRV-001 item 5); the column itself is never public or exported.
+
+### The player's state and the category's pool (migration 0033, #1668)
+`players.member_state` (enum `member_state`: `off`, `club`, `sstz`; not null, default `off`, no index; ADM-022 item 9) and
+`divisions.pool` (enum `division_pool`: `regular`, `sstz`; not null, default `regular`, no index; DIV-015 item 10), owner's
+approved schema change, allowed after the freeze by the owner's decision of 28 December 2026 (#1648). The migration sets
+`member_state` to `club` for every row with `club_player` and changes nothing else; existing categories are `regular`. A
+player's pool follows from their state and is not stored.
+`players.club_player` stays until one release later. Every write sets both columns through `memberStateColumns`
+(`apps/server/src/modules/registration/schema.ts`), so the image before this migration works on the migrated database and
+reads the right mark after a rollback. That image writes only `club_player`, so a mark it sets on the migrated database
+(after a rollback, or while a deploy has migrated but the old app still runs) is missing from `member_state`. Nothing reads
+`member_state` yet. This brings it back in step, once every node runs the newer image:
+`UPDATE players SET member_state = CASE WHEN club_player THEN 'club' ELSE 'off' END::member_state WHERE club_player <> (member_state = 'club');`
 
 ### Attendance (migration 0030, #1477)
 `players.arrived_at` (timestamptz, nullable, no default, no index, no backfill): ADM-021, owner's approved schema change.
