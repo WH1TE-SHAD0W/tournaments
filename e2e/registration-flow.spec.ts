@@ -43,7 +43,6 @@ const view = (state: Shared) => ({
   refereePinSet: true,
   settings: {},
   registrationOpen: state.open,
-  registerCheck: true,
   version: state.version,
 });
 
@@ -77,7 +76,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
       return json(route, 200, { id: 'e2e', name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' });
     }
     if (path === '/api/public/t/e2e/tournament') {
-      return json(route, 200, { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] });
+      return json(route, 200, { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [], registerCheck: true });
     }
     if (path === '/api/admin/divisions') return json(route, 200, []);
     if (path === '/api/admin/tables') return json(route, 200, []);

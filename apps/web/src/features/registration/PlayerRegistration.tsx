@@ -102,11 +102,11 @@ export function PlayerRegistration({
   // the "could not load" message with a button to try again. A late script still replaces the message with the widget.
   const [widget, setWidget] = useState<"loading" | "drawn" | "failed">("loading");
   const [widgetAttempt, setWidgetAttempt] = useState(0);
-  // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
-  // nothing is shown in their place (no invented values).
   // DET-009 item 1, PRV-002 item 2: the notice about the SSTZ register goes only when the server says the check is off,
   // so a slow or failed answer never hides what happens with the name.
   const [registerCheck, setRegisterCheck] = useState(true);
+  // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
+  // nothing is shown in their place (no invented values).
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
 
   // The Turnstile site key comes from the server at run time (#699). A production build never uses Cloudflare's test key:

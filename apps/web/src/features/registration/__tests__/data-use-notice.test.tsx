@@ -89,6 +89,11 @@ describe('REG-002 AC2 and PRV-002 AC1: the data-use notice on the registration f
     expect(registrationSk.purposeRegister).toContain('SSTZ');
   });
 
+  it('PRV-002 AC2: the sentence is shown while the server has not said whether the check is on', async () => {
+    await renderWith({ phone: false, email: false });
+    expect(screen.getByText('purposeRegister')).toBeTruthy();
+  });
+
   it('DET-009 AC1, PRV-002 AC2: the sentence is gone while the organiser has the check off', async () => {
     tournamentAnswer.registerCheck = false;
     await renderWith({ phone: false, email: false });
