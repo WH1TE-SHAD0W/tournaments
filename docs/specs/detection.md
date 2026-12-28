@@ -311,7 +311,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-009 Detections are for the organiser only and go with the player's data
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 by #1661; the other items wait for their issues
 - **Acceptance:**
   1. While the check is on for the tournament (DET-001 item 6), its registration form says that the name is looked up in the
      SSTZ's public register to find registered players (PRV-002). The text is live before the check is first turned on.

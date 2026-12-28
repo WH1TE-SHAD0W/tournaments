@@ -48,6 +48,7 @@
   "purposeNickname": "Prezývka: zobrazí sa na webe a na TV namiesto mena a ostane v histórii turnajov, kým o jej vymazanie nepožiadaš.",
   "purposeAge": "Vek: zaradí ťa do kategórie turnaja. Vek sa verejne nikde nezobrazuje.",
   "purposeSex": "Pohlavie: zaradí ťa do kategórie turnaja. Vidí ho iba administrátor.",
+  "purposeRegister": "Meno vyhľadáme vo verejnom registri hráčov Slovenského stolnotenisového zväzu (SSTZ), aby sme našli registrovaných hráčov.",
   "purposePhone": "Telefón: len na kontakt s tebou v súvislosti s turnajom. Vidí ho iba administrátor.",
   "purposeEmail": "E-mail: len na kontakt s tebou v súvislosti s turnajom. Vidí ho iba administrátor.",
   "retentionNote": "Meno a výsledky ostanú v histórii turnajov, kým o ich vymazanie nepožiadaš. Vek, pohlavie, telefón a e-mail sa po skončení turnaja odstránia.",
