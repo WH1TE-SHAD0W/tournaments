@@ -176,3 +176,9 @@
   align-items: center;
   gap: 0.75rem;
 }
+
+.admin-division-pools .admin-muted-count {
+  color: var(--muted-foreground);
+  font: 600 12px var(--font-mono);
+  letter-spacing: 0.07em;
+}
