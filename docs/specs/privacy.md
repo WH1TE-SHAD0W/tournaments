@@ -116,8 +116,9 @@ everything else is kept to the minimum and removed when no longer needed.
   2. Backups taken afterwards do not contain the player's data.
   3. The action writes an audit entry that names no personal data.
   4. A copy of the database that the admin downloaded (ADM-023) is outside the app: it still holds a player who is deleted
-     later, and only its owner can delete it. Restoring a copy made before a deletion brings the player back. The "Systém" screen says
-     both, beside the export and in the confirmation of the import.
+     later, and only its owner can delete it. Restoring an older copy brings back the players deleted since, and the age, sex,
+     phone and e-mail removed since (PRV-003); both have to be removed again. The "Systém" screen says so, beside the export and
+     in the confirmation of the import.
 - **Default:** a player with results (a group place, a match or a final placing) keeps their record's id with the name
   "Anonymný hráč", no age, sex, phone or e-mail and no working personal link, so matches, standings, the bracket and
   exports stay consistent; a player with none of these is deleted outright. A deleted player cannot be deleted again
