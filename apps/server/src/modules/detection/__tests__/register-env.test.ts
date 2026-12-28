@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseRegisterEnv, usesRealRegister } from '../register-env.js';
+import { createRegisterFromEnv, parseRegisterEnv, usesRealRegister } from '../register-env.js';
 
 const root = resolve(fileURLToPath(new URL('../../../../../../', import.meta.url)));
 const read = (file: string) => readFileSync(resolve(root, file), 'utf8');
@@ -14,6 +14,18 @@ describe('the settings of the register', () => {
     expect(real('production', '')).toBe(true); // Compose passes an unset variable as empty text
     expect(real('production', ' fake ')).toBe(false);
     for (const env of ['development', 'test']) expect(real(env)).toBe(false);
+  });
+
+  it('DET-001 AC6: a server for the real register has none until its adapter exists, every other server has the fake one', async () => {
+    const register = (NODE_ENV: string, SSTZ_REGISTER?: string) => createRegisterFromEnv({ ...parseRegisterEnv({ SSTZ_REGISTER }), NODE_ENV });
+    expect(register('production')).toBeNull();
+    for (const fake of [register('production', 'fake'), register('development'), register('test')]) {
+      expect(await fake!.search({ term: 'hruska', menOnly: false })).toMatchObject({ foundCount: 1 });
+    }
+  });
+
+  it('DET-001 AC6: the server checks the settings when it starts', () => {
+    expect(read('apps/server/src/index.ts')).toMatch(/try \{[^}]*\n  parseRegisterEnv\(\);\n\} catch/);
   });
 
   it('DET-001 AC6: any other value stops the start and names the variable, never the value', () => {

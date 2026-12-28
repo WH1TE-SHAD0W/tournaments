@@ -260,8 +260,8 @@ No player data: company names, texts and logos only (SPN-002 item 10).
 
 ### `registry_searches` (module `detection`)
 The answers of the public SSTZ register, one row per searched word, shared by all tournaments (DET-002, DET-010 item 1). The
-people are mostly strangers who only share a surname. Index `registry_searches_expires_at_idx` (`expires_at`). Nothing reads or
-writes it yet (#1658).
+people are mostly strangers who only share a surname. Index `registry_searches_expires_at_idx` (`expires_at`). Read and
+written by `detection/search-cache.ts` (#1689); nothing starts a search yet (#1659).
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
@@ -406,8 +406,8 @@ No other index exists; foreign-key columns have no index of their own.
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
 | `refreshments` | each time a player received food | with the player's data (PRV-004) or the tournament |
-| `registry_searches` | names, birth years and clubs of people in the SSTZ register, and the searched word | nothing is stored yet; its removal comes with the search (#1658) and the organiser's endpoints (#1660): DET-009 items 4 to 6 |
-| `player_detections` | the same of the people who match a player | with the player's row (cascade); the other removals of DET-009 items 5 and 6 come with #1660, before anything is readable |
+| `registry_searches` | names, birth years and clubs of people in the SSTZ register, and the searched word | within 10 minutes after `expires_at`, by the timer of PRV-003 item 4 (`lib/expired-rows.ts`); with a deleted player and with the event data: #1659 (DET-009 items 5 and 6) |
+| `player_detections` | the same of the people who match a player | with the player's row (cascade); the other removals of DET-009 items 5 and 6 come with #1659, before anything is stored |
 | `rate_limits.key` | client IP address | 24 hours after the window started, by a timer that runs every 10 minutes (PRV-003 item 4) |
 | `user.email`, `user.name` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
 | `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | once the session or the code has expired, by the same timer (PRV-003 item 4) |
