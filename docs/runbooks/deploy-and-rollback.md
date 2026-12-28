@@ -326,7 +326,7 @@ git -C /srv/tournaments/repo diff <last-good-sha> <new-sha> -- 'apps/server/migr
 - **Empty:** no migration. Roll back as in 5.1.
 - **Only additions** (a new table, or a new nullable column or one with a default): the old code usually runs.
   Roll back as in 5.1, then check section 3.
-  The SSTZ migrations (0033 and later, #1648) are of this kind: roll back as in 5.1, on 29 December too. After going
+  The SSTZ migrations (0033 and later, #1648 and #1655) are of this kind: roll back as in 5.1, on 29 December too. After going
   forward again, see [data-model.md](../data-model.md#the-players-state-and-the-categorys-pool-migration-0033-1668) for
   club marks set in between.
 - **`DROP`, `RENAME` or a new `NOT NULL` without a default:** the old code may fail. Do this:
@@ -352,7 +352,7 @@ tried at the rehearsal by #252. Until then, do not restore a dump yourself.
   git -C /srv/tournaments/repo diff <healthy-sha> <new-sha> -- 'apps/server/migrations/*.sql'
   ```
 
-  It must print nothing but the SSTZ migrations of #1648 (0033 and later), which the owner allowed on 28 December: each
+  It must print nothing but the SSTZ migrations of #1648 and #1655 (0033 and later), which the owner allowed on 28 December: each
   only adds tables and columns. If it prints anything else, stop and open an issue (no player data). The script only reminds you
   (`compose/deploy.sh:307`); this command is the real guard.
 
