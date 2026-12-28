@@ -100,20 +100,21 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      320 px no column is cut off and the page does not scroll sideways (settled by default, 2026-12-24). The TV standings
      page (DSH-007) keeps its columns.
   6. When three or more players of a group are level and head-to-head is used for them (RUL-008 item 3), the small table
-     that decided is shown under the group's table, titled **Vzájomná tabuľka** with the players' names. It counts only the
-     matches among them. Its columns are position, player, **Z**, **V**, **P**, sets and **Body v setoch** (the points
-     played in the sets, not the standings points of the group table), sets and points each with their difference. The
-     figure that separated each player is emphasised. If some stay level on all three, the next small table follows under it.
-     The console's groups page shows the same (DIV-013 item 4).
+     that decided is shown as a separate table below that group's table, in the same group card, titled **Vzájomná tabuľka**.
+     It has exactly the columns of the group's table (item 5), counted only from the matches among its players. It decides
+     their order: the rows of the group's table, their positions and the cut line (items 2 and 4) follow it. If some stay
+     level on wins, sets and in-game points, the next small table follows below it. The console's groups page shows the same
+     (DIV-013 item 4).
      Default: a small table appears once every match among its players is finished or cancelled, and goes or changes when a
-     correction changes the tie. Positions are the places in the group. It is shown also when the whole group is level,
-     because the group table has no in-game points. Two players left level by a small table get one line with their match,
-     "Rozhodol vzájomný zápas", in place of a table; a tie of only two players gets nothing. When a small table separates
-     nobody, a line under it says "Vzájomná tabuľka nerozhodla, rozhodli všetky zápasy skupiny." or, when those are level
-     too and the tie crosses the cut (RUL-010 item 5), "Zhoda, rozhodne organizátor." The emphasis is not by colour alone.
-     At 390 px and at 320 px no column is cut off and the page does not scroll sideways. The public standings carry the
-     tables, with public names only (PRV-001) and no new route. The TV and the player's page do not show them (settled by
-     default, 2026-12-28).
+     correction changes the tie. Its positions are the places in the group. A line under it names what decided, with each
+     player's figure, because the columns show neither the differences nor the in-game points: for example "Rozhodol rozdiel
+     setov: A +2, E −1, C −1. Rozhodol rozdiel bodov v setoch: E +3, C −12." It is shown also when the whole group is level.
+     Two players left level by a small table get one line with their match, "Rozhodol vzájomný zápas", in place of a table; a
+     tie of only two players gets nothing. When a small table separates nobody, the line says "Vzájomná tabuľka nerozhodla,
+     rozhodli všetky zápasy skupiny." or, when those are level too and the tie crosses the cut (RUL-010 item 5), "Zhoda,
+     rozhodne organizátor." At 390 px and at 320 px no column is cut off and the page does not scroll sideways. The public
+     standings carry the tables, with public names only (PRV-001) and no new route. The TV and the player's page do not show
+     them (settled by default, 2026-12-28).
 - **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
 - **Default:** the server decides who qualifies (RUL-009, for a rule per group or a total for the division) and the tab only draws it. Players who go through are green with the mark "POSTUPUJE" and a green line after the last of them; players tied for the last spot are orange, the line goes below the whole tied block, and tapping their mark opens a popup saying the organisers decide. While group matches remain the line follows the current table and is marked "PRIEBEŽNE".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-17: hidden-until-locked default settled by default.
@@ -129,6 +130,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-24: item 5's order delivered by #1614.
   2026-12-28: owner's decision (#1650): item 6 added: the small table that decides a tie is shown under the group. Until now
   only its result was visible. Status back to accepted until #1650's build.
+  2026-12-28: owner's decision (#1650): item 6: the small table is a separate table below the group's with exactly the same
+  columns, and the group's rows and cut line follow it.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
