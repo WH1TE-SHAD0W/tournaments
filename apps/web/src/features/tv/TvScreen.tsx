@@ -9,6 +9,7 @@ import { Maximize, Minimize, X } from 'lucide-react';
 import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { useProgress } from '../dashboard/progress';
+import { useTheme } from '../dashboard/theme';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
@@ -64,6 +65,9 @@ function releaseFocus(event: MouseEvent) {
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
+  // PLT-012 items 1 and 4 (#1691): the TV follows the light or dark theme chosen on the public pages. It is outside
+  // PublicShell, whose theme class goes when it unmounts, so it sets the stored theme itself; it shows no toggle.
+  useTheme();
   const tournamentId = useTournamentId();
   const tournament = useTournament().data;
   const tables = useQuery({

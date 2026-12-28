@@ -237,6 +237,28 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and its controls in
   });
 });
 
+describe('PLT-012: the TV follows the chosen theme (#1691)', () => {
+  afterEach(() => {
+    localStorage.removeItem('rally-theme');
+  });
+
+  it('PLT-012 AC1: with the light theme chosen on the public pages, the TV shows the light theme', async () => {
+    localStorage.setItem('rally-theme', 'light');
+    document.documentElement.classList.remove('light', 'dark');
+    renderTab(<TvScreen />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Práve pri stole' })).toBeTruthy();
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+
+  it('PLT-012 AC1: with no choice stored, the TV shows the dark default', async () => {
+    document.documentElement.classList.remove('light', 'dark');
+    renderTab(<TvScreen />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Práve pri stole' })).toBeTruthy();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+});
+
 describe('DSH-007 AC5: full names, no sound, public fields only', () => {
   it('DSH-007 AC5: shows both players’ full names and no audio or video', async () => {
     const { container } = renderTab(<TvScreen />);
