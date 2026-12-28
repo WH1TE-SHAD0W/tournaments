@@ -54,3 +54,9 @@ export function standingsOf(reply: StandingsReply, divisionId: string): Map<stri
   const groups = reply.divisions.find((division) => division.id === divisionId)?.groups ?? [];
   return new Map(groups.map((group) => [group.id, group.standings]));
 }
+
+/** The small tables that decided a tie in each locked group of one division, by group id (DSH-004 item 6), as the server gives them. */
+export function smallTablesOf(reply: StandingsReply, divisionId: string): Map<string, GroupSchedule['smallTables']> {
+  const groups = reply.divisions.find((division) => division.id === divisionId)?.groups ?? [];
+  return new Map(groups.map((group) => [group.id, group.smallTables]));
+}

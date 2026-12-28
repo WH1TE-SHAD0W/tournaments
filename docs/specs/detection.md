@@ -120,7 +120,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-004 The name finds the people, the birth year and the sex only order them
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 to 9 as a pure function by #1656 (`matchRegistry`, `licenceStatus` and `registryNameWords` in
+  `packages/rules/src/registryMatch.ts`, tests `registryMatch.test.ts`); item 5's search for men waits for #1658 and #1659
 - **Acceptance:**
   1. Both names are compared as words: without case and diacritics, split at spaces and hyphens, without the additions "ml.",
      "st.", "jr." and "sr." (with or without the dot).
@@ -145,6 +146,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      a distance of at most 1 year. Everything else that was found is **unclear** and needs a look at the desk. The app
      aims for clear ones, but an unclear one is flagged too (DET-007).
   9. The matching is a pure function in `packages/rules` (no clock, no network), tested with the examples below.
+- **Default:** a comma splits words too, other signs around a word are left out, every kind of apostrophe is the same and `ł`, `đ`
+  and `ø` count as `l`, `d` and `o` (item 1). The sex orders only the people who share the first place by distance; where it
+  is known for only some of them, a person whose sex is not known comes between the player's own sex and the other one, and
+  nobody is preselected by it (items 5 and 7).
 - **Example:** (synthetic; registered in 2026, every licence valid)
 
   | Player typed | Register | Result |
@@ -159,6 +164,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **History:** 2026-12-28: new, owner's request: "the filter should be name first then others if multiple people occur as
   age and sex can be flaky"; item 8 from the owner's notes ("auto-verify clear matches", the rest for "a quick desk check").
   Its limits, partial matches and items 1 and 4 to 7 settled by default, 2026-12-28.
+  2026-12-28: the Default settled by default (#1656).
 
 ### DET-005 Each check ends in a clear result, and a failure is never "no match"
 - **Status:** accepted

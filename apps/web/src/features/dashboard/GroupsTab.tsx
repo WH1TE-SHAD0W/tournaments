@@ -4,12 +4,14 @@ import { CircleAlert, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cutLineAfter } from '@tournaments/rules';
 import { liveKeys, type LiveScore } from '@/lib/live';
+import { SmallTables } from '@/components/SmallTables';
 import { MatchRow } from './MatchRow';
 import { fetchStandings, type PublicStandings } from './public-api';
 import { usePublicLive } from './usePublicLive';
 
 type Division = PublicStandings['divisions'][number];
 type Group = Division['groups'][number];
+type Row = Group['standings'][number];
 type Mark = 'in' | 'tie' | null;
 
 const FINAL = new Set(['completed', 'walkover', 'retired']);
@@ -98,49 +100,18 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
           </span>
         )}
       </div>
-      <div className="standings-table" role="table" aria-label={t('groups.standings', { division: division.name, name: group.name })}>
-        <div className="standings-head" role="row">
-          <span role="columnheader">{t('groups.player')}</span>
-          {(['played', 'won', 'lost'] as const).map((column) => (
-            <span key={column} role="columnheader" title={t(`standings.${column}Title`, { ns: 'groups' })} aria-label={t(`standings.${column}Title`, { ns: 'groups' })}>
-              {t(`standings.${column}`, { ns: 'groups' })}
-            </span>
-          ))}
-          <span role="columnheader">{t('groups.sets')}</span>
-          <span role="columnheader">{t('groups.points')}</span>
-        </div>
-        {group.standings.map((row, index) => (
-          <div
-            className={[
-              'standings-row',
-              marks[index] === 'in' ? 'standings-advancing' : '',
-              marks[index] === 'tie' ? 'standings-tied' : '',
-              index === cutAfter ? (marks[index] === 'tie' ? 'standings-cut standings-cut-tie' : 'standings-cut') : '',
-            ].filter(Boolean).join(' ')}
-            role="row"
-            key={row.playerId}
-            data-mark={marks[index] ?? undefined}
-          >
-            <span className="standings-player" role="cell">
-              <b>{row.position}</b>
-              <span className="standings-name">{row.name}</span>
-              {marks[index] === 'in' && <em>{t('groups.advancing')}</em>}
-              {/* DSH-004 item 3 (ADM-018): ranked here, never a qualifier; the club flag itself is never shown. */}
-              {row.ineligible && <em className="standings-ineligible">{t('groups.ineligible')}</em>}
-              {marks[index] === 'tie' && (
-                <button type="button" className="standings-tie-mark" aria-haspopup="dialog" onClick={() => setTieOpen(true)}>
-                  {t('groups.tieMark')}
-                </button>
-              )}
-            </span>
-            <span role="cell">{row.played}</span>
-            <span role="cell">{row.won}</span>
-            <span role="cell">{row.lost}</span>
-            <span role="cell">{t('groups.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</span>
-            <strong role="cell">{row.points}</strong>
-          </div>
-        ))}
-      </div>
+      <StandingsTable
+        label={t('groups.standings', { division: division.name, name: group.name })}
+        rows={group.standings}
+        marks={marks}
+        cutAfter={cutAfter}
+        onTieMark={() => setTieOpen(true)}
+      />
+      <SmallTables
+        standings={group.standings}
+        tables={group.smallTables}
+        renderTable={(rows) => <StandingsTable label={t('smallTable.caption', { ns: 'groups', name: `${division.name}, ${group.name}` })} rows={rows} />}
+      />
       {tieOpen && <TieNote onClose={() => setTieOpen(false)} />}
       <div className="group-fixtures">
         <span className="eyebrow">{t('groups.fixtures')}</span>
@@ -157,6 +128,65 @@ function GroupCard({ division, group, live }: { division: Division; group: Group
         <span>{t('groups.progress', { played, total: counted.length })}</span>
       </div>
     </article>
+  );
+}
+
+/**
+ * A group's table with the columns of DSH-004 item 5; the small tables under it (item 6) are drawn by the same component,
+ * without the marks and the cut line.
+ */
+function StandingsTable({ label, rows, marks, cutAfter = -1, onTieMark }: {
+  label: string;
+  rows: readonly Row[];
+  marks?: readonly Mark[];
+  cutAfter?: number;
+  onTieMark?: () => void;
+}) {
+  const { t } = useTranslation(['dashboard', 'groups']);
+  return (
+    <div className="standings-table" role="table" aria-label={label}>
+      <div className="standings-head" role="row">
+        <span role="columnheader">{t('groups.player')}</span>
+        {(['played', 'won', 'lost'] as const).map((column) => (
+          <span key={column} role="columnheader" title={t(`standings.${column}Title`, { ns: 'groups' })} aria-label={t(`standings.${column}Title`, { ns: 'groups' })}>
+            {t(`standings.${column}`, { ns: 'groups' })}
+          </span>
+        ))}
+        <span role="columnheader">{t('groups.sets')}</span>
+        <span role="columnheader">{t('groups.points')}</span>
+      </div>
+      {rows.map((row, index) => (
+        <div
+          className={[
+            'standings-row',
+            marks?.[index] === 'in' ? 'standings-advancing' : '',
+            marks?.[index] === 'tie' ? 'standings-tied' : '',
+            index === cutAfter ? (marks?.[index] === 'tie' ? 'standings-cut standings-cut-tie' : 'standings-cut') : '',
+          ].filter(Boolean).join(' ')}
+          role="row"
+          key={row.playerId}
+          data-mark={marks?.[index] ?? undefined}
+        >
+          <span className="standings-player" role="cell">
+            <b>{row.position}</b>
+            <span className="standings-name">{row.name}</span>
+            {marks?.[index] === 'in' && <em>{t('groups.advancing')}</em>}
+            {/* DSH-004 item 3 (ADM-018): ranked here, never a qualifier; the club flag itself is never shown. */}
+            {marks && row.ineligible && <em className="standings-ineligible">{t('groups.ineligible')}</em>}
+            {marks?.[index] === 'tie' && (
+              <button type="button" className="standings-tie-mark" aria-haspopup="dialog" onClick={onTieMark}>
+                {t('groups.tieMark')}
+              </button>
+            )}
+          </span>
+          <span role="cell">{row.played}</span>
+          <span role="cell">{row.won}</span>
+          <span role="cell">{row.lost}</span>
+          <span role="cell">{t('groups.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</span>
+          <strong role="cell">{t('groups.pointsValue', { won: row.pointsFor, lost: row.pointsAgainst })}</strong>
+        </div>
+      ))}
+    </div>
   );
 }
 

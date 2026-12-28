@@ -97,10 +97,10 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     const rows = within(table).getAllByRole('row');
     expect(rows.map((r) => r.textContent)).toEqual([
-      'HRÁČZVPSETYBODY',
-      '1Mária Kováčová2203–14',
-      '2Lucia Szabová2112–23',
-      '3Zuzana Balážová2021–32',
+      'HRÁČZVPSETYBODY V SETOCH',
+      '1Mária Kováčová2203–160–50',
+      '2Lucia Szabová2112–260–50',
+      '3Zuzana Balážová2021–360–50',
     ]);
   });
 
@@ -108,14 +108,14 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     standingsGet.mockResolvedValue(standings([fixture()], { position: 1, tied: true }));
     renderTab(<GroupsTab />);
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
-    expect(within(table).getAllByRole('row')[1]!.textContent).toBe('1Mária Kováčová2203–14');
+    expect(within(table).getAllByRole('row')[1]!.textContent).toBe('1Mária Kováčová2203–160–50');
   });
 
   it('DSH-004 AC5: the columns are Z, V, P in this order, Z = V + P, and a screen reader hears the full names', async () => {
     renderTab(<GroupsTab />);
     const table = await screen.findByRole('table', { name: 'Tabuľka: Ženy, Skupina A' });
     const headers = within(table).getAllByRole('columnheader');
-    expect(headers.map((h) => h.textContent)).toEqual(['HRÁČ', 'Z', 'V', 'P', 'SETY', 'BODY']);
+    expect(headers.map((h) => h.textContent)).toEqual(['HRÁČ', 'Z', 'V', 'P', 'SETY', 'BODY V SETOCH']);
     expect(headers.slice(1, 4).map((h) => h.getAttribute('aria-label'))).toEqual(['Odohrané zápasy', 'Výhry', 'Prehry']);
     for (const full of ['Odohrané zápasy', 'Výhry', 'Prehry']) {
       expect(within(table).getByRole('columnheader', { name: full }).getAttribute('title')).toBe(full);
@@ -288,5 +288,82 @@ describe('DSH-004 AC2 / BRK-002 item 2: the qualifying places and the cut line',
     });
     await waitFor(() => expect(rowOf(el, 'Lucia Szabová').className).toContain('standings-cut'));
     expect(rowOf(el, 'Zuzana Balážová').className).not.toContain('standings-tied');
+  });
+});
+
+describe('DSH-004 AC6: the small tables that decided a tie', () => {
+  const figures = (playerId: string, sets: [number, number], points: [number, number], won = 1) => ({
+    playerId, played: 2, won, lost: 2 - won, setsFor: sets[0], setsAgainst: sets[1], pointsFor: points[0], pointsAgainst: points[1],
+  });
+  /** The first group's card with these small tables. */
+  async function cardWith(smallTables: unknown[]) {
+    const body = (await (standings() as unknown as { json: () => Promise<unknown> }).json()) as { divisions: Array<{ groups: Array<Record<string, unknown>> }> };
+    body.divisions[0]!.groups[0]!.smallTables = smallTables;
+    standingsGet.mockResolvedValue(okJson(body));
+    renderTab(<GroupsTab />);
+    return (await screen.findAllByRole('article'))[0]!;
+  }
+  // The figures of #1650's example.
+  const EXAMPLE = {
+    rows: [figures('p3', [3, 4], [47, 59]), figures('p1', [5, 3], [72, 63]), figures('p2', [4, 5], [78, 75])],
+    steps: [{ by: 'sets', playerIds: ['p1', 'p2', 'p3'] }, { by: 'points', playerIds: ['p2', 'p3'] }],
+    after: [],
+  };
+  const lines = (card: HTMLElement) => [...card.querySelectorAll('.small-tables-line')].map((p) => p.textContent);
+
+  it('DSH-004 AC6, AC5: under the group table, a table with the same columns in the group’s order and a line with each player’s figure', async () => {
+    const card = await cardWith([EXAMPLE]);
+    expect(within(card).getByRole('heading', { name: 'Vzájomná tabuľka' })).toBeTruthy();
+    const [own, small] = within(card).getAllByRole('table') as [HTMLElement, HTMLElement];
+    expect(small.getAttribute('aria-label')).toBe('Vzájomná tabuľka: Ženy, Skupina A');
+    const columns = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(columns(small)).toEqual(columns(own));
+    expect(within(small).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
+      '1Mária Kováčová2115–372–63',
+      '2Lucia Szabová2114–578–75',
+      '3Zuzana Balážová2113–447–59',
+    ]);
+    expect(lines(card)).toEqual([
+      'Rozhodol rozdiel setov: Mária Kováčová +2, Lucia Szabová −1, Zuzana Balážová −1. Rozhodol rozdiel bodov v setoch: Lucia Szabová +3, Zuzana Balážová −12.',
+    ]);
+  });
+
+  it('DSH-004 AC6: a second table follows the first, and wins are named with their count', async () => {
+    const card = await cardWith([
+      { ...EXAMPLE, steps: [{ by: 'wins', playerIds: ['p1', 'p2', 'p3'] }], rows: [figures('p1', [4, 0], [44, 20], 2), figures('p2', [2, 2], [30, 30]), figures('p3', [0, 4], [20, 44], 0)] },
+      { ...EXAMPLE, steps: [], after: ['group_matches'] },
+    ]);
+    expect(within(card).getAllByRole('table')).toHaveLength(3);
+    expect(lines(card)).toEqual([
+      'Rozhodol počet výhier: Mária Kováčová 2, Lucia Szabová 1, Zuzana Balážová 0.',
+      'Vzájomná tabuľka nerozhodla, rozhodli všetky zápasy skupiny.',
+    ]);
+  });
+
+  it('DSH-004 AC6: two players left level get one line with their match and no table', async () => {
+    const pair = { rows: [figures('p3', [1, 3], [35, 40], 0), figures('p2', [3, 1], [40, 35])], steps: [{ by: 'wins', playerIds: ['p2', 'p3'] }], after: [] };
+    const card = await cardWith([pair]);
+    expect(within(card).getAllByRole('table')).toHaveLength(1);
+    expect(lines(card)).toEqual(['Rozhodol vzájomný zápas: Lucia Szabová – Zuzana Balážová 3–1.']);
+    cleanup();
+    expect(lines(await cardWith([{ ...pair, steps: [], after: ['group_matches'] }]))).toEqual([
+      'Lucia Szabová – Zuzana Balážová: Vzájomná tabuľka nerozhodla, rozhodli všetky zápasy skupiny.',
+    ]);
+  });
+
+  it.each([
+    [['organiser'], 'Zhoda, rozhodne organizátor.'],
+    [['organiser_decided'], 'Zhoda, rozhodol organizátor.'],
+    [['eligible'], 'Zhoda, o postupe rozhodli zápasy hráčov, ktorí môžu postúpiť.'],
+    [['group_matches', 'shared'], 'Vzájomná tabuľka nerozhodla, rozhodli všetky zápasy skupiny. Zhoda, hráči sa delia o miesto.'],
+  ])('DSH-004 AC6, RUL-010 AC5: a table that separates nobody says what comes after it: %j', async (after, line) => {
+    expect(lines(await cardWith([{ ...EXAMPLE, steps: [], after }]))).toEqual([line]);
+  });
+
+  it('DSH-004 AC6: no tie, or an answer without the field, shows nothing under the table', async () => {
+    const card = await cardWith([]);
+    expect(within(card).getAllByRole('table')).toHaveLength(1);
+    expect(card.querySelector('.small-tables')).toBeNull();
+    expect(screen.getAllByRole('article')[1]!.querySelector('.small-tables')).toBeNull();
   });
 });

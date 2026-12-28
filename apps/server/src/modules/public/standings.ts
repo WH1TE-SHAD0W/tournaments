@@ -1,6 +1,6 @@
 import { and, asc, between, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { groupTable, playerMatchResult, rankGroup, type FinishedMatch, type GroupPlayerStats } from '@tournaments/rules';
+import { groupTable, playerMatchResult, rankGroup, type FinishedMatch, type GroupPlayerStats, type GroupRankingResult } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { getStandingsSettings, getTournamentSummary } from '../tournament/service.js';
 import { divisionsService } from '../divisions/service.js';
@@ -20,6 +20,7 @@ import type { StandingsQuery } from './queries.js';
 const collator = new Intl.Collator('sk');
 
 type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][number];
+type SmallTable = PublicStandings['divisions'][number]['groups'][number]['smallTables'][number];
 
 /**
  * DSH-004 AC1: standings (RUL-007, RUL-008) and fixtures for each group of each division, from the rules
@@ -103,6 +104,8 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
     .where(inArray(games.matchId, gameMatchIds));
   const gamesByMatch = groupGames(gameRows);
 
+  // BRK-002 Default, RUL-009 item 4: a withdrawn or club player keeps their place and takes no qualifying spot.
+  const cannotAdvance = new Set(memberRows.filter((m) => m.clubPlayer || m.status === 'withdrawn').map((m) => m.playerId));
   const groupDivision = new Map(groupRows.map((g) => [g.id, g.divisionId]));
   const membersByGroup = new Map<string, Array<{ playerId: string; name: string; clubPlayer: boolean }>>();
   for (const m of memberRows) {
@@ -179,16 +182,66 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
             const fm = toFinishedMatch(m, gamesByMatch.get(m.id) ?? []);
             if (fm) finished.push(fm);
           }
+          const { standings, ranked } = standingsFor(members, finished, settings, order);
           return {
             id: g.id,
             name: g.name,
-            standings: standingsFor(members, finished, settings, order),
+            standings,
+            smallTables: smallTablesFor(ranked, groupMatches, order, qualifiers, cannotAdvance),
             fixtures: groupMatches.map((m) => buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? [])),
           };
         }),
       };
     }),
   };
+}
+
+/** The states of a match that will bring no other result. */
+const CLOSED = new Set(['completed', 'walkover', 'retired', 'cancelled']);
+
+/**
+ * DSH-004 item 6: the small tables the ranking used, as the public sees them. A table waits until every group match among
+ * its players is finished or cancelled; one that an earlier, still waiting table led to waits with it. A tie level on
+ * everything can still have some of its players going through with nobody deciding: a club or withdrawn player in it is left
+ * out, and the matches of the others separate them (RUL-010 item 5, `eligible`).
+ */
+function smallTablesFor(
+  ranked: GroupRankingResult,
+  groupMatches: ReadonlyArray<{ stage: string; status: string; playerAId: string | null; playerBId: string | null }>,
+  order: TableOrder,
+  qualifiers: PublicStandings['divisions'][number]['qualifiers'],
+  cannotAdvance: ReadonlySet<string>,
+): SmallTable[] {
+  const waiting = new Set(qualifiers.tied);
+  const through = new Set(qualifiers.qualified);
+  const outcomeOf = (tie: readonly string[]): SmallTable['after'][number] => {
+    if (tie.some((id) => waiting.has(id))) return 'organiser';
+    if (tie.some((id) => order.decided.has(id))) return 'organiser_decided';
+    const split = tie.some((id) => through.has(id)) && tie.some((id) => !through.has(id) && !cannotAdvance.has(id));
+    return split ? 'eligible' : 'shared';
+  };
+  const open = groupMatches.filter((m) => m.stage === 'group' && !CLOSED.has(m.status));
+  const hidden: Array<ReadonlySet<string>> = [];
+  const shown: SmallTable[] = [];
+  for (const table of ranked.smallTables) {
+    const ids = new Set(table.rows.map((r) => r.playerId));
+    const unfinished = open.some((m) => m.playerAId !== null && m.playerBId !== null && ids.has(m.playerAId) && ids.has(m.playerBId));
+    if (unfinished || hidden.some((h) => [...ids].every((id) => h.has(id)))) {
+      hidden.push(ids);
+      continue;
+    }
+    const after: SmallTable['after'] = [];
+    if (table.level) {
+      const ties = ranked.tiedGroups.filter((g) => g.every((id) => ids.has(id)));
+      if (!ties.some((g) => g.length === ids.size)) after.push('group_matches');
+      for (const tie of ties) {
+        const outcome = outcomeOf(tie);
+        if (!after.includes(outcome)) after.push(outcome);
+      }
+    }
+    shown.push({ rows: [...table.rows], steps: table.steps.map((s) => ({ by: s.by, playerIds: [...s.playerIds] })), after });
+  }
+  return shown;
 }
 
 /** What decides the order of players who share a position in the group table. */
@@ -199,7 +252,7 @@ function standingsFor(
   finished: readonly FinishedMatch[],
   settings: Awaited<ReturnType<typeof getStandingsSettings>>,
   order: TableOrder,
-): Row[] {
+): { standings: Row[]; ranked: GroupRankingResult } {
   const nameById = new Map(members.map((m) => [m.playerId, m.name]));
   // DSH-004 item 3, PRV-001 item 5: only the derived "mimo postupu" mark leaves the server, never the club flag itself.
   const ineligibleIds = new Set(members.filter((m) => m.clubPlayer).map((m) => m.playerId));
@@ -272,5 +325,5 @@ function standingsFor(
     }
     i += blockIds.length;
   }
-  return out;
+  return { standings: out, ranked };
 }

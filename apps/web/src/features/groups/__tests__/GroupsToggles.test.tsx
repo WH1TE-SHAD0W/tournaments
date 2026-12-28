@@ -40,6 +40,7 @@ const reply = (status: number, body: unknown = {}) => new Response(JSON.stringif
 
 let standingsReads = 0;
 let standingsRows = [row('p-peter', 'Peter Novák', 1, 0, 0, 0), row('p-jozef', 'Jozef Horváth', 2, 0, 0, 0)];
+let smallTables: unknown[] = [];
 
 function fakeServer() {
   const m = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -51,7 +52,7 @@ function fakeServer() {
     if (method === 'GET' && url.includes('/api/admin/play/standings')) {
       standingsReads += 1;
       return reply(200, {
-        divisions: [{ id: 'div-kids', name: 'Deti', stage: 'group_stage', groups: [{ id: 'g-k1', name: 'Skupina A', standings: standingsRows, fixtures: [] }] }],
+        divisions: [{ id: 'div-kids', name: 'Deti', stage: 'group_stage', groups: [{ id: 'g-k1', name: 'Skupina A', standings: standingsRows, smallTables, fixtures: [] }] }],
       });
     }
     throw new Error(`unexpected ${method} ${url}`);
@@ -166,7 +167,7 @@ describe('DIV-013 item 4: live standings per group during group_stage', () => {
     renderScreen();
     const table = await screen.findByRole('table', { name: 'Tabuľka skupiny Skupina A' });
     const header = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(header).toEqual(['Por.', 'Hráč', 'Z', 'V', 'P', 'Sety', 'Body']);
+    expect(header).toEqual(['Por.', 'Hráč', 'Z', 'V', 'P', 'Sety', 'Body v setoch']);
     const rows = within(table).getAllByTestId('standing-row');
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual(['Peter Novák', 'Jozef Horváth']);
   });
@@ -185,6 +186,26 @@ describe('DIV-013 item 4: live standings per group during group_stage', () => {
     expect(second!.slice(1, 4)).toEqual(['3', '1', '2']);
   });
 
+  it('DIV-013 AC4, DSH-004 AC6, REG-008 AC6: the small table of a tie stands under the standings with the same columns and the real names', async () => {
+    standingsRows = [row('p-peter', 'Peter Novák', 1, 2, 1, 3), { ...row('p-jozef', 'Jozef Horváth', 2, 2, 1, 3), nickname: 'Žabka' } as never, row('p-jan', 'Ján Vlček', 3, 2, 1, 3)];
+    const figures = (playerId: string, setsFor: number, setsAgainst: number) => ({ playerId, played: 2, won: 1, lost: 1, setsFor, setsAgainst, pointsFor: 60, pointsAgainst: 50 });
+    smallTables = [{ rows: [figures('p-peter', 5, 3), figures('p-jozef', 4, 4), figures('p-jan', 3, 5)], steps: [{ by: 'sets', playerIds: ['p-peter', 'p-jozef', 'p-jan'] }], after: [] }];
+    try {
+      renderScreen();
+      const small = await screen.findByRole('table', { name: 'Vzájomná tabuľka: Skupina A' });
+      const own = screen.getByRole('table', { name: 'Tabuľka skupiny Skupina A' });
+      const columns = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((h) => h.textContent);
+      expect(columns(small)).toEqual(columns(own));
+      expect(within(small).getAllByTestId('small-table-row').map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+        ['1', '2', '1', '1', '5–3', '60–50'], ['2', '2', '1', '1', '4–4', '60–50'], ['3', '2', '1', '1', '3–5', '60–50'],
+      ]);
+      expect(within(small).getAllByRole('rowheader')[1]).toHaveTextContent(/Jozef Horváth.*Žabka/);
+      expect(screen.getByText('Rozhodol rozdiel setov: Peter Novák +2, Jozef Horváth · Žabka 0, Ján Vlček −2.')).toBeInTheDocument();
+    } finally {
+      smallTables = [];
+    }
+  });
+
   it('DIV-013 AC4: a division before group_stage shows its members, not standings', async () => {
     renderScreen({ selected: ['div-men'] });
     await screen.findByRole('region', { name: 'Skupina B' });
@@ -197,13 +218,13 @@ describe('DIV-013 item 4: live standings per group during group_stage', () => {
     await screen.findByRole('table', { name: 'Tabuľka skupiny Skupina A' });
     const before = standingsReads;
     // Jozef wins the match: the server ranks him first now.
-    standingsRows = [row('p-jozef', 'Jozef Horváth', 1, 1, 1, 2), row('p-peter', 'Peter Novák', 2, 1, 0, 1)];
+    standingsRows = [{ ...row('p-jozef', 'Jozef Horváth', 1, 1, 1, 2), pointsFor: 22, pointsAgainst: 10 }, row('p-peter', 'Peter Novák', 2, 1, 0, 1)];
     act(() => live.reload?.());
     await waitFor(() => expect(standingsReads).toBeGreaterThan(before));
     await waitFor(() => {
       const rows = within(screen.getByRole('table', { name: 'Tabuľka skupiny Skupina A' })).getAllByTestId('standing-row');
       expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual(['Jozef Horváth', 'Peter Novák']);
-      expect(within(rows[0]!).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '1', '1', '0', '2–0', '2']);
+      expect(within(rows[0]!).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '1', '1', '0', '2–0', '22–10']);
     });
   });
 });
