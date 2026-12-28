@@ -200,12 +200,19 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      stopped (DET-003 items 3 and 5).
   8. It works on a phone (390×844), all buttons at least 44 px tall. All texts are in the Slovak translation files
      (I18N-001).
+  9. Every player of the tournament is in the section, so it has a **search** and a **filter**. The filter is on
+     **"Označení"** by default: only the players flagged in the players list (red or orange, DET-007 items 1 and 2). Its
+     other values are each group of item 2 and "Všetci". The search finds players by name, ignoring case and diacritics
+     (I18N-006), and searches all the players whatever the filter, so the desk finds anyone at once; clearing it brings the
+     filter back. The groups' counts always count all players.
 - **Default:** at most 10 people are kept and shown per player, the first ones in the order of DET-004; above that the
   section says how many more there were.
 - **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
   spot-checks at the desk). The groups, the notes and the Default settled by default, 2026-12-28. 2026-12-28: owner: "the
   license activation would be another column in our tab and DB": item 4 added; its wording, "Viac osôb", the sorting and the
-  filter settled by default.
+  filter settled by default. 2026-12-28: owner: "add filter search into that tab as all players will be in the table after
+  all; on by default having filtered flagged": item 9; the filter's values, the search over all players and the counts
+  settled by default.
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** accepted
