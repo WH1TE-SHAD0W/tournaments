@@ -19,6 +19,7 @@ import { Route as TurnajeRouteImport } from './routes/turnaje'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountsRouteImport } from './routes/admin.accounts'
 import { Route as AdminNewRouteImport } from './routes/admin.new'
+import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as AdminEmailVerifiedRouteImport } from './routes/admin_.email-verified'
 import { Route as AdminForgotPasswordRouteImport } from './routes/admin_.forgot-password'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
@@ -111,6 +112,11 @@ const AdminAccountsRoute = AdminAccountsRouteImport.update({
 const AdminNewRoute = AdminNewRouteImport.update({
   id: '/new',
   path: '/new',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSystemRoute = AdminSystemRouteImport.update({
+  id: '/system',
+  path: '/system',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminEmailVerifiedRoute = AdminEmailVerifiedRouteImport.update({
@@ -361,6 +367,7 @@ export interface FileRoutesByFullPath {
   '/turnaje': typeof TurnajeRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/new': typeof AdminNewRoute
+  '/admin/system': typeof AdminSystemRoute
   '/admin/email-verified': typeof AdminEmailVerifiedRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
@@ -414,6 +421,7 @@ export interface FileRoutesByTo {
   '/turnaje': typeof TurnajeRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/new': typeof AdminNewRoute
+  '/admin/system': typeof AdminSystemRoute
   '/admin/email-verified': typeof AdminEmailVerifiedRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
@@ -465,6 +473,7 @@ export interface FileRoutesById {
   '/turnaje': typeof TurnajeRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/new': typeof AdminNewRoute
+  '/admin/system': typeof AdminSystemRoute
   '/admin_/email-verified': typeof AdminEmailVerifiedRoute
   '/admin_/forgot-password': typeof AdminForgotPasswordRoute
   '/admin_/reset-password': typeof AdminResetPasswordRoute
@@ -522,6 +531,7 @@ export interface FileRouteTypes {
     | '/turnaje'
     | '/admin/accounts'
     | '/admin/new'
+    | '/admin/system'
     | '/admin/email-verified'
     | '/admin/forgot-password'
     | '/admin/reset-password'
@@ -575,6 +585,7 @@ export interface FileRouteTypes {
     | '/turnaje'
     | '/admin/accounts'
     | '/admin/new'
+    | '/admin/system'
     | '/admin/email-verified'
     | '/admin/forgot-password'
     | '/admin/reset-password'
@@ -625,6 +636,7 @@ export interface FileRouteTypes {
     | '/turnaje'
     | '/admin/accounts'
     | '/admin/new'
+    | '/admin/system'
     | '/admin_/email-verified'
     | '/admin_/forgot-password'
     | '/admin_/reset-password'
@@ -758,6 +770,13 @@ declare module '@tanstack/react-router' {
       path: '/new'
       fullPath: '/admin/new'
       preLoaderRoute: typeof AdminNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/system': {
+      id: '/admin/system'
+      path: '/system'
+      fullPath: '/admin/system'
+      preLoaderRoute: typeof AdminSystemRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin_/email-verified': {
@@ -1104,6 +1123,7 @@ const AdminTTournamentIdRouteWithChildren =
 interface AdminRouteChildren {
   AdminAccountsRoute: typeof AdminAccountsRoute
   AdminNewRoute: typeof AdminNewRoute
+  AdminSystemRoute: typeof AdminSystemRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminTTournamentIdRoute: typeof AdminTTournamentIdRouteWithChildren
 }
@@ -1111,6 +1131,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountsRoute: AdminAccountsRoute,
   AdminNewRoute: AdminNewRoute,
+  AdminSystemRoute: AdminSystemRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminTTournamentIdRoute: AdminTTournamentIdRouteWithChildren,
 }

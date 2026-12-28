@@ -27,7 +27,7 @@ describe('ADM-011 items 3 and 8: the chosen tournament comes from the console ad
   });
 
   it('ADM-011 AC3: the tournament list, accounts, already scoped, public and auth requests are never rewritten', () => {
-    for (const url of ['/api/admin/tournaments', '/api/admin/tournaments/abc/archive', '/api/admin/accounts/pending', '/api/admin/t/xyz/players', '/api/public/tournament', '/api/auth/get-session']) {
+    for (const url of ['/api/admin/tournaments', '/api/admin/tournaments/abc/archive', '/api/admin/accounts/pending', '/api/admin/system/export', '/api/admin/t/xyz/players', '/api/public/tournament', '/api/auth/get-session']) {
       expect(scopeConsoleUrl(url, 'abc')).toBe(url);
     }
     expect(scopeConsoleUrl('/api/admin/players', null)).toBe('/api/admin/players');

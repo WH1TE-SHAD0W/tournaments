@@ -5,7 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 
 /** Postgres advisory lock key ("tmig"): one migration run at a time per database. */
-const MIGRATION_LOCK_KEY = 0x746d6967;
+export const MIGRATION_LOCK_KEY = 0x746d6967;
 
 /** Default folder: `apps/server/migrations`, two levels above both `src/db` and `dist/db`. */
 export const DEFAULT_MIGRATIONS_FOLDER = resolve(import.meta.dirname, '../../migrations');

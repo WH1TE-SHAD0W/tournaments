@@ -1,10 +1,10 @@
-import { Activity, Braces, ClipboardList, FileSpreadsheet, Flag, LayoutDashboard, ListChecks, ScanSearch, Settings2, Trophy, UserCheck, Users, type LucideIcon } from 'lucide-react';
+import { Activity, Braces, ClipboardList, DatabaseBackup, FileSpreadsheet, Flag, LayoutDashboard, ListChecks, ScanSearch, Settings2, Trophy, UserCheck, Users, type LucideIcon } from 'lucide-react';
 
 /** The sections of one chosen tournament (ADM-011 item 3): each lives under `/admin/t/<id>/<section>` (item 8). */
 export type TournamentSectionId = 'setup' | 'divisions' | 'players' | 'detections' | 'groups' | 'bracket' | 'control' | 'issues' | 'audit' | 'export';
 
-/** The sections that are not about one tournament: the tournament list (ADM-011 item 1) and the approvals (ADM-010). */
-export type PlatformSectionId = 'tournaments' | 'accounts';
+/** The sections that are not about one tournament: the tournament list (ADM-011 item 1), the approvals (ADM-010) and the database (ADM-023). */
+export type PlatformSectionId = 'tournaments' | 'accounts' | 'system';
 
 export type AdminSectionId = TournamentSectionId | PlatformSectionId;
 
@@ -15,7 +15,7 @@ export interface TournamentSection {
 
 export interface PlatformSection {
   id: PlatformSectionId;
-  path: '/admin' | '/admin/accounts';
+  path: '/admin' | '/admin/accounts' | '/admin/system';
   icon: LucideIcon;
   /** Shown in the navigation only to a platform admin (ADM-010 item 3); the server refuses anyone else (`403`). */
   platformAdminOnly?: boolean;
@@ -47,6 +47,7 @@ export const TOURNAMENT_SECTIONS: readonly TournamentSection[] = [
 export const PLATFORM_SECTIONS: readonly PlatformSection[] = [
   { id: 'tournaments', path: '/admin', icon: ListChecks },
   { id: 'accounts', path: '/admin/accounts', icon: UserCheck, platformAdminOnly: true },
+  { id: 'system', path: '/admin/system', icon: DatabaseBackup, platformAdminOnly: true },
 ];
 
 /** The address of a chosen tournament's section (ADM-011 item 8: the choice is kept in the URL only). */

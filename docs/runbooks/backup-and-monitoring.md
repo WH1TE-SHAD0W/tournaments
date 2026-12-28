@@ -272,6 +272,9 @@ An alert means that no backup reached the bucket for 15 minutes: go to step 4. D
 longer than 15 minutes also alerts.
 
 ## 6. Test a restore (#252, PLT-007 item 2)
+A platform admin can also restore a decrypted dump of at most 50 MB in the console, on **Systém**, without the server
+([admin-system.md](../guide/admin-system.md), ADM-023). It replaces the live database, so it is not a test.
+
 *Not tried yet.* A restore needs the dump unencrypted. Take it from the VM's own folder when the VM is fine, or from the
 bucket when it is not:
 

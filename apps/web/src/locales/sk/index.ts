@@ -18,6 +18,7 @@ import referee from './referee.json' assert { type: 'json' };
 import registration from './registration.json' assert { type: 'json' };
 import sponsors from './sponsors.json' assert { type: 'json' };
 import start from './start.json' assert { type: 'json' };
+import system from './system.json' assert { type: 'json' };
 import tournaments from './tournaments.json' assert { type: 'json' };
 import tv from './tv.json' assert { type: 'json' };
 
@@ -44,6 +45,7 @@ export const skResources = {
   tv,
   sponsors,
   start,
+  system,
   tournaments,
   'exports-screen': exportsScreen,
 } as const;

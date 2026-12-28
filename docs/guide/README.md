@@ -17,7 +17,7 @@ when something goes wrong, and what is not built yet (with its issue). It links 
 | Referee scoring (SCO) | [referee-scoring.md](referee-scoring.md) | [referee-matches.md](referee-matches.md) |
 | Playoffs (BRK) | [playoffs.md](playoffs.md) | [admin-bracket-preview.md](admin-bracket-preview.md) |
 | Dashboard and TV (DSH) | [dashboard-and-tv.md](dashboard-and-tv.md) | [public-dashboard.md](public-dashboard.md), [tv-mode.md](tv-mode.md), [player-page.md](player-page.md) |
-| Admin console and audit log (ADM) | [admin-console.md](admin-console.md) | [admin-sign-in.md](admin-sign-in.md), [admin-audit-log.md](admin-audit-log.md) |
+| Admin console and audit log (ADM) | [admin-console.md](admin-console.md) | [admin-sign-in.md](admin-sign-in.md), [admin-audit-log.md](admin-audit-log.md), [admin-system.md](admin-system.md) |
 | Exports and diplomas (ADM-007, ADM-008) | [exports-and-diplomas.md](exports-and-diplomas.md) | [admin-exports.md](admin-exports.md) |
 | Privacy and deleting a player (PRV) | [privacy.md](privacy.md) | [admin-delete-player.md](admin-delete-player.md), [player-registration.md](player-registration.md) |
 | Platform: deploy, health, backups (PLT) | [platform-operations.md](platform-operations.md) | [quick-start.md](quick-start.md), [rehearsal-auto-play.md](rehearsal-auto-play.md), [runbooks](../runbooks/README.md) |
@@ -57,6 +57,7 @@ Pages:
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-audit-log.md`: the audit log: what it shows, the filters by match, player and kind, and the paging (ADM-005).
+- `admin-system.md`: the **Systém** section: a full copy of the database as a download, putting one back, and the list of both (ADM-023).
 - `admin-bracket-preview.md`: the bracket preview: the qualifier rule (per group or a total), the qualifiers and the green cut line, the orange tie for the last spot with its flashing notice and decider choice, the seed draw, both bracket modes with the match counts, confirming, and the final placings with completing the division (BRK-002 item 2, BRK-003 item 1, BRK-004, BRK-006 item 1).
 - `admin-control-room.md`: the control room board: every table's status, live match and queue, kept live (TAB-006 item 1); open issue flags with resolve (TAB-006 item 2); taking a table out of service and back (TAB-001 item 2); moving, reordering and swapping queued matches (TAB-004); taking over a match in play (SCO-004 item 3).
 - `admin-exports.md`: the division exports: the final placings CSV, the results PDF and the top three's diplomas; when they are ready, their columns and pages, the embedded font (ADM-007, ADM-008), and the console's **Export** screen that downloads them and prints the diplomas.

@@ -85,6 +85,8 @@ services:
       R2_JURISDICTION: ${R2_JURISDICTION:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      SSTZ_REGISTER: ${SSTZ_REGISTER:-}
+      SSTZ_CACHE_DAYS: ${SSTZ_CACHE_DAYS:-}
     expose:
       - '3000'
     healthcheck:
