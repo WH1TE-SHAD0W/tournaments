@@ -214,18 +214,38 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      reads "SSTZ ✓". It stays as long as the state does.
   3. The red flag goes away when the organiser rejects the detection (DET-008), when the player is marked "Klub" (ADM-018),
      or when a new check finds nobody.
-  4. Above the list stand the numbers of red and of orange flags, and a filter shows only the red or only the orange ones; it
-     works together with the search and the other filters (ADM-003 item 6).
+  4. Above the list stand the numbers of red and of orange flags, and a filter shows only the players with one value of the
+     column of item 7; it works together with the search and the other filters (ADM-003 item 6).
   5. The red flag changes nothing else: not the toggle Off / Klub / SSTZ, the player's division, the draw, the standings or
      who advances. It never blocks a start or a lock. Only a person sets "SSTZ".
   6. A person whose licence is not active or unknown gives no flag; the player is still in "Na kontrolu" (DET-006) and stays
      in the normal pool.
+  7. Besides the flag, the list has a column **"Overenie SSTZ"** that shows for every player how far the check is, so a player
+     without a flag is never a riddle. It changes without a reload while the queue is worked off. Its values:
+
+     | Value | When |
+     |---|---|
+     | "Neoverované" | the player was never queued, or the automatic check is off (DET-001, DET-011) |
+     | "Čaká" | in the queue |
+     | "Skontrolovať ručne" | manual review (DET-005) |
+     | "Nenájdený" | no match |
+     | "Nájdený" (red) | found with an active licence, not decided |
+     | "Neaktívna licencia" | found, but the licence is not active; the player stays in the normal pool |
+     | "Neznáma licencia" | found, but the licence's date is missing or cannot be read; the same applies |
+     | "Zamietnutý" | a person rejected the detection (DET-008) |
+     | "Overený ✓" (orange) | the player's state is "SSTZ" |
+
+     The first value that fits from the bottom up is shown. A confirmed player whose licence is not active or unknown has
+     "✓" after that value. A tap on a value opens the player in "Detekcie". The column can be sorted (ADM-003 item 7), in
+     the order of this table.
 - **Default:** red is the theme's `--danger` and orange its accent `--primary` (PLT-012; the app uses no WTT branding). The
   text differs too, so the two can be told apart without colour.
 - **History:** 2026-12-28: new, owner's request ("an autoflag in the players section"). 2026-12-28: owner's answer to Q1
   (#1654):
   red when found automatically, orange when verified by a person; only a person sets the state. The texts "SSTZ?" and
-  "SSTZ ✓", items 3, 4 and 6 and the Default settled by default.
+  "SSTZ ✓", items 3, 4 and 6 and the Default settled by default. 2026-12-28: owner: the players list also has a column that
+  shows whether a player is verified "as it is processed", next to the flag: item 7 added, item 4 filters by it. "Neznáma
+  licencia" and the order settled by default.
 
 ### DET-008 The organiser confirms or rejects a detection
 - **Status:** accepted
