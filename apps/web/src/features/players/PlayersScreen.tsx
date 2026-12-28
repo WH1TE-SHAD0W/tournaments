@@ -27,12 +27,15 @@ import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
 import { unplacedPlayers, type PlacementFilter } from './placement-filter';
 import { DEFAULT_SORT, nextSort, sortPlayers, type PlayersSort } from './players-sort';
-import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, MEMBER_STATES, playersKey, playersListPrefix, type AdminPlayer, type MemberState, type PlayerStatus, type PlayersFilter } from './players-api';
+import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, MEMBER_STATES, VERIFICATIONS, type Verification, playersKey, playersListPrefix, type AdminPlayer, type MemberState, type PlayerStatus, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
 const SEARCH_DELAY_MS = 300;
 
 const STATUSES: readonly PlayerStatus[] = ['active', 'pending', 'waitlist', 'withdrawn'];
+
+/** DET-007 item 7: the list is read again often while a check waits, so the column follows the queue without a reload. */
+const listInterval = (list: readonly AdminPlayer[] | undefined) => (list?.some((player) => player.detection?.verification === 'waiting') ? 5_000 : 30_000);
 
 /** The value once it has stopped changing for `delay` milliseconds. */
 function useDebounced<T>(value: T, delay: number): T {
@@ -68,6 +71,8 @@ export function PlayersScreen() {
   const [statusFilter, setStatusFilter] = useState<'' | PlayerStatus>('');
   /** ADM-003 item 8: who is in no category or group yet; worked out here from the whole list, not sent to the server. */
   const [placementFilter, setPlacementFilter] = useState<PlacementFilter>('');
+  /** DET-007 item 4: one value of the column "Overenie SSTZ", worked out here from the rows, not sent to the server. */
+  const [verificationFilter, setVerificationFilter] = useState<'' | Verification>('');
   /** ADM-003 item 7: kept here, not in the table, so it survives an empty answer; leaving the screen drops it. */
   const [sort, setSort] = useState<PlayersSort>(DEFAULT_SORT);
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
@@ -108,7 +113,7 @@ export function PlayersScreen() {
     ...(arrivedFilter ? { arrived: arrivedFilter === 'present' } : {}),
     ...(statusFilter ? { status: statusFilter } : {}),
   };
-  const isFiltered = Boolean(filter.q || filter.divisionId || filter.state || filter.arrived !== undefined || filter.status || placementFilter);
+  const isFiltered = Boolean(filter.q || filter.divisionId || filter.state || filter.arrived !== undefined || filter.status || placementFilter || verificationFilter);
 
   const divisions = useQuery({
     queryKey: divisionOptionsKey(),
@@ -121,6 +126,7 @@ export function PlayersScreen() {
     queryFn: () => adminRequest(queryClient, () => fetchPlayers(filter)),
     retry: false,
     placeholderData: keepPreviousData,
+    refetchInterval: (query) => listInterval(query.state.data as AdminPlayer[] | undefined),
   });
 
   // The unfiltered list is the whole tournament: a selected player a filter hides is still selected, and only a player
@@ -130,7 +136,7 @@ export function PlayersScreen() {
     queryKey: playersKey({}),
     queryFn: () => adminRequest(queryClient, () => fetchPlayers({})),
     retry: false,
-    refetchInterval: 30_000,
+    refetchInterval: (query) => listInterval(query.state.data as AdminPlayer[] | undefined),
   });
   // ADM-003 item 8: the categories with their ranges and stages, read again like the list, since a start changes both.
   const categories = useQuery({
@@ -152,7 +158,10 @@ export function PlayersScreen() {
   const withdrawingNow = withdrawing ? (everyone.data?.find((player) => player.id === withdrawing.player.id) ?? withdrawing.player) : null;
   // The delete dialog sends the version the list has now: after a stale-version refusal the refreshed record is used.
   const deletingNow = deleting ? (everyone.data?.find((player) => player.id === deleting.player.id) ?? deleting.player) : null;
-  const rows = placementFilter === '' ? (players.data ?? []) : (players.data ?? []).filter((player) => unplaced?.[placementFilter].has(player.id));
+  const placed = placementFilter === '' ? (players.data ?? []) : (players.data ?? []).filter((player) => unplaced?.[placementFilter].has(player.id));
+  const rows = verificationFilter === '' ? placed : placed.filter((player) => player.detection?.verification === verificationFilter);
+  // DET-007 item 4: the red flags over the whole tournament.
+  const redFlags = (everyone.data ?? []).filter((player) => player.detection?.flag).length;
   const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
   // A selected player stays while the unfiltered list or the rows on screen still have him. A player who registered
@@ -539,6 +548,20 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
+          {/* DET-007 item 4: the filter by the column "Overenie SSTZ". */}
+          <label className="admin-select-wrap">
+            <span className="sr-only">{t('detection.filter.label')}</span>
+            <select value={verificationFilter} onChange={(event) => setVerificationFilter(event.target.value as '' | Verification)}>
+              <option value="">{t('detection.filter.all')}</option>
+              {VERIFICATIONS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`detection.value.${value}`)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
+          {everyone.data !== undefined && <strong className="admin-arrived-count admin-sstz-count">{t('detection.count', { n: redFlags })}</strong>}
           {/* ADM-021 item 5: only once the whole list is known, so it never says 0 while loading. */}
           {everyone.data !== undefined && (
             <strong className="admin-arrived-count">

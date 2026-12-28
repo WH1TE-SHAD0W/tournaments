@@ -67,7 +67,7 @@
 .admin-players .admin-data-table tbody tr { transition: background-color 120ms; }
 .admin-players .admin-data-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2), transparent 40%); }
 .admin-players .admin-data-table tbody tr[aria-selected='true'] { background: color-mix(in srgb, var(--primary), transparent 95%); }
-.admin-players .admin-data-table td:nth-child(4) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.admin-players .admin-data-table td:nth-child(5) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* The player cell: 32 px round initials, coloured by status, and the name (struck through once withdrawn). */
 .admin-players .admin-player-cell { gap: 12px; }
@@ -222,3 +222,9 @@
 .admin-players .admin-data-table th .admin-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .admin-players .admin-data-table th[aria-sort] { color: var(--foreground); }
 .admin-players .admin-data-table th .admin-sort svg { width: 12px; height: 12px; flex: 0 0 auto; }
+
+/* DET-007: the red SSTZ flag and the column "Overenie SSTZ"; both open the player in "Detekcie", so both are 44 px. */
+.admin-players .admin-sstz-flag, .admin-players .admin-sstz-value { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; }
+.admin-players .admin-sstz-flag { justify-content: center; border: 1px solid var(--danger); border-radius: 4px; padding: 0 5px; color: var(--danger); font: 700 11px var(--font-mono); }
+.admin-players .admin-sstz-value { color: var(--foreground); text-decoration: underline; }
+.admin-players .admin-sstz-found { color: var(--danger); font-weight: 700; }
