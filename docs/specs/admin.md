@@ -122,7 +122,7 @@ and manage every tournament.
      skupiny" lists the active players of a division in stage `started` or `group_stage` who have no place in its groups.
      It works together with the search and the other filters (item 6); from it the players are placed by hand (DIV-014). Default: "Bez skupiny" also lists a
      player whose attendance mark was taken back, because they too keep the group matches from starting.
-  9. The flag, the number and the filter of players likely registered with the SSTZ: DET-007.
+  9. The flags, their numbers and the filter of players registered with the SSTZ: DET-007.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
@@ -142,7 +142,7 @@ and manage every tournament.
   2026-12-25: "Nový odkaz" delivered by #1632; status stays accepted (item 3).
   2026-12-25: owner's decision, 2026-12-25 (#1643): item 3 names "Odkaz a QR".
   2026-12-25: "Odkaz a QR" delivered by #1643; status stays accepted (item 3).
-  2026-12-28: owner's request: item 9 refers to the SSTZ flag (DET-007), after the event.
+  2026-12-28: owner's request (#1654): item 9 refers to the SSTZ flag (DET-007), after the event.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented

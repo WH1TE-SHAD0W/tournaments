@@ -10,7 +10,7 @@ everything else is kept to the minimum and removed when no longer needed.
 ## Requirements
 
 ### PRV-001 Public screens and endpoints show names and results only
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1's public name by #1411 (`publicNameSql` in `apps/server/src/modules/registration/public-name.ts`; `public-routes-walk.test.ts`, `public-name.test.ts`); #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes); item 4's `/turnaje` endpoint: #1026 (`publicTournamentListSchema` in `apps/server/src/modules/tournaments/validation.ts`, covered by the walk and by `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); item 5 by #1323 (only `ineligible` on the public standings schema; `public-club-mark.test.ts`); item 5's personal-link flag by #1326 (`ineligible` on `GET /api/player?token=`; `club` keys refused by the public-fields check); item 6 by #1391 (SPN-009; the walk checks that no other public answer holds a serving time); item 7 by #1477 (the attendance words in `public-fields.ts`; `public-routes-walk.test.ts` also walks the referee and buffet GET routes)
 - **Acceptance:**
   1. Public pages, TV mode and public read endpoints show each player's public name (REG-008 item 5: the nickname
@@ -30,6 +30,7 @@ everything else is kept to the minimum and removed when no longer needed.
   7. Whether and when a player arrived (ADM-021) is for the organiser's console only: no public page, TV mode, public or
      personal-link endpoint, referee or buffet answer returns it, and the public-fields test covers it. The one exception
      is the number of present players on the public page and the TV (DSH-016), with no name and no number of missing players.
+  8. The SSTZ flag, its results and everything read from the register are for the organiser's console only: DET-009 item 2.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
   2026-12-18: owner's decision (multi-tournament platform): item 4 added (organiser accounts are never public; `/turnaje`
   shows public fields only).
@@ -46,17 +47,22 @@ everything else is kept to the minimum and removed when no longer needed.
   #1477's build.
   2026-12-24: owner's decision (#1483, epic #1482): item 7 allows the number of present players to be public.
   2026-12-24: item 7 delivered by #1477, the last one open; status implemented.
+  2026-12-28: owner's request (#1654): item 8 refers to the SSTZ detections (DET-009). Status back to accepted until
+  their build, after the event.
 
 ### PRV-002 The registration form explains the data use
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #307
 - **Acceptance:**
   1. The form states the purpose of each field, that names and results are kept for the tournament
      history, and how to ask for deletion (REG-002 item 2).
+  2. While the check against the SSTZ register is on, the form also says so: DET-009 item 1.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
+  2026-12-28: owner's request (#1654): item 2 refers to the SSTZ detections (DET-009). Status back to accepted until
+  their build, after the event.
 
 ### PRV-003 Age and sex are removed after the event
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
@@ -81,6 +87,7 @@ everything else is kept to the minimum and removed when no longer needed.
      started; sessions, which hold an organiser's IP address and browser, and verification codes once they have expired.
      Each goes within 10 minutes of that time while a server runs. Checked by a test for each table: an old row goes without
      any request being sent, and a row that is still valid stays.
+  5. The SSTZ detections go with item 1's action, and the search cache is cleaned by item 4's timer: DET-009 items 4 and 5.
 - **Default:** the action is offered for a Completed tournament and for an Archived one (archiving only follows
   Completed); a tournament with no divisions counts as having all of them completed. It removes the four fields for
   every player of that tournament, whatever their status, together with their copies in audit entries and stored
@@ -101,9 +108,11 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-25: item 2 names the personal link and its encrypted copy (#1643), settled by default, 2026-12-25. Status back to
   accepted until #1643's build.
   2026-12-25: item 2's copy covered by #1643; status implemented.
+  2026-12-28: owner's request (#1654): item 5 refers to the SSTZ detections (DET-009). Status back to accepted until
+  their build, after the event.
 
 ### PRV-004 "Delete this player" removes everything about them
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 by #396 (a `pg_dump` taken after a deletion holds no trace of the player, `apps/server/src/modules/registration/__tests__/deletion-dump.test.ts`); item 1's link copy by #1643 (`delete.ts`; a left-over one by `removeExpiredRows` in `apps/server/src/lib/expired-rows.ts`, test `expired-rows.test.ts`)
 - **Acceptance:**
   1. After a confirmation that names the player, the action removes or anonymises everything about
@@ -115,6 +124,7 @@ everything else is kept to the minimum and removed when no longer needed.
      starts from such a record.
   2. Backups taken afterwards do not contain the player's data.
   3. The action writes an audit entry that names no personal data.
+  4. The player's SSTZ detection and the cache entries of their name go too: DET-009 item 6.
 - **Default:** a player with results (a group place, a match or a final placing) keeps their record's id with the name
   "Anonymný hráč", no age, sex, phone or e-mail and no working personal link, so matches, standings, the bracket and
   exports stay consistent; a player with none of these is deleted outright. A deleted player cannot be deleted again
@@ -123,6 +133,8 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-25: item 1 names the encrypted copy of the link (#1643); that the server removes a left-over one settled by
   default, 2026-12-25. Status back to accepted until #1643's build.
   2026-12-25: the copy's removal delivered by #1643; status implemented.
+  2026-12-28: owner's request (#1654): item 4 refers to the SSTZ detections (DET-009). Status back to accepted until
+  their build, after the event.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
