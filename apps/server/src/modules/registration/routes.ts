@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournamentId, showPersonalLink, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, setMemberState, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournament, scopeTournamentId, showPersonalLink, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, setMemberState, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
 import { addPlayerSchema, adminPlayersQuerySchema, arrivedSchema, clubPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, memberStateSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
+import { detectionMarks } from '../detection/service.js';
 import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
@@ -65,7 +66,10 @@ export function createRegistrationRoutes(db: Db) {
         },
         routeTournamentId(c),
       );
-      return c.json({ players: playersList });
+      // DET-007: the red flag and the column "Overenie SSTZ"; added here and not in `getAdminPlayers`, which other modules read too.
+      const marks = await detectionMarks(db, await scopeTournament(db, routeTournamentId(c)));
+      const unmarked = { flag: null, verification: 'unchecked' as const, confirmed: false }; // a deleted player's anonymous row
+      return c.json({ players: playersList.map((player) => ({ ...player, detection: marks.get(player.id) ?? unmarked })) });
     })
     // PRV-003 item 1 (#438): whether removing age, sex, phone and email is offered, and how many players hold them.
     .get('/event-data', async (c) => {

@@ -81,9 +81,9 @@ full acceptance criteria.
 
 #### Detection of registered players ([`docs/specs/detection.md`](docs/specs/detection.md))
 - **Implemented:**
-  - `DET-002`, `DET-003`, `DET-004`, `DET-005`: new and renamed players are looked up in the public SSTZ register in the background (`apps/server/src/modules/detection/`): one search at a time for all servers with a pause of 6 to 12 seconds, each surname once in 7 days (`registry_searches`), waits after a refusal, and a clear state for every player (`player_detections`). The names are compared by `matchRegistry` in `packages/rules/src/registryMatch.ts`. `SSTZ_REGISTER=fake` makes a server use invented people; outside production it always does.
+  - `DET-002`, `DET-003`, `DET-004`, `DET-005`, `DET-009`: new and renamed players are looked up in the public SSTZ register in the background (`apps/server/src/modules/detection/`): one search at a time for all servers with a pause of 6 to 12 seconds, each surname once in 7 days (`registry_searches`), waits after a refusal, and a clear state for every player (`player_detections`). The names are compared by `matchRegistry` in `packages/rules/src/registryMatch.ts`. `SSTZ_REGISTER=fake` makes a server use invented people; outside production it always does.
 - **Partially delivered (remaining items await their issues):**
-  - `DET-001`, `DET-009`, `DET-010`: the queue, the removal of the data (with a deleted player and with the event data) and the tables; the organiser's endpoints (#1660) and screens are not built yet.
+  - `DET-001`, `DET-006`, `DET-007`, `DET-010`, `DET-011` on the server: `/api/admin/t/<id>/detections` lists every player with the people found, the licence, the red flag and how far the check is; it checks all or one, starts a stopped queue, turns the check of the tournament or of one player on and off, and sets a licence by hand, each change audited without a name. The screens (#1662, #1663) and confirming (#1664) are not built yet.
 
 #### Privacy ([`docs/specs/privacy.md`](docs/specs/privacy.md))
 - **Implemented:**

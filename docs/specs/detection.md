@@ -36,7 +36,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** the choice between the real and the fake register (item 6) by #1689 (`register-env.ts` and `createFakeRegister` in
   `apps/server/src/modules/detection/`, test `register-env.test.ts`); items 1, 2, 5 and 6 on the server by #1659
-  (`queueNewPlayers` and `requeueRenamedPlayer` in `apps/server/src/modules/detection/queue.ts`, test `queue.test.ts`); items 3 and 4 wait for #1660
+  (`queueNewPlayers` and `requeueRenamedPlayer` in `apps/server/src/modules/detection/queue.ts`, test `queue.test.ts`); items 3 and 4 by #1660 (`checkAll` and
+  `checkPlayer` in `actions.ts` there, test `routes.test.ts`); the switch of item 6 on the screen
+  waits for #1662
 - **Acceptance:**
   1. A player is queued for a check by itself after a registration by QR code (REG-002), an add by hand or an import
      (REG-007), and again when their name is edited. A change of age or sex queues nothing; it only orders the found people
@@ -218,7 +220,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
 - **Delivered by:** of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`, tests `queue.test.ts` and
-  `worker.test.ts`); the rest waits for its issues
+  `worker.test.ts`); the server part of
+  items 1 to 7 and 10 by #1660 (`/api/admin/t/<id>/detections`: `routes.ts`, `actions.ts` and `view.ts` there, tests `routes.test.ts`
+  and `view.test.ts`); the section itself waits for #1662
 - **Acceptance:**
   1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
      message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without
@@ -260,6 +264,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      review has no green flag, and a decision or a later finding replaces it.
 - **Default:** at most 10 people are kept and shown per player, the first ones in the order of DET-004; above that the
   section says how many more there were.
+- **Default:** a player who was never checked stands in the group "Čakajú na overenie", told apart by "Neoverované". A person's link is
+  built from the registration number (the live check of 2026-12-28 found both numbers equal); with the fake register there is none.
 - **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
   spot-checks at the desk). The groups, the notes and the Default settled by default, 2026-12-28. 2026-12-28: owner: "the
   license activation would be another column in our tab and DB": item 4 added; its wording, "Viac osôb", the sorting and the
@@ -269,10 +275,13 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   organiser can fire up the script promptly if needed": item 10; its limits (DET-003 kept, restart after a refusal, no
   new players) settled by default. 2026-12-28: owner: "when nobody found comes back it puts a green flag on the person in
   the sstz tab": item 11; its colour, text and that it stays in "Detekcie" settled by default.
+  2026-12-28: the second Default settled by default (#1660).
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the flag and the value of the column in the players answer (items 1, 3, 6 and 7) by #1660 (`detectionMarks` in
+  `apps/server/src/modules/detection/view.ts`, `detection` on `GET /api/admin/t/<id>/players`, tests `view.test.ts` and `routes.test.ts`); the
+  list itself waits for #1663 and #1664
 - **Acceptance:**
   1. As soon as a check finds at least one match with an active licence, the player's row in the players list (ADM-003) shows
      a **red** flag beside the name, with no action by the organiser: "SSTZ" for a clear detection, "SSTZ?" for an unclear one
@@ -307,12 +316,15 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      the order of this table.
 - **Default:** red is the theme's `--danger` and orange its accent `--primary` (PLT-012; the app uses no WTT branding). The
   text differs too, so the two can be told apart without colour.
+- **Default:** what an earlier check found keeps its flag and its value while a new check waits and after one that failed. With several
+  people one active licence is enough for "Nájdený"; without one, "Neznáma licencia" comes before "Neaktívna licencia".
 - **History:** 2026-12-28: new, owner's request ("an autoflag in the players section"). 2026-12-28: owner's answer to Q1
   (#1654):
   red when found automatically, orange when verified by a person; only a person sets the state. The texts "SSTZ?" and
   "SSTZ ✓", items 3, 4 and 6 and the Default settled by default. 2026-12-28: owner: the players list also has a column that
   shows whether a player is verified "as it is processed", next to the flag: item 7 added, item 4 filters by it. "Neznáma
   licencia" and the order settled by default.
+  2026-12-28: the second Default settled by default (#1660).
 
 ### DET-008 The organiser confirms or rejects a detection
 - **Status:** accepted
@@ -352,13 +364,14 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   and the second sentence of item 2, settled by default.
 
 ### DET-009 Detections are for the organiser only and go with the player's data
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** item 1 by #1661; items 3 and 4 for the cache by #1689 and #1658 (`sstz-page.ts`,
   `apps/server/src/modules/detection/search-cache.ts`,
   `apps/server/src/lib/expired-rows.ts`, test `search-cache.test.ts`); items 5 and 6 by #1659, moved there from
   #1660 so that nothing is stored before it can be removed; the searches of an earlier name go when
   the player is renamed (`removeDetection` and `removeTournamentDetections` in `queue.ts`,
-  test `queue.test.ts`); item 2 waits for #1660
+  test `queue.test.ts`); item 2 by #1660 (the forbidden
+  words in `apps/server/src/modules/public/__tests__/public-fields.ts`, test `routes.test.ts`)
 - **Acceptance:**
   1. While the check is on for the tournament (DET-001 item 6), its registration form says that the name is looked up in the
      SSTZ's public register to find registered players (PRV-002). The text is live before the check is first turned on.
@@ -385,7 +398,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Delivered by:** the tables, the enums and `tournaments.detection_on` (items 1 to 4 and 6) by #1657 (migration 0034,
   `apps/server/src/modules/detection/schema.ts`; test `apps/server/src/db/__tests__/detection-migration.test.ts`); writing
   the licence columns (item 3) after a check, an edit of age or sex and a change of the date by #1659 (`result.ts`, test
-  `queue.test.ts`); computing on read (item 5) and the rest of item 3 wait for #1660 and #1664
+  `queue.test.ts`); computing on read (item 5) by #1660 (`view.ts`, test `view.test.ts`); after a decision
+  (item 3) by #1664
 - **Acceptance:**
   1. **The cache.** Table `registry_searches`, one row per searched word, shared by all tournaments: `word` (text, primary
      key: the searched word or full name, without case and diacritics), `people` (`jsonb`, not null, default `[]`:
@@ -427,7 +441,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 2, 4, 5, 6 and 7 on the server by #1660 (`actions.ts` in `apps/server/src/modules/detection/`, test `routes.test.ts`); their
+  toggles wait for #1662, items 1 and 3 for #1664
 - **Acceptance:**
   1. **The player's state.** The toggle Off / Klub / SSTZ can be set by hand for every player, in the players list and in
      "Detekcie", whatever the check found or whether it ran (its own rules: ADM-018, #1648).
@@ -452,6 +467,11 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Default:** changing the licence toggle of a confirmed player does not move them silently: the screen offers the state
   that fits the new value, and the organiser accepts it or not. A typed registration number is 1 to 10 digits and is not
   looked up.
+- **Default:** "Skontrolovať všetkých" and the tournament's switch leave out a player with a decision or whose automatic check is off.
+  Turning a player's automatic check off takes them out of the queue; turning it on queues them when they have no result. While the
+  tournament's check is off, a check by hand is refused too (`409`, `INVALID_STATE`, field `detectionOn`). Next to a licence set by
+  hand the register's date is shown only when it says the same.
 - **History:** 2026-12-28: new, owner: "everything has to have manual override toggles" (#1654). The list of toggles, item 6's
   mark and the Default settled by default, 2026-12-28. 2026-12-28: owner's decision: the tournament's switch is the only
   switch and is on by default (item 5); turning it on again queues the players without a result, settled by default.
+  2026-12-28: the second Default settled by default (#1660).

@@ -5,6 +5,7 @@ import { createApp } from '../../../app.js';
 import { createMemoryBlobStore, sponsorLogoKey } from '../../../lib/blob-store.js';
 import { createTestDatabase, type TestDatabase } from '../../../lib/test-db.js';
 import type { HealthListener } from '../../health/service.js';
+import { playerDetections } from '../../detection/schema.js';
 import { tournaments } from '../../tournament/schema.js';
 import { divisions } from '../../divisions/schema.js';
 import { groups, groupMemberships } from '../../divisions/group-schema.js';
@@ -368,9 +369,11 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
     }
   }));
 
-  it('PRV-001 AC7: a signed-in referee and a buffet server get no attendance field and no arrival time from any of their GET routes', () => withSeed(async (ctx) => {
+  it('PRV-001 AC7, AC8, DET-009 AC2: a signed-in referee and a buffet server get no attendance field, no arrival time and nothing of the SSTZ checks from any of their GET routes', () => withSeed(async (ctx) => {
     const { app, db, seeded } = ctx;
     await db.update(tournaments).set({ refereePinHash: await hashPin(REFEREE_PIN), buffetPinHash: await hashPin(BUFFET_PIN) }).where(eq(tournaments.id, 'current'));
+    const found = { number: '987654', name: 'Kováč Tajný', birthYear: 1990, club: 'STK Tajný', licenceUntil: '2027-06-30', sex: null };
+    await db.insert(playerDetections).values([seeded.k0!.id, seeded.k3!.id].map((playerId) => ({ playerId, state: 'found' as const, people: [found], foundCount: 1 })));
     for (const [area, pin, idParam] of [['referee', REFEREE_PIN, 'kx-live'], ['buffet', BUFFET_PIN, seeded.k0!.id]] as const) {
       const prefix = `/api/${area}/t/:tournamentId/`;
       const signedIn = await app.request(`/api/${area}/t/current/signin`, {
@@ -389,6 +392,7 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
         if (text.includes(seeded.k0!.name) || text.includes(seeded.k3!.name)) withPlayers++;
         expect(text, `${url}: an attendance field`).not.toMatch(/arriv/i);
         expect(text, `${url}: an arrival time`).not.toContain('06:17:28');
+        expect(text, `${url}: the SSTZ register`).not.toMatch(/987654|Tajný|licence|"detection|verification/i);
       }
       expect(withPlayers, `${area}: a route with player names`).toBeGreaterThan(0);
     }
