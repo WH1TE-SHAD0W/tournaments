@@ -120,7 +120,7 @@ describe('DET-006: the Detekcie section', () => {
     expect(first.textContent).toContain('č. 00001 · 1990 · STK Ukážka');
     expect(first.textContent).toContain('licencia do 30. 6. 2027 · aktívna');
     expect(first.textContent).toContain('Najpravdepodobnejší');
-    const link = within(first).getByRole('link', { name: 'Otvoriť v registri' });
+    const link = within(first).getByRole('link', { name: 'Otvoriť v registri (nová karta): Vlček Ján, č. 00001' });
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     const second = screen.getAllByRole('listitem')[1]!;
@@ -144,7 +144,7 @@ describe('DET-006: the Detekcie section', () => {
     await show();
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter hráčov' }), { target: { value: 'to_check' } });
     expect(screen.getByText('Register našiel priveľa ľudí s týmto menom.')).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: 'Otvoriť v registri' }).some((a) => a.getAttribute('href') === 'https://register.example.test/')).toBe(true);
+    expect(screen.getAllByRole('link', { name: /^Otvoriť v registri/ }).some((a) => a.getAttribute('href') === 'https://register.example.test/')).toBe(true);
   });
 
   it('DET-006 AC7: "Skontrolovať všetkých", "Skontrolovať znova", the last check and the queue state', async () => {
@@ -186,12 +186,56 @@ describe('DET-006: the Detekcie section', () => {
 });
 
 describe('DET-011: the switches', () => {
+  it('DET-006 AC9: a search and the licence filter open a group the organiser had closed', async () => {
+    await show();
+    fireEvent.click(group('Na kontrolu'));
+    expect(row('Ján Vlček')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'vlcek' } });
+    expect(row('Ján Vlček')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter licencie' }), { target: { value: 'inactive' } });
+    expect(row('Lucia Sokolová')).toBeTruthy();
+  });
+
+  it('DET-006 AC4: says how many more people were found than are shown', async () => {
+    data.players[0]!.foundCount = 12;
+    await show();
+    expect(screen.getByText('Nájdených ešte 10 ďalších.')).toBeTruthy();
+  });
+
+  it('DET-011 AC2: no offer when the licence is not known, and the offer stays when a filter would hide the row', async () => {
+    await show();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter licencie' }), { target: { value: 'active' } });
+    const toggle = screen.getByRole('group', { name: 'Licencia hráča Mária Kováčová' });
+    fireEvent.click(within(toggle).getByRole('button', { name: 'Neaktívna' }));
+    data.players[1]!.licence = { status: 'inactive', until: null, byHand: true };
+    await screen.findByRole('button', { name: 'Vrátiť medzi bežných' });
+    await waitFor(() => expect(row('Mária Kováčová')).toBeTruthy());
+  });
+
   it('DET-011 AC2: the licence toggle sends the value and offers, without doing it, the state that fits', async () => {
     await show();
     const toggle = screen.getByRole('group', { name: 'Licencia hráča Mária Kováčová' });
     fireEvent.click(within(toggle).getByRole('button', { name: 'Neaktívna' }));
     await screen.findByRole('button', { name: 'Vrátiť medzi bežných' });
     expect(sent).toEqual([{ method: 'PUT', path: '/api/admin/t/t1/detections/p2/licence', body: { override: false } }]);
+  });
+
+  it('DET-011 AC2: a licence the register does not know offers no move', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: string | URL, init?: RequestInit) => {
+        const after = { ...data.players[1], memberState: 'sstz', licence: { status: 'none', until: null, byHand: false } };
+        if (init?.method === 'PUT') sent.push({ method: 'PUT', path: 'licence', body: null });
+        return new Response(JSON.stringify(init?.method === 'PUT' ? { player: after } : data), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+    await show();
+    const toggle = screen.getByRole('group', { name: 'Licencia hráča Mária Kováčová' });
+    fireEvent.click(within(toggle).getByRole('button', { name: 'Aktívna' }));
+    await waitFor(() => expect(sent.length).toBe(1));
+    await waitFor(() => expect((within(toggle).getByRole('button', { name: 'Aktívna' }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByRole('button', { name: /medzi bežných|Presunúť do SSTZ/ })).toBeNull();
   });
 
   it('DET-011 AC4: "Overovať automaticky" of one player; "Skontrolovať znova" stays usable', async () => {

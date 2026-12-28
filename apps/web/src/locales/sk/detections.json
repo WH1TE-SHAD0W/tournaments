@@ -105,6 +105,7 @@
     "unclear": "SSTZ?",
     "verified": "SSTZ ✓"
   },
+  "openRegisterFor": "Otvoriť v registri (nová karta): {{who}}",
   "person": {
     "licenceLine": "{{date}} · {{status}}",
     "likely": "Najpravdepodobnejší",

@@ -99,7 +99,7 @@ test('ADM-001 AC2: targets are 44 px and the page does not scroll sideways', asy
   const phone = testInfo.project.name === 'phone-webkit';
   const links = page.locator(phone ? '.admin-mobile-nav a' : '.admin-navigation a');
   await expect(links).toHaveCount(10);
-  for (const box of await Promise.all([...Array(9).keys()].map((i) => links.nth(i).boundingBox()))) {
+  for (const box of await Promise.all([...Array(10).keys()].map((i) => links.nth(i).boundingBox()))) {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
   expect((await (await signOutButton(page)).boundingBox())!.height).toBeGreaterThanOrEqual(44);

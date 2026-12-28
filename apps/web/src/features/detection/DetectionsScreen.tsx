@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { formatDate, formatDateTime, formatTime } from '@/lib/format';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError } from '@/lib/rpc';
-import { adminRequest } from '../admin/admin-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
+import { divisionsKey } from '../divisions/divisions-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { playersListPrefix, setMemberState } from '../players/players-api';
 import {
@@ -31,6 +32,30 @@ import { GROUPS, shownPlayers, sortGroup, type DetectionFilter, type LicenceFilt
 const BUSY_MS = 5_000;
 const IDLE_MS = 30_000;
 
+type Offer = 'sstz' | 'off';
+
+/** One write and its refusal, so the text stands beside the button that was tapped. */
+function useWrite() {
+  const { t } = useTranslation('detections');
+  const { t: tp } = useTranslation('players');
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const mutation = useMutation({
+    mutationFn: (call: () => Promise<unknown>) => adminRequest(queryClient, call),
+    onMutate: () => setError(null),
+    onError: (err) => {
+      if (!(err instanceof RpcError)) return setError(t('error.failed'));
+      if (err.code !== 'INVALID_STATE') return setError(translateErrorCode(err.code));
+      if (err.field === 'detectionOn' || err.field === 'register' || err.field === 'status') return setError(t(`error.${err.field}`));
+      // ADM-022 item 4: the state toggle's own refusal, said as in the players list.
+      return setError(err.field === 'state' ? tp('state.refused') : translateErrorCode(err.code));
+    },
+    // Also after a refusal or a lost answer: the screen may be old, or the change may be saved.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: detectionsKey }),
+  });
+  return { run: mutation.mutate, busy: mutation.isPending, error };
+}
+
 /**
  * The console's "Detekcie" (DET-006, DET-011): who was found in the SSTZ register, with the licence and the evidence, and
  * the organiser's switches. Composed from the console's panel, filters, select, table and buttons (ADR 0015). The search
@@ -45,7 +70,6 @@ export function DetectionsScreen() {
   const [sort, setSort] = useState<LicenceSort>(null);
   /** The groups the organiser opened or closed; "Na kontrolu" is open first (item 2). */
   const [opened, setOpened] = useState<Partial<Record<DetectionGroup, boolean>>>({});
-  const [error, setError] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: detectionsKey,
@@ -57,21 +81,9 @@ export function DetectionsScreen() {
     },
   });
 
-  const write = useMutation({
-    mutationFn: (call: () => Promise<unknown>) => adminRequest(queryClient, call),
-    onMutate: () => setError(null),
-    onError: (err) => setError(errorText(err)),
-    // Also after a refusal or a lost answer: the screen may be old, or the change may be saved.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: detectionsKey }),
-  });
-
-  function errorText(err: unknown): string {
-    if (!(err instanceof RpcError)) return t('error.failed');
-    if (err.code === 'INVALID_STATE' && (err.field === 'detectionOn' || err.field === 'register' || err.field === 'status')) {
-      return t(`error.${err.field}`);
-    }
-    return translateErrorCode(err.code);
-  }
+  const write = useWrite();
+  /** DET-011 Default: the move a licence set by hand offers, by player. Kept here so no filter can take it away. */
+  const [offers, setOffers] = useState<Readonly<Record<string, Offer>>>({});
 
   if (query.isPending) {
     return <p className="detection-status" role="status">{t('loading')}</p>;
@@ -89,9 +101,9 @@ export function DetectionsScreen() {
   }
 
   const { detectionOn, available, registerUrl, queue, players } = query.data;
-  const canCheck = detectionOn && available && !write.isPending;
+  const canCheck = detectionOn && available;
   const shown = shownPlayers(players, { search, filter, licence });
-  const narrowed = search.trim() !== '' || (filter !== 'marked' && filter !== 'all');
+  const narrowed = search.trim() !== '' || licence !== '' || (filter !== 'marked' && filter !== 'all');
   const isOpen = (group: DetectionGroup) => opened[group] ?? (narrowed || group === 'to_check');
   const SortIcon = sort === 'asc' ? ArrowUp : sort === 'desc' ? ArrowDown : ArrowUpDown;
 
@@ -107,10 +119,10 @@ export function DetectionsScreen() {
                 type="checkbox"
                 role="switch"
                 checked={detectionOn}
-                disabled={write.isPending}
+                disabled={write.busy}
                 onChange={(event) => {
                   const on = event.target.checked;
-                  write.mutate(() => setSwitch(on));
+                  write.run(() => setSwitch(on));
                 }}
               />
               <span>{t('switch')}</span>
@@ -127,15 +139,15 @@ export function DetectionsScreen() {
         </p>
         <progress className="detection-bar" max={Math.max(queue.total, 1)} value={queue.checked} aria-label={t('progressLabel')} />
         <div className="detection-actions">
-          <button type="button" className="admin-primary-button" disabled={!canCheck} onClick={() => write.mutate(runNow)}>
+          <button type="button" className="admin-primary-button" disabled={!canCheck || write.busy} onClick={() => write.run(runNow)}>
             <Play aria-hidden="true" />
             {t('run')}
           </button>
-          <button type="button" className="admin-secondary-button" disabled={!canCheck} onClick={() => write.mutate(checkAll)}>
+          <button type="button" className="admin-secondary-button" disabled={!canCheck || write.busy} onClick={() => write.run(checkAll)}>
             {t('checkAll')}
           </button>
         </div>
-        {error && <p className="admin-form-error" role="alert">{error}</p>}
+        {write.error && <p className="admin-form-error" role="alert">{write.error}</p>}
         {query.isError && <p className="detection-off" role="status">{t('stale')}</p>}
       </div>
 
@@ -143,7 +155,10 @@ export function DetectionsScreen() {
         <div className="detection-filters">
           <label className="admin-search">
             <Search aria-hidden="true" />
-            <input type="search" value={search} aria-label={t('search')} placeholder={t('search')} autoComplete="off" onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" value={search} aria-label={t('search')} placeholder={t('search')} autoComplete="off" onChange={(e) => {
+              setSearch(e.target.value);
+              setOpened({});
+            }} />
           </label>
           <label className="admin-select-wrap">
             <span className="sr-only">{t('filter.label')}</span>
@@ -164,7 +179,13 @@ export function DetectionsScreen() {
           </label>
           <label className="admin-select-wrap">
             <span className="sr-only">{t('licenceFilter.label')}</span>
-            <select value={licence} onChange={(e) => setLicenceFilter(e.target.value as LicenceFilter)}>
+            <select
+              value={licence}
+              onChange={(e) => {
+                setLicenceFilter(e.target.value as LicenceFilter);
+                setOpened({});
+              }}
+            >
               <option value="">{t('licenceFilter.all')}</option>
               <option value="active">{t('licenceFilter.active')}</option>
               <option value="inactive">{t('licenceFilter.inactive')}</option>
@@ -186,8 +207,9 @@ export function DetectionsScreen() {
             </tr>
           </thead>
           {GROUPS.map((group) => {
-            const rows = sortGroup(shown.filter((player) => player.group === group), group, sort);
-            const open = isOpen(group);
+            const inGroup = players.filter((player) => player.group === group);
+            const rows = sortGroup(inGroup.filter((player) => offers[player.id] || shown.includes(player)), group, sort);
+            const open = isOpen(group) || rows.some((player) => offers[player.id]);
             const Chevron = open ? ChevronDown : ChevronRight;
             return (
               <tbody key={group}>
@@ -196,13 +218,25 @@ export function DetectionsScreen() {
                     <button type="button" aria-expanded={open} onClick={() => setOpened({ ...opened, [group]: !open })}>
                       <Chevron aria-hidden="true" />
                       {/* Items 2 and 9: the count is of all players, whatever the search and the filters show. */}
-                      {t('groupCount', { group: t(`group.${group}`), total: players.filter((player) => player.group === group).length })}
+                      {t('groupCount', { group: t(`group.${group}`), total: inGroup.length })}
                     </button>
                   </th>
                 </tr>
                 {open &&
                   rows.map((player) => (
-                    <PlayerRows key={player.id} player={player} registerUrl={registerUrl} canCheck={canCheck} busy={write.isPending} run={write.mutate} />
+                    <PlayerRows
+                      key={player.id}
+                      player={player}
+                      registerUrl={registerUrl}
+                      canCheck={canCheck}
+                      offer={offers[player.id] ?? null}
+                      setOffer={(offer) =>
+                        setOffers((current) => {
+                          const { [player.id]: _previous, ...rest } = current;
+                          return offer ? { ...rest, [player.id]: offer } : rest;
+                        })
+                      }
+                    />
                   ))}
               </tbody>
             );
@@ -220,27 +254,26 @@ interface PlayerRowsProps {
   player: DetectionPlayer;
   registerUrl: string;
   canCheck: boolean;
-  busy: boolean;
-  run: (call: () => Promise<unknown>) => void;
+  offer: Offer | null;
+  setOffer: (offer: Offer | null) => void;
 }
 
 /** One player: the name and the "Licencia" column, then the evidence and the switches across both columns. */
-function PlayerRows({ player, registerUrl, canCheck, busy, run }: PlayerRowsProps) {
+function PlayerRows({ player, registerUrl, canCheck, offer, setOffer }: PlayerRowsProps) {
   const { t } = useTranslation('detections');
   const queryClient = useQueryClient();
-  /** DET-011 Default: after the licence was set by hand, the state that fits it; offered, never set silently. */
-  const [offer, setOffer] = useState<'sstz' | 'off' | null>(null);
+  const { run, busy, error } = useWrite();
 
   function pickLicence(override: boolean | null) {
     if (override === player.licenceOverride) return;
+    setOffer(null);
     run(async () => {
-      setOffer(null);
       const { player: after } = await setLicence(player.id, override);
       const confirmed = after.decision === 'confirmed' || after.memberState === 'sstz';
-      const state = after.memberState;
-      if (!confirmed) return;
-      if (after.licence.status === 'active' && state !== 'sstz') setOffer('sstz');
-      else if (after.licence.status !== 'active' && state === 'sstz') setOffer('off');
+      // A withdrawn player does not change pool; an unknown or missing licence says nothing to offer.
+      if (!confirmed || after.status === 'withdrawn') return;
+      if (after.licence.status === 'active' && after.memberState !== 'sstz') setOffer('sstz');
+      else if (after.licence.status === 'inactive' && after.memberState === 'sstz') setOffer('off');
     });
   }
 
@@ -282,7 +315,7 @@ function PlayerRows({ player, registerUrl, canCheck, busy, run }: PlayerRowsProp
             <p className="detection-review">
               <CircleAlert aria-hidden="true" />
               <span>{t(`reason.${player.reason}`)}</span>
-              <RegisterLink href={registerUrl} label={t('openRegister')} />
+              <RegisterLink href={registerUrl} label={t('openRegister')} name={t('openRegisterFor', { who: player.name })} />
             </p>
           )}
           {player.people.length > 0 && (
@@ -319,7 +352,7 @@ function PlayerRows({ player, registerUrl, canCheck, busy, run }: PlayerRowsProp
             <button
               type="button"
               className="admin-secondary-button"
-              disabled={!canCheck || player.status === 'withdrawn'}
+              disabled={!canCheck || busy || player.status === 'withdrawn'}
               aria-label={t('checkAgainFor', { name: player.name })}
               onClick={() => run(() => checkPlayer(player.id))}
             >
@@ -327,6 +360,7 @@ function PlayerRows({ player, registerUrl, canCheck, busy, run }: PlayerRowsProp
               {t('checkAgain')}
             </button>
           </div>
+          {error && <p className="admin-form-error" role="alert">{error}</p>}
           {offer && (
             <div className="detection-offer" role="group" aria-label={t(`offer.${offer}`)}>
               <p>{t(`offer.${offer}`)}</p>
@@ -336,9 +370,16 @@ function PlayerRows({ player, registerUrl, canCheck, busy, run }: PlayerRowsProp
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
-                    await setMemberState(player.id, offer);
-                    setOffer(null);
-                    await queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+                    try {
+                      await setMemberState(player.id, offer);
+                      setOffer(null);
+                    } finally {
+                      // As the players list's toggle does: the player may have left a category and a group.
+                      void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+                      void queryClient.invalidateQueries({ queryKey: divisionsKey });
+                      void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
+                      void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
+                    }
                   })
                 }
               >
@@ -355,9 +396,9 @@ function PlayerRows({ player, registerUrl, canCheck, busy, run }: PlayerRowsProp
   );
 }
 
-function RegisterLink({ href, label }: { href: string; label: string }) {
+function RegisterLink({ href, label, name }: { href: string; label: string; name: string }) {
   return (
-    <a className="detection-link" href={href} target="_blank" rel="noopener noreferrer">
+    <a className="detection-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={name}>
       {label}
       <ExternalLink aria-hidden="true" />
     </a>
@@ -385,7 +426,7 @@ function Person({ person, confirmed }: { person: DetectionPerson; confirmed: boo
           {t(`note.${note}`)}
         </span>
       ))}
-      {person.registerUrl && <RegisterLink href={person.registerUrl} label={t('openRegister')} />}
+      {person.registerUrl && <RegisterLink href={person.registerUrl} label={t('openRegister')} name={t('openRegisterFor', { who: `${person.name}, ${t('person.number', { number: person.number })}` })} />}
     </li>
   );
 }
