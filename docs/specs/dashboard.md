@@ -194,7 +194,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-28: the SSTZ categories' name delivered by #1672; status implemented.
 
 ### DSH-007 TV mode
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250); the fullscreen toggle and the fit to 1920×1080 of item 1, each table page fitting of item 3, and the standings pages of whole groups (one per rotation round) and the brackets scaled to fit of item 4, by #1310 (`fullscreen.ts`, `TvFit.tsx`, `tvFitScale` and `tvStandingsPages` in `rotation.ts`, `TvScreen.tsx`); every standings page in the same round, per division under its name in the divisions screen's order, and the "STRANA x / y" pill on the standings (items 3 and 4) by #1318 (`tvSlideAt` and `tvDivisionStandingsPages` in `rotation.ts`, `TvScreen.tsx`, `order` on each division of `GET /api/public/standings`); items 2 and 5's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 4's sponsors page by #1394 (SPN-008) and its support page by #1493 (SPN-013); item 4's bracket-only playoff divisions and 40 s bracket by #1503 (`rotation.ts`, `TvScreen.tsx`); item 7, the progress on every view, by #1486 (`TvProgress.tsx`, `tv-progress.css`; `__tests__/TvProgress.test.tsx`, `__tests__/TvScreen.test.tsx`, `e2e/tv-fit.spec.ts`); items 8 to 16 and the changed items 1 and 4, the rotation controls, by #1626 (`TvControls.tsx`, `tv-controls.css`, `rotation.ts`, `useTvRotation.ts`, `tv-prefs.ts`; `__tests__/rotation.test.ts`, `__tests__/TvControls.test.tsx`, `e2e/tv-fit.spec.ts`); item 17 by #1672 (`poolDivisionName` and `compareDivisions` in `packages/rules/src/divisionNames.ts`; test `apps/server/src/modules/public/__tests__/pool-names.test.ts`)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type and high contrast. Its controls are in
@@ -310,6 +310,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      the row beside the footer's other parts it stands just above the footer. Below the TV layout (no fit) the controls are
      a row of the scrolling page that does not fade, without previews and without the keys of item 15.
   17. A category of the SSTZ pool is named and ordered as DIV-015 item 8 says.
+  18. **Projector mode.** A toggle in the TV's top panel switches between today's look and the projector mode, and
+     back. The projector mode is the owner's design "Choppa — Práve pri stole" (`design/choppa-—-práve-pri-stole/`),
+     made for projectors that show contrast and small type poorly: it shows the same pages, rotation, live data, offline
+     badge, progress and controls as items 1 to 17, drawn in that design's layout, type sizes and colours. The toggle is a
+     real button with a Slovak name, at least 44 × 44 px, and follows the controls' visibility of item 14. The choice is
+     kept on that TV only, in its browser, per tournament, like item 13, and survives a reload; without a choice the TV
+     opens in today's look.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
   bracket, with the proposed timings. Item 4 changed.
@@ -372,7 +379,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-25: items 1, 4 and 8 to 16 delivered by #1626.
   2026-12-28: owner's decision (#1648, spec #1666): item 17 refers to the SSTZ categories' name. Status back to accepted
   until its build, after the event.
-  2026-12-28: the SSTZ categories' name delivered by #1672; status implemented.
+  2026-12-28: the SSTZ categories' name delivered by #1672; status implemented. 2026-12-28: owner's request (#1698): item 18, the projector mode with its own design and a toggle in
+  the top panel; status back to accepted until its build; the kept choice, the default and the toggle's size and visibility settled by default.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
