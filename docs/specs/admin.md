@@ -582,6 +582,7 @@ and manage every tournament.
   2026-12-24: marking a club player takes every division lock of the tournament in the common order (#1602); no change to the rule.
   2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the three states. Status back to accepted until its
   build, after the event.
+  2026-12-28: item 6 on the server by #1669 (ADM-022); the toggle waits for #1671.
 
 ### ADM-019 Club players are shown and explained around the mark
 - **Status:** accepted
@@ -742,7 +743,7 @@ and manage every tournament.
 
 ### ADM-022 A player's state is Off, Klub or SSTZ
 - **Status:** accepted
-- **Delivered by:** item 9 by #1668 (`memberState` and `memberStateColumns` in `apps/server/src/modules/registration/schema.ts`, migration 0033; test `apps/server/src/db/__tests__/member-state-migration.test.ts`); the rest waits for #1669 and #1671
+- **Delivered by:** item 9 by #1668 (`memberState` and `memberStateColumns` in `apps/server/src/modules/registration/schema.ts`, migration 0033; test `apps/server/src/db/__tests__/member-state-migration.test.ts`); items 1 to 5 and 8 on the server by #1669 (`setMemberState` in `apps/server/src/modules/registration/service.ts`, `leaveCategory` in `apps/server/src/modules/divisions/relocate.ts`, `PUT /api/admin/t/<id>/players/:id/state`; tests `apps/server/src/modules/divisions/__tests__/pools.test.ts`, `apps/server/src/modules/public/__tests__/public-fields.test.ts` for item 5); the toggle of item 1 and items 6 and 7 wait for #1671
 - **Acceptance:**
   1. The club-player toggle of the players list (ADM-018) becomes a toggle with three states: **Off / Klub / SSTZ**. All three
      stay available side by side:
@@ -775,6 +776,9 @@ and manage every tournament.
   "klub player gets to play normally but doesnt advance": item 1 says so in full; no change to ADM-018. 2026-12-28: owner's decision:
   the SSTZ work is needed before the 29 December event, migration included (item 9).
   2026-12-28: item 9 delivered by #1668.
+  2026-12-28: items 1 to 5 and 8 on the server by #1669. Settled by default, 2026-12-28, #1669: a change to or from "SSTZ" is
+  refused for a withdrawn player and once the category is in its play-off or completed (409, field `state`), and a started,
+  given or retired match counts as played, as for a move by hand (DIV-003).
 
 ### ADM-023 The admin downloads a full copy of the database and can restore one
 - **Status:** accepted

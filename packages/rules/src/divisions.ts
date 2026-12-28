@@ -4,12 +4,22 @@
 
 export type SexRule = 'male' | 'female' | 'any';
 
+/** DIV-015: the two separate pools of players and categories. */
+export type PlayerPool = 'regular' | 'sstz';
+
+/** DIV-015 item 1: the pool a player's state puts them in; club players are in the normal one (ADM-022 item 1). */
+export function poolOfState(state: 'off' | 'club' | 'sstz'): PlayerPool {
+  return state === 'sstz' ? 'sstz' : 'regular';
+}
+
 export interface DivisionRule {
   readonly id: string;
   readonly name: string;
   readonly minAge?: number;
   readonly maxAge?: number;
   readonly sex?: SexRule;
+  /** DIV-015: the category's pool; absent means the normal one. */
+  readonly pool?: PlayerPool;
 }
 
 export interface PlayerProfile {
@@ -20,6 +30,8 @@ export interface PlayerProfile {
   readonly sex: 'male' | 'female' | 'other';
   /** ADM-018: a club player; under 18 they are placed only in an adult division (`clubCandidates`). */
   readonly clubPlayer?: boolean;
+  /** DIV-015: the player's pool (`poolOfState`); absent means the normal one. */
+  readonly pool?: PlayerPool;
 }
 
 export interface DivisionSuggestionResult {
@@ -70,6 +82,8 @@ function fits(player: PlayerProfile, div: DivisionRule): boolean {
  * - Lists players matching no rule as unplaced (DIV-002 AC1).
  * - A player who fits more than one division goes to the narrowest age range (tie: listed first)
  *   and is listed in `fitsTwo` (DIV-002 AC5).
+ * - A player goes only to a division of their own pool (DIV-015 item 3); the club rule for children is for the normal
+ *   pool alone (DIV-015 item 4), as only a `club` player has the mark.
  */
 export function suggestSplit(
   players: readonly PlayerProfile[],
@@ -90,7 +104,8 @@ export function suggestSplit(
     // DIV-002 AC5: a player who fits several divisions (overlapping ranges, DIV-001 AC4) goes to the
     // narrowest age range; on a tie, the division listed first. Age bounds are inclusive.
     const club = player.clubPlayer === true && player.age < ADULT_AGE;
-    const matching = club ? clubCandidates(player, divisions) : divisions.filter((div) => fits(player, div));
+    const ownPool = divisions.filter((div) => (div.pool ?? 'regular') === (player.pool ?? 'regular'));
+    const matching = club ? clubCandidates(player, ownPool) : ownPool.filter((div) => fits(player, div));
     let matched: DivisionRule | null = null;
     for (const div of matching) {
       if (!matched || ageRangeWidth(div) < ageRangeWidth(matched)) matched = div;

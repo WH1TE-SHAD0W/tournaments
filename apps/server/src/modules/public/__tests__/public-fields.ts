@@ -23,7 +23,7 @@ export const FORBIDDEN_KEY_COMPOUNDS: readonly string[] = [
   'parentconsent', 'personaltoken', 'tokenhash', 'registrationkey', 'refereepin', 'pinversion', 'lockedby', 'lockdevice',
   'clubplayer', 'arrivedat', 'arrivaltime',
   // ADM-022 item 5: the state Off / Klub / SSTZ is for the organiser's console only.
-  'memberstate',
+  'memberstate', 'memberstates',
 ];
 
 export function keyWords(key: string): string[] {

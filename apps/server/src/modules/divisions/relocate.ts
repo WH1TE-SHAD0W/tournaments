@@ -77,7 +77,24 @@ export async function relocatePlayersAfterLock(
 
   const pending: Pending = { tournamentId: first.tournamentId, lowest: new Map(), touchedTables: new Set(), divisionIds: new Set(), removed: 0, created: 0, walkedOver: 0 };
   for (const req of reqs) await relocateOne(tx, req, actorWho, pending);
+  await settleQueues(tx, pending, actorWho);
 
+  // Uneven sizes are allowed with a warning (DIV-007 AC2).
+  const sizeRows = await tx
+    .select({ groupId: groupMemberships.groupId })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(inArray(groups.divisionId, [...pending.divisionIds]));
+  const sizes = new Map<string, number>();
+  for (const r of sizeRows) sizes.set(r.groupId, (sizes.get(r.groupId) ?? 0) + 1);
+  const all = [...sizes.values()];
+  const unevenWarning = all.length > 0 && (Math.max(...all) - Math.min(...all) > 1 || Math.min(...all) < 3) ? 'UNEVEN_GROUP_SIZES' : undefined;
+
+  return { unevenWarning, removedMatches: pending.removed, createdMatches: pending.created };
+}
+
+/** After every player has moved: closes up the queues that lost matches, refills them and announces each table once. */
+async function settleQueues(tx: DbTransaction, pending: Pending, actorWho: string): Promise<void> {
   // Close up the queues that lost matches: the waiting matches are numbered from the table's lowest
   // waiting position; only rows that shift are written, with a raised version and an untouched
   // updated_at (a called match's no-show timer runs from it).
@@ -100,19 +117,80 @@ export async function relocatePlayersAfterLock(
   const dealt = await refillTableQueues(tx, { tournamentId: pending.tournamentId, actorWho });
   const quiet = [...pending.touchedTables].filter((t) => !dealt.affectedTableIds.includes(t)).sort();
   if (quiet.length > 0) await emitQueueChanged(tx, quiet);
+}
 
-  // Uneven sizes are allowed with a warning (DIV-007 AC2).
-  const sizeRows = await tx
-    .select({ groupId: groupMemberships.groupId })
+/**
+ * ADM-022 items 3 and 4 (#1669): takes a player out of their category and group because they change pool. After the lock
+ * their unplayed matches are deleted, as for a move by hand (DIV-003). Refused (409 `INVALID_STATE`, the caller's field)
+ * once they have played, when their locked group's category is past the group matches, or when that group would keep
+ * fewer than 2 players. The caller holds every division lock, the queue lock and the player row, and writes the
+ * player's division and the audit entry.
+ */
+export async function leaveCategory(
+  tx: DbTransaction,
+  playerId: string,
+  tournamentId: string,
+  field: string,
+  actorWho: string,
+): Promise<{ groupId: string | null; removedMatches: number }> {
+  const refuse = () => new AppError(409, ERROR_CODES.INVALID_STATE, field);
+  const places = await tx
+    .select({ id: groupMemberships.id, groupId: groups.id, locked: groups.locked, divisionId: groups.divisionId, stage: divisions.stage })
     .from(groupMemberships)
     .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
-    .where(inArray(groups.divisionId, [...pending.divisionIds]));
-  const sizes = new Map<string, number>();
-  for (const r of sizeRows) sizes.set(r.groupId, (sizes.get(r.groupId) ?? 0) + 1);
-  const all = [...sizes.values()];
-  const unevenWarning = all.length > 0 && (Math.max(...all) - Math.min(...all) > 1 || Math.min(...all) < 3) ? 'UNEVEN_GROUP_SIZES' : undefined;
+    .innerJoin(divisions, eq(groups.divisionId, divisions.id))
+    .where(eq(groupMemberships.playerId, playerId));
+  const locked = places.filter((p) => p.locked);
+  if (locked.some((p) => p.stage !== 'group_stage')) throw refuse();
+  if (locked.length > 0) {
+    // The match rows before they are read, in id order: a referee start at the same time finishes first or finds them gone.
+    await tx.select({ id: matches.id }).from(matches).where(inArray(matches.groupId, locked.map((p) => p.groupId))).orderBy(matches.id).for('update');
+  }
+  if (await hasPlayed(tx, playerId)) throw refuse();
+  for (const p of locked) {
+    const left = await tx.select({ id: groupMemberships.id }).from(groupMemberships).where(eq(groupMemberships.groupId, p.groupId));
+    if (left.length - 1 < 2) throw refuse();
+  }
+  if (places.length > 0) await tx.delete(groupMemberships).where(inArray(groupMemberships.id, places.map((p) => p.id)));
 
-  return { unevenWarning, removedMatches: pending.removed, createdMatches: pending.created };
+  const pending: Pending = { tournamentId, lowest: new Map(), touchedTables: new Set(), divisionIds: new Set(places.map((p) => p.divisionId)), removed: 0, created: 0, walkedOver: 0 };
+  const removed = await deleteUnplayedMatches(tx, playerId, pending);
+  if (locked.length > 0) {
+    // The locked group is public (DSH-004): the open standings lose the player too.
+    await emitStandingsChanged(tx, { tournamentId });
+    await settleQueues(tx, pending, actorWho);
+  }
+  return { groupId: places[0]?.groupId ?? null, removedMatches: removed.length };
+}
+
+/** Any started or finished match of the player (a walkover included), read under the locks. */
+async function hasPlayed(tx: DbTransaction, playerId: string): Promise<boolean> {
+  const [played] = await tx
+    .select({ id: matches.id })
+    .from(matches)
+    .where(and(or(eq(matches.playerAId, playerId), eq(matches.playerBId, playerId)), inArray(matches.status, [...PLAYED_STATUSES])))
+    .limit(1);
+  return played !== undefined;
+}
+
+/** Deletes the player's unplayed group matches, noting the tables they waited at for `settleQueues`. */
+async function deleteUnplayedMatches(tx: DbTransaction, playerId: string, pending: Pending): Promise<Array<typeof matches.$inferSelect>> {
+  const mine = await tx
+    .select()
+    .from(matches)
+    .where(and(eq(matches.stage, 'group'), inArray(matches.status, [...UNPLAYED_STATUSES]), or(eq(matches.playerAId, playerId), eq(matches.playerBId, playerId))));
+  for (const m of mine) {
+    if (m.tableId && !pending.lowest.has(m.tableId)) {
+      const waiting = await tx
+        .select({ pos: matches.queuePosition })
+        .from(matches)
+        .where(and(eq(matches.tableId, m.tableId), inArray(matches.status, [...UNPLAYED_STATUSES])));
+      pending.lowest.set(m.tableId, Math.min(...waiting.map((w) => w.pos ?? Number.MAX_SAFE_INTEGER)));
+    }
+    if (m.tableId) pending.touchedTables.add(m.tableId);
+  }
+  if (mine.length > 0) await tx.delete(matches).where(inArray(matches.id, mine.map((m) => m.id)));
+  return mine;
 }
 
 /** The single-player form used by /move. */
@@ -168,12 +246,7 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   }
 
   // Played check, under the locks: any started or finished match of this player stops the move.
-  const [played] = await tx
-    .select({ id: matches.id })
-    .from(matches)
-    .where(and(or(eq(matches.playerAId, player.id), eq(matches.playerBId, player.id)), inArray(matches.status, [...PLAYED_STATUSES])))
-    .limit(1);
-  if (played) throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'playerId');
+  if (await hasPlayed(tx, player.id)) throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'playerId');
 
   // A locked group left with fewer than two players could never play a match.
   if (srcLocked) {
@@ -209,21 +282,7 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   }
 
   // Delete only this player's unplayed matches (they sit in the locked source group, if any).
-  const mine = await tx
-    .select()
-    .from(matches)
-    .where(and(eq(matches.stage, 'group'), inArray(matches.status, [...UNPLAYED_STATUSES]), or(eq(matches.playerAId, player.id), eq(matches.playerBId, player.id))));
-  for (const m of mine) {
-    if (m.tableId && !pending.lowest.has(m.tableId)) {
-      const waiting = await tx
-        .select({ pos: matches.queuePosition })
-        .from(matches)
-        .where(and(eq(matches.tableId, m.tableId), inArray(matches.status, [...UNPLAYED_STATUSES])));
-      pending.lowest.set(m.tableId, Math.min(...waiting.map((w) => w.pos ?? Number.MAX_SAFE_INTEGER)));
-    }
-    if (m.tableId) pending.touchedTables.add(m.tableId);
-  }
-  if (mine.length > 0) await tx.delete(matches).where(inArray(matches.id, mine.map((m) => m.id)));
+  const mine = await deleteUnplayedMatches(tx, player.id, pending);
 
   // Insert only the new matches of this player against the members of the target group. The round of
   // each is the lowest round in which neither of the two has a match, otherwise a new round after the

@@ -1,4 +1,4 @@
-import { playerStatusEnum } from './schema.js';
+import { memberStateEnum, playerStatusEnum } from './schema.js';
 import { z } from 'zod';
 
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
@@ -53,6 +53,11 @@ export const editPlayerSchema = z.object({
 /** ADM-018 (#1323): mark or unmark a club player. */
 export const clubPlayerSchema = z.strictObject({
   clubPlayer: z.boolean(),
+});
+
+/** ADM-022 (#1669): set a player to Off, Klub or SSTZ. */
+export const memberStateSchema = z.strictObject({
+  state: z.enum(memberStateEnum.enumValues),
 });
 
 /** ADM-021 (#1477): mark a player as present (true) or take the mark back (false). */
