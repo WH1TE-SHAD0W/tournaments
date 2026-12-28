@@ -28,8 +28,8 @@ This page says what the app already does by itself, what the admin does on reque
   already running gets this only with [cluster.md, 5.6](../runbooks/cluster.md).
 - **Old technical rows go by themselves** (PRV-003 item 4), also when nobody uses the app. While a server runs, each goes
   within 10 minutes of its time: the stored answers of earlier requests after 48 hours, the counters that limit repeated
-  tries (some hold an IP address) after 24 hours, and sign-in sessions (an organiser's IP address and browser) and
-  verification codes once they have expired. Backups taken before that still hold them until those backups are deleted.
+  tries (some hold an IP address) after 24 hours, the answers of the SSTZ register after 7 days (`SSTZ_CACHE_DAYS`), and
+  sign-in sessions (an organiser's IP address and browser) and verification codes once they have expired. Backups taken before that still hold them until those backups are deleted.
   A run that fails writes `expired row clean-up failed` (for stored answers `idempotency prune failed`) with a code to
   the server's log and is tried again 10 minutes later.
 - **Exports and diplomas** hold names and results only ([exports-and-diplomas.md](exports-and-diplomas.md)).

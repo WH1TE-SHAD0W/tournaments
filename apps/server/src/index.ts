@@ -8,6 +8,7 @@ import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
 import { installCrashHandlers } from './lib/crash.js';
+import { parseRegisterEnv } from './modules/detection/register-env.js';
 import { startExpiredRowCleanup } from './lib/expired-rows.js';
 import { errorClass, errorCode } from './lib/error-info.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
@@ -25,6 +26,8 @@ try {
   parseR2Env();
   // ADM-015 item 5: likewise the Gemini settings (named, never printed).
   parseGeminiEnv();
+  // DET-001 item 6: a mistyped SSTZ_REGISTER must not end at the real register (the register itself is used from #1659).
+  parseRegisterEnv();
 } catch (err) {
   console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
   process.exit(1);

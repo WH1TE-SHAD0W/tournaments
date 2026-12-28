@@ -1,8 +1,9 @@
-import { and, eq, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, lte } from 'drizzle-orm';
 import type { Db } from './db.js';
 import { errorClass, errorCode } from './error-info.js';
 import { createLogger, type Logger } from './logger.js';
 import { session, verification } from '../modules/auth/schema.js';
+import { registrySearches } from '../modules/detection/schema.js';
 import { rateLimits } from '../modules/rate-limit/schema.js';
 import { DELETED_TOKEN_HASH, players } from '../modules/registration/schema.js';
 
@@ -13,7 +14,7 @@ const CLEAN_FIRST_AFTER_MS = 1000;
 
 /**
  * Removes the rows nobody needs any more (PRV-003 item 4): rate-limit counters 24 hours after their window started,
- * and sessions and verification codes once they have expired. Stored replies have their own timer
+ * and sessions, verification codes and answers of the SSTZ register (DET-009 item 4) once they have expired. Stored replies have their own timer
  * (`startIdempotencyPruning`). Also clears the encrypted link copy of a deleted player (PRV-004 item 1): an older version of
  * the app, running after a rollback or during a deploy, deletes a player without knowing that column. Each table is tried even when another one fails; the first error is thrown at the end.
  */
@@ -22,6 +23,7 @@ export async function removeExpiredRows(db: Db, now: Date = new Date()): Promise
     db.delete(rateLimits).where(lt(rateLimits.windowStart, new Date(now.getTime() - RATE_LIMIT_RETENTION_MS))),
     db.delete(session).where(lt(session.expiresAt, now)),
     db.delete(verification).where(lt(verification.expiresAt, now)),
+    db.delete(registrySearches).where(lte(registrySearches.expiresAt, now)),
     db
       .update(players)
       .set({ personalTokenEncrypted: null })
