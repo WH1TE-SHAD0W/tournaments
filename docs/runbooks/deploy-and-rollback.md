@@ -90,7 +90,7 @@ The stages run in order, and the jobs inside a stage run at the same time:
 
 1. `checks` (lint, type check, no tracked `.env`, schema matches migrations, i18n keys, build), `factory`, and
    `pr-body` (pull requests only).
-2. `tests` (rules and web, server 1/2, server 2/2), `playwright-webkit` (1/3 to 3/3), `image smoke`.
+2. `tests` (rules and web, server 1/2, server 2/2), `playwright-webkit` (1/6 to 6/6), `image smoke`.
 3. The `ci` gate: green only when every job above passed.
 4. Main entry only: push the image to GHCR, tagged with the full commit SHA, then deploy staging.
 
