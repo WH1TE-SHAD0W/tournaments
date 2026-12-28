@@ -59,6 +59,16 @@ export const ERROR_CODES = {
   SPONSOR_LOGO_INVALID: 'SPONSOR_LOGO_INVALID',
   /** SPN-003 item 6: the server has no file storage, or it failed (503). */
   SPONSOR_LOGO_UNAVAILABLE: 'SPONSOR_LOGO_UNAVAILABLE',
+  /** ADM-023 item 3: an import while a match is being played (409). */
+  MATCH_IN_PROGRESS: 'MATCH_IN_PROGRESS',
+  /** ADM-023 item 3: an import while another export, import or migration runs (409). */
+  SYSTEM_BUSY: 'SYSTEM_BUSY',
+  /** ADM-023 item 5: the file is not a copy of this app's database, or it is damaged (400). */
+  BACKUP_INVALID: 'BACKUP_INVALID',
+  /** ADM-023 item 5: the file is over 50 MB (400). */
+  BACKUP_TOO_LARGE: 'BACKUP_TOO_LARGE',
+  /** ADM-023 item 5: the copy was made by a newer version of the app (409). */
+  BACKUP_NEWER_VERSION: 'BACKUP_NEWER_VERSION',
   /**
    * PLT-017 item 2: the database cannot be reached or refuses writes because it is read-only (it moved). The spelling
    * is the spec's. The web client resends a 503 with the same request id.

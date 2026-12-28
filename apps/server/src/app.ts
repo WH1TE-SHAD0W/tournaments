@@ -31,6 +31,7 @@ import { createPublicTournamentsRoutes } from './modules/tournaments/public-rout
 import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
 import { createAuthRoutes } from './modules/auth/routes.js';
 import { createAccountRoutes } from './modules/auth/accounts-routes.js';
+import { createDatabaseRoutes } from './modules/database/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createAdminMatchRoutes } from './modules/scoring/routes.js';
@@ -110,6 +111,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // ADM-001 item 2: a valid session for every console route, any role; each route checks the rest.
     .use('*', createConsoleSessionMiddleware(authInstance))
     .route('/accounts', createAccountRoutes(database))
+    .route('/system', createDatabaseRoutes(database)) // ADM-023: platform admins only
     // ADM-011, ADM-012: the tournament list, create, archive and delete; each route checks its own access.
     .route('/tournaments', createTournamentsConsoleRoutes(database, { blobStore }))
     // ADM-011 items 3 and 4: every console route about one tournament, behind requireTournamentAccess (#1027, #1028 add theirs).

@@ -232,6 +232,13 @@
         "title": "Schvaľovanie účtov",
         "description": "Noví organizátori čakajúci na schválenie.",
         "help": "Organizátor po registrácii a overení e-mailu čaká tu. Schválený účet môže vytvárať turnaje, zamietnutý nie. Každé rozhodnutie sa zapíše do záznamu zmien."
+      },
+      "system": {
+        "label": "Systém",
+        "eyebrow": "SPRÁVA PLATFORMY",
+        "title": "Systém",
+        "description": "Záloha celej databázy a jej obnovenie.",
+        "help": "Tlačidlo „Záloha teraz“ stiahne úplnú kópiu databázy. Z takej kópie sa dá databáza obnoviť, ak sa práve nehrá žiadny zápas. Obnovenie nahradí všetky údaje."
       }
     },
     "help": {

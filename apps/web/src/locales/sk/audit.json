@@ -28,6 +28,8 @@
     "system": "Systém"
   },
   "kind": {
+    "database_export": "Stiahnutá záloha databázy",
+    "database_import": "Obnovenie databázy zo zálohy",
     "division_create": "Vytvorená kategória",
     "division_update": "Úprava kategórie",
     "division_merge": "Spojenie kategórií",

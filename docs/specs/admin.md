@@ -776,8 +776,8 @@ and manage every tournament.
   the SSTZ work is needed before the 29 December event, migration included (item 9).
 
 ### ADM-023 The admin downloads a full copy of the database and can restore one
-- **Status:** accepted
-- **Delivered by:** waits for #1649
+- **Status:** implemented
+- **Delivered by:** all items by #1649 (`apps/server/src/modules/database/`, routes under `/api/admin/system`; `apps/web/src/features/system/`, `apps/web/src/routes/admin.system.tsx`; the snapshot reads' lock in `apps/server/src/lib/db.ts`; `pg_dump` and `pg_restore` in the `Dockerfile`; tests `apps/server/src/modules/database/__tests__/database-copy.test.ts`, `apps/web/src/features/system/__tests__/SystemScreen.test.tsx`, `e2e/admin-system.spec.ts`)
 - **Acceptance:**
   1. The console has a section **"Systém"** with three things: take and download a full copy of the database now
      (**"Záloha teraz"**), restore such a copy, and a list of the recent exports and imports. It is in the organiser console
@@ -844,4 +844,4 @@ and manage every tournament.
   console for now; export plain and always allowed; import refused while any match or anything else runs, and audited; "backup now" and
   a list: yes, read here as an immediate download and a list of exports and imports; built before the event. Item 8 follows the issue ("for the platform admin only") and ADM-011 item 4. The Default
   settled by default, 2026-12-28. 2026-12-28: owner's answers to the readings in PR #1673: platform admins only; "Záloha teraz" as a plain
-  download with a list of exports and imports; ADR 0009 amended.
+  download with a list of exports and imports; ADR 0009 amended. 2026-12-28: delivered by #1649; status implemented.
