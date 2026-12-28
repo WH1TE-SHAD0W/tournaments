@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clubShareWarnings } from './clubPlayer';
-import { suggestSplit, type DivisionRule } from './divisions';
+import { poolOfState, suggestSplit, type DivisionRule } from './divisions';
 
 /** ADM-018 item 3: where a club player under 18 is counted, reassigned and started. Synthetic ids. */
 const kid = (id: string, age: number, sex: 'male' | 'female', clubPlayer = true) => ({ id, name: id, age, sex, clubPlayer });
@@ -47,6 +47,29 @@ describe('a club kid is placed in an adult division only (ADM-018, DIV-001 AC6, 
   it('DIV-001 AC7: with only the default 0–18 division, a club kid fits no division', () => {
     const r = suggestSplit([kid('p5', 12, 'male')], [{ id: 'deti', name: 'Deti', minAge: 0, maxAge: 18, sex: 'any' }]);
     expect(r.unplaced).toEqual(['p5']);
+  });
+});
+
+describe('each pool of players uses only its own categories (DIV-015)', () => {
+  const both: DivisionRule[] = (['regular', 'sstz'] as const).flatMap((pool) => [
+    { id: `${pool}-kids`, name: 'Deti', minAge: 0, maxAge: 17, sex: 'any' as const, pool },
+    { id: `${pool}-men`, name: 'Muži', minAge: 18, maxAge: 35, sex: 'male' as const, pool },
+  ]);
+
+  it('DIV-015 AC1: only the state SSTZ is in the SSTZ pool; a club player is in the normal one', () => {
+    expect((['off', 'club', 'sstz'] as const).map(poolOfState)).toEqual(['regular', 'regular', 'sstz']);
+  });
+
+  it('DIV-015 AC3, AC4: with the same ranges in both pools a normal child, a club child and an SSTZ child of 12 go to three places, and none fits two', () => {
+    const r = suggestSplit([kid('normal', 12, 'male', false), kid('club', 12, 'male'), { ...kid('sstz', 12, 'male', false), pool: 'sstz' }], both);
+    expect(Object.fromEntries(r.assignments)).toEqual({ normal: 'regular-kids', club: 'regular-men', sstz: 'sstz-kids' });
+    expect(r.fitsTwo).toEqual([]);
+  });
+
+  it('DIV-015 AC6: without a category in their pool an SSTZ player is unplaced, and so is a normal player without theirs', () => {
+    const sstz = { ...kid('s', 20, 'male', false), pool: 'sstz' as const };
+    expect(suggestSplit([sstz], both.slice(0, 2)).unplaced).toEqual(['s']);
+    expect(suggestSplit([kid('n', 20, 'male', false), kid('c', 12, 'male')], both.slice(2)).unplaced).toEqual(['n', 'c']);
   });
 });
 

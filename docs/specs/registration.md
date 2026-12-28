@@ -148,8 +148,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-24: reactivating a withdrawn player keeps to the cap, settled by default, 2026-12-24 (#1603).
 
 ### REG-006 Everyone goes into one shared pool
-- **Status:** accepted
-- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1333 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`)
+- **Status:** implemented
+- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1333 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`); item 4 by #1669 (`latestPhase`; test `apps/server/src/modules/divisions/__tests__/pools.test.ts`)
 - **Acceptance:**
   1. A new player has no division (the pool) and is in the latest phase (DIV-012). Their division
      follows the phase's age ranges (DIV-001 item 7) and is fixed when that division starts (DIV-004
@@ -166,6 +166,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
   2026-12-28: owner's decision (#1648, spec #1666): item 4 refers to the two pools. Status back to accepted until its
   build, after the event.
+  2026-12-28: item 4 implemented via #1669; status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** accepted

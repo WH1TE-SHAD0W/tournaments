@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { divisionPoolEnum } from './schema.js';
 
 export const bestOfOverridesSchema = z.object({
   group: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
@@ -42,6 +43,8 @@ export const createDivisionSchema = z.object({
   bestOfOverrides: bestOfOverridesField.optional().default('{}'),
   // DIV-012 (#1317): the phase whose timeline creates it; the latest phase when left out.
   phase: z.number().int().min(1).max(1000).optional(),
+  // DIV-015 item 1 (#1669): the pool on screen; the normal one when left out. No other request changes it.
+  pool: z.enum(divisionPoolEnum.enumValues).optional(),
 }).refine((data) => data.minAge <= data.maxAge, {
   message: 'minAge must be less than or equal to maxAge',
   path: ['minAge'],
@@ -186,8 +189,10 @@ export type SwapPlayersInput = z.infer<typeof swapPlayersSchema>;
 export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
 export type LockGroupsInput = z.infer<typeof lockGroupsSchema>;
 
-/** DIV-012 item 3 (#1317): "Vytvoriť ďalšiu fázu" takes no input beyond the tournament (the old fixed mount's query). */
+/** DIV-012 item 3 (#1317): "Vytvoriť ďalšiu fázu" takes the pool on screen (DIV-015 item 5; the normal one when left out) and the
+ * tournament (the old fixed mount). */
 export const nextPhaseSchema = z.object({
+  pool: z.enum(divisionPoolEnum.enumValues).optional(),
   tournamentId: z.string().min(1).optional(),
 });
 export type NextPhaseInput = z.infer<typeof nextPhaseSchema>;
