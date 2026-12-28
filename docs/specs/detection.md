@@ -143,9 +143,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      a distance of at most 1 year. Everything else that was found is **unclear** and needs a look at the desk. The app
      aims for clear ones, but an unclear one is flagged too (DET-007).
   9. The matching is a pure function in `packages/rules` (no clock, no network), tested with the examples below.
-- **Default:** signs around a word (a comma, a dot) are left out and `ł`, `đ` and `ø` count as `l`, `d` and `o` (item 1). The sex
-  orders only the people who share the first place by distance; where it is known for only some of them, a person whose sex is
-  not known comes between the player's own sex and the other one, and nobody is preselected by it (items 5 and 7).
+- **Default:** a comma splits words too, other signs around a word are left out, every kind of apostrophe is the same and `ł`, `đ`
+  and `ø` count as `l`, `d` and `o` (item 1). The sex orders only the people who share the first place by distance; where it
+  is known for only some of them, a person whose sex is not known comes between the player's own sex and the other one, and
+  nobody is preselected by it (items 5 and 7).
 - **Example:** (synthetic; registered in 2026, every licence valid)
 
   | Player typed | Register | Result |

@@ -79,6 +79,9 @@ describe('DET-004 AC1 and AC2: names are compared as whole words', () => {
       expect(registryNameWords(`Ján Vlček, ${addition}`)).toEqual(['jan', 'vlcek']);
     }
     expect(registryNameWords('Pawe\u0142 Vl\u010dek')).toEqual(['pawel', 'vlcek']);
+    expect(registryNameWords('Đorđe Søren')).toEqual(['dorde', 'soren']);
+    expect(registryNameWords('Vlček,Ján,ml.')).toEqual(['vlcek', 'jan']);
+    for (const sign of ['’', '‘', 'ʼ', '´', '`']) expect(registryNameWords(`O${sign}Vlček`)).toEqual(["o'vlcek"]);
     expect(registryNameWords('Vlc\u030cek\u00a0Ja\u0301n')).toEqual(['vlcek', 'jan']);
   });
 
@@ -138,6 +141,25 @@ describe('DET-004 AC3 to AC5: the birth year and the sex only order', () => {
     expect(numbers(r)).toEqual([woman.number, man.number]);
     expect(r.likely?.person).toBe(woman);
     expect(r.needsSex).toBe(false);
+  });
+
+  it('DET-004 AC5: a sex that is not known comes between the two and preselects nobody', () => {
+    const woman = person('Vlček Ján', 1990, { sex: 'F' });
+    const unknown = person('Vlček Ján', 1990);
+    const man = person('Vlček Ján', 1990, { sex: 'M' });
+    for (const people of [[woman, unknown, man], [man, unknown]]) {
+      const r = matchRegistry(player('Ján Vlček'), people, ON);
+      expect(numbers(r)).toEqual([man, unknown, woman].filter((p) => people.includes(p)).map((p) => p.number));
+      expect(r.likely).toBeNull();
+      expect(r.needsSex).toBe(true);
+    }
+  });
+
+  it('DET-004 AC4: a birth year that is not a number counts as missing', () => {
+    const near = person('Vlček Ján', 1990);
+    const r = matchRegistry(player('Ján Vlček'), [person('Vlček Ján', Number.NaN), near, person('Vlček Ján', Number.NaN)], ON);
+    expect(r.likely?.person).toBe(near);
+    expect(r.matches.map((m) => m.distance)).toEqual([0, null, null]);
   });
 
   it('DET-004 AC5: the sex never beats the distance', () => {

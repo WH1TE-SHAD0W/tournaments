@@ -59,16 +59,17 @@ const NAME_ADDITIONS: ReadonlySet<string> = new Set(['ml', 'st', 'jr', 'sr']);
 const STROKE_LETTERS: Readonly<Record<string, string>> = { ł: 'l', đ: 'd', ø: 'o' };
 
 /**
- * Item 1: the words of a name without case, diacritics and additions, split at spaces and hyphens. Signs around a word
- * (a comma, a dot) are left out; a sign inside a word stays.
+ * Item 1: the words of a name without case, diacritics and additions, split at spaces, hyphens and commas. Signs around
+ * a word (a dot, brackets) are left out; a sign inside a word stays, every kind of apostrophe being the same one.
  */
 export function registryNameWords(name: string): string[] {
   return name
+    .replace(/[’‘ʼ´`]/g, "'") // first, because NFKD splits `´` into a space and a mark
     .normalize('NFKD')
     .replace(/[\p{M}\p{Cf}]/gu, '')
     .toLowerCase()
     .replace(/[łđø]/g, (letter) => STROKE_LETTERS[letter] ?? letter)
-    .split(/[\s\p{Pd}]+/u)
+    .split(/[\s,\p{Pd}]+/u)
     .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
     .filter((word) => word !== '' && !NAME_ADDITIONS.has(word));
 }
@@ -111,7 +112,8 @@ export function licenceStatus(licenceUntil: string | null, onDate: string): Lice
 function birthYearDistance(player: RegistryPlayer, birthYear: number | null): number | null {
   if (player.age === null || birthYear === null) return null;
   const later = player.registrationYear - player.age;
-  return Math.min(Math.abs(birthYear - later), Math.abs(birthYear - (later - 1)));
+  const distance = Math.min(Math.abs(birthYear - later), Math.abs(birthYear - (later - 1)));
+  return Number.isFinite(distance) ? distance : null;
 }
 
 function sexFits(playerSex: string | null, personSex: 'M' | 'F' | null): boolean | null {
