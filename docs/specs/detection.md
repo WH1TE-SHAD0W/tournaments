@@ -4,8 +4,9 @@
 - **Intent:** `context.md` §2 (admin), §6 (privacy) · **ADRs:** 0002, 0005, 0006, 0009, 0010, 0015 · **Design:** composed from the prototype's parts (ADR 0015)
 
 ## Purpose
-Players registered with the SSTZ may play, but the organiser has to know who they are: a club player never advances
-(ADM-018). Today the organiser must recognise them by name. The app looks each player up in the SSTZ's public register,
+Players registered with the SSTZ may play, but the organiser has to know who they are: a confirmed one gets the "SSTZ"
+state of the players list's toggle (Off / Klub / SSTZ, #1648), plays and advances as usual, but only in the SSTZ division.
+Today the organiser must recognise them by name. The app looks each player up in the SSTZ's public register,
 flags the likely ones in the players list and shows the evidence in a new console section, "Detekcie". The name decides
 who is found; the birth year and the sex only order several people of the same name, because what players type there is
 unreliable (owner's request, 2026-12-28).
@@ -25,8 +26,7 @@ The logic comes from the owner's lookup script, checked against the live registe
 | At most 240 people come back, and asking for more gives only 24. A cut-off list or a changed page looks like "nobody found" | neither is ever "no match" (DET-002 item 4, DET-005 item 2) |
 | A page is loaded for a token before each search, with the name in its address, posing as a Chrome browser | one session, renewed only when refused; the name only in a request's body; the app names itself (DET-003) |
 
-Out of scope: a copy of the whole register (19,070 people on 2026-12-28), a licence's category or a player's ranking, any
-other country's register, and the SSTZ division itself (#1648).
+Out of scope: a copy of the whole register (19,070 people on 2026-12-28), a licence's category or a player's ranking, other country's register, and the toggle's third state and the SSTZ division themselves (#1648, its own spec).
 
 ## Requirements
 
@@ -173,20 +173,26 @@ other country's register, and the SSTZ division itself (#1648).
   2. It lists the players in five groups, each with its count: "Na kontrolu" (found or manual review, not decided; unclear
      ones first), "Potvrdení", "Zamietnutí", "Bez zhody" and "Čakajú na overenie". "Na kontrolu" is open first.
   3. Each player shows name, age and sex as registered, and each person found shows the registration number, name, birth
-     year, club, the licence's end date with "platná", "neplatná" or "neznáma", and a link to their page in the register,
+     year, club, the licence's end date with "aktívna", "neaktívna" or "neznáma", and a link to their page in the register,
      which opens in a new tab. The order is that of DET-004; the likely person, if any, is marked "Najpravdepodobnejší".
-  4. A note stands beside a person whose birth year is more than 1 year off ("Ročník nesedí"), whose sex is known and differs
+  4. The list has a column "Licencia" for each player: "Aktívna do <date>", "Neaktívna od <date>" or "Neznáma" (DET-004 item
+     6), read from the columns of DET-010 item 3. It is that of the confirmed person, before a decision that of the only or
+     the likely person. When several people match and nobody is preselected it says "Viac osôb"; with nobody found, or
+     after a rejection, it is empty. A tap on its header sorts the list by it, and a filter shows only active or only inactive ones.
+  5. A note stands beside a person whose birth year is more than 1 year off ("Ročník nesedí"), whose sex is known and differs
      ("Pohlavie nesedí") or who is a partial match ("Čiastočná zhoda mena"). A note never hides anyone.
-  5. A player in manual review shows the reason in Slovak and a link that opens the register, so the desk can look by hand.
-  6. The section has the buttons "Skontrolovať všetkých" and, for each player, "Skontrolovať znova" (DET-001), shows when
+  6. A player in manual review shows the reason in Slovak and a link that opens the register, so the desk can look by hand.
+  7. The section has the buttons "Skontrolovať všetkých" and, for each player, "Skontrolovať znova" (DET-001), shows when
      each player was last checked and, without a reload, the progress "Overených X / Y" and whether the queue is waiting or
      stopped (DET-003 items 3 and 5).
-  7. It works on a phone (390×844), all buttons at least 44 px tall. All texts are in the Slovak translation files
+  8. It works on a phone (390×844), all buttons at least 44 px tall. All texts are in the Slovak translation files
      (I18N-001).
 - **Default:** at most 10 people are kept and shown per player, the first ones in the order of DET-004; above that the
   section says how many more there were.
 - **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
-  spot-checks at the desk). The groups, the notes and the Default settled by default, 2026-12-28.
+  spot-checks at the desk). The groups, the notes and the Default settled by default, 2026-12-28. 2026-12-28: owner: "the
+  license activation would be another column in our tab and DB": item 4 added; its wording, "Viac osôb", the sorting and the
+  filter settled by default.
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** accepted
@@ -195,17 +201,16 @@ other country's register, and the SSTZ division itself (#1648).
   1. As soon as a check finds at least one match with a valid licence, the player's row in the players list (ADM-003) shows a
      flag beside the name, with no action by the organiser: "SSTZ" for a clear detection, "SSTZ?" for an unclear one. A tap
      opens that player in "Detekcie".
-  2. The flag goes away when the organiser decides (DET-008), when the player is marked as a club player (ADM-018), or when a
-     new check finds nobody.
+  2. The flag goes away when the organiser decides (DET-008), when the player is marked "Klub" (ADM-018) or "SSTZ" (#1648)
+     by hand, or when a new check finds nobody.
   3. Above the list stands the number of flagged players, and a filter shows only them; it works together with the search
      and the other filters (ADM-003 item 6).
-  4. The flag changes nothing else: not the club mark, the player's division, the draw, the standings or who advances. It
-     never blocks a start or a lock.
+  4. The flag changes nothing else: not the toggle Off / Klub / SSTZ, the player's division, the draw, the standings or who
+     advances. It never blocks a start or a lock.
   5. A person with an expired or unknown licence gives no flag; the player is still in "Na kontrolu" (DET-006).
-- **Open:** Q1. Should a clear detection also set the club mark ("Registrovaný hráč klubu", ADM-018) by itself?
-  Recommended: no, flag only, and the organiser confirms with one tap. The mark puts a child into an adult division and keeps
-  a player out of the bracket, ADM-018 item 1 says it is set by hand, and people of the same name are common: one surname
-  with 33 people in the register had 9 repeated full names.
+- **Open:** Q1. Should a clear detection also set the "SSTZ" state by itself? Recommended: no, flag only, and the organiser
+  confirms with one tap. The state takes a player out of every division but the SSTZ one (#1648), and people of the same
+  name are common: one surname with 33 people in the register had 9 repeated full names.
 - **History:** 2026-12-28: new, owner's request ("an autoflag in the players section"). The two forms of the flag and items
   2, 3 and 5 settled by default, 2026-12-28.
 
@@ -213,24 +218,25 @@ other country's register, and the SSTZ division itself (#1648).
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. "Označiť ako hráča klubu" on a found person sets the player's club mark by ADM-018's own rules and stores that person's
-     registration number as the confirmed one, both in one transaction. When ADM-018 refuses the change (409
-     `INVALID_STATE`, the qualifiers are already computed), nothing is stored and the screen says why.
-  2. "Iná osoba" rejects all people found for the player: the flag goes and the club mark does not change. A later check of
+  1. "Potvrdiť ako SSTZ" on a found person sets the player's toggle to "SSTZ" (#1648) and stores that person's registration
+     number as the confirmed one, both in one transaction. It follows the rules of that toggle: when the toggle refuses the
+     change, nothing is stored and the screen says why. A player marked "Klub" becomes "SSTZ" only after a confirmation that
+     says so. Detection never sets "Klub"; that stays a mark set by hand (ADM-018).
+  2. "Iná osoba" rejects all people found for the player: the flag goes and the toggle does not change. A later check of
      the same name that finds a registration number not rejected before puts the player back to "Na kontrolu".
-  3. Each decision can be taken back in "Detekcie". Taking back a confirmation also removes the club mark, by the same rules
-     as item 1.
-  4. Marking a player in the players list keeps working as today (ADM-018). A marked player without a decision is listed
-     under "Potvrdení" with "Označený ručne".
-  5. A change of the player's name clears the decision and starts a new check; the club mark stays as it is.
+  3. Each decision can be taken back in "Detekcie". Taking back a confirmation also sets the toggle to "Off", by the same
+     rules as item 1.
+  4. The toggle in the players list keeps working by hand. A player set to "Klub" or "SSTZ" there without a decision is
+     listed under "Potvrdení" with "Označený ručne" and the state.
+  5. A change of the player's name clears the decision and starts a new check; the toggle stays as it is.
   6. Each decision writes an audit entry (ADM-005) with the player's id and the decision, without a name, a registration
      number or a birth year. "Skontrolovať všetkých" writes one entry with the number of players.
   7. The requests follow PLT-001 (request id, validated input). A decision about a registration number that is no longer
      among the found people is refused (`409`, `CONFLICT`).
-- **Open:** Q3. When the toggle gets its third state (Off / Klub / SSTZ, #1648), does a confirmed player become "Klub" or
-  "SSTZ"? Recommended: the organiser picks with two buttons, because #1648 gives the two states different rules; until
-  #1648 is built there is only "Klub".
-- **History:** 2026-12-28: new; settled by default, 2026-12-28.
+- **Depends on:** the "SSTZ" state and its division (#1648), whose spec comes first. Until #1648 is built this requirement is
+  not built; the check, the section and the flag (DET-001 to DET-007) work without it.
+- **History:** 2026-12-28: new; settled by default, 2026-12-28. 2026-12-28: owner's answer to Q3: a confirmed player becomes
+  "SSTZ", not "Klub"; items 1, 3, 4 and 5 changed. The confirmation for a player marked "Klub" settled by default.
 
 ### DET-009 Detections are for the organiser only and go with the player's data
 - **Status:** accepted
@@ -270,11 +276,17 @@ other country's register, and the SSTZ division itself (#1648).
      (integer, not null, default 0), `decision` (enum `detection_decision`: `confirmed`, `rejected`, nullable),
      `decided_numbers` (`jsonb`, not null, default `[]`), `attempts` (integer, not null, default 0), `next_attempt_at`
      (index), `checked_at` and `decided_at` (each timestamp with time zone, nullable).
-  3. Whether a licence is valid, the order of people, the likely person, "clear" and the notes are computed when they are
-     read, not stored, so an edited age, sex or tournament date shows at once.
-  4. One migration adds the two enums and the two tables and changes nothing else. It is generated and merged after the
+  3. **The licence.** `player_detections` also has the columns `licence_until` (date, nullable) and `licence_active` (boolean,
+     nullable) of the person named in DET-006 item 4. Both are null when there is no such person, or when their
+     date is missing or cannot be read. `licence_active` is true when `licence_until` is the tournament's date or later. Both
+     are written again in the same transaction as anything that can change them: a check, a decision, an edit of the player's
+     age or sex, and a change of the tournament's date.
+  4. Whether the licence of any other person is valid, the order of people, the likely person, "clear" and the notes are
+     computed when they are read, not stored, so an edited age, sex or tournament date shows at once.
+  5. One migration adds the two enums and the two tables and changes nothing else. It is generated and merged after the
      event: no migration is allowed after the 27 December freeze (`context.md` §3, ADR 0010).
-- **Open:** Q4. Are these two tables approved? Recommended: yes. The people are in `jsonb` because they are always read,
-  replaced and deleted together; the alternative is one row per person. The cache is in Postgres, not in a file or SQLite,
-  because the servers keep no data of their own (ADR 0006).
-- **History:** 2026-12-28: new, the cache table on the owner's request; the columns proposed, wait for the owner's answer.
+- **Default:** the people are in `jsonb`, because they are always read, replaced and deleted together (rejected: one row per
+  person). The cache is in Postgres, not in a file or SQLite, because the servers keep no data of their own (ADR 0006).
+- **History:** 2026-12-28: new, the cache table on the owner's request. 2026-12-28: owner's answer to Q4: the two tables are
+  approved. 2026-12-28: owner: the licence is also a column in the database: item 3 added; two columns, the date and
+  active or not, settled by default.
