@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { licenceDate } from '../sstz-date.js';
+import { parseSstzList, sstzToken } from '../sstz-page.js';
+import { cardHtml, EMPTY_HTML, listHtml, sessionPage, type TestCard } from './sstz-pages.test-util.js';
+
+const jan: TestCard = { name: 'Vlček Ján', number: '900001' };
+const many = (n: number) => Array.from({ length: n }, (_, i): TestCard => ({ name: `Hruška Jozef${i}`, number: String(800000 + i) }));
+
+describe('reading an answer of the SSTZ register', () => {
+  it('DET-009 AC3: a card gives the number, name, birth year, current club and licence date, and nothing else', () => {
+    expect(parseSstzList(listHtml([jan, { name: 'Kováčová Mária', number: '900002', year: '1996', licence: '1.7.2024', club: 'ŠKST &amp; Priatelia' }]))).toEqual({
+      foundCount: 2,
+      listedCount: 2,
+      people: [
+        { number: '900001', name: 'Vlček Ján', birthYear: 1990, club: 'STK Vzorový', licenceUntil: '2027-06-30' },
+        { number: '900002', name: 'Kováčová Mária', birthYear: 1996, club: 'ŠKST & Priatelia', licenceUntil: '2024-07-01' },
+      ],
+    });
+  });
+
+  it('DET-005 AC2: the parts are told apart by their labels, so another order, wrappers or comments do not matter', () => {
+    const html = `<h3><b>Hráči</b><span class='badge'> 1 </span></h3><!-- <div class="plrs-card"> --><script>var a = '<h2>x</h2>';</script>
+      <DIV CLASS="plrs-card"><div class="plrs-card__body"><h2><a href="/hraci/900001">Vlček
+        J&aacute;n</a></h2>
+      <div class="plrs-card__licence"><p><span class="plrs-card__label">Licencia do:</span><span><b>30.06.2027</b></span></p></div>
+      <div class="plrs-card__year"><span>Rok narodenia</span><span>1990</span></div>
+      <div class="plrs-card__year"><span>Reg. &#269;&#xED;slo</span><span>&nbsp;900001 </span></div></div></DIV>`.replace('J&aacute;n', 'J&#225;n');
+    expect(parseSstzList(html)?.people).toEqual([{ number: '900001', name: 'Vlček Ján', birthYear: 1990, club: null, licenceUntil: '2027-06-30' }]);
+  });
+
+  it('DET-004 AC6: a missing or unreadable licence date, year or club is null and the rest goes on', () => {
+    const answer = parseSstzList(listHtml([{ ...jan, licence: 'neuvedené', year: '-', club: '' }, { name: 'Novák Peter', number: '900003', licence: null, year: null, club: null }, { ...jan, number: '900004' }]));
+    expect(answer?.people.map((p) => [p.birthYear, p.club, p.licenceUntil])).toEqual([[null, null, null], [null, null, null], [1990, 'STK Vzorový', '2027-06-30']]);
+    expect(['30.06.2027', '1. 7. 2024', ' 29.2.2028 '].map(licenceDate)).toEqual(['2027-06-30', '2024-07-01', '2028-02-29']);
+    for (const wrong of ['', '2027-06-30', '31.02.2027', '29.2.2027', '1.13.2027', '30.06.27', '30/06/2027']) expect(licenceDate(wrong)).toBeNull();
+  });
+
+  it('DET-002 AC4: the total is the number of the register, also when fewer people are listed', () => {
+    expect(parseSstzList(listHtml(many(240), '1&nbsp;075'))).toMatchObject({ foundCount: 1075, listedCount: 240 });
+    expect(parseSstzList(listHtml(many(240)))).toMatchObject({ foundCount: 240, listedCount: 240 });
+  });
+
+  it('DET-002 AC4: a person listed twice is kept once, with the later licence', () => {
+    const twice = [{ ...jan, licence: '30.06.2025' }, { ...jan, licence: '30.06.2027' }, { ...jan, licence: '30.06.2026' }];
+    const answer = parseSstzList(listHtml(twice));
+    expect(answer).toMatchObject({ foundCount: 3, listedCount: 3 });
+    expect(answer?.people.map((p) => p.licenceUntil)).toEqual(['2027-06-30']);
+  });
+
+  it('DET-005 AC2: "nobody" is only a short answer without a trace of a person, or a total of 0', () => {
+    const nobody = { foundCount: 0, listedCount: 0, people: [] };
+    expect(parseSstzList(EMPTY_HTML)).toEqual(nobody);
+    expect(parseSstzList('')).toEqual(nobody);
+    expect(parseSstzList(listHtml([]))).toEqual(nobody);
+    // A changed page of any kind is null, never "nobody".
+    expect(parseSstzList(`${EMPTY_HTML}${'<p>text</p>'.repeat(200)}`)).toBeNull();
+    for (const trace of ['<h2>Vlček Ján</h2>', '<div class="plrs-item"></div>', '<span class="badge">3</span>', '<a href="/hraci/900001">x</a>', 'Reg. &ccaron;íslo', 'Rok narodenia', 'Licencia do']) {
+      expect(parseSstzList(`<div>${trace}</div>`)).toBeNull();
+    }
+    expect(parseSstzList(listHtml([jan]).replaceAll('plrs-card', 'player'))).toBeNull();
+  });
+
+  it('DET-005 AC2: a list without its total, shorter or longer than it, or without a name or number is a changed page', () => {
+    const list = listHtml([jan, { name: 'Novák Peter', number: '900003' }]);
+    expect(parseSstzList(list)).not.toBeNull();
+    for (const broken of [
+      list.replace('badge badge-primary', 'count'),
+      listHtml([jan], 'veľa'),
+      listHtml([jan], 3),
+      listHtml(many(24), 90), // the page size was ignored
+      listHtml([jan, jan], 1),
+      listHtml([jan], 0),
+      list.replace('<h2>Vlček Ján</h2>', ''),
+      list.replace('<h2>Vlček Ján</h2>', '<h2> </h2>'),
+      list.replaceAll('Reg. číslo', 'Číslo hráča'),
+      listHtml([{ ...jan, number: 'A-12' }]),
+    ]) {
+      expect(parseSstzList(broken)).toBeNull();
+    }
+  });
+
+  it('DET-005 AC2: a label that nobody in a longer list has was renamed; in a short list the value may just be missing', () => {
+    expect(parseSstzList(listHtml(many(5)).replaceAll('Licencia do', 'Platnosť do'))).toBeNull();
+    expect(parseSstzList(listHtml(many(5)).replaceAll('Rok narodenia', 'Narodený'))).toBeNull();
+    expect(parseSstzList(listHtml(many(4)).replaceAll('Licencia do', 'Platnosť do'))?.people).toHaveLength(4);
+    expect(parseSstzList(listHtml(many(5)).replaceAll('Aktuálny oddiel - klub', 'Klub'))?.people).toHaveLength(5);
+  });
+
+  it('DET-003 AC7: a broken page of 2 MB is read in a moment', () => {
+    for (const piece of ['<a ', '<a "', '<!--', '<div class="plrs-card"', '&#1', '<script', '<', '<h3>', '<a class="', `<a '>`]) {
+      const started = performance.now();
+      parseSstzList(piece.repeat(Math.floor((2 * 1024 * 1024) / piece.length)));
+      expect(performance.now() - started, piece).toBeLessThan(2000);
+    }
+    expect(parseSstzList(`${cardHtml(jan)}<div class="`)).toBeNull();
+  });
+
+  it('DET-003 AC2: the token is read from the page, and a page without one gives none', () => {
+    expect(sstzToken(sessionPage('abc123'))).toBe('abc123');
+    expect(sstzToken('<META content="x&amp;y" NAME="csrf-token">')).toBe('x&y');
+    expect(sstzToken(sessionPage(null))).toBeNull();
+  });
+});

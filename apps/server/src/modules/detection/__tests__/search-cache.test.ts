@@ -39,7 +39,7 @@ describe('the cache of the register searches', () => {
 
   it('DET-009 AC3: only number, name, birth year, club and licence date of a person are kept', async () => {
     const kept = { number: '900005', name: 'Hruška Jozef', birthYear: 1985, club: 'ŠKST Horná', licenceUntil: '2024-06-30' };
-    const talkative: PlayerRegister = { search: async () => ({ foundCount: 1, people: [{ ...kept, sex: 'M', email: 'jozef@example.test' } as typeof kept] }) };
+    const talkative: PlayerRegister = { search: async () => ({ foundCount: 1, listedCount: 1, people: [{ ...kept, sex: 'M', email: 'jozef@example.test' } as typeof kept] }) };
     await searchAndStore(t.db, talkative, word('hruska'), options);
     expect((await rows())[0]!.people).toEqual([kept]);
   });
@@ -72,10 +72,9 @@ describe('the cache of the register searches', () => {
   it('DET-005 AC2: a list shorter than the number the register gives is FORMAT_CHANGED, never "nobody"', async () => {
     const person = { number: '1', name: 'Vlček Ján', birthYear: 1990, club: null, licenceUntil: null };
     const answers: Awaited<ReturnType<PlayerRegister['search']>>[] = [
-      { foundCount: 3, people: [] },
-      { foundCount: 3, people: [person] },
-      { foundCount: 0, people: [person] },
-      { foundCount: 2, people: [person, person] },
+      { foundCount: 3, listedCount: 0, people: [] },
+      { foundCount: 3, listedCount: 1, people: [person] },
+      { foundCount: 0, listedCount: 1, people: [person] },
     ];
     for (const answer of answers) {
       await expect(searchAndStore(t.db, { search: async () => answer }, word('vlcek'), options)).rejects.toMatchObject({ reason: 'FORMAT_CHANGED' });
@@ -84,6 +83,12 @@ describe('the cache of the register searches', () => {
     // DET-003 AC8: one line each, without the word or the answer.
     expect(lines).toHaveLength(answers.length);
     expect(lines[0]).toEqual({ msg: 'register request failed', reason: 'FORMAT_CHANGED', status: null, size: null, level: 'warn', ts: expect.any(String) as string });
+  });
+
+  it('DET-002 AC4: a person listed twice is a complete answer and is kept once', async () => {
+    const person = { number: '1', name: 'Vlček Ján', birthYear: 1990, club: null, licenceUntil: null };
+    await searchAndStore(t.db, { search: async () => ({ foundCount: 2, listedCount: 2, people: [person] }) }, word('vlcek'), options);
+    expect(await rows()).toMatchObject([{ foundCount: 2, people: [person] }]);
   });
 
   it('DET-004 AC5: the numbers of the men are added to the answer and do not make it valid for longer', async () => {

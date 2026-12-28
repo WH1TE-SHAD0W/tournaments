@@ -35,7 +35,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ### DET-001 Every player is checked against the SSTZ register in the background
 - **Status:** accepted
 - **Delivered by:** the choice between the real and the fake register (item 6) by #1689 (`register-env.ts` and `createFakeRegister` in
-  `apps/server/src/modules/detection/`, test `register-env.test.ts`); the other items wait for #1658, #1659 and #1660
+  `apps/server/src/modules/detection/`, test `register-env.test.ts`); the other items wait for #1659 and #1660
 - **Acceptance:**
   1. A player is queued for a check by itself after a registration by QR code (REG-002), an add by hand or an import
      (REG-007), and again when their name is edited. A change of age or sex queues nothing; it only orders the found people
@@ -59,16 +59,15 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   specified here.
 - **Default:** the optional `.env` variable `SSTZ_REGISTER=fake` makes a server use the fake register, for staging and load tests.
   Unset means the real register on a production server; outside production it is always the fake one. Another value stops the
-  start. Until the adapter for the real register is built (#1658), a server set to it has no register: nothing is queued or
-  sent and "Detekcie" says that the check is not available.
+  start.
 - **History:** 2026-12-28: new, owner's request with the lookup script. 2026-12-28: owner's notes: never block a sign-up,
   check ahead of the check-in, ask the SSTZ for an export (items 2 and 3, Q2). Items 4 to 6 and the Default settled by
   default, 2026-12-28. 2026-12-28: owner's answer to Q2 (#1654): "send any information needed to find the person there".
   2026-12-28: owner's decision: the check is on by default and toggled in the SSTZ panel of the organiser console, with no
   `.env` switch that is off by default (item 6).
   2026-12-28: owner's answer (#1658): staging is a
-  separate environment, an optional variable makes a server use the fake register. Its name and values, and the time before
-  the adapter exists (#1689), settled by default.
+  separate environment, an optional variable makes a server use the fake register. Its name and values settled by default
+  (#1689).
 
 ### DET-002 The cache is read first, and one search serves everybody with the same surname
 - **Status:** accepted
@@ -106,7 +105,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** the limits and redirects of item 7, item 8 and the name of item 5 by #1689 (`apps/server/src/modules/detection/register-http.ts`, test
   `register-http.test.ts`); items 2 and 6 and the fixed
-  address of item 7 wait for the adapter (#1658), items 1, 3, 4 and 9 for #1659
+  address of item 7 by #1658 (the adapter `sstz-register.ts`, test `sstz-register.test.ts`); items 1, 3, 4 and 9 wait for #1659
 - **Acceptance:**
   1. One request runs at a time, all running servers together, with a random pause of 6 to 12 seconds between two. At that
      pace about 200 requests fit into 30 minutes.
@@ -140,7 +139,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ### DET-004 The name finds the people, the birth year and the sex only order them
 - **Status:** accepted
 - **Delivered by:** items 1 to 9 as a pure function by #1656 (`matchRegistry`, `licenceStatus` and `registryNameWords` in
-  `packages/rules/src/registryMatch.ts`, tests `registryMatch.test.ts`); item 5's search for men waits for #1658 and #1659
+  `packages/rules/src/registryMatch.ts`, tests `registryMatch.test.ts`); item 5's search for men by
+  #1658 (`sstz-register.ts`), its use for the waiting players waits for #1659
 - **Acceptance:**
   1. Both names are compared as words: without case and diacritics, split at spaces and hyphens, without the additions "ml.",
      "st.", "jr." and "sr." (with or without the dot).
@@ -188,7 +188,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ### DET-005 Each check ends in a clear result, and a failure is never "no match"
 - **Status:** accepted
 - **Delivered by:** of item 2, a list shorter than the number the register gives by #1689 (`searchAndStore` in `search-cache.ts`);
-  the rest waits for #1658 and #1659
+  the shape of
+  the page (item 2) by #1658 (`parseSstzList` in `sstz-page.ts`, test `sstz-page.test.ts`); the rest waits for #1659
 - **Acceptance:**
   1. A player's check is in one of these states: not checked, waiting, found (clear or unclear, DET-004 item 8), no match, or
      manual review
@@ -197,8 +198,13 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      answer in the register's usual shape.
   3. A new failure keeps the people found by an earlier check of the same name.
   4. A player is checked once at a time, also when two servers run or the organiser presses the button twice.
+- **Default:** "nobody" is a total of 0, or a short answer without a total, a card, a heading or a label of a person. A list
+  has to hold as many people as its total says (up to 240), each with a name and a registration number. In a list of 5 or more,
+  a birth year or licence label that nobody has means that it was renamed. Anything else is `FORMAT_CHANGED`. A person listed
+  twice is kept once, with the later licence.
 - **History:** 2026-12-28: new; manual review instead of endless retries from the owner's notes, the rest settled by default,
-  2026-12-28. 2026-12-28: owner's answer (Q1): "not checked" is a state of its own, never "no match" (item 1, DET-010 item 2).
+  2026-12-28. 2026-12-28: owner's answer (Q1): "not checked" is a state of its own, never "no match" (item 1, DET-010 item 2). 2026-12-28: the Default settled
+  by default (#1658).
 
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
