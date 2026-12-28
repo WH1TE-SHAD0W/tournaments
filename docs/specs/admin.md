@@ -1,6 +1,6 @@
 # Spec: admin console
 
-- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396, #1475
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396, #1475, #1649
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
@@ -727,3 +727,63 @@ and manage every tournament.
   2026-12-24: items 1 to 7 delivered by #1477; status stays accepted (item 8, #1478). The Default's
   last four sentences (the button's place, deleted players, merges) settled by default, 2026-12-24.
   2026-12-24: item 8 implemented via #1478; status implemented.
+
+### ADM-023 The admin downloads a full copy of the database and can restore one
+- **Status:** accepted
+- **Delivered by:** waits for #1649
+- **Acceptance:**
+  1. The console has a section **"Systém"** with three things: take and download a full copy of the database now
+     (**"Záloha teraz"**), restore such a copy, and a list of the recent exports and imports. It is in the organiser console
+     for now; it moves to the platform admin's own area when the admin and the organiser are split (#1377).
+  2. **Export.** One tap makes a fresh, full copy of the database and downloads it to the admin's device. The file holds
+     everything needed to restore it later: every tournament, player, match, account, setting and audit entry. It is **plain,
+     not encrypted**; the owner stores it, and the app sends it to no third party and keeps no copy. The export works at any
+     time, also while matches run, and changes nothing in play.
+  3. **Import.** The admin chooses an exported file and the database is replaced by its content: what was in the database
+     and is not in the file is gone. It is refused, and nothing changes, while **any match of any tournament is being played**
+     (`409`, `MATCH_IN_PROGRESS`) and while another export, import or database migration runs (`409`, `SYSTEM_BUSY`).
+  4. An import replaces everything or nothing: when any step fails, the database is exactly as before.
+  5. The file is checked before anything is replaced. A file that is not such a copy, is damaged or is empty is refused
+     (`400`, `BACKUP_INVALID`), a file over the size limit too (`400`, `BACKUP_TOO_LARGE`), and so is a copy made by a newer
+     version of the app than the one running (`409`, `BACKUP_NEWER_VERSION`). A copy made by an older version is restored and
+     brought up to the running version's database structure in the same step.
+  6. The server never runs SQL or commands found in the file: it takes only the rows out of it, into the tables that the
+     app's own migrations create.
+  7. Every export and every import writes an audit entry (ADM-005): who, when and the size in bytes, never a file name or
+     any content. The import's entry is written into the restored database, so it is still there afterwards. The list of
+     item 1 shows these entries, newest first.
+  8. Only a platform admin (ADM-010) sees the section and may use its routes: `401` without a console session, `403` for an
+     organiser. The copy holds every organiser's tournaments and accounts, which ADM-011 item 4 keeps from other
+     organisers. The admin of the first event is a platform admin. There is no public route.
+  9. After an import the open public pages and TV screens show the restored data without being reloaded by hand: the event
+     number of every table (LIV-001) is raised above every number sent before, and each table sends an update.
+- **Default:** (settled by default, 2026-12-28)
+  Place: `/admin/system`, beside the tournament list and the approvals, because it acts on the whole database and must also
+  work on a new server that has no tournament yet.
+  Format: a PostgreSQL 16 `pg_dump` in custom format, the same as the dumps of PLT-007, so either can be restored on this
+  screen or with `compose/restore.sh`. The file is named `choppa-<UTC time>.dump`. The server finishes the copy and checks that `pg_dump`
+  succeeded before it answers, so a broken file is never handed out.
+  "Záloha teraz" and the export are one action: nothing is stored on the server, because a plain copy there would hold
+  personal data outside the owner's hands. PLT-007's encrypted dumps go on by themselves and are not in the list.
+  Before an import: the screen first downloads a fresh copy of the current database, and does not start the import when that
+  fails; restoring this copy undoes the import. The confirmation says what is replaced, that everybody may have to sign in
+  again, and that players deleted since the copy was made come back (PRV-004 item 4); the admin types `OBNOVIŤ` to go on, and the focus
+  starts on Cancel.
+  Accounts and sessions are those in the file, so everybody may have to sign in again. The accounts of the server's `.env`
+  are made platform admins again, as at every start (ADM-001 item 3), so the owner can always sign in.
+  The entries of earlier exports and imports are carried over into the restored database, so the list stays complete. The list shows the
+  newest 20, with the kind, the time, the admin's e-mail and the size.
+  Limits: a file of at most 50 MB (Cloudflare refuses requests over 100 MB) and 2 GB unpacked; 20 exports and 20 imports per admin in 10
+  minutes, then `429` with the seconds to wait (PLT-004 item 2). An export that finds an import running waits for its end, at most 60 seconds, then
+  answers `409` `SYSTEM_BUSY`.
+  Both are `POST` requests with a request id. A repeated import with the same request id gets the first answer and runs
+  nothing; a repeated export makes a new copy, and its content is never stored as a reply (PLT-001 item 2).
+  A match "is being played" from its start until it is completed, given as a walkover, retired or cancelled; a called match does not count.
+  Not in the file: uploaded pictures and diploma files, which are in Cloudflare R2 (ADM-017, SPN-003); the copy holds only their
+  addresses there. The stored copies of the PINs and personal links can be shown again only on a server with the same key (PLT-013); the PINs and links themselves keep
+  working.
+- **History:** 2026-12-28: new, owner's decision, 2026-12-28 (#1649): production was lost on 25 December and the backups
+  could not be read (#1634), so the owner wants a full copy in hand at any time. The owner's answers: in the organiser
+  console for now; export plain and always allowed; import refused while any match or anything else runs, and audited; "backup now" and
+  a list: yes; built before the event. Item 8 follows the issue ("for the platform admin only") and ADM-011 item 4. The Default
+  settled by default, 2026-12-28.

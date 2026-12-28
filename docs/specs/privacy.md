@@ -103,7 +103,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-25: item 2's copy covered by #1643; status implemented.
 
 ### PRV-004 "Delete this player" removes everything about them
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 by #396 (a `pg_dump` taken after a deletion holds no trace of the player, `apps/server/src/modules/registration/__tests__/deletion-dump.test.ts`); item 1's link copy by #1643 (`delete.ts`; a left-over one by `removeExpiredRows` in `apps/server/src/lib/expired-rows.ts`, test `expired-rows.test.ts`)
 - **Acceptance:**
   1. After a confirmation that names the player, the action removes or anonymises everything about
@@ -115,6 +115,9 @@ everything else is kept to the minimum and removed when no longer needed.
      starts from such a record.
   2. Backups taken afterwards do not contain the player's data.
   3. The action writes an audit entry that names no personal data.
+  4. A copy of the database that the admin downloaded (ADM-023) is outside the app: it still holds a player who is deleted
+     later, and only its owner can delete it. Restoring a copy made before a deletion brings the player back. The "Systém" screen says
+     both, beside the export and in the confirmation of the import.
 - **Default:** a player with results (a group place, a match or a final placing) keeps their record's id with the name
   "Anonymný hráč", no age, sex, phone or e-mail and no working personal link, so matches, standings, the bracket and
   exports stay consistent; a player with none of these is deleted outright. A deleted player cannot be deleted again
@@ -123,6 +126,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2026-12-25: item 1 names the encrypted copy of the link (#1643); that the server removes a left-over one settled by
   default, 2026-12-25. Status back to accepted until #1643's build.
   2026-12-25: the copy's removal delivered by #1643; status implemented.
+  2026-12-28: item 4 added with ADM-023 (#1649), settled by default, 2026-12-28; status back to accepted until #1649's build.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
@@ -134,8 +138,8 @@ everything else is kept to the minimum and removed when no longer needed.
      stored readable, and a database dump alone reveals neither. A link's copy opens only beside the hash it was
      made with: a copy moved to another player, or left behind when the link was replaced, cannot be read. Every
      way a link is made (registration by QR code, an add, an import, "Nový odkaz") writes the hash and the copy in one
-     transaction. The encrypted copy itself is in no answer (public, player, referee, buffet or admin), export, audit entry,
-     log or error report; the test of public fields refuses it.
+     transaction. The encrypted copy itself is in no answer (public, player, referee, buffet or admin), export (except the
+     database copy of item 11), audit entry, log or error report; the test of public fields refuses it.
      The answer to a registration by QR code, with its link, is also kept encrypted for up to 48 hours (PLT-001 item 2),
      so that a phone that lost the answer still gets it.
   2. Every page and response sends `Referrer-Policy: no-referrer`.
@@ -201,6 +205,11 @@ everything else is kept to the minimum and removed when no longer needed.
       that opens the stored replies of both actions and searches the audit entries and the app's log output for the token.
       The answer of "Odkaz a QR" (REG-007 item 13) also has `Cache-Control: no-store` and is never stored as a reply; the same
       test searches the audit entries and the app's log output after it.
+  11. The database copy of ADM-023 is the one place where the app hands out all personal data at once, in plain form: names,
+      ages, sex, phones and e-mails of every player, minors included, beside the hashes and encrypted copies of item 1. The
+      owner decided this (2026-12-28). It leaves the server only in the answer to a platform admin's export
+      (`Cache-Control: no-store`). Neither an exported nor an imported file, nor any part of it, is ever written to a log, an error report,
+      an audit entry, a stored reply or the server's disk; a failure is logged with an error code only.
 - **Default:** item 5: two rare cases can still put a value in the Postgres log, and are accepted: a value of the wrong
   type (`invalid input syntax for type integer: "…"`; the app checks types first, PLT-001) and a statement typed by
   hand with values in it. So the Postgres log is private like item 6's. The development database keeps Postgres's
@@ -242,6 +251,7 @@ everything else is kept to the minimum and removed when no longer needed.
   with the owner's approval. Item 1 also names the encrypted reply to a registration by QR code, which existed before; that
   a copy opens only beside its own hash settled by default, 2026-12-25.
   2026-12-25: item 1's copy of a link and item 10's last sentence delivered by #1643.
+  2026-12-28: item 11 added with ADM-023, owner's decision, 2026-12-28 (#1649): the export is plain.
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted
