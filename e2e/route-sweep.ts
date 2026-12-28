@@ -164,6 +164,7 @@ export const SWEEP_ROUTES: SweepRoute[] = [
       'setup',
       'divisions',
       'players',
+      'detections',
       'groups',
       'bracket',
       'control',

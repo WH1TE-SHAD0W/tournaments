@@ -1,0 +1,48 @@
+/* "Detekcie" (DET-006). No v0 design (ADR 0015): the console's panel, search, select and buttons (players.css), the audit
+   screen's status box and the players list's segmented state control. Buttons and switches are at least 44 px tall. */
+.detection-screen { min-width: 0; display: grid; gap: 10px; }
+.detection-status { min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 20px; text-align: center; color: var(--muted-foreground); background: var(--surface); font-size: 13px; }
+.detection-off { margin: 0 0 8px; color: var(--muted-foreground); font-size: 13px; }
+.detection-progress { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 6px; font-size: 13px; }
+.detection-progress span { color: var(--muted-foreground); }
+.detection-bar { width: 100%; height: 6px; accent-color: var(--primary); }
+.detection-actions, .detection-filters, .detection-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.detection-actions { margin-top: 10px; }
+.detection-actions svg, .detection-controls svg { width: 13px; height: 13px; }
+.detection-filters { margin-bottom: 11px; }
+.detection-filters .admin-search { flex: 1; }
+.detection-switch { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.detection-switch input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+.detection-table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.detection-table thead th { height: 44px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .065em; }
+.detection-table thead th:last-child, .detection-player td { width: 40%; }
+.detection-table thead button, .detection-group button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 0; color: inherit; background: transparent; font: inherit; }
+.detection-table thead svg, .detection-group svg { width: 13px; height: 13px; }
+.detection-group th { border-bottom: 1px solid var(--border); color: var(--foreground); font-size: 14px; }
+.detection-group button { width: 100%; }
+.detection-player th, .detection-player td { padding: 8px 4px 0 0; vertical-align: top; overflow-wrap: anywhere; font-size: 13px; font-weight: 400; }
+.detection-player th strong { margin-right: 6px; font-weight: 600; }
+.detection-about { display: block; margin: 2px 0; color: var(--muted-foreground); font-size: 12px; }
+.detection-flag { display: inline-block; border: 1px solid var(--danger); border-radius: 4px; padding: 0 5px; color: var(--danger); font: 700 11px var(--font-mono); white-space: nowrap; }
+.detection-flag-verified { border-color: var(--primary); color: var(--primary); }
+/* The green is in the border and the tint: as text colour it would be too faint on the light theme. */
+.detection-flag-none { border-color: var(--success); color: var(--foreground); background: color-mix(in srgb, var(--success), transparent 80%); }
+.detection-detail td { border-bottom: 1px solid var(--border); padding: 0 0 10px; font-size: 12px; overflow-wrap: anywhere; }
+.detection-detail p { margin: 2px 0 6px; }
+.detection-review, .detection-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--foreground); }
+.detection-review svg, .detection-note svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--warning); }
+.detection-people { display: grid; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.detection-person { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid var(--border); border-radius: 5px; padding: 8px; background: var(--background); }
+.detection-person strong { font-size: 13px; }
+.detection-likely { border: 1px solid var(--primary); border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; }
+.detection-link { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; color: var(--primary); font-weight: 600; text-decoration: underline; }
+.detection-link svg { width: 12px; height: 12px; }
+.detection-options { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.detection-options button { min-height: 44px; border: 0; padding: 0 10px; color: var(--foreground); background: var(--background); font-size: 12px; font-weight: 700; }
+.detection-options button[aria-pressed='true'] { color: var(--primary-foreground); background: var(--primary); }
+.detection-options button:disabled { opacity: .5; cursor: not-allowed; }
+.detection-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.detection-offer p { flex-basis: 100%; margin: 0; }
+@media (max-width: 760px) {
+  .detection-filters .admin-search, .detection-filters .admin-select-wrap, .detection-filters .admin-select-wrap select { width: 100%; }
+}

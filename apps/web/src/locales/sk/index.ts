@@ -6,6 +6,7 @@ import common from './common.json' assert { type: 'json' };
 import confirmation from './confirmation.json' assert { type: 'json' };
 import controlRoom from './control-room.json' assert { type: 'json' };
 import dashboard from './dashboard.json' assert { type: 'json' };
+import detections from './detections.json' assert { type: 'json' };
 import divisions from './divisions.json' assert { type: 'json' };
 import groups from './groups.json' assert { type: 'json' };
 import errors from './errors.json' assert { type: 'json' };
@@ -35,6 +36,7 @@ export const skResources = {
   admin,
   accounts,
   audit,
+  detections,
   divisions,
   groups,
   'control-room': controlRoom,

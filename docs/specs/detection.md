@@ -219,10 +219,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
-- **Delivered by:** of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`, tests `queue.test.ts` and
-  `worker.test.ts`); the server part of
-  items 1 to 7 and 10 by #1660 (`/api/admin/t/<id>/detections`: `routes.ts`, `actions.ts` and `view.ts` there, tests `routes.test.ts`
-  and `view.test.ts`); the section itself waits for #1662
+- **Delivered by:** the section (items 1 to 11) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`,
+  `e2e/admin-detections.spec.ts`); of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`,
+  tests `queue.test.ts` and `worker.test.ts`); the server part of items 1 to 7 and 10 by #1660 (`/api/admin/t/<id>/detections`:
+  `routes.ts`, `actions.ts` and `view.ts` there, tests `routes.test.ts` and `view.test.ts`)
 - **Acceptance:**
   1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
      message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without
@@ -441,8 +441,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted
-- **Delivered by:** items 2, 4, 5, 6 and 7 on the server by #1660 (`actions.ts` in `apps/server/src/modules/detection/`, test `routes.test.ts`); their
-  toggles wait for #1662, items 1 and 3 for #1664
+- **Delivered by:** items 2, 4, 5, 6 and 7 on the server by #1660 (`actions.ts` in `apps/server/src/modules/detection/`, test
+  `routes.test.ts`); the switches of items 2, 4 and 5 on "Detekcie" by #1662; items 1 and 3 wait for #1664
 - **Acceptance:**
   1. **The player's state.** The toggle Off / Klub / SSTZ can be set by hand for every player, in the players list and in
      "Detekcie", whatever the check found or whether it ran (its own rules: ADM-018, #1648).
