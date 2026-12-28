@@ -444,7 +444,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-013 The groups page shows the chosen divisions' groups live
 - **Status:** accepted
-- **Delivered by:** #1321: items 1 to 3 by `apps/web/src/features/groups/GroupsScreen.tsx` and `DivisionBoard.tsx` with the shared toggle `apps/web/src/components/PickToggle.tsx` (also used by `TablesPanel.tsx`), the URL query in `apps/web/src/routes/admin.t.$tournamentId.groups.tsx`; item 4 by the standings table in `GroupCard.tsx`, kept live by `GroupsLive` (`usePublicLive`); tests `apps/web/src/features/groups/__tests__/GroupsToggles.test.tsx`, `e2e/small-division-groups.spec.ts`; the played, won, lost order by #1614
+- **Delivered by:** #1321: items 1 to 3 by `apps/web/src/features/groups/GroupsScreen.tsx` and `DivisionBoard.tsx` with the shared toggle `apps/web/src/components/PickToggle.tsx` (also used by `TablesPanel.tsx`), the URL query in `apps/web/src/routes/admin.t.$tournamentId.groups.tsx`; item 4 by the standings table in `GroupCard.tsx`, kept live by `GroupsLive` (`usePublicLive`); tests `apps/web/src/features/groups/__tests__/GroupsToggles.test.tsx`, `e2e/small-division-groups.spec.ts`; the played, won, lost order by #1614; "Body v setoch" and the small tables by #1650 (`apps/web/src/components/SmallTables.tsx`)
 - **Acceptance:**
   1. At the top of the groups page ("Náhľad skupín") a row of division toggles replaces the division
      dropdown. They look and work like the tables picker's toggle buttons in the settings
@@ -485,6 +485,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-28: owner's decision (#1650): item 4 shows the small tables of a tie (DSH-004 item 6), and "Body v setoch"
   replaces the standings points (DSH-004 item 5). Status back to accepted until
   #1650's build.
+  2026-12-28: item 4's small tables and "Body v setoch" delivered by #1650. Status stays accepted until item 5's build.
   2026-12-28: owner's decision (#1648, spec #1666): item 5 refers to the two pools.
 
 ### DIV-014 The organiser places a present player by hand

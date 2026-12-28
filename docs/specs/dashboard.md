@@ -85,7 +85,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-004 Groups tab
 - **Status:** accepted
-- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab); item 3 by #1323 (`ineligible` on the public standings row, "MIMO POSTUPU" in `GroupsTab.tsx`); item 4 by #1326 (`cutLineAfter`, ADM-019 item 6); item 5 by #1501 (`GroupsTab.tsx`), its Z, V, P order by #1614
+- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); item 2 by #895 (the division's `qualifiers` in the public standings, `apps/server/src/modules/public/cut-line.ts`, and the cut line on the tab); item 3 by #1323 (`ineligible` on the public standings row, "MIMO POSTUPU" in `GroupsTab.tsx`); item 4 by #1326 (`cutLineAfter`, ADM-019 item 6); item 5 by #1501 (`GroupsTab.tsx`), its Z, V, P order by #1614; "Body v setoch" (item 5) and item 6 by #1650 (`smallTables` in the public standings, `apps/web/src/components/SmallTables.tsx`)
 - **Acceptance:**
   1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
   2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
@@ -117,6 +117,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      rozhodne organizátor." At 390 px and at 320 px no column is cut off and the page does not scroll sideways. The public
      standings carry the tables, with public names only (PRV-001) and no new route. The TV and the player's page do not show
      them (settled by default, 2026-12-28).
+     Default: a small table that follows from one still waiting for a match waits with it. When a table separates nobody
+     and the tie crosses the cut, the line says "Zhoda, rozhodol organizátor." once the tie is decided; when the players
+     stay level and the tie does not cross the cut, "Zhoda, hráči sa delia o miesto." When a club or withdrawn player is
+     in the tie and the matches of the others alone say who goes through (RUL-010 item 5), "Zhoda, o postupe rozhodli
+     zápasy hráčov, ktorí môžu postúpiť." When the other group matches separate only some of them, both lines are shown.
+     Two players left level whose match was cancelled get the same line after their names. When wins decide, the line
+     says "Rozhodol počet výhier" with each player's wins (settled by default, 2026-12-28).
   7. A category of the SSTZ pool is named and ordered as DIV-015 item 8 says.
 - **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
 - **Default:** the server decides who qualifies (RUL-009, for a rule per group or a total for the division) and the tab only draws it. Players who go through are green with the mark "POSTUPUJE" and a green line after the last of them; players tied for the last spot are orange, the line goes below the whole tied block, and tapping their mark opens a popup saying the organisers decide. While group matches remain the line follows the current table and is marked "PRIEBEŽNE".
@@ -137,6 +144,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   columns, and the group's rows and cut line follow it.
   2026-12-28: owner's decision (#1650): item 5: the column "Body v setoch" replaces "Body" (the standings points), so the
   small table has it too.
+  2026-12-28: items 5 and 6 delivered by #1650; the second Default under item 6 settled by default,
+  2026-12-28. Status stays accepted until item 7's build.
   2026-12-28: owner's decision (#1648, spec #1666): item 7 refers to the SSTZ categories' name.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram

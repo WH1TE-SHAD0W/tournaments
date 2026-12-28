@@ -1,0 +1,9 @@
+/* DSH-004 item 6 (ADR 0015): the small tables under a group's table, composed from the group card's own table and muted text. */
+.small-tables { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.small-tables h4 { margin: 0 0 2px; color: var(--foreground); font-size: 12px; font-weight: 650; }
+.small-tables h4:not(:first-child) { margin-top: 12px; }
+.small-tables-line { margin: 6px 0 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.group-card .small-tables h4, .group-card .small-tables-line { padding-inline: 11px; }
+@media (min-width: 621px) {
+  .group-card .small-tables h4, .group-card .small-tables-line { padding-inline: 14px; }
+}

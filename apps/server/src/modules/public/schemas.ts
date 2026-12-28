@@ -86,10 +86,36 @@ export const publicStandingRowSchema = z.strictObject({
   ineligible: z.boolean(),
 });
 
+/**
+ * DSH-004 item 6 (RUL-008 item 6): a small table that decided a tie in the group. Figures from the matches among its
+ * players only; the names, places and order are those of the group's `standings` rows, so no name is repeated here.
+ */
+export const publicSmallTableSchema = z.strictObject({
+  rows: z.array(z.strictObject({
+    playerId: z.string(),
+    played: z.number().int(),
+    won: z.number().int(),
+    lost: z.number().int(),
+    setsFor: z.number().int(),
+    setsAgainst: z.number().int(),
+    pointsFor: z.number().int(),
+    pointsAgainst: z.number().int(),
+  })),
+  /** What separated the players, in order, each with the players it was applied to. */
+  steps: z.array(z.strictObject({ by: z.enum(['wins', 'sets', 'points']), playerIds: z.array(z.string()) })),
+  /**
+   * Only for a table that separated nobody, what comes after it: the group's other results (`group_matches`), then for
+   * players still level the organiser (`organiser`, or `organiser_decided` once settled), the
+   * matches of those who can go through (`eligible`), or a shared place (`shared`).
+   */
+  after: z.array(z.enum(['group_matches', 'organiser', 'organiser_decided', 'eligible', 'shared'])),
+});
+
 export const publicGroupSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
   standings: z.array(publicStandingRowSchema),
+  smallTables: z.array(publicSmallTableSchema),
   fixtures: z.array(publicFixtureSchema),
 });
 

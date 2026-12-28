@@ -87,9 +87,43 @@ export interface GroupPlayerStats {
   readonly h2hAgainst?: Readonly<Record<string, HeadToHeadRecord>>;
 }
 
+/** One player's figures in a small table: only the matches against its other players (RUL-008 item 6). */
+export interface SmallTableRow {
+  readonly playerId: string;
+  readonly played: number;
+  readonly won: number;
+  readonly lost: number;
+  readonly setsFor: number;
+  readonly setsAgainst: number;
+  readonly pointsFor: number;
+  readonly pointsAgainst: number;
+}
+
+export type SmallTableCriterion = 'wins' | 'sets' | 'points';
+
+/** One step of a small table: these players were level until `by` separated at least one of them from the others. */
+export interface SmallTableStep {
+  readonly by: SmallTableCriterion;
+  readonly playerIds: readonly string[];
+}
+
+/**
+ * A head-to-head table the ranking used (RUL-008 items 3 and 6). One of two players is the pair an earlier small table
+ * left level: their own match decides. Rows and steps are in the order of the ranking.
+ */
+export interface SmallTable {
+  readonly rows: readonly SmallTableRow[];
+  /** What separated the players, in the order it was applied: wins, then sets, then points. Empty when `level`. */
+  readonly steps: readonly SmallTableStep[];
+  /** The table separated nobody: the criteria after head-to-head decide, then the admin (item 4). */
+  readonly level: boolean;
+}
+
 export interface GroupRankingResult {
   readonly ranking: readonly string[]; // ordered playerIds
   readonly tiedGroups: readonly (readonly string[])[]; // ties that criteria could not break
+  /** The small tables used, in the order they were used (item 6); a tie of only two players has none. */
+  readonly smallTables: readonly SmallTable[];
 }
 
 /**
@@ -101,9 +135,11 @@ export function rankGroup(
   players: readonly GroupPlayerStats[],
   criteria: readonly RankingCriterion[] = DEFAULT_RANKING_CRITERIA,
 ): GroupRankingResult {
+  const used: SmallTable[] = [];
+  const headToHead = (tier: readonly GroupPlayerStats[]) => splitHeadToHead(tier, tier.length > 2 ? used : []);
   let tiers: GroupPlayerStats[][] = players.length === 0 ? [] : [[...players]];
   for (const criterion of criteria) {
-    tiers = tiers.flatMap((tier) => (tier.length <= 1 ? [tier] : criterion === 'head_to_head' ? splitHeadToHead(tier) : splitBy(tier, valueOf(criterion))));
+    tiers = tiers.flatMap((tier) => (tier.length <= 1 ? [tier] : criterion === 'head_to_head' ? headToHead(tier) : splitBy(tier, valueOf(criterion))));
   }
   const ranking: string[] = [];
   const tiedGroups: string[][] = [];
@@ -111,7 +147,14 @@ export function rankGroup(
     for (const p of tier) ranking.push(p.playerId);
     if (tier.length > 1) tiedGroups.push(tier.map((p) => p.playerId));
   }
-  return { ranking, tiedGroups };
+  const place = new Map(ranking.map((id, i) => [id, i]));
+  const byPlace = (a: string, b: string) => place.get(a)! - place.get(b)!;
+  const smallTables = used.map((t) => ({
+    ...t,
+    rows: [...t.rows].sort((a, b) => byPlace(a.playerId, b.playerId)),
+    steps: t.steps.map((step) => ({ ...step, playerIds: [...step.playerIds].sort(byPlace) })),
+  }));
+  return { ranking, tiedGroups, smallTables };
 }
 
 /** An exact fraction with a positive denominator, compared without rounding (higher is better). */
@@ -151,25 +194,41 @@ function splitBy(tier: readonly GroupPlayerStats[], value: Value): GroupPlayerSt
 /**
  * RUL-008 item 3: the mini-table of the matches among the tied players only (matches won, then set and point difference),
  * counting the matches played so far; the players it leaves level are compared again among themselves, until it separates
- * no one more.
+ * no one more. Each table is added to `used` as it is used (item 6).
  */
-function splitHeadToHead(tier: readonly GroupPlayerStats[]): GroupPlayerStats[][] {
+function splitHeadToHead(tier: readonly GroupPlayerStats[], used: SmallTable[]): GroupPlayerStats[][] {
   const ids = new Set(tier.map((p) => p.playerId));
-  const mini = (p: GroupPlayerStats) => {
-    let won = 0, sets = 0, points = 0;
+  const mini = (p: GroupPlayerStats): SmallTableRow => {
+    let won = 0, lost = 0, setsFor = 0, setsAgainst = 0, pointsFor = 0, pointsAgainst = 0;
     for (const [opp, rec] of Object.entries(p.h2hAgainst ?? {})) {
       if (!ids.has(opp)) continue;
       won += rec.matchesWon;
-      sets += rec.setsWon - rec.setsLost;
-      points += rec.pointsWon - rec.pointsLost;
+      lost += rec.matchesLost;
+      setsFor += rec.setsWon;
+      setsAgainst += rec.setsLost;
+      pointsFor += rec.pointsWon;
+      pointsAgainst += rec.pointsLost;
     }
-    return { won, sets, points };
+    return { playerId: p.playerId, played: won + lost, won, lost, setsFor, setsAgainst, pointsFor, pointsAgainst };
   };
-  const m = new Map(tier.map((p) => [p.playerId, mini(p)]));
+  const rows = new Map(tier.map((p) => [p.playerId, mini(p)]));
+  const figures: ReadonlyArray<readonly [SmallTableCriterion, (r: SmallTableRow) => number]> = [
+    ['wins', (r) => r.won],
+    ['sets', (r) => r.setsFor - r.setsAgainst],
+    ['points', (r) => r.pointsFor - r.pointsAgainst],
+  ];
+  const steps: SmallTableStep[] = [];
   let blocks: GroupPlayerStats[][] = [[...tier]];
-  for (const key of ['won', 'sets', 'points'] as const) {
-    blocks = blocks.flatMap((b) => (b.length <= 1 ? [b] : splitBy(b, (p) => whole(m.get(p.playerId)![key]))));
+  for (const [by, figure] of figures) {
+    blocks = blocks.flatMap((b) => {
+      if (b.length <= 1) return [b];
+      const split = splitBy(b, (p) => whole(figure(rows.get(p.playerId)!)));
+      if (split.length > 1) steps.push({ by, playerIds: b.map((p) => p.playerId) });
+      return split;
+    });
   }
-  if (blocks.length === 1) return blocks;
-  return blocks.flatMap((b) => (b.length <= 1 ? [b] : splitHeadToHead(b)));
+  const level = blocks.length === 1;
+  used.push({ rows: [...rows.values()], steps, level });
+  if (level) return blocks;
+  return blocks.flatMap((b) => (b.length <= 1 ? [b] : splitHeadToHead(b, used)));
 }

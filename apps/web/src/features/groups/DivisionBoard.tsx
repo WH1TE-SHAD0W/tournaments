@@ -26,7 +26,7 @@ import {
   type BoardGroup,
   type StagedChange,
 } from './groups-model';
-import { fixturesOfRound, restingNames, roundsOf, scheduleOf, standingsKey, standingsOf, type GroupSchedule } from './schedule-model';
+import { fixturesOfRound, restingNames, roundsOf, scheduleOf, smallTablesOf, standingsKey, standingsOf, type GroupSchedule } from './schedule-model';
 import { LockedMovePanel } from './LockedMovePanel';
 import { PlayerName } from '@/components/PlayerName';
 import { playerNameText } from '@/lib/player-name';
@@ -234,6 +234,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
   const lockOffered = nextStageMove(division.stage)?.kind === 'lock';
   const schedule = scheduleQuery.data ? scheduleOf(scheduleQuery.data, divisionId) : undefined;
   const standings = live && scheduleQuery.data ? standingsOf(scheduleQuery.data, divisionId) : undefined;
+  const smallTables = live && scheduleQuery.data ? smallTablesOf(scheduleQuery.data, divisionId) : undefined;
   const activeGroup: BoardGroup | undefined = groups.find((g) => g.id === scheduleChoice?.groupId) ?? groups[0];
   const activeRound = scheduleChoice && activeGroup && scheduleChoice.groupId === activeGroup.id ? scheduleChoice.round : 'all';
   const scheduleGroup: GroupSchedule | undefined = schedule?.find((g) => g.id === activeGroup?.id);
@@ -448,6 +449,7 @@ export function DivisionBoard({ division, divisions }: { division: AdminDivision
                   if (canSwap(preview, draggedId, targetId)) stageSwap(draggedId, targetId);
                 }}
                 standings={standings?.get(group.id)}
+                smallTables={smallTables?.get(group.id)}
               />
             ))}
           </div>

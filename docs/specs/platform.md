@@ -286,6 +286,8 @@ The conventions every module follows, and what it takes to run the app reliably 
      failed (exit code 1), was not uploaded (2), was skipped during a deploy (0, no dump) or was not this node's turn
      (3) makes no call. Checked by a test of the backup script with a stand-in for the call, one case per outcome, and on
      staging: with the backups stopped, the phone gets an alert, and it clears after they start again.
+  4. The export and import of ADM-023 are a second, separate way: the admin takes a plain copy by hand and keeps it. They
+     do not replace, stop or change these backups or `compose/restore.sh`, and need no key. Both use the same file format.
 - **Default:** exactly one node uploads each run: the first streaming standby in the inventory's order, or the leader
   if there is none. Object names are `production/<UTC date>/<UTC time>.dump.age`. The VM keeps the newest 288 dumps
   (24 hours). The bucket's token is an Object Read & Write token scoped to that one bucket (R2 offers no write-only token); the script only uploads. Deleting the dumps is a lifecycle rule on the
@@ -302,6 +304,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   outside DkIT, taken from a standby of the PLT-015 cluster; the restore steps move to
   `docs/runbooks/backup-and-monitoring.md`; the Default (rsync to a backup host, 96 dumps) is replaced. 2026-12-21: owner's answer (#1349): R2 has no write-only token, so the Default names a read & write token scoped to the one bucket. 2026-12-21: item 1 and the Default delivered by #1352 (cluster and single node). 2026-12-21: item 2's restore steps moved to `docs/runbooks/backup-and-monitoring.md` by #1358. 2026-12-24: owner asked (#1545, 2026-12-24): item 3 added; its Default settled by
   default, 2026-12-24. 2026-12-24: item 3's call built by #1545.
+  2026-12-28: item 4 added with ADM-023 (#1649), settled by default, 2026-12-28.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
@@ -329,8 +332,8 @@ The conventions every module follows, and what it takes to run the app reliably 
      only in the main entry, never in `pipeline.yml`. Stages run in order; the jobs inside a stage run in parallel:
      - stage 1: `checks` (lint, type check, no tracked `.env`, schema matches migrations, i18n keys, build),
        `factory` and, on pull requests only, `pr-body`;
-     - stage 2, after stage 1: `tests` (rules and web, server 1/2, server 2/2), `playwright-webkit` (1/3 to 3/3)
-       and `image smoke`;
+     - stage 2, after stage 1: `tests` (rules and web, server 1/2, server 2/2), `playwright-webkit` (1/6 to 6/6, each
+       within 20 minutes) and `image smoke`;
      - the `ci` gate, green only when every job before it passed.
 
      The **pull request entry** (`.github/workflows/pr.yml`, a pull request to `main`) runs only these stages: it
@@ -349,7 +352,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   `main`, because that commit's own run deploys it, so an older version never lands after a newer one. A manual run
   takes an optional `sha`: given, it deploys the image already in GHCR for that commit on `main`, with no checks,
   tests or build; empty, it runs the whole chain for the head of `main`. The required status checks keep their job
-  names (`checks`, `tests (…)`, `playwright-webkit (n/3)`, `image smoke`, `ci`, `factory`, `pr-body`); GitHub
+  names (`checks`, `tests (…)`, `playwright-webkit (n/6)`, `image smoke`, `ci`, `factory`, `pr-body`); GitHub
   reports a reusable workflow's jobs with the calling job's name in front (`pipeline / checks`), so branch
   protection is changed to the reported names before the pipeline is merged. `status-labels` stays in its own
   workflow (`issue-status.yml`) and keeps its name.
@@ -362,7 +365,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: items 2 and 5 point to PLT-018, the Hetzner fallback, added at the owner's request (#1629).
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: items 2 and 5 point to PLT-018, the Hetzner fallback, added at the owner's request (#1629). 2026-12-28: owner's decision (#1678): the
+  WebKit tests run in 6 shards with a 20-minute limit each, instead of 3 shards and 15 minutes (item 7, Default).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented

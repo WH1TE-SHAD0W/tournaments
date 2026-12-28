@@ -88,9 +88,17 @@ play shows its points live, tap by tap. A list that cannot be loaded says so, wi
 looks like an empty list.
 
 **Skupiny (groups).** One card per locked group of every division, with its table (place, **Z** matches
-played, **V** won, **P** lost, sets and points, RUL-007, RUL-008; a walkover counts as played for both players), how many of its matches are played, and its matches with their results
+played, **V** won, **P** lost, **Sety** sets won and lost, **Body v setoch** the points won and lost in those sets, RUL-008; a walkover counts as played for both players and adds no points unless it was recorded as 11:0 sets), how many of its matches are played, and its matches with their results
 (DSH-004 item 1). Tied players share a place. A group appears once the organisers lock it. The table
 updates by itself when a match finishes.
+
+**The small table of a tie.** When three or more players of a group are level on wins, the matches among them decide
+(RUL-008 item 3). Once those are all played, "Vzájomná tabuľka" appears below the group's table, with the same columns
+counted only from those matches, and a line saying what decided, for example "Rozhodol rozdiel setov: …" with each
+player's figure (DSH-004 item 6). This is why a player can stand above one with better sets in the whole group. Players
+it leaves level get the next small table, or one line with their match when they are two. When it separates nobody, the
+line says that all the group's matches decided, that the organiser decides (or decided), that the matches of
+the players who can go through decided (a club or withdrawn player is in the tie), or that the players share the place. A tie of only two players has no small table: their match decided it.
 
 **Who goes through.** The card's corner says how many go through ("2 postupujúci" per group, or a number for
 the whole division). Players who go through are green and marked "POSTUPUJE", with a green line under the last
