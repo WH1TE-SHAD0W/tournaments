@@ -109,6 +109,24 @@ describe('DIV-015: the categories screen works with two pools', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ pool: 'sstz', phase: 1 }));
   });
 
+  it('DIV-015 AC2: the toggle waits while a change is being saved, so its answer is not lost', async () => {
+    fakeServer([divisions[0]]);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const plain = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method?.toUpperCase() === 'POST') await held;
+      return plain(input, init);
+    }));
+    renderScreen({ pool: 'sstz' });
+    fireEvent.click(await screen.findByTestId('age-timeline-gap'));
+    await waitFor(() => expect(toggle('regular')).toBeDisabled());
+    answer();
+    await waitFor(() => expect(toggle('regular')).toBeEnabled());
+  });
+
   it('DIV-015 AC3: a start counts only the players of the category\'s own pool', () => {
     const rules = divisions.map((d) => ({ ...d, sexRule: 'any' as const, stage: 'pool' as const, pool: d.pool as 'regular' | 'sstz' }));
     const counted = [

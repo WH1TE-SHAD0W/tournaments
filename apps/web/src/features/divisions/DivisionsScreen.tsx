@@ -2,7 +2,7 @@ import './divisions.css';
 import '../admin/admin-dialog.css';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, GitMerge, Layers, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PlayerPool } from '@tournaments/rules';
@@ -120,12 +120,14 @@ export function DivisionsScreen({ pool, onPoolChange }: DivisionsScreenProps = {
   const shown = pool ?? ownPool;
   // The same query as the pool's screen (one request): the numbers count the active players of each pool.
   const players = useQuery({ queryKey: membershipKey, queryFn: () => adminRequest(queryClient, fetchMembership), retry: false }).data;
+  // While a change is being saved the toggle waits: the other pool's screen would lose its answer and its lock.
+  const saving = useIsMutating() > 0;
   const countOf = (side: PlayerPool) => players?.filter((player) => player.status === 'active' && (player.pool ?? 'regular') === side).length;
 
   return (
     <div className="admin-screen-content admin-divisions">
       <div className="admin-division-pools">
-        <span className="groups-picker-label" id="divisions-pool-label">
+        <span className="admin-muted-count" id="divisions-pool-label">
           {t('pool.label')}
         </span>
         <ul className="admin-table-picker" aria-labelledby="divisions-pool-label">
@@ -136,6 +138,7 @@ export function DivisionsScreen({ pool, onPoolChange }: DivisionsScreenProps = {
                 <PickToggle
                   wide
                   pressed={shown === side}
+                  disabled={saving}
                   data-testid={`pool-toggle-${side}`}
                   onClick={() => {
                     if (side === shown) return;
