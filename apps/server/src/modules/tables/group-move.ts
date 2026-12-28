@@ -1,3 +1,4 @@
+import { compareDivisions, poolDivisionName } from '@tournaments/rules';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -120,6 +121,7 @@ export async function readBoardGroups(db: Db, tournamentIdInput?: string): Promi
     .select({
       id: groups.id, name: groups.name, tableId: groups.tableId, updatedAt: groups.updatedAt,
       divisionId: divisions.id, divisionName: divisions.name,
+      pool: divisions.pool, minAge: divisions.minAge, sexRule: divisions.sexRule,
     })
     .from(groups)
     .innerJoin(divisions, eq(divisions.id, groups.divisionId))
@@ -143,7 +145,7 @@ export async function readBoardGroups(db: Db, tournamentIdInput?: string): Promi
   });
   const order = (a: (typeof entries)[number], b: (typeof entries)[number]) =>
     Number(b.started) - Number(a.started) || a.row.updatedAt.getTime() - b.row.updatedAt.getTime() || b.left - a.left ||
-    collator.compare(a.row.divisionName, b.row.divisionName) || collator.compare(a.row.name, b.row.name) || (a.row.id < b.row.id ? -1 : 1);
+    compareDivisions({ ...a.row, name: a.row.divisionName }, { ...b.row, name: b.row.divisionName }) || collator.compare(a.row.name, b.row.name) || (a.row.id < b.row.id ? -1 : 1);
 
   const tableIds = new Set(entries.flatMap((e) => [...e.tablesHere]));
   for (const tableId of tableIds) {
@@ -153,7 +155,7 @@ export async function readBoardGroups(db: Db, tournamentIdInput?: string): Promi
       id: e.row.id,
       name: e.row.name,
       divisionId: e.row.divisionId,
-      divisionName: e.row.divisionName,
+      divisionName: poolDivisionName(e.row.divisionName, e.row.pool),
       matchesLeft: e.left,
       started: e.started,
       tableId: e.row.tableId,

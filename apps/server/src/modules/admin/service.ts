@@ -1,3 +1,5 @@
+import { poolDivisionName } from '@tournaments/rules';
+import { divisionOrder } from '../divisions/order.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { asc, eq, sql } from 'drizzle-orm';
 import { isSetFinished } from '@tournaments/rules';
@@ -49,6 +51,7 @@ export async function exportMatchesCsv(db: Db, language: string = defaultExportL
         .select({
           id: matches.id,
           division: divisions.name,
+          pool: divisions.pool,
           stage: matches.stage,
           group: groups.name,
           round: matches.round,
@@ -72,7 +75,7 @@ export async function exportMatchesCsv(db: Db, language: string = defaultExportL
         // ADM-011 item 3: only the route's tournament; left out (the old mount, platform admins), every match.
         .where(tournamentId === undefined ? undefined : eq(divisions.tournamentId, tournamentId))
         .orderBy(
-          sql`${divisions.name} COLLATE "sk_sk_icu" ASC`,
+          ...divisionOrder(),
           sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,
           sql`${groups.name} COLLATE "sk_sk_icu" ASC NULLS FIRST`,
           asc(matches.round),
@@ -99,7 +102,7 @@ export async function exportMatchesCsv(db: Db, language: string = defaultExportL
     const sets = setsByMatch.get(r.id) ?? [];
     const won = setsWonBySide(r, sets);
     return [
-      r.division,
+      poolDivisionName(r.division, r.pool),
       labels.stage[r.stage],
       r.group,
       r.round,

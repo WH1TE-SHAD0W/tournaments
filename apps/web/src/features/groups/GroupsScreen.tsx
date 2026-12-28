@@ -8,11 +8,10 @@ import { PickToggle } from '@/components/PickToggle';
 import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { usePublicLive } from '../dashboard/usePublicLive';
-import { sortDivisionsByAge, type AdminDivision } from '../divisions/divisions-model';
+import { listedDivisions, type AdminDivision } from '../divisions/divisions-model';
 import { fetchDivisions } from './api';
 import { DivisionBoard } from './DivisionBoard';
 import { divisionsShown, hasGroups, toggleDivision } from './division-toggles';
-import { byPool } from './pool-names';
 
 interface GroupsScreenProps {
   /** The divisions that are on, from the URL (`?divisions=`, DIV-013 Default); undefined: the screen's own choice. */
@@ -37,10 +36,7 @@ export function GroupsScreen({ selected, onSelectedChange }: GroupsScreenProps =
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
   // Both pools, the normal ones first, each in the order of the divisions screen (DIV-001 item 9); an SSTZ category is
   // named with its pool everywhere on the page (DIV-013 item 5, DIV-015 item 8).
-  const divisions: AdminDivision[] = useMemo(
-    () => byPool(sortDivisionsByAge(divisionsQuery.data ?? []), (name) => t('sstzName', { name })),
-    [divisionsQuery.data, t],
-  );
+  const divisions: AdminDivision[] = useMemo(() => listedDivisions<AdminDivision>(divisionsQuery.data ?? []), [divisionsQuery.data]);
   const shown = divisionsShown(divisions, chosen);
   const shownIds = shown.map((d) => d.id);
 

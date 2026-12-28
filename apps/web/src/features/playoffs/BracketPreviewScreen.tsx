@@ -16,7 +16,7 @@ import { FinalPlacingsPanel } from './FinalPlacingsPanel';
 import { PlayoffMatchesPanel } from './PlayoffMatchesPanel';
 import { OneGroupRuleForm, QualifierRuleForm } from './QualifierRuleForm';
 import { fetchMembership, membershipKey } from '../divisions/divisions-api';
-import { membersByDivision } from '../divisions/divisions-model';
+import { listedDivisions, membersByDivision } from '../divisions/divisions-model';
 import { QualifiersPanel } from './QualifiersPanel';
 import { TieNotice, TieResolution } from './TieResolution';
 import { UnplayedMatchesPanel } from './UnplayedMatchesPanel';
@@ -59,7 +59,8 @@ export function BracketPreviewScreen({
   const setChosenDivision = (id: string) => (onChooseDivision ? onChooseDivision(id) : setOwnChoice(id));
 
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
-  const divisions = divisionsQuery.data ?? [];
+  // DIV-015 item 8: both pools, the normal ones first, an SSTZ category named with its pool.
+  const divisions = listedDivisions(divisionsQuery.data ?? []);
   const divisionId = divisions.some((d) => d.id === chosenDivision) ? chosenDivision : (divisions[0]?.id ?? null);
   const division = divisions.find((d) => d.id === divisionId);
 

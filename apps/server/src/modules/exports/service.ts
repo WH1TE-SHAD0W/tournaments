@@ -1,3 +1,4 @@
+import { poolDivisionName } from '@tournaments/rules';
 import { createHash } from 'node:crypto';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -52,7 +53,7 @@ export async function loadDivisionResults(db: Db, divisionId: string): Promise<D
     .sort((a, b) => a.place - b.place || collator.compare(a.name, b.name));
   return {
     tournament: { id: tournament.id, name: tournament.name, date: tournament.date, venue: tournament.venue },
-    division: { id: division.id, name: division.name },
+    division: { id: division.id, name: poolDivisionName(division.name, division.pool) },
     placings,
   };
 }

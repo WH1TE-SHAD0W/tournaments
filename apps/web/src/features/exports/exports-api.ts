@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
 import { adminKey, adminRequest } from '../admin/admin-api';
+import { listedDivisions } from '../divisions/divisions-model';
 
 /** A division as the export screen needs it: its id and its public name. */
 export interface ExportDivision {
@@ -30,7 +31,8 @@ export const exportPlacingsKey = (divisionId: string) => adminKey('exports', 'pl
 export function fetchExportDivisions(queryClient: QueryClient): Promise<ExportDivision[]> {
   return adminRequest(queryClient, async () => {
     const list = await (await api.api.admin.divisions.$get()).json();
-    return list.map((division) => ({ id: division.id, name: division.name }));
+    // DIV-015 item 8: both pools, in order, an SSTZ category named with its pool.
+    return listedDivisions(list).map((division) => ({ id: division.id, name: division.name }));
   });
 }
 
