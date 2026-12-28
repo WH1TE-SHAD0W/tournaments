@@ -164,14 +164,15 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. A player's check is in one of these states: waiting, found (clear or unclear, DET-004 item 8), no match, or manual review
+  1. A player's check is in one of these states: not checked, waiting, found (clear or unclear, DET-004 item 8), no match, or
+     manual review
      with its reason (the register refused or did not answer, its page has changed, too many people, or a name of one word).
   2. An answer without the parts the app reads is `FORMAT_CHANGED` and leads to manual review. "No match" needs a complete
      answer in the register's usual shape.
   3. A new failure keeps the people found by an earlier check of the same name.
   4. A player is checked once at a time, also when two servers run or the organiser presses the button twice.
 - **History:** 2026-12-28: new; manual review instead of endless retries from the owner's notes, the rest settled by default,
-  2026-12-28.
+  2026-12-28. 2026-12-28: owner's answer (Q1): "not checked" is a state of its own, never "no match" (item 1, DET-010 item 2).
 
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
@@ -228,7 +229,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
      | Value | When |
      |---|---|
-     | "Neoverované" | the player was never queued, or the automatic check is off (DET-001, DET-011) |
+     | "Neoverované" | not checked (`unchecked`): the player was never queued, their queue was emptied before a result, or the automatic check is off (DET-001, DET-011) |
      | "Čaká" | in the queue |
      | "Skontrolovať ručne" | manual review (DET-005) |
      | "Nenájdený" | no match |
@@ -322,8 +323,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      registration numbers in the answer for men, null until DET-004 item 5 needs it), `fetched_at` and `expires_at`
      (timestamp with time zone, not null; index on `expires_at`). "Too many" is a `found_count` over 240 with no people.
   2. **The detections and the queue.** Table `player_detections`, at most one row per player: `player_id` (uuid, primary key,
-     references `players.id`, deleted with it), `state` (enum `detection_state`: `waiting`, `found`, `none`,
-     `manual_review`, not null), `reason` (text, nullable), `people` (`jsonb`, not null, default `[]`), `found_count`
+     references `players.id`, deleted with it), `state` (enum `detection_state`: `unchecked`, `waiting`, `found`, `none`,
+     `manual_review`, not null, default `unchecked`), `reason` (text, nullable), `people` (`jsonb`, not null, default `[]`), `found_count`
      (integer, not null, default 0), `decision` (enum `detection_decision`: `confirmed`, `rejected`, nullable),
      `decided_numbers` (`jsonb`, not null, default `[]`), `attempts` (integer, not null, default 0), `next_attempt_at`
      (index), `checked_at` and `decided_at` (each timestamp with time zone, nullable).
@@ -345,7 +346,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   approved. 2026-12-28: owner: the licence is also a column in the database: item 3 added; two columns, the date and
   active or not, settled by default. 2026-12-28: owner: everything has a manual override (#1654): item 4 added, one of its
   columns on `tournaments`. 2026-12-28: owner's decision: the SSTZ work is needed before the 29 December event, migration
-  included (item 6).
+  included (item 6). 2026-12-28: owner's answer (Q1 from the build of #1657): `detection_state` has a fifth value,
+  `unchecked`, the column's default, for a row made before any check (a toggle or decision by hand, DET-011) and for a
+  player whose queue was emptied (item 2).
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted
@@ -364,7 +367,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      znova" still works.
   5. **The check of the tournament.** A switch in "Detekcie" turns the automatic check on or off for the whole tournament.
      It is on by default (`tournaments.detection_on`, DET-010 item 4). Turning it off empties its queue and keeps what was
-     found; turning it on again queues the players who have no result.
+     found (a waiting player with no earlier result goes back to "not checked"); turning it on again queues the players who
+     have no result.
   6. What was set by hand always wins: no check, retry or renewed licence changes it; a new finding can only put the player
      back to "Na kontrolu" (DET-008 item 2). It is marked "ručne", and setting it
      back ("Podľa registra", taking a decision back) lets the register decide again.
