@@ -1,7 +1,7 @@
 /*
  * DSH-007 item 18 (#1698): the projector mode, in the style of the owner's design "Choppa — Práve pri stole": full-width
  * bars, cards edge to edge, heavy type and strong contrast. The header and the table card carry the design's classes in
- * their components; the other pages (standings, bracket, sponsors, support), which the design does not draw, are the TV's
+ * their components; the other pages (standings, sponsors, support), which the design does not draw, are the TV's
  * own, given the design's colours by mapping the theme's variables here, and its weights and sizes below.
  */
 .tv-projector {
@@ -57,7 +57,7 @@
 .tv-projector > .tv-fit { margin: 10px; }
 .tv-projector .tv-fit-inner { display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1024px) and (min-height: 600px) { .tv-projector .tv-fit-inner { min-height: 100%; } }
-.tv-projector .tv-fit-inner > :not(.tv-wall) { align-self: start; }
+.tv-projector .tv-fit-inner > :not(.tv-wall, .tv-playoff) { align-self: start; }
 
 /* The bottom bar, with the rotation controls in the design's buttons. */
 .tv-projector[data-view] > .tv-footer { box-sizing: border-box; align-items: center; border-top: 2px solid var(--projector-bar-line); padding: 5px 20px; background: var(--projector-bar); font: 800 12px 'Geist Variable', 'Geist', sans-serif; letter-spacing: .05em; }
@@ -91,29 +91,6 @@
 .tv-projector .tv-standings-row > strong { color: var(--projector-figure); font-size: clamp(24px, 1.9vw, 36px); font-weight: 800; }
 .tv-projector .tv-standings-player b { min-width: 24px; color: var(--projector-accent-text); }
 .tv-projector .tv-standings-division-title { font-weight: 800; }
-
-/* The bracket: the public sheet, drawn as large as the page allows. The heading names the division, so the sheet's own
-   head is left out, and the podium and the third-place match stand beside the board instead of under it
-   (`tvProjectorBracketZoom` counts on both). */
-.tv-projector .tv-bracket .playoffs-view { padding: 0; }
-.tv-projector .tv-bracket .bracket-head { display: none; }
-.tv-projector .tv-bracket .bracket-scroll { padding: 0; }
-@media (min-width: 1024px) and (min-height: 600px) {
-  .tv-projector .tv-bracket .sheet-board { min-height: 270px; }
-  .tv-projector .tv-bracket :is(.bracket-podium, .bracket-third) { position: absolute; left: calc(100% + 40px); margin: 0 !important; }
-  .tv-projector .tv-bracket .bracket-podium { top: 0; }
-  .tv-projector .tv-bracket .bracket-third { top: 130px; }
-}
-/* Below the TV layout the page scrolls: the results stay under the board, which scrolls sideways in its own frame. */
-@media not ((min-width: 1024px) and (min-height: 600px)) { .tv-projector .tv-bracket .bracket-scroll { overflow-x: auto; } }
-.tv-projector .tv-bracket .sheet-box { border-color: var(--projector-card-line); background: var(--projector-card); color: var(--projector-text); font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
-.tv-projector .tv-bracket .sheet-box > strong { color: var(--projector-figure); font-size: 15px; font-weight: 800; }
-.tv-projector .tv-bracket .bracket-winner { font-weight: 800; }
-.tv-projector .tv-bracket .bracket-match-live .sheet-box { border-color: var(--projector-accent); }
-.tv-projector .tv-bracket .bracket-round-name { font-size: 11px; font-weight: 800; }
-.tv-projector .tv-bracket .bracket-match-head { font-size: 9px; font-weight: 700; }
-.tv-projector .tv-bracket .bracket-lines path { stroke-opacity: 1; stroke-width: 1.5; }
-.tv-projector .tv-bracket :is(.bracket-live-label, .bracket-podium-filled[data-place='1'] b) { color: var(--projector-accent-text); }
 
 /* The sponsors and the support page. */
 .tv-projector .tv-sponsors { --name: clamp(24px, 2vw, 40px); --text: clamp(16px, 1.25vw, 24px); }

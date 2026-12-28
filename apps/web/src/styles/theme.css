@@ -26,6 +26,12 @@
   --color-danger: var(--danger);
   --font-sans: 'Geist Variable', 'Geist', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
+  --color-projector-match-line: var(--projector-match-line);
+  --color-projector-score-idle: var(--projector-score-idle);
+  --color-projector-set-badge: var(--projector-set-badge);
+  --color-projector-place-2: var(--projector-place-2);
+  --color-projector-place-3: var(--projector-place-3);
+  --font-projector: 'Geist Variable', 'Geist', sans-serif;
   --color-projector-wall: var(--projector-wall);
   --color-projector-bar: var(--projector-bar);
   --color-projector-bar-line: var(--projector-bar-line);
@@ -108,6 +114,11 @@
   --projector-on-score: #FFFFFF;
   --projector-live: #34D399;
   --projector-called: #FFB340;
+  --projector-match-line: #5A6B88;
+  --projector-score-idle: #1B2334;
+  --projector-set-badge: #34D399;
+  --projector-place-2: #CBD5E1;
+  --projector-place-3: #C26A27;
 }
 
 .light, .light-mode {
@@ -158,6 +169,11 @@
   --projector-on-score: #FFFFFF;
   --projector-live: #047857;
   --projector-called: #B45309;
+  --projector-match-line: #64748B;
+  --projector-score-idle: #F1F5F9;
+  --projector-set-badge: #34D399;
+  --projector-place-2: #E2E8F0;
+  --projector-place-3: #D98A4B;
 }
 
 @layer base {

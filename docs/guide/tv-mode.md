@@ -116,7 +116,13 @@ pages, live scores and controls with bigger type and stronger contrast:
 - The queue lists the next two games. A time-out shows as a frame under the names with the player and the countdown.
 - The header has the page's name, **Prítomní**, **Hrajú**, the progress and the page (**Strana 1 / 2**). A paused TV shows
   **POZASTAVENÉ** there, in the place of **NAŽIVO**.
-- The podium and the third-place match stand to the right of the bracket.
+- The bracket page shows the round being played, up to four matches at a time, very large: the table, the names, the sets won
+  and, in a match in play, the points. Beside them stand the matches their winners go to. A bigger round is split into parts, each a page
+  with its own dot and the bracket's page time (**Strana 1 / 2**); a round of 16 matches is four parts. When the last match of a round
+  is finished, the page moves on to the next round by itself. A later match that can be played already (byes brought both
+  players there) has a page of its own after them, so no match in play is missing.
+- The small map on the right shows the whole bracket with the part on screen framed in orange, and matches in play in green.
+- From the semifinals on, one page shows the semifinals, the final, the third-place match and **Konečné poradie**.
 
 The button, now **Bežný vzhľad**, switches back. It fades out with the other controls. The choice is remembered on this
 computer only, for this tournament, also after a reload; without one the TV opens in its usual look. The mode follows the light
