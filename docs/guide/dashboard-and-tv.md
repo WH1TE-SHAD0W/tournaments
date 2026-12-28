@@ -27,6 +27,8 @@ is `/t/<id>/…`. The tabs at the top are **Stoly**, **Zápasy**, **Skupiny**, *
    bracket (**Pavúk play-off**) for 40 seconds, then the sponsors (**Partneri turnaja**), when there are any, for 20 seconds, and the support page (**Podpor nás**), while
    support is on, for 20 seconds.
 
+If the projector shows the TV too dark or too small, move the mouse and press **Režim pre projektor** at the top right.
+
 Details: [tv-mode.md](tv-mode.md).
 
 ## For the players

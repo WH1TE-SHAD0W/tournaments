@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer as createNetServer } from 'node:net';
 import { resolve } from 'node:path';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 
 // #1310, #1318: every TV page fits 1920×1080 (DSH-007 AC1, AC3), the group standings split per division into pages of
 // whole groups, all shown in the same round with a STRANA x / y pill, and two divisions' brackets show in turn, scaled
@@ -498,6 +498,68 @@ async function controlsProblems(page: Page): Promise<string[]> {
   });
 }
 
+/** DSH-007 AC18: what a viewer would see cut off in the projector mode at 1920×1080, on the page on screen. */
+async function projectorProblems(page: Page): Promise<string[]> {
+  await wakeControls(page);
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const root = document.scrollingElement ?? document.documentElement;
+    if (root.scrollHeight > window.innerHeight + 1 || root.scrollWidth > window.innerWidth + 1) out.push('the page scrolls');
+    const inside = (el: Element, box: DOMRect) => {
+      const r = el.getBoundingClientRect();
+      return r.width === 0 || r.height === 0 || (r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1);
+    };
+    const boxOf = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const [header, room, footer] = [boxOf('.tv-header'), boxOf('.tv-fit'), boxOf('.tv-footer')];
+    if (header.bottom > room.top + 1 || room.bottom > footer.top + 1 || footer.bottom > window.innerHeight + 1) out.push('the header, the room and the footer meet');
+    const within = (selector: string, box: DOMRect) =>
+      document.querySelectorAll(selector).forEach((el) => {
+        if (!inside(el, box)) out.push(`cut off: ${el.getAttribute('class')} "${el.textContent?.slice(0, 30)}"`);
+      });
+    within('.tv-fit-inner > *, .tv-wall-card, .tv-group-card, .tv-bracket .sheet-box', room);
+    within('.tv-header *', header);
+    document.querySelectorAll('.tv-fit-inner .tv-wall-card, .tv-fit-inner .tv-group-card').forEach((card) => {
+      const box = card.getBoundingClientRect();
+      card.querySelectorAll('*:not(.sr-only)').forEach((el) => {
+        if (!inside(el, box) || (el instanceof HTMLElement && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1)) out.push(`overflows its card: ${el.getAttribute('class')} "${el.textContent?.slice(0, 30)}"`);
+      });
+    });
+    // The parts of the header stand beside each other, never over each other.
+    const parts = [...document.querySelectorAll('.tv-header > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+    parts.slice(1).forEach((r, i) => {
+      if (r.left < parts[i]!.right - 1) out.push(`header parts ${i} and ${i + 1} meet`);
+    });
+    const b = boxOf('.tv-look-toggle');
+    if (b.width < 44 || b.height < 44) out.push(`the toggle is ${b.width}×${b.height}`);
+    return out.slice(0, 10);
+  });
+}
+
+/** Opens the TV in the projector mode in both themes and checks every page of the round from its dot; today's look after. */
+async function checkProjector(page: Page, web: string, testInfo: TestInfo, label: string) {
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((t) => {
+      localStorage.setItem('rally-theme', t);
+      localStorage.setItem('tv-look:current', 'projector');
+    }, theme);
+    await page.goto(`${web}/t/current/tv`);
+    await expect(page.locator('.tv-wall-card')).toHaveCount(6, { timeout: 30_000 });
+    await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+    const dots = page.locator('.tv-dot');
+    for (let i = 0; i < (await dots.count()); i += 1) {
+      await wakeControls(page);
+      await dots.nth(i).click();
+      await expect(dots.nth(i)).toHaveAttribute('aria-current', 'true');
+      await expect.poll(() => projectorProblems(page), { message: `projector ${theme}, ${label}, page ${i + 1}` }).toEqual([]);
+      await testInfo.attach(`tv-projector-${theme}-${label}-${i + 1}`, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+  }
+  await page.evaluate(() => {
+    localStorage.removeItem('rally-theme');
+    localStorage.removeItem('tv-look:current');
+  });
+}
+
 test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
   test.describe.configure({ mode: 'serial' });
   let stack: Stack | null = null;
@@ -513,7 +575,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     stack = null;
   });
 
-  test('DSH-007 AC1, AC3, AC4: 12 tables in deciding sets, every per-division standings page in one round and two brackets in turn, all within the screen', async ({ page }, testInfo) => {
+  test('DSH-007 AC1, AC3, AC4, AC18: 12 tables in deciding sets, every per-division standings page in one round and two brackets in turn, all within the screen', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
     test.setTimeout(480_000);
     const s = stack!;
@@ -566,8 +628,11 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     const footer = page.locator('footer.tv-footer');
     await expect(footer.getByRole('link', { name: 'Späť na turnaj' })).toBeVisible();
     const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled));
-    await expect(page.locator('main.tv-mode button:not(.tv-controls button)')).toHaveCount(supported ? 1 : 0);
+    await expect(page.locator('main.tv-mode button:not(.tv-controls button, .tv-look-toggle)')).toHaveCount(supported ? 1 : 0);
     if (supported) await expect(footer.getByRole('button', { name: 'Na celú obrazovku' })).toBeVisible();
+
+    // DSH-007 AC18: the same in the projector mode, both themes: the fullest cards.
+    await checkProjector(page, s.web, testInfo, 'deciding-sets');
 
     // Every group match is played; the brackets are confirmed after the group pages have been walked.
     for (const m of scoring) await finishDecider(request, s, m);
@@ -618,6 +683,9 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     // DSH-007 AC3, AC4: the STRANA x / y pill counts the standings pages across the divisions.
     expect(shown.map((p) => p.pill)).toEqual(shown.map((_, i) => `STRANA ${i + 1} / ${n}`));
 
+    // DSH-007 AC18: every standings page in the projector mode.
+    await checkProjector(page, s.web, testInfo, 'standings');
+
     // DSH-007 AC4 (#1503): with both brackets confirmed no group tables are left; each round is the tables, then one
     // division's bracket for 40 s, in turn.
     for (const division of [MEN, WOMEN]) {
@@ -655,6 +723,22 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     }
     expect(bracketDivisions.slice(0, 2).sort()).toEqual([MEN, WOMEN].sort());
     expect(bracketDivisions[2]).toBe(bracketDivisions[0]);
+
+    // DSH-007 AC18: the large bracket in the projector mode.
+    await checkProjector(page, s.web, testInfo, 'bracket');
+    // The same on smaller projectors: the bracket's own frame would hide what does not fit.
+    await page.evaluate(() => localStorage.setItem('tv-look:current', 'projector'));
+    for (const [width, height] of [[1280, 720], [1536, 864]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${s.web}/t/current/tv`);
+      await expect(page.locator('.tv-wall-card').first()).toBeVisible({ timeout: 30_000 });
+      const dots = page.locator('.tv-dot');
+      for (let i = 0; i < (await dots.count()); i += 1) {
+        await wakeControls(page);
+        await dots.nth(i).click();
+        await expect.poll(() => projectorProblems(page), { message: `projector at ${width}×${height}, page ${i + 1}` }).toEqual([]);
+      }
+    }
   });
 });
 

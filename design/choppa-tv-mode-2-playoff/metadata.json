@@ -1,0 +1,6 @@
+{
+  "name": "CHOPPA — Práve pri stole",
+  "description": "Vysokokontrastná projektorová tabuľa živých zápasov pre turnaj CHOPPA, navrhnutá pre maximálnu čitateľnosť na veľkej stene.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
