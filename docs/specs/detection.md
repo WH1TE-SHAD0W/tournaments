@@ -100,8 +100,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   4. After the third repeat fails, or when `Retry-After` is over 30 minutes, the players waiting for that search become
      "manual review" (DET-005). They are not tried again by themselves; the organiser can ask for it (DET-001 items 3 and 4).
   5. The app names itself in `User-Agent`, with no person's name or address, and does not pose as a browser. A refusal other
-     than those of items 2 and 3 (for example `403`) stops the queue until the organiser asks again; the app does not work
-     around it.
+     than those of items 2 and 3 (for example `403`) stops the queue until the organiser asks again ("Spustiť teraz", DET-006 item 10); the app does not
+     work around it.
   6. What is searched is only in the body of the request, never in an address. Only what the search needs is sent: a word of
      the name or the full name (DET-002), and the register's filter for men, which is the same for everybody (DET-004 item
      5). The player's own age and sex are not needed, because the comparison is made by us. Phone, email, nickname, the
@@ -211,6 +211,12 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      other values are each group of item 2 and "Všetci". The search finds players by name, ignoring case and diacritics
      (I18N-006), and searches all the players whatever the filter, so the desk finds anyone at once; clearing it brings the
      filter back. The groups' counts always count all players.
+  10. A button **"Spustiť teraz"** nudges the background check: the queue starts its next search at once instead of
+     waiting for its next round, and a queue stopped by a refusal (DET-003 item 5) starts again. It adds no players (that is
+     "Skontrolovať všetkých") and never breaks DET-003: no second search at the same time, at least the 6-second pause
+     after the last search, and a wait after `429` or `5xx` is not cut short; the section then shows how long it still
+     waits. Pressing it again while the queue runs changes nothing. It is off while the tournament's check is off
+     (DET-011 item 5), and each press writes an audit entry without names (DET-011 item 7).
 - **Default:** at most 10 people are kept and shown per player, the first ones in the order of DET-004; above that the
   section says how many more there were.
 - **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
@@ -218,7 +224,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   license activation would be another column in our tab and DB": item 4 added; its wording, "Viac osôb", the sorting and the
   filter settled by default. 2026-12-28: owner: "add filter search into that tab as all players will be in the table after
   all; on by default having filtered flagged": item 9; the filter's values, the search over all players and the counts
-  settled by default.
+  settled by default. 2026-12-28: owner: "a nudge button in the detection tab, as it is done in the background, so the
+  organiser can fire up the script promptly if needed": item 10; its limits (DET-003 kept, restart after a refusal, no
+  new players) settled by default.
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** accepted
