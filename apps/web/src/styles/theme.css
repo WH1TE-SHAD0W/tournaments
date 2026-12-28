@@ -26,6 +26,7 @@
   --color-danger: var(--danger);
   --font-sans: 'Geist Variable', 'Geist', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
+  --font-projector: 'Barlow Condensed', 'Geist Variable', 'Geist', sans-serif;
   --color-projector-wall: var(--projector-wall);
   --color-projector-bar: var(--projector-bar);
   --color-projector-bar-line: var(--projector-bar-line);

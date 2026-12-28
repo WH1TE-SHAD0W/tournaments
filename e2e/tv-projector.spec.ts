@@ -70,6 +70,10 @@ test.describe('DSH-007 AC18: the projector mode', () => {
       expect(size).toEqual([1920, 1080]);
       const wall = await main.evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(wall).toBe(theme === 'dark' ? 'rgb(5, 6, 8)' : 'rgb(241, 245, 249)');
+      // The design's condensed face for the figures (#1704), from this server, with the Slovak letters (I18N-004).
+      await expect(page.locator('.tv-wall-label').first()).toHaveCSS('font-family', /^"?Barlow Condensed/);
+      const faces = await page.evaluate(async () => (await document.fonts.load("800 40px 'Barlow Condensed'", '0123456789áäčďéíĺľňóôŕšťúýž')).map((face) => face.status));
+      expect(faces).toEqual(['loaded', 'loaded']);
       await page.screenshot({ path: info.outputPath(`tv-projector-${theme}.png`) });
 
       await page.reload();
