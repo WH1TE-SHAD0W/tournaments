@@ -1,4 +1,11 @@
 {
+  "pool": {
+    "label": "Hráči",
+    "regular": "Bežní",
+    "regularCount": "Bežní ({{count}})",
+    "sstz": "SSTZ",
+    "sstzCount": "SSTZ ({{count}})"
+  },
   "screen": {
     "loading": "Načítavajú sa kategórie…",
     "loadError": {

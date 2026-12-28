@@ -15,6 +15,10 @@ while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
   on: the page never shows nothing.
 - **Otvoriť skupiny** on a division card of the **Pavúk** section opens the page with that division on.
 
+The toggles list the categories of both pools: the normal ones first, then the SSTZ ones, named **SSTZ · …** (for example
+**SSTZ · Muži**). A player moves only between categories of their own pool; to move them to the other one, change their
+state on the players page first.
+
 ## Where the groups come from
 - The groups are drawn when the division starts (**Spustiť kategóriu** on the divisions screen). There is no draw,
   reload, placing or pinning on this page any more: change the groups by dragging players or with the move and swap

@@ -1,4 +1,4 @@
-import { suggestSplit } from '@tournaments/rules';
+import { suggestSplit, type PlayerPool } from '@tournaments/rules';
 import type { AdminDivision } from './divisions-model';
 
 /**
@@ -143,11 +143,13 @@ export interface CountedPlayer extends TimelinePlayer {
   inGroup?: boolean;
   /** ADM-018: a club player under 18 counts only in an adult division, never in 0–18 (DIV-001 item 7). */
   clubPlayer?: boolean;
+  /** DIV-015: the player's pool; the normal one when left out. */
+  pool?: PlayerPool;
   /** ADM-021: marked present. A player who is not counts in no division in stage `pool` (DIV-001 item 7). */
   arrived: boolean;
 }
 
-type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' | 'sexRule' | 'stage'> & { phase?: number };
+type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' | 'sexRule' | 'stage'> & { phase?: number; pool?: PlayerPool };
 
 /**
  * DIV-001 item 7, DIV-004 item 3 (#1317): where each active player counts on the divisions screen, the same rule as the
@@ -158,6 +160,7 @@ type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' |
  * - A player who did not state their sex ("Neuvádzať") has a sex, which fits only a division for any sex, as at the start.
  * - Everyone else goes to the pool division of their phase whose age and sex fit (narrowest range, tie: first by Slovak
  *   name; `suggestSplit` from the rules package); a player who fits none counts where stored.
+ * - A player goes only to a division of their own pool (DIV-015 item 3, `suggestSplit`).
  * - A player who is not present (ADM-021 item 8, #1478) counts nowhere, also when stored, moved or placed by hand; only a
  *   started division keeps them.
  * The answer maps each active player's id to the division they count in, or null when they count in none (Nepriradení, or
@@ -166,16 +169,16 @@ type CountedDivision = Pick<AdminDivision, 'id' | 'name' | 'minAge' | 'maxAge' |
 export function placeByRange(divisions: readonly CountedDivision[], players: readonly CountedPlayer[]): Map<string, string | null> {
   const byId = new Map(divisions.map((division) => [division.id, division]));
   const collator = new Intl.Collator('sk');
-  const rulesOf = new Map<number, Array<{ id: string; name: string; minAge: number; maxAge: number; sex: AdminDivision['sexRule'] }>>();
+  const rulesOf = new Map<number, Array<{ id: string; name: string; minAge: number; maxAge: number; sex: AdminDivision['sexRule']; pool?: PlayerPool }>>();
   for (const division of [...divisions].sort((a, b) => collator.compare(a.name, b.name))) {
     if (division.stage !== 'pool') continue;
     const phase = division.phase ?? 1;
     const list = rulesOf.get(phase) ?? [];
-    list.push({ id: division.id, name: division.name, minAge: division.minAge, maxAge: division.maxAge, sex: division.sexRule });
+    list.push({ id: division.id, name: division.name, minAge: division.minAge, maxAge: division.maxAge, sex: division.sexRule, pool: division.pool });
     rulesOf.set(phase, list);
   }
   const placed = new Map<string, string | null>();
-  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female' | 'other'; clubPlayer: boolean }>>();
+  const profilesOf = new Map<number, Array<{ id: string; name: string; age: number; sex: 'male' | 'female' | 'other'; clubPlayer: boolean; pool?: PlayerPool }>>();
   for (const player of players) {
     if (player.status !== 'active') continue;
     const stored = player.divisionId !== null ? byId.get(player.divisionId) : undefined;
@@ -190,7 +193,7 @@ export function placeByRange(divisions: readonly CountedDivision[], players: rea
     if (player.divisionManual || (stored && player.inGroup) || player.age === null || !Number.isFinite(player.age) || sex === null) continue;
     const phase = stored ? stored.phase ?? 1 : player.phase ?? 1;
     const list = profilesOf.get(phase) ?? [];
-    list.push({ id: player.id, name: '', age: Math.floor(player.age), sex, clubPlayer: player.clubPlayer === true });
+    list.push({ id: player.id, name: '', age: Math.floor(player.age), sex, clubPlayer: player.clubPlayer === true, pool: player.pool });
     profilesOf.set(phase, list);
   }
   for (const [phase, profiles] of profilesOf) {
