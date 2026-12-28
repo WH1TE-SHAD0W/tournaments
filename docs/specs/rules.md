@@ -123,7 +123,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   retirement is a played match (its sets are kept, RUL-014). 2026-12-15: implemented via #223.
 
 ### RUL-008 Group ranking order
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`); items 3 and 5: #1246; the owner's revised order (items 1 and 2): #1259 (`packages/rules/src/standings.ts`, `resolveRankingCriteria`)
 - **Acceptance:**
   1. Players are ranked by win percentage (matches won divided by matches played, counting the
@@ -142,12 +142,18 @@ server is the authority; the phone uses the same functions for prompts and offli
      mini-table separates some of them, the players still level are compared again on the matches
      among themselves only, until it separates no one more. Players who have not played each other
      are not separated by it.
+     Every table is used down to its last step: only players level on wins, sets **and** points go into the next, smaller
+     table, which counts only the matches among them and starts again from wins. A difference of one point decides. When a
+     table separates nobody, the criteria after head-to-head decide from all the group's matches, then item 4.
   4. A tie the criteria cannot break is returned as a tie, flagged for the admin's decision or a draw;
      the function never breaks it silently.
   5. The same ranking gives the order of every group table (the public Groups tab, TV mode, the
      player's view and the admin preview), where the cut line falls (BRK-002 item 2) and the group
      positions passed to the qualifiers (RUL-009). Players are shown sharing a position only when it
      cannot separate them.
+  6. The ranking also returns the small tables (mini-tables) of item 3 that it used, in the order they were used: the
+     players, their matches played, won and lost, sets and points among themselves, which of wins, sets or points separated
+     each of them, and whether the table separated nobody. Returning them changes no player's place.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default (the usual
   mini-table rule). 2026-12-15: item 1 implemented via #224.
   2026-12-19: owner's request and answer (track 26, #1246): matches won stays first; after
@@ -162,6 +168,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   under items 1 and 2 (a walkover counts as played, no match is 0%; the stored "matches won" and the
   earlier default list are read in the new order). (settled by default, 2026-12-19)
   2026-12-19: items 1 and 2 of the revised order implemented via #1259.
+  2026-12-28: owner's decision (#1650): item 6 added and item 3 says how far each small table goes. The calculation is
+  unchanged. Status back to accepted until #1650's build.
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented
