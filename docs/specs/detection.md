@@ -280,8 +280,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** accepted
 - **Delivered by:** the flag and the value of the column in the players answer (items 1, 3, 6 and 7) by #1660 (`detectionMarks` in
-  `apps/server/src/modules/detection/view.ts`, `detection` on `GET /api/admin/t/<id>/players`, tests `view.test.ts` and `routes.test.ts`); the
-  list itself waits for #1663 and #1664
+  `apps/server/src/modules/detection/view.ts`, `detection` on `GET /api/admin/t/<id>/players`, tests `view.test.ts` and `routes.test.ts`); in the list: the red flag, its number, the column and its filter (items 1, 4 and 7) by #1663
+  (`apps/web/src/features/players/SstzCells.tsx`; test `SstzColumn.test.tsx`); the orange flag and its number wait for #1664
 - **Acceptance:**
   1. As soon as a check finds at least one match with an active licence, the player's row in the players list (ADM-003) shows
      a **red** flag beside the name, with no action by the organiser: "SSTZ" for a clear detection, "SSTZ?" for an unclear one

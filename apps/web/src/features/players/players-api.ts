@@ -17,6 +17,19 @@ export type MemberState = (typeof MEMBER_STATES)[number];
  * form (the admin answer carries them; the list never renders them). `age` and `sex` are `null` when the player
  * did not give them (since #725). Age and sex are for the admin only: they never go into a URL or a cache key.
  */
+/**
+ * DET-007: what the SSTZ check says about a player, in the order of the column "Overenie SSTZ" (item 7's table).
+ * Admin-only, like everything read from the register.
+ */
+export const VERIFICATIONS = ['unchecked', 'waiting', 'manual_review', 'not_found', 'found', 'licence_inactive', 'licence_unknown', 'rejected', 'verified'] as const;
+export type Verification = (typeof VERIFICATIONS)[number];
+export interface DetectionMark {
+  /** The red flag: "SSTZ" when clear, "SSTZ?" when unclear. */
+  flag: 'clear' | 'unclear' | null;
+  verification: Verification;
+  confirmed: boolean;
+}
+
 export interface AdminPlayer {
   id: string;
   name: string;
@@ -49,6 +62,8 @@ export interface AdminPlayer {
   clubPlayer?: boolean;
   /** ADM-022: Off, Klub or SSTZ; absent only in hand-built records, which read as `clubPlayer` says. Admin-only. */
   memberState?: MemberState;
+  /** DET-007; absent only in hand-built records. */
+  detection?: DetectionMark;
   /** ADM-021: when the player was marked present (ISO text); null or absent means not present. Admin-only. */
   arrivedAt?: string | null;
   /** PRV-004: the anonymous row a deleted player with results leaves; nobody to mark present. */
@@ -163,6 +178,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     updatedAt: typeof player.updatedAt === 'string' ? player.updatedAt : null,
     clubPlayer: player.clubPlayer === true,
     memberState: memberStateOf(player),
+    ...('detection' in player && player.detection ? { detection: player.detection as DetectionMark } : {}),
     arrivedAt: typeof player.arrivedAt === 'string' ? player.arrivedAt : null,
     deleted: player.deleted === true,
   };

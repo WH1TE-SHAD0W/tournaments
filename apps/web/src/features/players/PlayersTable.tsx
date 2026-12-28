@@ -5,6 +5,7 @@ import { hasAttendance, type AdminPlayer } from './players-api';
 import { ArrivedToggle } from './ArrivedToggle';
 import { ClubToggle } from './ClubToggle';
 import type { PlayersSort, SortKey } from './players-sort';
+import { DetectionFlag, VerificationValue } from './SstzCells';
 import { PlayerName } from "@/components/PlayerName";
 
 /**
@@ -133,8 +134,11 @@ function PlayerRow({
           <strong><PlayerName player={player} /></strong>
           {/* ADM-019 item 1: the admin-only badge next to a marked player's name (ADM-018); never on a public page. */}
           {player.clubPlayer === true && <span className="admin-club-badge">{t('state.club')}</span>}
+          <DetectionFlag player={player} />
         </span>
       </td>
+      {/* DET-007 item 7: beside the flag, how far the check is for every player. */}
+      <td><VerificationValue player={player} /></td>
       <td>{player.age === null ? <EmptyValue /> : player.age}</td>
       <td>{player.sex === null ? <EmptyValue /> : t(`sex.${player.sex}`)}</td>
       <td>
@@ -263,6 +267,7 @@ export function PlayersTable({
             </th>
             <SortHeader column="arrived" sort={sort} onSort={onSort} />
             <SortHeader column="name" sort={sort} onSort={onSort} />
+            <SortHeader column="verification" sort={sort} onSort={onSort} />
             <SortHeader column="age" sort={sort} onSort={onSort} />
             <SortHeader column="sex" sort={sort} onSort={onSort} />
             <SortHeader column="status" sort={sort} onSort={onSort} />

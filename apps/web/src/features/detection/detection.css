@@ -41,6 +41,7 @@
 .detection-options button { min-height: 44px; border: 0; padding: 0 10px; color: var(--foreground); background: var(--background); font-size: 12px; font-weight: 700; }
 .detection-options button[aria-pressed='true'] { color: var(--primary-foreground); background: var(--primary); }
 .detection-options button:disabled { opacity: .5; cursor: not-allowed; }
+.detection-show-all { margin-bottom: 8px; }
 .detection-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .detection-offer p { flex-basis: 100%; margin: 0; }
 @media (max-width: 760px) {

@@ -29,6 +29,11 @@ Association (SSTZ), with the evidence, and overruling the check by hand (DET-006
 
 Confirming and rejecting a person is not on this screen yet.
 
+## In the players list
+**Hráči** shows the same check without opening this screen: a red **SSTZ** (clear) or **SSTZ?** (unclear) beside the
+name, the number of red flags, and the column **OVERENIE SSTZ** with its filter and sorting. It updates by itself while a
+check waits. Tap the flag or the value to open the player here.
+
 ## When something goes wrong
 - **"Zastavené"**: the register refused a request. Press **Spustiť teraz** to try again.
 - **"Overovanie je vypnuté"**: the switch is off; the buttons that check are disabled.

@@ -61,7 +61,7 @@ function useWrite() {
  * the organiser's switches. Composed from the console's panel, filters, select, table and buttons (ADR 0015). The search
  * and the filters stay in component state: a name never goes into the address bar or the logs.
  */
-export function DetectionsScreen() {
+export function DetectionsScreen({ playerId, onShowAll }: { playerId?: string; onShowAll?: () => void } = {}) {
   const { t } = useTranslation('detections');
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -102,8 +102,13 @@ export function DetectionsScreen() {
 
   const { detectionOn, available, registerUrl, queue, players } = query.data;
   const canCheck = detectionOn && available;
-  const shown = shownPlayers(players, { search, filter, licence });
-  const narrowed = search.trim() !== '' || licence !== '' || (filter !== 'marked' && filter !== 'all');
+  /** DET-007: the one player the players list opened, until the desk looks for somebody else. */
+  const only = players.find((player) => player.id === playerId);
+  const shown = only ? [only] : shownPlayers(players, { search, filter, licence });
+  const showAll = () => {
+    if (playerId) onShowAll?.();
+  };
+  const narrowed = only !== undefined || search.trim() !== '' || licence !== '' || (filter !== 'marked' && filter !== 'all');
   const isOpen = (group: DetectionGroup) => opened[group] ?? (narrowed || group === 'to_check');
   const SortIcon = sort === 'asc' ? ArrowUp : sort === 'desc' ? ArrowDown : ArrowUpDown;
 
@@ -157,6 +162,7 @@ export function DetectionsScreen() {
             <Search aria-hidden="true" />
             <input type="search" value={search} aria-label={t('search')} placeholder={t('search')} autoComplete="off" onChange={(e) => {
               setSearch(e.target.value);
+              showAll();
               setOpened({});
             }} />
           </label>
@@ -166,6 +172,7 @@ export function DetectionsScreen() {
               value={filter}
               onChange={(e) => {
                 setFilter(e.target.value as DetectionFilter);
+                showAll();
                 setOpened({});
               }}
             >
@@ -183,6 +190,7 @@ export function DetectionsScreen() {
               value={licence}
               onChange={(e) => {
                 setLicenceFilter(e.target.value as LicenceFilter);
+                showAll();
                 setOpened({});
               }}
             >
@@ -194,6 +202,11 @@ export function DetectionsScreen() {
           </label>
         </div>
 
+        {only && (
+          <button type="button" className="admin-secondary-button detection-show-all" onClick={showAll}>
+            {t('showAll')}
+          </button>
+        )}
         <table className="detection-table">
           <thead>
             <tr>
