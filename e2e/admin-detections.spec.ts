@@ -35,7 +35,7 @@ test.describe('DET-006: the Detekcie section', () => {
     await page.getByRole('searchbox').fill('vlcek');
     await expect(page.getByRole('rowheader', { name: /Ján Vlček/ })).toBeVisible();
 
-    const links = await page.getByRole('navigation', { name: /.+/ }).filter({ visible: true }).first().getByRole('link').allTextContents();
+    const links = await page.locator('.admin-navigation, .admin-mobile-nav').filter({ visible: true }).locator('a').allTextContents();
     expect(links.indexOf('Detekcie')).toBe(links.indexOf('Hráči') + 1);
 
     // AC8: no sideways scroll of the page, and every button, switch, field and link is at least 44 px tall.
