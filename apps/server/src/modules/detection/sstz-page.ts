@@ -124,13 +124,9 @@ function readTree(html: string): Element | null {
   return root;
 }
 
-/** The elements inside `from` that fit, in order, without looking inside those that `stop` names. */
-function select(from: Element, fits: (e: Element) => boolean, stop: (e: Element) => boolean = () => false): Element[] {
-  return from.children.flatMap((child) => {
-    if (typeof child === 'string') return [];
-    const own = fits(child) ? [child] : [];
-    return stop(child) ? own : [...own, ...select(child, fits, stop)];
-  });
+/** The outermost elements inside `from` that fit, in order. It never looks inside a match, so no part is read twice. */
+function select(from: Element, fits: (e: Element) => boolean): Element[] {
+  return from.children.flatMap((child) => (typeof child === 'string' ? [] : fits(child) ? [child] : select(child, fits)));
 }
 
 function textOf(element: Element, skip: (e: Element) => boolean = () => false): string {
@@ -142,6 +138,17 @@ function textOf(element: Element, skip: (e: Element) => boolean = () => false): 
 const isCard = (e: Element) => e.classes.includes('plrs-card');
 const isSpan = (e: Element) => e.tag === 'span';
 const isBlock = (e: Element) => !isSpan(e) && e.classes.some((c) => c.startsWith('plrs-card__'));
+
+/** The labelled blocks of a card: those with no other block inside; the others are only wrappers. */
+function innerBlocks(from: Element, found: Element[] = []): Element[] {
+  for (const child of from.children) {
+    if (typeof child === 'string') continue;
+    const before = found.length;
+    innerBlocks(child, found);
+    if (found.length === before && isBlock(child)) found.push(child);
+  }
+  return found;
+}
 
 interface Card {
   name: string;
@@ -155,9 +162,8 @@ function readCard(card: Element): Card | null {
   const name = names.length === 1 ? clean(textOf(names[0]!)) : '';
   if (name === '' || select(card, isCard).length > 0) return null;
   const values = new Map<string, string>();
-  for (const block of select(card, isBlock)) {
-    if (select(block, isBlock).length > 0) continue; // only a wrapper around the blocks
-    const spans = select(block, isSpan, isSpan);
+  for (const block of innerBlocks(card)) {
+    const spans = select(block, isSpan);
     if (spans.length < 2) continue;
     const label = clean(textOf(spans[0]!)).toLowerCase().replace(/\s*:$/, '');
     // A mark inside the value, such as a small badge, is not a part of it.
@@ -170,7 +176,9 @@ function readCard(card: Element): Card | null {
 
 /** The number beside the heading: null when there is none, NaN when it cannot be read or two of them differ. */
 function readTotal(root: Element): number | null {
-  const badges = select(root, (e) => e.tag === 'h3', isCard).flatMap((h3) => select(h3, (e) => e.classes.includes('badge')));
+  const badges = select(root, (e) => e.tag === 'h3' || isCard(e))
+    .filter((e) => !isCard(e))
+    .flatMap((h3) => select(h3, (e) => e.classes.includes('badge')));
   const totals = new Set(
     badges.map((badge) => {
       const digits = textOf(badge).replace(/[\s.]/gu, '');
@@ -190,7 +198,7 @@ const NOBODY = /žiadny hráči/i;
 /** That answer has about 550 characters; one card alone is about 1,500. */
 const NOBODY_MAX_LENGTH = 2000;
 /** Any trace of a person: an answer that has one but no card that can be read is a changed page, never "nobody". */
-const PERSON_TRACES = /plrs-|<h2|\/hraci\/[^"'\s]|reg\.\s*(?:č|&#?\w+;)|narodenia|licencia do/i;
+const PERSON_TRACES = /plrs-|<h2|\/hraci\/[^"'\s?#]*\d|reg\.\s*(?:č|&#?\w+;)|narodenia|licencia do/i;
 
 /** "Nobody" is only what the register says itself; an empty, unknown or failed answer is not. */
 function isNobody(html: string, root: Element, total: number | null): boolean {
@@ -209,7 +217,7 @@ export function parseSstzList(html: string): RegisterAnswer | null {
   const root = readTree(html);
   if (!root) return null;
   const total = readTotal(root);
-  const found = select(root, isCard, isCard);
+  const found = select(root, isCard);
   if (found.length === 0) return isNobody(html, root, total) ? { foundCount: 0, listedCount: 0, people: [] } : null;
   // Up to a full page everybody is listed: fewer, or more, means that we do not understand the page.
   if (total === null || !(total >= found.length) || (total <= REGISTER_PAGE_SIZE && found.length !== total)) return null;

@@ -52,11 +52,12 @@ describe('reading an answer of the SSTZ register', () => {
     expect(parseSstzList(emptyHtml())).toEqual(nobody);
     expect(parseSstzList(emptyHtml('vlcek jan'))).toEqual(nobody);
     expect(parseSstzList(`<h3>Hráči <span class="badge">0</span></h3>${emptyHtml()}`)).toEqual(nobody);
+    expect(parseSstzList(emptyHtml().replace('href="#"', 'href="/hraci/?clear=1"'))).toEqual(nobody);
     // Anything else is a changed page, never "nobody": blank, an error, too long, or a list we cannot read.
     for (const other of ['', ' \n ', '<div>Služba je dočasne nedostupná</div>', listHtml([]), emptyHtml().replace('Žiadny hráči', ''), emptyHtml() + '<p>text</p>'.repeat(200)]) {
       expect(parseSstzList(other), other.slice(0, 60)).toBeNull();
     }
-    for (const trace of ['<h2>Vlček Ján</h2>', '<div class="plrs-item"></div>', '<h3>Hráči <span class="badge">3</span></h3>', '<a href="/hraci/900001">x</a>', '<a href="/hraci/vlcek-jan">x</a>', 'Reg. &ccaron;íslo', 'Rok narodenia', 'Licencia do']) {
+    for (const trace of ['<h2>Vlček Ján</h2>', '<div class="plrs-item"></div>', '<h3>Hráči <span class="badge">3</span></h3>', '<a href="/hraci/900001">x</a>', '<a href="/hraci/vlcek-jan-900001">x</a>', 'Reg. &ccaron;íslo', 'Rok narodenia', 'Licencia do']) {
       expect(parseSstzList(emptyHtml() + trace), trace).toBeNull();
     }
     const renamed = listHtml([jan]).replaceAll('plrs-card', 'player');
@@ -119,11 +120,26 @@ describe('reading an answer of the SSTZ register', () => {
     expect(parseSstzList(listHtml(many(5)).replaceAll('Aktuálny oddiel - klub', 'Klub'))?.people).toHaveLength(5);
   });
 
-  it('DET-003 AC7: a broken page of 2 MB is read in a moment', () => {
+  it('DET-003 AC7: a broken page of 2 MB is read in a moment', { timeout: 60_000 }, () => {
     for (const piece of ['<a ', '<a "', '<!--', '<div class="plrs-card"', '&#1', '<script', '<', '<h3>', '</div>', '<br>', '<b></b>', '<b></i>', '<a class="', `<a '>`]) {
       const started = performance.now();
       parseSstzList(piece.repeat(Math.floor((2 * 1024 * 1024) / piece.length)));
       expect(performance.now() - started, piece).toBeLessThan(2000);
+    }
+    // Known parts nested in each other, just below the depth limit, before 2 MB of small tags.
+    const nested = [
+      '<h3>'.repeat(95) + '<b class=badge>'.repeat(95),
+      '<h3><b class=badge>'.repeat(95),
+      '<h3>'.repeat(190),
+      `<h3><i class=badge>1</i></h3><div class="plrs-card">${'<div class=plrs-card__y>'.repeat(190)}`,
+      `<h3><i class=badge>1</i></h3><div class="plrs-card">${'<h2>'.repeat(190)}`,
+      `<h3><i class=badge>1</i></h3><div class="plrs-card"><div class=plrs-card__y>${'<span>'.repeat(190)}`,
+      '<div class="plrs-card">'.repeat(190),
+    ];
+    for (const start of nested) {
+      const started = performance.now();
+      expect(parseSstzList(start + '<br>'.repeat(500_000))).toBeNull();
+      expect(performance.now() - started, start.slice(0, 60)).toBeLessThan(3000);
     }
     expect(parseSstzList(`${cardHtml(jan)}<div class="`)).toBeNull();
   });
