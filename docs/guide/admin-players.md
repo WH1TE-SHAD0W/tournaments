@@ -96,8 +96,8 @@ Every row has a toggle with three states (ADM-022). Only organisers see it; no p
 - **SSTZ:** a player registered with the table tennis association. They play only in the SSTZ categories, separate from the normal
   ones, and advance as usual. When no SSTZ category is started, they do not play.
 
-**To or from SSTZ** the player leaves their category and group, and their matches that were not played are deleted. When the
-player is in a category the toggle asks first: **Zmeniť na SSTZ** goes on, **Zrušiť** leaves everything as it is. The
+**To or from SSTZ** the player leaves their category and group, and their matches that were not played are deleted. The
+toggle asks first: **Zmeniť na SSTZ** goes on, **Zrušiť** leaves everything as it is. The
 attendance tick stays. It is refused once the player has played, when their group would keep fewer than 2 players, and once the
 category's bracket is confirmed. A withdrawn player cannot be switched to or from SSTZ.
 A player cannot be moved by hand into a category of the other kind; change their state first.

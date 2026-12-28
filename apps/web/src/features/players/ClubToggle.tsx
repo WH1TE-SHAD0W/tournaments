@@ -10,13 +10,14 @@ import { MEMBER_STATES, memberStateOf, playersListPrefix, setMemberState, type A
 /**
  * ADM-022 item 1: the row's Off / Klub / SSTZ toggle. Composed from the timeline's segmented control (ADR 0015);
  * `aria-pressed` carries the state. A change to or from SSTZ takes the player out of their category and group and deletes
- * their unplayed matches (items 3 and 4), which another tap does not bring back, so it asks first when the player is in a
- * category. Not offered to a withdrawn player, who does not change pool. A refusal is said in text under the toggle.
+ * their unplayed matches (items 3 and 4), which another tap does not bring back, so it always asks first: this list can be
+ * half a minute old, so it does not know for sure that the player is in no category. Not offered to a withdrawn player, who
+ * does not change pool. A refusal is said in text under the toggle until the player's state changes.
  */
 export function ClubToggle({ player, disabled }: { player: AdminPlayer; disabled: boolean }) {
   const { t } = useTranslation('players');
   const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; at: MemberState } | null>(null);
   const [asking, setAsking] = useState<MemberState | null>(null);
   /** The option that asked: it gets the focus back when the question is closed. */
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -24,18 +25,18 @@ export function ClubToggle({ player, disabled }: { player: AdminPlayer; disabled
   const changesPool = (next: MemberState) => (next === 'sstz') !== (current === 'sstz');
   const change = useMutation({
     mutationFn: (next: MemberState) => adminRequest(queryClient, () => setMemberState(player.id, next)),
-    onSuccess: () => {
-      setError(null);
+    // Also after a refusal or a lost answer: the row may be old, or the change may be saved.
+    onSettled: () => {
+      setAsking(null);
       void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
       void queryClient.invalidateQueries({ queryKey: divisionsKey });
       void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
       void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
     },
     onError: (err, next) => {
-      if (err instanceof RpcError && err.code === 'INVALID_STATE') setError(t(changesPool(next) ? 'state.refused' : 'state.locked'));
-      else setError(err instanceof RpcError ? translateErrorCode(err.code) : t('state.failed'));
+      if (err instanceof RpcError && err.code === 'INVALID_STATE') setError({ text: t(changesPool(next) ? 'state.refused' : 'state.locked'), at: current });
+      else setError({ text: err instanceof RpcError ? translateErrorCode(err.code) : t('state.failed'), at: current });
     },
-    onSettled: () => setAsking(null),
   });
 
   useEffect(() => {
@@ -45,9 +46,9 @@ export function ClubToggle({ player, disabled }: { player: AdminPlayer; disabled
   }, [asking]);
 
   function pick(next: MemberState, button: HTMLButtonElement) {
-    if (next === current) return;
     setError(null);
-    if (changesPool(next) && player.divisionId !== null) {
+    if (next === current) return;
+    if (changesPool(next)) {
       opener.current = button;
       setAsking(next);
     } else change.mutate(next);
@@ -83,9 +84,9 @@ export function ClubToggle({ player, disabled }: { player: AdminPlayer; disabled
           </div>
         </div>
       )}
-      {error && (
+      {error?.at === current && (
         <span className="admin-form-error" role="alert">
-          {error}
+          {error.text}
         </span>
       )}
     </div>

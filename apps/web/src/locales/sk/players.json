@@ -564,12 +564,12 @@
     "group": "Off / Klub / SSTZ: {{name}}",
     "option": "{{state}}: {{name}}",
     "ask": {
-      "text": "Hráč opustí svoju kategóriu a skupinu a jeho neodohraté zápasy sa vymažú.",
+      "text": "Ak je hráč v kategórii, opustí ju aj svoju skupinu a jeho neodohraté zápasy sa vymažú.",
       "confirm": "Zmeniť na {{state}}",
       "cancel": "Zrušiť"
     },
     "locked": "Po potvrdení pavúka sa to už zmeniť nedá.",
-    "refused": "Zmena sa nedá urobiť: hráč už hral, v jeho skupine by zostali menej ako dvaja hráči, alebo je pavúk jeho kategórie už potvrdený.",
+    "refused": "Zmena sa nedá urobiť: hráč už hral, jeho skupina by zostala s menej ako dvoma hráčmi, alebo je pavúk jeho kategórie už potvrdený.",
     "failed": "Zmena sa nepodarila. Skúste to znova."
   },
   "placement": {

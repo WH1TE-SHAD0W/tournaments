@@ -782,8 +782,8 @@ and manage every tournament.
   refused for a withdrawn player and once the category is in its play-off or completed (409, field `state`), and a started,
   given or retired match counts as played, as for a move by hand (DIV-003).
   2026-12-28: the toggle of item 1 and items 6 and 7 delivered by #1671; status implemented. Settled by default, 2026-12-28,
-  #1671: when the player is in a category, the toggle asks before a change to or from "SSTZ", because another tap does not bring
-  the group and the matches back; the toggle is not shown on the row of a deleted player.
+  #1671: the toggle asks before every change to or from "SSTZ", because another tap does not bring the group and the matches
+  back; the toggle is not shown on the row of a deleted player.
 
 ### ADM-023 The admin downloads a full copy of the database and can restore one
 - **Status:** accepted

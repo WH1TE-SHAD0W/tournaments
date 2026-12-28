@@ -16,7 +16,7 @@ const PLAYERS = [
 ];
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-function fakeServer(refuse = false) {
+function fakeServer(refuse = false, lostAnswer = false) {
   const db = PLAYERS.map((p) => ({ ...p }));
   const puts: Array<{ path: string; body: unknown; requestId: string | null }> = [];
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -34,6 +34,7 @@ function fakeServer(refuse = false) {
       const p = db.find((x) => x.id === m[1])!;
       p.memberState = body.state;
       p.divisionId = null;
+      if (lostAnswer) throw new TypeError('Failed to fetch');
       return reply(200, { player: { ...p } });
     }
     if (url.pathname === '/api/admin/divisions') return reply(200, []);
@@ -67,8 +68,8 @@ describe('ADM-022 AC1: the toggle Off / Klub / SSTZ in the players list', () => 
     expect(pressed(await rowOf('Tomáš Baláž'))).toEqual(['SSTZ']);
     fireEvent.click(option(row, 'Klub'));
     await waitFor(() => expect(pressed(row)).toEqual(['Klub']));
-    // The player is in no category, so a change of pool loses nothing and does not ask.
     fireEvent.click(option(row, 'SSTZ'));
+    fireEvent.click(within(row).getByRole('button', { name: 'Zmeniť na SSTZ' }));
     await waitFor(() => expect(pressed(row)).toEqual(['SSTZ']));
     fireEvent.click(option(row, 'SSTZ'));
     expect(puts).toEqual([
@@ -77,12 +78,12 @@ describe('ADM-022 AC1: the toggle Off / Klub / SSTZ in the players list', () => 
     ]);
   });
 
-  it('ADM-022 AC3: to or from SSTZ a player in a category is asked about first; cancel changes nothing', async () => {
+  it('ADM-022 AC3: a change to or from SSTZ asks first, also when the list shows no category; cancel changes nothing', async () => {
     const { puts } = fakeServer();
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     fireEvent.click(option(row, 'SSTZ'));
-    expect(within(row).getByText('Hráč opustí svoju kategóriu a skupinu a jeho neodohraté zápasy sa vymažú.')).toBeInTheDocument();
+    expect(within(row).getByText('Ak je hráč v kategórii, opustí ju aj svoju skupinu a jeho neodohraté zápasy sa vymažú.')).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Zrušiť' })).toHaveFocus();
     fireEvent.click(within(row).getByRole('button', { name: 'Zrušiť' }));
     expect(puts).toEqual([]);
@@ -93,6 +94,8 @@ describe('ADM-022 AC1: the toggle Off / Klub / SSTZ in the players list', () => 
     expect(puts.map((p) => p.body)).toEqual([{ state: 'sstz' }]);
     fireEvent.click(option(await rowOf('Tomáš Baláž'), 'Off'));
     expect(screen.getByRole('button', { name: 'Zmeniť na Off' })).toBeInTheDocument();
+    fireEvent.click(option(await rowOf('Ján Varga'), 'SSTZ'));
+    expect(screen.getByRole('button', { name: 'Zmeniť na SSTZ' })).toBeInTheDocument();
   });
 
   it('ADM-022 AC4: a refused change says why in text and the state stays', async () => {
@@ -101,8 +104,17 @@ describe('ADM-022 AC1: the toggle Off / Klub / SSTZ in the players list', () => 
     const row = await rowOf('Mária Kováčová');
     fireEvent.click(option(row, 'SSTZ'));
     fireEvent.click(within(row).getByRole('button', { name: 'Zmeniť na SSTZ' }));
-    expect(await within(row).findByRole('alert')).toHaveTextContent('Zmena sa nedá urobiť: hráč už hral, v jeho skupine by zostali menej ako dvaja hráči, alebo je pavúk jeho kategórie už potvrdený.');
+    expect(await within(row).findByRole('alert')).toHaveTextContent('Zmena sa nedá urobiť: hráč už hral, jeho skupina by zostala s menej ako dvoma hráčmi, alebo je pavúk jeho kategórie už potvrdený.');
     expect(pressed(row)).toEqual(['Klub']);
+  });
+
+  it('ADM-022 AC3: after a lost answer the list is read again, and the failure text goes when the change was saved', async () => {
+    fakeServer(false, true);
+    renderScreen();
+    const row = await rowOf('Ján Varga');
+    fireEvent.click(option(row, 'Klub'));
+    await waitFor(() => expect(pressed(row)).toEqual(['Klub']));
+    expect(within(row).queryByRole('alert')).toBeNull();
   });
 
   it('ADM-018 Default: after the bracket is confirmed a change between Off and Klub is refused in text', async () => {

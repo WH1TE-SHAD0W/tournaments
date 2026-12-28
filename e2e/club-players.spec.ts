@@ -50,9 +50,9 @@ test.describe('ADM-018: club players on the real server', () => {
     expect(listed.find((p) => p.name === name)!.clubPlayer).toBe(true);
     await off.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    // The player is in a category: the change of pool says what is lost, and Zrušiť leaves everything as it was.
+    // A change of pool says what is lost, and Zrušiť leaves everything as it was.
     await row.getByRole('button', { name: `SSTZ: ${name}` }).click();
-    await expect(row.getByText('Hráč opustí svoju kategóriu a skupinu')).toBeVisible();
+    await expect(row.getByText('Ak je hráč v kategórii, opustí ju aj svoju skupinu')).toBeVisible();
     for (const button of ['Zmeniť na SSTZ', 'Zrušiť']) expect((await row.getByRole('button', { name: button }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await row.getByRole('button', { name: 'Zrušiť' }).click();
     await expect(off).toHaveAttribute('aria-pressed', 'true');
