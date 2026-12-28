@@ -54,7 +54,7 @@ describe('DIV-015 AC8: SSTZ categories are named and ordered on every list of bo
     const cookie = await signIn(db, 'admin-1672@example.test', 'platform_admin');
     const board = (await (await get('/api/admin/tables/board', cookie)).json()) as { tables: Array<{ groups: Array<{ divisionName: string }> }> };
     expect(board.tables[0]!.groups.map((g) => g.divisionName)).toEqual(['Muži', SSTZ]);
-    await db.insert(issueFlags).values({ id: '00000000-0000-4000-8000-0000000016f1', matchId: IDS.match, tableId: 't1', kind: 'other', refereeName: 'Peter Novák' });
+    await db.insert(issueFlags).values({ id: '00000000-0000-4000-8000-0000000016f1', matchId: IDS.match, tableId: 't1', kind: 'dispute', refereeName: 'Peter Novák' });
     expect((await listOpenFlags(db))[0]!.match?.divisionName).toBe(SSTZ);
   }));
 
