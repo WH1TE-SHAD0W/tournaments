@@ -16,3 +16,18 @@ export function tvBracketZoom(division: PublicBracketDivision): number {
   const zoom = Math.min(1.6, TV_BRACKET_AREA.width / geometry.width, TV_BRACKET_AREA.height / height);
   return Math.max(0.4, Math.round(zoom * 100) / 100);
 }
+
+/** The room of the projector mode's page (DSH-007 item 18), with its narrower margins and lower header. */
+export const TV_PROJECTOR_BRACKET_AREA = { width: 1890, height: 915 } as const;
+/** There the podium and the third-place pair stand in a column of their own beside the board (tv-projector.css). */
+const PROJECTOR_SIDE = { width: SHEET.gap + SHEET.column, height: 270 } as const;
+const ROUND_NAMES = 22;
+
+/** The same for the projector mode, where the division is in the page's heading and the results stand beside the board. */
+export function tvProjectorBracketZoom(division: PublicBracketDivision): number {
+  const geometry = sheetGeometry(division.rounds.filter((r) => r.matches.length > 0));
+  const width = geometry.width + PROJECTOR_SIDE.width;
+  const height = Math.max(ROUND_NAMES + geometry.height, PROJECTOR_SIDE.height);
+  const zoom = Math.min(2.2, TV_PROJECTOR_BRACKET_AREA.width / width, TV_PROJECTOR_BRACKET_AREA.height / height);
+  return Math.max(0.4, Math.floor(zoom * 100) / 100);
+}

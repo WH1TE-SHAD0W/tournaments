@@ -118,5 +118,23 @@
     "matches_few": "{{played}} / {{count}} zápasy",
     "matches_many": "{{played}} / {{count}} zápasov",
     "matches_other": "{{played}} / {{count}} zápasov"
+  },
+  "look": {
+    "projector": "Režim pre projektor",
+    "standard": "Bežný vzhľad"
+  },
+  "projector": {
+    "table": "STÔL",
+    "of3": "Z 3",
+    "of5": "Z 5",
+    "of7": "ZO 7",
+    "set": "SET {{index}}",
+    "setTime": "Set",
+    "matchTime": "Zápas",
+    "referee": "Rozh. {{name}}",
+    "queueEmpty": "Žiadne ďalšie zápasy v rade",
+    "colon": ":",
+    "page": "Strana",
+    "pageOf": "{{page}} / {{pages}}"
   }
 }

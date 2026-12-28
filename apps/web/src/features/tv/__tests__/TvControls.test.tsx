@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { liveKeys } from '@/lib/live';
 import { TvScreen, TV_TICK_MS } from '../TvScreen';
-import { TV_CONTROLS_MS } from '../TvControls';
+import { TV_CONTROLS_MS } from '../useTvAwake';
 import { readTvPrefs, tvPrefsKey, writeTvPrefs } from '../tv-prefs';
 import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import '@/lib/i18n';
