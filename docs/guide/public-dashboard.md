@@ -97,8 +97,8 @@ updates by itself when a match finishes.
 counted only from those matches, and a line saying what decided, for example "Rozhodol rozdiel setov: …" with each
 player's figure (DSH-004 item 6). This is why a player can stand above one with better sets in the whole group. Players
 it leaves level get the next small table, or one line with their match when they are two. When it separates nobody, the
-line says that all the group's matches decided, that the organiser decides (or decided), or that the players share the
-place. A tie of only two players has no small table: their match decided it.
+line says that all the group's matches decided, that the organiser decides (or decided), that the matches of
+the players who can go through decided (a club or withdrawn player is in the tie), or that the players share the place. A tie of only two players has no small table: their match decided it.
 
 **Who goes through.** The card's corner says how many go through ("2 postupujúci" per group, or a number for
 the whole division). Players who go through are green and marked "POSTUPUJE", with a green line under the last
