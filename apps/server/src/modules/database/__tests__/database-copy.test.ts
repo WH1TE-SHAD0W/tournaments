@@ -32,6 +32,8 @@ const ORIGIN = 'http://localhost:3000';
 const NAME = 'Zuzana Hlaváčová';
 const EMAIL = 'zuzana.hlavacova@example.test';
 const PHONE = '+421 900 123 456';
+/** A new password per run: no fixed one in the repository. */
+const pw = () => `pw-${randomUUID()}`;
 
 type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>;
 
@@ -51,7 +53,7 @@ const cookieHeader = (res: Response) =>
 describe('ADM-023: the full copy of the database and its import', () => {
   const opened: TestDatabase[] = [];
   const adminEmail = 'admin.jedna@example.test';
-  const adminPassword = `pw-${randomUUID()}`;
+  const adminPassword = pw();
   const env = { ADMIN_1_EMAIL: adminEmail, ADMIN_1_PASSWORD: adminPassword, ADMIN_1_NAME: 'Admin Jedna' };
   const saved = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 
