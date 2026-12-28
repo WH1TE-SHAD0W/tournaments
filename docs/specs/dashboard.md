@@ -96,7 +96,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   5. The table's columns are, in this order: player with position, matches played (**Z**), won (**V**), lost (**P**), sets
      and **Body v setoch**, the points won and lost in the sets of the group's matches (for example 132–120), as the sets
      are shown; the console's groups page shows the same (DIV-013 item 4). The standings points (RUL-007) are not shown in
-     these tables: they decide no place (RUL-008). They count matches, not sets, and played is won
+     these tables: they decide no place (RUL-008). **Z**, **V** and **P** count matches, not sets, and played is won
      plus lost. Default: a walkover counts as played for both players (RUL-008 item 1) and a cancelled match for nobody; the
      letters carry their full names (Odohrané zápasy, Výhry, Prehry) as a title and for a screen reader; at 390 px and at
      320 px no column is cut off and the page does not scroll sideways (settled by default, 2026-12-24). The TV standings
