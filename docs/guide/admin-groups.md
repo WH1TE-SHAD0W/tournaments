@@ -24,8 +24,12 @@ while its matches are played (DIV-013 item 4). Open it from **Skupiny**.
 
 ## Live standings
 - Once a division's group matches have started (**Skupinová fáza**), each group card shows the group's table instead
-  of the player list: **Por.** (position), **Hráč**, **Z** (matches played), **V** (won), **P** (lost), **Sety** and **Body**,
-  in the order of the ranking rules (the same table as the public Groups tab).
+  of the player list: **Por.** (position), **Hráč**, **Z** (matches played), **V** (won), **P** (lost), **Sety** and
+  **Body v setoch** (points won and lost in the sets), in the order of the ranking rules (the same table as the public
+  Groups tab). The standings points are not shown: they decide no place.
+- When three or more players are level, **Vzájomná tabuľka** below the table shows the matches among them that decided,
+  with a line saying what separated them, as on the
+  [public Groups tab](public-dashboard.md).
 - The table follows the results as they come in, within a couple of seconds and without a reload. If the live
   connection drops, the page reads the tables again every 3 seconds until it is back.
 - Players the ranking cannot separate share a position.

@@ -401,6 +401,7 @@
 .groups-screen .groups-standings { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .groups-screen .groups-standings th,
 .groups-screen .groups-standings td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: center; }
+.groups-screen .groups-standings td { white-space: nowrap; }
 .groups-screen .groups-standings thead th { color: var(--muted-foreground); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
 .groups-screen .groups-standings .groups-standings-name { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
 .groups-screen .groups-standings thead th:nth-child(2) { text-align: left; }
