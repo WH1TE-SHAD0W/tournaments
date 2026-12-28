@@ -50,7 +50,7 @@ export function createRegistrationRoutes(db: Db) {
   return new Hono()
     .use('*', scopeConsoleToTournament(db))
     .get('/', validateRequest({ query: adminPlayersQuerySchema }), async (c) => {
-      const { status, divisionId, q, clubPlayer, arrived } = validQuery(c, adminPlayersQuerySchema);
+      const { status, divisionId, q, clubPlayer, state, arrived } = validQuery(c, adminPlayersQuerySchema);
       // ADM-019 item 1: `clubPlayer=true|false` filters on the mark; an empty value is no filter, as for the others.
       const playersList = await getAdminPlayers(
         db,
@@ -59,6 +59,7 @@ export function createRegistrationRoutes(db: Db) {
           divisionId,
           q,
           ...(clubPlayer === 'true' || clubPlayer === 'false' ? { clubPlayer: clubPlayer === 'true' } : {}),
+          ...(state ? { state } : {}),
           // ADM-003 item 6: the attendance filter, read the same way.
           ...(arrived === 'true' || arrived === 'false' ? { arrived: arrived === 'true' } : {}),
         },

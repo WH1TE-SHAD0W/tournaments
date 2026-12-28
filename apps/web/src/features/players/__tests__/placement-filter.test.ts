@@ -24,6 +24,15 @@ describe('ADM-003 AC8: who still needs a category or a group', () => {
     expect(phaseStats(DIVISIONS, players.map((p) => ({ ...p, arrived: Boolean(p.arrivedAt) }))).unassigned).toBe(noDivision.size);
   });
 
+  it('DIV-015 AC3, AC6, ADM-003 AC8: an SSTZ player is in no category until one of the SSTZ pool fits them', () => {
+    const players = [player('sstz', { age: 30, memberState: 'sstz' }), player('club', { age: 30, memberState: 'club' })];
+    expect([...unplacedPlayers(DIVISIONS, players).noDivision]).toEqual(['sstz']);
+    const sstzMen = { ...division('sstz-muzi', 'pool', 18, 60), pool: 'sstz' as const };
+    expect([...unplacedPlayers([...DIVISIONS, sstzMen], players).noDivision]).toEqual([]);
+    // Without a normal category that fits, the SSTZ one does not count for the club player.
+    expect([...unplacedPlayers([sstzMen], players).noDivision]).toEqual(['club']);
+  });
+
   it('ADM-003 AC8: "Bez skupiny" is who has no place in a started category, ticked or not', () => {
     const { noGroup } = unplacedPlayers(DIVISIONS, [
       player('stuck', { divisionId: 'deti' }),

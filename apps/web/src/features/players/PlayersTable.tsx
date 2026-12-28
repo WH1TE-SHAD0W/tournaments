@@ -132,7 +132,7 @@ function PlayerRow({
           </span>
           <strong><PlayerName player={player} /></strong>
           {/* ADM-019 item 1: the admin-only badge next to a marked player's name (ADM-018); never on a public page. */}
-          {player.clubPlayer === true && <span className="admin-club-badge">{t('club.badge')}</span>}
+          {player.clubPlayer === true && <span className="admin-club-badge">{t('state.club')}</span>}
         </span>
       </td>
       <td>{player.age === null ? <EmptyValue /> : player.age}</td>
@@ -174,7 +174,7 @@ function PlayerRow({
             {t('link.row')}
           </button>
         )}
-        <ClubToggle player={player} disabled={editDisabled || selectionDisabled} />
+        {player.deleted !== true && <ClubToggle player={player} disabled={editDisabled || selectionDisabled} />}
         {!withdrawn && (
           <button
             type="button"

@@ -176,6 +176,7 @@
       "targetGone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná kategória už neexistuje; zoznam sa obnovuje.",
       "groupSize": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Skupina by zostala s menej ako dvoma hráčmi.",
       "notPresent": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich nie je prítomný, preto sa nedá presunúť do začatej kategórie. Najprv ho označte ako prítomného.",
+      "otherPool": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Hráči SSTZ hrajú len v kategóriách SSTZ a ostatní len v bežných. Najprv zmeňte stav hráča (Off / Klub / SSTZ).",
       "generic": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý."
     },
     "hidden": "{{count}} hráčov je skrytých filtrom",
@@ -434,7 +435,7 @@
   "import": {
     "open": "Importovať hráčov",
     "title": "Importovať hráčov",
-    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Štvrtá bunka Klub je nepovinná (áno alebo nie; prázdna znamená nie). Piata bunka Prezývka je tiež nepovinná: na webe a na TV sa zobrazí namiesto mena. Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
+    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Štvrtá bunka Klub je nepovinná (áno, nie alebo sstz; prázdna znamená nie). Piata bunka Prezývka je tiež nepovinná: na webe a na TV sa zobrazí namiesto mena. Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
     "text": {
       "label": "Zoznam hráčov",
       "placeholder": "Mária Kováčová, 34, F"
@@ -480,7 +481,7 @@
       "NAME_INVALID": "Meno je neplatné (1 až 80 znakov).",
       "AGE_INVALID": "Vek musí byť číslo od 4 do 100.",
       "SEX_INVALID": "Pohlavie musí byť M, F alebo iné (muž, žena, iné).",
-      "CLUB_INVALID": "Štvrtá bunka Klub musí byť áno alebo nie. Prázdna bunka znamená nie.",
+      "CLUB_INVALID": "Štvrtá bunka Klub musí byť áno, nie alebo sstz. Prázdna bunka znamená nie.",
       "NICKNAME_INVALID": "Prezývka nie je povolená (2 až 30 znakov, bez urážlivých slov).",
       "NICKNAME_TAKEN": "Prezývka sa už používa alebo je menom iného hráča.",
       "PARENT_CONFIRMATION_REQUIRED": "Hráč má menej ako 16 rokov. Najprv potvrďte súhlas rodiča alebo zákonného zástupcu.",
@@ -548,18 +549,27 @@
       "missing": "Len neprítomní"
     }
   },
-  "club": {
-    "badge": "Klub",
-    "count": "Klub: {{n}}",
+  "state": {
+    "off": "Off",
+    "club": "Klub",
+    "sstz": "SSTZ",
+    "count": "{{state}}: {{n}}",
     "filter": {
-      "label": "Filtrovať hráčov klubu",
-      "all": "Všetci hráči",
-      "only": "Len hráči klubu"
+      "label": "Filtrovať podľa Off / Klub / SSTZ",
+      "all": "Off, Klub aj SSTZ",
+      "off": "Len Off",
+      "club": "Len Klub",
+      "sstz": "Len SSTZ"
     },
-    "on": "Hráč klubu ✓",
-    "off": "Hráč klubu",
-    "toggleLabel": "Registrovaný hráč klubu: {{name}}",
+    "group": "Off / Klub / SSTZ: {{name}}",
+    "option": "{{state}}: {{name}}",
+    "ask": {
+      "text": "Ak je hráč v kategórii, opustí ju aj svoju skupinu a jeho neodohraté zápasy sa vymažú.",
+      "confirm": "Zmeniť na {{state}}",
+      "cancel": "Zrušiť"
+    },
     "locked": "Po potvrdení pavúka sa to už zmeniť nedá.",
+    "refused": "Zmena sa nedá urobiť: hráč už hral, jeho skupina by zostala s menej ako dvoma hráčmi, alebo je pavúk jeho kategórie už potvrdený.",
     "failed": "Zmena sa nepodarila. Skúste to znova."
   },
   "placement": {

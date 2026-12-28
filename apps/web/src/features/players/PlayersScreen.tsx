@@ -27,7 +27,7 @@ import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
 import { unplacedPlayers, type PlacementFilter } from './placement-filter';
 import { DEFAULT_SORT, nextSort, sortPlayers, type PlayersSort } from './players-sort';
-import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, playersKey, playersListPrefix, type AdminPlayer, type PlayerStatus, type PlayersFilter } from './players-api';
+import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, hasAttendance, MEMBER_STATES, playersKey, playersListPrefix, type AdminPlayer, type MemberState, type PlayerStatus, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
 const SEARCH_DELAY_MS = 300;
@@ -60,8 +60,8 @@ export function PlayersScreen() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [divisionId, setDivisionId] = useState('');
-  /** ADM-019 item 1: the "Klub" filter, empty for every player and `club` for the marked ones only. */
-  const [clubFilter, setClubFilter] = useState<'' | 'club'>('');
+  /** ADM-022 item 6: the filter by state (Off, Klub, SSTZ), empty for every player. */
+  const [stateFilter, setStateFilter] = useState<'' | MemberState>('');
   /** ADM-003 item 6: the attendance filter, empty for every player (ADM-021). */
   const [arrivedFilter, setArrivedFilter] = useState<'' | 'present' | 'missing'>('');
   /** ADM-003 item 6: the status filter, empty for every status. */
@@ -104,11 +104,11 @@ export function PlayersScreen() {
   const filter: PlayersFilter = {
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
     ...(divisionId ? { divisionId } : {}),
-    ...(clubFilter === 'club' ? { clubPlayer: true } : {}),
+    ...(stateFilter ? { state: stateFilter } : {}),
     ...(arrivedFilter ? { arrived: arrivedFilter === 'present' } : {}),
     ...(statusFilter ? { status: statusFilter } : {}),
   };
-  const isFiltered = Boolean(filter.q || filter.divisionId || filter.clubPlayer !== undefined || filter.arrived !== undefined || filter.status || placementFilter);
+  const isFiltered = Boolean(filter.q || filter.divisionId || filter.state || filter.arrived !== undefined || filter.status || placementFilter);
 
   const divisions = useQuery({
     queryKey: divisionOptionsKey(),
@@ -146,8 +146,8 @@ export function PlayersScreen() {
   // ADM-021 item 5: the present ones among all active players, whatever the search and the filters show.
   const expected = (everyone.data ?? []).filter(hasAttendance);
   const presentCount = expected.filter((player) => player.arrivedAt).length;
-  // ADM-019 item 1: how many players carry the mark, counted over the whole tournament, not over the filtered rows.
-  const clubCount = (everyone.data ?? []).filter((player) => player.clubPlayer === true).length;
+  // ADM-019 item 1, ADM-022 item 6: how many players are in each state, over the whole tournament, not the filtered rows.
+  const stateCount = (state: MemberState) => (everyone.data ?? []).filter((player) => player.memberState === state).length;
   // The withdraw dialog reads the player as the list says now: a player accepted meanwhile gets the normal text.
   const withdrawingNow = withdrawing ? (everyone.data?.find((player) => player.id === withdrawing.player.id) ?? withdrawing.player) : null;
   // The delete dialog sends the version the list has now: after a stale-version refusal the refreshed record is used.
@@ -493,12 +493,16 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
-          {/* ADM-019 item 1: the "Klub" filter, in the toolbar's select control next to the category filter. */}
+          {/* ADM-022 item 6: the filter by state, in the toolbar's select control next to the category filter. */}
           <label className="admin-select-wrap">
-            <span className="sr-only">{t('club.filter.label')}</span>
-            <select value={clubFilter} onChange={(event) => setClubFilter(event.target.value === 'club' ? 'club' : '')}>
-              <option value="">{t('club.filter.all')}</option>
-              <option value="club">{t('club.filter.only')}</option>
+            <span className="sr-only">{t('state.filter.label')}</span>
+            <select value={stateFilter} onChange={(event) => setStateFilter(event.target.value as '' | MemberState)}>
+              <option value="">{t('state.filter.all')}</option>
+              {MEMBER_STATES.map((state) => (
+                <option key={state} value={state}>
+                  {t(`state.filter.${state}`)}
+                </option>
+              ))}
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
@@ -648,8 +652,14 @@ export function PlayersScreen() {
         {players.data !== undefined && !players.isError && (placementFilter === '' || unplaced !== null) && (
           <div className="admin-table-footer">
             <span>{t('footer.shown', { count: rows.length })}</span>
-            {/* ADM-019 item 1: the count of the marked players, next to the shown count; admin-only. */}
-            {everyone.data !== undefined && <span className="admin-club-count">{t('club.count', { n: clubCount })}</span>}
+            {/* ADM-022 item 6: the count of each state, next to the shown count; admin-only. */}
+            {everyone.data !== undefined && (
+              <span className="admin-state-counts">
+                {MEMBER_STATES.map((state) => (
+                  <span key={state}>{t('state.count', { state: t(`state.${state}`), n: stateCount(state) })}</span>
+                ))}
+              </span>
+            )}
           </div>
         )}
       </section>
