@@ -742,7 +742,7 @@ and manage every tournament.
 
 ### ADM-022 A player's state is Off, Klub or SSTZ
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 9 by #1668 (`memberState` and `memberStateColumns` in `apps/server/src/modules/registration/schema.ts`, migration 0033; test `apps/server/src/db/__tests__/member-state-migration.test.ts`); the rest waits for #1669 and #1671
 - **Acceptance:**
   1. The club-player toggle of the players list (ADM-018) becomes a toggle with three states: **Off / Klub / SSTZ**. All three
      stay available side by side:
@@ -772,3 +772,5 @@ and manage every tournament.
 - **History:** 2026-12-28: new, owner's decisions (#1648): the three states (27 December), one column with three values, and a
   state only organisers see. The owner approved this text as a draft, 2026-12-28 (#1666). 2026-12-28: owner:
   "klub player gets to play normally but doesnt advance": item 1 says so in full; no change to ADM-018.
+  2026-12-28: owner's decision (#1648): the migration of item 9 is built before the 29 December event, additive only.
+  2026-12-28: item 9 delivered by #1668.

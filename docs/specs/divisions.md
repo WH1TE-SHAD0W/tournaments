@@ -534,7 +534,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-015 The categories screen works with two separate pools of players
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 10 by #1668 (`pool` in `apps/server/src/modules/divisions/schema.ts`, migration 0033; test `apps/server/src/db/__tests__/member-state-migration.test.ts`); the rest waits for #1669, #1670 and #1672
 - **Acceptance:**
   1. A player whose state is "SSTZ" (ADM-022) is in the SSTZ pool; everyone else, club players included, is in the normal
      pool. Every category belongs to exactly one pool, the one in which it was created, and never changes it.
@@ -568,3 +568,5 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   categories section", "the categories work as before but with different pool of people"; earlier the same day: SSTZ players
   do not play when there is no category for them. The owner approved this text, its Defaults and the column of item 10 as a
   draft, 2026-12-28 (#1666).
+  2026-12-28: owner's decision (#1648): built before the 29 December event, the migration included. 2026-12-28: item 10
+  delivered by #1668.
