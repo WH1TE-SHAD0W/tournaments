@@ -440,7 +440,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted
-- **Delivered by:** items 2, 4, 5, 6 and 7 on the server by #1660 (`actions.ts` in apps/server/src/modules/detection/`, test `routes.test.ts`); their
+- **Delivered by:** items 2, 4, 5, 6 and 7 on the server by #1660 (`actions.ts` in `apps/server/src/modules/detection/`, test `routes.test.ts`); their
   toggles wait for #1662, items 1 and 3 for #1664
 - **Acceptance:**
   1. **The player's state.** The toggle Off / Klub / SSTZ can be set by hand for every player, in the players list and in
