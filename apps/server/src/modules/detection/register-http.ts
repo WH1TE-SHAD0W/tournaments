@@ -89,9 +89,13 @@ export function createRegisterHttp(options: RegisterHttpOptions): RegisterHttp {
           signal,
         });
         status = response.status;
-        const body = await readLimited(response);
         const reason = failureOf(status);
-        if (reason !== null) throw failed(reason, status, body?.size ?? null, retryAfterMs(response.headers.get('retry-after'), now()));
+        if (reason !== null) {
+          // The status and the wait are known: a body that stalls or breaks off must not turn them into a timeout.
+          const refused = await readLimited(response).catch(() => null);
+          throw failed(reason, status, refused?.size ?? null, retryAfterMs(response.headers.get('retry-after'), now()));
+        }
+        const body = await readLimited(response);
         if (body === null) throw failed('FORMAT_CHANGED', status, null);
         return { status, headers: response.headers, ...body };
       } catch (err) {

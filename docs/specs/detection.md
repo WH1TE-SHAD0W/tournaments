@@ -93,7 +93,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Example:** 150 new players with 90 different surnames send at most 90 searches, plus one for each surname that needs the
   sex (DET-004 item 5) and for each name typed with the surname first. If 70 of those surnames are in the cache, 20 are left.
 - **Default:** the days of item 3 are `SSTZ_CACHE_DAYS` in the server's `.env`, 1 to 30, and 7 when it is not set. A list that
-  does not hold as many people as the register says it found is `FORMAT_CHANGED` (DET-005 item 2) and is not kept.
+  does not hold as many people as the register says it found is `FORMAT_CHANGED` (DET-005 item 2) and is not kept. A longer
+  name that nobody matches is "manual review" when two or more of its words gave "too many" or were not searched: somebody
+  with just those two words would be missed.
 - **History:** 2026-12-28: new, owner's request ("we might need a new cache table to check against before going online",
   "deduplicate first", "batch by shared surname only if safe"). The rule for a safe batch (items 4 to 6) follows from the
   check of the live register. The 7 days settled by default, 2026-12-28.
@@ -102,8 +104,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-003 Searches are slow, steady and polite
 - **Status:** accepted
-- **Delivered by:** items 7 and 8 and the name of item 5 by #1689 (`apps/server/src/modules/detection/register-http.ts`, test
-  `register-http.test.ts`); items 2 and 6 wait for the adapter (#1658), items 1, 3, 4 and 9 for #1659
+- **Delivered by:** the limits and redirects of item 7, item 8 and the name of item 5 by #1689 (`apps/server/src/modules/detection/register-http.ts`, test
+  `register-http.test.ts`); items 2 and 6 and the fixed
+  address of item 7 wait for the adapter (#1658), items 1, 3, 4 and 9 for #1659
 - **Acceptance:**
   1. One request runs at a time, all running servers together, with a random pause of 6 to 12 seconds between two. At that
      pace about 200 requests fit into 30 minutes.

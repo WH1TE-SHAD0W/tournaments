@@ -25,7 +25,7 @@ describe('the settings of the register', () => {
   });
 
   it('DET-001 AC6: the server checks the settings when it starts', () => {
-    expect(read('apps/server/src/index.ts')).toMatch(/try \{[^}]*\n  parseRegisterEnv\(\);\n\} catch/);
+    expect(read('apps/server/src/index.ts')).toMatch(/try \{[^}]*\n {2}parseRegisterEnv\(\);\n\} catch/);
   });
 
   it('DET-001 AC6: any other value stops the start and names the variable, never the value', () => {

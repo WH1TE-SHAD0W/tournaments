@@ -106,6 +106,19 @@ describe('DET-002: which words are searched', () => {
     expect(step).toEqual({ kind: 'manual_review', reason: 'TOO_MANY' });
   });
 
+  it('DET-002 AC6: a longer name with two words not searched in full is manual review, not "no match"', async () => {
+    // "Kováčová Mária" could stand only in the two lists that were cut off.
+    const mixed = await run(player('Mária Kováčová Mlynárová', 30, 'F'), [person('Kováčová Mária', 1996, 'F'), ...crowd('Mária'), ...crowd('Kováčová')]);
+    expect(terms(mixed.queries)).toEqual(['mlynarova', 'kovacova', 'maria']);
+    expect(mixed.step).toEqual({ kind: 'manual_review', reason: 'TOO_MANY' });
+    // With one such word the other list of any pair is complete, so nobody is missed.
+    const one = await run(player('Mária Kováčová Mlynárová', 30, 'F'), crowd('Mária'));
+    expect(one.step).toEqual({ kind: 'people', people: [] });
+    // Four words: three are searched and one is left. Five: two are left.
+    expect((await run(player('Mária Zuzana Kováčová Mlynárová', 30, 'F'), [])).step).toEqual({ kind: 'people', people: [] });
+    expect((await run(player('Mária Zuzana Jana Kováčová Mlynárová', 30, 'F'), [])).step).toEqual({ kind: 'manual_review', reason: 'TOO_MANY' });
+  });
+
   it('DET-001 Default: a name of fewer than two words is never sent', () => {
     for (const name of ['Vlček', 'Vlček ml.', '  ', '-']) {
       expect(nextSearchStep(player(name), new Map(), ON)).toEqual({ kind: 'manual_review', reason: 'NAME_TOO_SHORT' });

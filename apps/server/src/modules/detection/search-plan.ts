@@ -81,7 +81,12 @@ export function nextSearchStep(player: RegistryPlayer, stored: ReadonlyMap<strin
   }
 
   const people = mergePeople(complete);
+  // Whoever shares two words of a longer name is a partial match, and may stand only in the lists that were cut off or
+  // never asked. With two such words an empty result proves nothing; with one, the other word was searched in full.
+  const searched = new Set(complete.map((answer) => answer.word));
+  const unsearched = new Set(words.filter((word) => !searched.has(word)));
   const { matches, needsSex } = matchRegistry(player, people, onDate);
+  if (matches.length === 0 && unsearched.size >= 2) return { kind: 'manual_review', reason: 'TOO_MANY' };
   if (needsSex) {
     const nearest = matches[0]!.distance;
     const unknown = new Set(matches.filter((m) => m.distance === nearest && m.person.sex === null).map((m) => m.person.number));

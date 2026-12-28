@@ -83,6 +83,14 @@ describe('a request to the register', () => {
     expect(stuck.lines).toMatchObject([{ reason: 'TIMEOUT', status: 200, size: null }]);
   });
 
+  it('DET-003 AC3, AC5: a refusal keeps its reason and its Retry-After when its body stalls or breaks off', async () => {
+    const stalled = await start((_req, res) => { res.writeHead(429, { 'Retry-After': '3600' }); res.write('x'); }, { timeoutMs: 100 });
+    await expect(stalled.http.request(stalled.url, post)).rejects.toMatchObject({ reason: 'RATE_LIMITED', retryAfterMs: 3_600_000 });
+    expect(stalled.lines).toMatchObject([{ reason: 'RATE_LIMITED', status: 429, size: null }]);
+    const broken = await start((req, res) => { res.writeHead(403, { 'Content-Length': '100' }); res.write('x', () => req.socket.destroy()); });
+    await expect(broken.http.request(broken.url, post)).rejects.toMatchObject({ reason: 'REFUSED' });
+  });
+
   it('DET-003 AC3: a lost connection is UNAVAILABLE, and the error does not carry the address', async () => {
     const { http, lines, url } = await start((req) => req.socket.destroy());
     const err = await http.request(url, post).catch((e: unknown) => e);
