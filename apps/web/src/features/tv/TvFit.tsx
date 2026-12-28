@@ -32,6 +32,13 @@ export function TvFit({ children, onArea }: { children: ReactNode; onArea?: (are
     fit();
     return () => observer.disconnect();
   }, [onArea]);
+  // The observer reports after the browser has laid the page out: a taller page would show with the scale of the one
+  // before it, cut off. Measured with every change of the content, it is right from its first frame.
+  useLayoutEffect(() => {
+    const b = box.current;
+    const i = inner.current;
+    if (b && i) setScale(tvFitScale({ width: b.clientWidth, height: b.clientHeight }, { width: i.scrollWidth, height: i.offsetHeight }));
+  }, [children]);
   return (
     <div ref={box} className="tv-fit" data-scale={scale}>
       <div ref={inner} className="tv-fit-inner" style={scale < 1 ? { transform: `scale(${scale})` } : undefined}>

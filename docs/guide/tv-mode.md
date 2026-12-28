@@ -107,6 +107,21 @@ bottom line; they fade out 5 seconds after the last move or key and never take r
 The page times and the hidden pages are remembered on this computer only, in its browser, also after a reload. Another TV or
 a phone is not changed. A private window forgets them when it is closed. If a page is missing from the TV, look for a dashed dot.
 
+**Projector mode.** If the hall's projector shows the TV too dark or too small, switch to the look made for projectors. Move
+the mouse or press a key, then press **Režim pre projektor** at the top right (DSH-007 item 18, #1698). It shows the same
+pages, live scores and controls with bigger type and stronger contrast:
+
+- Each table is a card with its number large on orange, the two names, the sets won and the points of the set in play. The
+  points of the finished sets stand small at the bottom right of the card, in the order of the names (**11:7 9:11**).
+- The queue lists the next two games. A time-out shows as a frame under the names with the player and the countdown.
+- The header has the page's name, **Prítomní**, **Hrajú**, the progress and the page (**Strana 1 / 2**). A paused TV shows
+  **POZASTAVENÉ** there, in the place of **NAŽIVO**.
+- The podium and the third-place match stand to the right of the bracket.
+
+The button, now **Bežný vzhľad**, switches back. It fades out with the other controls. The choice is remembered on this
+computer only, for this tournament, also after a reload; without one the TV opens in its usual look. The mode follows the light
+or dark theme chosen on the public pages in the same browser: try the light one if the hall is bright. Try both at the rehearsal.
+
 **Partneri turnaja.** When the tournament has sponsors, each round has one page of them for 20 seconds, after the
 standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and
 long texts are drawn smaller, so keep the texts short. The TV reads the list again every minute, also while the

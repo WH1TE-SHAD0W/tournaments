@@ -29,3 +29,27 @@ export function writeTvPrefs(tournamentId: string, prefs: TvPrefs): void {
     // Storage is full or blocked: the settings hold in memory.
   }
 }
+
+/** DSH-007 item 18: how this TV looks, today's look or the projector mode. */
+export type TvLook = 'standard' | 'projector';
+
+/** Kept like the page times, but on its own, so neither setting can spoil the other. */
+export const tvLookKey = (tournamentId: string) => `tv-look:${tournamentId}`;
+
+/** The look chosen on this TV; today's look without a choice, or when it cannot be read. */
+export function readTvLook(tournamentId: string): TvLook {
+  try {
+    return window.localStorage.getItem(tvLookKey(tournamentId)) === 'projector' ? 'projector' : 'standard';
+  } catch {
+    return 'standard';
+  }
+}
+
+/** Keeps the look; a browser that cannot store it has it until the page is closed. */
+export function writeTvLook(tournamentId: string, look: TvLook): void {
+  try {
+    window.localStorage.setItem(tvLookKey(tournamentId), look);
+  } catch {
+    // Storage is full or blocked: the look holds in memory.
+  }
+}

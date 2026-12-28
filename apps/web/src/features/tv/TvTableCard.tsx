@@ -1,15 +1,14 @@
 import { useTranslation } from 'react-i18next';
-import { setsNeededToWin } from '@tournaments/rules';
 import { TimerReset } from 'lucide-react';
 import { formatElapsed } from '../referee/server-clock';
-import { panelOrder } from '../referee/sides';
-import { timeoutLeftMs } from './tv-clock';
 import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
 import { PlayerMarks } from '../dashboard/PlayerMarks';
 import { marksOf } from '../dashboard/player-marks';
 import { useStageText } from './stage-text';
-import { tvSetColumns, type Side, type TvSetColumn } from './scoreboard';
+import type { Side, TvSetColumn } from './scoreboard';
+import { tvMatchModel, tvTableQueue } from './table-model';
+import { TvRowLabel } from './TvRowLabel';
 
 /** How many of the table's next games the card lists ("the next few games", DSH-007 item 2; the prototype shows 3). */
 export const TV_NEXT_GAMES = 3;
@@ -94,13 +93,6 @@ function TvTimeoutView({ leftMs, name }: { leftMs: number; name: string }) {
   );
 }
 
-/** ms from an ISO stamp to `to`, or null when the stamp is missing or unreadable. */
-function sinceStamp(stamp: string | null, to: number): number | null {
-  if (!stamp) return null;
-  const start = Date.parse(stamp);
-  return Number.isNaN(start) ? null : to - start;
-}
-
 type Marks = ReturnType<typeof marksOf>;
 
 /** From this many set columns (a best of 5 in its deciding set, a best of 7) the rows draw in a smaller type to fit the card. */
@@ -162,11 +154,6 @@ function TvScoreRow({
   const { t } = useTranslation('tv');
   const at = side === 'A' ? 0 : 1;
   const missing = t('table.row.missing');
-  const parts = [
-    t('table.row.sets', { sets }),
-    ...columns.map((c) => t('table.row.set', { index: c.index, points: c.points[at] ?? missing })),
-    ...(serving ? [t('table.row.serving')] : []),
-  ];
   return (
     <div className={scoreClass('tv-player-row tv-score-row', columns)} data-side={side} style={{ gridTemplateColumns: scoreTemplate(columns) }}>
       <span className="tv-player-name">
@@ -190,7 +177,7 @@ function TvScoreRow({
           </strong>
         );
       })}
-      <span className="sr-only tv-row-label">{parts.join(t('table.row.separator'))}</span>
+      <TvRowLabel side={side} sets={sets} columns={columns} serving={serving} />
     </div>
   );
 }
@@ -230,12 +217,10 @@ export function TvTableCard({
   const stageText = useStageText();
   const current = table.current;
   const label = t('table.label', { label: table.label });
-  const queue = [...table.queue].sort((a, b) => a.position - b.position);
-  const called = !current && table.status !== 'out_of_service' && queue[0]?.called ? queue[0] : null;
+  const { called, next } = tvTableQueue(table);
   // DSH-007 item 2 (#1102): the stage line of the card's own match (in play, or else the called one).
   const stage = stageText(current ? current.stage : called?.stage);
-  // The called head is the card's own match, so the next games start after it.
-  const nextGames = table.status === 'out_of_service' ? null : <TvNextGames queue={called ? queue.slice(1) : queue} />;
+  const nextGames = table.status === 'out_of_service' ? null : <TvNextGames queue={next} />;
 
   if (!current) {
     return (
@@ -270,19 +255,7 @@ export function TvTableCard({
     );
   }
 
-  const score = live && live.match === current.matchId ? live : current;
-  // SCO-015 AC6: the rows follow the sides of the set in play, the referee's left player first, as on the scoring screen;
-  // the ends change after each set and at 5 points in the deciding set. A read without a side (an older server) keeps
-  // player A first.
-  const leftIsB = panelOrder(current.startLeft, score.setIndex + 1, { bestOf: current.bestOf, points: score.points })[0] === 'B';
-  const sides: [Side, Side] = leftIsB ? ['B', 'A'] : ['A', 'B'];
-  const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
-  const finished = format !== null && Math.max(score.sets[0] ?? 0, score.sets[1] ?? 0) >= setsNeededToWin(format);
-  const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
-  // DSH-007 item 2 (#1308): the set columns, the finished sets from the read (none from an older server) and the set in
-  // play last; once over, the sets played only. The serve dot follows the live score's server, gone once over.
-  const columns = tvSetColumns({ games: current.games, sets: score.sets, points: score.points, setIndex: score.setIndex, finished });
-  const serving = finished ? null : (score.server ?? null);
+  const { score, sides, finished, columns, serving, running, setElapsed, matchElapsed, timeoutLeft, timeoutSide } = tvMatchModel(current, live, now);
   // DSH-007 item 2: each player's row, with their cards and used timeout (SCO-015 AC6 sides).
   const rows = sides.map((side) => (
     <TvScoreRow
@@ -296,15 +269,7 @@ export function TvTableCard({
       serving={serving === side}
     />
   ));
-  // The running times (SCO-014 item 2): only while the match runs and the screen has a clock. A live score already in
-  // a later set than the read means the read's set stamp is an earlier set's, so it shows a dash until the re-read.
-  const running = !finished && now !== undefined;
-  const setStamp = score.setIndex === current.setIndex ? (current.setStartedAt ?? null) : null;
-  const setElapsed = running ? sinceStamp(setStamp, now) : null;
-  const matchElapsed = running ? sinceStamp(current.matchStartedAt ?? null, now) : null;
   const unknown = t('table.duration.unknown');
-  // DSH-007 item 2 (#1086): whose timeout runs. A read without it (an older server) keeps the countdown row in the card.
-  const timeoutSide = timeoutLeft !== null && (current.timeoutPlayer === 'A' || current.timeoutPlayer === 'B') ? current.timeoutPlayer : null;
   const pill =
     current.bestOf === 3
       ? t('table.bestOf3')

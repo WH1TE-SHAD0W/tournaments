@@ -1,77 +1,16 @@
 import './tv-controls.css';
-import { useEffect, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Pause, Play } from 'lucide-react';
 import { TvFit } from './TvFit';
 import { TV_TIME, tvCanHide, tvIsHidden, tvMinMs, tvPageMs, tvSteps, type TvSlide } from './rotation';
+import { focusVisible, type TvAwake } from './useTvAwake';
 import { TV_TICK_MS, type TvRotation } from './useTvRotation';
-
-/** The controls fade out this long after the last mouse move, touch or key press (DSH-007 item 14). */
-export const TV_CONTROLS_MS = 5_000;
 
 /** A preview's width inside its frame, in px. */
 const PREVIEW_WIDTH = 316;
 /** The room a preview keeps above the page's content for its heading, in the TV's own px. */
 const PREVIEW_HEAD = 110;
-
-/** Whether the element's focus came from the keyboard. */
-function focusVisible(element: Element | null | undefined): boolean {
-  try {
-    return element?.matches(':focus-visible') ?? false;
-  } catch {
-    return true;
-  }
-}
-
-/**
- * Whether the controls show: for a while after somebody moves, touches or types, and while the keyboard is on them.
- * `asleepAtPress` says whether they were faded out when the last press began: such a press only shows them (item 14).
- */
-function useAwake(bar: RefObject<HTMLElement | null>, fits: boolean): { awake: boolean; asleepAtPress: RefObject<boolean> } {
-  const asleepAtPress = useRef(false);
-  const [awake, setAwake] = useState(false);
-  useEffect(() => {
-    if (!fits) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let last: string | null = null;
-    let shown = false;
-    const sleep = () => {
-      const focused = document.activeElement;
-      if (focused && bar.current?.contains(focused) && focusVisible(focused)) timer = setTimeout(sleep, TV_CONTROLS_MS);
-      else {
-        shown = false;
-        setAwake(false);
-      }
-    };
-    const wake = () => {
-      shown = true;
-      setAwake(true);
-      clearTimeout(timer);
-      timer = setTimeout(sleep, TV_CONTROLS_MS);
-    };
-    // A browser can report a move when the page changes under a mouse that stands still.
-    const move = (event: PointerEvent) => {
-      const place = `${event.clientX},${event.clientY}`;
-      if (place !== last) wake();
-      last = place;
-    };
-    const press = () => {
-      asleepAtPress.current = !shown;
-      wake();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerdown', press);
-    window.addEventListener('keydown', wake);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerdown', press);
-      asleepAtPress.current = false;
-      window.removeEventListener('keydown', wake);
-    };
-  }, [bar, fits]);
-  return { awake: awake || !fits, asleepAtPress };
-}
 
 /** The keys of item 15: arrows and Page Up/Down change the page, Space pauses unless a control has the keyboard. */
 function useKeys({ skip, togglePause }: TvRotation, fits: boolean) {
@@ -96,6 +35,10 @@ function useKeys({ skip, togglePause }: TvRotation, fits: boolean) {
 
 export interface TvControlsProps {
   rotation: TvRotation;
+  /** Whether the controls show, shared with the look's toggle in the header (items 14 and 18). */
+  awake: TvAwake['awake'];
+  guard: TvAwake['guard'];
+  bar: TvAwake['bar'];
   /** Whether the screen has the TV layout; below it the controls are a plain row, without previews and keys (item 16). */
   fits: boolean;
   /** The room a page has on this TV, for the previews. */
@@ -110,10 +53,8 @@ export interface TvControlsProps {
  * a dot per step with a live preview, the countdown, the page's time, and hiding the page. They stand over the footer and
  * take no height from the page.
  */
-export function TvControls({ rotation, fits, room, nameOf, titleOf, contentOf }: TvControlsProps) {
+export function TvControls({ rotation, bar, awake, guard, fits, room, nameOf, titleOf, contentOf }: TvControlsProps) {
   const { t } = useTranslation('tv');
-  const bar = useRef<HTMLDivElement>(null);
-  const { awake, asleepAtPress } = useAwake(bar, fits);
   useKeys(rotation, fits);
   const [pointed, setPointed] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
@@ -141,12 +82,7 @@ export function TvControls({ rotation, fits, room, nameOf, titleOf, contentOf }:
       role="group"
       aria-label={t('controls.label')}
       data-awake={awake}
-      onClickCapture={(event) => {
-        if (event.detail === 0 || !asleepAtPress.current) return;
-        event.stopPropagation();
-        // The press may have focused a button nobody saw: Space must pause, not press it (item 15).
-        if (event.target instanceof Element) event.target.closest('button')?.blur();
-      }}
+      onClickCapture={guard}
     >
       <button type="button" className="tv-control" onClick={rotation.togglePause} aria-label={position.paused ? t('controls.resume') : t('controls.pause')}>
         {position.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
