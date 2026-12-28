@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from '../db/schema.js';
@@ -82,6 +83,10 @@ export function createDb(pool: pg.Pool): Db {
     try {
       const result = await clientDb.transaction(async (tx) => {
         try {
+          // ADM-023: a read in one snapshot that waits for a running import would find the new tables empty, because its
+          // snapshot is older than their rows (a player's phone would forget its link). This lock is waited for before
+          // the snapshot is taken: LOCK takes none, and an import holds this table from its first moment to its end.
+          if (config?.isolationLevel === 'repeatable read') await tx.execute(sql`LOCK TABLE tournaments IN ACCESS SHARE MODE`);
           return await work(tx);
         } catch (err) {
           workFailure = { err };

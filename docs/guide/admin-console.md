@@ -69,6 +69,11 @@ a referee with the name typed on the match), the match and the player it names, 
 The log never holds a PIN, a token or the registration key. It does not search text and does not show the values before
 and after a change. Details: [admin-audit-log.md](admin-audit-log.md).
 
+## A full copy of the database
+A platform admin finds **Systém** beside the tournament list: **Záloha teraz** downloads a full copy of the database at any
+time, and such a copy can be put back while no match is being played. The file is not encrypted and holds personal data.
+Details: [admin-system.md](admin-system.md).
+
 ## Two admins at once
 Both admins can work at the same time. When the other admin changed the same thing first, the screen says so (for
 example **Údaje medzitým zmenil iný správca.**), saves nothing of yours, and shows the current state: check it and try

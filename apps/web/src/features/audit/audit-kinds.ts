@@ -4,6 +4,8 @@
  * `locales/sk/audit.json` under `kind`, with `.` replaced by `_` (i18next reads dots as nesting).
  */
 export const AUDIT_KINDS = [
+  'database.export',
+  'database.import',
   'division.create',
   'division.update',
   'division.merge',
