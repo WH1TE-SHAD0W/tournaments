@@ -317,6 +317,10 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      real button with a Slovak name, at least 44 × 44 px, and follows the controls' visibility of item 14. The choice is
      kept on that TV only, in its browser, per tournament, like item 13, and survives a reload; without a choice the TV
      opens in today's look.
+     In the projector mode the bracket page follows the owner's second design, "Choppa TV mode 2 — playoff"
+     (`design/choppa-tv-mode-2-playoff/`): its bracket view, with a small overview map of the whole bracket that marks
+     the part on screen, and the podium. A large bracket is shown in parts that rotate like the other pages; the map
+     shows which part is on screen. Nothing on it can be clicked or edited (no editor, no match selection).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
   bracket, with the proposed timings. Item 4 changed.
@@ -380,7 +384,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-28: owner's decision (#1648, spec #1666): item 17 refers to the SSTZ categories' name. Status back to accepted
   until its build, after the event.
   2026-12-28: the SSTZ categories' name delivered by #1672; status implemented. 2026-12-28: owner's request (#1698): item 18, the projector mode with its own design and a toggle in
-  the top panel; status back to accepted until its build; the kept choice, the default and the toggle's size and visibility settled by default.
+  the top panel; status back to accepted until its build; the kept choice, the default and the toggle's size and visibility settled by default. 2026-12-28: owner's request: item 18's bracket page follows the second design
+  (`design/choppa-tv-mode-2-playoff/`); the parts that rotate, the map and no clicking settled by default.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
