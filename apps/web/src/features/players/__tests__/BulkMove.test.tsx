@@ -453,6 +453,8 @@ describe('DIV-003 AC2: each refusal code has its own text', () => {
     ['NOT_FOUND', 'targetDivisionId', 'už neexistuje'],
     ['INVALID_STATE', 'groupSize', 'menej ako dvoma'],
     ['INVALID_STATE', 'arrived', 'nie je prítomný'],
+    // DIV-015 AC7: the category is in the other pool.
+    ['INVALID_STATE', 'pool', 'Najprv zmeňte stav hráča (Off / Klub / SSTZ).'],
   ])('DIV-003 AC2: %s on %s says its own reason and that nobody moved', async (code, field, reason) => {
     fakeServer({ moveAnswer: () => reply(409, { code, field }) });
     renderScreen();

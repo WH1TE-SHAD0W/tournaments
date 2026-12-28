@@ -101,6 +101,8 @@ export const adminPlayersQuerySchema = z.object({
    * `false` only the unmarked ones; absent or empty means no filter. Admin routes only (PRV-001 item 5).
    */
   clubPlayer: z.union([z.enum(['true', 'false']), z.literal('')]).optional(),
+  /** ADM-022 item 6: the filter by state, Off, Klub or SSTZ; absent or empty means no filter. Admin routes only. */
+  state: z.union([z.enum(memberStateEnum.enumValues), z.literal('')]).optional(),
   /**
    * ADM-003 item 6: the attendance filter (ADM-021). `true` keeps the active players marked present, `false` the
    * active ones who are not; absent or empty means no filter. Admin routes only (PRV-001 item 7).
