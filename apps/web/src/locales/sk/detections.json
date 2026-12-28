@@ -1,10 +1,10 @@
 {
   "title": "Detekcie",
-  "eyebrow": "REGISTER SSTZ",
+  "eyebrow": "HRÁČI V SSTZ",
   "register": "Overovanie v registri",
   "switch": "Overovanie zapnuté",
   "off": "Overovanie je pre tento turnaj vypnuté. Nič sa neposiela a noví hráči sa neoverujú.",
-  "unavailable": "Register nie je na tomto serveri dostupný.",
+  "unavailable": "Overovanie v SSTZ nie je na tomto serveri dostupné.",
   "loading": "Načítavam…",
   "loadFailed": "Detekcie sa nepodarilo načítať.",
   "retry": "Skúsiť znova",
@@ -14,9 +14,9 @@
   "queue": {
     "idle": "Nič nečaká.",
     "running": "Overuje sa.",
-    "waiting": "Čaká sa na register.",
-    "waitingUntil": "Čaká sa na register do {{time}}.",
-    "stopped": "Zastavené: register požiadavku odmietol. Spustite znova tlačidlom."
+    "waiting": "Čaká sa na odpoveď SSTZ.",
+    "waitingUntil": "Čaká sa na odpoveď SSTZ do {{time}}.",
+    "stopped": "Zastavené: stránka SSTZ požiadavku odmietla. Spustite znova tlačidlom."
   },
   "run": "Spustiť teraz",
   "checkAll": "Skontrolovať všetkých",
@@ -90,13 +90,13 @@
     "unchecked": "Ešte neoverený"
   },
   "reason": {
-    "RATE_LIMITED": "Register obmedzil počet požiadaviek.",
-    "SESSION_EXPIRED": "Spojenie s registrom vypršalo.",
-    "REFUSED": "Register požiadavku odmietol.",
-    "UNAVAILABLE": "Register nie je dostupný.",
-    "TIMEOUT": "Register neodpovedal včas.",
-    "FORMAT_CHANGED": "Stránka registra sa zmenila.",
-    "TOO_MANY": "Register našiel priveľa ľudí s týmto menom.",
+    "RATE_LIMITED": "Stránka SSTZ obmedzila počet požiadaviek.",
+    "SESSION_EXPIRED": "Spojenie so stránkou SSTZ vypršalo.",
+    "REFUSED": "Stránka SSTZ požiadavku odmietla.",
+    "UNAVAILABLE": "Stránka SSTZ nie je dostupná.",
+    "TIMEOUT": "Stránka SSTZ neodpovedala včas.",
+    "FORMAT_CHANGED": "Stránka SSTZ sa zmenila.",
+    "TOO_MANY": "V SSTZ je priveľa ľudí s týmto menom.",
     "NAME_TOO_SHORT": "Meno má menej ako dve slová."
   },
   "openRegister": "Otvoriť v registri",
@@ -146,7 +146,7 @@
   },
   "error": {
     "detectionOn": "Overovanie je vypnuté.",
-    "register": "Register nie je dostupný.",
+    "register": "Stránka SSTZ nie je dostupná.",
     "status": "Odhláseného hráča nemožno skontrolovať.",
     "failed": "Nepodarilo sa to. Skúste to znova."
   }

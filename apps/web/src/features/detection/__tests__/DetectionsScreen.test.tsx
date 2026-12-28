@@ -143,14 +143,14 @@ describe('DET-006: the Detekcie section', () => {
   it('DET-006 AC6: a player in manual review shows the reason in Slovak and a link to the register', async () => {
     await show();
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter hráčov' }), { target: { value: 'to_check' } });
-    expect(screen.getByText('Register našiel priveľa ľudí s týmto menom.')).toBeTruthy();
+    expect(screen.getByText('V SSTZ je priveľa ľudí s týmto menom.')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: /^Otvoriť v registri/ }).some((a) => a.getAttribute('href') === 'https://register.example.test/')).toBe(true);
   });
 
   it('DET-006 AC7: "Skontrolovať všetkých", "Skontrolovať znova", the last check and the queue state', async () => {
     data.queue = { state: 'waiting', waitUntil: '2026-12-28T19:00:00.000Z', checked: 3, total: 4 };
     await show();
-    expect(screen.getByText(/^Čaká sa na register do \d/)).toBeTruthy();
+    expect(screen.getByText(/^Čaká sa na odpoveď SSTZ do \d/)).toBeTruthy();
     expect(screen.getAllByText(/^Overené 28\. 12\. 2026/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Skontrolovať všetkých' }));
     await waitFor(() => expect(sent.at(-1)?.path).toBe('/api/admin/t/t1/detections/check-all'));
