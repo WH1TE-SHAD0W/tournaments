@@ -321,6 +321,15 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      (`design/choppa-tv-mode-2-playoff/`): its bracket view, with a small overview map of the whole bracket that marks
      the part on screen, and the podium. A large bracket is shown in parts that rotate like the other pages; the map
      shows which part is on screen. Nothing on it can be clicked or edited (no editor, no match selection).
+     Default: the page shows the round being played (the first with a match not finished): up to 4 of its matches on
+     the left and the matches they lead to on the right; a longer round is split into parts of 4, and finished rounds
+     show only on the map. From the semifinals on, one page shows the semifinals, the final, the third-place match and
+     the podium. Each part is a step of its own in the rotation, with its own dot and the bracket's page time (40 s by
+     default); all parts of the division whose turn it is show in the same round, like the standings pages. Byes and a
+     play-in round are drawn from our bracket's own links and marked as on the Play-off tab. Only what the public
+     bracket already gives is shown (players' public names, sets won, status, table, finished sets; live points from
+     the live stream), no seed numbers and no new public fields. The map cannot be clicked; the parts open from the
+     controls' dots (settled by default, 2026-12-28).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
   bracket, with the proposed timings. Item 4 changed.
