@@ -13,11 +13,6 @@ export const MEMBER_STATES = ['off', 'club', 'sstz'] as const;
 export type MemberState = (typeof MEMBER_STATES)[number];
 
 /**
- * One player of the admin list. The list shows the AC1 fields; `phone` and `email` are kept only for the edit
- * form (the admin answer carries them; the list never renders them). `age` and `sex` are `null` when the player
- * did not give them (since #725). Age and sex are for the admin only: they never go into a URL or a cache key.
- */
-/**
  * DET-007: what the SSTZ check says about a player, in the order of the column "Overenie SSTZ" (item 7's table).
  * Admin-only, like everything read from the register.
  */
@@ -30,6 +25,11 @@ export interface DetectionMark {
   confirmed: boolean;
 }
 
+/**
+ * One player of the admin list. The list shows the AC1 fields; `phone` and `email` are kept only for the edit
+ * form (the admin answer carries them; the list never renders them). `age` and `sex` are `null` when the player
+ * did not give them (since #725). Age and sex are for the admin only: they never go into a URL or a cache key.
+ */
 export interface AdminPlayer {
   id: string;
   name: string;
