@@ -253,6 +253,11 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      after the last search, and a wait after `429` or `5xx` is not cut short; the section then shows how long it still
      waits. Pressing it again while the queue runs changes nothing. It is off while the tournament's check is off
      (DET-011 item 5), and each press writes an audit entry without names (DET-011 item 7).
+  11. A player whose check came back with **no match** ("Bez zhody", DET-005) has a **green flag** "Nenájdený" beside
+     their name in this section, so the desk sees at a glance who was checked and is not in the register. The flag uses
+     the theme's success colour (`--success`, PLT-012) and also carries its text, so it is not told by colour alone. It is
+     shown in "Detekcie" only, not in the players list (DET-007); a player who was never checked, waits or is in manual
+     review has no green flag, and a decision or a later finding replaces it.
 - **Default:** at most 10 people are kept and shown per player, the first ones in the order of DET-004; above that the
   section says how many more there were.
 - **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
@@ -262,7 +267,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   all; on by default having filtered flagged": item 9; the filter's values, the search over all players and the counts
   settled by default. 2026-12-28: owner: "a nudge button in the detection tab, as it is done in the background, so the
   organiser can fire up the script promptly if needed": item 10; its limits (DET-003 kept, restart after a refusal, no
-  new players) settled by default.
+  new players) settled by default. 2026-12-28: owner: "when nobody found comes back it puts a green flag on the person in
+  the sstz tab": item 11; its colour, text and that it stays in "Detekcie" settled by default.
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** accepted

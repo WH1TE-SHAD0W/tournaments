@@ -3,13 +3,13 @@
  * request a screen makes while such an address is open is sent to that tournament's routes on the server
  * (`/api/admin/<path>` → `/api/admin/t/<id>/<path>`), so the section screens keep calling the typed client as before
  * and act on the chosen tournament only. The routes that are not about one tournament (the list, create, archive and
- * delete under `/api/admin/tournaments`, the approvals under `/api/admin/accounts`) are never rewritten, nor is a
+ * delete under `/api/admin/tournaments`, the approvals under `/api/admin/accounts`, the database under `/api/admin/system`) are never rewritten, nor is a
  * request already addressed to a tournament.
  */
 
 const CONSOLE_TOURNAMENT = /^\/admin\/t\/([^/?#]+)(?:[/?#]|$)/;
 const ADMIN_API = '/api/admin/';
-const NOT_PER_TOURNAMENT = new Set(['t', 'tournaments', 'accounts']);
+const NOT_PER_TOURNAMENT = new Set(['t', 'tournaments', 'accounts', 'system']);
 
 /** The tournament id of a console address (`/admin/t/<id>/…`), or null outside a chosen tournament. */
 export function consoleTournamentId(pathname: string): string | null {

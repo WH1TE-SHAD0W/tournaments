@@ -1,0 +1,61 @@
+{
+  "loading": "Načítavam…",
+  "loadFailed": "Zálohy sa nepodarilo načítať.",
+  "forbidden": "Túto časť môže otvoriť iba správca platformy.",
+  "retry": "Skúsiť znova",
+  "noAnswer": "Server neodpovedal. Skúste to znova.",
+  "export": {
+    "type": "EXPORT",
+    "name": "Záloha databázy",
+    "description": "Stiahne úplnú kópiu databázy: všetky turnaje, hráčov, zápasy, účty aj nastavenia. Funguje kedykoľvek, aj počas zápasov. Nahraté logá a predlohy diplomov v nej nie sú.",
+    "privacy": "Súbor nie je šifrovaný a obsahuje osobné údaje hráčov vrátane detí. Uložte ho na bezpečné miesto a nikomu ho neposielajte. Hráč, ktorého neskôr vymažete, v ňom zostane, kým súbor nevymažete.",
+    "action": "Záloha teraz",
+    "busy": "Pripravujem zálohu…",
+    "done": "Záloha je stiahnutá.",
+    "large": "Záloha je stiahnutá, ale je príliš veľká na obnovenie na tejto stránke. Obnoviť sa dá iba priamo na serveri."
+  },
+  "import": {
+    "type": "IMPORT",
+    "name": "Obnovenie zo zálohy",
+    "description": "Nahradí celú databázu obsahom zálohy. Vyberte súbor stiahnutý tlačidlom „Záloha teraz“, najviac {{megabytes}} MB.",
+    "blocked_one": "Obnoviť sa teraz nedá: práve sa hrá {{count}} zápas.",
+    "blocked_few": "Obnoviť sa teraz nedá: práve sa hrajú {{count}} zápasy.",
+    "blocked_many": "Obnoviť sa teraz nedá: práve sa hrá {{count}} zápasu.",
+    "blocked_other": "Obnoviť sa teraz nedá: práve sa hrá {{count}} zápasov.",
+    "file": "Súbor zálohy",
+    "action": "Vybrať zálohu",
+    "copyFailed": "Aktuálnu databázu sa nepodarilo zálohovať, preto sa nič neobnovilo.",
+    "failed": "Nič sa nezmenilo.",
+    "unknown": "Server neodpovedal, takže nevieme, či sa záloha obnovila. Skúste to znova: obnoví sa najviac raz.",
+    "done": "Databáza je obnovená zo zálohy.",
+    "running_one": "V zálohe sa hral {{count}} zápas a teraz znova beží. Pred ďalším obnovením ho treba dohrať.",
+    "running_few": "V zálohe sa hrali {{count}} zápasy a teraz znova bežia. Pred ďalším obnovením ich treba dohrať.",
+    "running_many": "V zálohe sa hralo {{count}} zápasu a teraz znova beží. Pred ďalším obnovením ich treba dohrať.",
+    "running_other": "V zálohe sa hralo {{count}} zápasov a teraz znova bežia. Pred ďalším obnovením ich treba dohrať.",
+    "confirm": {
+      "title": "Nahradiť celú databázu?",
+      "text": "Všetko, čo je teraz v databáze a nie je v zálohe, zmizne.",
+      "audit": "Nahradí sa aj záznam zmien.",
+      "signIn": "Všetci sa budú musieť znova prihlásiť. Platia účty a heslá zo zálohy.",
+      "deleted": "Vrátia sa hráči vymazaní po vytvorení zálohy a aj vek, pohlavie, telefón a e-mail odstránené po nej. Treba ich odstrániť znova.",
+      "copy": "Najprv sa stiahne záloha aktuálnej databázy. Ňou sa dá obnovenie vrátiť späť.",
+      "type": "Na potvrdenie napíšte {{word}}",
+      "word": "OBNOVIŤ",
+      "action": "Obnoviť databázu",
+      "busyCopy": "Zálohujem aktuálnu databázu…",
+      "busyImport": "Obnovujem databázu…",
+      "cancel": "Zrušiť"
+    }
+  },
+  "list": {
+    "eyebrow": "HISTÓRIA",
+    "title": "Posledné zálohy a obnovenia",
+    "emptyTitle": "Zatiaľ žiadne zálohy",
+    "emptyDetail": "Každá stiahnutá záloha a každé obnovenie sa zobrazí tu.",
+    "kind": {
+      "export": "Stiahnutá záloha",
+      "import": "Obnovenie zo zálohy"
+    },
+    "size": "{{size}} MB"
+  }
+}

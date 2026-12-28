@@ -152,6 +152,7 @@ export const SWEEP_ROUTES: SweepRoute[] = [
   { path: '/admin', audience: 'admin', url: () => '/admin', ready: (p) => p.locator('h1') },
   { path: '/admin/new', audience: 'admin', url: () => '/admin/new', ready: (p) => p.locator('h1') },
   { path: '/admin/accounts', audience: 'admin', url: () => '/admin/accounts', ready: (p) => p.locator('h1') },
+  { path: '/admin/system', audience: 'admin', url: () => '/admin/system', ready: (p) => p.locator('h1') },
   {
     path: '/admin/t/$tournamentId',
     audience: 'admin',
