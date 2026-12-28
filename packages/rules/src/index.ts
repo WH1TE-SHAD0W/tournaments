@@ -41,3 +41,4 @@ export * from './clubPlayer.js';
 export * from './cutLine.js';
 export * from './nickname.js';
 export * from './iban.js';
+export * from './registryMatch.js';
