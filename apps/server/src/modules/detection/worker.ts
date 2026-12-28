@@ -4,12 +4,12 @@ import { matchRegistry } from '@tournaments/rules';
 import { DB_CONNECT_TIMEOUT_MS, type Db } from '../../lib/db.js';
 import { errorClass, errorCode } from '../../lib/error-info.js';
 import type { Logger } from '../../lib/logger.js';
-import { players } from '../registration/schema.js';
+import { memberStateOf, players } from '../registration/schema.js';
 import { tournaments } from '../tournament/schema.js';
 import type { Clock, Pace } from './pace.js';
 import { DETECTION_CHANNEL, holdQueue, NUDGE, queueState, waitingPlayers, type WaitingPlayer } from './queue.js';
 import { RegisterError, type PlayerRegister, type RegisterFailure, type RegisterQuery } from './register.js';
-import { licenceColumns, MAX_KEPT_PEOPLE, registryPlayer } from './result.js';
+import { licenceColumns, MAX_KEPT_PEOPLE, registryPlayer, reopens } from './result.js';
 import { playerDetections, type DetectedPerson } from './schema.js';
 import { askRegister, readSearches, storeAnswer } from './search-cache.js';
 import { nextSearchStep, type SearchStep, type StoredSearch } from './search-plan.js';
@@ -97,6 +97,9 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
       const date = tournament?.date ?? player.date;
       const found = matchRegistry<DetectedPerson>(registryPlayer(locked.player), step.people, date);
       const people = found.matches.slice(0, MAX_KEPT_PEOPLE).map((match) => match.person);
+      // DET-008 item 2: a new finding puts a decided player back to "Na kontrolu"; the decision is then made again.
+      const asksAgain = reopens(locked.detection, people, date, memberStateOf(locked.player));
+      const decided = asksAgain ? { ...locked.detection, decision: null } : locked.detection;
       await tx
         .update(playerDetections)
         .set({
@@ -105,7 +108,8 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
           reason: null,
           people,
           foundCount: found.matches.length,
-          ...licenceColumns(found, people, locked.detection, date),
+          ...(asksAgain ? { decision: null, decidedAt: null } : {}),
+          ...licenceColumns(found, people, decided, date),
         })
         .where(eq(playerDetections.playerId, player.id));
     });

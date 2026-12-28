@@ -1,14 +1,17 @@
 import { and, eq, isNull, lt, ne, or, inArray, type SQL } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import { auditService } from '../audit/service.js';
-import { DELETED_TOKEN_HASH, players, type Player } from '../registration/schema.js';
-import { lockRegistrations } from '../registration/service.js';
+import { auditService, latestPlayerEntry } from '../audit/service.js';
+import { licenceStatus, matchRegistry } from '@tournaments/rules';
+import { DELETED_TOKEN_HASH, memberStateOf, players, type Player } from '../registration/schema.js';
+import { lockRegistrations, setMemberState } from '../registration/service.js';
 import { tournaments } from '../tournament/schema.js';
 import { enqueue, nudgeQueue, unqueue } from './queue.js';
 import { playerDetections, type PlayerDetection } from './schema.js';
+import { refreshLicences, registryPlayer } from './result.js';
 import { forgetSearches } from './search-cache.js';
 import { searchTerms } from './search-plan.js';
+import type { DecisionInput } from './validation.js';
 
 /**
  * What the organiser does by hand (DET-006 items 7 and 10, DET-011 items 2, 4 and 5). Each action is one transaction with its
@@ -155,5 +158,97 @@ export async function setAutoCheck(db: Db, actor: DetectionActor, playerId: stri
     if (!on) await unqueue(tx, eq(playerDetections.playerId, playerId));
     else if (detectionOn && detection.state === 'unchecked' && detection.decision === null && player.status !== 'withdrawn') await enqueue(tx, [playerId], now);
     await auditService.record(tx, { who: actor.who, what: 'detection.auto_check', playerId, before: { on: detection.autoCheck }, after: { on } });
+  });
+}
+
+type Confirmation = Extract<DecisionInput, { decision: 'confirmed' }>;
+
+/** DET-008 item 1: whether the confirmed person's licence counts as active. What was set by hand wins (DET-011 item 2). */
+function confirmedActive(player: Player, detection: PlayerDetection | null, input: Confirmation, date: string): boolean {
+  const found = matchRegistry(registryPlayer(player), detection?.people ?? [], date).matches;
+  const chosen = input.number === undefined ? undefined : found.find((match) => match.person.number === input.number);
+  // DET-008 item 7: a number that is no longer among the found people is refused, unless it was typed in by hand.
+  if (input.number !== undefined && !chosen && input.typed !== true) throw new AppError(409, ERROR_CODES.CONFLICT, 'number');
+  if (detection && detection.licenceOverride !== null) return detection.licenceOverride;
+  return chosen !== undefined && licenceStatus(chosen.person.licenceUntil, date) === 'valid';
+}
+
+/** A decision is taken back before another is made; the screen offers nothing else. */
+function requireUndecided(detection: PlayerDetection | null): void {
+  if (detection?.decision) throw new AppError(409, ERROR_CODES.CONFLICT, 'decision');
+}
+
+async function readPlayer(tx: Db, tournamentId: string, playerId: string): Promise<{ player: Player; detection: PlayerDetection | null }> {
+  const [row] = await tx
+    .select({ player: players, detection: playerDetections })
+    .from(players)
+    .leftJoin(playerDetections, eq(playerDetections.playerId, players.id))
+    .where(and(eq(players.id, playerId), eq(players.tournamentId, tournamentId)));
+  if (!row || row.player.personalTokenHash === DELETED_TOKEN_HASH) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  return row;
+}
+
+/**
+ * DET-008: "Potvrdiť", "Iná osoba" and taking either back. Confirming a person with an active licence sets the player to
+ * "SSTZ" in the same transaction; when the state's own rules refuse, nothing is stored (item 1). Taking back a confirmation
+ * that did so sets the player to "Off" again (item 3); the decision's audit entry says whether it did.
+ *
+ * The state is changed first: its locks (registrations, divisions, queues, then the player) come before the player's row
+ * here, and what was read without a lock is checked again afterwards.
+ */
+export async function decide(db: Db, actor: DetectionActor, playerId: string, input: DecisionInput, now: Date = new Date()): Promise<void> {
+  await db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    await lockRegistrations(tx);
+    const [tournament] = await tx.select({ date: tournaments.date }).from(tournaments).where(eq(tournaments.id, actor.tournamentId));
+    if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+    const first = await readPlayer(tx, actor.tournamentId, playerId);
+    const state = memberStateOf(first.player);
+
+    let movedToSstz = false;
+    let active = false;
+    if (input.decision === 'confirmed') {
+      requireUndecided(first.detection);
+      active = confirmedActive(first.player, first.detection, input, tournament.date);
+      // The screen may be old: never do something else than the tapped button said.
+      if (active !== input.sstz) throw new AppError(409, ERROR_CODES.CONFLICT, 'sstz');
+      if (active && state !== 'sstz') {
+        if (state === 'club' && input.confirmClub !== true) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'club');
+        await setMemberState(tx, playerId, 'sstz', actor.who, actor.tournamentId);
+        movedToSstz = true;
+      }
+    } else if (input.decision === null && first.detection?.decision === 'confirmed' && state === 'sstz') {
+      const made = await latestPlayerEntry(tx, playerId, 'detection.decision');
+      if (made?.movedToSstz === true) await setMemberState(tx, playerId, 'off', actor.who, actor.tournamentId);
+    }
+
+    const { player, detection } = await lockPlayer(tx, actor.tournamentId, playerId);
+    if (input.decision === null) {
+      if (detection.decision === null) return;
+      await tx.update(playerDetections).set({ decision: null, decidedNumbers: [], decidedAt: null }).where(eq(playerDetections.playerId, playerId));
+    } else {
+      requireUndecided(detection);
+      let numbers: string[];
+      if (input.decision === 'confirmed') {
+        // A check that finished meanwhile may have changed what the choice was made on.
+        if (confirmedActive(player, detection, input, tournament.date) !== active) throw new AppError(409, ERROR_CODES.CONFLICT, 'number');
+        numbers = input.number === undefined ? [] : [input.number];
+      } else {
+        // DET-008 item 2: all people found, with those rejected before; a later check that finds another number asks again.
+        numbers = [...new Set([...detection.decidedNumbers, ...detection.people.map((person) => person.number)])];
+      }
+      await tx
+        .update(playerDetections)
+        .set({ decision: input.decision, decidedNumbers: numbers, decidedAt: now, licenceUntil: null, licenceActive: null })
+        .where(eq(playerDetections.playerId, playerId));
+    }
+    await refreshLicences(tx, { playerIds: [playerId] });
+    await auditService.record(tx, {
+      who: actor.who,
+      what: 'detection.decision',
+      playerId,
+      before: { decision: detection.decision },
+      after: { decision: input.decision, ...(movedToSstz ? { movedToSstz: true } : {}) },
+    });
   });
 }

@@ -1,8 +1,8 @@
 import './detection.css';
 import '../players/players.css';
 
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, CircleAlert, ExternalLink, Play, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatDateTime, formatTime } from '@/lib/format';
@@ -11,7 +11,9 @@ import { RpcError } from '@/lib/rpc';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { divisionsKey } from '../divisions/divisions-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
+import { ClubToggle } from '../players/ClubToggle';
 import { playersListPrefix, setMemberState } from '../players/players-api';
+import { DecisionControls, PersonDecision } from './Decisions';
 import {
   checkAll,
   checkPlayer,
@@ -34,6 +36,14 @@ const IDLE_MS = 30_000;
 
 type Offer = 'sstz' | 'off';
 
+/** A change of state takes a player out of a category and group: everything that shows them is read again. */
+function refreshPools(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+  void queryClient.invalidateQueries({ queryKey: divisionsKey });
+  void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
+  void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
+}
+
 /** One write and its refusal, so the text stands beside the button that was tapped. */
 function useWrite() {
   const { t } = useTranslation('detections');
@@ -45,8 +55,10 @@ function useWrite() {
     onMutate: () => setError(null),
     onError: (err) => {
       if (!(err instanceof RpcError)) return setError(t('error.failed'));
-      if (err.code !== 'INVALID_STATE') return setError(translateErrorCode(err.code));
+      if (err.code !== 'INVALID_STATE' && err.code !== 'CONFLICT') return setError(translateErrorCode(err.code));
       if (err.field === 'detectionOn' || err.field === 'register' || err.field === 'status') return setError(t(`error.${err.field}`));
+      // DET-008 item 7: the people or the decision changed meanwhile.
+      if (err.code === 'CONFLICT') return setError(t('error.conflict'));
       // ADM-022 item 4: the state toggle's own refusal, said as in the players list.
       return setError(err.field === 'state' ? tp('state.refused') : translateErrorCode(err.code));
     },
@@ -290,6 +302,17 @@ function PlayerRows({ player, registerUrl, canCheck, offer, setOffer }: PlayerRo
     });
   }
 
+  /** DET-008: a decision can move the player to or from SSTZ, so the lists are read again. */
+  const decideRun = (call: () => Promise<unknown>) =>
+    run(async () => {
+      setOffer(null);
+      try {
+        await call();
+      } finally {
+        refreshPools(queryClient);
+      }
+    });
+
   const licenceText = () => {
     const { status, until, byHand } = player.licence;
     if (status === 'none') return '—';
@@ -338,11 +361,20 @@ function PlayerRows({ player, registerUrl, canCheck, offer, setOffer }: PlayerRo
           {player.people.length > 0 && (
             <ul className="detection-people">
               {player.people.map((person) => (
-                <Person key={person.number} person={person} confirmed={player.decision === 'confirmed' && player.decidedNumbers.includes(person.number)} />
+                <Person key={person.number} person={person} confirmed={player.decision === 'confirmed' && player.decidedNumbers.includes(person.number)}>
+                  <PersonDecision player={player} person={person} busy={busy} run={decideRun} />
+                </Person>
               ))}
             </ul>
           )}
           {player.foundCount > player.people.length && <p className="detection-about">{t('more', { count: player.foundCount - player.people.length })}</p>}
+
+          <DecisionControls player={player} busy={busy} run={decideRun} />
+
+          {/* DET-011 item 1: the state Off / Klub / SSTZ by hand, as in the players list. */}
+          {player.status !== 'withdrawn' && (
+            <ClubToggle player={player} disabled={busy} onChanged={() => void queryClient.invalidateQueries({ queryKey: detectionsKey })} />
+          )}
 
           <div className="detection-controls">
             <span className="detection-options" role="group" aria-label={t('override.group', { name: player.name })}>
@@ -391,11 +423,7 @@ function PlayerRows({ player, registerUrl, canCheck, offer, setOffer }: PlayerRo
                       await setMemberState(player.id, offer);
                       setOffer(null);
                     } finally {
-                      // As the players list's toggle does: the player may have left a category and a group.
-                      void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
-                      void queryClient.invalidateQueries({ queryKey: divisionsKey });
-                      void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
-                      void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
+                      refreshPools(queryClient);
                     }
                   })
                 }
@@ -423,7 +451,7 @@ function RegisterLink({ href, label, name }: { href: string; label: string; name
 }
 
 /** DET-006 items 3 and 5: one person of the register, with the notes that never hide anyone. */
-function Person({ person, confirmed }: { person: DetectionPerson; confirmed: boolean }) {
+function Person({ person, confirmed, children }: { person: DetectionPerson; confirmed: boolean; children: ReactNode }) {
   const { t } = useTranslation('detections');
   return (
     <li className="detection-person">
@@ -444,6 +472,7 @@ function Person({ person, confirmed }: { person: DetectionPerson; confirmed: boo
         </span>
       ))}
       {person.registerUrl && <RegisterLink href={person.registerUrl} label={t('openRegister')} name={t('openRegisterFor', { who: `${person.name}, ${t('person.number', { number: person.number })}` })} />}
+      {children}
     </li>
   );
 }

@@ -86,6 +86,17 @@ export function createAuditService(): AuditService {
 
 export const auditService = createAuditService();
 
+/** The "after" of a player's latest entry of one kind, or null: what an action did, for the action that takes it back. */
+export async function latestPlayerEntry(db: Pick<Db, 'select'>, playerId: string, what: string): Promise<Record<string, unknown> | null> {
+  const [row] = await db
+    .select({ after: auditEntries.after })
+    .from(auditEntries)
+    .where(and(eq(auditEntries.playerId, playerId), eq(auditEntries.what, what)))
+    .orderBy(desc(auditEntries.createdAt), desc(auditEntries.id))
+    .limit(1);
+  return (row?.after as Record<string, unknown> | null) ?? null;
+}
+
 export interface AuditListFilters {
   /** ADM-011 item 5: only this tournament's entries. Left out (the old mount, platform admins), every entry. */
   tournamentId?: string;

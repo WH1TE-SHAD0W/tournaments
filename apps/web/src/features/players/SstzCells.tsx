@@ -13,14 +13,16 @@ function ToDetections({ playerId, className, label, children }: { playerId: stri
   );
 }
 
-/** DET-007 item 1: the red flag beside the name, "SSTZ" or "SSTZ?" (the text tells them apart, not the colour). */
+/** DET-007 items 1 and 2: the flag beside the name, red "SSTZ" or "SSTZ?", orange "SSTZ ✓" (the text tells them apart, not the colour). */
 export function DetectionFlag({ player }: { player: AdminPlayer }) {
   const { t } = useTranslation('players');
-  const flag = player.detection?.flag;
+  // DET-007 item 2: orange "SSTZ ✓" as long as the state is "SSTZ"; otherwise the red flag of an open detection.
+  const verified = player.detection?.verification === 'verified';
+  const flag = verified ? 'verified' : player.detection?.flag;
   if (!flag) return null;
   const text = t(`detection.flag.${flag}`);
   return (
-    <ToDetections playerId={player.id} className="admin-sstz-flag" label={t('detection.open', { value: text, name: player.name })}>
+    <ToDetections playerId={player.id} className={verified ? 'admin-sstz-flag admin-sstz-verified' : 'admin-sstz-flag'} label={t('detection.open', { value: text, name: player.name })}>
       {text}
     </ToDetections>
   );
@@ -37,7 +39,7 @@ export function VerificationValue({ player }: { player: AdminPlayer }) {
   return (
     <ToDetections
       playerId={player.id}
-      className={verification === 'found' ? 'admin-sstz-value admin-sstz-found' : 'admin-sstz-value'}
+      className={verification === 'found' ? 'admin-sstz-value admin-sstz-found' : verification === 'verified' ? 'admin-sstz-value admin-sstz-verified' : 'admin-sstz-value'}
       label={t('detection.open', { value: text, name: player.name })}
     >
       {text}

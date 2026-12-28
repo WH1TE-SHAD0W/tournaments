@@ -9,6 +9,7 @@ export const AUDIT_KINDS = [
   'detection.auto_check',
   'detection.check',
   'detection.check_all',
+  'detection.decision',
   'detection.licence',
   'detection.run',
   'detection.switch',

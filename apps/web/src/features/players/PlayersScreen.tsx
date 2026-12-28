@@ -162,6 +162,7 @@ export function PlayersScreen() {
   const rows = verificationFilter === '' ? placed : placed.filter((player) => player.detection?.verification === verificationFilter);
   // DET-007 item 4: the red flags over the whole tournament.
   const redFlags = (everyone.data ?? []).filter((player) => player.detection?.flag).length;
+  const orangeFlags = (everyone.data ?? []).filter((player) => player.detection?.verification === 'verified').length;
   const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
   // A selected player stays while the unfiltered list or the rows on screen still have him. A player who registered
@@ -562,6 +563,7 @@ export function PlayersScreen() {
             <ChevronDown aria-hidden="true" />
           </label>
           {everyone.data !== undefined && <strong className="admin-arrived-count admin-sstz-count">{t('detection.count', { n: redFlags })}</strong>}
+          {everyone.data !== undefined && <strong className="admin-arrived-count admin-sstz-count">{t('detection.verifiedCount', { n: orangeFlags })}</strong>}
           {/* ADM-021 item 5: only once the whole list is known, so it never says 0 while loading. */}
           {everyone.data !== undefined && (
             <strong className="admin-arrived-count">

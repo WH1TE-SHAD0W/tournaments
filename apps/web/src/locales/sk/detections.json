@@ -108,6 +108,31 @@
     "notFound": "Nenájdený"
   },
   "openRegisterFor": "Otvoriť v registri (nová karta): {{who}}",
+  "decide": {
+    "asSstz": "Potvrdiť ako SSTZ",
+    "stays": "Potvrdiť, ostáva medzi bežnými",
+    "handAsSstz": "Potvrdiť ručne ako SSTZ",
+    "handStays": "Potvrdiť ručne, ostáva medzi bežnými",
+    "otherPerson": "Iná osoba",
+    "reject": "Zamietnuť",
+    "byHand": "Potvrdiť ručne",
+    "number": "Registračné číslo (nepovinné)",
+    "numberInvalid": "Číslo má 1 až 10 číslic.",
+    "undo": "Zrušiť rozhodnutie",
+    "made": {
+      "confirmed": "Potvrdený.",
+      "rejected": "Zamietnutý."
+    },
+    "askUndo": {
+      "text": "Ak hráča do SSTZ presunulo toto potvrdenie, vráti sa na Off: vypadne z kategórie a skupiny SSTZ a neodohrané zápasy sa zmažú.",
+      "confirm": "Áno, zrušiť rozhodnutie"
+    },
+    "askClub": {
+      "text": "Hráč je označený Klub. Potvrdením sa stane SSTZ: vypadne z kategórie a skupiny medzi bežnými.",
+      "confirm": "Áno, zmeniť na SSTZ",
+      "cancel": "Zrušiť"
+    }
+  },
   "person": {
     "licenceLine": "{{date}} · {{status}}",
     "likely": "Najpravdepodobnejší",
@@ -146,6 +171,7 @@
     "keep": "Nechať tak"
   },
   "error": {
+    "conflict": "Medzitým sa to zmenilo. Skontrolujte hráča a skúste to znova.",
     "detectionOn": "Overovanie je vypnuté.",
     "register": "Stránka SSTZ nie je dostupná.",
     "status": "Odhláseného hráča nemožno skontrolovať.",

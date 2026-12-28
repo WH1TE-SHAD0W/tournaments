@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { licenceStatus, matchRegistry, type RegistryMatches, type RegistryPlayer } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
-import { players, type Player } from '../registration/schema.js';
+import { players, type MemberState, type Player } from '../registration/schema.js';
 import { tournaments } from '../tournament/schema.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { withoutHarm } from './queue.js';
@@ -36,6 +36,22 @@ export function licenceColumns(
   const status = licenceStatus(person?.licenceUntil ?? null, tournamentDate);
   if (!person || status === 'unknown') return { licenceUntil: null, licenceActive: null };
   return { licenceUntil: person.licenceUntil, licenceActive: status === 'valid' };
+}
+
+/**
+ * DET-008 item 2: whether a new finding puts a decided player back to "Na kontrolu": after a rejection, a registration number
+ * not rejected before; after a confirmation, the confirmed person's licence active when it was not.
+ */
+export function reopens(
+  decided: Pick<PlayerDetection, 'decision' | 'decidedNumbers' | 'licenceActive'>,
+  people: readonly DetectedPerson[],
+  tournamentDate: string,
+  memberState: MemberState,
+): boolean {
+  if (decided.decision === 'rejected') return people.some((person) => !decided.decidedNumbers.includes(person.number));
+  // A confirmed player who is already "SSTZ" leaves nothing to decide.
+  if (decided.decision !== 'confirmed' || decided.licenceActive === true || memberState === 'sstz') return false;
+  return people.some((person) => decided.decidedNumbers.includes(person.number) && licenceStatus(person.licenceUntil, tournamentDate) === 'valid');
 }
 
 type LicenceScope = { playerIds: readonly string[] } | { tournamentId: string };

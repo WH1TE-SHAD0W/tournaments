@@ -21,7 +21,7 @@ test.describe('DET-006: the Detekcie section', () => {
     await stack?.stop();
   });
 
-  test('DET-006 AC1, AC8, AC9, DET-007 AC1, AC7, DET-011 AC5: the section follows "Hráči", finds anyone by search, fits a phone and has the switch', async ({ page }) => {
+  test('DET-006 AC1, AC8, AC9, DET-007 AC1, AC2, AC7, DET-008 AC1, AC3, DET-011 AC5: the section follows "Hráči", finds anyone by search, fits a phone and has the switch', async ({ page }) => {
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     const added = await page.context().request.post(`${web}/api/admin/players`, {
@@ -56,6 +56,24 @@ test.describe('DET-006: the Detekcie section', () => {
     await expect(page.getByRole('rowheader', { name: /Ján Vlček/ })).toBeVisible();
     await page.getByRole('button', { name: 'Zobraziť všetkých hráčov' }).click();
     await expect(page).toHaveURL(/\/detections$/);
+
+    // DET-008 items 1 and 3, DET-007 item 2: confirm a found person, see the orange flag, take it back. The fake register
+    // of this stack knows the name; the check in the background may still be on its way.
+    await page.getByRole('searchbox').fill('vlcek');
+    const confirm = page.getByRole('button', { name: 'Potvrdiť ako SSTZ' }).first();
+    await expect(confirm).toBeVisible({ timeout: 60_000 });
+    expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await confirm.click();
+    await expect(page.getByText('Potvrdený.')).toBeVisible();
+    await page.goto(`${web}/admin/t/current/players`);
+    await expect(row.locator('.admin-sstz-verified').first()).toHaveText('SSTZ ✓');
+    await expect(page.getByText('Oranžové SSTZ: 1')).toBeVisible();
+    await page.goto(`${web}/admin/t/current/detections`);
+    await page.getByRole('searchbox').fill('vlcek');
+    await page.getByRole('button', { name: 'Zrušiť rozhodnutie' }).click();
+    await page.getByRole('button', { name: 'Áno, zrušiť rozhodnutie' }).click();
+    await expect(page.getByText('Potvrdený.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Potvrdiť ako SSTZ' }).first()).toBeVisible();
 
     const check = page.getByRole('switch', { name: 'Overovanie zapnuté' });
     await expect(check).toBeChecked();
