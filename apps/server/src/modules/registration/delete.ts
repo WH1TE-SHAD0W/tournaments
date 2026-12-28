@@ -9,6 +9,7 @@ import { matches } from '../scoring/schema.js';
 import { emitQueueChanged, emitRefresh } from '../live/service.js';
 import { DELETED_TOKEN_HASH, players } from './schema.js';
 import { deleteRefreshments } from '../buffet/service.js';
+import { removeDetection } from '../detection/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { lockEveryDivision, recomputeDuplicateFlag } from './merge.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -111,6 +112,9 @@ export async function deletePlayerData(
           .where(eq(players.id, playerId));
       }
       for (const id of lookAlikes.sort()) await recomputeDuplicateFlag(tx as unknown as Db, id, when);
+      // DET-009 item 6, PRV-004 item 4: what the SSTZ register said about them, and the searches of their name, in both modes.
+      // After every player row, as the worker locks them (detection/worker.ts).
+      await removeDetection(t as unknown as Db, player);
 
       const anonymisedAuditEntries = await anonymiseAuditEntries(
         tx as unknown as Db,

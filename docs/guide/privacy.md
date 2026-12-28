@@ -12,6 +12,9 @@ This page says what the app already does by itself, what the admin does on reque
 - **The SSTZ register.** While the tournament's check is on (it is by default), the form also says that the name is
   looked up in the public register of the Slovak Table Tennis Association (SSTZ), to find registered players
   (DET-009). The public answer behind it is only a yes or no; nothing found in the register is public.
+  New and renamed players are looked up in the background, one search at a time with a pause of 6 to 12 seconds; only a word of
+  the name or the full name is sent, never the age, sex or contact. What was found goes with the player when they are deleted,
+  and all of it with the event data.
 - **Secrets are stored as hashes.** Two of them also have an encrypted copy, whose key is only in the server's `.env`, so
   the console can show them again (PRV-005 item 1): the referee PIN, on **Zobraziť aktuálny PIN**
   ([admin-tournament.md](admin-tournament.md)), and a player's personal link, on **Odkaz a QR**

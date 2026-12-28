@@ -19,6 +19,8 @@ export interface RegisterHttpOptions {
   logger: Pick<Logger, 'warn'>;
   /** Waits for this request's turn: the pace of DET-003 item 1 belongs to the queue (#1659). */
   beforeRequest?: () => Promise<void>;
+  /** Called when a request has ended, whatever came of it. */
+  afterRequest?: () => void;
   fetch?: typeof fetch;
   now?: () => number;
   timeoutMs?: number;
@@ -71,7 +73,7 @@ export interface RegisterHttp {
  * of the answer and one reason; never the address, the searched word or a part of the answer, which can hold names.
  */
 export function createRegisterHttp(options: RegisterHttpOptions): RegisterHttp {
-  const { logger, beforeRequest, fetch: send = fetch, now = Date.now, timeoutMs = REGISTER_TIMEOUT_MS } = options;
+  const { logger, beforeRequest, afterRequest, fetch: send = fetch, now = Date.now, timeoutMs = REGISTER_TIMEOUT_MS } = options;
   const failed = (reason: RegisterFailure, status: number | null, size: number | null, wait: number | null = null) => {
     logger.warn('register request failed', { reason, status, size });
     return new RegisterError(reason, wait);
@@ -102,6 +104,8 @@ export function createRegisterHttp(options: RegisterHttpOptions): RegisterHttp {
         if (err instanceof RegisterError) throw err;
         // A lost connection or the time limit. The error itself is dropped: its message can quote the address.
         throw failed(signal.aborted ? 'TIMEOUT' : 'UNAVAILABLE', status, null);
+      } finally {
+        afterRequest?.();
       }
     },
     formatChanged: ({ status, size }) => failed('FORMAT_CHANGED', status, size),

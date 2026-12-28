@@ -33,5 +33,13 @@ export function usesRealRegister(env: RegisterEnv & { NODE_ENV: string }): boole
 
 /** The register this server searches: the SSTZ's, or the fake one. Making it sends nothing. */
 export function createRegisterFromEnv(env: RegisterEnv & { NODE_ENV: string }, options: RegisterHttpOptions): PlayerRegister {
-  return usesRealRegister(env) ? createSstzRegister(options) : createFakeRegister();
+  if (usesRealRegister(env)) return createSstzRegister(options);
+  const fake = createFakeRegister();
+  return {
+    // The fake one takes its turns too, so the queue behaves the same.
+    async search(query) {
+      await options.beforeRequest?.();
+      return fake.search(query).finally(() => options.afterRequest?.());
+    },
+  };
 }

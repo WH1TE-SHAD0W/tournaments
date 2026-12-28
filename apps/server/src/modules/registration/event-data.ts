@@ -10,6 +10,7 @@ import { tournaments } from '../tournament/schema.js';
 import { players } from './schema.js';
 import { lockRegistrations } from './service.js';
 import { lockEveryDivision } from './merge.js';
+import { removeTournamentDetections } from '../detection/service.js';
 
 /**
  * Why the removal is not offered yet (codes, never prose): the tournament is not Completed (or Archived,
@@ -64,6 +65,7 @@ export async function getEventDataStatus(db: Db, tournamentId?: string): Promise
  * email in one tournament, in one transaction:
  * - each player record of the tournament gets null age, sex, phone and email; names, statuses, groups,
  *   matches, standings and placings stay (item 2);
+ * - every detection in the SSTZ register goes, and the whole cache of its searches (DET-009 item 5);
  * - the audit entries that copied those values lose them (removeEventDataFromAuditEntries);
  * - the stored request replies that mention those players are cleared (clearRepliesMentioningAny);
  * - one audit entry `players.event_data_remove` with counts only is written.
@@ -101,6 +103,9 @@ export async function removeEventData(
         .set({ age: null, sex: null, phone: null, email: null, updatedAt: new Date() })
         .where(and(eq(players.tournamentId, tournamentId), holdsEventData))
         .returning({ id: players.id });
+
+      // DET-009 item 5, PRV-003 item 5: every detection of the tournament and the whole cache of register searches.
+      await removeTournamentDetections(txDb, tournamentId);
 
       // Every player of the tournament, not only those changed now, so a repeated run also scrubs copies written since.
       const auditEntries = await removeEventDataFromAuditEntries(txDb, all.map((p) => ({ playerId: p.id, phone: p.phone, email: p.email })));
