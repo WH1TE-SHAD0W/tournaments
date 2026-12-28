@@ -40,9 +40,9 @@ beforeEach(() => {
       date: '2026-12-29',
       venue: 'Bratislava',
       divisions: [
-        { id: 'd2', name: 'Ženy', stage: 'group_stage' },
-        { id: 'd1', name: 'Muži 18–35', stage: 'group_stage' },
         { id: 'd3', name: 'Deti', stage: 'group_stage' },
+        { id: 'd2', name: 'Ženy', stage: 'group_stage' },
+        { id: 'd1', name: 'SSTZ · Deti', stage: 'group_stage' },
       ],
     }),
   );
@@ -86,12 +86,12 @@ describe('DSH-003 AC1: a list of matches filterable by now playing, upcoming, fi
     await waitFor(() => expect(lastQuery().filter).toBeUndefined());
   });
 
-  it('DSH-003 AC1: the division select lists the divisions in Slovak order and filters by division id', async () => {
+  it('DSH-003 AC1: the division select lists the divisions in the server\'s order (DIV-015 AC8) and filters by division id', async () => {
     renderTab(<MatchesTab />);
     await screen.findByText('Mária Kováčová');
     const select = screen.getByLabelText('Filtrovať kategóriu') as HTMLSelectElement;
     await waitFor(() => expect(select.options.length).toBe(4));
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Všetky kategórie', 'Deti', 'Muži 18–35', 'Ženy']);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Všetky kategórie', 'Deti', 'Ženy', 'SSTZ · Deti']);
     fireEvent.change(select, { target: { value: 'd2' } });
     await waitFor(() => expect(lastQuery().divisionId).toBe('d2'));
   });

@@ -51,8 +51,8 @@ everything else is kept to the minimum and removed when no longer needed.
   their build, after the event.
 
 ### PRV-002 The registration form explains the data use
-- **Status:** accepted
-- **Delivered by:** #307
+- **Status:** implemented
+- **Delivered by:** item 1 by #307; item 2 by #1661 (`registerCheck` on `GET /api/public/tournament`, the sentence in `PlayerRegistration.tsx`)
 - **Acceptance:**
   1. The form states the purpose of each field, that names and results are kept for the tournament
      history, and how to ask for deletion (REG-002 item 2).
@@ -60,6 +60,9 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
   2026-12-28: owner's request (#1654): item 2 refers to the SSTZ detections (DET-009). Status back to accepted until
   their build, after the event.
+  2026-12-28: item 2 implemented via #1661; status implemented. That the sentence also shows while the server has not yet
+  answered settled by default, 2026-12-28.
+- **Default:** the sentence is left out only when the server says the check is off; while the answer is missing it is shown.
 
 ### PRV-003 Age and sex are removed after the event
 - **Status:** accepted

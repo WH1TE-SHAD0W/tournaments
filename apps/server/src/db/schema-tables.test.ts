@@ -24,6 +24,8 @@ const TABLES: Record<string, Kind> = {
   'public.refreshments': 'business data',
   'public.diploma_template': 'business data',
   'public.sponsors': 'business data',
+  'public.registry_searches': 'business data', // answers of the SSTZ register, kept 7 days (DET-002)
+  'public.player_detections': 'business data', // each player's check in the register and its queue (DET-005)
   'public.user': 'sign-in data',
   'public.account': 'sign-in data',
   'public.session': 'sign-in data',

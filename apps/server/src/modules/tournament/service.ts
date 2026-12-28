@@ -417,7 +417,7 @@ export async function completeTournament(db: Db, actorWho = 'admin@tournaments.s
 export async function getTournamentSummary(
   db: Db,
   tournamentId?: string,
-): Promise<{ id: string; name: string; date: string; venue: string; settings: string | null; registrationOpen: boolean } | null> {
+): Promise<{ id: string; name: string; date: string; venue: string; settings: string | null; registrationOpen: boolean; detectionOn: boolean } | null> {
   const [row] = await db
     .select({
       id: tournaments.id,
@@ -427,6 +427,7 @@ export async function getTournamentSummary(
       settings: tournaments.settings,
       // REG-001 item 6: yes or no only; the column's value itself never leaves this query.
       registrationOpen: sql<boolean>`${tournaments.registrationKeyHash} is not null`,
+      detectionOn: tournaments.detectionOn,
     })
     .from(tournaments)
     .where(eq(tournaments.id, tournamentId ?? (await currentTournamentId(db))))

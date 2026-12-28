@@ -116,6 +116,7 @@
       "played": "Hráč už odohral alebo začal zápas, preto sa nedá presunúť.",
       "groupSize": "Skupina, z ktorej by hráč odišiel, by mala menej ako dvoch hráčov.",
       "notActive": "Presunúť sa dá iba aktívny hráč.",
+      "otherPool": "Hráč patrí do druhej skupiny hráčov (Bežní / SSTZ). Najprv mu zmeňte stav v zozname hráčov.",
       "notPresent": "Hráč nie je prítomný, preto sa nedá presunúť do začatej kategórie. Najprv ho označte ako prítomného v zozname hráčov.",
       "targetNotLocked": "Vybraný cieľ sa medzitým zmenil. Vyberte cieľ znova.",
       "targetLocked": "Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť."

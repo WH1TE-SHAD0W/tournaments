@@ -35,6 +35,7 @@ function createdDivisionJson(created: Division) {
     bestOfOverrides: JSON.parse(created.bestOfOverrides),
     stage: created.stage,
     phase: created.phase,
+    pool: created.pool,
   };
 }
 
@@ -78,6 +79,7 @@ export function createDivisionsRoutes(db: Db) {
         bestOfOverrides: JSON.parse(div.bestOfOverrides),
         stage: div.stage,
         phase: div.phase,
+        pool: div.pool,
         startTime: div.startTime,
         oneGroupPlayoff: div.oneGroupPlayoff,
       }))
@@ -88,7 +90,7 @@ export function createDivisionsRoutes(db: Db) {
     .post('/next-phase', idempotency, validateRequest({ body: nextPhaseSchema }), async (c) => {
       const parsed = validBody(c, nextPhaseSchema);
       const tournamentId = tournamentOf(c, parsed.tournamentId);
-      const out = await answerInTransaction(c, db, 201, (tx) => service.createNextPhase(tx, tournamentId, actorOf(c)), (r) => r);
+      const out = await answerInTransaction(c, db, 201, (tx) => service.createNextPhase(tx, tournamentId, actorOf(c), parsed.pool), (r) => r);
       return c.json(out.body, out.status);
     })
 

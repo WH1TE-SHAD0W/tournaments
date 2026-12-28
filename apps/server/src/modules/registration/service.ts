@@ -1,12 +1,12 @@
 import { type Db } from '../../lib/db.js';
-import { DELETED_TOKEN_HASH, players } from './schema.js';
+import { DELETED_TOKEN_HASH, memberStateColumns, memberStateOf, playerPoolOf, players, type MemberState } from './schema.js';
 import { eq, sql, inArray, and, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { decryptSecretCopy, encryptSecretCopy } from '../../lib/secret-copy.js';
 import { auditService } from '../audit/service.js';
 import { createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
-import { divisionsService, lockDivisions } from '../divisions/service.js';
+import { divisionsService, leaveCategory, lockDivisions } from '../divisions/service.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { lockQueuesForDeciders, lockTableQueues, refillTableQueues } from '../tables/service.js';
@@ -14,7 +14,7 @@ import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalW
 import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { assertNicknameFree, publicNameSql, readNameChoice, searchRealNameOrNickname, takenNameKeys } from './public-name.js';
-import { nicknameKey, nicknameProblem, normaliseNickname, oddNicknameReason } from '@tournaments/rules';
+import { nicknameKey, nicknameProblem, normaliseNickname, oddNicknameReason, poolOfState, type PlayerPool } from '@tournaments/rules';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { tournaments, type Tournament } from '../tournament/schema.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -62,6 +62,7 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
     divisionManual: p.divisionManual,
     isDuplicate: p.isDuplicate,
     clubPlayer: p.clubPlayer,
+    memberState: memberStateOf(p),
     arrivedAt: p.arrivedAt,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
@@ -379,7 +380,7 @@ async function createPlayerInPool(
       source: options.source,
       tournamentId: tournament.id, // ADM-011 item 7
       divisionId: null, // REG-006 AC1: new players always enter the shared pool
-      phase: await latestPhase(tx as unknown as Db, tournament.id), // REG-006 item 1, DIV-012 item 1: the latest phase
+      phase: await latestPhase(tx as unknown as Db, tournament.id, 'regular'), // REG-006 items 1 and 4: the normal pool, its latest phase
       ...storedToken,
       isDuplicate: possibleDuplicates.length > 0,
       arrivedAt,
@@ -527,9 +528,9 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (phone !== undefined) updateData.phone = phone;
     if (email !== undefined) updateData.email = email;
     if (input.status !== undefined) updateData.status = input.status;
-    // REG-007 Default: he comes back like a new player: in the latest phase (DIV-012 item 1), in no division and not placed
+    // REG-007 Default: he comes back like a new player: in the latest phase of their pool (DIV-012 item 1), in no division and not placed
     // by hand. The arrival time stays (ADM-021 Default).
-    if (reactivated) Object.assign(updateData, { divisionId: null, divisionManual: false, phase: await latestPhase(tx as unknown as Db, tid) });
+    if (reactivated) Object.assign(updateData, { divisionId: null, divisionManual: false, phase: await latestPhase(tx as unknown as Db, tid, playerPoolOf(existing)) });
     updateData.updatedAt = new Date();
 
     await tx.update(players).set(updateData).where(eq(players.id, playerId));
@@ -549,39 +550,94 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
 }
 
 /**
- * ADM-018 (#1323): marks or unmarks a club player. Allowed while the player's division has not started and, after
- * the start, until the bracket is confirmed (the qualifiers are computed from then on): a division in stage
- * `playoffs` or `completed` refuses it (409 `INVALID_STATE`, field `clubPlayer`). The division locks include the one the
- * bracket confirmation takes, so the two cannot cross. The audit entry holds the flag only, never the name
- * (ADM-018 Default). Returns null for an unknown player.
+ * ADM-018 (#1323): marks or unmarks a club player through the older route, kept for screens that are still open. A change
+ * of the state (`setMemberState`) under the old names: the refusal's field and the audit kind are `clubPlayer` and
+ * `player.club_player`. Unmarking an SSTZ player changes nothing: they are not a club player.
  */
 export async function setClubPlayer(db: Db, playerId: string, clubPlayer: boolean, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
+  return changeMemberState(db, playerId, (now) => (clubPlayer ? 'club' : now === 'club' ? 'off' : now), 'clubPlayer', actorWho, tournamentId);
+}
+
+/**
+ * ADM-022 (#1669): sets a player to Off, Klub or SSTZ. Returns null for an unknown or deleted player.
+ *
+ * Between Off and Klub it follows ADM-018: allowed until the bracket is confirmed (a division in stage `playoffs` or
+ * `completed` refuses it).
+ *
+ * To or from SSTZ the player changes pool (DIV-015, items 3 and 4): they leave their category and group, lose the mark
+ * "moved by hand" and join the latest phase of the other pool; the attendance stays. Refused (409 `INVALID_STATE`, field
+ * `state`) for a withdrawn player, one who has played, and one whose locked group would keep fewer than 2 players.
+ *
+ * Locks, in the one order (see `lockDivisions`): the registration lock (the phase, as "next phase" holds it), every
+ * division, the queues when matches or deciders can change, then the player row. The audit entry holds ids and states,
+ * never the name.
+ */
+export async function setMemberState(db: Db, playerId: string, state: MemberState, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
+  return changeMemberState(db, playerId, () => state, 'state', actorWho, tournamentId);
+}
+
+async function changeMemberState(
+  db: Db,
+  playerId: string,
+  next: (now: MemberState) => MemberState,
+  field: 'state' | 'clubPlayer',
+  actorWho: string,
+  tournamentId?: string,
+) {
   return await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     const tid = await scopeTournamentId(t, tournamentId);
-    // Every division lock, in the one order (see lockDivisions): a move this waits for can change the player's division, and
-    // locking the new one while holding the old one could deadlock.
+    await lockRegistrations(t);
+    // Every division lock: a move this waits for can change the player's division, and locking the new one while holding
+    // the old one could deadlock. The state itself changes only under these locks.
     await lockAllDivisions(t, tid);
-    const [now] = await tx.select({ divisionId: players.divisionId }).from(players).where(playerOf(playerId, tid)).limit(1);
-    if (!now) return null;
-    // A tie is among eligible players only (BRK-003 item 4): the mark may close the tie of deciders still to play.
-    const deciders = now.divisionId !== null && (await lockQueuesForDeciders(tx, tid, now.divisionId));
+    const [now] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1);
+    if (!now || now.personalTokenHash === DELETED_TOKEN_HASH) return null;
+    const before = memberStateOf(now);
+    const after = next(before);
+    const changesPool = poolOfState(before) !== poolOfState(after);
+    // A tie is among eligible players only (BRK-003 item 4): the club mark may close the tie of deciders still to play.
+    let deciders = false;
+    if (changesPool) await lockTableQueues(tx, tid);
+    else if (now.divisionId !== null) deciders = await lockQueuesForDeciders(tx, tid, now.divisionId);
     const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
-    if (!existing) return null;
+    // PRV-004: a deleted player is not found.
+    if (!existing || existing.personalTokenHash === DELETED_TOKEN_HASH) return null;
     if (existing.divisionId) {
       const [division] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, existing.divisionId)).limit(1);
       if (division && (division.stage === 'playoffs' || division.stage === 'completed')) {
-        throw new AppError(409, ERROR_CODES.INVALID_STATE, 'clubPlayer');
+        throw new AppError(409, ERROR_CODES.INVALID_STATE, field);
       }
     }
-    if (existing.clubPlayer === clubPlayer) return sanitizePlayerRecord(existing);
-    if (existing.divisionId) await noteTieDepartures(t, existing.divisionId, playerId, clubPlayer ? 'leaves' : 'returns');
-    const [updated] = await tx.update(players).set({ clubPlayer, updatedAt: new Date() }).where(eq(players.id, playerId)).returning();
+    if (before === after) return sanitizePlayerRecord(existing);
+
+    if (changesPool) {
+      if (existing.status === 'withdrawn') throw new AppError(409, ERROR_CODES.INVALID_STATE, field);
+      // Read before the change, so the player's own old phase does not count for the other pool.
+      const phase = await latestPhase(t, tid, poolOfState(after));
+      const left = await leaveCategory(tx, playerId, tid, field, actorWho);
+      const [updated] = await tx
+        .update(players)
+        .set({ ...memberStateColumns(after), divisionId: null, divisionManual: false, phase, updatedAt: new Date() })
+        .where(eq(players.id, playerId))
+        .returning();
+      await auditService.record(t, {
+        who: actorWho,
+        what: 'player.member_state',
+        before: { state: before, divisionId: existing.divisionId, groupId: left.groupId, phase: existing.phase },
+        after: { state: after, divisionId: null, groupId: null, phase, removedMatches: left.removedMatches },
+        playerId,
+      });
+      return sanitizePlayerRecord(updated);
+    }
+
+    if (existing.divisionId) await noteTieDepartures(t, existing.divisionId, playerId, after === 'club' ? 'leaves' : 'returns');
+    const [updated] = await tx.update(players).set({ ...memberStateColumns(after), updatedAt: new Date() }).where(eq(players.id, playerId)).returning();
     await auditService.record(t, {
       who: actorWho,
-      what: 'player.club_player',
-      before: { clubPlayer: existing.clubPlayer },
-      after: { clubPlayer },
+      ...(field === 'clubPlayer'
+        ? { what: 'player.club_player', before: { clubPlayer: before === 'club' }, after: { clubPlayer: after === 'club' } }
+        : { what: 'player.member_state', before: { state: before }, after: { state: after } }),
       playerId,
     });
     if (deciders) await refillTableQueues(tx, { tournamentId: tid, actorWho });
@@ -693,6 +749,8 @@ export interface ImportPreviewRow {
   sex: string | null;
   /** ADM-019 item 2: the mark the fourth cell "Klub" sets (ADM-018); an empty or missing cell is false. */
   clubPlayer: boolean;
+  /** ADM-022 item 7: the state the fourth cell sets: `áno` is Klub, `sstz` is SSTZ, `nie` or an empty cell is Off. */
+  memberState: MemberState;
   /** REG-007 item 6: the nickname of the fifth cell (the player's real name is then hidden), or null for none. */
   nickname: string | null;
   status: ImportRowStatus;
@@ -745,16 +803,17 @@ export function mapImportSex(value: string): 'M' | 'F' | 'other' | null {
 // ADM-019 item 2 and its Default: the optional fourth cell "Klub", compared ignoring case and diacritics
 // (`áno`, `ano`, `Áno`, `nie`). A header row is recognised by its second cell and never reaches this map,
 // so any other non-empty value makes the row invalid (`CLUB_INVALID`), as an unknown sex cell does.
-const IMPORT_CLUB_VALUES = new Map<string, boolean>([
-  ['', false], ['ano', true], ['nie', false],
+// ADM-022 item 7: `sstz` puts the player in the SSTZ pool.
+const IMPORT_STATE_VALUES = new Map<string, MemberState>([
+  ['', 'off'], ['ano', 'club'], ['nie', 'off'], ['sstz', 'sstz'],
 ]);
 
 /**
- * ADM-019 item 2: maps an imported "Klub" cell to the mark, or null when the cell holds something else
- * (the row is then invalid with `CLUB_INVALID`). An empty or missing cell is `false`.
+ * ADM-019 item 2, ADM-022 item 7: maps an imported "Klub" cell to the player's state, or null when the cell holds
+ * something else (the row is then invalid with `CLUB_INVALID`). An empty or missing cell is Off.
  */
-export function mapImportClub(value: string): boolean | null {
-  return IMPORT_CLUB_VALUES.get(foldImportToken(value)) ?? null;
+export function mapImportState(value: string): MemberState | null {
+  return IMPORT_STATE_VALUES.get(foldImportToken(value)) ?? null;
 }
 
 /** Splits a line on one delimiter. A quote is special only at the start of a cell ("" inside is a quote). */
@@ -814,8 +873,8 @@ interface ParsedImportRow {
   age: number | null;
   ageText?: string;
   sex: string | null;
-  /** ADM-019 item 2: the fourth cell "Klub"; false when the cell is empty or missing. */
-  clubPlayer: boolean;
+  /** ADM-019 item 2, ADM-022 item 7: the fourth cell "Klub"; Off when the cell is empty or missing. */
+  memberState: MemberState;
   /** REG-007 item 6: the fifth cell, in its stored form; null when the cell is empty or missing. */
   nickname: string | null;
   invalidReason?: ImportRowReason;
@@ -854,14 +913,14 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
     const nickname = (cells[4] ?? '') === '' ? null : normaliseNickname(cells[4]);
     const age = /^\d{1,3}$/.test(ageText) ? Number(ageText) : null;
     const sex = mapImportSex(sexText);
-    const club = mapImportClub(clubText);
+    const state = mapImportState(clubText);
 
     let invalidReason: ImportRowReason | undefined;
     if (cells.length < 3) invalidReason = 'MISSING_FIELDS';
     else if (name.length < 1 || name.length > 80 || name.includes('\u0000') || hasLoneSurrogate(name)) invalidReason = 'NAME_INVALID';
     else if (age === null || age < 4 || age > 100) invalidReason = 'AGE_INVALID';
     else if (sex === null) invalidReason = 'SEX_INVALID';
-    else if (club === null) invalidReason = 'CLUB_INVALID';
+    else if (state === null) invalidReason = 'CLUB_INVALID';
     else if (nickname !== null && nicknameProblem(nickname) !== null) invalidReason = 'NICKNAME_INVALID';
     else if (age < 16 && !options.parentConfirmed) invalidReason = 'PARENT_CONFIRMATION_REQUIRED';
 
@@ -871,7 +930,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
       age,
       ...(age === null || age < 4 || age > 100 ? { ageText: ageText.slice(0, 20) } : {}),
       sex: sex ?? (sexText || null),
-      clubPlayer: club === true,
+      memberState: state ?? 'off',
       nickname,
       invalidReason,
     });
@@ -900,7 +959,7 @@ async function markTakenNicknames(db: Db, tournamentId: string, rows: ParsedImpo
 
 /**
  * REG-007 AC2 (ADM-019 item 2): classifies every row as valid, invalid (with a reason code) or a possible
- * duplicate, saving nothing. Each row carries the mark of its optional fourth cell "Klub" (`clubPlayer`).
+ * duplicate, saving nothing. Each row carries the state of its optional fourth cell "Klub" (`memberState`; `clubPlayer` says the same for Klub alone).
  * Duplicates use the one REG-004 rule (normalizedNameSql + same age and sex,
  * any status) against existing players and against earlier rows of the same file, in one query.
  */
@@ -936,7 +995,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
   }
 
   return parsed.map((r): ImportPreviewRow => {
-    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.clubPlayer, nickname: r.nickname };
+    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.memberState === 'club', memberState: r.memberState, nickname: r.nickname };
     if (r.invalidReason) {
       return { ...base, status: 'invalid', reason: r.invalidReason };
     }
@@ -1035,7 +1094,7 @@ export async function executeBulkImport(
           ...newPersonalToken().stored,
           isDuplicate: row.status === 'possible_duplicate',
           // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
-          clubPlayer: row.clubPlayer,
+          ...memberStateColumns(row.memberState),
           // REG-007 item 6: a nickname hides the real name; without one the real name is shown.
           showName: row.nickname === null,
           nickname: row.nickname,
@@ -1046,10 +1105,10 @@ export async function executeBulkImport(
         if (row.age! < 16) underSixteen++;
       }
 
-      // One multi-row insert (a 500-row import stays one statement). DIV-012 item 1: every row in the latest phase.
+      // One multi-row insert (a 500-row import stays one statement). DIV-012 item 1, DIV-015 item 5: every row in the latest phase of its pool.
       if (toInsert.length > 0) {
-        const phase = await latestPhase(txDb, tournament.id);
-        await txDb.insert(players).values(toInsert.map((row) => ({ ...row, phase })));
+        const phases = { regular: await latestPhase(txDb, tournament.id, 'regular'), sstz: await latestPhase(txDb, tournament.id, 'sstz') };
+        await txDb.insert(players).values(toInsert.map((row) => ({ ...row, phase: phases[poolOfState(row.memberState ?? 'off')] })));
       }
 
       await auditService.record(txDb, {
@@ -1126,7 +1185,7 @@ export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@t
     await assertPlaceUnderCap(txDb, tid);
 
     // DIV-012 item 1 (#1317): a pending or waitlisted player becomes active in the latest phase, like a new one.
-    await txDb.update(players).set({ status: 'active', phase: await latestPhase(txDb, existing.tournamentId), updatedAt: new Date() }).where(eq(players.id, playerId));
+    await txDb.update(players).set({ status: 'active', phase: await latestPhase(txDb, existing.tournamentId, playerPoolOf(existing)), updatedAt: new Date() }).where(eq(players.id, playerId));
     await auditService.record(txDb, {
       who: actorWho,
       what: 'player.accept',
@@ -1144,19 +1203,28 @@ export interface GetPlayersQuery {
   q?: string;
   /** ADM-019 item 1: only the marked club players (true) or only the unmarked ones (false); absent means every player. */
   clubPlayer?: boolean;
+  /** ADM-022 item 6: only the players in this state; absent means every player. */
+  state?: MemberState;
   /** ADM-003 item 6: only the active players marked present (true) or only the active ones who are not (false). */
   arrived?: boolean;
 }
 
+/** `memberStateOf` in SQL. */
+const memberStateSql = sql`CASE WHEN ${players.clubPlayer} THEN 'club' WHEN ${players.memberState} = 'sstz' THEN 'sstz' ELSE 'off' END`;
+
+/** `playerPoolOf` in SQL. */
+const playerPoolSql = sql`CASE WHEN ${players.memberState} = 'sstz' AND NOT ${players.clubPlayer} THEN 'sstz' ELSE 'regular' END`;
+
 /**
- * DIV-012 item 1 (#1317): the tournament's latest phase, the highest phase of its divisions and players (1 when it has
- * neither). A new player (QR, admin add, import) is stored in it.
+ * DIV-012 item 1 (#1317), DIV-015 item 5: the latest phase of one pool of the tournament, the highest phase of its
+ * divisions and players (1 when it has neither). A new player is stored in the normal pool's, an
+ * imported SSTZ one in the SSTZ pool's (ADM-022 item 7).
  */
-export async function latestPhase(db: Db, tournamentId: string): Promise<number> {
+export async function latestPhase(db: Db, tournamentId: string, pool: PlayerPool): Promise<number> {
   const res = await db.execute(sql`
     SELECT greatest(
-      coalesce((SELECT max(${divisions.phase}) FROM ${divisions} WHERE ${divisions.tournamentId} = ${tournamentId}), 1),
-      coalesce((SELECT max(${players.phase}) FROM ${players} WHERE ${players.tournamentId} = ${tournamentId}), 1)
+      coalesce((SELECT max(${divisions.phase}) FROM ${divisions} WHERE ${divisions.tournamentId} = ${tournamentId} AND ${divisions.pool} = ${pool}), 1),
+      coalesce((SELECT max(${players.phase}) FROM ${players} WHERE ${players.tournamentId} = ${tournamentId} AND ${playerPoolSql} = ${pool}), 1)
     ) AS phase
   `);
   return Number((res.rows[0] as { phase?: unknown } | undefined)?.phase ?? 1);
@@ -1218,6 +1286,11 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     conditions.push(eq(players.clubPlayer, query.clubPlayer));
   }
 
+  // ADM-022 item 6: the filter by state, read as `memberStateOf` reads a row.
+  if (query.state !== undefined) {
+    conditions.push(sql`${memberStateSql} = ${query.state}`);
+  }
+
   // ADM-003 item 6, ADM-021 item 3: attendance counts active players only; a withdrawn one keeps the stored time.
   if (query.arrived !== undefined) {
     // A deleted player's anonymous row (PRV-004) is nobody who could come.
@@ -1231,7 +1304,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     SELECT id, name, show_name as "showName", nickname, age, sex, phone, email, status, source, division_id as "divisionId", 
            division_manual as "divisionManual", phase,
            EXISTS (SELECT 1 FROM ${groupMemberships} gm WHERE gm.player_id = ${players}.id) AS "inGroup",
-           personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer",
+           personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", club_player as "clubPlayer", member_state as "memberState",
            arrived_at as "arrivedAt", created_at as "createdAt", updated_at as "updatedAt"
     FROM ${players}
     ${whereClause}
@@ -1259,6 +1332,8 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
     clubPlayer: Boolean(row.clubPlayer),
+    // ADM-022: Off, Klub or SSTZ, for the organiser's console only (PRV-001 item 5).
+    memberState: memberStateOf({ clubPlayer: Boolean(row.clubPlayer), memberState: row.memberState as MemberState }),
     arrivedAt: isoTime(row.arrivedAt),
     // PRV-004: the anonymous row of a deleted player who has results; it has no attendance (ADM-021).
     deleted: row.personalTokenHash === DELETED_TOKEN_HASH,

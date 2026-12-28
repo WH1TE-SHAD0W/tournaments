@@ -1,3 +1,4 @@
+import { compareDivisions, poolDivisionName } from '@tournaments/rules';
 import { and, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../../lib/db.js';
@@ -58,7 +59,7 @@ export async function getPublicBracket(db: Db, query: BracketQuery, tournamentId
   if (!tournament) return null;
   const divisionRows = (await divisionsService.listDivisions(db, tournament.id))
     .filter((d) => query.divisionId === undefined || d.id === query.divisionId)
-    .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id));
+    .sort((a, b) => compareDivisions(a, b) || collator.compare(a.id, b.id));
   if (divisionRows.length === 0) return { divisions: [] };
 
   const playerA = alias(players, 'player_a');
@@ -111,7 +112,7 @@ export async function getPublicBracket(db: Db, query: BracketQuery, tournamentId
       const third = own.find((m) => thirdIds.has(m.id));
       return {
         id: d.id,
-        name: d.name,
+        name: poolDivisionName(d.name, d.pool),
         stage: d.stage,
         rounds: roundNumbers.map((round) => ({ round, matches: ordered.filter((m) => m.round === round).map(toPublic) })),
         thirdPlace: third ? toPublic(third) : null,

@@ -24,6 +24,11 @@ describe('PRV-001 AC2: the public field check', () => {
     for (const key of MUST_REFUSE) expect(isForbiddenPublicKey(key), key).toBe(true);
   });
 
+  it('ADM-022 AC5: the state Off / Klub / SSTZ is refused in every public answer', () => {
+    for (const key of ['memberState', 'member_state', 'memberstate', 'memberStates']) expect(isForbiddenPublicKey(key), key).toBe(true);
+    expect(findForbiddenKeys({ players: [{ name: 'Peter Novák', memberState: 'sstz' }] })).toEqual(['$.players[].memberState']);
+  });
+
   it('PRV-001 AC2: a loose nested schema is caught by the strictness check, and the key filter alone catches a leaked field the loose schema accepts', () => {
     const loose = z.strictObject({ name: z.string(), divisions: z.array(z.object({ id: z.string() })) });
     expect(findLooseObjects(loose)).toEqual(['$.divisions[]']);

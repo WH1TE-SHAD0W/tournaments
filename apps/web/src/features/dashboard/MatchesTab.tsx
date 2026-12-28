@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ChevronDown, CircleAlert, List, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { sortSlovak } from '@/lib/sort';
 import { MatchRow } from './MatchRow';
 import {
   dashboardKeys,
@@ -136,7 +135,8 @@ export function MatchesTab() {
             onChange={(event) => setDivisionId(event.target.value || null)}
           >
             <option value="">{t('matches.allDivisions')}</option>
-            {sortSlovak(divisions.data ?? [], (d) => d.name).map((d) => (
+            {/* The server's order (DIV-015 item 8). */}
+            {(divisions.data ?? []).map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>

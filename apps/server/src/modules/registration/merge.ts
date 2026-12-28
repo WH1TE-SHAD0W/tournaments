@@ -13,7 +13,7 @@ import { nextMatchVersion } from '../scoring/service.js';
 import { lockTableQueues } from '../tables/service.js';
 import { emitBracketChanged, emitQueueChanged, emitRefresh, emitStandingsChanged } from '../live/service.js';
 import { playoffsService } from '../playoffs/service.js';
-import { players } from './schema.js';
+import { playerPoolOf, players } from './schema.js';
 import { moveRefreshment } from '../buffet/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -184,6 +184,10 @@ export async function mergePlayers(
       // 4. Different divisions are refused when the removed player brings a place or matches; a
       //    final placing of the removed player means his division is final (BRK-004).
       if (hasStake && keep.divisionId && remove.divisionId && keep.divisionId !== remove.divisionId) {
+        throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'DIVISIONS_DIFFER', removeMatches.map((m) => m.id));
+      }
+      // DIV-015 item 7: the kept player keeps their state, so a place in a category of the other pool cannot pass to them.
+      if (hasStake && playerPoolOf(keep) !== playerPoolOf(remove)) {
         throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'DIVISIONS_DIFFER', removeMatches.map((m) => m.id));
       }
       if (remove.finalPlacing !== null) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'FINAL_PLACING_SET');

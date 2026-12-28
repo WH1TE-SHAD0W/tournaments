@@ -333,7 +333,8 @@ start again. Postgres, Patroni and etcd are never restarted. It ends with the su
 
 If one node fails, the others are not touched and still serve; the message gives the command to go back on that node.
 A migration runs on the first node updated, so a version with a migration cannot be rolled back by the image alone:
-see [deploy-and-rollback.md](deploy-and-rollback.md) for the extra steps. No migrations after the freeze.
+see [deploy-and-rollback.md](deploy-and-rollback.md) for the extra steps. No migrations after the freeze, except
+the SSTZ ones of #1648 and #1655, which only add: with those the image alone can be rolled back.
 
 ### 5.3 Roll back
 ```bash

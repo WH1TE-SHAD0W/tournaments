@@ -4,7 +4,7 @@ The schema **as built on `main`** (migrations `0000` to `0016`, checked against 
 2026, #684). Source of truth: the Drizzle schemas re-exported by `apps/server/src/db/schema.ts` and the
 SQL in `apps/server/migrations/`. Any change to a table, column, type, default, nullability, index,
 constraint or stored value is a gated decision (AGENTS.md §1 item 5), and there are no migrations after
-the 27 December freeze. Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
+the 27 December freeze, except the SSTZ ones of #1648 and #1655 (owner's decision, 28 December 2026). Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
 
 ## Conventions (ADR 0010)
 - Drizzle, one schema file per module (`apps/server/src/modules/<module>/schema.ts`; `divisions` also
@@ -24,7 +24,8 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
   migration `0017` (#1024) was moved from `current` to such an id, and the ids made from `current` (its
   divisions, `current-kids` and so on) were kept (ADM-013). Times are `timestamptz`.
 - Several stored values are `text` columns with a Drizzle enum (checked by the app, not by Postgres);
-  only `player_status`, `player_source` and `sponsor_category` are Postgres enum types (see *Stored values*).
+  only `player_status`, `player_source`, `member_state`, `division_pool`, `sponsor_category`, `detection_state` and
+  `detection_decision` are Postgres enum types (see *Stored values*).
 
 **PD** in the tables below marks a column that holds personal data. When it is removed is said in
 *Personal data and when it is removed*.
@@ -48,6 +49,7 @@ work on the single stored tournament (the first by id, `lib/current-tournament.t
 | `buffet_pin_hash` | text | yes | | hash of the shared buffet PIN; null until set, then every buffet sign-in is refused (BUF-001) |
 | `buffet_pin_encrypted` | text | yes | | AES-256-GCM copy of the buffet PIN under its own key, derived from the same `PIN_ENCRYPTION_KEY` as the referee copy's (BUF-001 item 2, PLT-013) |
 | `buffet_pin_version` | integer | no | `1` | raised on every buffet PIN change; older buffet cookies stop working (BUF-001 item 3) |
+| `detection_on` | boolean | no | `true` | whether players are looked up in the SSTZ register by themselves; the organiser's switch in "Detekcie" (DET-011 item 5, #1657) |
 | `owner_id` | text | yes | | the organiser who owns it → `user.id` (restrict); null until the server's next start gives the migrated tournament to the first `.env` account (ADM-013) |
 
 ### `players` (module `registration`)
@@ -72,7 +74,8 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
 | `personal_token_encrypted` | text | yes | | the token encrypted, bound to `personal_token_hash`, for the admin's "Odkaz a QR" (REG-007 item 13; migration 0032, #1643); null: made before the column, or deleted; in no answer |
 | `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
-| `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark |
+| `club_player` | boolean | no | `false` | a club player (ADM-018), set by the admin only; ranked in the group, never a qualifier; admin-only, public routes show only the derived "mimo postupu" mark; replaced by `member_state` and dropped one release later (#1668) |
+| `member_state` | `member_state` | no | `off` | the player's state (ADM-022, #1668): `off`, `club` or `sstz`; organiser's console only, never public (PRV-001 item 5) |
 | `arrived_at` | timestamptz | yes | | when the organiser ticked the player as present (ADM-021, #1477); null means not present; organiser's console only, never public (PRV-001 item 7) |
 | `final_placing` | integer | yes | | 1 to 4 once the division is final (BRK-006); check `players_final_placing_range` |
 | `created_at`, `updated_at` | timestamptz | no | now | `updated_at` is also the edit version the admin screens send back |
@@ -100,6 +103,7 @@ A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `
 | `start_time` | timestamptz | yes | | when the division started |
 | `one_group_playoff` | text | yes | | whether one group is followed by a bracket: `on`, `off`, or null for automatic (DIV-005 items 5 to 7, #1498) |
 | `phase` | integer | no | `1` | the division's phase, "Fáza" (DIV-012, #1317) |
+| `pool` | `division_pool` | no | `regular` | the pool of players the category belongs to, `regular` or `sstz`; never changes (DIV-015 item 10, #1668) |
 
 ### `groups` (module `divisions`, `group-schema.ts`)
 A group of a division (DIV-005 to DIV-008). FKs: `division_id` → `divisions.id` (cascade), `table_id` →
@@ -254,6 +258,41 @@ server's, not database constraints.
 
 No player data: company names, texts and logos only (SPN-002 item 10).
 
+### `registry_searches` (module `detection`)
+The answers of the public SSTZ register, one row per searched word, shared by all tournaments (DET-002, DET-010 item 1). The
+people are mostly strangers who only share a surname. Index `registry_searches_expires_at_idx` (`expires_at`). Nothing reads or
+writes it yet (#1658).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `word` | text, PK | no | | the searched word or full name, without case and diacritics **PD** |
+| `people` | jsonb | no | `[]` | the people found, each `{ number, name, birthYear, club, licenceUntil }` (`RegisteredPerson` in `detection/schema.ts`) **PD** |
+| `found_count` | integer | no | | how many the register said it found; over 240 with no people means "too many" |
+| `men_numbers` | jsonb | yes | | the registration numbers in the answer for men; null until it was asked (DET-004 item 5) **PD** |
+| `fetched_at`, `expires_at` | timestamptz | no | | when the answer came and until when it is valid (7 days) |
+
+### `player_detections` (module `detection`)
+A player's check in the SSTZ register, which is also its queue, and what the organiser set by hand (DET-005, DET-010 items 2 to
+4, DET-011). At most one row per player; no row means the same as `unchecked`. For the organiser's console only, never public
+(DET-009 item 2). Index `player_detections_next_attempt_at_idx` (`next_attempt_at`). Nothing reads or writes it yet (#1659).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `player_id` | uuid, PK | no | | → `players.id` (cascade) |
+| `state` | `detection_state` | no | `unchecked` | `unchecked`, `waiting`, `found`, `none` (no match), `manual_review` |
+| `reason` | text | yes | | why it is `manual_review`: a code, never text from the register |
+| `people` | jsonb | no | `[]` | the matching people, as in `registry_searches` with `sex` (`M`, `F` or null) **PD** |
+| `found_count` | integer | no | `0` | how many people matched, also above the 10 kept (DET-006 Default) |
+| `decision` | `detection_decision` | yes | | `confirmed` or `rejected` by the organiser (DET-008) |
+| `decided_numbers` | jsonb | no | `[]` | the registration numbers the decision is about **PD** |
+| `attempts` | integer | no | `0` | failed tries of the running check (DET-003 item 4) |
+| `next_attempt_at` | timestamptz | yes | | when the check may be tried next |
+| `checked_at`, `decided_at` | timestamptz | yes | | the last finished check, the decision |
+| `licence_until` | date | yes | | the licence's end date, from the register, of the person of DET-006 item 4 **PD** |
+| `licence_active` | boolean | yes | | whether that is the tournament's date or later |
+| `licence_override` | boolean | yes | | active or not as set by hand; null follows the register (DET-011 item 2) |
+| `auto_check` | boolean | no | `true` | "Overovať automaticky" for this player (DET-011 item 4) |
+
 ### `audit_entries` (module `audit`)
 Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, so an entry outlives what it names.
 
@@ -310,9 +349,13 @@ Changing one is a schema change.
 |---|---|---|
 | `players.status` | `active`, `withdrawn`, `waitlist`, `pending` | Postgres enum `player_status` |
 | `players.source` | `qr`, `admin` | Postgres enum `player_source` |
+| `players.member_state` | `off`, `club`, `sstz` | Postgres enum `member_state` |
+| `divisions.pool` | `regular`, `sstz` | Postgres enum `division_pool` |
 | `players.sex` | `M`, `F`, `other` | text, checked by zod |
 | `players.final_placing` | 1 to 4 | integer, check constraint |
 | `players.personal_token_hash` | a SHA-256 hex, or `deleted` | text |
+| `player_detections.state` | `unchecked`, `waiting`, `found`, `none`, `manual_review` | Postgres enum `detection_state` |
+| `player_detections.decision` | `confirmed`, `rejected` | Postgres enum `detection_decision` |
 | `sponsors.category` | `main`, `catering`, `media`, `other` | Postgres enum `sponsor_category` |
 | `tournaments.status` | `Draft`, `Running`, `Completed`, `Archived` | text enum (app) |
 | `divisions.sex_rule` | `any`, `male`, `female` | text enum (app) |
@@ -345,6 +388,8 @@ Besides primary keys and the foreign keys listed with each table:
 | `audit_entries_created_at_idx`, `…_match_id_idx`, `…_player_id_idx`, `…_what_idx` | `audit_entries` | btree |
 | `idempotency_created_at_idx` | `idempotency_requests.created_at` | btree |
 | `rate_limits_window_start_idx` | `rate_limits.window_start` | btree |
+| `registry_searches_expires_at_idx` | `registry_searches.expires_at` | btree |
+| `player_detections_next_attempt_at_idx` | `player_detections.next_attempt_at` | btree |
 
 No other index exists; foreign-key columns have no index of their own.
 
@@ -361,6 +406,8 @@ No other index exists; foreign-key columns have no index of their own.
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
 | `refreshments` | each time a player received food | with the player's data (PRV-004) or the tournament |
+| `registry_searches` | names, birth years and clubs of people in the SSTZ register, and the searched word | nothing is stored yet; its removal comes with the search (#1658) and the organiser's endpoints (#1660): DET-009 items 4 to 6 |
+| `player_detections` | the same of the people who match a player | with the player's row (cascade); the other removals of DET-009 items 5 and 6 come with #1660, before anything is readable |
 | `rate_limits.key` | client IP address | 24 hours after the window started, by a timer that runs every 10 minutes (PRV-003 item 4) |
 | `user.email`, `user.name` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
 | `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | once the session or the code has expired, by the same timer (PRV-003 item 4) |
@@ -369,6 +416,12 @@ Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 
 after a deletion do not hold the data.
 
 ## Notes per migration
+
+### Detections of SSTZ players (migration 0034, #1657)
+The enums `detection_state` and `detection_decision`, the tables `registry_searches` and `player_detections`, and
+`tournaments.detection_on` (boolean, not null, default `true`); nothing else changes (DET-010). Owner's approved schema change,
+allowed after the freeze by the owner's decision of 28 December 2026 (#1655). It only adds, so the image before it works on
+the migrated database, and going forward again needs no extra step.
 
 ### Sponsors (migration 0029, #1388)
 The enum `sponsor_category` and the table `sponsors` (SPN-001), with no index and no check constraint; nothing else
@@ -422,6 +475,28 @@ name), refused once the player's division is in `playoffs` or `completed` (409 `
 A club player under 18 is counted and started only in an adult division, one whose whole range is 18 or over, never in 0–18 (DIV-001 items 6 and 7, DIV-004 item 3, ADM-018 Default); at qualification
 they are passed to the rules as `ineligible` (RUL-009 item 4). Public standings rows carry `ineligible` only
 (DSH-004 item 3, PRV-001 item 5); the column itself is never public or exported.
+
+### The player's state and the category's pool (migration 0033, #1668)
+`players.member_state` (enum `member_state`: `off`, `club`, `sstz`; not null, default `off`, no index; ADM-022 item 9) and
+`divisions.pool` (enum `division_pool`: `regular`, `sstz`; not null, default `regular`, no index; DIV-015 item 10), owner's
+approved schema change, allowed after the freeze by the owner's decision of 28 December 2026 (#1648). The migration sets
+`member_state` to `club` for every row with `club_player` and changes nothing else; existing categories are `regular`. A
+player's pool follows from their state and is not stored.
+`players.club_player` stays until one release later. Every write sets both columns through `memberStateColumns`
+(`apps/server/src/modules/registration/schema.ts`), so the image before this migration works on the migrated database and
+reads the right mark after a rollback. That image writes only `club_player`, so a mark it sets on the migrated database
+(after a rollback, or while a deploy has migrated but the old app still runs) is missing from `member_state`. It still
+counts: `memberStateOf` (same file) reads Klub from `club_player` and only SSTZ from `member_state`. Before `club_player`
+is dropped, this brings the columns back in step, once every node runs the newer image:
+`UPDATE players SET member_state = CASE WHEN club_player THEN 'club' ELSE 'off' END::member_state WHERE club_player <> (member_state = 'club');`
+
+The state is set through `PUT /api/admin/t/<id>/players/:id/state` with `{ "state": "off" | "club" | "sstz" }` (request id;
+audited as `player.member_state` with ids and states only). Between Off and Klub it follows ADM-018. To or from SSTZ the
+player leaves their category and group, `division_manual` is cleared and `phase` becomes the latest one of the other pool;
+unplayed matches of a locked group are deleted. Refused with 409 `INVALID_STATE`, field `state` (ADM-022 item 4). The older
+`PUT …/club-player` stays for screens that are still open. A category gets its pool when it is created (`pool` on
+`POST …/divisions`, `regular` when left out) and `POST …/divisions/next-phase` takes the pool it moves; the latest phase is
+counted within one pool. A move by hand into the other pool is 409 `INVALID_STATE`, field `pool` (DIV-015 item 7).
 
 ### Attendance (migration 0030, #1477)
 `players.arrived_at` (timestamptz, nullable, no default, no index, no backfill): ADM-021, owner's approved schema change.

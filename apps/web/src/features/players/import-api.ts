@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
+import type { MemberState } from './players-api';
 import type { ErrorCode } from '@tournaments/server/lib/errors';
 
 /** One row of the preview, as the server classifies it (REG-007 AC2). No contact data is ever in a row. */
@@ -20,6 +21,8 @@ export interface ImportPreviewRow {
    * from an older answer, which reads as not marked; an unknown value makes the row invalid (`CLUB_INVALID`).
    */
   clubPlayer?: boolean;
+  /** ADM-022 item 7: the same cell as a state; it also accepts `sstz`. */
+  memberState?: MemberState;
   /** REG-007 item 6: the optional fifth cell, the nickname, or null; absent from an older answer. */
   nickname?: string | null;
 }

@@ -22,6 +22,8 @@ export const FORBIDDEN_KEY_COMPOUNDS: readonly string[] = [
   'playerage', 'minage', 'maxage', 'playersex', 'birthdate', 'birthyear', 'sexrule', 'phonenumber', 'contactemail',
   'parentconsent', 'personaltoken', 'tokenhash', 'registrationkey', 'refereepin', 'pinversion', 'lockedby', 'lockdevice',
   'clubplayer', 'arrivedat', 'arrivaltime',
+  // ADM-022 item 5: the state Off / Klub / SSTZ is for the organiser's console only.
+  'memberstate', 'memberstates',
 ];
 
 export function keyWords(key: string): string[] {

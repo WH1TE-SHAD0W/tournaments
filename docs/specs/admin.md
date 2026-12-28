@@ -275,7 +275,7 @@ and manage every tournament.
 
 ### ADM-007 Exports
 - **Status:** accepted
-- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`); item 4 by #1326 (ADM-019 item 7)
+- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`); item 4 by #1326 (ADM-019 item 7); item 6 by #1672 (`apps/server/src/modules/exports/service.ts`, `apps/server/src/modules/admin/service.ts`; test `apps/server/src/modules/public/__tests__/pool-names.test.ts`)
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
      and winner; headers and values in Slovak, UTF-8 with diacritics intact.
@@ -292,10 +292,11 @@ and manage every tournament.
   2026-12-22: owner's decision (#1406, epic #1405): item 5 added: exports keep the real name (answer 7b). Status back to
   accepted until the nickname build.
   2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the SSTZ categories' name.
+  2026-12-28: the SSTZ categories' name delivered by #1672.
 
 ### ADM-008 Printable diplomas
 - **Status:** accepted
-- **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); #444 (item 1: printing from the console, which opens that PDF in a new tab, `apps/web/src/features/exports/`)
+- **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); #444 (item 1: printing from the console, which opens that PDF in a new tab, `apps/web/src/features/exports/`); item 5 by #1672 (`apps/server/src/modules/exports/service.ts`, `apps/server/src/modules/admin/service.ts`; test `apps/server/src/modules/public/__tests__/pool-names.test.ts`)
 - **Acceptance:**
   1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
      date, division, placing and player name.
@@ -309,6 +310,7 @@ and manage every tournament.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added (ADM-018). Status back to accepted until #1323's build.
   2026-12-22: owner's decision (#1406, epic #1405): item 4 added: diplomas keep the real name (answer 7b).
   2026-12-28: owner's decision (#1648, spec #1666): item 5 refers to the SSTZ categories' name.
+  2026-12-28: the SSTZ categories' name delivered by #1672.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** implemented
@@ -537,8 +539,8 @@ and manage every tournament.
   tournament; rejected: one row per place). 2026-12-19: implemented via #1123, #1124 and #1127.
 
 ### ADM-018 Club players are marked by the admin and never advance
-- **Status:** accepted
-- **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings by #1321 (`groupPlacingsOf` in `apps/server/src/modules/playoffs/service.ts`, test `small-division.test.ts` "BRK-006 AC3, ADM-018"); item 1's lock order by #1602 (`setClubPlayer`, test `club-player-locks.test.ts`)
+- **Status:** implemented
+- **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings by #1321 (`groupPlacingsOf` in `apps/server/src/modules/playoffs/service.ts`, test `small-division.test.ts` "BRK-006 AC3, ADM-018"); item 1's lock order by #1602 (`setClubPlayer`, test `club-player-locks.test.ts`); item 6 by #1669 and #1671 (ADM-022)
 - **Acceptance:**
   1. In the players section (ADM-003) the admin marks or unmarks a player as **"Registrovaný hráč
      klubu"** (a club player) by hand. The mark is admin-only: it is not on the public registration
@@ -582,10 +584,12 @@ and manage every tournament.
   2026-12-24: marking a club player takes every division lock of the tournament in the common order (#1602); no change to the rule.
   2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the three states. Status back to accepted until its
   build, after the event.
+  2026-12-28: item 6 on the server by #1669 (ADM-022); the toggle waits for #1671.
+  2026-12-28: item 6 delivered by #1671; status implemented.
 
 ### ADM-019 Club players are shown and explained around the mark
-- **Status:** accepted
-- **Delivered by:** #1326: item 1 by `clubPlayer` on `GET /api/admin/players` (`getAdminPlayers`, `adminPlayersQuerySchema`) and the players screen's filter, count and badge (`apps/web/src/features/players/PlayersScreen.tsx`, `PlayersTable.tsx`); item 2 by `parseImportContent` (`CLUB_INVALID`) and `executeBulkImport` in `apps/server/src/modules/registration/service.ts`, `ImportDialog.tsx`; item 3 by `clubShareWarnings` in `packages/rules/src/clubPlayer.ts` and the start confirmation (`apps/web/src/features/divisions/StartPreview.tsx`, `use-start-preview.ts`); item 4 by `skipped` on the qualifiers view (`apps/server/src/modules/playoffs/compute.ts`) and the "Preskočení" row in `apps/web/src/features/playoffs/QualifiersPanel.tsx`; item 5 by `ineligible` on `GET /api/player?token=` (`apps/server/src/modules/public/player-page.ts`) and `PlayerPage.tsx`, `PlayerViewTab.tsx`; item 6 by `cutLineAfter` in `packages/rules/src/cutLine.ts` on the Groups tab (`GroupsTab.tsx`; TV mode draws no cut line yet, BRK-002 item 2); item 7 by the exports reading the final placings only, checked by `apps/server/src/modules/exports/__tests__/club-players.test.ts`; item 3 after the draw by #1342: `clubPlayer` on the admin groups read (`apps/server/src/modules/divisions/groups-read.ts`), `boardClubWarnings` in `apps/web/src/features/groups/groups-model.ts` over `clubShareWarnings`, and the warning box in `DivisionBoard.tsx` (tests `GroupsClubWarning.test.tsx`, `e2e/club-players-board.spec.ts`)
+- **Status:** implemented
+- **Delivered by:** #1326: item 1 by `clubPlayer` on `GET /api/admin/players` (`getAdminPlayers`, `adminPlayersQuerySchema`) and the players screen's filter, count and badge (`apps/web/src/features/players/PlayersScreen.tsx`, `PlayersTable.tsx`); item 2 by `parseImportContent` (`CLUB_INVALID`) and `executeBulkImport` in `apps/server/src/modules/registration/service.ts`, `ImportDialog.tsx`; item 3 by `clubShareWarnings` in `packages/rules/src/clubPlayer.ts` and the start confirmation (`apps/web/src/features/divisions/StartPreview.tsx`, `use-start-preview.ts`); item 4 by `skipped` on the qualifiers view (`apps/server/src/modules/playoffs/compute.ts`) and the "Preskočení" row in `apps/web/src/features/playoffs/QualifiersPanel.tsx`; item 5 by `ineligible` on `GET /api/player?token=` (`apps/server/src/modules/public/player-page.ts`) and `PlayerPage.tsx`, `PlayerViewTab.tsx`; item 6 by `cutLineAfter` in `packages/rules/src/cutLine.ts` on the Groups tab (`GroupsTab.tsx`; TV mode draws no cut line yet, BRK-002 item 2); item 7 by the exports reading the final placings only, checked by `apps/server/src/modules/exports/__tests__/club-players.test.ts`; item 3 after the draw by #1342: `clubPlayer` on the admin groups read (`apps/server/src/modules/divisions/groups-read.ts`), `boardClubWarnings` in `apps/web/src/features/groups/groups-model.ts` over `clubShareWarnings`, and the warning box in `DivisionBoard.tsx` (tests `GroupsClubWarning.test.tsx`, `e2e/club-players-board.spec.ts`); item 8 by #1671 (ADM-022 items 6 and 7; tests `ClubFilter.test.tsx`, `ImportClub.test.tsx`, `club-players-admin.test.ts`)
 - **Acceptance:**
   1. **Players list (admin only).** The players section (ADM-003) has a **"Klub"** filter that shows
      only the marked players (ADM-018), a count of the marked players, and a small badge next to a
@@ -667,6 +671,7 @@ and manage every tournament.
   2026-12-21: item 3 after the draw implemented via #1342; status implemented.
   2026-12-28: owner's decision (#1648, spec #1666): item 8 refers to the three states. Status back to accepted until its
   build, after the event.
+  2026-12-28: item 8 delivered by #1671; status implemented.
 
 ### ADM-020 The console links to the tournament's public page, TV mode and buffet, and to the manual
 - **Status:** implemented
@@ -741,8 +746,8 @@ and manage every tournament.
   2026-12-24: item 8 implemented via #1478; status implemented.
 
 ### ADM-022 A player's state is Off, Klub or SSTZ
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** item 9 by #1668 (`memberState` and `memberStateColumns` in `apps/server/src/modules/registration/schema.ts`, migration 0033; test `apps/server/src/db/__tests__/member-state-migration.test.ts`); items 1 to 5 and 8 on the server by #1669 (`setMemberState` in `apps/server/src/modules/registration/service.ts`, `leaveCategory` in `apps/server/src/modules/divisions/relocate.ts`, `PUT /api/admin/t/<id>/players/:id/state`; tests `apps/server/src/modules/divisions/__tests__/pools.test.ts`, `apps/server/src/modules/public/__tests__/public-fields.test.ts` for item 5); the toggle of item 1 and items 6 and 7 by #1671 (`ClubToggle.tsx`, `PlayersScreen.tsx`, `ImportDialog.tsx` in `apps/web/src/features/players/`; `state` on `GET …/players` and `mapImportState` in `service.ts`; tests `apps/web/src/features/players/__tests__/ClubToggle.test.tsx`, `ClubFilter.test.tsx`, `ImportClub.test.tsx`, `apps/server/src/modules/registration/__tests__/club-players-admin.test.ts`, `e2e/club-players.spec.ts`)
 - **Acceptance:**
   1. The club-player toggle of the players list (ADM-018) becomes a toggle with three states: **Off / Klub / SSTZ**. All three
      stay available side by side:
@@ -774,6 +779,13 @@ and manage every tournament.
   state only organisers see. The owner approved this text as a draft, 2026-12-28 (#1666). 2026-12-28: owner:
   "klub player gets to play normally but doesnt advance": item 1 says so in full; no change to ADM-018. 2026-12-28: owner's decision:
   the SSTZ work is needed before the 29 December event, migration included (item 9).
+  2026-12-28: item 9 delivered by #1668.
+  2026-12-28: items 1 to 5 and 8 on the server by #1669. Settled by default, 2026-12-28, #1669: a change to or from "SSTZ" is
+  refused for a withdrawn player and once the category is in its play-off or completed (409, field `state`), and a started,
+  given or retired match counts as played, as for a move by hand (DIV-003).
+  2026-12-28: the toggle of item 1 and items 6 and 7 delivered by #1671; status implemented. Settled by default, 2026-12-28,
+  #1671: the toggle asks before every change to or from "SSTZ", because another tap does not bring the group and the matches
+  back; the toggle is not shown on the row of a deleted player.
 
 ### ADM-023 The admin downloads a full copy of the database and can restore one
 - **Status:** implemented

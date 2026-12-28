@@ -1,4 +1,4 @@
-import { pgTable, text, integer } from 'drizzle-orm/pg-core';
+import { boolean, pgTable, text, integer } from 'drizzle-orm/pg-core';
 import { user } from '../auth/schema.js';
 
 /** Every tournament status (ADM-002 item 2, ADM-012: `Archived` only from `Completed`). */
@@ -33,6 +33,8 @@ export const tournaments = pgTable('tournaments', {
   buffetPinEncrypted: text('buffet_pin_encrypted'),
   /** BUF-001 item 3: raised on every buffet PIN change; older buffet cookies of this tournament stop working. */
   buffetPinVersion: integer('buffet_pin_version').notNull().default(1),
+  /** DET-011 item 5: whether new players are looked up in the SSTZ register; the organiser's switch in "Detekcie". */
+  detectionOn: boolean('detection_on').notNull().default(true),
   ownerId: text('owner_id').references(() => user.id, { onDelete: 'restrict' }),
 });
 

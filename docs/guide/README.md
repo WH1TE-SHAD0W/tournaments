@@ -66,7 +66,7 @@ Pages:
 - `public-dashboard.md`: the public site's Zápasy, Skupiny, Play-off, Víťazi and Hráč tabs: filters and search, group tables, fixtures and the cut line, the bracket diagram with the third-place match, the match in play and the finalists' paths, the player's own view (DSH-001, DSH-003, DSH-004, DSH-005, DSH-006, DSH-017).
 - `tv-mode.md`: the TV screen for the projector: what it shows, the score as a tennis-style overlay (a column per set, the serve dot) and the running set and match time, the rotation (standings pages of whole groups, one division's bracket per round), every page fitting 1920×1080, the **Na celú obrazovku** fullscreen toggle and the **Späť na turnaj** link, steering the rotation (pause, dots, page time, hiding a page, keys), the time-out countdown (DSH-007 items 1 to 16; LIV-006 item 3; SCO-009 item 1; SCO-014 item 2).
 - `load-test.md`: the load test for 250 viewers and 10 referees, and the tap-to-screen delay it reports (LIV-010, LIV-008); details in `load/README.md`.
-- `player-registration.md`: the player registration form: the required fields, the optional phone and e-mail, and the data-use notice with the deletion link (REG-002 item 2, PRV-002 item 1).
+- `player-registration.md`: the player registration form: the required fields, the optional phone and e-mail, and the data-use notice with the deletion link (REG-002 item 2, PRV-002).
 - `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
 - `offline-app.md`: the app on a phone without signal: what still opens, what never is stored, and what to do when a phone shows an old version (PLT-010 item 2).
 - `quick-start.md`: setting up a development machine.

@@ -8,7 +8,7 @@ import { divisions } from '../../divisions/schema.js';
 // lower age, then any sex before men before women, then name), so the TV pages the standings in that order. The rank
 // is a number only: no age range or sex rule reaches the public answer.
 describe('DSH-007 AC4 (#1318): public standings carry the divisions screen order', () => {
-  it('DSH-007 AC4: `order` follows lower age, then sex rule, then name, while the list stays in name order', async () => {
+  it('DSH-007 AC4: `order` follows lower age, then sex rule, then name, and the list itself is in that order (DIV-015 AC8)', async () => {
     const t = await createTestDatabase();
     try {
       await t.db.insert(tournaments).values({
@@ -24,8 +24,8 @@ describe('DSH-007 AC4 (#1318): public standings carry the divisions screen order
       const res = await createApp({ db: t.db }).request('/api/public/standings');
       expect(res.status).toBe(200);
       const body = (await res.json()) as { divisions: Array<Record<string, unknown>> };
-      // The answer's own order is unchanged (Slovak name order); `order` is the divisions screen's.
-      expect(body.divisions.map((d) => d.id)).toEqual(['d-deti', 'd-m18', 'd-m65', 'd-zeny']);
+      // DIV-015 item 8 (#1672): the answer itself is in the divisions screen's order, as `order` says.
+      expect(body.divisions.map((d) => d.id)).toEqual(['d-deti', 'd-zeny', 'd-m18', 'd-m65']);
       const byOrder = [...body.divisions].sort((a, b) => (a.order as number) - (b.order as number)).map((d) => d.id);
       expect(byOrder).toEqual(['d-deti', 'd-zeny', 'd-m18', 'd-m65']);
       expect(body.divisions.map((d) => d.order).sort()).toEqual([0, 1, 2, 3]);
