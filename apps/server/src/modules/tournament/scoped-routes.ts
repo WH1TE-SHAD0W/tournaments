@@ -12,6 +12,7 @@ import { createAdminExportRoutes } from '../admin/routes.js';
 import { createExportsRoutes } from '../exports/routes.js';
 import { createAdminMatchRoutes } from '../scoring/routes.js';
 import { createConsolePlayRoutes } from '../public/console-reads.js';
+import { createDetectionRoutes } from '../detection/routes.js';
 import { createSponsorsRoutes } from '../sponsors/routes.js';
 import { createTournamentRoutes } from './routes.js';
 import type { BlobStore } from '../../lib/blob-store.js';
@@ -49,6 +50,8 @@ export function createTournamentScopedRoutes(
       .route('/diploma-template', createDiplomaTemplateRoutes(db, { store: options.blobStore ?? null, analyzer: options.diplomaAnalyzer ?? null }))
       // SPN-002, SPN-003: the tournament's sponsors and their logos.
       .route('/sponsors', createSponsorsRoutes(db, { store: options.blobStore ?? null }))
+      // DET-006, DET-011: the checks in the SSTZ register, for the organiser only (DET-009).
+      .route('/detections', createDetectionRoutes(db))
       // #1029: the details, settings, registration window and referee PIN of this tournament (ADM-002, ADM-004).
       .route('/tournament', createTournamentRoutes(db, options.errors))
   );

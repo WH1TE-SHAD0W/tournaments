@@ -1,5 +1,6 @@
 import type { Db } from '../../lib/db.js';
 import { isBestOf, resolveRankingCriteria, withRowValues, type BestOf, type FormatRow, type RankingCriterion } from '@tournaments/rules';
+import { refreshLicences } from '../detection/service.js';
 import { tournaments } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../../lib/current-tournament.js';
@@ -258,6 +259,8 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     }
 
     await tx.update(tournaments).set(updateData).where(eq(tournaments.id, tournamentId));
+    // DET-010 item 3: whether a licence is valid depends on the tournament's date.
+    if (input.date !== undefined && input.date !== beforeState.date) await refreshLicences(tx as unknown as Db, { tournamentId });
 
     const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
 

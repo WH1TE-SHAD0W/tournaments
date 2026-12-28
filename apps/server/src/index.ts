@@ -8,7 +8,9 @@ import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
 import { installCrashHandlers } from './lib/crash.js';
-import { parseRegisterEnv } from './modules/detection/register-env.js';
+import { createPace, FAKE_PAUSE, SSTZ_PAUSE } from './modules/detection/pace.js';
+import { createRegisterFromEnv, parseRegisterEnv, usesRealRegister } from './modules/detection/register-env.js';
+import { startDetectionWorker } from './modules/detection/worker.js';
 import { startExpiredRowCleanup } from './lib/expired-rows.js';
 import { errorClass, errorCode } from './lib/error-info.js';
 import { createLogger, createLogReporter } from './lib/logger.js';
@@ -20,14 +22,15 @@ import { createLiveListener } from './modules/live/listener.js';
 import { findLivePlayer, listLiveTables } from './modules/live/service.js';
 
 let env;
+let registerEnv;
 try {
   env = loadEnv();
   // ADM-017 item 2: a partial or malformed R2 setting stops the start (the store itself is used from #1127).
   parseR2Env();
   // ADM-015 item 5: likewise the Gemini settings (named, never printed).
   parseGeminiEnv();
-  // DET-001 item 6: a mistyped SSTZ_REGISTER must not end at the real register (the register itself is used from #1659).
-  parseRegisterEnv();
+  // DET-001 item 6: a mistyped SSTZ_REGISTER must not end at the real register.
+  registerEnv = { ...parseRegisterEnv(), NODE_ENV: env.NODE_ENV };
 } catch (err) {
   console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
   process.exit(1);
@@ -85,6 +88,17 @@ const liveHub = createLiveHub({
 });
 attachLiveHub(server as Server, liveHub);
 
+/** DET-001: looks the waiting players up in the SSTZ register, on one server at a time; the fake one outside production. */
+const detectionEnv = registerEnv;
+const detectionWorker = startDetectionWorker({
+  db,
+  connectionString: env.DATABASE_URL,
+  logger,
+  cacheDays: detectionEnv.SSTZ_CACHE_DAYS,
+  pace: () => createPace({ now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }, usesRealRegister(detectionEnv) ? SSTZ_PAUSE : FAKE_PAUSE),
+  register: (hooks) => createRegisterFromEnv(detectionEnv, { logger, ...hooks }),
+});
+
 let shuttingDown = false;
 
 function shutdown(signal: NodeJS.Signals): void {
@@ -95,6 +109,7 @@ function shutdown(signal: NodeJS.Signals): void {
   logger.info('server shutting down', { signal });
   // close sockets with 1012 so clients reconnect to the next instance, then stop the listener
   void liveHub.close().then(() => liveListener.stop());
+  void detectionWorker.stop();
   server.close((err) => {
     if (err) {
       logger.error('error while closing the HTTP server', { code: errorCode(err) ?? errorClass(err) });

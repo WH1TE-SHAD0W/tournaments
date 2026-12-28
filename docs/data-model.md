@@ -261,11 +261,11 @@ No player data: company names, texts and logos only (SPN-002 item 10).
 ### `registry_searches` (module `detection`)
 The answers of the public SSTZ register, one row per searched word, shared by all tournaments (DET-002, DET-010 item 1). The
 people are mostly strangers who only share a surname. Index `registry_searches_expires_at_idx` (`expires_at`). Read and
-written by `detection/search-cache.ts` (#1689); nothing starts a search yet (#1659).
+written by `detection/search-cache.ts` (#1689); the worker (`detection/worker.ts`, #1659) starts the searches.
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
-| `word` | text, PK | no | | the searched word or full name, without case and diacritics **PD** |
+| `word` | text, PK | no | | the searched word or full name, without case and diacritics **PD**. One row, `!queue`, is no search: its `expires_at` is how long the whole queue waits after a `429` or `5xx`, and `9999-12-31` is a stop until a person asks (DET-003 items 3 and 5, #1659) |
 | `people` | jsonb | no | `[]` | the people found, each `{ number, name, birthYear, club, licenceUntil }` (`RegisteredPerson` in `detection/schema.ts`) **PD** |
 | `found_count` | integer | no | | how many the register said it found; over 240 with no people means "too many" |
 | `men_numbers` | jsonb | yes | | the registration numbers in the answer for men; null until it was asked (DET-004 item 5) **PD** |
@@ -274,7 +274,8 @@ written by `detection/search-cache.ts` (#1689); nothing starts a search yet (#16
 ### `player_detections` (module `detection`)
 A player's check in the SSTZ register, which is also its queue, and what the organiser set by hand (DET-005, DET-010 items 2 to
 4, DET-011). At most one row per player; no row means the same as `unchecked`. For the organiser's console only, never public
-(DET-009 item 2). Index `player_detections_next_attempt_at_idx` (`next_attempt_at`). Nothing reads or writes it yet (#1659).
+(DET-009 item 2). Index `player_detections_next_attempt_at_idx` (`next_attempt_at`). The
+queue is the rows in state `waiting` (`detection/queue.ts`, #1659).
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
@@ -286,7 +287,7 @@ A player's check in the SSTZ register, which is also its queue, and what the org
 | `decision` | `detection_decision` | yes | | `confirmed` or `rejected` by the organiser (DET-008) |
 | `decided_numbers` | jsonb | no | `[]` | the registration numbers the decision is about **PD** |
 | `attempts` | integer | no | `0` | failed tries of the running check (DET-003 item 4) |
-| `next_attempt_at` | timestamptz | yes | | when the check may be tried next |
+| `next_attempt_at` | timestamptz | yes | | when the check was queued or may be tried next; null when the player does not wait. A wait or a stop of the whole queue is not here but in the row `!queue` of `registry_searches` |
 | `checked_at`, `decided_at` | timestamptz | yes | | the last finished check, the decision |
 | `licence_until` | date | yes | | the licence's end date, from the register, of the person of DET-006 item 4 **PD** |
 | `licence_active` | boolean | yes | | whether that is the tournament's date or later |
@@ -406,8 +407,8 @@ No other index exists; foreign-key columns have no index of their own.
 | `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
 | `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
 | `refreshments` | each time a player received food | with the player's data (PRV-004) or the tournament |
-| `registry_searches` | names, birth years and clubs of people in the SSTZ register, and the searched word | within 10 minutes after `expires_at`, by the timer of PRV-003 item 4 (`lib/expired-rows.ts`); with a deleted player and with the event data: #1659 (DET-009 items 5 and 6) |
-| `player_detections` | the same of the people who match a player | with the player's row (cascade); the other removals of DET-009 items 5 and 6 come with #1659, before anything is stored |
+| `registry_searches` | names, birth years and clubs of people in the SSTZ register, and the searched word | within 10 minutes after `expires_at`, by the timer of PRV-003 item 4 (`lib/expired-rows.ts`); the searches of a deleted player's name at once, and all of them with the event data (DET-009 items 5 and 6, #1659) |
+| `player_detections` | the same of the people who match a player | with the player's row (cascade); with "delete this player" also when the anonymous record stays, and with the event data (DET-009 items 5 and 6, #1659) |
 | `rate_limits.key` | client IP address | 24 hours after the window started, by a timer that runs every 10 minutes (PRV-003 item 4) |
 | `user.email`, `user.name` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
 | `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | once the session or the code has expired, by the same timer (PRV-003 item 4) |

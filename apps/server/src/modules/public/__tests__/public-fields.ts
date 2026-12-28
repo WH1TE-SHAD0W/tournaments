@@ -15,6 +15,8 @@ export const FORBIDDEN_KEY_WORDS: readonly string[] = [
   'club',
   // PRV-001 item 7: whether and when a player arrived (ADM-021) is for the organiser's console only.
   'arrived', 'arrival',
+  // DET-009 item 2: nothing of the checks in the SSTZ register. `registerCheck` (yes or no, item 1) is allowed.
+  'detection', 'detected', 'licence', 'license', 'verification', 'registry',
 ];
 
 /** All-lowercase compounds that cannot be split into words (`stage` must still pass, so `age` is not a suffix rule). */
