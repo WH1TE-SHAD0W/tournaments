@@ -55,6 +55,7 @@ describe('PLT-002 public tournament summary', () => {
         ],
         tvTimeoutIcon: true,
         registrationOpen: true,
+        registerCheck: true,
         support: null,
         anyCompleted: false,
       });
@@ -107,6 +108,19 @@ describe('PLT-002 public tournament summary', () => {
     }
   });
 
+  it('DET-009 AC1, PRV-002 AC2: the summary says yes while the check against the SSTZ register is on (the default) and no while it is off', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const read = async () => ((await (await appFor(db).request(URL)).json()) as { registerCheck: unknown }).registerCheck;
+      expect(await read()).toBe(true);
+      await db.update(tournaments).set({ detectionOn: false });
+      expect(await read()).toBe(false);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('PRV-001 AC2: the response holds only the public fields, never settings, key or PIN data, or division rules', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -118,14 +132,14 @@ describe('PLT-002 public tournament summary', () => {
       for (const secret of ['reg-hash-secret', 'pin-hash-secret', 'secretSetting', 'pinVersion', 'minAge', 'sexRule', 'status']) {
         expect(text).not.toContain(secret);
       }
-      expect(Object.keys(body as object).sort()).toEqual(['anyCompleted', 'date', 'divisions', 'name', 'registrationOpen', 'support', 'tvTimeoutIcon', 'venue']);
+      expect(Object.keys(body as object).sort()).toEqual(['anyCompleted', 'date', 'divisions', 'name', 'registerCheck', 'registrationOpen', 'support', 'tvTimeoutIcon', 'venue']);
     } finally {
       await cleanup();
     }
   });
 
   it('PRV-001 AC2: the field check fails on an unknown field and on a private-looking key', () => {
-    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true, registrationOpen: false, support: null, anyCompleted: false };
+    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true, registrationOpen: false, registerCheck: true, support: null, anyCompleted: false };
     expect(() => expectPublicResponse({ ...ok, settings: {} }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse({ ...ok, divisions: [{ id: 'x', name: 'y', stage: 'pool', age: 3 }] }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();
