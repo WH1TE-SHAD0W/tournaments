@@ -1,6 +1,6 @@
 # Spec: detection of registered players
 
-- **Module:** looking up the tournament's players in the public player register of the Slovak Table Tennis Association (SSTZ, `www.sstz.sk/hraci`), the console's "Detekcie" section and the automatic flag in the players list; `apps/server/src/modules/detection`, `apps/web/src/features/detection`, the matching in `packages/rules` · **Prefix:** DET · **Epic:** none yet (spec: #1654; related: #1648)
+- **Module:** looking up the tournament's players in the public player register of the Slovak Table Tennis Association (SSTZ, `www.sstz.sk/hraci`), the console's "Detekcie" section and the automatic flag in the players list; `apps/server/src/modules/detection`, `apps/web/src/features/detection`, the matching in `packages/rules` · **Prefix:** DET · **Epic:** #1655
 - **Intent:** `context.md` §2 (admin), §6 (privacy) · **ADRs:** 0002, 0005, 0006, 0009, 0010, 0015 · **Design:** composed from the prototype's parts (ADR 0015)
 
 ## Purpose
@@ -279,8 +279,7 @@ country's register, and the toggle's third state and the SSTZ division themselve
      whole cache.
   6. Deleting a player (PRV-004) removes their detection, also when the anonymous record stays, and the cache entries of
      every word of their name and of the full name, so a later backup holds no trace of the name there. A merge (REG-004)
-     removes the detection of
-     the deleted record.
+     removes the detection of the deleted record.
   7. No log line, error report or audit entry holds a name, a searched word, a birth year, a registration number or a part of
      an answer (PRV-005 item 3).
 - **History:** 2026-12-28: new; settled by default, 2026-12-28, from `context.md` §6 and PRV-001 to PRV-005. 2026-12-28:
