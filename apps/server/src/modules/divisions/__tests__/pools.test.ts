@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
+import pkg from 'pg';
 import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
@@ -27,11 +28,11 @@ const service = createDivisionsService();
 const NAMES = ['Peter Novák', 'Ján Vlček', 'Martin Horváth', 'Tomáš Baláž', 'Jozef Kováč', 'Lukáš Varga', 'Michal Tóth', 'Marek Molnár'];
 const STATE_REFUSED = { status: 409, code: 'INVALID_STATE', field: 'state' };
 
-async function withDb(run: (db: Db) => Promise<void>) {
-  const { db, cleanup } = await createTestDatabase();
+async function withDb(run: (db: Db, connectionString: string) => Promise<void>) {
+  const { db, connectionString, cleanup } = await createTestDatabase();
   try {
     await db.insert(tournaments).values({ id: T, name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Trnava', status: 'Running', refereePinHash: 'dummyhash', registrationKeyHash: 'open' });
-    await run(db);
+    await run(db, connectionString);
   } finally {
     await cleanup();
   }
@@ -199,6 +200,20 @@ describe('DIV-015: the two pools never mix', () => {
       expect([(await row(db, club)).divisionId, (await row(db, sstz)).divisionId]).toEqual(['bezna', 'sstz']);
     }));
 
+  it('DIV-015 AC9: the matches of both pools are dealt into the same tables', () =>
+    withDb(async (db) => {
+      await db.insert(tables).values([1, 2].map((n) => ({ id: `t${n}`, tournamentId: T, label: `Stôl ${n}` })));
+      for (const [pool, state] of [['regular', 'off'], ['sstz', 'sstz']] as const) {
+        await division(db, pool, 0, 99, { pool });
+        for (let i = 0; i < 4; i++) await player(db, NAMES[i]!, state);
+        await service.startDivision(db, pool, { seed: 3 }, ADMIN);
+        await service.lockDivisionGroupsAndGenerateFixtures(db, pool, {}, ADMIN);
+      }
+      const dealt = (await db.select().from(matches)).filter((m) => m.tableId !== null);
+      expect([...new Set(dealt.map((m) => m.divisionId))].sort()).toEqual(['regular', 'sstz']);
+      expect([...new Set(dealt.map((m) => m.tableId))].sort()).toEqual(['t1', 't2']);
+    }));
+
   it('DIV-015 AC7: a merge of two records does not carry a place in one pool to a player of the other', () =>
     withDb(async (db) => {
       await division(db, 'deti', 0, 17);
@@ -321,6 +336,33 @@ describe('ADM-022: the state Off / Klub / SSTZ', () => {
       }
       // Between Off and Klub a played match does not matter (ADM-018).
       expect(await set(db, ids[0]!, 'club')).toMatchObject({ memberState: 'club', divisionId: 'deti' });
+    }));
+
+  it('ADM-022 AC4: a match that starts while the change waits is seen after the wait, and the change is refused', () =>
+    withDb(async (db, connectionString) => {
+      const ids = await locked(db, 4);
+      const [m] = await matchesOf(db, ids[0]!);
+      const referee = new pkg.Client({ connectionString });
+      await referee.connect();
+      try {
+        // A referee start takes the queue lock, then the match row.
+        await referee.query('BEGIN');
+        await referee.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`deal-table-queues:${T}`]);
+        const change = set(db, ids[0]!, 'sstz').then(() => 'changed', (e: unknown) => e);
+        for (let i = 0; ; i++) {
+          const { rows } = await referee.query("select 1 from pg_locks l join pg_stat_activity a on a.pid = l.pid where l.locktype = 'advisory' and not l.granted and a.datname = current_database()");
+          if (rows.length > 0) break;
+          if (i > 200) throw new Error('the change never waited');
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        await referee.query("UPDATE matches SET status = 'in_play' WHERE id = $1", [m!.id]);
+        await referee.query('COMMIT');
+        expect(await change).toMatchObject(STATE_REFUSED);
+        expect(await matchesOf(db, ids[0]!)).toHaveLength(3);
+        expect(await row(db, ids[0]!)).toMatchObject({ memberState: 'off', divisionId: 'deti' });
+      } finally {
+        await referee.end();
+      }
     }));
 
   it('ADM-022 AC4: a locked group of 2 keeps its players; a group of 3 may lose one', () =>
