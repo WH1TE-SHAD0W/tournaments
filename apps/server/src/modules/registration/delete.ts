@@ -9,6 +9,7 @@ import { matches } from '../scoring/schema.js';
 import { emitQueueChanged, emitRefresh } from '../live/service.js';
 import { DELETED_TOKEN_HASH, players } from './schema.js';
 import { deleteRefreshments } from '../buffet/service.js';
+import { removeDetection } from '../detection/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { lockEveryDivision, recomputeDuplicateFlag } from './merge.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -89,6 +90,8 @@ export async function deletePlayerData(
       const when = new Date();
       // BUF-003 item 3: the food record goes in both modes.
       await deleteRefreshments(t as unknown as Db, playerId);
+      // DET-009 item 6, PRV-004 item 4: what the SSTZ register said about them, and the searches of their name, in both modes.
+      await removeDetection(t as unknown as Db, player);
       if (mode === 'removed') {
         await t.delete(players).where(eq(players.id, playerId));
       } else {

@@ -35,7 +35,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ### DET-001 Every player is checked against the SSTZ register in the background
 - **Status:** accepted
 - **Delivered by:** the choice between the real and the fake register (item 6) by #1689 (`register-env.ts` and `createFakeRegister` in
-  `apps/server/src/modules/detection/`, test `register-env.test.ts`); the other items wait for #1659 and #1660
+  `apps/server/src/modules/detection/`, test `register-env.test.ts`); items 1, 2, 5 and 6 on the server by #1659
+  (`queueNewPlayers` and `requeueRenamedPlayer` in `apps/server/src/modules/detection/queue.ts`, test `queue.test.ts`); items 3 and 4 wait for #1660
 - **Acceptance:**
   1. A player is queued for a check by itself after a registration by QR code (REG-002), an add by hand or an import
      (REG-007), and again when their name is edited. A change of age or sex queues nothing; it only orders the found people
@@ -73,7 +74,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** items 1 to 6 by #1689: which searches a player needs (`nextSearchStep` in
   `apps/server/src/modules/detection/search-plan.ts`, test `search-plan.test.ts`) and the cache (`search-cache.ts`,
-  `SSTZ_CACHE_DAYS`, test `search-cache.test.ts`); using them for the waiting players waits for #1659
+  `SSTZ_CACHE_DAYS`, test `search-cache.test.ts`); the waiting players are worked off with them by #1659 (`worker.ts`, test `queue.test.ts`)
 - **Acceptance:**
   1. The register is searched for one word of the name at a time, without case and diacritics. The last word goes first,
      because the form asks for the given name and then the surname.
@@ -105,7 +106,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** the limits and redirects of item 7, item 8 and the name of item 5 by #1689 (`apps/server/src/modules/detection/register-http.ts`, test
   `register-http.test.ts`); items 2 and 6 and the fixed
-  address of item 7 by #1658 (the adapter `sstz-register.ts`, test `sstz-register.test.ts`); items 1, 3, 4 and 9 wait for #1659
+  address of item 7 by #1658 (the adapter `sstz-register.ts`, test `sstz-register.test.ts`); items 1, 3, 4, 5 and 9 by #1659 (`worker.ts`, `pace.ts`,
+  `queue.ts`; tests `queue.test.ts` and `worker.test.ts`)
 - **Acceptance:**
   1. One request runs at a time, all running servers together, with a random pause of 6 to 12 seconds between two. At that
      pace about 200 requests fit into 30 minutes.
@@ -130,17 +132,21 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      (PRV-005 item 3).
   9. The queue is in Postgres (DET-010 item 2), so a restart loses nothing.
 - **Default:** no redirect is followed, not even to the same host (item 7); it counts as `REFUSED`.
+- **Default:** a server that takes the queue over starts with a pause, because another one may have asked a moment ago. A
+  `Retry-After` over 30 minutes is kept for the whole queue, up to 24 hours. A second `401` or `419` in a row stops the queue like a
+  refusal. The fake register is asked every 0.1 to 0.3 seconds.
 - **History:** 2026-12-28: new, owner's notes (one session, one request at a time, 6 to 12 seconds with jitter, back-off with
   `Retry-After`, no endless retries, a token refresh only when refused, clean failure logs). The waiting times and items 5 to
   7 settled by default. The owner's "response snippet" in the log is replaced by the size and a reason, because an answer
   holds people's names and birth years (PRV-005 item 3), 2026-12-28.
   2026-12-28: the Default settled by default (#1689).
+  2026-12-28: the second Default settled by default (#1659).
 
 ### DET-004 The name finds the people, the birth year and the sex only order them
 - **Status:** accepted
 - **Delivered by:** items 1 to 9 as a pure function by #1656 (`matchRegistry`, `licenceStatus` and `registryNameWords` in
   `packages/rules/src/registryMatch.ts`, tests `registryMatch.test.ts`); item 5's search for men by
-  #1658 (`sstz-register.ts`), its use for the waiting players waits for #1659
+  #1658 (`sstz-register.ts`), its use for the waiting players by #1659 (`worker.ts`)
 - **Acceptance:**
   1. Both names are compared as words: without case and diacritics, split at spaces and hyphens, without the additions "ml.",
      "st.", "jr." and "sr." (with or without the dot).
@@ -187,9 +193,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-005 Each check ends in a clear result, and a failure is never "no match"
 - **Status:** accepted
-- **Delivered by:** of item 2, a list shorter than the number the register gives by #1689 (`searchAndStore` in `search-cache.ts`);
+- **Delivered by:** of item 2, a list shorter than the number the register gives by #1689 (`askRegister` in `search-cache.ts`);
   the shape of
-  the page (item 2) by #1658 (`parseSstzList` in `sstz-page.ts`, test `sstz-page.test.ts`); the rest waits for #1659
+  the page (item 2) by #1658 (`parseSstzList` in `sstz-page.ts`, test `sstz-page.test.ts`); items 1, 3 and 4 by #1659 (`worker.ts`, tests `queue.test.ts`
+  and `worker.test.ts`)
 - **Acceptance:**
   1. A player's check is in one of these states: not checked, waiting, found (clear or unclear, DET-004 item 8), no match, or
      manual review
@@ -209,7 +216,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`, tests `queue.test.ts` and
+  `worker.test.ts`); the rest waits for its issues
 - **Acceptance:**
   1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
      message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without
@@ -340,7 +348,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** item 1 by #1661; items 3 and 4 for the cache by #1689 and #1658 (`sstz-page.ts`,
   `apps/server/src/modules/detection/search-cache.ts`,
-  `apps/server/src/lib/expired-rows.ts`, test `search-cache.test.ts`); the other items wait for their issues
+  `apps/server/src/lib/expired-rows.ts`, test `search-cache.test.ts`); items 5 and 6 by #1659, moved there from
+  #1660 so that nothing is stored before it can be removed (`removeDetection` and `removeTournamentDetections` in `queue.ts`,
+  test `queue.test.ts`); item 2 waits for #1660
 - **Acceptance:**
   1. While the check is on for the tournament (DET-001 item 6), its registration form says that the name is looked up in the
      SSTZ's public register to find registered players (PRV-002). The text is live before the check is first turned on.
@@ -366,7 +376,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Status:** accepted
 - **Delivered by:** the tables, the enums and `tournaments.detection_on` (items 1 to 4 and 6) by #1657 (migration 0034,
   `apps/server/src/modules/detection/schema.ts`; test `apps/server/src/db/__tests__/detection-migration.test.ts`); writing
-  the licence columns (item 3) and computing on read (item 5) wait for #1659 and #1660
+  the licence columns (item 3) after a check, an edit of age or sex and a change of the date by #1659 (`result.ts`, test
+  `queue.test.ts`); computing on read (item 5) and the rest of item 3 wait for #1660 and #1664
 - **Acceptance:**
   1. **The cache.** Table `registry_searches`, one row per searched word, shared by all tournaments: `word` (text, primary
      key: the searched word or full name, without case and diacritics), `people` (`jsonb`, not null, default `[]`:

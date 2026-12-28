@@ -73,7 +73,8 @@ everything else is kept to the minimum and removed when no longer needed.
   `e2e/admin-event-data.spec.ts`); item 3's table list and item 4 by #1580 (`startExpiredRowCleanup`
   in `apps/server/src/lib/expired-rows.ts`, tests `apps/server/src/lib/expired-rows.test.ts` and `apps/server/src/db/schema-tables.test.ts`;
   item 4's stored replies are removed since #705, test `apps/server/src/modules/idempotency/stored-replies.test.ts`); item 3's
-  look for an error in every table by #1581 (PLT-006 item 4), test `apps/server/src/lib/errors-not-stored.test.ts`; item 2's link copy by #1643, test `event-data.test.ts`
+  look for an error in every table by #1581 (PLT-006 item 4), test `apps/server/src/lib/errors-not-stored.test.ts`; item 2's link copy by #1643, test `event-data.test.ts`; item 5 by
+  #1659 (`removeTournamentDetections`) and #1689 (the timer), test `apps/server/src/modules/detection/__tests__/queue.test.ts`
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
@@ -116,7 +117,8 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** accepted
-- **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 by #396 (a `pg_dump` taken after a deletion holds no trace of the player, `apps/server/src/modules/registration/__tests__/deletion-dump.test.ts`); item 1's link copy by #1643 (`delete.ts`; a left-over one by `removeExpiredRows` in `apps/server/src/lib/expired-rows.ts`, test `expired-rows.test.ts`)
+- **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 by #396 (a `pg_dump` taken after a deletion holds no trace of the player, `apps/server/src/modules/registration/__tests__/deletion-dump.test.ts`); item 1's link copy by #1643 (`delete.ts`; a left-over one by `removeExpiredRows` in `apps/server/src/lib/expired-rows.ts`, test `expired-rows.test.ts`); item 4 by #1659 (`removeDetection` in
+  `apps/server/src/modules/detection/queue.ts`, test `__tests__/queue.test.ts` there)
 - **Acceptance:**
   1. After a confirmation that names the player, the action removes or anonymises everything about
      them: the player record, their personal link (its hash and its encrypted copy), their

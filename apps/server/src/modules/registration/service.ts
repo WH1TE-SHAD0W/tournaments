@@ -1,4 +1,5 @@
 import { type Db } from '../../lib/db.js';
+import { queueNewPlayers, refreshLicences, requeueRenamedPlayer } from '../detection/service.js';
 import { DELETED_TOKEN_HASH, memberStateColumns, memberStateOf, playerPoolOf, players, type MemberState } from './schema.js';
 import { eq, sql, inArray, and, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { SQL, AnyColumn } from 'drizzle-orm';
@@ -410,6 +411,9 @@ async function createPlayerInPool(
       playerId: inserted.id,
     });
 
+    // DET-001 items 1 and 2: looked up in the SSTZ register later, in the background; it can neither delay nor fail this.
+    await queueNewPlayers(tx as unknown as Db, [inserted.id]);
+
     // No arrival time here: the public registration answers with this object too (PRV-001 item 7).
     return {
       player: {
@@ -536,6 +540,10 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     await tx.update(players).set(updateData).where(eq(players.id, playerId));
 
     const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+
+    // DET-001 item 1: a new name is looked up again; age and sex only order the people already found (DET-010 item 3).
+    if (updated.name !== existing.name) await requeueRenamedPlayer(tx as unknown as Db, playerId);
+    else if (age !== undefined || sex !== undefined) await refreshLicences(tx as unknown as Db, { playerIds: [playerId] });
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
@@ -1108,7 +1116,11 @@ export async function executeBulkImport(
       // One multi-row insert (a 500-row import stays one statement). DIV-012 item 1, DIV-015 item 5: every row in the latest phase of its pool.
       if (toInsert.length > 0) {
         const phases = { regular: await latestPhase(txDb, tournament.id, 'regular'), sstz: await latestPhase(txDb, tournament.id, 'sstz') };
-        await txDb.insert(players).values(toInsert.map((row) => ({ ...row, phase: phases[poolOfState(row.memberState ?? 'off')] })));
+        const added = await txDb
+          .insert(players)
+          .values(toInsert.map((row) => ({ ...row, phase: phases[poolOfState(row.memberState ?? 'off')] })))
+          .returning({ id: players.id });
+        await queueNewPlayers(txDb, added.map((p) => p.id)); // DET-001 item 1
       }
 
       await auditService.record(txDb, {

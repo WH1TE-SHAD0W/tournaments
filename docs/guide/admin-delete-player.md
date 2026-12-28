@@ -20,6 +20,7 @@ was deleted; sending it again is safe, the server carries it out once.
   hráč**, so the other players' results do not change. Their personal link stops working.
 - Every audit entry that held their data is anonymised: an entry about them keeps who acted, what and
   when, but not their data; an entry about several players loses only their part.
+- What the SSTZ register said about them is removed, and so are the stored searches of their name (DET-009).
 - One audit entry `player.delete` records the deletion, without any name or contact.
 - Public screens and the TV refresh by themselves.
 
