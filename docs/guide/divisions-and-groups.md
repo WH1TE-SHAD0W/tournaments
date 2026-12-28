@@ -60,3 +60,9 @@ group standings are its final placings ([playoffs.md](playoffs.md#a-division-of-
   Give a player without a group one on **Hráči** (filter **Bez skupiny**), fix the other places on **Skupiny**, and start again.
 - **Od servera neprišla odpoveď.** The answer was lost. The board is read again; check whether the change is there.
 - Age, sex and the match format of a division cannot change after its start; its name can until the lock.
+
+## SSTZ categories
+
+A category of the SSTZ pool is named **SSTZ · …** (for example **SSTZ · Muži**) on the public pages, the TV, the player
+page, the referee's list, the control room, the console, the exports and the diplomas. Everywhere the categories are
+listed, the normal ones come first and the SSTZ ones after them, each by lower age, then any sex, men, women, then name.

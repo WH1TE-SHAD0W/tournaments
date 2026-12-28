@@ -1,3 +1,4 @@
+import { poolDivisionName } from '@tournaments/rules';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -190,6 +191,7 @@ export async function listOpenFlags(db: Db, tournamentId?: string): Promise<Open
       round: matches.round,
       status: matches.status,
       divisionName: divisions.name,
+      divisionPool: divisions.pool,
       playerA: playerA.name,
       playerB: playerB.name,
       nicknameA: playerA.nickname,
@@ -222,7 +224,7 @@ export async function listOpenFlags(db: Db, tournamentId?: string): Promise<Open
           stage: r.stage!,
           round: r.round!,
           status: r.status,
-          divisionName: r.divisionName,
+          divisionName: r.divisionName === null ? null : poolDivisionName(r.divisionName, r.divisionPool ?? 'regular'),
           playerA: r.playerA,
           playerB: r.playerB,
           nicknameA: r.nicknameA,

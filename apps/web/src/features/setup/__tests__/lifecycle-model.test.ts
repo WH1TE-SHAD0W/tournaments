@@ -3,7 +3,7 @@ import { missingTables, openDivisionCount, refusedOutcome, startMissing, uncheck
 
 // ADM-002 item 2: the warnings only come from facts that were read, and never block; a refusal is read as "already done" or "moved on".
 
-const division = (stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed') => ({ id: stage, name: 'Synthetic', stage, bestOfOverrides: {} });
+const division = (stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed') => ({ id: stage, name: 'Synthetic', stage, bestOfOverrides: {}, minAge: 0, sexRule: 'any' as const });
 const table = { id: 't1', tournamentId: 'current', label: 'A', status: 'free', eventSeq: 0 } as never;
 const tables = (count: number) => Array.from({ length: count }, () => table);
 

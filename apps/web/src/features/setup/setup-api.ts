@@ -96,6 +96,10 @@ export interface DivisionFormatRecord {
   name: string;
   stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
   bestOfOverrides: Record<string, unknown>;
+  /** The age range, sex rule and pool order the list and name it (DIV-015 item 8). */
+  minAge: number;
+  sexRule: 'any' | 'male' | 'female';
+  pool?: 'regular' | 'sstz';
 }
 
 /**

@@ -1,3 +1,4 @@
+import { compareDivisions, poolDivisionName } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { getTournamentSummary } from '../tournament/service.js';
 import { resolveSupport, resolveTvTimeoutIcon } from '../tournament/validation.js';
@@ -17,14 +18,14 @@ export async function getPublicTournament(db: Db, tournamentId?: string): Promis
   if (!row) return null;
 
   const divisionRows = await divisionsService.listDivisions(db, row.id);
-  // Divisions have no defined order: Slovak alphabetical (Intl.Collator('sk')), id as tiebreaker.
-  const sorted = [...divisionRows].sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id));
+  // DIV-015 item 8: the normal categories first, then the SSTZ ones, each in the divisions screen's order; id as tiebreaker.
+  const sorted = [...divisionRows].sort((a, b) => compareDivisions(a, b) || collator.compare(a.id, b.id));
 
   return {
     name: row.name,
     date: row.date,
     venue: row.venue,
-    divisions: sorted.map((d) => ({ id: d.id, name: d.name, stage: d.stage })),
+    divisions: sorted.map((d) => ({ id: d.id, name: poolDivisionName(d.name, d.pool), stage: d.stage })),
     tvTimeoutIcon: resolveTvTimeoutIcon(row.settings),
     support: resolveSupport(row.settings),
     // REG-001 item 6, DSH-012 items 6-8: whether the registration window is open, a yes or no only.

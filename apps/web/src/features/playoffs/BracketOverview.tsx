@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Trophy, Users } from 'lucide-react';
 import { adminKey } from '../admin/admin-api';
 import { fetchDivisions } from '../groups/api';
+import { listedDivisions } from '../divisions/divisions-model';
 import { fetchBracketPreview, fetchConsoleBracket, previewKey } from './playoffs-api';
 import { overviewPairs, overviewState, type OverviewState } from './playoffs-model';
 import { PlayerName } from '@/components/PlayerName';
@@ -29,7 +30,8 @@ export function BracketOverview({ tournamentId, onOpenBracket }: { tournamentId:
   const { t: tDivisions } = useTranslation('divisions');
   const queryClient = useQueryClient();
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
-  const divisions = divisionsQuery.data ?? [];
+  // DIV-015 item 8: both pools, the normal ones first, an SSTZ category named with its pool.
+  const divisions = listedDivisions(divisionsQuery.data ?? []);
   const bracketQuery = useQuery({
     queryKey: overviewBracketKey(tournamentId),
     queryFn: ({ signal }) => fetchConsoleBracket(signal),

@@ -7,6 +7,7 @@ import i18n from '@/lib/i18n';
 import { DivisionsScreen } from '../DivisionsScreen';
 import { poolSearch } from '../pool-search';
 import { placeByRange } from '../timeline-model';
+import { listedDivisions } from '../divisions-model';
 
 // DIV-015 on the divisions screen. Synthetic data only.
 const pid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -134,5 +135,17 @@ describe('DIV-015: the categories screen works with two pools', () => {
       { id: 'b', divisionId: null, status: 'active', age: 30, sex: 'M', arrived: true, pool: 'sstz' as const },
     ];
     expect([...placeByRange(rules, counted)]).toEqual([['a', 'r-muzi'], ['b', 's-muzi']]);
+  });
+});
+
+describe('DIV-015 AC8: the console pages that list both pools', () => {
+  it('DIV-015 AC8: normal categories first, then the SSTZ ones named with the pool; the input keeps its names', () => {
+    const list = [
+      { id: 's', name: 'Deti', minAge: 0, sexRule: 'any' as const, pool: 'sstz' as const },
+      { id: 'm', name: 'Muži', minAge: 18, sexRule: 'male' as const, pool: 'regular' as const },
+      { id: 'd', name: 'Deti', minAge: 0, sexRule: 'any' as const },
+    ];
+    expect(listedDivisions(list).map((d) => [d.id, d.name])).toEqual([['d', 'Deti'], ['m', 'Muži'], ['s', 'SSTZ · Deti']]);
+    expect(list[0]!.name).toBe('Deti');
   });
 });

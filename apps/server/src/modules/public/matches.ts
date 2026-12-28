@@ -1,3 +1,5 @@
+import { poolDivisionName } from '@tournaments/rules';
+import { divisionOrder } from '../divisions/order.js';
 import { and, asc, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../../lib/db.js';
@@ -63,6 +65,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId
       tableLabel: tables.label,
       divisionId: divisions.id,
       divisionName: divisions.name,
+      divisionPool: divisions.pool,
       groupName: groups.name,
     })
     .from(matches)
@@ -73,7 +76,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId
     .leftJoin(tables, eq(matches.tableId, tables.id))
     .where(where)
     .orderBy(
-      sql`${divisions.name} COLLATE "sk_sk_icu" ASC`,
+      ...divisionOrder(),
       sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,
       sql`${groups.name} COLLATE "sk_sk_icu" ASC NULLS FIRST`,
       asc(matches.round),
@@ -101,7 +104,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId
     matches: pageRows.map((m) => ({
       ...buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? []),
       divisionId: m.divisionId,
-      divisionName: m.divisionName,
+      divisionName: poolDivisionName(m.divisionName, m.divisionPool),
       groupName: m.groupName,
     })),
     total: Number(totalRow?.n ?? 0),

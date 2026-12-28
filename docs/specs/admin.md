@@ -275,7 +275,7 @@ and manage every tournament.
 
 ### ADM-007 Exports
 - **Status:** accepted
-- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`); item 4 by #1326 (ADM-019 item 7)
+- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; #442 (the console's Export screen that downloads them, `apps/web/src/features/exports/`); item 4 by #1326 (ADM-019 item 7); item 6 by #1672 (`apps/server/src/modules/exports/service.ts`, `apps/server/src/modules/admin/service.ts`; test `apps/server/src/modules/public/__tests__/pool-names.test.ts`)
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
      and winner; headers and values in Slovak, UTF-8 with diacritics intact.
@@ -292,10 +292,11 @@ and manage every tournament.
   2026-12-22: owner's decision (#1406, epic #1405): item 5 added: exports keep the real name (answer 7b). Status back to
   accepted until the nickname build.
   2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the SSTZ categories' name.
+  2026-12-28: the SSTZ categories' name delivered by #1672.
 
 ### ADM-008 Printable diplomas
 - **Status:** accepted
-- **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); #444 (item 1: printing from the console, which opens that PDF in a new tab, `apps/web/src/features/exports/`)
+- **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); #444 (item 1: printing from the console, which opens that PDF in a new tab, `apps/web/src/features/exports/`); item 5 by #1672 (`apps/server/src/modules/exports/service.ts`, `apps/server/src/modules/admin/service.ts`; test `apps/server/src/modules/public/__tests__/pool-names.test.ts`)
 - **Acceptance:**
   1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
      date, division, placing and player name.
@@ -309,6 +310,7 @@ and manage every tournament.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added (ADM-018). Status back to accepted until #1323's build.
   2026-12-22: owner's decision (#1406, epic #1405): item 4 added: diplomas keep the real name (answer 7b).
   2026-12-28: owner's decision (#1648, spec #1666): item 5 refers to the SSTZ categories' name.
+  2026-12-28: the SSTZ categories' name delivered by #1672.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** implemented

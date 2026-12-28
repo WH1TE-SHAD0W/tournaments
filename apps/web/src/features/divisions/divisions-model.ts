@@ -1,4 +1,4 @@
-import type { PlayerPool } from '@tournaments/rules';
+import { compareDivisions, poolDivisionName, type PlayerPool } from '@tournaments/rules';
 import { sortSlovak } from '@/lib/sort';
 
 /** A division as the admin divisions list answers it (only the fields this screen uses). */
@@ -114,14 +114,17 @@ export function sortDivisions(divisions: readonly AdminDivision[]): AdminDivisio
   return sortSlovak(divisions, (division) => division.name);
 }
 
-/**
- * Divisions as the screen lists its cards: by lower age, then for any sex before men before women, then by name
- * (I18N-005), so the cards follow the age timeline.
- */
+/** The divisions in the screen's order (DIV-001 item 9), the normal pool before the SSTZ one (DIV-015 item 8). */
 export function sortDivisionsByAge(divisions: readonly AdminDivision[]): AdminDivision[] {
-  const sexOrder: Record<AdminDivision['sexRule'], number> = { any: 0, male: 1, female: 2 };
-  const collator = new Intl.Collator('sk');
-  return [...divisions].sort((a, b) => a.minAge - b.minAge || sexOrder[a.sexRule] - sexOrder[b.sexRule] || collator.compare(a.name, b.name));
+  return [...divisions].sort(compareDivisions);
+}
+
+/**
+ * DIV-015 item 8, for a console page that lists the categories of both pools: in order, each under its listed name
+ * ("SSTZ · Muži"). Copies for display; never send such a name back to the server.
+ */
+export function listedDivisions<D extends Parameters<typeof compareDivisions>[0]>(divisions: readonly D[]): D[] {
+  return [...divisions].sort(compareDivisions).map((division) => ({ ...division, name: poolDivisionName(division.name, division.pool) }));
 }
 
 /**
