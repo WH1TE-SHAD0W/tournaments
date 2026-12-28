@@ -47,9 +47,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   4. "Skontrolovať znova" (DET-006) checks one player and does not use the cache.
   5. Players stored before this feature are checked only when the organiser asks, so names from finished tournaments are not
      sent.
-  6. The check is off unless the server's `.env` turns it on; each tournament also has its own switch (DET-011 item 5). While
-     it is off nothing is sent, no player gets a new flag and "Detekcie" says that it is off. Tests and CI use a fake
-     register and never call the SSTZ.
+  6. The check is **on by default**. The organiser turns it on or off for the tournament with the switch in "Detekcie", the
+     SSTZ panel of the organiser console (DET-011 item 5); no `.env` setting turns it off by default. While it is off
+     nothing is sent, no player gets a new flag and "Detekcie" says that it is off. Tests and CI use a fake register and
+     never call the SSTZ.
 - **Default:** withdrawn and deleted players are not checked; waitlisted and pending ones are. A name of fewer than two words
   is not sent; its result is "manual review" (DET-005).
 - **Default:** the organiser asks the SSTZ, through its contact page, whether automated searches are fine and whether it
@@ -58,6 +59,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **History:** 2026-12-28: new, owner's request with the lookup script. 2026-12-28: owner's notes: never block a sign-up,
   check ahead of the check-in, ask the SSTZ for an export (items 2 and 3, Q2). Items 4 to 6 and the Default settled by
   default, 2026-12-28. 2026-12-28: owner's answer to Q2 (#1654): "send any information needed to find the person there".
+  2026-12-28: owner's decision: the check is on by default and toggled in the SSTZ panel of the organiser console, with no
+  `.env` switch that is off by default (item 6).
 
 ### DET-002 The cache is read first, and one search serves everybody with the same surname
 - **Status:** accepted
@@ -333,15 +336,16 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      and `auto_check` (boolean, not null, default true); `tournaments` has `detection_on` (boolean, not null, default true).
   5. Whether the licence of any other person is valid, the order of people, the likely person, "clear" and the notes are
      computed when they are read, not stored, so an edited age, sex or tournament date shows at once.
-  6. One migration adds the two enums, the two tables and the column on `tournaments`, and changes nothing else. It is
-     generated and merged after the
-     event: no migration is allowed after the 27 December freeze (`context.md` §3, ADR 0010).
+  6. One migration adds the two enums, the two tables and the column on `tournaments`, and changes nothing else, so the
+     previous image still runs on the migrated database. By the owner's decision of 2026-12-28 it is merged before the
+     29 December event, as an exception to the no-migration rule after the 27 December freeze (`context.md` §3, ADR 0010).
 - **Default:** the people are in `jsonb`, because they are always read, replaced and deleted together (rejected: one row per
   person). The cache is in Postgres, not in a file or SQLite, because the servers keep no data of their own (ADR 0006).
 - **History:** 2026-12-28: new, the cache table on the owner's request. 2026-12-28: owner's answer to Q4: the two tables are
   approved. 2026-12-28: owner: the licence is also a column in the database: item 3 added; two columns, the date and
   active or not, settled by default. 2026-12-28: owner: everything has a manual override (#1654): item 4 added, one of its
-  columns on `tournaments`.
+  columns on `tournaments`. 2026-12-28: owner's decision: the SSTZ work is needed before the 29 December event, migration
+  included (item 6).
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted
@@ -359,7 +363,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      "Skontrolovať
      znova" still works.
   5. **The check of the tournament.** A switch in "Detekcie" turns the automatic check on or off for the whole tournament.
-     Turning it off empties its queue and keeps what was found. It cannot turn on a check that is off in the server's `.env`.
+     It is on by default (`tournaments.detection_on`, DET-010 item 4). Turning it off empties its queue and keeps what was
+     found; turning it on again queues the players who have no result.
   6. What was set by hand always wins: no check, retry or renewed licence changes it; a new finding can only put the player
      back to "Na kontrolu" (DET-008 item 2). It is marked "ručne", and setting it
      back ("Podľa registra", taking a decision back) lets the register decide again.
@@ -369,4 +374,5 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   that fits the new value, and the organiser accepts it or not. A typed registration number is 1 to 10 digits and is not
   looked up.
 - **History:** 2026-12-28: new, owner: "everything has to have manual override toggles" (#1654). The list of toggles, item 6's
-  mark and the Default settled by default, 2026-12-28.
+  mark and the Default settled by default, 2026-12-28. 2026-12-28: owner's decision: the tournament's switch is the only
+  switch and is on by default (item 5); turning it on again queues the players without a result, settled by default.
