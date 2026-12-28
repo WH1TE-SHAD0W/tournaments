@@ -1,6 +1,6 @@
 # Spec: admin console
 
-- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396, #1475
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121, #1396, #1475, #1648
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
@@ -122,6 +122,7 @@ and manage every tournament.
      skupiny" lists the active players of a division in stage `started` or `group_stage` who have no place in its groups.
      It works together with the search and the other filters (item 6); from it the players are placed by hand (DIV-014). Default: "Bez skupiny" also lists a
      player whose attendance mark was taken back, because they too keep the group matches from starting.
+  9. The flags, their numbers, the column "Overenie SSTZ" and its filter: DET-007.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
@@ -141,6 +142,7 @@ and manage every tournament.
   2026-12-25: "Nový odkaz" delivered by #1632; status stays accepted (item 3).
   2026-12-25: owner's decision, 2026-12-25 (#1643): item 3 names "Odkaz a QR".
   2026-12-25: "Odkaz a QR" delivered by #1643; status stays accepted (item 3).
+  2026-12-28: owner's request (#1654): item 9 refers to the SSTZ flag (DET-007), after the event.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
@@ -282,12 +284,14 @@ and manage every tournament.
   4. A club player (ADM-018) is listed with their match results but no rank or placing, and no
      export shows the mark (ADM-019 item 7).
   5. Exports use the player's real name, never the nickname (REG-008 item 8).
+  6. A category of the SSTZ pool is named as DIV-015 item 8 says.
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. Item 3 settled by default
   (PRV-001).
   2026-12-20: owner's review of the club-player user stories, 2026-12-20 (#1326): item 4 added (ADM-019 item 7). Status back to accepted until #1326's build.
   2026-12-20: item 4 delivered by #1326; status back to implemented.
   2026-12-22: owner's decision (#1406, epic #1405): item 5 added: exports keep the real name (answer 7b). Status back to
   accepted until the nickname build.
+  2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the SSTZ categories' name.
 
 ### ADM-008 Printable diplomas
 - **Status:** accepted
@@ -298,11 +302,13 @@ and manage every tournament.
   2. Default: the top three per division get one; A4 portrait.
   3. A club player (ADM-018) has no placing and gets no diploma.
   4. A diploma carries the player's real name, never the nickname (REG-008 item 8).
+  5. A category of the SSTZ pool is named as DIV-015 item 8 says.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
   spec's stated assumption. 2026-12-14: owner's answer to `context.md` §8 item 4 (#42, option a):
   items 1 and 2 confirmed; the layout comes from a v0 design.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 3 added (ADM-018). Status back to accepted until #1323's build.
   2026-12-22: owner's decision (#1406, epic #1405): item 4 added: diplomas keep the real name (answer 7b).
+  2026-12-28: owner's decision (#1648, spec #1666): item 5 refers to the SSTZ categories' name.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** implemented
@@ -531,7 +537,7 @@ and manage every tournament.
   tournament; rejected: one row per place). 2026-12-19: implemented via #1123, #1124 and #1127.
 
 ### ADM-018 Club players are marked by the admin and never advance
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 to 5 and the Defaults on the mark's change, empty spots and the public mark by #1323 (`PUT /api/admin/players/:id/club-player`, `setClubPlayer` in `apps/server/src/modules/registration/service.ts`, `players.club_player` migration 0027; `RankedGroup.ineligible` and `divisionAge` in `packages/rules`; `ClubToggle.tsx`); the Default on a one-group small division's placings by #1321 (`groupPlacingsOf` in `apps/server/src/modules/playoffs/service.ts`, test `small-division.test.ts` "BRK-006 AC3, ADM-018"); item 1's lock order by #1602 (`setClubPlayer`, test `club-player-locks.test.ts`)
 - **Acceptance:**
   1. In the players section (ADM-003) the admin marks or unmarks a player as **"Registrovaný hráč
@@ -548,6 +554,7 @@ and manage every tournament.
   5. At qualification a marked player is skipped: the next eligible player in the ranking takes the
      spot (RUL-009 item 4, BRK-002, BRK-003). A marked player never enters a bracket and gets no final
      placing or diploma (BRK-006, ADM-008).
+  6. The mark becomes the state "Klub" of a toggle with three states, stored in another column: ADM-022.
 - **Default:** changing the mark is an admin change written to the audit log with no name, as for other
   player edits (ADM-005, REG-007 item 3). It is allowed while the player's division has not started;
   after the start it is allowed until the qualifiers of the player's group are computed (the bracket is
@@ -573,9 +580,11 @@ and manage every tournament.
   2026-12-20: the Default on adult divisions (whole range 18 or over; lowest lower age when none contains 18) settled by default, 2026-12-20, #1323, because the #1317 default `Deti` 0–18 holds 18.
   2026-12-20: items 1 to 5 and the Defaults but one delivered by #1323; the small-division Default waits for #1321's build, so the status stays accepted. 2026-12-20: the small-division Default delivered by #1321; status implemented.
   2026-12-24: marking a club player takes every division lock of the tournament in the common order (#1602); no change to the rule.
+  2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the three states. Status back to accepted until its
+  build, after the event.
 
 ### ADM-019 Club players are shown and explained around the mark
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1326: item 1 by `clubPlayer` on `GET /api/admin/players` (`getAdminPlayers`, `adminPlayersQuerySchema`) and the players screen's filter, count and badge (`apps/web/src/features/players/PlayersScreen.tsx`, `PlayersTable.tsx`); item 2 by `parseImportContent` (`CLUB_INVALID`) and `executeBulkImport` in `apps/server/src/modules/registration/service.ts`, `ImportDialog.tsx`; item 3 by `clubShareWarnings` in `packages/rules/src/clubPlayer.ts` and the start confirmation (`apps/web/src/features/divisions/StartPreview.tsx`, `use-start-preview.ts`); item 4 by `skipped` on the qualifiers view (`apps/server/src/modules/playoffs/compute.ts`) and the "Preskočení" row in `apps/web/src/features/playoffs/QualifiersPanel.tsx`; item 5 by `ineligible` on `GET /api/player?token=` (`apps/server/src/modules/public/player-page.ts`) and `PlayerPage.tsx`, `PlayerViewTab.tsx`; item 6 by `cutLineAfter` in `packages/rules/src/cutLine.ts` on the Groups tab (`GroupsTab.tsx`; TV mode draws no cut line yet, BRK-002 item 2); item 7 by the exports reading the final placings only, checked by `apps/server/src/modules/exports/__tests__/club-players.test.ts`; item 3 after the draw by #1342: `clubPlayer` on the admin groups read (`apps/server/src/modules/divisions/groups-read.ts`), `boardClubWarnings` in `apps/web/src/features/groups/groups-model.ts` over `clubShareWarnings`, and the warning box in `DivisionBoard.tsx` (tests `GroupsClubWarning.test.tsx`, `e2e/club-players-board.spec.ts`)
 - **Acceptance:**
   1. **Players list (admin only).** The players section (ADM-003) has a **"Klub"** filter that shows
@@ -607,6 +616,7 @@ and manage every tournament.
   7. **Results export.** The results exports (ADM-007) list a club player with their match results
      but no rank or placing. No export shows the mark, a "Klub" column or the word "klub" (ADM-018
      item 1, PRV-001 item 5).
+  8. The "Klub" filter and count become a filter by state, and the import's cell accepts one more value: ADM-022 items 6 and 7.
 - **Default:** "more than a quarter" in item 3 is strictly more than a quarter of the group's players
   (a group of 4 or 5 is over from 2 club players, a group of 8 from 3). The groups are drawn only when
   the start is confirmed, so the confirmation checks what it already knows, the planned group sizes
@@ -655,6 +665,8 @@ and manage every tournament.
   club-player warning also shows on the admin groups board after the draw, until the lock. Its board
   Default settled by default, 2026-12-21, #1342. Status back to accepted until #1342's build.
   2026-12-21: item 3 after the draw implemented via #1342; status implemented.
+  2026-12-28: owner's decision (#1648, spec #1666): item 8 refers to the three states. Status back to accepted until its
+  build, after the event.
 
 ### ADM-020 The console links to the tournament's public page, TV mode and buffet, and to the manual
 - **Status:** implemented
@@ -727,3 +739,36 @@ and manage every tournament.
   2026-12-24: items 1 to 7 delivered by #1477; status stays accepted (item 8, #1478). The Default's
   last four sentences (the button's place, deleted players, merges) settled by default, 2026-12-24.
   2026-12-24: item 8 implemented via #1478; status implemented.
+
+### ADM-022 A player's state is Off, Klub or SSTZ
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The club-player toggle of the players list (ADM-018) becomes a toggle with three states: **Off / Klub / SSTZ**. All three
+     stay available side by side:
+     - **Off:** a normal player in the normal pool.
+     - **Klub:** a club player in the normal pool. They play their group matches normally and are ranked, but never advance:
+       the next eligible player takes the place, and they get no final placing or diploma. Every rule of ADM-018 and ADM-019
+       stays as it is.
+     - **SSTZ:** the player is in the SSTZ pool (DIV-015), plays only there, and advances as usual.
+  2. The organiser can set any state by hand for any active, pending or waitlisted player, whatever the check against the
+     register found (DET-011).
+  3. A change to or from "SSTZ" takes the player out of their category and group in the same transaction, clears a mark of
+     "moved by hand" and puts them into the latest phase of the other pool. The attendance mark stays.
+  4. That change is refused (409 `INVALID_STATE`, field `state`) once the player has played a match, or when the locked group
+     they leave would keep fewer than 2 players. After the lock their unplayed matches are deleted, as for a move by hand
+     (DIV-003). A change between "Off" and "Klub" follows ADM-018.
+  5. The state is for the organiser only, as PRV-001 item 5 says of the club mark, and the public-fields test covers it: no
+     public page, TV, referee or buffet answer and no export carries it. The public sees only the name of the category a
+     player plays in, and the "mimo postupu" mark of a club player.
+  6. The "Klub" filter and count of the players list (ADM-003 item 5, ADM-019 item 1) become a filter by state, with a count
+     of each.
+  7. The import's fourth cell (REG-007 item 4) also accepts `sstz`, ignoring case; `áno` still means "Klub", and `nie` or an
+     empty cell means "Off".
+  8. Each change writes an audit entry with the player's id and the state before and after, without a name.
+  9. The state is stored in `players.member_state`, enum `off`, `club`, `sstz`, not null, default `off`. It replaces
+     `players.club_player`; existing club players become `club`. The old column is dropped one release later, so that a
+     rollback still works. The migration comes after the event: none is allowed after the 27 December freeze (ADR 0010).
+- **History:** 2026-12-28: new, owner's decisions (#1648): the three states (27 December), one column with three values, and a
+  state only organisers see. The owner approved this text as a draft, 2026-12-28 (#1666). 2026-12-28: owner:
+  "klub player gets to play normally but doesnt advance": item 1 says so in full; no change to ADM-018.
