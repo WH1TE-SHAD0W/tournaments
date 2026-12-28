@@ -335,7 +335,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-010 The cache and the detections are stored in two tables
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the tables, the enums and `tournaments.detection_on` (items 1 to 4 and 6) by #1657 (migration 0034,
+  `apps/server/src/modules/detection/schema.ts`; test `apps/server/src/db/__tests__/detection-migration.test.ts`); writing
+  the licence columns (item 3) and computing on read (item 5) wait for #1659 and #1660
 - **Acceptance:**
   1. **The cache.** Table `registry_searches`, one row per searched word, shared by all tournaments: `word` (text, primary
      key: the searched word or full name, without case and diacritics), `people` (`jsonb`, not null, default `[]`:
