@@ -16,6 +16,7 @@ Association (SSTZ), with the evidence, and overruling the check by hand (DET-006
   matches: number, name, birth year, club, licence, notes (**Ročník nesedí**, **Pohlavie nesedí**, **Čiastočná zhoda
   mena**) and a link to the register. A player the app could not check says why and links to the register, so you can
   look by hand.
+- **Green "Nenájdený"** beside a name: that player was checked and is not in the register.
 
 ## What you can do
 - **Spustiť teraz**: the queue starts its next search at once. It never searches faster than it may.

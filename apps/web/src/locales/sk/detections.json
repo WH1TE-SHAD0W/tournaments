@@ -103,7 +103,8 @@
   "flag": {
     "clear": "SSTZ",
     "unclear": "SSTZ?",
-    "verified": "SSTZ ✓"
+    "verified": "SSTZ ✓",
+    "notFound": "Nenájdený"
   },
   "openRegisterFor": "Otvoriť v registri (nová karta): {{who}}",
   "person": {

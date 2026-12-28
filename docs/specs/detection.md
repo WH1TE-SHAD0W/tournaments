@@ -202,7 +202,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-006 The console has a "Detekcie" section
 - **Status:** accepted
-- **Delivered by:** the screen (items 1 to 10) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`, `e2e/admin-detections.spec.ts`); the endpoints by #1660
+- **Delivered by:** the screen (items 1 to 11) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`, `e2e/admin-detections.spec.ts`); the endpoints by #1660
 - **Acceptance:**
   1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
      message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without

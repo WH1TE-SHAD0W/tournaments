@@ -25,6 +25,8 @@
 .detection-about { display: block; margin: 2px 0; color: var(--muted-foreground); font-size: 12px; }
 .detection-flag { display: inline-block; border: 1px solid var(--danger); border-radius: 4px; padding: 0 5px; color: var(--danger); font: 700 11px var(--font-mono); white-space: nowrap; }
 .detection-flag-verified { border-color: var(--primary); color: var(--primary); }
+/* The green is in the border and the tint: as text colour it would be too faint on the light theme. */
+.detection-flag-none { border-color: var(--success); color: var(--foreground); background: color-mix(in srgb, var(--success), transparent 80%); }
 .detection-detail td { border-bottom: 1px solid var(--border); padding: 0 0 10px; font-size: 12px; overflow-wrap: anywhere; }
 .detection-detail p { margin: 2px 0 6px; }
 .detection-review, .detection-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--foreground); }

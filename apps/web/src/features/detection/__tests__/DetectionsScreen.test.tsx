@@ -171,6 +171,20 @@ describe('DET-006: the Detekcie section', () => {
     expect(row('Martin Tomčík')).toBeTruthy();
   });
 
+  it('DET-006 AC11: a player checked and not found has the green flag "Nenájdený"; nobody else does', async () => {
+    data.players.push(
+      player('p6', 'Zuzana Bieliková', { state: 'unchecked', group: 'waiting', flag: null, people: [], foundCount: 0 }),
+      player('p7', 'Katarína Mlynárová', { state: 'none', group: 'rejected', decision: 'rejected', flag: null, people: [], foundCount: 0 }),
+    );
+    await show();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter hráčov' }), { target: { value: 'all' } });
+    for (const name of ['Potvrdení', 'Zamietnutí', 'Bez zhody', 'Čakajú na overenie']) fireEvent.click(group(name));
+    const flags = screen.getAllByText('Nenájdený');
+    expect(flags).toHaveLength(1);
+    expect(flags[0]!.closest('tr')?.querySelector('strong')?.textContent).toBe('Martin Tomčík');
+    expect(flags[0]!.className).toContain('detection-flag-none');
+  });
+
   it('DET-006 AC10: "Spustiť teraz" asks the server once; it is off while the check is off', async () => {
     await show();
     fireEvent.click(screen.getByRole('button', { name: 'Spustiť teraz' }));

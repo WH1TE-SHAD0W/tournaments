@@ -299,6 +299,10 @@ function PlayerRows({ player, registerUrl, canCheck, offer, setOffer }: PlayerRo
           ) : (
             player.flag && <span className="detection-flag">{t(`flag.${player.flag}`)}</span>
           )}
+          {/* DET-006 item 11: checked and not in the register; a decision or a later finding replaces it. */}
+          {player.state === 'none' && player.decision === null && player.memberState !== 'sstz' && (
+            <span className="detection-flag detection-flag-none">{t('flag.notFound')}</span>
+          )}
           <span className="detection-about">{about}</span>
         </th>
         <td>{licenceText()}</td>
