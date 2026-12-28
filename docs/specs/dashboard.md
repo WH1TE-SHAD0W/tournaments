@@ -117,6 +117,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      rozhodne organizátor." At 390 px and at 320 px no column is cut off and the page does not scroll sideways. The public
      standings carry the tables, with public names only (PRV-001) and no new route. The TV and the player's page do not show
      them (settled by default, 2026-12-28).
+  7. A category of the SSTZ pool is named and ordered as DIV-015 item 8 says.
 - **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
 - **Default:** the server decides who qualifies (RUL-009, for a rule per group or a total for the division) and the tab only draws it. Players who go through are green with the mark "POSTUPUJE" and a green line after the last of them; players tied for the last spot are orange, the line goes below the whole tied block, and tapping their mark opens a popup saying the organisers decide. While group matches remain the line follows the current table and is marked "PRIEBEŽNE".
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-17: hidden-until-locked default settled by default.
@@ -136,6 +137,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   columns, and the group's rows and cut line follow it.
   2026-12-28: owner's decision (#1650): item 5: the column "Body v setoch" replaces "Body" (the standings points), so the
   small table has it too.
+  2026-12-28: owner's decision (#1648, spec #1666): item 7 refers to the SSTZ categories' name.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
@@ -150,7 +152,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: settled by default (#1053): the sheet layout, the podium derived from the final and third-place results, and the third place at the bottom (the defaults in the Default line above).
 
 ### DSH-006 Player view
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the Player view tab on the public site by #351 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`); item 3, the register link in the Hráč tab, by #1238 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`); item 4 by #1326 (ADM-019 item 5); item 1's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`)
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
@@ -164,6 +166,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   4. A club player's own player card (ADM-018) shows the note "Hráš mimo postupu"; the note is on
      that card only, other public pages and the TV show only the standings mark "mimo postupu"
      (DSH-004 item 3) (ADM-019 item 5).
+  5. A category of the SSTZ pool is named as DIV-015 item 8 says.
 - **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id. The header's "Živý turnaj" link opens the player's tournament (`/t/<id>/tables`), as on the registration page.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
   2026-12-17: settled by default (#331): the defaults in the Default line above.
@@ -176,9 +179,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   Status back to accepted until the nickname build.
   2026-12-22: item 1's public name implemented via #1411; status back to implemented.
   2026-12-22: the back link's target in the Default line settled by default, 2026-12-22, #1442; delivered by #1442.
+  2026-12-28: owner's decision (#1648, spec #1666): item 5 refers to the SSTZ categories' name. Status back to accepted
+  until its build, after the event.
 
 ### DSH-007 TV mode
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`); the scoreboard of item 2, the tennis-style overlay (the serve dot, `SETY`, one points column per set, the set in play last and highlighted), by #1308 (`tvSetColumns` in `scoreboard.ts`, `TvScoreRow` and `TvScoreHead` in `TvTableCard.tsx`), replacing the finished-set chips with their durations (#409) and the sets beside the points (#1250); the fullscreen toggle and the fit to 1920×1080 of item 1, each table page fitting of item 3, and the standings pages of whole groups (one per rotation round) and the brackets scaled to fit of item 4, by #1310 (`fullscreen.ts`, `TvFit.tsx`, `tvFitScale` and `tvStandingsPages` in `rotation.ts`, `TvScreen.tsx`); every standings page in the same round, per division under its name in the divisions screen's order, and the "STRANA x / y" pill on the standings (items 3 and 4) by #1318 (`tvSlideAt` and `tvDivisionStandingsPages` in `rotation.ts`, `TvScreen.tsx`, `order` on each division of `GET /api/public/standings`); items 2 and 5's public name by #1411 (server; test `apps/server/src/modules/public/__tests__/public-name.test.ts`); item 4's sponsors page by #1394 (SPN-008) and its support page by #1493 (SPN-013); item 4's bracket-only playoff divisions and 40 s bracket by #1503 (`rotation.ts`, `TvScreen.tsx`); item 7, the progress on every view, by #1486 (`TvProgress.tsx`, `tv-progress.css`; `__tests__/TvProgress.test.tsx`, `__tests__/TvScreen.test.tsx`, `e2e/tv-fit.spec.ts`); items 8 to 16 and the changed items 1 and 4, the rotation controls, by #1626 (`TvControls.tsx`, `tv-controls.css`, `rotation.ts`, `useTvRotation.ts`, `tv-prefs.ts`; `__tests__/rotation.test.ts`, `__tests__/TvControls.test.tsx`, `e2e/tv-fit.spec.ts`)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type and high contrast. Its controls are in
@@ -293,6 +298,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      slides or fades: the bar moves in steps of a second and the controls come and go at once. On a screen too narrow for
      the row beside the footer's other parts it stands just above the footer. Below the TV layout (no fit) the controls are
      a row of the scrolling page that does not fade, without previews and without the keys of item 15.
+  17. A category of the SSTZ pool is named and ordered as DIV-015 item 8 says.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
   bracket, with the proposed timings. Item 4 changed.
@@ -353,6 +359,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   from its dot with a preview, change the page times and hide pages, all kept on that TV only. Items 1 and 4 changed, items
   8 to 16 added. The parts marked Default in them settled by default, 2026-12-25. Status back to accepted until #1626's build.
   2026-12-25: items 1, 4 and 8 to 16 delivered by #1626.
+  2026-12-28: owner's decision (#1648, spec #1666): item 17 refers to the SSTZ categories' name. Status back to accepted
+  until its build, after the event.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
@@ -619,7 +627,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-24: the server read implemented by #1484 and the public page's widget by #1485; status implemented.
 
 ### DSH-017 A Winners tab shows the winners of each completed division
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #1505 (`WinnersTab.tsx`, `winners.css`, the tab in `PublicShell.tsx`; `placings` in `apps/server/src/modules/public/standings.ts` and `anyCompleted` in `service.ts`; tests `public-winners.test.ts`, `WinnersTab.test.tsx`, `e2e/winners-tab.spec.ts`)
 - **Acceptance:**
   1. The public site (DSH-001) has a tab **Víťazi** at `/t/<id>/winners`, right after Play-off, once at least one division
@@ -632,6 +640,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      place stand together on its step, and the step of a place nobody took is left out.
   4. The tab and a new podium appear on open pages without a reload when the admin completes a division.
   5. Names are the public names (REG-008 item 5); no public response gives a division's `placings` before it is completed.
+  6. A category of the SSTZ pool is named and ordered as DIV-015 item 8 says.
 - **Default:** "completed" is the admin's step in BRK-006 item 1, not the last point of the final, so a wrong score can be
   corrected before the winners are announced; the podium in the Play-off tab (DSH-005) stays and fills in at once as before.
   Open pages catch up within a minute at the latest. The steps use the
@@ -643,3 +652,5 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-24: new, owner's decision (#1505): a winners tab per category, shown only once a category is done.
   2026-12-24: owner's decision (#1505): item 2 is a winners' podium with steps, not a table. 2026-12-24: implemented by
   #1505.
+  2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the SSTZ categories' name. Status back to accepted
+  until its build, after the event.
