@@ -76,7 +76,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
       return json(route, 200, { id: 'e2e', name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' });
     }
     if (path === '/api/public/t/e2e/tournament') {
-      return json(route, 200, { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] });
+      return json(route, 200, { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [], registerCheck: true });
     }
     if (path === '/api/admin/divisions') return json(route, 200, []);
     if (path === '/api/admin/tables') return json(route, 200, []);
@@ -169,6 +169,8 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window;
   await expect(phone.getByLabel('Meno a priezvisko')).toBeVisible();
   // REG-002 AC2 / PRV-002 AC1: the data-use notice with the deletion link is on the form, after the submit button.
   await expect(phone.locator('.registration-data-notice').getByRole('link', { name: 'skstvo.sk' })).toBeVisible();
+  // DET-009 AC1: the check is on, so the notice says the name is looked up in the SSTZ register.
+  await expect(phone.locator('.registration-data-notice')).toContainText('registri hráčov Slovenského stolnotenisového zväzu (SSTZ)');
   await phone.getByLabel('Meno a priezvisko').fill(PLAYER_NAME);
   await phone.getByLabel('Vek').fill(String(PLAYER_AGE));
   await phone.getByLabel('Pohlavie').selectOption('Žena');
