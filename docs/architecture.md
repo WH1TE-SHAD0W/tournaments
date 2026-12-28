@@ -92,7 +92,7 @@ module copies.
 | `buffet` | the buffet PIN session (sign-in with the PIN and a typed name, one PIN role per browser) and the `refreshments` table (BUF-*) | `/api/buffet/t/<id>` (BUF-002) |
 | `sponsors` | the tournament's sponsors and their logos in the file store (SPN-001 to SPN-005) | `/api/admin/t/<id>/sponsors` (SPN-002), `/api/public/t/<id>/sponsors` (SPN-004) |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
-| `detection` | looking players up in the public SSTZ register: the search cache, the queue and its one worker for all servers (an advisory lock and `LISTEN detection_queue` on a connection of its own), the adapter for the register and a fake one (DET-*) | (background; endpoints with #1660) |
+| `detection` | looking players up in the public SSTZ register: the search cache, the queue and its one worker for all servers (an advisory lock and `LISTEN detection_queue` on a connection of its own), the adapter for the register and a fake one (DET-*) | `/api/admin/t/<id>/detections` (DET-006, DET-011) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
 | `live` | the LISTEN connection, the WebSocket hub, table snapshots for the public reads (LIV-*) | `/ws` |

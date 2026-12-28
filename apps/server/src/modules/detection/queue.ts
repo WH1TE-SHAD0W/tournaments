@@ -38,7 +38,7 @@ const checkable = and(ne(players.status, 'withdrawn'), ne(players.personalTokenH
  * Puts players in the queue. One that already waits is left as it is, so asking twice changes nothing (DET-005 item 4). What an
  * earlier check found stays until there is a new result (item 3).
  */
-async function enqueue(tx: Executor, playerIds: readonly string[], now: Date): Promise<number> {
+export async function enqueue(tx: Executor, playerIds: readonly string[], now: Date): Promise<number> {
   if (playerIds.length === 0) return 0;
   const queued = await tx
     .insert(playerDetections)

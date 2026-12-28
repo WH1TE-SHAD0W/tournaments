@@ -6,6 +6,12 @@
 export const AUDIT_KINDS = [
   'database.export',
   'database.import',
+  'detection.auto_check',
+  'detection.check',
+  'detection.check_all',
+  'detection.licence',
+  'detection.run',
+  'detection.switch',
   'division.create',
   'division.update',
   'division.merge',
