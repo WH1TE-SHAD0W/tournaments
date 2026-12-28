@@ -80,10 +80,6 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   // DSH-007 item 18: this TV's look, kept in its browser.
   const [look, setLook] = useState<TvLook>(() => readTvLook(tournamentId));
   const projector = look === 'projector';
-  const changeLook = (next: TvLook) => {
-    setLook(next);
-    writeTvLook(tournamentId, next);
-  };
   const tables = useQuery({
     queryKey: liveKeys.tables(),
     queryFn: ({ signal }) => fetchTables(signal, now),
@@ -154,6 +150,12 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const serverNow = rotation.at + tvClockOffset();
   const slide = tvSlide(rotation.position, rotation.plan);
   const { view, page } = slide;
+  const changeLook = (next: TvLook) => {
+    setLook(next);
+    // Today's support page never reports its room (below), so the projector's larger one must not stay for the standings.
+    if (next === 'standard' && view === 'support') setArea((prev) => prev && TV_STAGE);
+    writeTvLook(tournamentId, next);
+  };
   // Set before the browser reports the room's new size. In the projector mode every page has the same room.
   useLayoutEffect(() => {
     supportShown.current = view === 'support' && !projector;
@@ -202,7 +204,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         </div>
       );
     }
-    if (s.view === 'bracket' && shownBracket) return <TvBracket division={shownBracket} live={live} projector={projector} />;
+    if (s.view === 'bracket' && shownBracket) return <TvBracket division={shownBracket} live={live} room={projector ? (area ?? TV_STAGE) : null} />;
     if (s.view === 'sponsors') return <TvSponsors sponsors={sponsors} />;
     if (s.view === 'support' && tournament && support) return <TvSupport support={support} tournamentName={tournament.name} />;
     return <TvTables query={tables} tables={pages[s.page] ?? []} live={live} now={serverNow} projector={projector} />;
@@ -345,9 +347,14 @@ function TvTables({
  * The bracket at TV scale (DSH-007 item 4): the public Playoffs tab's diagram (DSH-005, `DivisionBracket`) for one
  * division, scaled to fit the screen, with its live results and highlights. Full names only, never age or sex.
  */
-function TvBracket({ division, live, projector }: { division: PublicBracketDivision; live: Map<string, LiveScore>; projector: boolean }) {
+function TvBracket({ division, live, room }: {
+  division: PublicBracketDivision;
+  live: Map<string, LiveScore>;
+  /** The page's room in the projector mode, which draws the bracket as large as it allows; null in today's look. */
+  room: { width: number; height: number } | null;
+}) {
   return (
-    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: projector ? tvProjectorBracketZoom(division) : tvBracketZoom(division) }}>
+    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: room ? tvProjectorBracketZoom(division, room) : tvBracketZoom(division) }}>
       <DivisionBracket division={division} live={live} />
     </section>
   );

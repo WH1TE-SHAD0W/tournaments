@@ -726,6 +726,19 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
 
     // DSH-007 AC18: the large bracket in the projector mode.
     await checkProjector(page, s.web, testInfo, 'bracket');
+    // The same on smaller projectors: the bracket's own frame would hide what does not fit.
+    await page.evaluate(() => localStorage.setItem('tv-look:current', 'projector'));
+    for (const [width, height] of [[1280, 720], [1536, 864]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${s.web}/t/current/tv`);
+      await expect(page.locator('.tv-wall-card').first()).toBeVisible({ timeout: 30_000 });
+      const dots = page.locator('.tv-dot');
+      for (let i = 0; i < (await dots.count()); i += 1) {
+        await wakeControls(page);
+        await dots.nth(i).click();
+        await expect.poll(() => projectorProblems(page), { message: `projector at ${width}×${height}, page ${i + 1}` }).toEqual([]);
+      }
+    }
   });
 });
 

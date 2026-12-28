@@ -211,6 +211,7 @@ function MatchCard({
       <div className="flex items-end justify-between gap-2 leading-tight">
         <div className={`flex min-w-0 flex-wrap items-center gap-x-2 font-extrabold ${META_TEXT[density]}`}>
           {stage && <><span className="text-projector-accent-text">{stage}</span><Dot /></>}
+          {format && <span className="sr-only">{t(`table.bestOf${format}`)}</span>}
           <span className={`mr-2 whitespace-nowrap tracking-wide ${statusColour}`}>{status}</span>
           <span className="min-w-0 break-words font-bold text-projector-faint">{t('projector.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>
         </div>

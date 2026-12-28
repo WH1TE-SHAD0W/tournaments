@@ -101,12 +101,16 @@ test.describe('DSH-007 AC18: the projector mode', () => {
 
   test('DSH-007 AC18, AC16: a small projector and a phone never scroll sideways', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.addInitScript(() => localStorage.setItem('tv-look:current', 'projector'));
+    const { web } = stack!.fixture;
+    await page.goto(`${web}/t/current/tv`);
+    for (const look of ['standard', 'projector']) {
+      await page.evaluate((l) => localStorage.setItem('tv-look:current', l), look);
     for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]] as const) {
       await page.setViewportSize({ width, height });
-      await page.goto(`${stack!.fixture.web}/t/current/tv`);
-      await expect(page.locator('.tv-wall-card').first()).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}×${height}`).toBeLessThanOrEqual(width);
+      await page.goto(`${web}/t/current/tv`);
+      await expect(page.locator('.tv-wall-card, .tv-court-card').first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${look} ${width}×${height}`).toBeLessThanOrEqual(width);
+    }
     }
   });
 });

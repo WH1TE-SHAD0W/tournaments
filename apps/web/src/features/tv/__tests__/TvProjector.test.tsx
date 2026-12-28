@@ -8,7 +8,7 @@ import { ProjectorTableCard } from '../ProjectorTableCard';
 import { TvScreen } from '../TvScreen';
 import { TV_CONTROLS_MS } from '../useTvAwake';
 import { TV_PROJECTOR_STANDINGS, tvStandingsPages } from '../rotation';
-import { TV_PROJECTOR_BRACKET_AREA, tvProjectorBracketZoom } from '../bracket-zoom';
+import { tvProjectorBracketZoom } from '../bracket-zoom';
 import type { PublicTable } from '../tv-api';
 import type { PublicBracketDivision } from '../../dashboard/playoffs/bracket-api';
 import { readTvLook, readTvPrefs, tvLookKey, writeTvLook, writeTvPrefs } from '../tv-prefs';
@@ -270,6 +270,7 @@ describe('DSH-007 AC18: a table card in the projector mode', () => {
     expect(el.textContent).toContain('SET PREBIEHA');
     expect(el.textContent).toContain('Rozh. Dušan Hudák');
     expect(el.textContent).toContain('Z 5');
+    expect(within(el).getByText('NAJLEPŠÍ Z 5')).toBeTruthy();
     expect(el.textContent).toContain('SET 3');
     expect(texts(el, '.tv-wall-set-time')).toEqual(['01:05']);
     expect(texts(el, '.tv-wall-match-time')).toEqual(['10:00']);
@@ -340,9 +341,17 @@ describe("DSH-007 AC18: the projector's sizes", () => {
       }
       return { id: 'd', name: 'Muži', stage: 'playoffs', rounds, thirdPlace: null } as unknown as PublicBracketDivision;
     };
-    expect(tvProjectorBracketZoom(division(1))).toBe(2.2);
-    expect(tvProjectorBracketZoom(division(8))).toBeGreaterThan(1.3);
-    // 16 first-round matches of 76 px, the tag line and the round names.
-    expect(tvProjectorBracketZoom(division(16)) * (16 * 76 + 16 + 22)).toBeLessThanOrEqual(TV_PROJECTOR_BRACKET_AREA.height);
+    const hd = { width: 1900, height: 932 };
+    expect(tvProjectorBracketZoom(division(1), hd)).toBe(2.2);
+    expect(tvProjectorBracketZoom(division(8), hd)).toBeGreaterThan(1.3);
+    // On every screen the board with the results beside it (26 px of draw numbers, then columns of 196 px and gaps of
+    // 40 px) and its height (76 px a pair, the tag line, the round names) stay inside the room.
+    for (const area of [hd, { width: 1516, height: 716 }, { width: 1260, height: 572 }, { width: 1004, height: 620 }]) {
+      for (const [first, columns] of [[4, 3], [8, 4], [16, 5], [32, 6]] as const) {
+        const zoom = tvProjectorBracketZoom(division(first), area);
+        expect(zoom * (26 + columns * 236 + 196), `${first} in ${area.width}`).toBeLessThanOrEqual(area.width);
+        expect(zoom * (first * 76 + 16 + 22), `${first} in ${area.height}`).toBeLessThanOrEqual(area.height);
+      }
+    }
   });
 });
