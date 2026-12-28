@@ -12,6 +12,7 @@ import { sortDivisionsByAge, type AdminDivision } from '../divisions/divisions-m
 import { fetchDivisions } from './api';
 import { DivisionBoard } from './DivisionBoard';
 import { divisionsShown, hasGroups, toggleDivision } from './division-toggles';
+import { byPool } from './pool-names';
 
 interface GroupsScreenProps {
   /** The divisions that are on, from the URL (`?divisions=`, DIV-013 Default); undefined: the screen's own choice. */
@@ -34,8 +35,12 @@ export function GroupsScreen({ selected, onSelectedChange }: GroupsScreenProps =
   const chosen = selected ?? ownChoice;
 
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
-  // The order of the divisions screen (DIV-001 item 9).
-  const divisions: AdminDivision[] = useMemo(() => sortDivisionsByAge(divisionsQuery.data ?? []), [divisionsQuery.data]);
+  // Both pools, the normal ones first, each in the order of the divisions screen (DIV-001 item 9); an SSTZ category is
+  // named with its pool everywhere on the page (DIV-013 item 5, DIV-015 item 8).
+  const divisions: AdminDivision[] = useMemo(
+    () => byPool(sortDivisionsByAge(divisionsQuery.data ?? []), (name) => t('sstzName', { name })),
+    [divisionsQuery.data, t],
+  );
   const shown = divisionsShown(divisions, chosen);
   const shownIds = shown.map((d) => d.id);
 
@@ -111,7 +116,12 @@ export function GroupsScreen({ selected, onSelectedChange }: GroupsScreenProps =
       {anyLive && <GroupsLive />}
 
       {shown.map((division) => (
-        <DivisionBoard key={division.id} division={division} divisions={divisions} />
+        <DivisionBoard
+          key={division.id}
+          division={division}
+          // A player moves only within their pool (DIV-015 item 7), so the board offers the targets of its own.
+          divisions={divisions.filter((other) => (other.pool ?? 'regular') === (division.pool ?? 'regular'))}
+        />
       ))}
     </div>
   );

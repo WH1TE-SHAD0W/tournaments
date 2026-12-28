@@ -26,7 +26,7 @@ const groupsOf: Record<string, BoardGroup[]> = {
   'div-women': [],
 };
 // Listed out of order: the screen sorts them as the divisions screen does (by lower age, then sex rule, then name).
-const divisions = [
+const divisions: Array<{ id: string; name: string; stage: string; minAge: number; maxAge: number; sexRule: string; pool?: string }> = [
   { id: 'div-women', name: 'Ženy', stage: 'pool', minAge: 18, maxAge: 99, sexRule: 'female' },
   { id: 'div-men', name: 'Muži', stage: 'started', minAge: 18, maxAge: 99, sexRule: 'male' },
   { id: 'div-kids', name: 'Deti', stage: 'group_stage', minAge: 0, maxAge: 17, sexRule: 'any' },
@@ -255,5 +255,25 @@ describe('DIV-013 Defaults: the toggle model', () => {
     expect(groupsSearch({ divisions: 'b,<x>' })).toEqual({ divisions: 'b' });
     expect(groupsSearch({ division: 'c' })).toEqual({ divisions: 'c' });
     expect(groupsSearch({})).toEqual({});
+  });
+});
+
+describe('DIV-013 item 5: the toggles list the categories of both pools', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('DIV-013 AC5, DIV-015 AC8: the normal ones first, then the SSTZ ones named "SSTZ · …", also over their board', async () => {
+    fakeServer();
+    divisions.push({ id: 'div-sstz', name: 'Deti', stage: 'started', minAge: 0, maxAge: 17, sexRule: 'any', pool: 'sstz' });
+    try {
+      renderScreen({ selected: ['div-sstz'] });
+      await screen.findByRole('region', { name: 'SSTZ · Deti' });
+      expect(screen.getAllByTestId('division-toggle').map((b) => b.textContent)).toEqual(['Deti', 'Muži', 'Ženy', 'SSTZ · Deti']);
+      expect(shownDivisions()).toEqual(['SSTZ · Deti']);
+    } finally {
+      divisions.pop();
+    }
   });
 });
