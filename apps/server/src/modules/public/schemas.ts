@@ -24,6 +24,8 @@ export const publicTournamentSchema = z.strictObject({
   tvTimeoutIcon: z.boolean(),
   /** REG-001 item 6: whether the registration window is open (DSH-012 items 6-8, DSH-006 item 3); never a key or hash. */
   registrationOpen: z.boolean(),
+  /** DET-009 item 1, PRV-002 item 2: whether names are looked up in the SSTZ register (the tournament's switch); no result. */
+  registerCheck: z.boolean(),
   /** DSH-017 item 1: whether any division is completed, so the site has a Winners tab. */
   anyCompleted: z.boolean(),
   /** SPN-011 item 5: the organiser's bank details while support is on, otherwise null (public by the organiser's choice). */

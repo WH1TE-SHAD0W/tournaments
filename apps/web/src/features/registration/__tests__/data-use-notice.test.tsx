@@ -13,10 +13,11 @@ const translation = { t: stableT };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 
 const mockRegisterGet = vi.fn();
+const tournamentAnswer: { registerCheck?: boolean } = {};
 vi.mock('@/lib/api', () => ({
   api: {
     api: {
-      public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }) } },
+      public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [], ...tournamentAnswer }) }) } },
       register: { $post: vi.fn(), $get: (...args: unknown[]) => mockRegisterGet(...args) },
     },
   },
@@ -42,6 +43,7 @@ async function renderWith(fields: { phone: boolean; email: boolean }) {
 describe('REG-002 AC2 and PRV-002 AC1: the data-use notice on the registration form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete tournamentAnswer.registerCheck;
     window.history.pushState({}, '', '/register?t=test-key-not-real');
   });
   afterEach(() => {
@@ -77,6 +79,20 @@ describe('REG-002 AC2 and PRV-002 AC1: the data-use notice on the registration f
     await renderWith({ phone: true, email: false });
     expect(screen.getByText('purposePhone')).toBeTruthy();
     expect(screen.queryByText('purposeEmail')).toBeNull();
+  });
+
+  it('DET-009 AC1, PRV-002 AC2: the notice says the name is looked up in the SSTZ register while the check is on', async () => {
+    tournamentAnswer.registerCheck = true;
+    await renderWith({ phone: false, email: false });
+    expect(screen.getByText('purposeRegister').closest('.registration-data-notice')).toBeTruthy();
+    expect(registrationSk.purposeRegister).toContain('registri hráčov');
+    expect(registrationSk.purposeRegister).toContain('SSTZ');
+  });
+
+  it('DET-009 AC1, PRV-002 AC2: the sentence is gone while the organiser has the check off', async () => {
+    tournamentAnswer.registerCheck = false;
+    await renderWith({ phone: false, email: false });
+    await waitFor(() => expect(screen.queryByText('purposeRegister')).toBeNull());
   });
 
   it('PRV-002 AC1: the deletion contact is a plain external link to skstvo.sk that opens in a new tab safely', async () => {

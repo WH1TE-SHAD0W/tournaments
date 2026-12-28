@@ -35,6 +35,7 @@ describe('PLT-002: public routes through the real app', () => {
         divisions: [{ id: 'd1', name: 'Muži', stage: 'group_stage' }],
         tvTimeoutIcon: true,
         registrationOpen: true,
+        registerCheck: true,
         support: null,
         anyCompleted: false,
       });

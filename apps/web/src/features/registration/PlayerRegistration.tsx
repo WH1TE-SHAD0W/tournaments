@@ -104,6 +104,9 @@ export function PlayerRegistration({
   const [widgetAttempt, setWidgetAttempt] = useState(0);
   // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
   // nothing is shown in their place (no invented values).
+  // DET-009 item 1, PRV-002 item 2: the notice about the SSTZ register goes only when the server says the check is off,
+  // so a slow or failed answer never hides what happens with the name.
+  const [registerCheck, setRegisterCheck] = useState(true);
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
 
   // The Turnstile site key comes from the server at run time (#699). A production build never uses Cloudflare's test key:
@@ -133,7 +136,8 @@ export function PlayerRegistration({
       .then(async (res) => (await res.json()) as unknown)
       .then((data) => {
         if (cancelled) return;
-        const { name, venue, date } = (data ?? {}) as { name?: unknown; venue?: unknown; date?: unknown };
+        const { name, venue, date, registerCheck } = (data ?? {}) as { name?: unknown; venue?: unknown; date?: unknown; registerCheck?: unknown };
+        setRegisterCheck(registerCheck !== false);
         if (typeof name === "string") {
           setTournamentInfo({ name, venue: typeof venue === "string" ? venue : "", date: typeof date === "string" ? date : "" });
         }
@@ -662,6 +666,7 @@ export function PlayerRegistration({
               {!showName && <p className="registration-purpose-nickname">{t("purposeNickname")}</p>}
               <p>{t("purposeAge")}</p>
               <p>{t("purposeSex")}</p>
+              {registerCheck && <p className="registration-purpose-register">{t("purposeRegister")}</p>}
               {contactFields.phone && <p className="registration-purpose-phone">{t("purposePhone")}</p>}
               {contactFields.email && <p className="registration-purpose-email">{t("purposeEmail")}</p>}
               <p>{t("retentionNote")}</p>
