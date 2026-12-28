@@ -768,7 +768,9 @@ and manage every tournament.
   8. Each change writes an audit entry with the player's id and the state before and after, without a name.
   9. The state is stored in `players.member_state`, enum `off`, `club`, `sstz`, not null, default `off`. It replaces
      `players.club_player`; existing club players become `club`. The old column is dropped one release later, so that a
-     rollback still works. The migration comes after the event: none is allowed after the 27 December freeze (ADR 0010).
+     rollback still works. By the owner's decision of 2026-12-28 the migration is merged before the 29 December event, as an
+     exception to the no-migration rule after the 27 December freeze (ADR 0010); it only adds, so the previous image still runs.
 - **History:** 2026-12-28: new, owner's decisions (#1648): the three states (27 December), one column with three values, and a
   state only organisers see. The owner approved this text as a draft, 2026-12-28 (#1666). 2026-12-28: owner:
-  "klub player gets to play normally but doesnt advance": item 1 says so in full; no change to ADM-018.
+  "klub player gets to play normally but doesnt advance": item 1 says so in full; no change to ADM-018. 2026-12-28: owner's decision:
+  the SSTZ work is needed before the 29 December event, migration included (item 9).
