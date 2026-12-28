@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { matchRegistry } from '@tournaments/rules';
 import { DB_CONNECT_TIMEOUT_MS, type Db } from '../../lib/db.js';
@@ -7,7 +7,7 @@ import type { Logger } from '../../lib/logger.js';
 import { players } from '../registration/schema.js';
 import { tournaments } from '../tournament/schema.js';
 import type { Clock, Pace } from './pace.js';
-import { DETECTION_CHANNEL, keepWait, NUDGE, queueState, stopQueue, waitingPlayers, type WaitingPlayer } from './queue.js';
+import { DETECTION_CHANNEL, holdQueue, NUDGE, queueState, waitingPlayers, type WaitingPlayer } from './queue.js';
 import { RegisterError, type PlayerRegister, type RegisterFailure, type RegisterQuery } from './register.js';
 import { licenceColumns, MAX_KEPT_PEOPLE, registryPlayer } from './result.js';
 import { playerDetections, type DetectedPerson } from './schema.js';
@@ -34,8 +34,12 @@ export interface CheckerDeps {
   cacheDays: number;
   logger: Pick<Logger, 'warn' | 'info'>;
   random?: () => number;
-  /** Throws when this server may not ask any more: another one can have taken over. */
-  assertAlone?: () => Promise<void>;
+  memory?: WorkerMemory;
+}
+
+/** What outlives a checker that failed: a wait or a stop that could not be written, because the database was down. */
+export interface WorkerMemory {
+  hold: Date | 'stopped' | null;
 }
 
 /** What one step did: `asked` means go on at once, `until` when there is something to do, `null` when only a message can say. */
@@ -49,10 +53,15 @@ const sameQuery = (step: SearchStep, query: RegisterQuery) =>
  * was deleted, renamed or taken out, or a restart, never leads to a search that nobody needs.
  */
 export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> } {
-  const { db, register, pace, clock, cacheDays, logger, random = Math.random, assertAlone } = deps;
+  const { db, register, pace, clock, cacheDays, logger, random = Math.random, memory = { hold: null } } = deps;
   const now = () => new Date(clock.now());
-  /** The wait of the queue once more, in case the player whose row holds it is deleted. */
-  let waitUntil = 0;
+
+  /** Writes a wait or a stop. It is remembered until it is stored, so nothing is asked before that. */
+  async function hold(): Promise<void> {
+    if (memory.hold === null) return;
+    await holdQueue(db, memory.hold, now());
+    memory.hold = null;
+  }
 
   const planOf = (player: WaitingPlayer, stored: ReadonlyMap<string, StoredSearch>) => nextSearchStep(registryPlayer(player), stored, player.date);
 
@@ -70,16 +79,17 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
   async function finish(player: WaitingPlayer, step: Exclude<SearchStep, { kind: 'search' }>): Promise<void> {
     await db.transaction(async (raw) => {
       const tx = raw as unknown as Db;
+      // First, and before the player: a change of the date then waits, and sees this result when it renews the licences.
+      const [tournament] = await tx.select({ date: tournaments.date }).from(tournaments).where(eq(tournaments.id, player.tournamentId)).for('key share');
       const locked = await lockWaiting(tx, player);
       if (!locked) return;
-      const done = { attempts: 0, nextAttemptAt: keepWait(now()), checkedAt: now() };
+      const done = { attempts: 0, nextAttemptAt: null, checkedAt: now() };
       if (step.kind === 'manual_review') {
         // DET-005 item 3: the people found before stay.
         await tx.update(playerDetections).set({ ...done, state: 'manual_review', reason: step.reason }).where(eq(playerDetections.playerId, player.id));
         return;
       }
       // Age, sex and date as they are now: they only order the people.
-      const [tournament] = await tx.select({ date: tournaments.date }).from(tournaments).where(eq(tournaments.id, locked.player.tournamentId));
       const date = tournament?.date ?? player.date;
       const found = matchRegistry<DetectedPerson>(registryPlayer(locked.player), step.people, date);
       const people = found.matches.slice(0, MAX_KEPT_PEOPLE).map((match) => match.person);
@@ -104,34 +114,38 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
     return waiting.filter((player) => sameQuery(planOf(player, stored), query));
   }
 
+  /** Changes the rows of a group one by one, each only while the player still waits under the same name. */
+  async function mark(group: readonly WaitingPlayer[], values: Partial<typeof playerDetections.$inferInsert>): Promise<void> {
+    for (const player of group) {
+      await db.transaction(async (raw) => {
+        const tx = raw as unknown as Db;
+        if (await lockWaiting(tx, player)) await tx.update(playerDetections).set(values).where(eq(playerDetections.playerId, player.id));
+      });
+    }
+  }
+
   async function fail(query: RegisterQuery, err: RegisterError): Promise<void> {
     if (STOPS.includes(err.reason)) {
-      await stopQueue(db);
+      memory.hold = 'stopped';
       logger.warn('detection queue stopped', { reason: err.reason });
-      return;
+      return hold();
     }
+    const asked = err.retryAfterMs === null ? null : Math.min(err.retryAfterMs, LONGEST_WAIT_MS);
+    // At once, before anything that can fail: what the register asks for is kept also when these players are given up.
+    if (asked !== null) memory.hold = new Date(clock.now() + asked);
+    else if (RETRIED.includes(err.reason)) memory.hold = new Date(clock.now() + RETRY_WAITS_MS[0]);
     const group = await waitingFor(query);
     const attempts = Math.max(0, ...group.map((p) => p.attempts));
-    const asked = err.retryAfterMs === null ? null : Math.min(err.retryAfterMs, LONGEST_WAIT_MS);
     const again = RETRIED.includes(err.reason) && attempts < RETRY_WAITS_MS.length && (asked ?? 0) <= LONGEST_RETRY_AFTER_MS;
-    // What the register asks for is kept also when these players are given up: the others must wait as well.
-    const wait = asked ?? (again ? RETRY_WAITS_MS[attempts]! * (1 + random() * 0.25) : null);
-    const until = wait === null ? null : new Date(clock.now() + wait);
-    if (until) waitUntil = until.getTime();
-    if (group.length === 0) return;
-    const rows = and(inArray(playerDetections.playerId, group.map((p) => p.id)), eq(playerDetections.state, 'waiting'));
-    await db
-      .update(playerDetections)
-      .set(
-        again
-          ? { attempts: attempts + 1, nextAttemptAt: until }
-          : { state: 'manual_review', reason: err.reason, attempts: 0, nextAttemptAt: until, checkedAt: now() },
-      )
-      .where(rows);
+    if (asked === null) memory.hold = again ? new Date(clock.now() + Math.round(RETRY_WAITS_MS[attempts]! * (1 + random() * 0.25))) : null;
+    const until = memory.hold instanceof Date ? memory.hold : null;
+    await hold();
+    await mark(group, again ? { attempts: attempts + 1, nextAttemptAt: until } : { state: 'manual_review', reason: err.reason, attempts: 0, nextAttemptAt: null, checkedAt: now() });
   }
 
   return {
     async step() {
+      await hold();
       const waiting = await waitingPlayers(db);
       const stored = await readSearches(db, waiting.map((p) => p.name), now());
       let next: { player: WaitingPlayer; query: RegisterQuery } | null = null;
@@ -144,13 +158,14 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
 
       const queue = await queueState(db, now());
       if (queue.state === 'stopped') return { did: 'nothing', until: null };
-      const earliest = Math.max(waitUntil, pace.readyAt(), queue.state === 'waiting' ? queue.until.getTime() : 0);
+      const earliest = Math.max(pace.readyAt(), queue.state === 'waiting' ? queue.until.getTime() : 0);
       if (earliest > clock.now()) return { did: 'nothing', until: earliest };
 
-      await assertAlone?.();
       const { player, query } = next;
       try {
         const answer = await askRegister(register, query, logger);
+        // The repeats are counted for each search: the next one of these players starts anew (DET-003 item 4).
+        if (waiting.some((p) => p.attempts > 0)) await mark(await waitingFor(query), { attempts: 0 });
         await db.transaction(async (raw) => {
           const tx = raw as unknown as Db;
           if (await lockWaiting(tx, player)) await storeAnswer(tx, query, answer, { now: now(), cacheDays });
@@ -173,8 +188,9 @@ const TRY_AGAIN_MS = 15_000;
 
 export interface DetectionWorkerOptions extends Pick<CheckerDeps, 'db' | 'cacheDays' | 'logger'> {
   connectionString: string;
-  /** Makes the register with the hooks of the pace, which starts anew whenever this server takes over. */
-  register: (pace: Pace) => PlayerRegister;
+  /** Makes the register; its hooks have to be called around every single request. */
+  register: (hooks: { beforeRequest(): Promise<void>; afterRequest(): void }) => PlayerRegister;
+  /** Made anew whenever this server takes over. */
   pace: () => Pace;
   /** For tests. */
   timing?: { lookEveryMs?: number; tryAgainMs?: number };
@@ -189,7 +205,7 @@ export function startDetectionWorker(options: DetectionWorkerOptions): { stop():
   const lookEveryMs = options.timing?.lookEveryMs ?? LOOK_EVERY_MS;
   const tryAgainMs = options.timing?.tryAgainMs ?? TRY_AGAIN_MS;
   let stopped = false;
-  let client: pg.Client | null = null;
+  const memory: WorkerMemory = { hold: null };
   let wakeUp: (() => void) | null = null;
   let messages = 0;
 
@@ -215,7 +231,6 @@ export function startDetectionWorker(options: DetectionWorkerOptions): { stop():
   async function work(): Promise<void> {
     const own = new pg.Client({ connectionString, connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS, query_timeout: 5000, keepAlive: true });
     let lost = false;
-    client = own;
     own.on('error', () => {
       lost = true;
       wake();
@@ -241,14 +256,20 @@ export function startDetectionWorker(options: DetectionWorkerOptions): { stop():
       const clock: Clock = { now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref()) };
       const checker = createChecker({
         db,
-        register: options.register(pace),
+        // After the pause and before each request, not only each search: the lock can be lost in between.
+        register: options.register({
+          async beforeRequest() {
+            await pace.beforeRequest();
+            if (stopped || lost) throw new Error('WORKER_STOPPED');
+            await own.query('SELECT 1'); // throws when the connection, and with it the lock, is gone
+          },
+          afterRequest: pace.afterRequest,
+        }),
         pace,
         clock,
         cacheDays,
         logger,
-        assertAlone: async () => {
-          await own.query('SELECT 1'); // throws when the connection, and with it the lock, is gone
-        },
+        memory,
       });
       while (!stopped && !lost) {
         const seen = messages;
@@ -258,7 +279,6 @@ export function startDetectionWorker(options: DetectionWorkerOptions): { stop():
         await rest(Math.min(left, lookEveryMs), seen);
       }
     } finally {
-      client = null;
       await own.end().catch(() => undefined);
     }
   }
@@ -276,10 +296,10 @@ export function startDetectionWorker(options: DetectionWorkerOptions): { stop():
   })();
 
   return {
+    /** A request that is on its way ends first: only then is the lock free for another server. */
     async stop() {
       stopped = true;
       wake();
-      await client?.end().catch(() => undefined);
       await running;
     },
   };

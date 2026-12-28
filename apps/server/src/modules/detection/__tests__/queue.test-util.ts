@@ -5,7 +5,7 @@ import { registerPlayer } from '../../registration/service.js';
 import { createPace, SSTZ_PAUSE, type Clock, type Pace } from '../pace.js';
 import { createFakeRegister, type PlayerRegister, type RegisterQuery } from '../register.js';
 import { playerDetections, type RegisteredPerson } from '../schema.js';
-import { createChecker } from '../worker.js';
+import { createChecker, type WorkerMemory } from '../worker.js';
 
 export type FakePerson = RegisteredPerson & { sex: 'M' | 'F' };
 let nextNumber = 700_000;
@@ -39,7 +39,7 @@ export interface Harness {
 export function harness(
   db: Db,
   people: readonly FakePerson[],
-  options: { fail?: (query: RegisterQuery, nth: number) => void; during?: (query: RegisterQuery) => Promise<void>; clock?: ReturnType<typeof fakeClock>; random?: () => number } = {},
+  options: { fail?: (query: RegisterQuery, nth: number) => void; during?: (query: RegisterQuery) => Promise<void>; clock?: ReturnType<typeof fakeClock>; random?: () => number; memory?: WorkerMemory } = {},
 ): Harness {
   const clock = options.clock ?? fakeClock();
   const pace = createPace(clock, SSTZ_PAUSE, options.random);
@@ -61,7 +61,7 @@ export function harness(
     },
   };
   const checker = createChecker({
-    db, register, pace, clock, cacheDays: 7, random: options.random,
+    db, register, pace, clock, cacheDays: 7, random: options.random, memory: options.memory,
     logger: createLogger((line) => lines.push(JSON.parse(line) as Record<string, unknown>)),
   });
   return {

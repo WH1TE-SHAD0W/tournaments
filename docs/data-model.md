@@ -265,7 +265,7 @@ written by `detection/search-cache.ts` (#1689); the worker (`detection/worker.ts
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
-| `word` | text, PK | no | | the searched word or full name, without case and diacritics **PD** |
+| `word` | text, PK | no | | the searched word or full name, without case and diacritics **PD**. One row, `!queue`, is no search: its `expires_at` is how long the whole queue waits after a `429` or `5xx`, and `9999-12-31` is a stop until a person asks (DET-003 items 3 and 5, #1659) |
 | `people` | jsonb | no | `[]` | the people found, each `{ number, name, birthYear, club, licenceUntil }` (`RegisteredPerson` in `detection/schema.ts`) **PD** |
 | `found_count` | integer | no | | how many the register said it found; over 240 with no people means "too many" |
 | `men_numbers` | jsonb | yes | | the registration numbers in the answer for men; null until it was asked (DET-004 item 5) **PD** |
@@ -287,7 +287,7 @@ queue is the rows in state `waiting` (`detection/queue.ts`, #1659).
 | `decision` | `detection_decision` | yes | | `confirmed` or `rejected` by the organiser (DET-008) |
 | `decided_numbers` | jsonb | no | `[]` | the registration numbers the decision is about **PD** |
 | `attempts` | integer | no | `0` | failed tries of the running check (DET-003 item 4) |
-| `next_attempt_at` | timestamptz | yes | | when the check may be tried next. In the future, on any row: the whole queue waits until then. Null on a waiting row: the whole queue is stopped until a person asks (DET-003 items 3 and 5) |
+| `next_attempt_at` | timestamptz | yes | | when the check was queued or may be tried next; null when the player does not wait. A wait or a stop of the whole queue is not here but in the row `!queue` of `registry_searches` |
 | `checked_at`, `decided_at` | timestamptz | yes | | the last finished check, the decision |
 | `licence_until` | date | yes | | the licence's end date, from the register, of the person of DET-006 item 4 **PD** |
 | `licence_active` | boolean | yes | | whether that is the tournament's date or later |

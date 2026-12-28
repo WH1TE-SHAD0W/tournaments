@@ -65,7 +65,7 @@ everything else is kept to the minimum and removed when no longer needed.
 - **Default:** the sentence is left out only when the server says the check is off; while the answer is missing it is shown.
 
 ### PRV-003 Age and sex are removed after the event
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
   test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,

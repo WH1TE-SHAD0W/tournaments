@@ -90,8 +90,6 @@ export async function deletePlayerData(
       const when = new Date();
       // BUF-003 item 3: the food record goes in both modes.
       await deleteRefreshments(t as unknown as Db, playerId);
-      // DET-009 item 6, PRV-004 item 4: what the SSTZ register said about them, and the searches of their name, in both modes.
-      await removeDetection(t as unknown as Db, player);
       if (mode === 'removed') {
         await t.delete(players).where(eq(players.id, playerId));
       } else {
@@ -114,6 +112,9 @@ export async function deletePlayerData(
           .where(eq(players.id, playerId));
       }
       for (const id of lookAlikes.sort()) await recomputeDuplicateFlag(tx as unknown as Db, id, when);
+      // DET-009 item 6, PRV-004 item 4: what the SSTZ register said about them, and the searches of their name, in both modes.
+      // After every player row, as the worker locks them (detection/worker.ts).
+      await removeDetection(t as unknown as Db, player);
 
       const anonymisedAuditEntries = await anonymiseAuditEntries(
         tx as unknown as Db,

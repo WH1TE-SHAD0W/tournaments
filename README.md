@@ -78,6 +78,12 @@ full acceptance criteria.
   - `REG-004` (item 3): the admin is warned about players who share a name (ignoring case, diacritics and extra spaces), whatever their age and sex, on the admin players screen: a closed summary with the count, each player's age, sex, division and registration time, and an edit button that opens the edit form. Withdrawn players do not count (`apps/web/src/features/players/SharedNames.tsx`, `shared-names-model.ts`).
   - `REG-004` (item 2, the merge part): the possible duplicates on the admin players screen (same name, age and sex): the count, both records side by side, one merge button per pair, and a confirmation that shows both records with the earlier registration preset to stay (the admin can swap them). A refusal names its reason, and the match count only where matches are in the way (`apps/server/src/modules/registration/merge.ts`, `apps/web/src/features/players/DuplicatePairs.tsx`, `MergeDialog.tsx`, `duplicates-model.ts`, `duplicates-api.ts`). Deleting a player: see `PRV-004` below.
 
+#### Detection of registered players ([`docs/specs/detection.md`](docs/specs/detection.md))
+- **Implemented:**
+  - `DET-002`, `DET-003`, `DET-004`, `DET-005`: new and renamed players are looked up in the public SSTZ register in the background (`apps/server/src/modules/detection/`): one search at a time for all servers with a pause of 6 to 12 seconds, each surname once in 7 days (`registry_searches`), waits after a refusal, and a clear state for every player (`player_detections`). The names are compared by `matchRegistry` in `packages/rules/src/registryMatch.ts`. `SSTZ_REGISTER=fake` makes a server use invented people; outside production it always does.
+- **Partially delivered (remaining items await their issues):**
+  - `DET-001`, `DET-009`, `DET-010`: the queue, the removal of the data (with a deleted player and with the event data) and the tables; the organiser's endpoints (#1660) and screens are not built yet.
+
 #### Privacy ([`docs/specs/privacy.md`](docs/specs/privacy.md))
 - **Implemented:**
   - `PRV-001`: Public pages, the TV and every public endpoint show public names and results only, never age, sex, contacts, the club mark, whether a player has arrived (#1477), tokens or an organiser's account; a test walks every public route. The time of a player's latest serving goes only to the holder of their personal link (#1391).

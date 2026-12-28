@@ -96,7 +96,7 @@ const detectionWorker = startDetectionWorker({
   logger,
   cacheDays: detectionEnv.SSTZ_CACHE_DAYS,
   pace: () => createPace({ now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }, usesRealRegister(detectionEnv) ? SSTZ_PAUSE : FAKE_PAUSE),
-  register: (pace) => createRegisterFromEnv(detectionEnv, { logger, beforeRequest: pace.beforeRequest, afterRequest: pace.afterRequest }),
+  register: (hooks) => createRegisterFromEnv(detectionEnv, { logger, ...hooks }),
 });
 
 let shuttingDown = false;

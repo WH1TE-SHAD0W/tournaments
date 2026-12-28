@@ -5,6 +5,7 @@ import { createLogger } from '../../../lib/logger.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createFakeRegister, FAKE_PEOPLE, REGISTER_PAGE_SIZE, RegisterError, type PlayerRegister, type RegisterQuery } from '../register.js';
 import { registrySearches } from '../schema.js';
+import { searchTerms } from '../search-plan.js';
 import { askRegister, forgetSearches, readSearches, storeAnswer } from '../search-cache.js';
 
 const NOW = new Date('2026-12-28T10:00:00Z');
@@ -114,7 +115,7 @@ describe('the cache of the register searches', () => {
 
   it('DET-009 AC6: forgetting a name removes its words and full names and nobody else', async () => {
     for (const term of ['vlcek', 'jan', 'vlcek jan', 'jan vlcek', 'hruska']) await searchAndStore(t.db, createFakeRegister([]), word(term), options);
-    await forgetSearches(t.db, 'Ján Vlček ml.');
+    await forgetSearches(t.db, searchTerms('Ján Vlček ml.'));
     expect(await words()).toEqual(['hruska']);
   });
 });

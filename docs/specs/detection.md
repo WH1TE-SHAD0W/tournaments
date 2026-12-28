@@ -71,7 +71,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   (#1689).
 
 ### DET-002 The cache is read first, and one search serves everybody with the same surname
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** items 1 to 6 by #1689: which searches a player needs (`nextSearchStep` in
   `apps/server/src/modules/detection/search-plan.ts`, test `search-plan.test.ts`) and the cache (`search-cache.ts`,
   `SSTZ_CACHE_DAYS`, test `search-cache.test.ts`); the waiting players are worked off with them by #1659 (`worker.ts`, test `queue.test.ts`)
@@ -103,7 +103,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   2026-12-28: the Default settled by default (#1689).
 
 ### DET-003 Searches are slow, steady and polite
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** the limits and redirects of item 7, item 8 and the name of item 5 by #1689 (`apps/server/src/modules/detection/register-http.ts`, test
   `register-http.test.ts`); items 2 and 6 and the fixed
   address of item 7 by #1658 (the adapter `sstz-register.ts`, test `sstz-register.test.ts`); items 1, 3, 4, 5 and 9 by #1659 (`worker.ts`, `pace.ts`,
@@ -132,7 +132,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      (PRV-005 item 3).
   9. The queue is in Postgres (DET-010 item 2), so a restart loses nothing.
 - **Default:** no redirect is followed, not even to the same host (item 7); it counts as `REFUSED`.
-- **Default:** a server that takes the queue over starts with a pause, because another one may have asked a moment ago. A
+- **Default:** a server that takes the queue over starts with a pause that is 10 seconds longer, because the one before may have lost
+  it in the middle of a request (item 7). A
   `Retry-After` over 30 minutes is kept for the whole queue, up to 24 hours. A second `401` or `419` in a row stops the queue like a
   refusal. The fake register is asked every 0.1 to 0.3 seconds.
 - **History:** 2026-12-28: new, owner's notes (one session, one request at a time, 6 to 12 seconds with jitter, back-off with
@@ -143,7 +144,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   2026-12-28: the second Default settled by default (#1659).
 
 ### DET-004 The name finds the people, the birth year and the sex only order them
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** items 1 to 9 as a pure function by #1656 (`matchRegistry`, `licenceStatus` and `registryNameWords` in
   `packages/rules/src/registryMatch.ts`, tests `registryMatch.test.ts`); item 5's search for men by
   #1658 (`sstz-register.ts`), its use for the waiting players by #1659 (`worker.ts`)
@@ -192,7 +193,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   2026-12-28: the Default settled by default (#1656).
 
 ### DET-005 Each check ends in a clear result, and a failure is never "no match"
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** of item 2, a list shorter than the number the register gives by #1689 (`askRegister` in `search-cache.ts`);
   the shape of
   the page (item 2) by #1658 (`parseSstzList` in `sstz-page.ts`, test `sstz-page.test.ts`); items 1, 3 and 4 by #1659 (`worker.ts`, tests `queue.test.ts`
@@ -349,7 +350,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 - **Delivered by:** item 1 by #1661; items 3 and 4 for the cache by #1689 and #1658 (`sstz-page.ts`,
   `apps/server/src/modules/detection/search-cache.ts`,
   `apps/server/src/lib/expired-rows.ts`, test `search-cache.test.ts`); items 5 and 6 by #1659, moved there from
-  #1660 so that nothing is stored before it can be removed (`removeDetection` and `removeTournamentDetections` in `queue.ts`,
+  #1660 so that nothing is stored before it can be removed; the searches of an earlier name go when
+  the player is renamed (`removeDetection` and `removeTournamentDetections` in `queue.ts`,
   test `queue.test.ts`); item 2 waits for #1660
 - **Acceptance:**
   1. While the check is on for the tournament (DET-001 item 6), its registration form says that the name is looked up in the
@@ -405,6 +407,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      29 December event, as an exception to the no-migration rule after the 27 December freeze (`context.md` §3, ADR 0010).
 - **Default:** the people are in `jsonb`, because they are always read, replaced and deleted together (rejected: one row per
   person). The cache is in Postgres, not in a file or SQLite, because the servers keep no data of their own (ADR 0006).
+- **Default:** a wait or a stop of the whole queue (DET-003 items 3 and 5) is one row of `registry_searches`, under the key `!queue`,
+  which no name can give, with its end in `expires_at`. It belongs to no player, so it outlives a deleted or renamed one
+  (rejected: on the waiting players' rows, where it went with them; a table of its own, which would need another migration).
 - **History:** 2026-12-28: new, the cache table on the owner's request. 2026-12-28: owner's answer to Q4: the two tables are
   approved. 2026-12-28: owner: the licence is also a column in the database: item 3 added; two columns, the date and
   active or not, settled by default. 2026-12-28: owner: everything has a manual override (#1654): item 4 added, one of its
@@ -412,6 +417,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   included (item 6). 2026-12-28: owner's answer (Q1 from the build of #1657): `detection_state` has a fifth value,
   `unchecked`, the column's default, for a row made before any check (a toggle or decision by hand, DET-011) and for a
   player whose queue was emptied (item 2).
+  2026-12-28: the second Default settled by default (#1659).
 
 ### DET-011 The organiser can overrule everything by hand
 - **Status:** accepted

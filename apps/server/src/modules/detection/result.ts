@@ -3,12 +3,12 @@ import { licenceStatus, matchRegistry, type RegistryMatches, type RegistryPlayer
 import type { Db } from '../../lib/db.js';
 import { players, type Player } from '../registration/schema.js';
 import { tournaments } from '../tournament/schema.js';
+import { createLogger, type Logger } from '../../lib/logger.js';
+import { withoutHarm } from './queue.js';
 import { playerDetections, type DetectedPerson, type PlayerDetection } from './schema.js';
 
 /** At most this many people are kept and shown for one player (DET-006 Default). */
 export const MAX_KEPT_PEOPLE = 10;
-
-type Executor = Pick<Db, 'select' | 'update'>;
 
 /** What the matching needs to know of a player (DET-004). */
 export function registryPlayer(player: Pick<Player, 'name' | 'age' | 'sex' | 'createdAt'>): RegistryPlayer {
@@ -38,11 +38,18 @@ export function licenceColumns(
   return { licenceUntil: person.licenceUntil, licenceActive: status === 'valid' };
 }
 
+type LicenceScope = { playerIds: readonly string[] } | { tournamentId: string };
+
 /**
  * DET-010 item 3: writes the licence columns again after something that can change them: an edited age or sex, a decision or
- * another date of the tournament. The register is not asked.
+ * another date of the tournament. The register is not asked. It runs in the caller's transaction, which never fails because of it
+ * (DET-001 item 2).
  */
-export async function refreshLicences(tx: Executor, which: { playerIds: readonly string[] } | { tournamentId: string }): Promise<void> {
+export async function refreshLicences(tx: Db, which: LicenceScope, logger: Pick<Logger, 'warn'> = createLogger()): Promise<void> {
+  await withoutHarm(tx, (inner) => writeLicences(inner, which), logger);
+}
+
+async function writeLicences(tx: Db, which: LicenceScope): Promise<void> {
   const scope: SQL = 'playerIds' in which ? inArray(players.id, [...which.playerIds]) : eq(players.tournamentId, which.tournamentId);
   const rows = await tx
     .select({ detection: playerDetections, player: players, date: tournaments.date })

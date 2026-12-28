@@ -542,7 +542,7 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
 
     // DET-001 item 1: a new name is looked up again; age and sex only order the people already found (DET-010 item 3).
-    if (updated.name !== existing.name) await requeueRenamedPlayer(tx as unknown as Db, playerId);
+    if (updated.name !== existing.name) await requeueRenamedPlayer(tx as unknown as Db, playerId, { from: existing.name, to: updated.name });
     else if (age !== undefined || sex !== undefined) await refreshLicences(tx as unknown as Db, { playerIds: [playerId] });
 
     await auditService.record(tx as unknown as Db, {

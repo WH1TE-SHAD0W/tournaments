@@ -70,10 +70,9 @@ export async function storeAnswer(db: Executor, query: RegisterQuery, answer: Ch
 }
 
 /**
- * Removes the answers for every word of a name and for the full name: before a check that must not use the cache (DET-001
- * item 4), and when a player is deleted (DET-009 item 6).
+ * Removes the answers for some texts, those of `searchTerms` of a name: before a check that must not use the cache (DET-001
+ * item 4), and when a player is deleted or renamed (DET-009 item 6).
  */
-export async function forgetSearches(db: Executor, name: string): Promise<void> {
-  const terms = searchTerms(name);
-  if (terms.length > 0) await db.delete(registrySearches).where(inArray(registrySearches.word, terms));
+export async function forgetSearches(db: Executor, terms: readonly string[]): Promise<void> {
+  if (terms.length > 0) await db.delete(registrySearches).where(inArray(registrySearches.word, [...terms]));
 }
