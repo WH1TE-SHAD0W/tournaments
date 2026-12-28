@@ -1,86 +1,54 @@
-import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expect as baseExpect, test } from '@playwright/test';
+import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep';
 
-// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+// DET-006, DET-011 (#1662) at phone (390x844) and TV (1920x1080) size, WebKit: the section "Detekcie" after "Hráči".
+// Nothing of our own server is faked (#733): the route sweep's stack runs the real server against a fresh, migrated
+// Postgres database. What a found person shows is covered by `DetectionsScreen.test.tsx`: no test calls the SSTZ.
+// Names are synthetic (docs/05-slovak.md).
+
 const expect = baseExpect.configure({ timeout: 15000 });
 
-// Synthetic people only (Slovak sample names, docs/05-slovak.md; example.test addresses).
-const person = (number: string, extra: Record<string, unknown> = {}) => ({
-  number,
-  name: 'Vlček Ján',
-  birthYear: 1990,
-  club: 'STK Ukážka',
-  licenceUntil: '2027-06-30',
-  licence: 'active',
-  likely: false,
-  notes: [],
-  registerUrl: `https://register.example.test/${number}`,
-  ...extra,
-});
+test.describe('DET-006: the Detekcie section', () => {
+  let stack: SweepStack;
 
-const PLAYER = {
-  id: 'p1',
-  name: 'Ján Vlček',
-  age: 36,
-  sex: 'M',
-  status: 'active',
-  memberState: 'off',
-  state: 'found',
-  reason: null,
-  group: 'to_check',
-  clarity: 'unclear',
-  flag: 'unclear',
-  decision: null,
-  decidedNumbers: [],
-  checkedAt: '2026-12-28T18:42:00.000Z',
-  autoCheck: true,
-  licenceOverride: null,
-  licence: { status: 'several', until: null, byHand: false },
-  foundCount: 2,
-  people: [person('00001'), person('00002', { birthYear: 2012, licence: 'inactive', licenceUntil: '2025-06-30', notes: ['BIRTH_YEAR'] })],
-};
-
-async function fakeServer(page: Page) {
-  const writes: string[] = [];
-  await page.route('**/api/auth/get-session', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test', email: 'admin@example.test' } }),
-    }),
-  );
-  await page.route('**/api/admin/**', (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (!path.startsWith('/api/admin/t/t1/detections')) return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-    if (request.method() !== 'GET') writes.push(path);
-    const queue = { state: 'idle', waitUntil: null, checked: 1, total: 1 };
-    const body = request.method() === 'GET' ? { detectionOn: true, available: true, registerUrl: 'https://register.example.test/', queue, players: [PLAYER] } : { queue };
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  test.beforeAll(async () => {
+    test.setTimeout(240_000);
+    stack = await startSweepStack();
   });
-  return { writes };
-}
 
-test('DET-006 AC1, AC3, AC8, AC10: the section follows "Hráči", shows the evidence and fits a phone', async ({ page }) => {
-  const { writes } = await fakeServer(page);
-  await page.goto('/admin/t/t1/detections');
+  test.afterAll(async () => {
+    await stack?.stop();
+  });
 
-  await expect(page.getByText('Overených 1 / 1')).toBeVisible();
-  await expect(page.getByRole('rowheader', { name: /Ján Vlček/ })).toBeVisible();
-  await expect(page.getByText('č. 00002 · 2012 · STK Ukážka')).toBeVisible();
-  await expect(page.getByText('Ročník nesedí')).toBeVisible();
+  test('DET-006 AC1, AC8, AC9, DET-011 AC5: the section follows "Hráči", finds anyone by search, fits a phone and has the switch', async ({ page }) => {
+    const web = stack.fixture.web;
+    await signInAdminPage(page, web);
+    const added = await page.context().request.post(`${web}/api/admin/players`, {
+      headers: { 'x-request-id': randomUUID(), origin: web },
+      data: { name: 'Ján Vlček', age: 36, sex: 'M' },
+    });
+    expect(added.status()).toBeLessThan(300);
+    await page.goto(`${web}/admin/t/current/detections`);
 
-  const links = await page.getByRole('navigation', { name: /.+/ }).filter({ visible: true }).first().getByRole('link').allTextContents();
-  expect(links.indexOf('Detekcie')).toBe(links.indexOf('Hráči') + 1);
+    await expect(page.getByRole('heading', { level: 1, name: 'Detekcie' })).toBeVisible();
+    await page.getByRole('searchbox').fill('vlcek');
+    await expect(page.getByRole('rowheader', { name: /Ján Vlček/ })).toBeVisible();
 
-  // AC8: no sideways scroll of the page, and every button, switch and link is at least 44 px tall.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  const section = page.locator('.detection-screen');
-  for (const control of await section.locator('button, a, .detection-switch, input[type="search"], select').all()) {
-    const box = await control.boundingBox();
-    const tall = await control.evaluate((el) => (el.matches('input[type="search"]') ? el.parentElement! : el).getBoundingClientRect().height);
-    if (box) expect(tall).toBeGreaterThanOrEqual(43.5);
-  }
+    const links = await page.getByRole('navigation', { name: /.+/ }).filter({ visible: true }).first().getByRole('link').allTextContents();
+    expect(links.indexOf('Detekcie')).toBe(links.indexOf('Hráči') + 1);
 
-  await page.getByRole('button', { name: 'Spustiť teraz' }).click();
-  await expect.poll(() => writes).toEqual(['/api/admin/t/t1/detections/run']);
+    // AC8: no sideways scroll of the page, and every button, switch, field and link is at least 44 px tall.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    for (const control of await page.locator('.detection-screen').locator('button, a, .detection-switch, .admin-search, select').all()) {
+      const box = await control.boundingBox();
+      if (box) expect(box.height).toBeGreaterThanOrEqual(43.5);
+    }
+
+    const check = page.getByRole('switch', { name: 'Overovanie zapnuté' });
+    await expect(check).toBeChecked();
+    await check.click();
+    await expect(page.getByText(/Overovanie je pre tento turnaj vypnuté/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Spustiť teraz' })).toBeDisabled();
+  });
 });
