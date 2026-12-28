@@ -1,0 +1,280 @@
+# Spec: detection of registered players
+
+- **Module:** looking up the tournament's players in the public player register of the Slovak Table Tennis Association (SSTZ, `www.sstz.sk/hraci`), the console's "Detekcie" section and the automatic flag in the players list; `apps/server/src/modules/detection`, `apps/web/src/features/detection`, the matching in `packages/rules` · **Prefix:** DET · **Epic:** none yet (related: #1648)
+- **Intent:** `context.md` §2 (admin), §6 (privacy) · **ADRs:** 0002, 0005, 0006, 0009, 0010, 0015 · **Design:** composed from the prototype's parts (ADR 0015)
+
+## Purpose
+Players registered with the SSTZ may play, but the organiser has to know who they are: a club player never advances
+(ADM-018). Today the organiser must recognise them by name. The app looks each player up in the SSTZ's public register,
+flags the likely ones in the players list and shows the evidence in a new console section, "Detekcie". The name decides
+who is found; the birth year and the sex only order several people of the same name, because what players type there is
+unreliable (owner's request, 2026-12-28).
+
+The logic comes from the owner's lookup script, checked against the live register on 2026-12-28 with common surnames
+(counts only, no person's data kept):
+
+| The script, or the register | Here |
+|---|---|
+| The register finds a full name only with the surname first. "Given Surname", which our form asks for ("Meno a priezvisko"), finds nobody | one word of the name is searched, the surname first, and the names are compared by us (DET-002) |
+| One search per player | one search per surname, kept in a cache that is read first (DET-002) |
+| A part of a word is enough, so "Ján Kováč" also finds "Kováčová Jana" | whole words only (DET-004 item 2) |
+| "ml." after the name finds nobody | such additions are left out (DET-004 item 1) |
+| The birth year is read but never used; a person's card shows no sex | the birth year orders the matches; the sex comes from the register's own filter (DET-004 items 4 and 5) |
+| The script means to keep active licences only but does not send that filter. The register's "Aktívna" also disagrees with the licence dates (20 people against 18 for one surname) | the licence's end date decides, on the tournament's date (DET-004 item 6) |
+| A licence date in another format stops the whole search | that licence is "unknown", the rest goes on (DET-004 item 6) |
+| At most 240 people come back, and asking for more gives only 24. A cut-off list or a changed page looks like "nobody found" | neither is ever "no match" (DET-002 item 4, DET-005 item 2) |
+| A page is loaded for a token before each search, with the name in its address, posing as a Chrome browser | one session, renewed only when refused; the name only in a request's body; the app names itself (DET-003) |
+
+Out of scope: a copy of the whole register (19,070 people on 2026-12-28), a licence's category or a player's ranking, any
+other country's register, and the SSTZ division itself (#1648).
+
+## Requirements
+
+### DET-001 Every player is checked against the SSTZ register in the background
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A player is queued for a check by itself after a registration by QR code (REG-002), an add by hand or an import
+     (REG-007), and again when their name is edited. A change of age or sex queues nothing; it only orders the found people
+     anew (DET-004).
+  2. A registration, an add, an import or an edit never waits for the check and never fails because of it, also when the
+     register is slow, down or refuses us.
+  3. Players who register before the event are therefore checked before it. "Skontrolovať všetkých" (DET-006), pressed for
+     example the day before, queues only the players who have no decision and either no result, a failed one or one older
+     than the cache (DET-002 item 3), so during check-in only new and unverified players are left.
+  4. "Skontrolovať znova" (DET-006) checks one player and does not use the cache.
+  5. Players stored before this feature are checked only when the organiser asks, so names from finished tournaments are not
+     sent.
+  6. The check is off unless the server's `.env` turns it on. While it is off nothing is sent, no player gets a flag and
+     "Detekcie" says that it is off. Tests and CI use a fake register and never call the SSTZ.
+- **Default:** withdrawn and deleted players are not checked; waitlisted and pending ones are. A name of fewer than two words
+  is not sent; its result is "manual review" (DET-005).
+- **Open:** Q2. May the app send words of players' names, minors included, to the SSTZ's website, and does the SSTZ agree to
+  automated searches? Recommended: yes, once the registration form says so (DET-009 item 1) and the organiser has asked the
+  SSTZ through its contact page. In the same message, ask for an authorised export or check of registered players: with an
+  export no name would leave the app and nothing would depend on the website's layout. An export would fill the cache of
+  DET-002 instead of the searches; its format would then be specified here.
+- **History:** 2026-12-28: new, owner's request with the lookup script. 2026-12-28: owner's notes: never block a sign-up,
+  check ahead of the check-in, ask the SSTZ for an export (items 2 and 3, Q2). Items 4 to 6 and the Default settled by
+  default, 2026-12-28.
+
+### DET-002 The cache is read first, and one search serves everybody with the same surname
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The register is searched for one word of the name at a time, without case and diacritics, never for the full name. The
+     last word goes first, because the form asks for the given name and then the surname.
+  2. Before every search the app looks in its cache table (DET-010 item 1) for that word. A valid entry is used and nothing
+     is sent. Players waiting with the same word share one search, so 40 players with 15 surnames need 15 searches, not 40.
+  3. An entry is valid for 7 days, adjustable in the server's configuration. An entry that says "nobody" or "too many" is
+     kept and used like any other. A failed search is not kept.
+  4. An answer is complete when it holds as many people as the register says it found. The app asks for 240 at a time, the
+     most the register gives. When there are more ("Ján" has 1,075), the answer is "too many", its people are not used, and
+     the next word of the name is searched, from the last to the first. So "Vlček Ján" is found too.
+  5. One complete answer is enough for a name of two words: anyone with both words is in it. For a longer name without a
+     full match (DET-004 item 2) the other words are searched too, at most three words in all.
+  6. When every searched word gives "too many", the result is "manual review" (DET-005), never "no match".
+- **Example:** 150 new players with 90 different surnames send at most 90 searches, plus one for each surname that needs the
+  sex (DET-004 item 5) and for each name typed with the surname first. If 70 of those surnames are in the cache, 20 are left.
+- **History:** 2026-12-28: new, owner's request ("we might need a new cache table to check against before going online",
+  "deduplicate first", "batch by shared surname only if safe"). The rule for a safe batch (items 4 to 6) follows from the
+  check of the live register. The 7 days settled by default, 2026-12-28.
+
+### DET-003 Searches are slow, steady and polite
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. One request runs at a time, all running servers together, with a random pause of 6 to 12 seconds between two. At that
+     pace about 200 requests fit into 30 minutes.
+  2. One session is kept for all searches. The page that gives the session and its token is loaded only at the start and
+     after an answer `401` or `419`; the refused search is then sent once more.
+  3. After `429` or `5xx` the whole queue waits: as long as `Retry-After` says, otherwise 30 seconds, then 2 minutes, then 8
+     minutes, each with a random part of up to 25 % added. A timeout or a lost connection counts the same.
+  4. After the third repeat fails, or when `Retry-After` is over 30 minutes, the players waiting for that search become
+     "manual review" (DET-005). They are not tried again by themselves; the organiser can ask for it (DET-001 items 3 and 4).
+  5. The app names itself in `User-Agent`, with no person's name or address, and does not pose as a browser. A refusal other
+     than those of items 2 and 3 (for example `403`) stops the queue until the organiser asks again; the app does not work
+     around it.
+  6. The word that is searched is only in the body of the request, never in an address. Age, sex, phone, email, nickname, the
+     tournament and the player's id are never sent. Checked by a test that reads every request to a fake register.
+  7. The register's address is fixed in the server's code. A redirect to another host is not followed, an answer over 2 MB is
+     refused and a request ends after 10 seconds. The answer is read as text: none of its HTML reaches the browser.
+  8. Each failed request writes one log line with the time, the status code, the size of the answer and one reason:
+     `RATE_LIMITED`, `SESSION_EXPIRED`, `REFUSED`, `UNAVAILABLE`, `TIMEOUT` or `FORMAT_CHANGED`, so a short throttle can be
+     told from an expired session. It never holds the searched word or a part of the answer, which can contain names
+     (PRV-005 item 3).
+  9. The queue is in Postgres (DET-010 item 2), so a restart loses nothing.
+- **History:** 2026-12-28: new, owner's notes (one session, one request at a time, 6 to 12 seconds with jitter, back-off with
+  `Retry-After`, no endless retries, a token refresh only when refused, clean failure logs). The waiting times and items 5 to
+  7 settled by default. The owner's "response snippet" in the log is replaced by the size and a reason, because an answer
+  holds people's names and birth years (PRV-005 item 3), 2026-12-28.
+
+### DET-004 The name finds the people, the birth year and the sex only order them
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Both names are compared as words: without case and diacritics, split at spaces and hyphens, without the additions "ml.",
+     "st.", "jr." and "sr." (with or without the dot).
+  2. **Name first.** A person in the register is a full match when both names have the same words, in any order. Only when
+     there is no full match, a person is a partial match when all words of the shorter name, at least two, are among the
+     words of the longer one (a second given name, a double surname). Part of a word is never enough.
+  3. Age and sex never add or remove a match. With one match they never hide it, however far off they are.
+  4. **Then the birth year**, only to order several matches. The age gives two possible birth years: the year of the
+     registration minus the age, and one less. The distance is how many years the person's birth year is from the nearer
+     one; the smaller distance comes first. A person without a birth year, or any person when the player has no age, comes
+     last.
+  5. **Then the sex**, only when the first people are at the same distance. The register shows no sex, so the app searches the
+     same word once more with the register's filter for men, for every such case alike: whoever is in that answer is a man,
+     the others are women. It is kept in the cache with the first answer. The player's own sex comes first; a player with the
+     sex `other` or none is not compared. After that people with a valid licence come first, then the lower registration
+     number.
+  6. A licence is valid when its end date is the tournament's date or later, "expired" when it is earlier, and "unknown" when
+     it is missing or cannot be read; an unreadable date never stops the check.
+  7. The first person is offered as the likely one only when they are ahead of the second by distance or by sex. Otherwise
+     nobody is preselected.
+  8. A detection is **clear** when there is exactly one full match, no other full match with any licence, a valid licence and
+     a distance of at most 1 year. Everything else that was found is **unclear** and needs a look at the desk.
+  9. The matching is a pure function in `packages/rules` (no clock, no network), tested with the examples below.
+- **Example:** (synthetic; registered in 2026, every licence valid)
+
+  | Player typed | Register | Result |
+  |---|---|---|
+  | Ján Vlček, 36, M | Vlček Ján 1990 | clear |
+  | vlcek jan ml., 36, M | Vlček Ján 1990 | clear |
+  | Ján Vlček, 36, M | Vlček Ján 2012 | one match, distance 22: unclear |
+  | Ján Vlček, 14, M | Vlček Ján 1990; Vlček Ján 2012 | two matches, 2012 first and preselected: unclear |
+  | Ján Vlček, 36, M | Vlček Ján 1990; Vlček Ján 1989 | two matches, both distance 0, nobody preselected: unclear |
+  | Ján Vlček, 36, M | Vlčeková Jana 1990 | no match |
+  | Mária Kováčová, 30, F | Kováčová Mlynárová Mária 1996 | one partial match: unclear |
+- **History:** 2026-12-28: new, owner's request: "the filter should be name first then others if multiple people occur as
+  age and sex can be flaky"; item 8 from the owner's notes ("auto-verify clear matches", the rest for "a quick desk check").
+  Its limits, partial matches and items 1 and 4 to 7 settled by default, 2026-12-28.
+
+### DET-005 Each check ends in a clear result, and a failure is never "no match"
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A player's check is in one of these states: waiting, found (clear or unclear, DET-004 item 8), no match, or manual review
+     with its reason (the register refused or did not answer, its page has changed, too many people, or a name of one word).
+  2. An answer without the parts the app reads is `FORMAT_CHANGED` and leads to manual review. "No match" needs a complete
+     answer in the register's usual shape.
+  3. A new failure keeps the people found by an earlier check of the same name.
+  4. A player is checked once at a time, also when two servers run or the organiser presses the button twice.
+- **History:** 2026-12-28: new; manual review instead of endless retries from the owner's notes, the rest settled by default,
+  2026-12-28.
+
+### DET-006 The console has a "Detekcie" section
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
+     message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without
+     a console session, `403` for another organiser; a player of another tournament is `404`).
+  2. It lists the players in five groups, each with its count: "Na kontrolu" (found or manual review, not decided; unclear
+     ones first), "Potvrdení", "Zamietnutí", "Bez zhody" and "Čakajú na overenie". "Na kontrolu" is open first.
+  3. Each player shows name, age and sex as registered, and each person found shows the registration number, name, birth
+     year, club, the licence's end date with "platná", "neplatná" or "neznáma", and a link to their page in the register,
+     which opens in a new tab. The order is that of DET-004; the likely person, if any, is marked "Najpravdepodobnejší".
+  4. A note stands beside a person whose birth year is more than 1 year off ("Ročník nesedí"), whose sex is known and differs
+     ("Pohlavie nesedí") or who is a partial match ("Čiastočná zhoda mena"). A note never hides anyone.
+  5. A player in manual review shows the reason in Slovak and a link that opens the register, so the desk can look by hand.
+  6. The section has the buttons "Skontrolovať všetkých" and, for each player, "Skontrolovať znova" (DET-001), shows when
+     each player was last checked and, without a reload, the progress "Overených X / Y" and whether the queue is waiting or
+     stopped (DET-003 items 3 and 5).
+  7. It works on a phone (390×844), all buttons at least 44 px tall. All texts are in the Slovak translation files
+     (I18N-001).
+- **Default:** at most 10 people are kept and shown per player, the first ones in the order of DET-004; above that the
+  section says how many more there were.
+- **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
+  spot-checks at the desk). The groups, the notes and the Default settled by default, 2026-12-28.
+
+### DET-007 The players list flags likely registered players by itself
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. As soon as a check finds at least one match with a valid licence, the player's row in the players list (ADM-003) shows a
+     flag beside the name, with no action by the organiser: "SSTZ" for a clear detection, "SSTZ?" for an unclear one. A tap
+     opens that player in "Detekcie".
+  2. The flag goes away when the organiser decides (DET-008), when the player is marked as a club player (ADM-018), or when a
+     new check finds nobody.
+  3. Above the list stands the number of flagged players, and a filter shows only them; it works together with the search
+     and the other filters (ADM-003 item 6).
+  4. The flag changes nothing else: not the club mark, the player's division, the draw, the standings or who advances. It
+     never blocks a start or a lock.
+  5. A person with an expired or unknown licence gives no flag; the player is still in "Na kontrolu" (DET-006).
+- **Open:** Q1. Should a clear detection also set the club mark ("Registrovaný hráč klubu", ADM-018) by itself?
+  Recommended: no, flag only, and the organiser confirms with one tap. The mark puts a child into an adult division and keeps
+  a player out of the bracket, ADM-018 item 1 says it is set by hand, and people of the same name are common: one surname
+  with 33 people in the register had 9 repeated full names.
+- **History:** 2026-12-28: new, owner's request ("an autoflag in the players section"). The two forms of the flag and items
+  2, 3 and 5 settled by default, 2026-12-28.
+
+### DET-008 The organiser confirms or rejects a detection
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. "Označiť ako hráča klubu" on a found person sets the player's club mark by ADM-018's own rules and stores that person's
+     registration number as the confirmed one, both in one transaction. When ADM-018 refuses the change (409
+     `INVALID_STATE`, the qualifiers are already computed), nothing is stored and the screen says why.
+  2. "Iná osoba" rejects all people found for the player: the flag goes and the club mark does not change. A later check of
+     the same name that finds a registration number not rejected before puts the player back to "Na kontrolu".
+  3. Each decision can be taken back in "Detekcie". Taking back a confirmation also removes the club mark, by the same rules
+     as item 1.
+  4. Marking a player in the players list keeps working as today (ADM-018). A marked player without a decision is listed
+     under "Potvrdení" with "Označený ručne".
+  5. A change of the player's name clears the decision and starts a new check; the club mark stays as it is.
+  6. Each decision writes an audit entry (ADM-005) with the player's id and the decision, without a name, a registration
+     number or a birth year. "Skontrolovať všetkých" writes one entry with the number of players.
+  7. The requests follow PLT-001 (request id, validated input). A decision about a registration number that is no longer
+     among the found people is refused (`409`, `CONFLICT`).
+- **Open:** Q3. When the toggle gets its third state (Off / Klub / SSTZ, #1648), does a confirmed player become "Klub" or
+  "SSTZ"? Recommended: the organiser picks with two buttons, because #1648 gives the two states different rules; until
+  #1648 is built there is only "Klub".
+- **History:** 2026-12-28: new; settled by default, 2026-12-28.
+
+### DET-009 Detections are for the organiser only and go with the player's data
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Before the first word of a name is sent, the registration form says that the name is looked up in the SSTZ's public
+     register to find registered players (PRV-002, REG-002 item 2).
+  2. No public page, TV mode, public or personal-link endpoint, referee or buffet answer and no export carries the flag, a
+     result, a decision or anything read from the register; the public-fields test (PRV-001) covers it.
+  3. From the register the app keeps only what DET-006 item 3 shows, and the sex where DET-004 item 5 needed it. The people in
+     the cache are mostly strangers who only share a surname: they are used for the comparison only and shown only when they
+     match a player.
+  4. A cache entry is deleted within 10 minutes after it stops being valid, by the timer of PRV-003 item 4, also when nobody
+     uses the app.
+  5. The action that removes age and sex after the event (PRV-003) also removes every detection of the tournament and the
+     whole cache.
+  6. Deleting a player (PRV-004) removes their detection, also when the anonymous record stays, and the cache entries of
+     every word of their name, so a later backup holds no trace of the name there. A merge (REG-004) removes the detection of
+     the deleted record.
+  7. No log line, error report or audit entry holds a name, a searched word, a birth year, a registration number or a part of
+     an answer (PRV-005 item 3).
+- **History:** 2026-12-28: new; settled by default, 2026-12-28, from `context.md` §6 and PRV-001 to PRV-005. When Q2 is
+  answered, PRV-001 to PRV-004 and REG-002 get a line that points here.
+
+### DET-010 The cache and the detections are stored in two tables
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. **The cache.** Table `registry_searches`, one row per searched word, shared by all tournaments: `word` (text, primary
+     key, without case and diacritics), `people` (`jsonb`, not null, default `[]`: registration number, name, birth year,
+     club, licence date), `found_count` (integer, not null: what the register said), `men_numbers` (`jsonb`, nullable: the
+     registration numbers in the answer for men, null until DET-004 item 5 needs it), `fetched_at` and `expires_at`
+     (timestamp with time zone, not null; index on `expires_at`). "Too many" is a `found_count` over 240 with no people.
+  2. **The detections and the queue.** Table `player_detections`, at most one row per player: `player_id` (uuid, primary key,
+     references `players.id`, deleted with it), `state` (enum `detection_state`: `waiting`, `found`, `none`,
+     `manual_review`, not null), `reason` (text, nullable), `people` (`jsonb`, not null, default `[]`), `found_count`
+     (integer, not null, default 0), `decision` (enum `detection_decision`: `confirmed`, `rejected`, nullable),
+     `decided_numbers` (`jsonb`, not null, default `[]`), `attempts` (integer, not null, default 0), `next_attempt_at`
+     (index), `checked_at` and `decided_at` (each timestamp with time zone, nullable).
+  3. Whether a licence is valid, the order of people, the likely person, "clear" and the notes are computed when they are
+     read, not stored, so an edited age, sex or tournament date shows at once.
+  4. One migration adds the two enums and the two tables and changes nothing else. It is generated and merged after the
+     event: no migration is allowed after the 27 December freeze (`context.md` §3, ADR 0010).
+- **Open:** Q4. Are these two tables approved? Recommended: yes. The people are in `jsonb` because they are always read,
+  replaced and deleted together; the alternative is one row per person. The cache is in Postgres, not in a file or SQLite,
+  because the servers keep no data of their own (ADR 0006).
+- **History:** 2026-12-28: new, the cache table on the owner's request; the columns proposed, wait for the owner's answer.
