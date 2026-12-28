@@ -242,7 +242,7 @@ export function parseSstzList(html: string): RegisterAnswer | null {
       number,
       name,
       birthYear: /^(?:19|20)\d{2}$/.test(year) ? Number(year) : null,
-      club: values.get(CLUB)?.slice(0, MAX_NAME) || null,
+      club: [...(values.get(CLUB) ?? '')].slice(0, MAX_NAME).join('') || null,
       licenceUntil: licenceDate(values.get(LICENCE) ?? ''),
     };
     const known = people.get(number);
