@@ -21,7 +21,7 @@ test.describe('DET-006: the Detekcie section', () => {
     await stack?.stop();
   });
 
-  test('DET-006 AC1, AC8, AC9, DET-011 AC5: the section follows "Hráči", finds anyone by search, fits a phone and has the switch', async ({ page }) => {
+  test('DET-006 AC1, AC8, AC9, DET-007 AC1, AC7, DET-011 AC5: the section follows "Hráči", finds anyone by search, fits a phone and has the switch', async ({ page }) => {
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     const added = await page.context().request.post(`${web}/api/admin/players`, {
@@ -44,6 +44,18 @@ test.describe('DET-006: the Detekcie section', () => {
       const box = await control.boundingBox();
       if (box) expect(box.height).toBeGreaterThanOrEqual(43.5);
     }
+
+    // DET-007 items 1 and 7: the players list has the column "Overenie SSTZ", and a tap opens the player here.
+    await page.goto(`${web}/admin/t/current/players`);
+    const row = page.getByRole('row').filter({ hasText: 'Ján Vlček' });
+    await expect(page.getByRole('columnheader', { name: 'OVERENIE SSTZ' })).toBeVisible();
+    const value = row.locator('.admin-sstz-value');
+    expect((await value.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await value.click();
+    await expect(page).toHaveURL(/\/detections\?player=/);
+    await expect(page.getByRole('rowheader', { name: /Ján Vlček/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Zobraziť všetkých hráčov' }).click();
+    await expect(page).toHaveURL(/\/detections$/);
 
     const check = page.getByRole('switch', { name: 'Overovanie zapnuté' });
     await expect(check).toBeChecked();

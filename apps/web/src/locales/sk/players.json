@@ -23,7 +23,8 @@
     "source": "ZDROJ",
     "division": "KATEGÓRIA",
     "phase": "FÁZA",
-    "actions": "Akcie"
+    "actions": "Akcie",
+    "verification": "OVERENIE SSTZ"
   },
   "row": {
     "edit": "Upraviť",
@@ -580,5 +581,29 @@
     "noGroup": "Bez skupiny",
     "noGroupCount": "Bez skupiny ({{n}})",
     "failed": "Nepodarilo sa zistiť, kto nemá kategóriu alebo skupinu."
+  },
+  "detection": {
+    "flag": {
+      "clear": "SSTZ",
+      "unclear": "SSTZ?"
+    },
+    "count": "Červené SSTZ: {{n}}",
+    "open": "{{value}}: {{name}}, otvoriť v Detekciách",
+    "confirmed": "{{value}} ✓",
+    "filter": {
+      "label": "Filtrovať podľa overenia SSTZ",
+      "all": "Overenie SSTZ: všetci"
+    },
+    "value": {
+      "unchecked": "Neoverované",
+      "waiting": "Čaká",
+      "manual_review": "Skontrolovať ručne",
+      "not_found": "Nenájdený",
+      "found": "Nájdený",
+      "licence_inactive": "Neaktívna licencia",
+      "licence_unknown": "Neznáma licencia",
+      "rejected": "Zamietnutý",
+      "verified": "Overený ✓"
+    }
   }
 }
