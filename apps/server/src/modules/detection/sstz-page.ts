@@ -79,8 +79,13 @@ function tokens(html: string): Token[] {
   return found;
 }
 
+/** Longer than any text we read. The limit comes before `normalize`, which is very slow on a long run of accents. */
+const MAX_TEXT = 2000;
 /** One line of text. Control characters and halves of a character go too: Postgres refuses them in `jsonb`. */
-const clean = (text: string) => text.replace(/[\p{Cc}\p{Cs}]/gu, ' ').normalize('NFC').replace(/\s+/gu, ' ').trim();
+const clean = (text: string) =>
+  text.replace(/[\p{Cc}\p{Cs}\s]+/gu, ' ').trim().slice(0, MAX_TEXT).replace(/\p{Cs}/gu, '').normalize('NFC');
+/** No name of a person or a club is longer. */
+const MAX_NAME = 200;
 
 interface Element {
   tag: string;
@@ -159,8 +164,10 @@ interface Card {
 /** One card, or null when it has no name, more than one, or two registration numbers. Blocks it does not know are ignored. */
 function readCard(card: Element): Card | null {
   const names = select(card, (e) => e.tag === 'h2');
-  const name = names.length === 1 ? clean(textOf(names[0]!)) : '';
-  if (name === '' || select(card, isCard).length > 0) return null;
+  // A heading that holds another one or a block was not closed where it should be: its text is more than the name.
+  if (names.length !== 1 || select(names[0]!, (e) => e.tag === 'h2' || isBlock(e)).length > 0) return null;
+  const name = clean(textOf(names[0]!));
+  if (name === '' || name.length > MAX_NAME || select(card, isCard).length > 0) return null;
   const values = new Map<string, string>();
   for (const block of innerBlocks(card)) {
     const spans = select(block, isSpan);
@@ -235,7 +242,7 @@ export function parseSstzList(html: string): RegisterAnswer | null {
       number,
       name,
       birthYear: /^(?:19|20)\d{2}$/.test(year) ? Number(year) : null,
-      club: values.get(CLUB) || null,
+      club: values.get(CLUB)?.slice(0, MAX_NAME) || null,
       licenceUntil: licenceDate(values.get(LICENCE) ?? ''),
     };
     const known = people.get(number);

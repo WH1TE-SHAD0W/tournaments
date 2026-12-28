@@ -80,6 +80,10 @@ describe('reading an answer of the SSTZ register', () => {
     // Inside a card a second name or a second value is something we do not understand.
     expect(parseSstzList(list.replace('Novák Peter</h2>', 'Novák Peter</h2><h2>STK Iný</h2>'))).toBeNull();
     expect(parseSstzList(list.replace('Novák Peter</h2>', 'Novák Peter</h2><div class="plrs-card__year"><span>Reg. číslo</span><span>900009</span></div>'))).toBeNull();
+    // A heading that is not closed where it should be would swallow what follows into the name.
+    expect(parseSstzList(list.replace('Novák Peter</h2>', 'Novák Peter<h2>STK Iný</h2></h2>'))).toBeNull();
+    expect(parseSstzList(list.replace('Novák Peter</h2>', 'Novák Peter'))).toBeNull();
+    expect(parseSstzList(list.replace('Novák Peter', 'Novák '.repeat(50)))).toBeNull();
     // A mark inside a value is not a part of it.
     expect(parseSstzList(listHtml([{ ...jan, licence: '30.06.2027 <span class="badge">aktívna</span>' }]))!.people[0]!.licenceUntil).toBe('2027-06-30');
   });
@@ -140,6 +144,13 @@ describe('reading an answer of the SSTZ register', () => {
       const started = performance.now();
       expect(parseSstzList(start + '<br>'.repeat(500_000))).toBeNull();
       expect(performance.now() - started, start.slice(0, 60)).toBeLessThan(3000);
+    }
+    // A long run of accents, which is slow to normalise.
+    const accents = '\u0301\u0316'.repeat(500_000);
+    for (const text of [`<h2>a${accents}</h2>`, `<h2>Vlček Ján</h2><div class=plrs-card__y><span>a${accents}</span><span>a${accents}</span></div>`]) {
+      const started = performance.now();
+      expect(parseSstzList(`<h3><i class=badge>1</i></h3><div class="plrs-card">${text}</div>`)).toBeNull();
+      expect(performance.now() - started).toBeLessThan(3000);
     }
     expect(parseSstzList(`${cardHtml(jan)}<div class="`)).toBeNull();
   });
