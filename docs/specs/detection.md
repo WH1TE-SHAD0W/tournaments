@@ -5,8 +5,8 @@
 
 ## Purpose
 Players registered with the SSTZ may play, but the organiser has to know who they are: a confirmed one with an active
-licence gets the "SSTZ" state of the players list's toggle (Off / Klub / SSTZ, #1648) and plays only in the SSTZ division.
-One whose licence is not active plays in the normal division. The organiser can overrule everything by hand (DET-011).
+licence gets the "SSTZ" state of the players list's toggle (Off / Klub / SSTZ, #1648) and moves to the SSTZ pool, a separate
+pool of players with its own categories. One whose licence is not active stays in the normal pool. The organiser can overrule everything by hand (DET-011).
 Today the organiser must recognise them by name. The app looks each player up in the SSTZ's public register,
 flags the likely ones in the players list and shows the evidence in a new console section, "Detekcie". The name decides
 who is found; the birth year and the sex only order several people of the same name, because what players type there is
@@ -28,7 +28,7 @@ The logic comes from the owner's lookup script, checked against the live registe
 | A page is loaded for a token before each search, with the name in its address, posing as a Chrome browser | one session, renewed only when refused; the name only in a request's body; the app names itself (DET-003) |
 
 Out of scope: a copy of the whole register (19,070 people on 2026-12-28), a licence's category or a player's ranking, other
-country's register, and the toggle's third state and the SSTZ division themselves (#1648, its own spec).
+country's register, and the toggle's third state and the SSTZ pool with its categories (#1648, its own spec).
 
 ## Requirements
 
@@ -219,7 +219,7 @@ country's register, and the toggle's third state and the SSTZ division themselve
   5. The red flag changes nothing else: not the toggle Off / Klub / SSTZ, the player's division, the draw, the standings or
      who advances. It never blocks a start or a lock. Only a person sets "SSTZ".
   6. A person whose licence is not active or unknown gives no flag; the player is still in "Na kontrolu" (DET-006) and stays
-     in the normal division.
+     in the normal pool.
 - **Default:** red is the theme's `--danger` and orange its accent `--primary` (PLT-012; the app uses no WTT branding). The
   text differs too, so the two can be told apart without colour.
 - **History:** 2026-12-28: new, owner's request ("an autoflag in the players section"). 2026-12-28: owner's answer to Q1
@@ -236,8 +236,8 @@ country's register, and the toggle's third state and the SSTZ division themselve
      - **active:** "Potvrdiť ako SSTZ" also sets the player's toggle to "SSTZ" (#1648), in one transaction. When the toggle's
        own rules refuse the change, nothing is stored and the screen says why. A player marked "Klub" becomes "SSTZ" only
        after a confirmation that says so.
-     - **not active or unknown:** "Potvrdiť, ostáva v bežnej kategórii" changes no toggle: the player is placed in the normal
-       division like anyone else.
+     - **not active or unknown:** "Potvrdiť, ostáva medzi bežnými" changes no toggle: the player stays in the normal pool
+       and is placed in its categories like anyone else.
 
      Detection never sets "Klub"; that stays a mark set by hand (ADM-018).
   2. "Iná osoba" rejects all people found for the player: the flag goes and the toggle does not change. A later check of
@@ -252,14 +252,16 @@ country's register, and the toggle's third state and the SSTZ division themselve
      number or a birth year. "Skontrolovať všetkých" writes one entry with the number of players.
   7. The requests follow PLT-001 (request id, validated input). A decision about a registration number that is no longer
      among the found people is refused (`409`, `CONFLICT`), unless it was typed in by hand (DET-011 item 3).
-  8. A player in the state "SSTZ" plays in the SSTZ division only. When that division is not opened, they do not play, unless
-     the organiser sets them back to "Off" by hand (DET-011 item 1). The rule itself belongs to #1648's spec.
-- **Depends on:** the "SSTZ" state and its division (#1648), whose spec comes first. Until #1648 is built this requirement is
+  8. A player in the state "SSTZ" is in the SSTZ pool and plays only in its categories. When none of them is started, they do
+     not play, unless the organiser sets them back to "Off" by hand (DET-011 item 1). The rule itself belongs to #1648's
+     spec. A red flag alone (DET-007) moves nobody to that pool.
+- **Depends on:** the "SSTZ" state and its pool (#1648), whose spec comes first. Until #1648 is built this requirement is
   not built; the check, the section and the flag (DET-001 to DET-007) work without it.
 - **History:** 2026-12-28: new; settled by default, 2026-12-28. 2026-12-28: owner's answer to Q3: a confirmed player becomes
   "SSTZ", not "Klub"; items 1, 3, 4 and 5 changed. The confirmation for a player marked "Klub" settled by default.
-  2026-12-28: owner's answers (#1654): a person found with an inactive licence is shown, but the player goes into the normal
-  division (item 1); "SSTZ" players do not play without an SSTZ division (item 8). An unknown licence counts as not active,
+  2026-12-28: owner's answers (#1654): a person found with an inactive licence is shown, but the player stays with the
+  normal ones (item 1); "SSTZ" players do not play when no SSTZ category is started (item 8). 2026-12-28: owner: the SSTZ is
+  "a completely different pool of people" whose "categories work as before": items 1 and 8 say pool, not division. An unknown licence counts as not active,
   and the second sentence of item 2, settled by default.
 
 ### DET-009 Detections are for the organiser only and go with the player's data
