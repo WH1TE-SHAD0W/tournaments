@@ -71,8 +71,10 @@ const NO_DETECTION: Detection = {
   licenceUntil: null, licenceActive: null, licenceOverride: null, autoCheck: true,
 };
 
-function groupOf({ decision, state }: Detection, memberState: MemberState): DetectionPlayerView['group'] {
+function groupOf({ decision, state, decidedNumbers }: Detection, memberState: MemberState): DetectionPlayerView['group'] {
   if (decision) return decision;
+  // DET-008 item 2: numbers without a decision are left only by a new finding that asks again, whatever the state.
+  if (decidedNumbers.length > 0) return 'to_check';
   // DET-008 item 4: a state set by hand without a decision is listed under "Potvrdení".
   if (memberState !== 'off') return 'confirmed';
   if (state === 'found' || state === 'manual_review') return 'to_check';

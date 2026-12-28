@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { licenceStatus, matchRegistry, type RegistryMatches, type RegistryPlayer } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
-import { players, type Player } from '../registration/schema.js';
+import { players, type MemberState, type Player } from '../registration/schema.js';
 import { tournaments } from '../tournament/schema.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { withoutHarm } from './queue.js';
@@ -46,9 +46,11 @@ export function reopens(
   decided: Pick<PlayerDetection, 'decision' | 'decidedNumbers' | 'licenceActive'>,
   people: readonly DetectedPerson[],
   tournamentDate: string,
+  memberState: MemberState,
 ): boolean {
   if (decided.decision === 'rejected') return people.some((person) => !decided.decidedNumbers.includes(person.number));
-  if (decided.decision !== 'confirmed' || decided.licenceActive === true) return false;
+  // A confirmed player who is already "SSTZ" leaves nothing to decide.
+  if (decided.decision !== 'confirmed' || decided.licenceActive === true || memberState === 'sstz') return false;
   return people.some((person) => decided.decidedNumbers.includes(person.number) && licenceStatus(person.licenceUntil, tournamentDate) === 'valid');
 }
 

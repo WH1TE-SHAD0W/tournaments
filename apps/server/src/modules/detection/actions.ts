@@ -210,6 +210,8 @@ export async function decide(db: Db, actor: DetectionActor, playerId: string, in
     if (input.decision === 'confirmed') {
       requireUndecided(first.detection);
       active = confirmedActive(first.player, first.detection, input, tournament.date);
+      // The screen may be old: never do something else than the tapped button said.
+      if (active !== input.sstz) throw new AppError(409, ERROR_CODES.CONFLICT, 'sstz');
       if (active && state !== 'sstz') {
         if (state === 'club' && input.confirmClub !== true) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'club');
         await setMemberState(tx, playerId, 'sstz', actor.who, actor.tournamentId);

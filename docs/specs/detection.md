@@ -364,7 +364,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   not built; the check, the section and the flag (DET-001 to DET-007) work without it.
 - **Default:** a decision is taken back before another is made (`409`, `CONFLICT`). Taking back a confirmation sets "Off" only
   when that confirmation set "SSTZ" (its audit entry says so), so a state set by hand before it stays. Confirmed by hand
-  with no active licence, typed or set by hand, a player stays in the normal pool.
+  with no active licence, typed or set by hand, a player stays in the normal pool. A request says whether the button was for an
+  active licence, and is refused (`409`, `CONFLICT`) when that no longer holds. A confirmed player who is already "SSTZ" keeps
+  the decision when a licence becomes active; a decision asked again puts the player in "Na kontrolu" whatever their state.
+  Taking back a confirmation of an "SSTZ" player asks first.
 - **History:** 2026-12-28: new; settled by default, 2026-12-28. 2026-12-28: owner's answer to Q3: a confirmed player becomes
   "SSTZ", not "Klub"; items 1, 3, 4 and 5 changed. The confirmation for a player marked "Klub" settled by default.
   2026-12-28: owner's answers (#1654): a person found with an inactive licence is shown, but the player stays with the

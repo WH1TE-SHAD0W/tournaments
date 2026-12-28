@@ -67,7 +67,7 @@ type Json = { json: () => Promise<unknown> };
 type Write = (args?: unknown, options?: { init: RequestInit }) => Promise<Json & { status: number }>;
 /** DET-008, DET-011 item 3: confirm a person (found, typed by hand or none), reject, or take the decision back. */
 export type DecisionInput =
-  | { decision: 'confirmed'; number?: string; typed?: boolean; confirmClub?: boolean }
+  | { decision: 'confirmed'; number?: string; typed?: boolean; confirmClub?: boolean; sstz: boolean }
   | { decision: 'rejected' }
   | { decision: null };
 interface DetectionRoutes {

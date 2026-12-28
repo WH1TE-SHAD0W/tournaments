@@ -15,6 +15,8 @@ export const decisionSchema = z.union([
     number: z.string().regex(/^\d{1,10}$/).optional(),
     typed: z.boolean().optional(),
     confirmClub: z.boolean().optional(),
+    /** What the button said: whether this confirmation is for an active licence, so sets "SSTZ" (DET-008 item 1). */
+    sstz: z.boolean(),
   }),
   z.strictObject({ decision: z.literal('rejected') }),
   z.strictObject({ decision: z.null() }),

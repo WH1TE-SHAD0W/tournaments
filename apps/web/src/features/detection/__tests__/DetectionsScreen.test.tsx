@@ -277,7 +277,7 @@ describe('DET-008 and DET-011: the organiser decides', () => {
     await show();
     expect(screen.getByRole('button', { name: 'Potvrdiť, ostáva medzi bežnými' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Potvrdiť ako SSTZ' }));
-    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'confirmed', number: '00001' })]));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'confirmed', number: '00001', sstz: true })]));
   });
 
   it('DET-008 AC1: a "Klub" player is asked first', async () => {
@@ -286,7 +286,7 @@ describe('DET-008 and DET-011: the organiser decides', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Potvrdiť ako SSTZ' }));
     expect(sent).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Áno, zmeniť na SSTZ' }));
-    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'confirmed', number: '00001', confirmClub: true })]));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'confirmed', number: '00001', confirmClub: true, sstz: true })]));
   });
 
   it('DET-008 AC2: "Iná osoba" rejects all of them', async () => {
@@ -303,6 +303,8 @@ describe('DET-008 and DET-011: the organiser decides', () => {
     expect(screen.getByText('Potvrdený.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Potvrdiť/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Zrušiť rozhodnutie' }));
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Áno, zrušiť rozhodnutie' }));
     await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: null })]));
   });
 
@@ -316,7 +318,7 @@ describe('DET-008 and DET-011: the organiser decides', () => {
     expect(row.getByText('Číslo má 1 až 10 číslic.')).toBeTruthy();
     fireEvent.change(row.getByLabelText('Registračné číslo (nepovinné)'), { target: { value: '4242' } });
     fireEvent.click(row.getByRole('button', { name: 'Potvrdiť ručne, ostáva medzi bežnými' }));
-    await waitFor(() => expect(sent).toEqual([sentDecision('p3', { decision: 'confirmed', number: '4242', typed: true })]));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p3', { decision: 'confirmed', number: '4242', typed: true, sstz: false })]));
   });
 
   it('DET-011 AC1: the state Off / Klub / SSTZ is set here too', async () => {

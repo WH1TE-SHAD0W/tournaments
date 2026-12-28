@@ -15,11 +15,11 @@ interface Props {
  * The confirm button: it says what it does before the tap. A "Klub" player who would become "SSTZ" is asked first
  * (DET-008 item 1). Composed from the console's buttons and the state toggle's question (ADR 0015).
  */
-function Confirm({ player, active, label, input, busy, run }: Props & { active: boolean; label: string; input: Extract<DecisionInput, { decision: 'confirmed' }> }) {
+function Confirm({ player, active, label, input, busy, run }: Props & { active: boolean; label: string; input: Omit<Extract<DecisionInput, { decision: 'confirmed' }>, 'sstz'> }) {
   const { t } = useTranslation('detections');
   const [asking, setAsking] = useState(false);
   const club = active && player.memberState === 'club';
-  const send = () => run(() => setDecision(player.id, club ? { ...input, confirmClub: true } : input));
+  const send = () => run(() => setDecision(player.id, { ...input, ...(club ? { confirmClub: true } : {}), sstz: active }));
   if (asking) {
     return (
       <div className="detection-offer" role="group" aria-label={t('decide.askClub.confirm')}>
@@ -61,12 +61,32 @@ export function DecisionControls({ player, busy, run }: Props) {
   const { t } = useTranslation('detections');
   const id = useId();
   const [number, setNumber] = useState('');
+  const [askingUndo, setAskingUndo] = useState(false);
 
   if (player.decision !== null) {
+    const undo = () => {
+      setAskingUndo(false);
+      run(() => setDecision(player.id, { decision: null }));
+    };
+    // Taking back a confirmation may set the player "Off", out of their category and group: that is asked first.
+    const mayMove = player.decision === 'confirmed' && player.memberState === 'sstz';
+    if (askingUndo) {
+      return (
+        <div className="detection-offer" role="group" aria-label={t('decide.askUndo.confirm')}>
+          <p>{t('decide.askUndo.text')}</p>
+          <button type="button" className="admin-secondary-button" autoFocus onClick={() => setAskingUndo(false)}>
+            {t('decide.askClub.cancel')}
+          </button>
+          <button type="button" className="admin-secondary-button" disabled={busy} onClick={undo}>
+            {t('decide.askUndo.confirm')}
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="detection-controls detection-decision">
         <span>{t(`decide.made.${player.decision}`)}</span>
-        <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => run(() => setDecision(player.id, { decision: null }))}>
+        <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => (mayMove ? setAskingUndo(true) : undo())}>
           {t('decide.undo')}
         </button>
       </div>
@@ -76,7 +96,7 @@ export function DecisionControls({ player, busy, run }: Props) {
   const valid = typed === '' || /^\d{1,10}$/.test(typed);
   const known = player.people.find((person) => person.number === typed);
   const active = activeFor(player, known);
-  const input: Extract<DecisionInput, { decision: 'confirmed' }> = typed === '' ? { decision: 'confirmed' } : { decision: 'confirmed', number: typed, typed: true };
+  const input: Omit<Extract<DecisionInput, { decision: 'confirmed' }>, 'sstz'> = typed === '' ? { decision: 'confirmed' } : { decision: 'confirmed', number: typed, typed: true };
   return (
     <div className="detection-decision">
       <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => run(() => setDecision(player.id, { decision: 'rejected' }))}>

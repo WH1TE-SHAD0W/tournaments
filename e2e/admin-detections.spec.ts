@@ -71,6 +71,7 @@ test.describe('DET-006: the Detekcie section', () => {
     await page.goto(`${web}/admin/t/current/detections`);
     await page.getByRole('searchbox').fill('vlcek');
     await page.getByRole('button', { name: 'Zrušiť rozhodnutie' }).click();
+    await page.getByRole('button', { name: 'Áno, zrušiť rozhodnutie' }).click();
     await expect(page.getByText('Potvrdený.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Potvrdiť ako SSTZ' }).first()).toBeVisible();
 

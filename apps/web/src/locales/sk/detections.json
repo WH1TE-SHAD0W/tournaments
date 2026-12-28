@@ -123,6 +123,10 @@
       "confirmed": "Potvrdený.",
       "rejected": "Zamietnutý."
     },
+    "askUndo": {
+      "text": "Ak hráča do SSTZ presunulo toto potvrdenie, vráti sa na Off: vypadne z kategórie a skupiny SSTZ a neodohrané zápasy sa zmažú.",
+      "confirm": "Áno, zrušiť rozhodnutie"
+    },
     "askClub": {
       "text": "Hráč je označený Klub. Potvrdením sa stane SSTZ: vypadne z kategórie a skupiny medzi bežnými.",
       "confirm": "Áno, zmeniť na SSTZ",

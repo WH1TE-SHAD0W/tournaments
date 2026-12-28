@@ -33,7 +33,7 @@ Association (SSTZ), with the evidence, and overruling the check by hand (DET-006
 - **Potvrdiť, ostáva medzi bežnými** (licence not active or unknown): the person is noted; nothing else changes.
 - **Iná osoba**: rejects everybody found. A later check that finds a new number asks you again.
 - **Potvrdiť ručne**: for anyone, with or without a registration number you type (it is not looked up).
-- **Zrušiť rozhodnutie**: takes a decision back. If your confirmation made the player SSTZ, they are **Off** again.
+- **Zrušiť rozhodnutie**: takes a decision back. If your confirmation made the player SSTZ, they are **Off** again (you are asked first).
 - **Off / Klub / SSTZ**: the player's state by hand, the same as in **Hráči**.
 
 The players list then shows an orange **SSTZ ✓** for everybody whose state is SSTZ, and their number.

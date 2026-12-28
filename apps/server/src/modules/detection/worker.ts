@@ -4,7 +4,7 @@ import { matchRegistry } from '@tournaments/rules';
 import { DB_CONNECT_TIMEOUT_MS, type Db } from '../../lib/db.js';
 import { errorClass, errorCode } from '../../lib/error-info.js';
 import type { Logger } from '../../lib/logger.js';
-import { players } from '../registration/schema.js';
+import { memberStateOf, players } from '../registration/schema.js';
 import { tournaments } from '../tournament/schema.js';
 import type { Clock, Pace } from './pace.js';
 import { DETECTION_CHANNEL, holdQueue, NUDGE, queueState, waitingPlayers, type WaitingPlayer } from './queue.js';
@@ -98,7 +98,7 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
       const found = matchRegistry<DetectedPerson>(registryPlayer(locked.player), step.people, date);
       const people = found.matches.slice(0, MAX_KEPT_PEOPLE).map((match) => match.person);
       // DET-008 item 2: a new finding puts a decided player back to "Na kontrolu"; the decision is then made again.
-      const asksAgain = reopens(locked.detection, people, date);
+      const asksAgain = reopens(locked.detection, people, date, memberStateOf(locked.player));
       const decided = asksAgain ? { ...locked.detection, decision: null } : locked.detection;
       await tx
         .update(playerDetections)
