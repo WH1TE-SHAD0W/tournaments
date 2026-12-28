@@ -7,7 +7,7 @@ import { createLogger } from '../../../lib/logger.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { createPace } from '../pace.js';
-import { nudgeQueue } from '../queue.js';
+import { nudgeQueue, queueState } from '../queue.js';
 import { createFakeRegister, RegisterError, type PlayerRegister } from '../register.js';
 import { playerDetections } from '../schema.js';
 import { startDetectionWorker } from '../worker.js';
@@ -39,8 +39,8 @@ describe('the worker of the register checks', () => {
     return () => ((picked += 1) === 1 ? 0 : 1);
   }
 
-  function start(server: string, options: { pauseMs?: number; longestMs?: number; answerMs?: number; fail?: () => void; lookEveryMs?: number; requests?: number } = {}) {
-    const { pauseMs = 20, longestMs = pauseMs * 2, answerMs = 10, lookEveryMs = 60_000, requests = 1 } = options;
+  function start(server: string, options: { pauseMs?: number; longestMs?: number; answerMs?: number; fail?: () => void; lookEveryMs?: number; requests?: number; startMs?: number } = {}) {
+    const { pauseMs = 20, longestMs = pauseMs * 2, answerMs = 10, lookEveryMs = 60_000, requests = 1, startMs = 0 } = options;
     const fake = createFakeRegister([person('Vlček Ján')]);
     const worker = startDetectionWorker({
       db: t.db,
@@ -48,7 +48,7 @@ describe('the worker of the register checks', () => {
       logger: createLogger((line) => lines.push(line)),
       cacheDays: 7,
       timing: { lookEveryMs, tryAgainMs: 50 },
-      pace: () => createPace({ now: Date.now, sleep: (ms) => new Promise((done) => setTimeout(done, ms)) }, { minMs: pauseMs, maxMs: longestMs, startMs: 0 }, options.longestMs ? firstShort() : undefined),
+      pace: () => createPace({ now: Date.now, sleep: (ms) => new Promise((done) => setTimeout(done, ms)) }, { minMs: pauseMs, maxMs: longestMs, startMs }, options.longestMs ? firstShort() : undefined),
       register: (hooks): PlayerRegister => ({
         // Like the real one: a search can take several requests, each with its own turn.
         async search(query) {
@@ -124,6 +124,30 @@ describe('the worker of the register checks', () => {
     const gaps = asked.slice(1).map((q, i) => q.at - asked[i]!.at);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(395);
     expect(lines.join('')).not.toMatch(/vl[cč]ek/i);
+  });
+
+  it('DET-003 AC5: a refusal met while the database was away is known to every server, whichever gets the queue next', async () => {
+    const away = 'ALTER TABLE registry_searches RENAME TO away';
+    let refusals = 0;
+    start('a', {
+      answerMs: 300,
+      fail: () => {
+        refusals += 1;
+        throw new RegisterError('REFUSED');
+      },
+    });
+    await register(t.db, NAMES[0]!);
+    await until(() => expect(asked).toHaveLength(1));
+    // As in reality, the pause of a server that takes over is longer than the time after which the other one tries again.
+    start('b', { startMs: 1000 });
+    await t.pool.query(away); // the refusal arrives now and cannot be stored
+    await until(() => expect(lines.join('')).toContain('detection worker failed'));
+    await t.pool.query('ALTER TABLE away RENAME TO registry_searches');
+    await until(async () => expect((await queueState(t.db, new Date())).state).toBe('stopped'));
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(refusals).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(await waiting()).toBe(1);
   });
 
   it('DET-001 AC1: an idle worker is woken by a new player and does not wait for its next look', async () => {

@@ -472,7 +472,7 @@ describe('the queue of the register checks', () => {
       await editPlayer(t.db, id, { name: 'Ján Novák' });
       expect((await t.db.select().from(registrySearches)).map((r) => r.word)).toEqual([]);
       await harness(t.db, people).drive();
-      // The same words in another spelling are the same searches: nothing is asked again.
+      // The same two words the other way round: the answer for "novak" is kept, and only the new last word is asked.
       await editPlayer(t.db, id, { name: 'NOVÁK Ján' });
       const h = harness(t.db, people);
       await h.drive();

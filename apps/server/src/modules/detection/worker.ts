@@ -42,6 +42,16 @@ export interface WorkerMemory {
   hold: Date | 'stopped' | null;
 }
 
+/**
+ * Writes a wait or a stop that is remembered. It stays remembered until it is stored, so nothing is asked before that. The
+ * later end counts, so a server may write it whether or not it has the queue.
+ */
+async function storeHold(db: Db, memory: WorkerMemory, now: Date): Promise<void> {
+  if (memory.hold === null) return;
+  await holdQueue(db, memory.hold, now);
+  memory.hold = null;
+}
+
 /** What one step did: `asked` means go on at once, `until` when there is something to do, `null` when only a message can say. */
 export type StepResult = { did: 'asked' } | { did: 'nothing'; until: number | null };
 
@@ -55,13 +65,7 @@ const sameQuery = (step: SearchStep, query: RegisterQuery) =>
 export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> } {
   const { db, register, pace, clock, cacheDays, logger, random = Math.random, memory = { hold: null } } = deps;
   const now = () => new Date(clock.now());
-
-  /** Writes a wait or a stop. It is remembered until it is stored, so nothing is asked before that. */
-  async function hold(): Promise<void> {
-    if (memory.hold === null) return;
-    await holdQueue(db, memory.hold, now());
-    memory.hold = null;
-  }
+  const hold = () => storeHold(db, memory, now());
 
   const planOf = (player: WaitingPlayer, stored: ReadonlyMap<string, StoredSearch>) => nextSearchStep(registryPlayer(player), stored, player.date);
 
@@ -183,7 +187,10 @@ export function createChecker(deps: CheckerDeps): { step(): Promise<StepResult> 
 const WORKER_LOCK = 0x7373747a;
 /** How often an idle or waiting worker looks by itself, should a message have been lost. */
 const LOOK_EVERY_MS = 30_000;
-/** How long another server waits before it asks for the lock again, and a failed step before the next one. */
+/**
+ * How long another server waits before it asks for the lock again, and a failed step before the next one. Shorter than the
+ * first pause of a server that takes over (at least 16 seconds), so a refusal that could not be stored is stored before that.
+ */
 const TRY_AGAIN_MS = 15_000;
 
 export interface DetectionWorkerOptions extends Pick<CheckerDeps, 'db' | 'cacheDays' | 'logger'> {
@@ -241,6 +248,8 @@ export function startDetectionWorker(options: DetectionWorkerOptions): { stop():
     });
     try {
       await own.connect();
+      // Before the lock: another server may get the queue first, and must know of a refusal that this one could not store.
+      await storeHold(db, memory, new Date());
       for (;;) {
         const { rows } = await own.query<{ mine: boolean }>('SELECT pg_try_advisory_lock($1) AS mine', [WORKER_LOCK]);
         if (rows[0]?.mine) break;
