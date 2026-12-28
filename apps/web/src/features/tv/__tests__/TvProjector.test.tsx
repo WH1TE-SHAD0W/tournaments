@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { liveKeys, type LiveTableEntry } from '@/lib/live';
 import { fakeLiveClient, okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import { ProjectorTableCard } from '../ProjectorTableCard';
+import { TvFit } from '../TvFit';
 import { TvScreen } from '../TvScreen';
 import { TV_CONTROLS_MS } from '../useTvAwake';
 import { TV_PROJECTOR_STANDINGS, tvStandingsPages } from '../rotation';
@@ -353,5 +354,21 @@ describe("DSH-007 AC18: the projector's sizes", () => {
         expect(zoom * (first * 76 + 16 + 22), `${first} in ${area.height}`).toBeLessThanOrEqual(area.height);
       }
     }
+  });
+});
+
+describe('DSH-007 AC1: a page fits from its first frame', () => {
+  it('DSH-007 AC1: a taller page is scaled as soon as it comes, before any resize is reported', () => {
+    let height = 600;
+    const sizes = { clientWidth: 1720, clientHeight: 700, scrollWidth: 1720 };
+    const spies = Object.entries(sizes).map(([key, value]) => vi.spyOn(HTMLElement.prototype, key as 'clientWidth', 'get').mockReturnValue(value));
+    spies.push(vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height));
+    const { container, rerender } = render(<TvFit>1</TvFit>);
+    const scale = () => container.querySelector<HTMLElement>('.tv-fit')!.dataset.scale;
+    expect(scale()).toBe('1');
+    height = 1000;
+    rerender(<TvFit>2</TvFit>);
+    expect(scale()).toBe('0.7');
+    spies.forEach((spy) => spy.mockRestore());
   });
 });

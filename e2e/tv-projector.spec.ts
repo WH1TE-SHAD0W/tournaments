@@ -99,18 +99,16 @@ test.describe('DSH-007 AC18: the projector mode', () => {
     await expect(toggle).toHaveAttribute('data-awake', 'true');
   });
 
-  test('DSH-007 AC18, AC16: a small projector and a phone never scroll sideways', async ({ page }) => {
-    test.setTimeout(90_000);
-    const { web } = stack!.fixture;
-    await page.goto(`${web}/t/current/tv`);
-    for (const look of ['standard', 'projector']) {
-      await page.evaluate((l) => localStorage.setItem('tv-look:current', l), look);
+  for (const look of ['standard', 'projector']) {
+    test(`DSH-007 AC18, AC16: a small projector and a phone never scroll sideways (${look})`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.addInitScript((l) => localStorage.setItem('tv-look:current', l), look);
+      await page.goto(`${stack!.fixture.web}/t/current/tv`);
+      await expect(page.locator(look === 'projector' ? '.tv-wall-card' : '.tv-court-card').first()).toBeVisible();
       for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]] as const) {
         await page.setViewportSize({ width, height });
-        await page.goto(`${web}/t/current/tv`);
-        await expect(page.locator('.tv-wall-card, .tv-court-card').first()).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${look} ${width}×${height}`).toBeLessThanOrEqual(width);
+        await expect.poll(() => page.evaluate(() => [window.innerWidth, Math.max(0, document.documentElement.scrollWidth - window.innerWidth)]), { message: `${width}×${height}` }).toEqual([width, 0]);
       }
-    }
-  });
+    });
+  }
 });
