@@ -4,7 +4,7 @@ The schema **as built on `main`** (migrations `0000` to `0016`, checked against 
 2026, #684). Source of truth: the Drizzle schemas re-exported by `apps/server/src/db/schema.ts` and the
 SQL in `apps/server/migrations/`. Any change to a table, column, type, default, nullability, index,
 constraint or stored value is a gated decision (AGENTS.md §1 item 5), and there are no migrations after
-the 27 December freeze. Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
+the 27 December freeze, except the SSTZ ones of #1648 (owner's decision, 28 December 2026). Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
 
 ## Conventions (ADR 0010)
 - Drizzle, one schema file per module (`apps/server/src/modules/<module>/schema.ts`; `divisions` also
@@ -435,8 +435,9 @@ approved schema change, allowed after the freeze by the owner's decision of 28 D
 player's pool follows from their state and is not stored.
 `players.club_player` stays until one release later. Every write sets both columns through `memberStateColumns`
 (`apps/server/src/modules/registration/schema.ts`), so the image before this migration works on the migrated database and
-reads the right mark after a rollback. That image writes only `club_player`: after a rollback in which marks were changed,
-run this before the newer image starts again:
+reads the right mark after a rollback. That image writes only `club_player`, so a mark it sets on the migrated database
+(after a rollback, or while a deploy has migrated but the old app still runs) is missing from `member_state`. Nothing reads
+`member_state` yet. This brings it back in step, once every node runs the newer image:
 `UPDATE players SET member_state = CASE WHEN club_player THEN 'club' ELSE 'off' END::member_state WHERE club_player <> (member_state = 'club');`
 
 ### Attendance (migration 0030, #1477)
