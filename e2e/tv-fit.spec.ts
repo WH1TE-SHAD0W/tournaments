@@ -516,9 +516,9 @@ async function projectorProblems(page: Page): Promise<string[]> {
       document.querySelectorAll(selector).forEach((el) => {
         if (!inside(el, box)) out.push(`cut off: ${el.getAttribute('class')} "${el.textContent?.slice(0, 30)}"`);
       });
-    within('.tv-fit-inner > *, .tv-wall-card, .tv-group-card, .tv-bracket .sheet-box', room);
+    within('.tv-fit-inner > *, .tv-wall-card, .tv-group-card, .tv-playoff-match, .tv-playoff-map, .tv-playoff-podium li', room);
     within('.tv-header *', header);
-    document.querySelectorAll('.tv-fit-inner .tv-wall-card, .tv-fit-inner .tv-group-card').forEach((card) => {
+    document.querySelectorAll('.tv-fit-inner :is(.tv-wall-card, .tv-group-card, .tv-playoff-match, .tv-playoff-podium li)').forEach((card) => {
       const box = card.getBoundingClientRect();
       card.querySelectorAll('*:not(.sr-only)').forEach((el) => {
         if (!inside(el, box) || (el instanceof HTMLElement && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1)) out.push(`overflows its card: ${el.getAttribute('class')} "${el.textContent?.slice(0, 30)}"`);
@@ -726,8 +726,22 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
 
     // DSH-007 AC18: the large bracket in the projector mode.
     await checkProjector(page, s.web, testInfo, 'bracket');
-    // The same on smaller projectors: the bracket's own frame would hide what does not fit.
+    // The other division's bracket has its turn in the next round (a key from the last step), and its parts fit too.
     await page.evaluate(() => localStorage.setItem('tv-look:current', 'projector'));
+    await page.goto(`${s.web}/t/current/tv`);
+    await expect(page.locator('.tv-wall-card').first()).toBeVisible({ timeout: 30_000 });
+    const turns = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press('ArrowRight');
+      const playoff = page.locator('.tv-fit-inner > .tv-playoff');
+      if ((await main.getAttribute('data-view')) !== 'bracket') continue;
+      await expect(playoff).toBeVisible();
+      turns.add((await playoff.getAttribute('data-division-id')) ?? '');
+      await expect.poll(() => projectorProblems(page), { message: `projector, bracket step ${i + 1}` }).toEqual([]);
+    }
+    expect([...turns].sort()).toEqual([MEN, WOMEN].sort());
+
+    // The same on smaller projectors.
     for (const [width, height] of [[1280, 720], [1536, 864]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`${s.web}/t/current/tv`);

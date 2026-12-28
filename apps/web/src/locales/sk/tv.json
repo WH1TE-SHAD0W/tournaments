@@ -108,7 +108,8 @@
     "names": {
       "tables": "Stoly",
       "standings": "{{title}}, strana {{page}} / {{pages}}",
-      "bracket": "{{title}} — {{division}}"
+      "bracket": "{{title}} — {{division}}",
+      "bracketPart": "{{title}} — {{division}}, strana {{page}} / {{pages}}"
     }
   },
   "progress": {
@@ -136,5 +137,21 @@
     "colon": ":",
     "page": "Strana",
     "pageOf": "{{page}} / {{pages}}"
+  },
+  "playoff": {
+    "map": "Pavúk {{size}}",
+    "mapLabel": "Prehľad pavúka pre {{size}} hráčov: {{round}}, strana {{page}} / {{pages}}",
+    "range": "{{from}}–{{to}} / {{total}}",
+    "waiting": "ČAKÁ SA",
+    "match": "{{round}}: {{a}} proti {{b}}",
+    "setsAndPoints": "SETY · BODY",
+    "and": "a",
+    "short": {
+      "playIn": "PK",
+      "eighth": "OF",
+      "quarter": "ŠF",
+      "semi": "SF",
+      "final": "F"
+    }
   }
 }

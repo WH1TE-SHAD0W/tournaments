@@ -15,7 +15,9 @@ import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
 import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
-import { tvBracketZoom, tvProjectorBracketZoom } from './bracket-zoom';
+import { tvBracketZoom } from './bracket-zoom';
+import { playoffParts } from './playoff-parts';
+import { ProjectorPlayoff } from './ProjectorPlayoff';
 import { TV_PROJECTOR_STANDINGS, TV_STAGE, tvDivisionStandingsPages, tvSlide, tvTablePages, type TvSlide } from './rotation';
 import { useTvRotation } from './useTvRotation';
 import { useTvAwake } from './useTvAwake';
@@ -141,8 +143,17 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const standingsKeys = area
     ? standingsPages.map((p, i) => `${p.division.id}:${i - standingsPages.findIndex((first) => first.division.id === p.division.id)}`)
     : groups.length > 0 ? ['all'] : [];
+  // DSH-007 item 18: in the projector mode a bracket is shown in parts, each a step of the round.
+  const playoffs = new Map(projector ? brackets.map((d) => [d.id, playoffParts(d)] as const) : []);
   const rotation = useTvRotation(
-    { standings: standingsKeys, brackets: brackets.map((d) => d.id), sponsors: sponsors.length > 0, support: !!support, pages: pages.length },
+    {
+      standings: standingsKeys,
+      brackets: brackets.map((d) => d.id),
+      bracketParts: Object.fromEntries([...playoffs].map(([id, { parts }]) => [id, parts.length])),
+      sponsors: sponsors.length > 0,
+      support: !!support,
+      pages: pages.length,
+    },
     tournamentId,
     now,
   );
@@ -161,13 +172,25 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     supportShown.current = view === 'support' && !projector;
   }, [view, projector]);
   const shownBracket = brackets.find((d) => d.id === rotation.position.turn);
-  // The page pill (#1318): the tables' pages, or the standings pages counted across the divisions.
+  // The tables' read has the score of each match in play too, for the moments before or without the live feed.
+  const scores = new Map<string, LiveScore>();
+  for (const { current } of tables.data?.tables ?? []) {
+    if (!current) continue;
+    const { sets, points, setIndex, server, timeoutEndsAt } = current;
+    scores.set(current.matchId, { match: current.matchId, sets: [sets[0] ?? 0, sets[1] ?? 0], points: [points[0] ?? 0, points[1] ?? 0], setIndex, server, timeoutEndsAt });
+  }
+  live.forEach((score, matchId) => scores.set(matchId, score));
+  const shownParts = shownBracket && playoffs.get(shownBracket.id);
+  const partsCount = shownParts?.parts.length ?? 1;
+  // The page pill (#1318): the tables' pages, the standings pages counted across the divisions, or a bracket's parts.
   const pill =
     view === 'tables' && pages.length > 1
       ? { page: page + 1, pages: pages.length }
       : view === 'standings' && standingsCount > 1
         ? { page: page + 1, pages: standingsCount }
-        : null;
+        : view === 'bracket' && partsCount > 1
+          ? { page: page + 1, pages: partsCount }
+          : null;
   const fullscreen = useFullscreen();
   const { awake, bar: controlsRef, toggle: toggleRef, guard } = useTvAwake(area !== null);
 
@@ -184,7 +207,10 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   /** A page's name on the controls (item 9). */
   const nameOf = (s: TvSlide) => {
     if (s.view === 'tables') return t('controls.names.tables');
-    if (s.view === 'bracket' && shownBracket) return t('controls.names.bracket', { title: titleOf(s), division: shownBracket.name });
+    if (s.view === 'bracket' && shownBracket) {
+      const names = { title: titleOf(s), division: shownBracket.name };
+      return partsCount > 1 ? t('controls.names.bracketPart', { ...names, page: s.page + 1, pages: partsCount }) : t('controls.names.bracket', names);
+    }
     if (s.view === 'standings' && standingsCount > 1) return t('controls.names.standings', { title: titleOf(s), page: s.page + 1, pages: standingsCount });
     return titleOf(s);
   };
@@ -204,7 +230,9 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         </div>
       );
     }
-    if (s.view === 'bracket' && shownBracket) return <TvBracket division={shownBracket} live={live} room={projector ? (area ?? TV_STAGE) : null} />;
+    if (s.view === 'bracket' && shownBracket) {
+      return shownParts ? <ProjectorPlayoff division={shownBracket} parts={shownParts} index={s.page} live={scores} /> : <TvBracket division={shownBracket} live={live} />;
+    }
     if (s.view === 'sponsors') return <TvSponsors sponsors={sponsors} />;
     if (s.view === 'support' && tournament && support) return <TvSupport support={support} tournamentName={tournament.name} />;
     return <TvTables query={tables} tables={pages[s.page] ?? []} live={live} now={serverNow} projector={projector} />;
@@ -216,7 +244,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
       <header className="tv-header">
         {projector ? (
           <ProjectorHeader
-            title={view === 'bracket' ? nameOf(slide) : titleOf(slide)}
+            title={view === 'bracket' && shownBracket ? t('controls.names.bracket', { title: titleOf(slide), division: shownBracket.name }) : titleOf(slide)}
             event={tournament ? [eventDateLabel(tournament.date), upper(tournament.name), upper(tournament.venue)].join(` ${t('separator')} `) : null}
             progress={progress}
             pill={pill}
@@ -347,14 +375,9 @@ function TvTables({
  * The bracket at TV scale (DSH-007 item 4): the public Playoffs tab's diagram (DSH-005, `DivisionBracket`) for one
  * division, scaled to fit the screen, with its live results and highlights. Full names only, never age or sex.
  */
-function TvBracket({ division, live, room }: {
-  division: PublicBracketDivision;
-  live: Map<string, LiveScore>;
-  /** The page's room in the projector mode, which draws the bracket as large as it allows; null in today's look. */
-  room: { width: number; height: number } | null;
-}) {
+function TvBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
   return (
-    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: room ? tvProjectorBracketZoom(division, room) : tvBracketZoom(division) }}>
+    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: tvBracketZoom(division) }}>
       <DivisionBracket division={division} live={live} />
     </section>
   );
