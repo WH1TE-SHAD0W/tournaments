@@ -148,8 +148,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-24: reactivating a withdrawn player keeps to the cap, settled by default, 2026-12-24 (#1603).
 
 ### REG-006 Everyone goes into one shared pool
-- **Status:** accepted
-- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1333 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`)
+- **Status:** implemented
+- **Delivered by:** #144 (item 3); items 1 and 2 on the server by #1317 (the latest phase on registration, import and accept; a start leaves the window open; `apps/server/src/modules/divisions/__tests__/phases.test.ts`), and on the screen by #1333 (a new player counts by the phase's age ranges, `countByRange`; the start confirmation no longer says it closes registration; `apps/web/src/features/divisions/__tests__/timeline-model.test.ts`, `__tests__/DivisionStages.test.tsx`); item 4 by #1669 (`latestPhase`; test `apps/server/src/modules/divisions/__tests__/pools.test.ts`)
 - **Acceptance:**
   1. A new player has no division (the pool) and is in the latest phase (DIV-012). Their division
      follows the phase's age ranges (DIV-001 item 7) and is fixed when that division starts (DIV-004
@@ -166,10 +166,11 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   status implemented.
   2026-12-28: owner's decision (#1648, spec #1666): item 4 refers to the two pools. Status back to accepted until its
   build, after the event.
+  2026-12-28: item 4 implemented via #1669; status implemented.
 
 ### REG-007 The admin adds, edits, withdraws and imports players
-- **Status:** accepted
-- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`); items 13 to 15 and the changes to items 8, 9 and 11 by #1643 (`showPersonalLink` in `service.ts`, `CurrentLinkDialog` in `PersonalLinkDialogs.tsx`; the same tests)
+- **Status:** implemented
+- **Delivered by:** item 1 (add, edit and withdraw) by #270 and #290, the audit actor being the signed-in admin (AC3, #290); item 2 by the preview #329, the saving #349 and the import screen #373 (`apps/web/src/features/players/ImportDialog.tsx`); item 3, the audit entries of every change, by #270, #290 and #349; item 4 by #1326 (ADM-019 item 2); items 5 and 6 on the server by #1410 (`readNameChoice` and `assertNicknameFree` in `apps/server/src/modules/registration/public-name.ts`, `markTakenNicknames` in `service.ts`; test `nickname.test.ts`); their screens by #1414 (`PlayerForm.tsx`, `ImportDialog.tsx`; tests `Nicknames.test.tsx`, `ImportClub.test.tsx`, `e2e/player-nickname.spec.ts`); item 7 by #1477 (`createPlayerInPool` in `service.ts`; test `arrived.test.ts`); a withdrawn player made active again (Default) by #1573 (`editPlayer` in `service.ts`; test `reactivate-player.test.ts`); items 8 to 12 by #1632 (`renewPersonalLink` in `service.ts`, `PersonalLinkDialogs.tsx`; tests `personal-link.test.ts`, `PersonalLink.test.tsx`, `e2e/admin-personal-link.spec.ts`); items 13 to 15 and the changes to items 8, 9 and 11 by #1643 (`showPersonalLink` in `service.ts`, `CurrentLinkDialog` in `PersonalLinkDialogs.tsx`; the same tests); item 16 by #1671 (`mapImportState` in `service.ts`; tests `club-players-admin.test.ts`, `ImportClub.test.tsx`)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -277,6 +278,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-25: items 13 to 15 and the changes to items 8, 9 and 11 delivered by #1643; status implemented.
   2026-12-28: owner's decision (#1648, spec #1666): item 16 refers to the three states. Status back to accepted until
   its build, after the event.
+  2026-12-28: item 16 delivered by #1671; status implemented.
 
 ### REG-008 A player can be shown publicly under a nickname
 - **Status:** implemented

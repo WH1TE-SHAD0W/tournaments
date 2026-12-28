@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
-import { sortSlovak } from '@/lib/sort';
+import { listedDivisions } from '../divisions/divisions-model';
 import { adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
 import { divisionFormatsKey, fetchDivisionFormats, saveDivisionFormat, type DivisionFormatRecord } from './setup-api';
@@ -46,7 +46,7 @@ export function DivisionFormatPanel({ settings }: DivisionFormatPanelProps) {
     queryFn: () => adminRequest(queryClient, fetchDivisionFormats),
     retry: false,
   });
-  const divisions = sortSlovak(query.data ?? [], (division) => division.name);
+  const divisions = listedDivisions(query.data ?? []);
   const [openId, setOpenId] = useState<string | null>(null);
   // `initial` is what the admin saw when the editor opened (or the value another admin set since); `typed` holds only the
   // values the admin changed.

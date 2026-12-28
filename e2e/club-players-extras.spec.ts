@@ -48,7 +48,7 @@ test.describe('ADM-019: club players shown around the mark, on the real server',
       await expect(clubRow.locator('.admin-club-badge')).toHaveText('Klub');
       await expect(page.getByRole('row', { name: new RegExp(other) }).locator('.admin-club-badge')).toHaveCount(0);
       await expect(page.getByText('Klub: 1', { exact: true })).toBeVisible();
-      await page.getByLabel('Filtrovať hráčov klubu').selectOption({ label: 'Len hráči klubu' });
+      await page.getByLabel('Filtrovať podľa Off / Klub / SSTZ').selectOption({ label: 'Len Klub' });
       await expect(page.getByRole('row', { name: new RegExp(club) })).toBeVisible();
       await expect(page.getByRole('row', { name: new RegExp(other) })).toHaveCount(0);
       await noSideScroll(page);

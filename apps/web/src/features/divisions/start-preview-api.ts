@@ -1,3 +1,4 @@
+import { poolOfState, type PlayerPool } from '@tournaments/rules';
 import { api } from '@/lib/api';
 import { adminKey } from '../admin/admin-api';
 
@@ -16,6 +17,8 @@ export interface StartPlayer {
   divisionManual: boolean;
   /** ADM-018: the admin's club-player mark, which the start confirmation's share warning counts (ADM-019 item 3). */
   clubPlayer: boolean;
+  /** DIV-015: the player's pool, from their state; a start takes only its category's own (item 3). */
+  pool: PlayerPool;
   /** Placed in a group: counts where stored, as the server's start set reads it (DIV-001 item 7). */
   inGroup: boolean;
   /** ADM-021: marked present; the start takes only present players (DIV-004 item 6). */
@@ -32,7 +35,7 @@ export const startPlayersKey = adminKey('players', 'start-preview');
 export async function fetchStartPlayers(): Promise<StartPlayer[]> {
   const res = await api.api.admin.players.$get({ query: {} });
   const body = (await res.json()) as unknown as {
-    players: Array<{ id: string; name: string; nickname?: string | null; age?: number | null; sex?: string | null; status: string; divisionId: string | null; phase?: number; divisionManual?: boolean; clubPlayer?: boolean; inGroup?: boolean; arrivedAt?: string | null }>;
+    players: Array<{ id: string; name: string; nickname?: string | null; age?: number | null; sex?: string | null; status: string; divisionId: string | null; phase?: number; divisionManual?: boolean; clubPlayer?: boolean; memberState?: 'off' | 'club' | 'sstz'; inGroup?: boolean; arrivedAt?: string | null }>;
   };
   return body.players.map((player) => ({
     id: player.id,
@@ -45,6 +48,7 @@ export async function fetchStartPlayers(): Promise<StartPlayer[]> {
     phase: player.phase ?? 1,
     divisionManual: player.divisionManual ?? false,
     clubPlayer: player.clubPlayer === true,
+    pool: poolOfState(player.memberState ?? 'off'),
     inGroup: player.inGroup === true,
     arrived: typeof player.arrivedAt === 'string',
   }));

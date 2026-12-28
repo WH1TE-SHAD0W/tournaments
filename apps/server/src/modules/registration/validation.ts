@@ -1,4 +1,4 @@
-import { playerStatusEnum } from './schema.js';
+import { memberStateEnum, playerStatusEnum } from './schema.js';
 import { z } from 'zod';
 
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
@@ -55,6 +55,11 @@ export const clubPlayerSchema = z.strictObject({
   clubPlayer: z.boolean(),
 });
 
+/** ADM-022 (#1669): set a player to Off, Klub or SSTZ. */
+export const memberStateSchema = z.strictObject({
+  state: z.enum(memberStateEnum.enumValues),
+});
+
 /** ADM-021 (#1477): mark a player as present (true) or take the mark back (false). */
 export const arrivedSchema = z.strictObject({
   arrived: z.boolean(),
@@ -96,6 +101,8 @@ export const adminPlayersQuerySchema = z.object({
    * `false` only the unmarked ones; absent or empty means no filter. Admin routes only (PRV-001 item 5).
    */
   clubPlayer: z.union([z.enum(['true', 'false']), z.literal('')]).optional(),
+  /** ADM-022 item 6: the filter by state, Off, Klub or SSTZ; absent or empty means no filter. Admin routes only. */
+  state: z.union([z.enum(memberStateEnum.enumValues), z.literal('')]).optional(),
   /**
    * ADM-003 item 6: the attendance filter (ADM-021). `true` keeps the active players marked present, `false` the
    * active ones who are not; absent or empty means no filter. Admin routes only (PRV-001 item 7).

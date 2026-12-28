@@ -1,3 +1,4 @@
+import { compareDivisions, poolDivisionName } from '@tournaments/rules';
 import { and, asc, between, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { groupTable, playerMatchResult, rankGroup, type FinishedMatch, type GroupPlayerStats, type GroupRankingResult } from '@tournaments/rules';
@@ -38,16 +39,10 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
   const settings = await getStandingsSettings(db, tournament.id);
 
   const allDivisions = await divisionsService.listDivisions(db, tournament.id);
-  // DSH-007 item 4 (#1318): each division's place in the divisions screen's order (DIV-001 item 9), over all divisions.
-  const sexOrder: Record<string, number> = { any: 0, male: 1, female: 2 };
-  const screenOrder = new Map(
-    [...allDivisions]
-      .sort((a, b) => a.minAge - b.minAge || (sexOrder[a.sexRule] ?? 0) - (sexOrder[b.sexRule] ?? 0) || collator.compare(a.name, b.name) || collator.compare(a.id, b.id))
-      .map((d, i) => [d.id, i]),
-  );
-  const divisionRows = allDivisions
-    .filter((d) => query.divisionId === undefined || d.id === query.divisionId)
-    .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id));
+  // DSH-007 item 4 (#1318), DIV-015 item 8: each division's place in the list of both pools, over all divisions.
+  const inOrder = [...allDivisions].sort((a, b) => compareDivisions(a, b) || collator.compare(a.id, b.id));
+  const screenOrder = new Map(inOrder.map((d, i) => [d.id, i]));
+  const divisionRows = inOrder.filter((d) => query.divisionId === undefined || d.id === query.divisionId);
   if (divisionRows.length === 0) return { divisions: [] };
   const divisionIds = divisionRows.map((d) => d.id);
 
@@ -165,7 +160,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery, tourname
       const order: TableOrder = { ...recordedOrder(input), through: new Set(final ? qualifiers.qualified : []), tied: new Set(final ? qualifiers.tied : []) };
       return {
       id: d.id,
-      name: d.name,
+      name: poolDivisionName(d.name, d.pool),
       stage: d.stage,
       order: screenOrder.get(d.id) ?? 0,
       qualifiers,

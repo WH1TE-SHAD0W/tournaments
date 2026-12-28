@@ -1,3 +1,4 @@
+import { poolOfState, type PlayerPool } from '@tournaments/rules';
 import { api } from '@/lib/api';
 import type { AdminDivision, PlayerMembership, RuleChange } from './divisions-model';
 
@@ -38,7 +39,7 @@ export async function fetchDivisions(): Promise<AdminDivision[]> {
 export async function fetchMembership(): Promise<PlayerMembership[]> {
   const res = await api.api.admin.players.$get({ query: {} });
   const body = (await res.json()) as unknown as {
-    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number; divisionManual?: boolean; inGroup?: boolean; clubPlayer?: boolean; arrivedAt?: string | null }>;
+    players: Array<{ id: string; divisionId: string | null; status: string; age?: number | null; sex?: string | null; phase?: number; divisionManual?: boolean; inGroup?: boolean; clubPlayer?: boolean; memberState?: 'off' | 'club' | 'sstz'; arrivedAt?: string | null }>;
   };
   return body.players.map((player) => ({
     id: player.id,
@@ -50,6 +51,7 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
     divisionManual: player.divisionManual ?? false,
     inGroup: player.inGroup === true,
     clubPlayer: player.clubPlayer === true,
+    pool: poolOfState(player.memberState ?? 'off'),
     arrived: typeof player.arrivedAt === 'string',
   }));
 }
@@ -58,7 +60,7 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
  * DIV-003 AC1: creates a division (only from a phase's timeline, which sends its `phase`, DIV-012 item 4). The id comes from the caller and is kept across retries of the same input
  * (see `attemptId` in DivisionsScreen.tsx), so a lost answer cannot make a second division.
  */
-export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule']; phase?: number }) {
+export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule']; phase?: number; pool?: PlayerPool }) {
   const res = await divisionsRoutes.$post({ json: { id, ...input } });
   return res.json();
 }
@@ -176,10 +178,10 @@ export interface NextPhaseReply {
 }
 
 /**
- * DIV-012 item 3: "Vytvoriť ďalšiu fázu". The body is empty; the request id comes from the typed client (rpc.ts), and an
+ * DIV-012 item 3: "Vytvoriť ďalšiu fázu" of one pool (DIV-015 item 5; the body is empty for the normal one). The request id comes from the typed client (rpc.ts), and an
  * unanswered request is sent again with the same id, so a retry cannot create two phases.
  */
-export async function createNextPhase(): Promise<NextPhaseReply> {
-  const res = await divisionsRoutes['next-phase'].$post({ json: {} });
+export async function createNextPhase(pool: PlayerPool): Promise<NextPhaseReply> {
+  const res = await divisionsRoutes['next-phase'].$post({ json: pool === 'regular' ? {} : { pool } });
   return (await res.json()) as unknown as NextPhaseReply;
 }

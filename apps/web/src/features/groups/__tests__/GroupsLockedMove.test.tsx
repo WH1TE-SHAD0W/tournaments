@@ -44,7 +44,7 @@ const json = (status: number, body: unknown = {}) => new Response(JSON.stringify
 function fakeServer(
   options: {
     groups?: BoardGroup[];
-    divisions?: Array<{ id: string; name: string; stage?: string }>;
+    divisions?: Array<{ id: string; name: string; stage?: string; pool?: string }>;
     others?: Record<string, BoardGroup[]>;
     moveAnswers?: Array<() => Response>;
     groupsFail?: boolean;
@@ -231,6 +231,24 @@ describe('DIV-003 AC2: a player who has not played moves out of a locked group',
     const targetSelect = within(form).getByLabelText('Cieľ presunu');
     expect(within(targetSelect).getByRole('option', { name: 'Skupina B' })).toBeInTheDocument();
     expect(within(targetSelect).queryByRole('option', { name: 'Skupina D' })).toBeNull();
+  });
+
+  it('DIV-015 AC7: a move the server refuses for the pool says to change the player\'s state first', async () => {
+    fakeServer({ moveAnswers: [() => json(409, { code: 'INVALID_STATE', field: 'pool' })] });
+    renderScreen();
+    const dialog = await pickAndOpen('p-peter', 'g:g-2');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Presunúť hráča' }));
+    expect(await screen.findByText('Hráč patrí do druhej skupiny hráčov (Bežní / SSTZ). Najprv mu zmeňte stav v zozname hráčov.')).toBeInTheDocument();
+  });
+
+  it('DIV-015 AC7: the targets are only categories of the player\'s own pool', async () => {
+    const { calls } = fakeServer({ divisions: [{ id: 'div-a', name: 'Muži' }, { id: 'div-s', name: 'Muži', pool: 'sstz' }] });
+    renderScreen();
+    const target = within(await lockedPanel()).getByLabelText('Cieľ presunu');
+    expect(within(target).getByRole('option', { name: 'Skupina B' })).toBeInTheDocument();
+    expect(within(target).queryByRole('group', { name: 'SSTZ · Muži' })).toBeNull();
+    // The other pool's category is not even read.
+    expect(calls.some((c) => c.url.includes('/divisions/div-s/'))).toBe(false);
   });
 
   it('DIV-003 AC2: cancelling the confirmation sends nothing', async () => {

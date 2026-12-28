@@ -12,8 +12,9 @@ const ROWS = [
   { rowNumber: 1, name: 'Mária Kováčová', age: 34, sex: 'F', status: 'valid', clubPlayer: true, nickname: 'Majka' },
   { rowNumber: 2, name: 'Peter Novák', age: 40, sex: 'M', status: 'valid', clubPlayer: false },
   { rowNumber: 3, name: 'Ján Varga', age: 23, sex: 'M', status: 'invalid', reason: 'CLUB_INVALID', clubPlayer: false },
+  { rowNumber: 4, name: 'Tomáš Baláž', age: 25, sex: 'M', status: 'valid', clubPlayer: false, memberState: 'sstz' },
 ];
-const CSV = ['Mária Kováčová;34;F;áno', 'Peter Novák;40;M', 'Ján Varga;23;M;možno'].join('\r\n');
+const CSV = ['Mária Kováčová;34;F;áno', 'Peter Novák;40;M', 'Ján Varga;23;M;možno', 'Tomáš Baláž;25;M;sstz'].join('\r\n');
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -52,7 +53,7 @@ describe('ADM-019 AC2: the import reads the optional fourth cell "Klub"', () => 
   it('ADM-019 AC2: the dialog says the fourth cell Klub is optional, with its values', () => {
     fakeServer();
     renderDialog();
-    expect(screen.getByText(/Štvrtá bunka Klub je nepovinná \(áno alebo nie; prázdna znamená nie\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/Štvrtá bunka Klub je nepovinná \(áno, nie alebo sstz; prázdna znamená nie\)\./)).toBeInTheDocument();
   });
 
   it('ADM-019 AC2: the preview marks the rows that will be imported as club players', async () => {
@@ -66,14 +67,22 @@ describe('ADM-019 AC2: the import reads the optional fourth cell "Klub"', () => 
     expect(within(novak).queryByText('Klub')).toBeNull();
   });
 
+  it('ADM-022 AC7, REG-007 AC16: a row with "sstz" is marked SSTZ in the preview', async () => {
+    fakeServer();
+    renderDialog();
+    const balaz = within(await showPreview()).getAllByRole('row').find((row) => row.textContent?.includes('Tomáš Baláž'))!;
+    expect(within(balaz).getByText('SSTZ')).toBeInTheDocument();
+    expect(within(balaz).queryByText('Klub')).toBeNull();
+  });
+
   it('ADM-019 AC2: an unknown value makes only that row invalid, with its own reason', async () => {
     fakeServer();
     renderDialog();
     const preview = await showPreview();
     const varga = within(preview).getAllByRole('row').find((row) => row.textContent?.includes('Ján Varga'))!;
-    expect(within(varga).getByText('Štvrtá bunka Klub musí byť áno alebo nie. Prázdna bunka znamená nie.')).toBeInTheDocument();
-    // The other rows are still imported: two valid, one invalid.
-    expect(screen.getByText('Riadkov: 3. V poriadku: 2. Možné duplicity: 0. Neplatné: 1. Pridá sa: 2.')).toBeInTheDocument();
+    expect(within(varga).getByText('Štvrtá bunka Klub musí byť áno, nie alebo sstz. Prázdna bunka znamená nie.')).toBeInTheDocument();
+    // The other rows are still imported: three valid, one invalid.
+    expect(screen.getByText('Riadkov: 4. V poriadku: 3. Možné duplicity: 0. Neplatné: 1. Pridá sa: 3.')).toBeInTheDocument();
   });
 });
 
@@ -85,7 +94,7 @@ describe('REG-007 AC6: the import reads the optional fifth cell, the nickname', 
     const preview = await showPreview();
     const column = within(preview).getAllByRole('columnheader').findIndex((head) => head.textContent === 'Prezývka');
     const nicknames = within(preview).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[column]!.textContent);
-    expect(nicknames).toEqual(['Majka', '—', '—']);
+    expect(nicknames).toEqual(['Majka', '—', '—', '—']);
   });
 
   it.each([

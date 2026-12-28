@@ -117,11 +117,11 @@ describe('ADM-003 AC6 and AC7: the status filter and the sortable headers', () =
     await screen.findByRole('table');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ri' } });
     pick('Filtrovať podľa kategórie', 'd1');
-    pick('Filtrovať hráčov klubu', 'club');
+    pick('Filtrovať podľa Off / Klub / SSTZ', 'club');
     pick('Filtrovať podľa prítomnosti', 'present');
     pick('Filtrovať podľa stavu', 'active');
     await waitFor(() =>
-      expect(gets.map((url) => Object.fromEntries(url.searchParams))).toContainEqual({ q: 'ri', divisionId: 'd1', clubPlayer: 'true', arrived: 'true', status: 'active' }),
+      expect(gets.map((url) => Object.fromEntries(url.searchParams))).toContainEqual({ q: 'ri', divisionId: 'd1', state: 'club', arrived: 'true', status: 'active' }),
     );
   });
 

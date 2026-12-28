@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournamentId, showPersonalLink, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, renewPersonalLink, scopeTournamentId, showPersonalLink, type PersonalLinkAnswer, editPlayer, setArrived, setClubPlayer, setMemberState, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
-import { addPlayerSchema, adminPlayersQuerySchema, arrivedSchema, clubPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
+import { addPlayerSchema, adminPlayersQuerySchema, arrivedSchema, clubPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, memberStateSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
 import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
@@ -50,7 +50,7 @@ export function createRegistrationRoutes(db: Db) {
   return new Hono()
     .use('*', scopeConsoleToTournament(db))
     .get('/', validateRequest({ query: adminPlayersQuerySchema }), async (c) => {
-      const { status, divisionId, q, clubPlayer, arrived } = validQuery(c, adminPlayersQuerySchema);
+      const { status, divisionId, q, clubPlayer, state, arrived } = validQuery(c, adminPlayersQuerySchema);
       // ADM-019 item 1: `clubPlayer=true|false` filters on the mark; an empty value is no filter, as for the others.
       const playersList = await getAdminPlayers(
         db,
@@ -59,6 +59,7 @@ export function createRegistrationRoutes(db: Db) {
           divisionId,
           q,
           ...(clubPlayer === 'true' || clubPlayer === 'false' ? { clubPlayer: clubPlayer === 'true' } : {}),
+          ...(state ? { state } : {}),
           // ADM-003 item 6: the attendance filter, read the same way.
           ...(arrived === 'true' || arrived === 'false' ? { arrived: arrived === 'true' } : {}),
         },
@@ -148,6 +149,18 @@ export function createRegistrationRoutes(db: Db) {
       try {
         const { clubPlayer } = validBody(c, clubPlayerSchema);
         const updated = await setClubPlayer(db, c.req.param('id'), clubPlayer, actorOf(c), routeTournamentId(c));
+        if (!updated) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+        return c.json({ player: updated });
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
+        throw err;
+      }
+    })
+    // ADM-022 (#1669): Off, Klub or SSTZ; request id, audited without the name.
+    .put('/:id/state', idempotency, validateRequest({ param: playerIdParamSchema, body: memberStateSchema }), async (c) => {
+      try {
+        const { state } = validBody(c, memberStateSchema);
+        const updated = await setMemberState(db, c.req.param('id'), state, actorOf(c), routeTournamentId(c));
         if (!updated) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         return c.json({ player: updated });
       } catch (err) {

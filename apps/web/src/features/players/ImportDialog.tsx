@@ -8,7 +8,7 @@ import { isNoAnswer, RpcError, RpcNetworkError } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { executeImport, previewImport, type ImportInput, type ImportPreviewRow, type ImportResult } from './import-api';
 import { checkImportText, decodeImportBytes, importCounts, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, type ImportTextFailure } from './import-model';
-import type { AdminPlayer } from './players-api';
+import { memberStateOf, type AdminPlayer } from './players-api';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -346,8 +346,8 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
                         <td>{row.rowNumber}</td>
                         <td className="admin-import-name">
                           {row.name || t('import.empty')}
-                          {/* ADM-019 item 2: the fourth cell said "áno", so this player is imported with the mark. */}
-                          {row.clubPlayer === true && <span className="admin-club-badge">{t('club.badge')}</span>}
+                          {/* ADM-019 item 2, ADM-022 item 7: the fourth cell said "áno" or "sstz": the state this player is imported with. */}
+                          {memberStateOf(row) !== 'off' && <span className="admin-club-badge">{t(`state.${memberStateOf(row)}`)}</span>}
                         </td>
                         {/* REG-007 item 6: the fifth cell; the player is then public under it. */}
                         <td className="admin-import-name">{row.nickname || t('import.empty')}</td>

@@ -1,3 +1,4 @@
+import { compareDivisions, poolDivisionName } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { divisions } from '../divisions/schema.js';
 import { tournaments } from '../tournament/schema.js';
@@ -261,6 +262,9 @@ async function listRefereeMatchesIn(
       tableLabel: tables.label,
       tableStatus: tables.status,
       divisionName: divisions.name,
+      pool: divisions.pool,
+      minAge: divisions.minAge,
+      sexRule: divisions.sexRule,
       groupName: groups.name,
       playerAId: pa.id,
       playerAName: pa.name,
@@ -355,7 +359,7 @@ async function listRefereeMatchesIn(
       bestOf: r.bestOf,
       round: r.round,
       queuePosition: r.queuePosition,
-      divisionName: r.divisionName,
+      divisionName: poolDivisionName(r.divisionName, r.pool),
       groupName: r.groupName ?? null,
       playerA: { id: r.playerAId, name: r.playerAName, nickname: r.playerANickname },
       playerB: { id: r.playerBId, name: r.playerBName, nickname: r.playerBNickname },
@@ -410,14 +414,15 @@ async function listRefereeMatchesIn(
         collatorSk.compare(x.id, y.id),
     );
   }
-  rest.sort((x, y) => collatorSk.compare(x.divisionName, y.divisionName) || x.round - y.round || collatorSk.compare(x.id, y.id));
+  const listed = new Map(rows.map((r) => [r.id, { name: r.divisionName, pool: r.pool, minAge: r.minAge, sexRule: r.sexRule }]));
+  rest.sort((x, y) => compareDivisions(listed.get(x.id)!, listed.get(y.id)!) || x.round - y.round || collatorSk.compare(x.id, y.id));
   return { tables: tableList, rest, completed, serverTime: new Date().toISOString() };
 }
 
 /**
  * The completed matches whose stage is still open (SCO-012 AC1): a group or decider match while its division is at
  * `group_stage`, a playoff match while it is at `playoffs`. Reads only, inside the list's snapshot. Ordered by division
- * name (Slovak collation, as the list orders its tables), then round, then id.
+ * (`compareDivisions`, DIV-015 item 8), then round, then id.
  */
 async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> {
   const pa = alias(players, 'player_a');
@@ -438,6 +443,9 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
       playerBNickname: pb.nickname,
       playerIdA: matches.playerAId,
       divisionName: divisions.name,
+      pool: divisions.pool,
+      minAge: divisions.minAge,
+      sexRule: divisions.sexRule,
       groupName: groups.name,
     })
     .from(matches)
@@ -455,7 +463,7 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
       ),
     );
   if (rows.length === 0) return [];
-  rows.sort((x, y) => collatorSk.compare(x.divisionName, y.divisionName) || x.round - y.round || collatorSk.compare(x.id, y.id));
+  rows.sort((x, y) => compareDivisions({ ...x, name: x.divisionName }, { ...y, name: y.divisionName }) || x.round - y.round || collatorSk.compare(x.id, y.id));
   const ids = rows.map((r) => r.id);
   const setRows = await db
     .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
@@ -473,7 +481,7 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
     version: r.version,
     stage: r.stage as RefereeCompletedMatch['stage'],
     bestOf: r.bestOf,
-    divisionName: r.divisionName,
+    divisionName: poolDivisionName(r.divisionName, r.pool),
     groupName: r.groupName,
     playerA: { id: r.playerAId, name: r.playerAName, nickname: r.playerANickname },
     playerB: { id: r.playerBId, name: r.playerBName, nickname: r.playerBNickname },

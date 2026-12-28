@@ -7,6 +7,7 @@ import { createAuth } from '../../auth/auth.js';
 import { user } from '../../auth/schema.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { auditEntries } from '../../audit/schema.js';
+import { divisions } from '../../divisions/schema.js';
 import { players } from '../schema.js';
 import { executeBulkImport, previewBulkImport } from '../service.js';
 
@@ -89,6 +90,21 @@ describe('ADM-019 item 1: the admin players list filters on the club mark', () =
   });
 });
 
+describe('ADM-022 item 6: the admin players list filters by state', () => {
+  it('ADM-022 AC6: state=off|club|sstz returns the players of that state; an empty value filters nothing and another is refused', async () => {
+    await withAdmin(async ({ db, tournamentId, list }) => {
+      const rows = await seedPlayers(db, tournamentId, [1]);
+      await db.update(players).set({ memberState: 'sstz' }).where(eq(players.id, rows[2]!.id));
+      const names = async (query: string) => (await list(query)).rows.map((r) => r.name).sort();
+      expect(await names('?state=club')).toEqual([NAMES[1]]);
+      expect(await names('?state=sstz')).toEqual([NAMES[2]]);
+      expect(await names('?state=off')).toEqual([NAMES[0], NAMES[3]].sort());
+      expect(await names('?state=')).toHaveLength(4);
+      expect((await list('?state=ine')).status).toBe(400);
+    });
+  });
+});
+
 describe('ADM-019 item 2 / REG-007 item 4: the import reads an optional fourth cell "Klub"', () => {
   it('ADM-019 AC2 / REG-007 AC4: áno, ano and Áno mark the row, nie and an empty or missing cell do not', async () => {
     await withAdmin(async ({ db }) => {
@@ -110,6 +126,24 @@ describe('ADM-019 item 2 / REG-007 item 4: the import reads an optional fourth c
         ['Martin Tomčík', 'valid', false],
         ['Zuzana Bieliková', 'valid', false],
       ]);
+    });
+  });
+
+  it('ADM-022 AC7, REG-007 AC16: sstz in any case puts the player in the SSTZ pool, in its latest phase', async () => {
+    await withAdmin(async ({ db, tournamentId }) => {
+      await db.insert(divisions).values([
+        { id: 'bezna', tournamentId, name: 'Muži', phase: 2 },
+        { id: 'sstz', tournamentId, name: 'Muži', pool: 'sstz', phase: 4 },
+      ]);
+      const content = ['Jozef Hruška;31;M;sstz', 'Mária Kováčová;29;F;SSTZ', 'Peter Novák;44;M;áno', 'Lucia Sokolová;26;F'].join('\n');
+      expect((await previewBulkImport(db, content)).map((r) => [r.status, r.memberState, r.clubPlayer])).toEqual([
+        ['valid', 'sstz', false], ['valid', 'sstz', false], ['valid', 'club', true], ['valid', 'off', false],
+      ]);
+      await executeBulkImport(db, content, 'admin@example.test', { requestId: randomUUID() });
+      const saved = await db.select().from(players);
+      expect(Object.fromEntries(saved.map((p) => [p.name, [p.memberState, p.clubPlayer, p.phase]]))).toEqual({
+        'Jozef Hruška': ['sstz', false, 4], 'Mária Kováčová': ['sstz', false, 4], 'Peter Novák': ['club', true, 2], 'Lucia Sokolová': ['off', false, 2],
+      });
     });
   });
 
