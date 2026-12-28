@@ -138,8 +138,28 @@
     "lost": "P",
     "lostTitle": "Prehry",
     "sets": "Sety",
-    "points": "Body",
+    "points": "Body v setoch",
     "setsValue": "{{won}}–{{lost}}",
+    "pointsValue": "{{won}}–{{lost}}",
     "error": "Tabuľky skupín sa nepodarilo načítať."
+  },
+  "smallTable": {
+    "title": "Vzájomná tabuľka",
+    "caption": "Vzájomná tabuľka: {{name}}",
+    "figure": "{{name}} {{value}}",
+    "by": {
+      "wins": "Rozhodol počet výhier: {{players}}.",
+      "sets": "Rozhodol rozdiel setov: {{players}}.",
+      "points": "Rozhodol rozdiel bodov v setoch: {{players}}."
+    },
+    "pair": "Rozhodol vzájomný zápas: {{first}} – {{second}} {{won}}–{{lost}}.",
+    "pairLevel": "{{first}} – {{second}}: {{after}}",
+    "after": {
+      "group_matches": "Vzájomná tabuľka nerozhodla, rozhodli všetky zápasy skupiny.",
+      "organiser": "Zhoda, rozhodne organizátor.",
+      "organiser_decided": "Zhoda, rozhodol organizátor.",
+      "eligible": "Zhoda, o postupe rozhodli zápasy hráčov, ktorí môžu postúpiť.",
+      "shared": "Zhoda, hráči sa delia o miesto."
+    }
   }
 }

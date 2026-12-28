@@ -4,6 +4,7 @@ import { GripVertical, Lock } from 'lucide-react';
 import { readDraggedPlayerId, type BoardGroup } from './groups-model';
 import type { StandingRow } from './schedule-model';
 import { PlayerName } from '@/components/PlayerName';
+import { SmallTables, type SmallTableData } from '@/components/SmallTables';
 
 /** The player id carried by a drag: read from the drag data, null when missing or empty. */
 function readDraggedPlayer(event: DragEvent<HTMLElement>): string | null {
@@ -29,6 +30,8 @@ interface GroupCardProps {
    * then shows the table instead of the member list. Undefined before that.
    */
   standings?: readonly StandingRow[];
+  /** The small tables that decided a tie in the group (DSH-004 item 6), shown under its standings. */
+  smallTables?: readonly SmallTableData[];
 }
 
 /**
@@ -50,6 +53,7 @@ export function GroupCard({
   onMoveDrop,
   onSwapDrop,
   standings,
+  smallTables,
 }: GroupCardProps) {
   const { t } = useTranslation('groups');
   const [cardOver, setCardOver] = useState(false);
@@ -105,7 +109,14 @@ export function GroupCard({
       </header>
       {group.locked && !standings && <p className="groups-locked-note">{t('lockedNotice')}</p>}
       {standings ? (
-        <StandingsTable groupName={group.name} rows={standings} />
+        <>
+          <StandingsTable caption={t('standings.caption', { name: group.name })} rows={standings} />
+          <SmallTables
+            standings={standings}
+            tables={smallTables}
+            renderTable={(rows) => <StandingsTable caption={t('smallTable.caption', { name: group.name })} rows={rows} small />}
+          />
+        </>
       ) : group.members.length === 0 ? (
         <p className="groups-empty-group">{t('emptyGroup')}</p>
       ) : (
@@ -169,15 +180,16 @@ export function GroupCard({
 }
 
 /**
- * A group's live standings (DIV-013 item 4): position, matches played, won and lost (DSH-004 item 5), sets and points, in the order and
+ * A group's live standings (DIV-013 item 4): position, matches played, won and lost (DSH-004 item 5), sets and points in the sets, in the order and
  * with the positions the server ranks (RUL-007, RUL-008). Composed from the admin board's table parts (ADR 0015): the
- * seed pill for the position and the theme's muted text for the head.
+ * seed pill for the position and the theme's muted text for the head. The small tables under it
+ * (DSH-004 item 6) are drawn by the same component.
  */
-function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly StandingRow[] }) {
+function StandingsTable({ caption, rows, small = false }: { caption: string; rows: readonly StandingRow[]; small?: boolean }) {
   const { t } = useTranslation('groups');
   if (rows.length === 0) return <p className="groups-empty-group">{t('emptyGroup')}</p>;
   return (
-    <table className="groups-standings" aria-label={t('standings.caption', { name: groupName })} data-testid="group-standings">
+    <table className="groups-standings" aria-label={caption} data-testid={small ? 'small-table' : 'group-standings'}>
       <thead>
         <tr>
           <th scope="col">{t('standings.position')}</th>
@@ -193,7 +205,7 @@ function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.playerId} data-testid="standing-row" data-player-id={row.playerId}>
+          <tr key={row.playerId} data-testid={small ? 'small-table-row' : 'standing-row'} data-player-id={row.playerId}>
             <td>
               <span className="admin-seed-pill">{row.position}</span>
             </td>
@@ -203,7 +215,7 @@ function StandingsTable({ groupName, rows }: { groupName: string; rows: readonly
             <td>{row.lost}</td>
             <td>{t('standings.setsValue', { won: row.setsFor, lost: row.setsAgainst })}</td>
             <td>
-              <strong>{row.points}</strong>
+              <strong>{t('standings.pointsValue', { won: row.pointsFor, lost: row.pointsAgainst })}</strong>
             </td>
           </tr>
         ))}
