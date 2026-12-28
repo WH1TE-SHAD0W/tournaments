@@ -143,7 +143,7 @@ describe('DSH-005 / PLT-002 AC1: the public bracket per division (server part, #
       await confirmed(ctx);
       await ctx.db.insert(divisions).values({ id: 'd2', tournamentId: 'current', name: 'Ženy', stage: 'group_stage' });
       const both = await publicGet(ctx.db, '/api/public/bracket');
-      expect(both.body.divisions.map((d: { id: string }) => d.id)).toEqual(['d1', 'd2']); // Muži before Ženy (Slovak order)
+      expect(both.body.divisions.map((d: { id: string }) => d.id)).toEqual(['d1', 'd2']); // Muži before Ženy (equal ages and sex rule, so by name)
       expect(both.body.divisions[1]).toEqual({ id: 'd2', name: 'Ženy', stage: 'group_stage', rounds: [], thirdPlace: null });
       const one = await publicGet(ctx.db, '/api/public/bracket?divisionId=d2');
       expect(one.body.divisions.map((d: { id: string }) => d.id)).toEqual(['d2']);

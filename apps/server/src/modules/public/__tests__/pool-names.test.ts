@@ -36,8 +36,9 @@ describe('DIV-015 AC8: SSTZ categories are named and ordered on every list of bo
   it('DIV-015 AC8, DSH-004 AC7, DSH-006 AC5, DSH-007 AC17, DSH-017 AC6: the public answers, with no player state', () => withApp(async ({ db, get }) => {
     await addSstz(db);
     for (const url of ['/api/public/tournament', '/api/public/standings', '/api/public/bracket']) {
-      const body = (await (await get(url)).json()) as Named;
-      expect(body.divisions.map((d) => d.name), url).toEqual(['Muži', SSTZ]);
+      const text = await (await get(url)).text();
+      expect((JSON.parse(text) as Named).divisions.map((d) => d.name), url).toEqual(['Muži', SSTZ]);
+      expect(text, url).not.toMatch(/memberState|member_state|"pool"/);
     }
     const list = await (await get('/api/public/matches')).text();
     const names = (JSON.parse(list) as { matches: Array<{ divisionName: string }> }).matches.map((m) => m.divisionName);

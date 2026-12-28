@@ -293,6 +293,7 @@ and manage every tournament.
   accepted until the nickname build.
   2026-12-28: owner's decision (#1648, spec #1666): item 6 refers to the SSTZ categories' name.
   2026-12-28: the SSTZ categories' name delivered by #1672.
+
 ### ADM-008 Printable diplomas
 - **Status:** accepted
 - **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); #444 (item 1: printing from the console, which opens that PDF in a new tab, `apps/web/src/features/exports/`); item 5 by #1672 (`apps/server/src/modules/exports/service.ts`, `apps/server/src/modules/admin/service.ts`; test `apps/server/src/modules/public/__tests__/pool-names.test.ts`)
@@ -310,6 +311,7 @@ and manage every tournament.
   2026-12-22: owner's decision (#1406, epic #1405): item 4 added: diplomas keep the real name (answer 7b).
   2026-12-28: owner's decision (#1648, spec #1666): item 5 refers to the SSTZ categories' name.
   2026-12-28: the SSTZ categories' name delivered by #1672.
+
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** implemented
 - **Delivered by:** #1024 (schema only: `user.approval_status`, `pending` by default); server (items 1 to 7 without the page): #1025 (`apps/server/src/modules/auth/routes.ts` `POST /api/auth/sign-up/email`, `apps/server/src/modules/auth/auth.ts`, `apps/server/src/lib/tournament-access.ts` `requireApprovedAccount`, `apps/server/src/modules/auth/__tests__/organiser-signup.test.ts`); the sign-up page, verification landing page, pending and not-approved screens (items 1 to 3, 5 and 7): #1032 (`apps/web/src/features/admin/SignUp.tsx`, `AdminGuard.tsx`, `auth-api.ts`, `apps/web/src/routes/admin_.sign-up.tsx`, `admin_.email-verified.tsx`, `e2e/admin-organiser-sign-up.spec.ts`)
