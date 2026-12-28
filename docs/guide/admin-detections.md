@@ -27,11 +27,20 @@ Association (SSTZ), with the evidence, and overruling the check by hand (DET-006
   confirmed, the screen offers to move them to or from SSTZ; nothing moves unless you accept.
 - **Overovať automaticky**: turns the automatic check of one player off; **Skontrolovať znova** still works.
 
-Confirming and rejecting a person is not on this screen yet.
+## Confirm or reject
+- **Potvrdiť ako SSTZ** (active licence): the player becomes **SSTZ** at once: they leave their category and group and
+  play in the SSTZ pool. A player marked **Klub** is asked about first.
+- **Potvrdiť, ostáva medzi bežnými** (licence not active or unknown): the person is noted; nothing else changes.
+- **Iná osoba**: rejects everybody found. A later check that finds a new number asks you again.
+- **Potvrdiť ručne**: for anyone, with or without a registration number you type (it is not looked up).
+- **Zrušiť rozhodnutie**: takes a decision back. If your confirmation made the player SSTZ, they are **Off** again.
+- **Off / Klub / SSTZ**: the player's state by hand, the same as in **Hráči**.
+
+The players list then shows an orange **SSTZ ✓** for everybody whose state is SSTZ, and their number.
 
 ## In the players list
-**Hráči** shows the same check without opening this screen: a red **SSTZ** (clear) or **SSTZ?** (unclear) beside the
-name, the number of red flags, and the column **OVERENIE SSTZ** with its filter and sorting. It updates by itself while a
+**Hráči** shows the same check without opening this screen: a red **SSTZ** (clear) or **SSTZ?** (unclear), or an orange **SSTZ ✓** (state SSTZ) beside the
+name, the numbers of red and orange flags, and the column **OVERENIE SSTZ** with its filter and sorting. It updates by itself while a
 check waits. Tap the flag or the value to open the player here.
 
 ## When something goes wrong

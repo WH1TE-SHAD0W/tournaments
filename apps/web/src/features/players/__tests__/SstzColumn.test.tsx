@@ -85,6 +85,16 @@ describe('DET-007 and ADM-003 item 9: the SSTZ flag and the column "Overenie SST
     expect(within(rowOf('Mária Kováčová')).getByRole('link', { name: /^SSTZ\?: / }).textContent).toBe('SSTZ?');
   });
 
+  it('DET-007 AC2, AC4, AC7: a verified player has the orange "SSTZ ✓", its own count and "Overený ✓"', async () => {
+    players.push(player('p6', 'Jozef Hruška', { verification: 'verified' }));
+    await show();
+    const flag = within(rowOf('Jozef Hruška')).getByRole('link', { name: /^SSTZ ✓: / });
+    expect(flag.className).toContain('admin-sstz-verified');
+    expect(rowOf('Jozef Hruška').querySelector('.admin-sstz-value')!.textContent).toBe('Overený ✓');
+    expect(screen.getByText('Oranžové SSTZ: 1')).toBeTruthy();
+    expect(screen.getByText('Červené SSTZ: 2')).toBeTruthy();
+  });
+
   it('DET-007 AC3, AC5, AC6: no flag without an open detection; the flag changes nothing on the row', async () => {
     await show();
     for (const name of ['Peter Novák', 'Lucia Sokolová', 'Martin Tomčík']) expect(rowOf(name).querySelector('.admin-sstz-flag')).toBeNull();

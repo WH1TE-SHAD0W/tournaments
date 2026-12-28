@@ -228,3 +228,5 @@
 .admin-players .admin-sstz-flag { justify-content: center; border: 1px solid var(--danger); border-radius: 4px; padding: 0 5px; color: var(--danger); font: 700 11px var(--font-mono); }
 .admin-players .admin-sstz-value { color: var(--foreground); text-decoration: underline; }
 .admin-players .admin-sstz-found { color: var(--danger); font-weight: 700; }
+.admin-players .admin-sstz-flag.admin-sstz-verified { border-color: var(--primary); color: var(--primary); }
+.admin-players .admin-sstz-value.admin-sstz-verified { color: var(--primary); font-weight: 700; }

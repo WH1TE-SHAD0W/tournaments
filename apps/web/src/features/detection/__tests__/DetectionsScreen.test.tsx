@@ -77,7 +77,8 @@ beforeEach(() => {
       const method = init?.method ?? 'GET';
       if (method !== 'GET') sent.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
       let body: unknown = data;
-      if (path.endsWith('/licence')) body = { player: { ...data.players[1], licenceOverride: false, decision: null, memberState: 'sstz', licence: { status: 'inactive', until: null, byHand: true } } };
+      if (path.endsWith('/decision')) body = { player: data.players[0] };
+      else if (path.endsWith('/licence')) body = { player: { ...data.players[1], licenceOverride: false, decision: null, memberState: 'sstz', licence: { status: 'inactive', until: null, byHand: true } } };
       else if (path.endsWith('/check') || path.endsWith('/auto-check')) body = { player: data.players[0] };
       else if (path.endsWith('/check-all')) body = { queued: 2 };
       else if (path.endsWith('/run')) body = { queue: data.queue };
@@ -264,5 +265,64 @@ describe('DET-011: the switches', () => {
     await show();
     fireEvent.click(screen.getByRole('switch', { name: 'Overovanie zapnuté' }));
     await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: '/api/admin/t/t1/detections/switch', body: { on: false } }]));
+  });
+});
+
+describe('DET-008 and DET-011: the organiser decides', () => {
+  const sentDecision = (id: string, body: unknown) => ({ method: 'PUT', path: `/api/admin/t/t1/detections/${id}/decision`, body });
+  const controls = (name: string) => within(screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tbody')!);
+
+  it('DET-008 AC1: each found person has a confirm button that says what it does, and sends that number', async () => {
+    data.players = [data.players[0]!];
+    await show();
+    expect(screen.getByRole('button', { name: 'Potvrdiť, ostáva medzi bežnými' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Potvrdiť ako SSTZ' }));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'confirmed', number: '00001' })]));
+  });
+
+  it('DET-008 AC1: a "Klub" player is asked first', async () => {
+    data.players = [{ ...data.players[0]!, memberState: 'club' }];
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Potvrdiť ako SSTZ' }));
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Áno, zmeniť na SSTZ' }));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'confirmed', number: '00001', confirmClub: true })]));
+  });
+
+  it('DET-008 AC2: "Iná osoba" rejects all of them', async () => {
+    data.players = [data.players[0]!];
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Iná osoba' }));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: 'rejected' })]));
+  });
+
+  it('DET-008 AC3: a decision is shown and can be taken back; no confirm buttons beside it', async () => {
+    data.players = [{ ...data.players[0]!, decision: 'confirmed', group: 'confirmed', decidedNumbers: ['00001'], memberState: 'sstz' }];
+    await show();
+    fireEvent.click(group('Potvrdení'));
+    expect(screen.getByText('Potvrdený.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Potvrdiť/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zrušiť rozhodnutie' }));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p1', { decision: null })]));
+  });
+
+  it('DET-011 AC3: confirming by hand, with a typed number or without; a bad number is refused on the screen', async () => {
+    data.players = [data.players[2]!];
+    await show();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter hráčov' }), { target: { value: 'to_check' } });
+    const row = controls('Peter Novák');
+    fireEvent.change(row.getByLabelText('Registračné číslo (nepovinné)'), { target: { value: '12a' } });
+    expect((row.getByRole('button', { name: 'Potvrdiť ručne, ostáva medzi bežnými' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(row.getByText('Číslo má 1 až 10 číslic.')).toBeTruthy();
+    fireEvent.change(row.getByLabelText('Registračné číslo (nepovinné)'), { target: { value: '4242' } });
+    fireEvent.click(row.getByRole('button', { name: 'Potvrdiť ručne, ostáva medzi bežnými' }));
+    await waitFor(() => expect(sent).toEqual([sentDecision('p3', { decision: 'confirmed', number: '4242', typed: true })]));
+  });
+
+  it('DET-011 AC1: the state Off / Klub / SSTZ is set here too', async () => {
+    data.players = [data.players[0]!];
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: /Klub.*Ján Vlček|Ján Vlček.*Klub/ }));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '/api/admin/t/t1/players/p1/state', body: { state: 'club' } }));
   });
 });

@@ -585,9 +585,11 @@
   "detection": {
     "flag": {
       "clear": "SSTZ",
-      "unclear": "SSTZ?"
+      "unclear": "SSTZ?",
+      "verified": "SSTZ ✓"
     },
     "count": "Červené SSTZ: {{n}}",
+    "verifiedCount": "Oranžové SSTZ: {{n}}",
     "open": "{{value}}: {{name}}, otvoriť v Detekciách",
     "confirmed": "{{value}} ✓",
     "filter": {

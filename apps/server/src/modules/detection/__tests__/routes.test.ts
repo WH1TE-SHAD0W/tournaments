@@ -287,4 +287,136 @@ describe('/api/admin/t/:tournamentId/detections', () => {
       expect(await res.text(), path).not.toMatch(/987654|Tajný|licence|"detection|verification|"flag/i);
     }
   });
+
+  const decide = (id: string, body: unknown) => call('PUT', `/${id}/decision`, body);
+  const stateOf = async (id: string) => (await t.db.select().from(players).where(eq(players.id, id)))[0]!.memberState;
+  const people = (...list: Array<Parameters<typeof person>[1]>) => list.map((over) => person('Vlček Ján', over));
+  /** A checked player with the given people in the register. */
+  async function found(...list: Array<Parameters<typeof person>[1]>): Promise<string> {
+    const id = await register(t.db, 'Ján Vlček');
+    await harness(t.db, people(...list)).drive();
+    return id;
+  }
+  const active = { number: '900001', licenceUntil: '2027-06-30' };
+  const expired = { number: '900002', licenceUntil: '2025-06-30' };
+
+  it('DET-008 AC1: confirming a person with an active licence sets "SSTZ" in the same step; an inactive one changes no toggle', async () => {
+    const id = await found(active, expired);
+    const body = (await (await decide(id, { decision: 'confirmed', number: '900001' })).json()) as { player: DetectionPlayerView };
+    expect(body.player).toMatchObject({ decision: 'confirmed', decidedNumbers: ['900001'], memberState: 'sstz', group: 'confirmed', verification: 'verified', flag: null });
+    expect(await stateOf(id)).toBe('sstz');
+
+    await decide(id, { decision: null });
+    expect((await decide(id, { decision: 'confirmed', number: '900002' })).status).toBe(200);
+    expect(await stateOf(id)).toBe('off');
+    expect(await rowOf(id)).toMatchObject({ decision: 'confirmed', verification: 'licence_inactive', licence: { status: 'inactive', until: '2025-06-30' } });
+  });
+
+  it('DET-008 AC1: a "Klub" player becomes "SSTZ" only with the confirmation; a refused state change stores nothing', async () => {
+    const id = await found(active);
+    await t.db.update(players).set({ memberState: 'club', clubPlayer: true }).where(eq(players.id, id));
+    const refused = await decide(id, { decision: 'confirmed', number: '900001' });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: 'INVALID_STATE', field: 'club' });
+    expect(await rowOf(id)).toMatchObject({ decision: null, memberState: 'club' });
+    expect((await decide(id, { decision: 'confirmed', number: '900001', confirmClub: true })).status).toBe(200);
+    expect(await stateOf(id)).toBe('sstz');
+
+    const other = await register(t.db, 'Peter Novák');
+    await t.db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, other));
+    await decide(other, { decision: 'confirmed', number: '900001', typed: true });
+    await call('PUT', `/${other}/licence`, { override: true });
+    await decide(other, { decision: null });
+    const no = await decide(other, { decision: 'confirmed' });
+    expect(no.status).toBe(409);
+    expect(await no.json()).toMatchObject({ code: 'INVALID_STATE', field: 'state' });
+    expect(await rowOf(other)).toMatchObject({ decision: null });
+  });
+
+  it('DET-008 AC2: "Iná osoba" rejects all; a later check with a new number asks again, the same numbers do not', async () => {
+    const id = await found(expired);
+    expect((await decide(id, { decision: 'rejected' })).status).toBe(200);
+    expect(await rowOf(id)).toMatchObject({ decision: 'rejected', group: 'rejected', decidedNumbers: ['900002'], flag: null, licence: { status: 'none' } });
+
+    await call('POST', `/${id}/check`);
+    await harness(t.db, people(expired)).drive();
+    expect(await rowOf(id)).toMatchObject({ decision: 'rejected', group: 'rejected' });
+
+    await call('POST', `/${id}/check`);
+    await harness(t.db, people(expired, active)).drive();
+    expect(await rowOf(id)).toMatchObject({ decision: null, group: 'to_check', verification: 'found' });
+  });
+
+  it('DET-008 AC2: a confirmed person whose licence becomes active puts the player back to "Na kontrolu"', async () => {
+    const id = await found(expired);
+    await decide(id, { decision: 'confirmed', number: '900002' });
+    await call('POST', `/${id}/check`);
+    await harness(t.db, people({ number: '900002', licenceUntil: '2027-06-30' })).drive();
+    expect(await rowOf(id)).toMatchObject({ decision: null, group: 'to_check', verification: 'found', memberState: 'off' });
+  });
+
+  it('DET-008 AC3: taking back a confirmation that set "SSTZ" sets "Off"; a state set by hand before it stays', async () => {
+    const id = await found(active);
+    await decide(id, { decision: 'confirmed', number: '900001' });
+    await decide(id, { decision: null });
+    expect(await rowOf(id)).toMatchObject({ decision: null, memberState: 'off', group: 'to_check', flag: 'clear' });
+
+    await t.db.update(players).set({ memberState: 'sstz' }).where(eq(players.id, id));
+    await decide(id, { decision: 'confirmed', number: '900001' });
+    await decide(id, { decision: null });
+    expect(await stateOf(id)).toBe('sstz');
+  });
+
+  it('DET-008 AC4: a player marked "Klub" or "SSTZ" by hand is listed under "Potvrdení"', async () => {
+    const id = await register(t.db, 'Mária Kováčová');
+    await t.db.update(players).set({ memberState: 'club', clubPlayer: true }).where(eq(players.id, id));
+    expect(await rowOf(id)).toMatchObject({ group: 'confirmed', decision: null, memberState: 'club' });
+  });
+
+  it('DET-008 AC6, DET-011 AC7: each decision writes an audit entry with the player id and the decision, no number or name', async () => {
+    const id = await found(active);
+    await decide(id, { decision: 'confirmed', number: '900001' });
+    await decide(id, { decision: null });
+    await decide(id, { decision: 'rejected' });
+    const entries = (await audits()).filter((e) => e.what === 'detection.decision');
+    expect(entries.map((e) => [e.playerId, e.before, e.after])).toEqual(expect.arrayContaining([
+      [id, { decision: null }, { decision: 'confirmed', movedToSstz: true }],
+      [id, { decision: 'confirmed' }, { decision: null }],
+      [id, { decision: null }, { decision: 'rejected' }],
+    ]));
+    expect(JSON.stringify(entries)).not.toContain('900001');
+    expect(JSON.stringify(entries)).not.toContain('Vlček');
+  });
+
+  it('DET-008 AC7: a number no longer among the people is 409 CONFLICT unless typed; invalid input is 400; a repeat is safe', async () => {
+    const id = await found(active);
+    const stale = await decide(id, { decision: 'confirmed', number: '123' });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: 'CONFLICT', field: 'number' });
+    for (const body of [{ decision: 'confirmed', number: '12345678901' }, { decision: 'confirmed', number: '1a' }, { decision: 'maybe' }, {}]) {
+      expect((await decide(id, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    const requestId = randomUUID();
+    const body = { decision: 'confirmed', number: '900001' };
+    expect((await call('PUT', `/${id}/decision`, body, owner, requestId)).status).toBe(200);
+    expect((await call('PUT', `/${id}/decision`, body, owner, requestId)).status).toBe(200);
+    expect((await decide(id, { decision: 'rejected' })).status).toBe(409);
+    expect((await call('PUT', `/${id}/decision`, body, '')).status).toBe(401);
+    expect((await call('PUT', `/${id}/decision`, body, stranger)).status).toBe(403);
+    expect((await call('PUT', `/${randomUUID()}/decision`, body)).status).toBe(404);
+  });
+
+  it('DET-011 AC1, AC3: anyone can be confirmed by hand, with or without a number; a typed number is not looked up', async () => {
+    const none = await register(t.db, 'Peter Novák');
+    expect((await decide(none, { decision: 'confirmed' })).status).toBe(200);
+    expect(await rowOf(none)).toMatchObject({ decision: 'confirmed', decidedNumbers: [], memberState: 'off', verification: 'licence_unknown', group: 'confirmed' });
+    await decide(none, { decision: null });
+    await call('PUT', `/${none}/licence`, { override: true });
+    await decide(none, { decision: 'confirmed', number: '4242', typed: true });
+    expect(await rowOf(none)).toMatchObject({ decidedNumbers: ['4242'], memberState: 'sstz', licence: { status: 'active', byHand: true } });
+
+    const several = await found(active, { number: '900003', licenceUntil: '2027-06-30' });
+    await decide(several, { decision: 'confirmed', number: '900003' });
+    expect(await rowOf(several)).toMatchObject({ decidedNumbers: ['900003'], memberState: 'sstz' });
+  });
 });

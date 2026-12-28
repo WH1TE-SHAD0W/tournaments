@@ -4,10 +4,10 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { TournamentEnv } from '../../lib/tournament-access.js';
 import { validBody, validateRequest } from '../../lib/validator.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
-import { checkAll, checkPlayer, runNow, setAutoCheck, setDetectionOn, setLicenceOverride, type DetectionActor } from './actions.js';
+import { checkAll, checkPlayer, decide, runNow, setAutoCheck, setDetectionOn, setLicenceOverride, type DetectionActor } from './actions.js';
 import { parseRegisterEnv, usesRealRegister } from './register-env.js';
 import { SSTZ_REGISTER_URL } from './sstz-register.js';
-import { detectionPlayerParamSchema, detectionSwitchSchema, licenceOverrideSchema } from './validation.js';
+import { decisionSchema, detectionPlayerParamSchema, detectionSwitchSchema, licenceOverrideSchema } from './validation.js';
 import { detectionPlayers, queueView, type ViewContext } from './view.js';
 
 /**
@@ -18,8 +18,7 @@ import { detectionPlayers, queueView, type ViewContext } from './view.js';
  * - `GET /` the switch, the queue and every player of the tournament with what was found.
  * - `POST /check-all`, `POST /run`, `PUT /switch` `{ on }`: all players, the queue, the tournament's switch.
  * - `POST /:playerId/check`, `PUT /:playerId/licence` `{ override }`, `PUT /:playerId/auto-check` `{ on }`: one player.
- *
- * Confirming and rejecting are not here yet (#1664).
+ * - `PUT /:playerId/decision`: confirm (DET-008 item 1), reject (item 2) or take back (item 3, `{ decision: null }`).
  */
 export function createDetectionRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
@@ -96,5 +95,9 @@ export function createDetectionRoutes(db: Db) {
     .put('/:playerId/auto-check', onePlayer, idempotency, validateRequest({ body: detectionSwitchSchema }), async (c) => {
       const { on } = validBody(c, detectionSwitchSchema);
       return changePlayer(c, (tx) => setAutoCheck(tx, actorOf(c), playerId(c), on));
+    })
+    .put('/:playerId/decision', onePlayer, idempotency, validateRequest({ body: decisionSchema }), async (c) => {
+      const input = validBody(c, decisionSchema);
+      return changePlayer(c, (tx) => decide(tx, actorOf(c), playerId(c), input));
     });
 }

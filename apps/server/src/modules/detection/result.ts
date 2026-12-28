@@ -38,6 +38,20 @@ export function licenceColumns(
   return { licenceUntil: person.licenceUntil, licenceActive: status === 'valid' };
 }
 
+/**
+ * DET-008 item 2: whether a new finding puts a decided player back to "Na kontrolu": after a rejection, a registration number
+ * not rejected before; after a confirmation, the confirmed person's licence active when it was not.
+ */
+export function reopens(
+  decided: Pick<PlayerDetection, 'decision' | 'decidedNumbers' | 'licenceActive'>,
+  people: readonly DetectedPerson[],
+  tournamentDate: string,
+): boolean {
+  if (decided.decision === 'rejected') return people.some((person) => !decided.decidedNumbers.includes(person.number));
+  if (decided.decision !== 'confirmed' || decided.licenceActive === true) return false;
+  return people.some((person) => decided.decidedNumbers.includes(person.number) && licenceStatus(person.licenceUntil, tournamentDate) === 'valid');
+}
+
 type LicenceScope = { playerIds: readonly string[] } | { tournamentId: string };
 
 /**

@@ -218,7 +218,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   by default (#1658).
 
 ### DET-006 The console has a "Detekcie" section
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** the section (items 1 to 11) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`,
   `e2e/admin-detections.spec.ts`); of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`,
   tests `queue.test.ts` and `worker.test.ts`); the server part of items 1 to 7 and 10 by #1660 (`/api/admin/t/<id>/detections`:
@@ -276,12 +276,13 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   new players) settled by default. 2026-12-28: owner: "when nobody found comes back it puts a green flag on the person in
   the sstz tab": item 11; its colour, text and that it stays in "Detekcie" settled by default.
   2026-12-28: the second Default settled by default (#1660).
+  2026-12-28: items 1 to 11 delivered by #1659, #1660 and #1662; status implemented.
 
 ### DET-007 The players list flags likely registered players by itself
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** the flag and the value of the column in the players answer (items 1, 3, 6 and 7) by #1660 (`detectionMarks` in
   `apps/server/src/modules/detection/view.ts`, `detection` on `GET /api/admin/t/<id>/players`, tests `view.test.ts` and `routes.test.ts`); in the list: the red flag, its number, the column and its filter (items 1 and 3 to 7) by #1663
-  (`apps/web/src/features/players/SstzCells.tsx`; test `SstzColumn.test.tsx`); the orange flag and its number wait for #1664
+  (`apps/web/src/features/players/SstzCells.tsx`; test `SstzColumn.test.tsx`); the orange flag, its number and its colour in the column (item 2) by #1664
 - **Acceptance:**
   1. As soon as a check finds at least one match with an active licence, the player's row in the players list (ADM-003) shows
      a **red** flag beside the name, with no action by the organiser: "SSTZ" for a clear detection, "SSTZ?" for an unclear one
@@ -327,10 +328,13 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   2026-12-28: the second Default settled by default (#1660).
   2026-12-28: the red flag, its number, the column and its filter delivered in the list by #1663 (items 3, 5 and 6 as the
   server answers them).
+  2026-12-28: the orange flag and its number delivered by #1664; status implemented.
 
 ### DET-008 The organiser confirms or rejects a detection
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** items 1 to 4, 6 and 7 by #1664 (`decide` in `apps/server/src/modules/detection/actions.ts`, `reopens` in
+  `result.ts`, `Decisions.tsx` in `apps/web/src/features/detection/`; tests `routes.test.ts`, `DetectionsScreen.test.tsx`,
+  `e2e/admin-detections.spec.ts`); item 5 by #1659; item 8 by #1669
 - **Acceptance:**
   1. "Potvrdiť" on a found person stores that person's registration number as the confirmed one. What else it does depends on
      the licence (DET-006 item 4), and the button says it before the tap:
@@ -358,12 +362,16 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      spec. A red flag alone (DET-007) moves nobody to that pool.
 - **Depends on:** the "SSTZ" state and its pool (#1648), whose spec comes first. Until #1648 is built this requirement is
   not built; the check, the section and the flag (DET-001 to DET-007) work without it.
+- **Default:** a decision is taken back before another is made (`409`, `CONFLICT`). Taking back a confirmation sets "Off" only
+  when that confirmation set "SSTZ" (its audit entry says so), so a state set by hand before it stays. Confirmed by hand
+  with no active licence, typed or set by hand, a player stays in the normal pool.
 - **History:** 2026-12-28: new; settled by default, 2026-12-28. 2026-12-28: owner's answer to Q3: a confirmed player becomes
   "SSTZ", not "Klub"; items 1, 3, 4 and 5 changed. The confirmation for a player marked "Klub" settled by default.
   2026-12-28: owner's answers (#1654): a person found with an inactive licence is shown, but the player stays with the
   normal ones (item 1); "SSTZ" players do not play when no SSTZ category is started (item 8). 2026-12-28: owner: the SSTZ is
   "a completely different pool of people" whose "categories work as before": items 1 and 8 say pool, not division. An unknown licence counts as not active,
   and the second sentence of item 2, settled by default.
+  2026-12-28: delivered by #1664; status implemented. The Default settled by default, 2026-12-28, #1664.
 
 ### DET-009 Detections are for the organiser only and go with the player's data
 - **Status:** implemented
@@ -442,9 +450,9 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   2026-12-28: the second Default settled by default (#1659).
 
 ### DET-011 The organiser can overrule everything by hand
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** items 2, 4, 5, 6 and 7 on the server by #1660 (`actions.ts` in `apps/server/src/modules/detection/`, test
-  `routes.test.ts`); the switches of items 2, 4 and 5 on "Detekcie" by #1662; items 1 and 3 wait for #1664
+  `routes.test.ts`); the switches of items 2, 4 and 5 on "Detekcie" by #1662; items 1 and 3 by #1664
 - **Acceptance:**
   1. **The player's state.** The toggle Off / Klub / SSTZ can be set by hand for every player, in the players list and in
      "Detekcie", whatever the check found or whether it ran (its own rules: ADM-018, #1648).
@@ -477,3 +485,5 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   mark and the Default settled by default, 2026-12-28. 2026-12-28: owner's decision: the tournament's switch is the only
   switch and is on by default (item 5); turning it on again queues the players without a result, settled by default.
   2026-12-28: the second Default settled by default (#1660).
+  2026-12-28: items 1 and 3 delivered by #1664; status implemented.
+

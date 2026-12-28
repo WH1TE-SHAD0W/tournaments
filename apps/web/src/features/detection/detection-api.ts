@@ -65,12 +65,17 @@ export const detectionsKey = adminKey('detections');
 // so request ids, errors and the console's tournament scoping are the same as for every other admin request.
 type Json = { json: () => Promise<unknown> };
 type Write = (args?: unknown, options?: { init: RequestInit }) => Promise<Json & { status: number }>;
+/** DET-008, DET-011 item 3: confirm a person (found, typed by hand or none), reject, or take the decision back. */
+export type DecisionInput =
+  | { decision: 'confirmed'; number?: string; typed?: boolean; confirmClub?: boolean }
+  | { decision: 'rejected' }
+  | { decision: null };
 interface DetectionRoutes {
   $get: () => Promise<Json & { status: number }>;
   'check-all': { $post: Write };
   run: { $post: Write };
   switch: { $put: Write };
-  ':playerId': { check: { $post: Write }; licence: { $put: Write }; 'auto-check': { $put: Write } };
+  ':playerId': { check: { $post: Write }; licence: { $put: Write }; 'auto-check': { $put: Write }; decision: { $put: Write } };
 }
 const routes = () => (api.api.admin as unknown as { detections: DetectionRoutes }).detections;
 
@@ -94,3 +99,5 @@ export const setLicence = (playerId: string, override: boolean | null) =>
   read<{ player: DetectionPlayer }>(routes()[':playerId'].licence.$put({ param: { playerId } }, body({ override })), 'player');
 export const setAutoCheck = (playerId: string, on: boolean) =>
   read<{ player: DetectionPlayer }>(routes()[':playerId']['auto-check'].$put({ param: { playerId } }, body({ on })), 'player');
+export const setDecision = (playerId: string, input: DecisionInput) =>
+  read<{ player: DetectionPlayer }>(routes()[':playerId'].decision.$put({ param: { playerId } }, body(input)), 'player');
