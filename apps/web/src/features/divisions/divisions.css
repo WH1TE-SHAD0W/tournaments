@@ -168,3 +168,11 @@
 .admin-divisions .admin-division-quick { position: relative; }
 .admin-divisions .admin-off-reason { display: inline-flex; }
 .admin-divisions .admin-off-reason-tip { top: calc(100% + 4px); right: 0; left: auto; max-width: min(300px, 100%); text-align: left; }
+
+/* DIV-015 item 2: the pool toggle above everything it switches. */
+.admin-division-pools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}

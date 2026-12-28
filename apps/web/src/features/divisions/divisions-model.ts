@@ -1,3 +1,4 @@
+import type { PlayerPool } from '@tournaments/rules';
 import { sortSlovak } from '@/lib/sort';
 
 /** A division as the admin divisions list answers it (only the fields this screen uses). */
@@ -21,6 +22,8 @@ export interface AdminDivision {
   qualifiersMode?: 'per_group' | 'total';
   /** DIV-012 item 1: the phase ("Fáza") the division belongs to; 1 when the server leaves it out. */
   phase?: number;
+  /** DIV-015: the category's pool; the normal one when the server leaves it out. */
+  pool?: PlayerPool;
 }
 
 /** The server's default target group size (DIV-005 AC1). */
@@ -32,6 +35,8 @@ export const SMALL_DIVISION_LIMIT = 6;
 /** A player as the admin players list answers it, reduced to what this screen needs. */
 export interface PlayerMembership {
   id: string;
+  /** DIV-015: the player's pool, from their state. */
+  pool?: PlayerPool;
   divisionId: string | null;
   status: string;
   /** Admin-only fields for the age timeline's histogram (#1111); never shown per player there, only counted. */

@@ -2,6 +2,16 @@
 
 For the divisions screen (DIV-001, DIV-003, DIV-012): every division with its age range, sex rule and active players.
 
+## The two pools: Bežní / SSTZ (#1670)
+At the top, the toggle **Hráči: Bežní / SSTZ** shows each pool's number of active players. A player is in the SSTZ pool
+when their state is **SSTZ**; everyone else, club players included, is in **Bežní**. The toggle switches everything below
+it: the five tiles, the phases, the timelines and the category cards. Each pool has its own categories and phases, so the
+same age range can exist in both, and **Vytvoriť ďalšiu fázu** moves only the pool on screen. The screen opens on
+**Bežní**; the choice of **SSTZ** is kept in the address, so a reload keeps it.
+
+The SSTZ pool starts with no category: make the first one by tapping the gap on its timeline. Until an SSTZ category is
+started, the SSTZ players do not play; they are under **Nepriradení**.
+
 ## Stats block and phases (#1317)
 At the top, five tiles count the tournament's active players: **Registrovaní** (all of them), **Priradení** (counted in a
 division that has not started), **Hrajú** (in a started division), **Nepriradení** (here, but counted in no division, for

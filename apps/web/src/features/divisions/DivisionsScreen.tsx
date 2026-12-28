@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, GitMerge, Layers, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { PlayerPool } from '@tournaments/rules';
+import { PickToggle } from '@/components/PickToggle';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rpc';
@@ -100,13 +102,68 @@ function attemptId(slot: { current: Attempt | null }, fingerprint: string): stri
 
 const LIST_ID = 'divisions-list';
 
+interface DivisionsScreenProps {
+  /** The pool on screen, from the URL (`?pool=sstz`, DIV-015 item 2); undefined: the screen keeps its own choice. */
+  pool?: PlayerPool;
+  /** Called when the other pool's toggle is pressed; the route writes it to the URL. */
+  onPoolChange?: (pool: PlayerPool) => void;
+}
+
 /**
- * The admin divisions screen (DIV-003 AC1, DIV-012): the stats block, then the phases stacked ("Fáza 1", "Fáza 2", …),
+ * The admin divisions screen: the toggle "Bežní / SSTZ" with each pool's active players (DIV-015 item 2), then the chosen
+ * pool's screen. The pool's screen is keyed by the pool, so no open form, dialog or message carries over to the other.
+ */
+export function DivisionsScreen({ pool, onPoolChange }: DivisionsScreenProps = {}) {
+  const { t } = useTranslation('divisions');
+  const queryClient = useQueryClient();
+  const [ownPool, setOwnPool] = useState<PlayerPool>('regular');
+  const shown = pool ?? ownPool;
+  // The same query as the pool's screen (one request): the numbers count the active players of each pool.
+  const players = useQuery({ queryKey: membershipKey, queryFn: () => adminRequest(queryClient, fetchMembership), retry: false }).data;
+  const countOf = (side: PlayerPool) => players?.filter((player) => player.status === 'active' && (player.pool ?? 'regular') === side).length;
+
+  return (
+    <div className="admin-screen-content admin-divisions">
+      <div className="admin-division-pools">
+        <span className="groups-picker-label" id="divisions-pool-label">
+          {t('pool.label')}
+        </span>
+        <ul className="admin-table-picker" aria-labelledby="divisions-pool-label">
+          {POOLS.map((side) => {
+            const count = countOf(side);
+            return (
+              <li key={side} className="admin-table-pick-item">
+                <PickToggle
+                  wide
+                  pressed={shown === side}
+                  data-testid={`pool-toggle-${side}`}
+                  onClick={() => {
+                    if (side === shown) return;
+                    if (onPoolChange) onPoolChange(side);
+                    else setOwnPool(side);
+                  }}
+                >
+                  {count === undefined ? t(`pool.${side}`) : t(`pool.${side}Count`, { count })}
+                </PickToggle>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <PoolDivisions key={shown} pool={shown} />
+    </div>
+  );
+}
+
+const POOLS: readonly PlayerPool[] = ['regular', 'sstz'];
+
+/**
+ * One pool's part of the divisions screen (DIV-003 AC1, DIV-012, DIV-015): the stats block, then the phases stacked ("Fáza 1", "Fáza 2", …),
  * each with its own age timeline and division cards. Divisions are created only on a phase's timeline ("+ Nová
  * kategória"); rename, split and merge while their groups are not locked. Moving players between divisions one by one is
- * not delivered yet (no issue).
+ * not delivered yet (no issue). Everything here reads only the players and the divisions of `pool`.
  */
-export function DivisionsScreen() {
+function PoolDivisions({ pool }: { pool: PlayerPool }) {
   const { t } = useTranslation('divisions');
   const queryClient = useQueryClient();
 
@@ -256,7 +313,7 @@ export function DivisionsScreen() {
   });
   // DIV-012 item 3: the next phase moves players and divisions, so the divisions and the players are read again.
   const nextPhaseMutation = useMutation({
-    mutationFn: () => adminRequest(queryClient, createNextPhase),
+    mutationFn: () => adminRequest(queryClient, () => createNextPhase(pool)),
     onSuccess: async (reply) => {
       setPendingPhase(null);
       returnFocusTo.current = NEXT_PHASE_ID;
@@ -296,12 +353,12 @@ export function DivisionsScreen() {
     returnFocusTo.current = null;
   }, [open, busy]);
 
-  const divisions = useMemo(() => sortDivisionsByAge(divisionsQuery.data ?? []), [divisionsQuery.data]);
+  const divisions = useMemo(() => sortDivisionsByAge(ofPool(divisionsQuery.data ?? [], pool)), [divisionsQuery.data, pool]);
   const stage = useStageMove({ divisions, notify: (notice) => setNotice(notice), fallbackFocusId: LIST_ID });
   const membersLoaded = membershipQuery.data !== undefined;
   const membersFailed = membershipQuery.isError && !membersLoaded;
   const membersStale = membershipQuery.isError && membersLoaded;
-  const members = useMemo(() => membersByDivision(membershipQuery.data ?? []), [membershipQuery.data]);
+  const members = useMemo(() => membersByDivision(ofPool(membershipQuery.data ?? [], pool)), [membershipQuery.data, pool]);
   const divisionsLoaded = divisionsQuery.data !== undefined;
   const loadFailed = divisionsQuery.isError && !divisionsLoaded;
   const stale = divisionsQuery.isError && divisionsLoaded;
@@ -317,7 +374,7 @@ export function DivisionsScreen() {
   const savingRanges = timelineMutation.isPending ? timelineMutation.variables?.ranges ?? null : null;
   const savingDivisions = useMemo(() => (savingRanges ? applyRanges(divisions, savingRanges) : divisions), [divisions, savingRanges]);
   const shownDivisions = useMemo(() => (dragPreview ? applyRanges(divisions, dragPreview) : savingDivisions), [divisions, dragPreview, savingDivisions]);
-  const membership = membershipQuery.data ?? EMPTY_PLAYERS;
+  const membership = useMemo(() => (membershipQuery.data ? ofPool(membershipQuery.data, pool) : EMPTY_PLAYERS), [membershipQuery.data, pool]);
   // DIV-001 item 7: the player count of each division follows its phase's age ranges (the bars under the timeline), not
   // the stored placement; the rule works per phase (DIV-012 item 4), like the server's start set.
   const rangeCounts = useMemo(() => countByRange(shownDivisions, membership), [shownDivisions, membership]);
@@ -365,7 +422,7 @@ export function DivisionsScreen() {
   const timelineEditFor = (phase: number, phaseDivisions: AdminDivision[], phasePlayers: PlayerMembership[]): TimelineEditing | undefined => {
     if (!canEditTimeline) return undefined;
     const inPhase = (id: string) => phaseDivisions.find((division) => division.id === id);
-    const run = (steps: EditStep[] | null, done: string, ranges?: RangeChange[]) => runEdit(withPhase(steps, phase), done, ranges);
+    const run = (steps: EditStep[] | null, done: string, ranges?: RangeChange[]) => runEdit(withPhase(steps, phase, pool), done, ranges);
     return {
       busy,
       mode: boundaryMode,
@@ -453,7 +510,7 @@ export function DivisionsScreen() {
   }
 
   return (
-    <div className="admin-screen-content admin-divisions">
+    <>
       {divisionsLoaded && (
         <PhaseStatsBlock
           // The counts and the button wait until the players are loaded, current and settled (a move needs real counts).
@@ -709,7 +766,7 @@ export function DivisionsScreen() {
         <CircleAlert aria-hidden="true" />
         <span>{t('screen.info')}</span>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -717,9 +774,17 @@ const EMPTY_MEMBERS: DivisionMembers = { active: 0, eligible: 0, movable: [], ev
 const EMPTY_PLAYERS: PlayerMembership[] = [];
 const NEXT_PHASE_ID = 'next-phase-button';
 
-/** DIV-012 item 4: a division created on a phase's timeline (a gap, or a split that moves nobody) belongs to that phase. */
-function withPhase(steps: EditStep[] | null, phase: number): EditStep[] | null {
-  return steps?.map((step) => (step.kind === 'create' ? { ...step, input: { ...step.input, phase } } : step)) ?? null;
+/**
+ * DIV-012 item 4, DIV-015 item 1: a division created on a phase's timeline (a gap, or a split that moves nobody) belongs
+ * to that phase and to the pool on screen.
+ */
+function withPhase(steps: EditStep[] | null, phase: number, pool: PlayerPool): EditStep[] | null {
+  return steps?.map((step) => (step.kind === 'create' ? { ...step, input: { ...step.input, phase, ...(pool === 'regular' ? {} : { pool }) } } : step)) ?? null;
+}
+
+/** DIV-015: the players or divisions of one pool (the normal one when an entry names none). */
+function ofPool<T extends { pool?: PlayerPool }>(entries: readonly T[], pool: PlayerPool): T[] {
+  return entries.filter((entry) => (entry.pool ?? 'regular') === pool);
 }
 
 /** A timeline edit that failed after some of its requests were saved (#1112). */
