@@ -1,0 +1,130 @@
+/*
+ * DSH-007 item 18 (#1698): the projector mode, in the style of the owner's design "Choppa — Práve pri stole": full-width
+ * bars, cards edge to edge, heavy type and strong contrast. The header and the table card carry the design's classes in
+ * their components; the other pages (standings, bracket, sponsors, support), which the design does not draw, are the TV's
+ * own, given the design's colours by mapping the theme's variables here, and its weights and sizes below.
+ */
+.tv-projector {
+  --background: var(--projector-wall);
+  --surface: var(--projector-card);
+  --surface-2: var(--projector-control);
+  --border: var(--projector-card-line);
+  --foreground: var(--projector-text);
+  --muted-foreground: var(--projector-muted);
+  --primary: var(--projector-accent);
+  --primary-foreground: var(--projector-on-accent);
+  --accent-text: var(--projector-accent-text);
+  padding: 0;
+}
+
+/* The top panel. */
+.tv-projector > .tv-header { box-sizing: border-box; min-height: 72px; flex-wrap: wrap; gap: 8px 20px; border-bottom: 2px solid var(--projector-bar-line); padding: 8px 20px; background: var(--projector-bar); }
+@media not ((min-width: 1024px) and (min-height: 600px)) { .tv-projector .tv-wall-title { flex-basis: 60%; } }
+.tv-projector .tv-wall-title h1 { font-size: clamp(20px, 1.6vw, 34px); line-height: 1.15; }
+.tv-projector .tv-wall-title h1[data-long='true'] { font-size: clamp(15px, 1.05vw, 22px); line-height: 1.1; }
+.tv-projector .tv-wall-event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-projector .tv-live { border: 2px solid var(--projector-accent); border-radius: 6px; padding: 6px 12px; color: var(--projector-accent-text); background: color-mix(in srgb, var(--projector-accent), transparent 94%); font-size: 14px; font-weight: 800; white-space: nowrap; }
+.tv-projector .tv-live.tv-offline { border-color: var(--projector-called); color: var(--projector-called); background: none; }
+.tv-wall-paused { border-radius: 6px; padding: 8px 12px; color: var(--projector-bar); background: var(--projector-text); font-size: 14px; font-weight: 800; line-height: 1.2; letter-spacing: .05em; white-space: nowrap; }
+
+/* The toggle of the two looks. In today's look it stands left of "NAŽIVO", out of the flow, so the header is unchanged. */
+.tv-header-side { position: relative; flex: none; display: flex; align-items: center; gap: 12px; }
+.tv-look-toggle { box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; font: 600 12px 'Geist Mono', monospace; white-space: nowrap; cursor: pointer; }
+.tv-look-toggle svg { width: 18px; height: 18px; flex: none; }
+.tv-projector .tv-look-toggle { border: 2px solid var(--projector-control-line); border-radius: 8px; color: var(--projector-text); background: var(--projector-control); font: 800 12px 'Geist Variable', 'Geist', sans-serif; }
+.tv-look-toggle:hover { border-color: var(--primary); }
+@media not ((min-width: 1024px) and (min-height: 600px)) { .tv-header { flex-wrap: wrap; row-gap: 8px; } }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tv-look-toggle { opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .tv-look-toggle[data-awake='true'] { opacity: 1; pointer-events: auto; }
+  .tv-mode:not(.tv-projector) .tv-look-toggle { position: absolute; top: 50%; right: calc(100% + 16px); transform: translateY(-50%); }
+  /* One height on every page, so the room below and the split of the standings never change (item 3). */
+  .tv-projector > .tv-header { height: 72px; flex-wrap: nowrap; }
+  .tv-projector .tv-wall-progress { flex: none; flex-wrap: nowrap; }
+}
+@media (min-width: 1024px) and (max-width: 1599px) and (min-height: 600px) {
+  .tv-projector > .tv-header { gap: 14px; padding-inline: 14px; }
+  .tv-projector .tv-wall-progress, .tv-projector .tv-wall-progress dl { gap: 14px; }
+  .tv-projector .brand > span:last-child, .tv-projector .tv-wall-rule { display: none; }
+  .tv-projector .tv-look-toggle { max-width: 100px; padding-block: 0; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .tv-look-toggle { transition: none; } }
+
+/* The accent alone is too light for a focus ring on the light bars. */
+.tv-projector :is(button, a):focus-visible { outline-color: var(--projector-accent-text) !important; }
+
+/* The room: the design's narrow edge. The page fills it; a taller one is still scaled by `TvFit`. */
+.tv-projector > .tv-fit { margin: 10px; }
+.tv-projector .tv-fit-inner { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) and (min-height: 600px) { .tv-projector .tv-fit-inner { min-height: 100%; } }
+.tv-projector .tv-fit-inner > :not(.tv-wall) { align-self: start; }
+
+/* The bottom bar, with the rotation controls in the design's buttons. */
+.tv-projector[data-view] > .tv-footer { box-sizing: border-box; align-items: center; border-top: 2px solid var(--projector-bar-line); padding: 5px 20px; background: var(--projector-bar); font: 800 12px 'Geist Variable', 'Geist', sans-serif; letter-spacing: .05em; }
+.tv-projector .tv-footer .tv-exit, .tv-projector .tv-control { border-color: var(--projector-control-line); border-radius: 8px; color: var(--projector-text); background: var(--projector-control); font-size: 12px; font-weight: 800; }
+.tv-projector .tv-controls { background: var(--projector-bar); }
+.tv-projector .tv-dot-track { background: var(--projector-track); }
+@media (min-width: 1800px) and (min-height: 600px) { .tv-projector .tv-controls { bottom: 5px; } }
+
+/* The wall of tables. */
+.tv-wall { display: grid; gap: 12px; grid-auto-rows: minmax(0, auto); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) {
+  .tv-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .tv-wall[data-density='6'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tv-wall > :only-child { grid-column: 1 / -1; }
+}
+/* The number is as large as the design's, or as its block is wide for a longer label. */
+.tv-wall-number { container-type: inline-size; }
+.tv-wall-label { font-size: min(var(--number), calc(150cqw / var(--label-length))); overflow-wrap: anywhere; }
+
+/* The loading, error and empty lines. */
+.tv-projector .tv-state { border-width: 2px; border-radius: 12px; font-size: clamp(20px, 1.9vw, 36px); font-weight: 800; }
+
+/* The group standings: the table card's frame with the group's name on the accent, as the table's number has it. The
+   sizes are in rotation.ts too (TV_PROJECTOR_STANDINGS), which splits the groups into pages. */
+.tv-projector .tv-standings { grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 12px; }
+.tv-projector .tv-group-card { box-sizing: border-box; min-height: 0; overflow: hidden; border-width: 2px; border-radius: 12px; padding: 0 0 6px; }
+.tv-projector .tv-group-card .tv-court-top { min-height: 50px; margin: 0; padding: 4px 18px; color: var(--projector-on-accent); background: var(--projector-accent); font: 800 24px/1.2 'Geist Variable', 'Geist', sans-serif; letter-spacing: .02em; }
+.tv-projector .tv-standings-head, .tv-projector .tv-standings-row { grid-template-columns: minmax(0, 1fr) 84px 84px 72px; padding-inline: 18px; }
+.tv-projector .tv-standings-head { min-height: 36px; padding-bottom: 0; font-size: 14px; font-weight: 800; }
+.tv-projector .tv-standings-row { box-sizing: border-box; min-height: 54px; border-top: 2px solid var(--projector-divider); font-size: clamp(18px, 1.4vw, 27px); font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
+.tv-projector .tv-standings-row > strong { color: var(--projector-figure); font-size: clamp(24px, 1.9vw, 36px); font-weight: 800; }
+.tv-projector .tv-standings-player b { min-width: 24px; color: var(--projector-accent-text); }
+.tv-projector .tv-standings-division-title { font-weight: 800; }
+
+/* The bracket: the public sheet, drawn as large as the page allows. The heading names the division, so the sheet's own
+   head is left out, and the podium and the third-place match stand beside the board instead of under it
+   (`tvProjectorBracketZoom` counts on both). */
+.tv-projector .tv-bracket .playoffs-view { padding: 0; }
+.tv-projector .tv-bracket .bracket-head { display: none; }
+.tv-projector .tv-bracket .bracket-scroll { padding: 0; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tv-projector .tv-bracket .sheet-board { min-height: 270px; }
+  .tv-projector .tv-bracket :is(.bracket-podium, .bracket-third) { position: absolute; left: calc(100% + 40px); margin: 0 !important; }
+  .tv-projector .tv-bracket .bracket-podium { top: 0; }
+  .tv-projector .tv-bracket .bracket-third { top: 130px; }
+}
+/* Below the TV layout the page scrolls: the results stay under the board, which scrolls sideways in its own frame. */
+@media not ((min-width: 1024px) and (min-height: 600px)) { .tv-projector .tv-bracket .bracket-scroll { overflow-x: auto; } }
+.tv-projector .tv-bracket .sheet-box { border-color: var(--projector-card-line); background: var(--projector-card); color: var(--projector-text); font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
+.tv-projector .tv-bracket .sheet-box > strong { color: var(--projector-figure); font-size: 15px; font-weight: 800; }
+.tv-projector .tv-bracket .bracket-winner { font-weight: 800; }
+.tv-projector .tv-bracket .bracket-match-live .sheet-box { border-color: var(--projector-accent); }
+.tv-projector .tv-bracket .bracket-round-name { font-size: 11px; font-weight: 800; }
+.tv-projector .tv-bracket .bracket-match-head { font-size: 9px; font-weight: 700; }
+.tv-projector .tv-bracket .bracket-lines path { stroke-opacity: 1; stroke-width: 1.5; }
+.tv-projector .tv-bracket :is(.bracket-live-label, .bracket-podium-filled[data-place='1'] b) { color: var(--projector-accent-text); }
+
+/* The sponsors and the support page. */
+.tv-projector .tv-sponsors { --name: clamp(24px, 2vw, 40px); --text: clamp(16px, 1.25vw, 24px); }
+.tv-projector .tv-sponsors[data-size='medium'] { --name: clamp(20px, 1.6vw, 31px); --text: clamp(15px, 1.05vw, 20px); }
+.tv-projector .tv-sponsors[data-size='small'] { --name: clamp(17px, 1.2vw, 23px); --text: clamp(13px, .9vw, 17px); }
+.tv-projector .tv-sponsors h2 { font: 800 clamp(14px, 1.15vw, 22px) 'Geist Variable', 'Geist', sans-serif; }
+.tv-projector .tv-sponsor-card { border-width: 2px; border-radius: 12px; }
+.tv-projector .tv-sponsor-card strong, .tv-projector .tv-support-recipient { font-weight: 800; }
+.tv-projector .tv-support { padding-top: 6px; }
+.tv-projector .tv-support-text, .tv-projector .tv-support-scan { font-size: clamp(18px, 1.5vw, 29px); font-weight: 700; }
+.tv-projector .tv-support-iban { font-weight: 800; }
+
+/* The preview of a dot (item 9) shows the page as the projector draws it. */
+.tv-projector .tv-preview-title { font-weight: 800; }

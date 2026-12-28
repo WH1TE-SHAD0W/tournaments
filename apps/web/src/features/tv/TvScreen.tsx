@@ -1,6 +1,7 @@
 import { useTournamentId } from '@/lib/tournament-path';
 import '../dashboard/dashboard.css';
 import './tv.css';
+import './tv-projector.css';
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -14,10 +15,15 @@ import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
 import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
-import { tvBracketZoom } from './bracket-zoom';
-import { TV_STAGE, tvDivisionStandingsPages, tvSlide, tvTablePages, type TvSlide } from './rotation';
+import { tvBracketZoom, tvProjectorBracketZoom } from './bracket-zoom';
+import { TV_PROJECTOR_STANDINGS, TV_STAGE, tvDivisionStandingsPages, tvSlide, tvTablePages, type TvSlide } from './rotation';
 import { useTvRotation } from './useTvRotation';
+import { useTvAwake } from './useTvAwake';
 import { TvControls } from './TvControls';
+import { TvLookToggle } from './TvLookToggle';
+import { ProjectorHeader } from './ProjectorHeader';
+import { ProjectorTableCard } from './ProjectorTableCard';
+import { readTvLook, writeTvLook, type TvLook } from './tv-prefs';
 import { usePublicSponsors } from '../sponsors/public-sponsors';
 import { TvSponsors } from './TvSponsors';
 import { TvSupport } from './TvSupport';
@@ -61,7 +67,8 @@ function releaseFocus(event: MouseEvent) {
  * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
  * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
  * the screen reads again every 3 s meanwhile and once on reconnect (`usePublicLive`), and the badge then goes. The
- * card's other parts come with their own issues.
+ * card's other parts come with their own issues. The toggle in the header switches this TV to the projector mode and back
+ * (item 18, #1698): the same pages, data and controls, drawn by tv-projector.css, `ProjectorHeader` and `ProjectorTableCard`.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
@@ -70,6 +77,9 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   useTheme();
   const tournamentId = useTournamentId();
   const tournament = useTournament().data;
+  // DSH-007 item 18: this TV's look, kept in its browser.
+  const [look, setLook] = useState<TvLook>(() => readTvLook(tournamentId));
+  const projector = look === 'projector';
   const tables = useQuery({
     queryKey: liveKeys.tables(),
     queryFn: ({ signal }) => fetchTables(signal, now),
@@ -123,7 +133,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     setArea((prev) => (prev === next || (prev && next && prev.width === next.width && prev.height === next.height) ? prev : next));
   }, []);
   const standingsPages = area
-    ? tvDivisionStandingsPages(groupDivisions, (d) => d.groups, (g) => g.standings.length, area)
+    ? tvDivisionStandingsPages(groupDivisions, (d) => d.groups, (g) => g.standings.length, area, projector ? TV_PROJECTOR_STANDINGS : undefined)
     : [];
   const standingsCount = area ? standingsPages.length : groups.length > 0 ? 1 : 0;
   // Each page is named by its division and its place among that division's pages, so the rotation finds it again when
@@ -140,10 +150,16 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const serverNow = rotation.at + tvClockOffset();
   const slide = tvSlide(rotation.position, rotation.plan);
   const { view, page } = slide;
-  // Set before the browser reports the room's new size.
+  const changeLook = (next: TvLook) => {
+    setLook(next);
+    // Today's support page never reports its room (below), so the projector's larger one must not stay for the standings.
+    if (next === 'standard' && view === 'support') setArea((prev) => prev && TV_STAGE);
+    writeTvLook(tournamentId, next);
+  };
+  // Set before the browser reports the room's new size. In the projector mode every page has the same room.
   useLayoutEffect(() => {
-    supportShown.current = view === 'support';
-  }, [view]);
+    supportShown.current = view === 'support' && !projector;
+  }, [view, projector]);
   const shownBracket = brackets.find((d) => d.id === rotation.position.turn);
   // The page pill (#1318): the tables' pages, or the standings pages counted across the divisions.
   const pill =
@@ -153,6 +169,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         ? { page: page + 1, pages: standingsCount }
         : null;
   const fullscreen = useFullscreen();
+  const { awake, bar: controlsRef, toggle: toggleRef, guard } = useTvAwake(area !== null);
 
   // DSH-007 item 6, LIV-006 item 3: while the socket is wanted but down, the last data stays and a badge says so.
   const connection = useLiveConnection();
@@ -187,54 +204,72 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         </div>
       );
     }
-    if (s.view === 'bracket' && shownBracket) return <TvBracket division={shownBracket} live={live} />;
+    if (s.view === 'bracket' && shownBracket) return <TvBracket division={shownBracket} live={live} room={projector ? (area ?? TV_STAGE) : null} />;
     if (s.view === 'sponsors') return <TvSponsors sponsors={sponsors} />;
     if (s.view === 'support' && tournament && support) return <TvSupport support={support} tournamentName={tournament.name} />;
-    return <TvTables query={tables} tables={pages[s.page] ?? []} live={live} now={serverNow} />;
+    return <TvTables query={tables} tables={pages[s.page] ?? []} live={live} now={serverNow} projector={projector} />;
   };
   const year = tournament ? tournament.date.slice(0, 4) : '';
 
   return (
-    <main className="tv-mode" data-view={view}>
+    <main className={projector ? 'tv-mode tv-projector' : 'tv-mode'} data-view={view}>
       <header className="tv-header">
-        <span className="brand">
-          <BrandLogo className="brand-mark" />
-          <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
-        </span>
-        {tournament && (
-          <span className="tv-event-name">
-            {upper(tournament.name)} <span aria-hidden="true">{t('separator')}</span> {upper(tournament.venue)}
-          </span>
-        )}
-        {offline ? (
-          <div className="tv-live sync-state tv-offline" data-state="offline">
-            <span className="sync-dot" aria-hidden="true" />
-            {t('offline')}
-          </div>
+        {projector ? (
+          <ProjectorHeader
+            title={view === 'bracket' ? nameOf(slide) : titleOf(slide)}
+            event={tournament ? [eventDateLabel(tournament.date), upper(tournament.name), upper(tournament.venue)].join(` ${t('separator')} `) : null}
+            progress={progress}
+            pill={pill}
+          />
         ) : (
-          <div className="tv-live"><span className="live-pulse" aria-hidden="true" />{t('live')}</div>
+          <>
+            <span className="brand">
+              <BrandLogo className="brand-mark" />
+              <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
+            </span>
+            {tournament && (
+              <span className="tv-event-name">
+                {upper(tournament.name)} <span aria-hidden="true">{t('separator')}</span> {upper(tournament.venue)}
+              </span>
+            )}
+          </>
         )}
+        {/* One element in both looks, so the toggle keeps the keyboard's focus when it is pressed. */}
+        <div className="tv-header-side" onClick={releaseFocus}>
+          <TvLookToggle ref={toggleRef} look={look} awake={awake} guard={guard} onChange={changeLook} />
+          {projector && rotation.position.paused && <span className="tv-wall-paused">{t('controls.paused')}</span>}
+          {offline ? (
+            <div className="tv-live sync-state tv-offline" data-state="offline">
+              <span className="sync-dot" aria-hidden="true" />
+              {t('offline')}
+            </div>
+          ) : projector && rotation.position.paused ? null : (
+            <div className="tv-live"><span className="live-pulse" aria-hidden="true" />{t('live')}</div>
+          )}
+        </div>
       </header>
-      <section className="tv-title">
-        {tournament && (
-          <span className="eyebrow">
-            {eventDateLabel(tournament.date)} {t('separator')} {upper(tournament.venue)}
-          </span>
-        )}
-        <h1>{titleOf(slide)}</h1>
-        <p>{t('subtitle')}</p>
-        {pill ? (
-          <span className="tv-game-pill tv-page-pill" data-page={pill.page}>
-            {t('page', pill)}
-          </span>
-        ) : rotation.position.paused ? null : (
-          // The pill's room is kept on every view (tv.css), so the room for the cards, and with it the number of
-          // standings pages and the length of a round, never changes when the pill comes or goes (#1318).
-          <span className="tv-game-pill tv-page-pill-slot" aria-hidden="true">{'\u00a0'}</span>
-        )}
-        {rotation.position.paused && <span className="tv-game-pill tv-page-pill tv-paused">{t('controls.paused')}</span>}
-        <TvProgress progress={progress} />
-      </section>
+      {!projector && (
+        <section className="tv-title">
+          {tournament && (
+            <span className="eyebrow">
+              {eventDateLabel(tournament.date)} {t('separator')} {upper(tournament.venue)}
+            </span>
+          )}
+          <h1>{titleOf(slide)}</h1>
+          <p>{t('subtitle')}</p>
+          {pill ? (
+            <span className="tv-game-pill tv-page-pill" data-page={pill.page}>
+              {t('page', pill)}
+            </span>
+          ) : rotation.position.paused ? null : (
+            // The pill's room is kept on every view (tv.css), so the room for the cards, and with it the number of
+            // standings pages and the length of a round, never changes when the pill comes or goes (#1318).
+            <span className="tv-game-pill tv-page-pill-slot" aria-hidden="true">{'\u00a0'}</span>
+          )}
+          {rotation.position.paused && <span className="tv-game-pill tv-page-pill tv-paused">{t('controls.paused')}</span>}
+          <TvProgress progress={progress} />
+        </section>
+      )}
 
       <TvFit onArea={onArea}>{contentOf(slide)}</TvFit>
 
@@ -243,6 +278,9 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
         <TvControls
           rotation={rotation}
+          bar={controlsRef}
+          awake={awake}
+          guard={guard}
           fits={area !== null}
           room={area ?? TV_STAGE}
           nameOf={nameOf}
@@ -269,6 +307,7 @@ function TvTables({
   tables,
   live,
   now,
+  projector,
 }: {
   query: { data?: { tables: PublicTable[] }; isPending: boolean; isError: boolean };
   /** The tables of the page on screen. */
@@ -276,6 +315,7 @@ function TvTables({
   live: Map<string, LiveScore>;
   /** The TV's clock in server time, for the timeout countdowns. */
   now: number;
+  projector: boolean;
 }) {
   const { t } = useTranslation('tv');
   // ADM-002 item 1: the used-timeout icon follows the tournament's setting, on until the read says otherwise.
@@ -283,6 +323,17 @@ function TvTables({
   if (query.isPending) return <p className="tv-state" role="status">{t('tables.loading')}</p>;
   if (query.isError && !query.data) return <p className="tv-state" role="alert">{t('tables.error')}</p>;
   if (tables.length === 0) return <p className="tv-state" role="status">{t('tables.empty')}</p>;
+  if (projector) {
+    // The design's three layouts: 2, 4 or 6 cards to a screen, whichever holds this page's tables.
+    const density = tables.length <= 2 ? 2 : tables.length <= 4 ? 4 : 6;
+    return (
+      <section className="tv-wall" data-density={density} aria-label={t('tables.label')}>
+        {tables.map((table) => (
+          <ProjectorTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} now={now} density={density} showTimeoutIcon={showTimeoutIcon} />
+        ))}
+      </section>
+    );
+  }
   return (
     <section className="tv-courts" aria-label={t('tables.label')}>
       {tables.map((table) => (
@@ -296,9 +347,14 @@ function TvTables({
  * The bracket at TV scale (DSH-007 item 4): the public Playoffs tab's diagram (DSH-005, `DivisionBracket`) for one
  * division, scaled to fit the screen, with its live results and highlights. Full names only, never age or sex.
  */
-function TvBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
+function TvBracket({ division, live, room }: {
+  division: PublicBracketDivision;
+  live: Map<string, LiveScore>;
+  /** The page's room in the projector mode, which draws the bracket as large as it allows; null in today's look. */
+  room: { width: number; height: number } | null;
+}) {
   return (
-    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: tvBracketZoom(division) }}>
+    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: room ? tvProjectorBracketZoom(division, room) : tvBracketZoom(division) }}>
       <DivisionBracket division={division} live={live} />
     </section>
   );

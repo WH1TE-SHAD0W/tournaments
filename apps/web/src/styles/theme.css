@@ -26,6 +26,30 @@
   --color-danger: var(--danger);
   --font-sans: 'Geist Variable', 'Geist', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
+  --color-projector-wall: var(--projector-wall);
+  --color-projector-bar: var(--projector-bar);
+  --color-projector-bar-line: var(--projector-bar-line);
+  --color-projector-card: var(--projector-card);
+  --color-projector-card-line: var(--projector-card-line);
+  --color-projector-divider: var(--projector-divider);
+  --color-projector-queue: var(--projector-queue);
+  --color-projector-queue-line: var(--projector-queue-line);
+  --color-projector-track: var(--projector-track);
+  --color-projector-control: var(--projector-control);
+  --color-projector-control-line: var(--projector-control-line);
+  --color-projector-text: var(--projector-text);
+  --color-projector-muted: var(--projector-muted);
+  --color-projector-faint: var(--projector-faint);
+  --color-projector-separator: var(--projector-separator);
+  --color-projector-accent: var(--projector-accent);
+  --color-projector-on-accent: var(--projector-on-accent);
+  --color-projector-accent-text: var(--projector-accent-text);
+  --color-projector-figure: var(--projector-figure);
+  --color-projector-score: var(--projector-score);
+  --color-projector-score-line: var(--projector-score-line);
+  --color-projector-on-score: var(--projector-on-score);
+  --color-projector-live: var(--projector-live);
+  --color-projector-called: var(--projector-called);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -59,6 +83,31 @@
   --division-6: #FBBF24;
   --division-7: #2DD4BF;
   --division-8: #60A5FA;
+  /* The TV's projector mode (DSH-007 item 18, #1698), from the owner's design "Choppa — Práve pri stole". */
+  --projector-wall: #050608;
+  --projector-bar: #090C11;
+  --projector-bar-line: #242B38;
+  --projector-card: #10141D;
+  --projector-card-line: #343E52;
+  --projector-divider: #2A3244;
+  --projector-queue: #0A0D13;
+  --projector-queue-line: #242C3C;
+  --projector-track: #222936;
+  --projector-control: #131822;
+  --projector-control-line: #2E3747;
+  --projector-text: #FFFFFF;
+  --projector-muted: #B4C0D3;
+  --projector-faint: #9AA6BA;
+  --projector-separator: #64748B;
+  --projector-accent: #FF6B00;
+  --projector-on-accent: #050608;
+  --projector-accent-text: #FF8A2B;
+  --projector-figure: #FF851B;
+  --projector-score: #1B2231;
+  --projector-score-line: #3E4A61;
+  --projector-on-score: #FFFFFF;
+  --projector-live: #34D399;
+  --projector-called: #FFB340;
 }
 
 .light, .light-mode {
@@ -85,6 +134,30 @@
   --division-6: #D97706;
   --division-7: #0D9488;
   --division-8: #2563EB;
+  --projector-wall: #F1F5F9;
+  --projector-bar: #FFFFFF;
+  --projector-bar-line: #CBD5E1;
+  --projector-card: #FFFFFF;
+  --projector-card-line: #CBD5E1;
+  --projector-divider: #E2E8F0;
+  --projector-queue: #F1F5F9;
+  --projector-queue-line: #E2E8F0;
+  --projector-track: #E2E8F0;
+  --projector-control: #F1F5F9;
+  --projector-control-line: #CBD5E1;
+  --projector-text: #020617;
+  --projector-muted: #475569;
+  --projector-faint: #64748B;
+  --projector-separator: #94A3B8;
+  --projector-accent: #FF6B00;
+  --projector-on-accent: #050608;
+  --projector-accent-text: #C84300;
+  --projector-figure: #D94E00;
+  --projector-score: #020617;
+  --projector-score-line: #0F172A;
+  --projector-on-score: #FFFFFF;
+  --projector-live: #047857;
+  --projector-called: #B45309;
 }
 
 @layer base {
