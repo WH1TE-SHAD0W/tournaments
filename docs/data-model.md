@@ -485,9 +485,18 @@ player's pool follows from their state and is not stored.
 `players.club_player` stays until one release later. Every write sets both columns through `memberStateColumns`
 (`apps/server/src/modules/registration/schema.ts`), so the image before this migration works on the migrated database and
 reads the right mark after a rollback. That image writes only `club_player`, so a mark it sets on the migrated database
-(after a rollback, or while a deploy has migrated but the old app still runs) is missing from `member_state`. Nothing reads
-`member_state` yet. This brings it back in step, once every node runs the newer image:
+(after a rollback, or while a deploy has migrated but the old app still runs) is missing from `member_state`. It still
+counts: `memberStateOf` (same file) reads Klub from `club_player` and only SSTZ from `member_state`. Before `club_player`
+is dropped, this brings the columns back in step, once every node runs the newer image:
 `UPDATE players SET member_state = CASE WHEN club_player THEN 'club' ELSE 'off' END::member_state WHERE club_player <> (member_state = 'club');`
+
+The state is set through `PUT /api/admin/t/<id>/players/:id/state` with `{ "state": "off" | "club" | "sstz" }` (request id;
+audited as `player.member_state` with ids and states only). Between Off and Klub it follows ADM-018. To or from SSTZ the
+player leaves their category and group, `division_manual` is cleared and `phase` becomes the latest one of the other pool;
+unplayed matches of a locked group are deleted. Refused with 409 `INVALID_STATE`, field `state` (ADM-022 item 4). The older
+`PUT …/club-player` stays for screens that are still open. A category gets its pool when it is created (`pool` on
+`POST …/divisions`, `regular` when left out) and `POST …/divisions/next-phase` takes the pool it moves; the latest phase is
+counted within one pool. A move by hand into the other pool is 409 `INVALID_STATE`, field `pool` (DIV-015 item 7).
 
 ### Attendance (migration 0030, #1477)
 `players.arrived_at` (timestamptz, nullable, no default, no index, no backfill): ADM-021, owner's approved schema change.
