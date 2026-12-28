@@ -35,7 +35,7 @@ export interface SearchOptions {
 export async function searchAndStore(db: Executor, register: PlayerRegister, query: RegisterQuery, options: SearchOptions): Promise<void> {
   const { now, cacheDays, logger } = options;
   const answer = await register.search(query);
-  const { foundCount } = answer;
+  const { foundCount, listedCount } = answer;
   // Only what the app may keep of a person (DET-009 item 3), whatever else a register gives.
   const people = answer.people.map(({ number, name, birthYear, club, licenceUntil }) => ({ number, name, birthYear, club, licenceUntil }));
   // The request itself was fine, so its line is written here (DET-003 item 8); the register's own layer has the status.
@@ -44,7 +44,7 @@ export async function searchAndStore(db: Executor, register: PlayerRegister, que
     return new RegisterError('FORMAT_CHANGED');
   };
   const tooMany = foundCount > REGISTER_PAGE_SIZE;
-  if (!tooMany && new Set(people.map((p) => p.number)).size !== foundCount) throw formatChanged();
+  if (!tooMany && listedCount !== foundCount) throw formatChanged();
 
   if (query.menOnly) {
     // The whole answer had at most 240 people, so its men cannot be more: the filter was not applied.

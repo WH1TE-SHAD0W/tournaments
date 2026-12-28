@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { createLogger } from '../../../lib/logger.js';
 import { createRegisterFromEnv, parseRegisterEnv, usesRealRegister } from '../register-env.js';
 
 const root = resolve(fileURLToPath(new URL('../../../../../../', import.meta.url)));
@@ -16,12 +17,20 @@ describe('the settings of the register', () => {
     for (const env of ['development', 'test']) expect(real(env)).toBe(false);
   });
 
-  it('DET-001 AC6: a server for the real register has none until its adapter exists, every other server has the fake one', async () => {
-    const register = (NODE_ENV: string, SSTZ_REGISTER?: string) => createRegisterFromEnv({ ...parseRegisterEnv({ SSTZ_REGISTER }), NODE_ENV });
-    expect(register('production')).toBeNull();
+  it('DET-001 AC6: every server but a production one without the setting gets the fake register and sends nothing', async () => {
+    const sent: string[] = [];
+    const spy = (async (url: string) => {
+      sent.push(url);
+      return new Response('', { status: 403 });
+    }) as unknown as typeof fetch;
+    const register = (NODE_ENV: string, SSTZ_REGISTER?: string) =>
+      createRegisterFromEnv({ ...parseRegisterEnv({ SSTZ_REGISTER }), NODE_ENV }, { logger: createLogger(() => undefined), fetch: spy });
     for (const fake of [register('production', 'fake'), register('development'), register('test')]) {
-      expect(await fake!.search({ term: 'hruska', menOnly: false })).toMatchObject({ foundCount: 1 });
+      expect(await fake.search({ term: 'hruska', menOnly: false })).toMatchObject({ foundCount: 1 });
     }
+    expect(sent).toEqual([]);
+    await expect(register('production').search({ term: 'hruska', menOnly: false })).rejects.toMatchObject({ reason: 'REFUSED' });
+    expect(sent).toEqual(['https://www.sstz.sk/hraci']);
   });
 
   it('DET-001 AC6: the server checks the settings when it starts', () => {

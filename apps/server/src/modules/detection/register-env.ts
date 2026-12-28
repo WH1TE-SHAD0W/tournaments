@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { EnvValidationError } from '../../lib/env.js';
 import { createFakeRegister, type PlayerRegister } from './register.js';
+import type { RegisterHttpOptions } from './register-http.js';
+import { createSstzRegister } from './sstz-register.js';
 
 /** Compose passes an unset setting as empty text: empty or blank counts as absent (as in `lib/env.ts`). */
 const emptyAsAbsent = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
@@ -29,10 +31,7 @@ export function usesRealRegister(env: RegisterEnv & { NODE_ENV: string }): boole
   return env.NODE_ENV === 'production' && env.SSTZ_REGISTER !== 'fake';
 }
 
-/**
- * The register this server searches. Null means there is none: the adapter for the real one is not built yet (#1658), so a
- * server that would use it must queue and send nothing, and "Detekcie" says that the check is not available.
- */
-export function createRegisterFromEnv(env: RegisterEnv & { NODE_ENV: string }): PlayerRegister | null {
-  return usesRealRegister(env) ? null : createFakeRegister();
+/** The register this server searches: the SSTZ's, or the fake one. Making it sends nothing. */
+export function createRegisterFromEnv(env: RegisterEnv & { NODE_ENV: string }, options: RegisterHttpOptions): PlayerRegister {
+  return usesRealRegister(env) ? createSstzRegister(options) : createFakeRegister();
 }

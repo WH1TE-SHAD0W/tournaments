@@ -29,7 +29,9 @@ export interface RegisterQuery {
 export interface RegisterAnswer {
   /** How many people the register says it found. */
   foundCount: number;
-  /** The people of the answer, at most `REGISTER_PAGE_SIZE`. */
+  /** How many the answer lists, at most `REGISTER_PAGE_SIZE`: the same person listed twice counts twice. */
+  listedCount: number;
+  /** The listed people, each registration number once. */
   people: RegisteredPerson[];
 }
 
@@ -73,6 +75,7 @@ export function createFakeRegister(
       const found = people.filter((p) => registryNameWords(p.name).join(' ').includes(query.term) && (!query.menOnly || p.sex === 'M'));
       return {
         foundCount: found.length,
+        listedCount: Math.min(found.length, REGISTER_PAGE_SIZE),
         people: found.slice(0, REGISTER_PAGE_SIZE).map(({ number, name, birthYear, club, licenceUntil }) => ({ number, name, birthYear, club, licenceUntil })),
       };
     },
