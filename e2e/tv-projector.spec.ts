@@ -105,12 +105,12 @@ test.describe('DSH-007 AC18: the projector mode', () => {
     await page.goto(`${web}/t/current/tv`);
     for (const look of ['standard', 'projector']) {
       await page.evaluate((l) => localStorage.setItem('tv-look:current', l), look);
-    for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]] as const) {
-      await page.setViewportSize({ width, height });
-      await page.goto(`${web}/t/current/tv`);
-      await expect(page.locator('.tv-wall-card, .tv-court-card').first()).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${look} ${width}×${height}`).toBeLessThanOrEqual(width);
-    }
+      for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${web}/t/current/tv`);
+        await expect(page.locator('.tv-wall-card, .tv-court-card').first()).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${look} ${width}×${height}`).toBeLessThanOrEqual(width);
+      }
     }
   });
 });

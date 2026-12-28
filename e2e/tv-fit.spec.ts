@@ -525,7 +525,7 @@ async function projectorProblems(page: Page): Promise<string[]> {
       });
     });
     // The parts of the header stand beside each other, never over each other.
-    const parts = [...document.querySelectorAll('.tv-header > *')].map((el) => el.getBoundingClientRect());
+    const parts = [...document.querySelectorAll('.tv-header > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
     parts.slice(1).forEach((r, i) => {
       if (r.left < parts[i]!.right - 1) out.push(`header parts ${i} and ${i + 1} meet`);
     });
