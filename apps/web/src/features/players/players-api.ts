@@ -8,6 +8,9 @@ import { adminKey } from '../admin/admin-api';
 export type PlayerStatus = 'active' | 'withdrawn' | 'waitlist' | 'pending';
 export type PlayerSource = 'qr' | 'admin';
 export type PlayerSex = 'M' | 'F' | 'other';
+/** ADM-022: Off, Klub or SSTZ (`players.member_state`), in the order the screens list them. */
+export const MEMBER_STATES = ['off', 'club', 'sstz'] as const;
+export type MemberState = (typeof MEMBER_STATES)[number];
 
 /**
  * One player of the admin list. The list shows the AC1 fields; `phone` and `email` are kept only for the edit
@@ -44,6 +47,8 @@ export interface AdminPlayer {
   updatedAt?: string | null;
   /** ADM-018: a club player, marked by the admin; ranked in the group but never advances. Admin-only. */
   clubPlayer?: boolean;
+  /** ADM-022: Off, Klub or SSTZ; absent only in hand-built records, which read as `clubPlayer` says. Admin-only. */
+  memberState?: MemberState;
   /** ADM-021: when the player was marked present (ISO text); null or absent means not present. Admin-only. */
   arrivedAt?: string | null;
   /** PRV-004: the anonymous row a deleted player with results leaves; nobody to mark present. */
@@ -59,15 +64,15 @@ export interface AdminDivisionOption {
 
 /**
  * What the list is filtered by. The name search (`q`, ADM-003 AC2, I18N-006) is answered by the server;
- * the division filter is `divisionId`, and `clubPlayer` keeps only the marked or only the unmarked players
- * (ADM-019 item 1); `arrived` keeps the active players who are present or those who are not, and `status` one of the
+ * the division filter is `divisionId`, and `state` keeps only the players in one state, Off, Klub or SSTZ
+ * (ADM-022 item 6); `arrived` keeps the active players who are present or those who are not, and `status` one of the
  * four statuses (ADM-003 item 6).
  * Empty values are left out of the request.
  */
 export interface PlayersFilter {
   q?: string;
   divisionId?: string;
-  clubPlayer?: boolean;
+  state?: MemberState;
   arrived?: boolean;
   status?: PlayerStatus;
 }
@@ -128,9 +133,14 @@ interface PlayerAnswer {
   createdAt?: unknown;
   updatedAt?: unknown;
   clubPlayer?: boolean;
+  memberState?: MemberState;
   arrivedAt?: unknown;
   deleted?: boolean;
 }
+
+/** The player's state; an answer without one (an older server) says only whether they are a club player. */
+export const memberStateOf = (player: Pick<PlayerAnswer, 'clubPlayer' | 'memberState'>): MemberState =>
+  player.memberState ?? (player.clubPlayer === true ? 'club' : 'off');
 
 function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
   return {
@@ -152,6 +162,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,
     updatedAt: typeof player.updatedAt === 'string' ? player.updatedAt : null,
     clubPlayer: player.clubPlayer === true,
+    memberState: memberStateOf(player),
     arrivedAt: typeof player.arrivedAt === 'string' ? player.arrivedAt : null,
     deleted: player.deleted === true,
   };
@@ -161,8 +172,8 @@ export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]
   const query: Record<string, string> = {};
   if (filter.q) query.q = filter.q;
   if (filter.divisionId) query.divisionId = filter.divisionId;
-  // ADM-019 item 1: the "Klub" filter; left out when the admin wants every player.
-  if (filter.clubPlayer !== undefined) query.clubPlayer = filter.clubPlayer ? 'true' : 'false';
+  // ADM-022 item 6: the filter by state; left out when the admin wants every player.
+  if (filter.state) query.state = filter.state;
   if (filter.arrived !== undefined) query.arrived = filter.arrived ? 'true' : 'false';
   if (filter.status) query.status = filter.status;
   const res = await api.api.admin.players.$get({ query });
@@ -224,10 +235,10 @@ export async function updatePlayer(id: string, body: PlayerEditInput): Promise<A
   return toAdminPlayer(answer.player);
 }
 
-/** Marks or unmarks a club player (ADM-018); the request id comes from the RPC client. */
-export async function setClubPlayer(id: string, clubPlayer: boolean): Promise<AdminPlayer> {
+/** Sets a player to Off, Klub or SSTZ (ADM-022); the request id comes from the RPC client. */
+export async function setMemberState(id: string, state: MemberState): Promise<AdminPlayer> {
   // The route's body is read as JSON (the typed client has no body type for it), as in `updatePlayer`.
-  const res = await api.api.admin.players[':id']['club-player'].$put({ param: { id } }, { init: { body: JSON.stringify({ clubPlayer }), headers: { 'content-type': 'application/json' } } });
+  const res = await api.api.admin.players[':id'].state.$put({ param: { id } }, { init: { body: JSON.stringify({ state }), headers: { 'content-type': 'application/json' } } });
   const answer = await res.json();
   if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
   return toAdminPlayer(answer.player);

@@ -141,17 +141,40 @@
 /* The empty state (no players, nothing matches the search): the design's centred note with generous space. */
 .admin-players .admin-panel > .admin-empty-state { padding: 48px 0; text-align: center; }
 
-/* ADM-018: the club-player toggle in the row actions, composed from the secondary button and the chip colours. */
-.admin-players .admin-club-toggle {
+/* ADM-022: the Off / Klub / SSTZ toggle in the row actions, the segmented control of the timeline's modes with the chip
+   colours; each part is a 44 px target. */
+.admin-players .admin-state-toggle { display: inline-flex; flex-direction: column; gap: 4px; margin-left: 6px; text-align: left; white-space: normal; }
+.admin-players .admin-state-options {
   display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  background: var(--background);
 }
-.admin-players .admin-club-on {
-  border-color: color-mix(in srgb, var(--primary), transparent 50%);
+.admin-players .admin-state-option {
+  min-width: 48px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-players .admin-state-option:disabled { opacity: .5; cursor: not-allowed; }
+.admin-players .admin-state-option[aria-pressed='true'] {
   color: var(--accent-text);
-  background: color-mix(in srgb, var(--primary), transparent 90%);
+  background: color-mix(in srgb, var(--primary), transparent 85%);
+  opacity: 1;
 }
+.admin-players .admin-state-ask { display: grid; gap: 6px; max-width: 280px; font-size: 12px; }
+.admin-players .admin-state-ask p { margin: 0; }
+.admin-players .admin-state-ask > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-players .admin-state-ask .admin-secondary-button { min-height: 44px; }
 
 /* ADM-019 item 1: the admin-only "Klub" badge next to a marked player's name and the count in the footer, built from
    the category chip's shape in a quieter, neutral tint so it never reads as a category. */
@@ -169,7 +192,7 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.admin-players .admin-club-count { color: var(--muted-foreground); }
+.admin-players .admin-state-counts { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted-foreground); }
 
 /* ADM-021: the attendance tick before the name, composed from the secondary button and the success tint. Its width does
    not change when it is ticked, so the names stay in line, and it is a 44 px target. */

@@ -749,6 +749,8 @@ export interface ImportPreviewRow {
   sex: string | null;
   /** ADM-019 item 2: the mark the fourth cell "Klub" sets (ADM-018); an empty or missing cell is false. */
   clubPlayer: boolean;
+  /** ADM-022 item 7: the state the fourth cell sets: `áno` is Klub, `sstz` is SSTZ, `nie` or an empty cell is Off. */
+  memberState: MemberState;
   /** REG-007 item 6: the nickname of the fifth cell (the player's real name is then hidden), or null for none. */
   nickname: string | null;
   status: ImportRowStatus;
@@ -801,16 +803,17 @@ export function mapImportSex(value: string): 'M' | 'F' | 'other' | null {
 // ADM-019 item 2 and its Default: the optional fourth cell "Klub", compared ignoring case and diacritics
 // (`áno`, `ano`, `Áno`, `nie`). A header row is recognised by its second cell and never reaches this map,
 // so any other non-empty value makes the row invalid (`CLUB_INVALID`), as an unknown sex cell does.
-const IMPORT_CLUB_VALUES = new Map<string, boolean>([
-  ['', false], ['ano', true], ['nie', false],
+// ADM-022 item 7: `sstz` puts the player in the SSTZ pool.
+const IMPORT_STATE_VALUES = new Map<string, MemberState>([
+  ['', 'off'], ['ano', 'club'], ['nie', 'off'], ['sstz', 'sstz'],
 ]);
 
 /**
- * ADM-019 item 2: maps an imported "Klub" cell to the mark, or null when the cell holds something else
- * (the row is then invalid with `CLUB_INVALID`). An empty or missing cell is `false`.
+ * ADM-019 item 2, ADM-022 item 7: maps an imported "Klub" cell to the player's state, or null when the cell holds
+ * something else (the row is then invalid with `CLUB_INVALID`). An empty or missing cell is Off.
  */
-export function mapImportClub(value: string): boolean | null {
-  return IMPORT_CLUB_VALUES.get(foldImportToken(value)) ?? null;
+export function mapImportState(value: string): MemberState | null {
+  return IMPORT_STATE_VALUES.get(foldImportToken(value)) ?? null;
 }
 
 /** Splits a line on one delimiter. A quote is special only at the start of a cell ("" inside is a quote). */
@@ -870,8 +873,8 @@ interface ParsedImportRow {
   age: number | null;
   ageText?: string;
   sex: string | null;
-  /** ADM-019 item 2: the fourth cell "Klub"; false when the cell is empty or missing. */
-  clubPlayer: boolean;
+  /** ADM-019 item 2, ADM-022 item 7: the fourth cell "Klub"; Off when the cell is empty or missing. */
+  memberState: MemberState;
   /** REG-007 item 6: the fifth cell, in its stored form; null when the cell is empty or missing. */
   nickname: string | null;
   invalidReason?: ImportRowReason;
@@ -910,14 +913,14 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
     const nickname = (cells[4] ?? '') === '' ? null : normaliseNickname(cells[4]);
     const age = /^\d{1,3}$/.test(ageText) ? Number(ageText) : null;
     const sex = mapImportSex(sexText);
-    const club = mapImportClub(clubText);
+    const state = mapImportState(clubText);
 
     let invalidReason: ImportRowReason | undefined;
     if (cells.length < 3) invalidReason = 'MISSING_FIELDS';
     else if (name.length < 1 || name.length > 80 || name.includes('\u0000') || hasLoneSurrogate(name)) invalidReason = 'NAME_INVALID';
     else if (age === null || age < 4 || age > 100) invalidReason = 'AGE_INVALID';
     else if (sex === null) invalidReason = 'SEX_INVALID';
-    else if (club === null) invalidReason = 'CLUB_INVALID';
+    else if (state === null) invalidReason = 'CLUB_INVALID';
     else if (nickname !== null && nicknameProblem(nickname) !== null) invalidReason = 'NICKNAME_INVALID';
     else if (age < 16 && !options.parentConfirmed) invalidReason = 'PARENT_CONFIRMATION_REQUIRED';
 
@@ -927,7 +930,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
       age,
       ...(age === null || age < 4 || age > 100 ? { ageText: ageText.slice(0, 20) } : {}),
       sex: sex ?? (sexText || null),
-      clubPlayer: club === true,
+      memberState: state ?? 'off',
       nickname,
       invalidReason,
     });
@@ -956,7 +959,7 @@ async function markTakenNicknames(db: Db, tournamentId: string, rows: ParsedImpo
 
 /**
  * REG-007 AC2 (ADM-019 item 2): classifies every row as valid, invalid (with a reason code) or a possible
- * duplicate, saving nothing. Each row carries the mark of its optional fourth cell "Klub" (`clubPlayer`).
+ * duplicate, saving nothing. Each row carries the state of its optional fourth cell "Klub" (`memberState`; `clubPlayer` says the same for Klub alone).
  * Duplicates use the one REG-004 rule (normalizedNameSql + same age and sex,
  * any status) against existing players and against earlier rows of the same file, in one query.
  */
@@ -992,7 +995,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
   }
 
   return parsed.map((r): ImportPreviewRow => {
-    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.clubPlayer, nickname: r.nickname };
+    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, ...(r.ageText !== undefined ? { ageText: r.ageText } : {}), sex: r.sex, clubPlayer: r.memberState === 'club', memberState: r.memberState, nickname: r.nickname };
     if (r.invalidReason) {
       return { ...base, status: 'invalid', reason: r.invalidReason };
     }
@@ -1091,7 +1094,7 @@ export async function executeBulkImport(
           ...newPersonalToken().stored,
           isDuplicate: row.status === 'possible_duplicate',
           // ADM-019 item 2: the "Klub" cell's mark is saved with the player, in this one transaction (ADM-018 item 2).
-          ...memberStateColumns(row.clubPlayer ? 'club' : 'off'),
+          ...memberStateColumns(row.memberState),
           // REG-007 item 6: a nickname hides the real name; without one the real name is shown.
           showName: row.nickname === null,
           nickname: row.nickname,
@@ -1102,10 +1105,10 @@ export async function executeBulkImport(
         if (row.age! < 16) underSixteen++;
       }
 
-      // One multi-row insert (a 500-row import stays one statement). DIV-012 item 1: every row in the latest phase.
+      // One multi-row insert (a 500-row import stays one statement). DIV-012 item 1, DIV-015 item 5: every row in the latest phase of its pool.
       if (toInsert.length > 0) {
-        const phase = await latestPhase(txDb, tournament.id, 'regular');
-        await txDb.insert(players).values(toInsert.map((row) => ({ ...row, phase })));
+        const phases = { regular: await latestPhase(txDb, tournament.id, 'regular'), sstz: await latestPhase(txDb, tournament.id, 'sstz') };
+        await txDb.insert(players).values(toInsert.map((row) => ({ ...row, phase: phases[poolOfState(row.memberState ?? 'off')] })));
       }
 
       await auditService.record(txDb, {
@@ -1200,16 +1203,22 @@ export interface GetPlayersQuery {
   q?: string;
   /** ADM-019 item 1: only the marked club players (true) or only the unmarked ones (false); absent means every player. */
   clubPlayer?: boolean;
+  /** ADM-022 item 6: only the players in this state; absent means every player. */
+  state?: MemberState;
   /** ADM-003 item 6: only the active players marked present (true) or only the active ones who are not (false). */
   arrived?: boolean;
 }
+
+/** `memberStateOf` in SQL. */
+const memberStateSql = sql`CASE WHEN ${players.clubPlayer} THEN 'club' WHEN ${players.memberState} = 'sstz' THEN 'sstz' ELSE 'off' END`;
 
 /** `playerPoolOf` in SQL. */
 const playerPoolSql = sql`CASE WHEN ${players.memberState} = 'sstz' AND NOT ${players.clubPlayer} THEN 'sstz' ELSE 'regular' END`;
 
 /**
  * DIV-012 item 1 (#1317), DIV-015 item 5: the latest phase of one pool of the tournament, the highest phase of its
- * divisions and players (1 when it has neither). A new player (QR, admin add, import) is stored in the normal pool's.
+ * divisions and players (1 when it has neither). A new player is stored in the normal pool's, an
+ * imported SSTZ one in the SSTZ pool's (ADM-022 item 7).
  */
 export async function latestPhase(db: Db, tournamentId: string, pool: PlayerPool): Promise<number> {
   const res = await db.execute(sql`
@@ -1275,6 +1284,11 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tourn
   // ADM-019 item 1: the admin-only "Klub" filter on `players.club_player` (ADM-018 item 2).
   if (query.clubPlayer !== undefined) {
     conditions.push(eq(players.clubPlayer, query.clubPlayer));
+  }
+
+  // ADM-022 item 6: the filter by state, read as `memberStateOf` reads a row.
+  if (query.state !== undefined) {
+    conditions.push(sql`${memberStateSql} = ${query.state}`);
   }
 
   // ADM-003 item 6, ADM-021 item 3: attendance counts active players only; a withdrawn one keeps the stored time.

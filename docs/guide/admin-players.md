@@ -89,10 +89,24 @@ Press **Upraviť** in the row, change what you need and press **Uložiť zmeny**
 Editing never changes the division, and a given age or sex cannot be cleared. Lowering the age under 16 asks for no new consent.
 A player whose age and sex were removed after the event can still be edited (for example renamed); a phone or email left as it is is never refused, even with spaces around it. The audit log names the admin who saved the change.
 
+## Off, Klub and SSTZ
+Every row has a toggle with three states (ADM-022). Only organisers see it; no public page, TV or export shows it.
+- **Off:** a normal player.
+- **Klub:** a club player. They play their group normally but never advance; see [Club players](#club-players).
+- **SSTZ:** a player registered with the table tennis association. They play only in the SSTZ categories, separate from the normal
+  ones, and advance as usual. When no SSTZ category is started, they do not play.
+
+**To or from SSTZ** the player leaves their category and group, and their matches that were not played are deleted. When the
+player is in a category the toggle asks first: **Zmeniť na SSTZ** goes on, **Zrušiť** leaves everything as it is. The
+attendance tick stays. It is refused once the player has played, when their group would keep fewer than 2 players, and once the
+category's bracket is confirmed. A withdrawn player cannot be switched to or from SSTZ.
+A player cannot be moved by hand into a category of the other kind; change their state first.
+
+The filter **Off, Klub aj SSTZ** in the toolbar shows one state only, and the footer counts all three (**Off: N**, **Klub: N**,
+**SSTZ: N**). An import sets the state from its fourth cell, see [admin-import.md](admin-import.md).
+
 ## Club players
-Press **Hráč klubu** in a player's row to mark them as **Registrovaný hráč klubu** (ADM-018); the button then reads
-**Hráč klubu ✓**. Press it again to unmark. Only admins see the mark; it is not on the
-registration form.
+Choose **Klub** in a player's row to mark them as a registered club player (ADM-018), **Off** to unmark them.
 - A marked player under 18 is counted in and started into an adult division of their sex (one for ages 18 and
   over; after **Deti** 0–18 that is the one starting at 19), never into the children's division. A marked adult
   stays where their age fits.
@@ -100,12 +114,8 @@ registration form.
 - At qualification they are skipped: the next player takes the spot. They never play the bracket and get no placing
   or diploma.
 - The change is audited without the name. It can be made until the division's bracket is confirmed; after that the
-  button says **Po potvrdení pavúka sa to už zmeniť nedá.**
-- The list marks a club player with a small **Klub** badge next to the name. The **Klub** filter in the toolbar
-  (**Všetci hráči** / **Len hráči klubu**) shows only the marked players, and the footer counts them (**Klub: N**)
-  (ADM-019 item 1). All of it is admin only.
-- An import can set the mark from an optional fourth cell **Klub** (`áno` or `nie`), see
-  [admin-import.md](admin-import.md).
+  toggle says **Po potvrdení pavúka sa to už zmeniť nedá.**
+- The list marks a club player with a small **Klub** badge next to the name (ADM-019 item 1), for organisers only.
 
 ## Closing and failures
 - **Zrušiť**, **Zavrieť formulár** or Escape close the form; unsaved changes ask first.

@@ -30,25 +30,33 @@ test.describe('ADM-018: club players on the real server', () => {
     await stack?.stop();
   });
 
-  test('ADM-018 AC1: the admin marks and unmarks a club player from the players list; the server stores it', async ({ page }) => {
+  test('ADM-018 AC1, ADM-022 AC1: the admin sets Klub and Off from the players list, the server stores it, and SSTZ asks first', async ({ page }) => {
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     const name = SWEEP_PLAYER_NAMES[3]!;
     await page.goto(`${web}/admin/t/current/players`);
     const row = page.getByRole('row', { name: new RegExp(name) });
-    const toggle = row.getByRole('button', { name: `Registrovaný hráč klubu: ${name}` });
+    const toggle = row.getByRole('button', { name: `Klub: ${name}` });
+    const off = row.getByRole('button', { name: `Off: ${name}` });
+    await expect(off).toHaveAttribute('aria-pressed', 'true');
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const saved = page.waitForResponse((r) => r.url().endsWith('/club-player') && r.request().method() === 'PUT');
+    const saved = page.waitForResponse((r) => r.url().endsWith('/state') && r.request().method() === 'PUT');
     await toggle.click();
     expect((await saved).status()).toBe(200);
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(toggle).toHaveText('Hráč klubu ✓');
     const api = page.context().request;
     const listed = ((await admin(api, web, 'GET', '/players')) as { players: Array<{ name: string; clubPlayer: boolean }> }).players;
     expect(listed.find((p) => p.name === name)!.clubPlayer).toBe(true);
-    await toggle.click();
+    await off.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    // The player is in a category: the change of pool says what is lost, and Zrušiť leaves everything as it was.
+    await row.getByRole('button', { name: `SSTZ: ${name}` }).click();
+    await expect(row.getByText('Hráč opustí svoju kategóriu a skupinu')).toBeVisible();
+    for (const button of ['Zmeniť na SSTZ', 'Zrušiť']) expect((await row.getByRole('button', { name: button }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await row.getByRole('button', { name: 'Zrušiť' }).click();
+    await expect(off).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
   test('DSH-004 AC3 / PRV-001 AC5: the public Groups tab marks the club player MIMO POSTUPU and never shows "klub"', async ({ page }) => {
