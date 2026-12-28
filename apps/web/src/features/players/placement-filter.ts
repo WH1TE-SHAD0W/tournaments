@@ -26,7 +26,7 @@ export function unplacedPlayers(divisions: readonly PooledDivision[], players: r
     (['regular', 'sstz'] as const).flatMap((pool) => [
       ...placeByRange(
         divisions.filter((division) => (division.pool ?? 'regular') === pool),
-        active.filter((player) => poolOfState(memberStateOf(player)) === pool).map((player) => ({ ...player, arrived: Boolean(player.arrivedAt) })),
+        active.filter((player) => poolOfState(memberStateOf(player)) === pool).map((player) => ({ ...player, pool, arrived: Boolean(player.arrivedAt) })),
       ),
     ]),
   );
