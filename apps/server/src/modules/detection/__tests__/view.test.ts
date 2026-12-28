@@ -102,6 +102,15 @@ describe('DET-006: the section', () => {
     for (const [detection, licence] of cases) expect(view(detection).licence).toEqual(licence);
   });
 
+  it('DET-006 AC4, DET-011 AC3: a person confirmed by another number, or without one, never gets the licence of somebody else', () => {
+    const one = [person('1')];
+    for (const decidedNumbers of [['9'], []]) {
+      expect(view({ people: one, decision: 'confirmed', decidedNumbers })).toMatchObject({ licence: { status: 'unknown', until: null }, verification: 'licence_unknown', flag: null });
+      expect(view({ people: one, decision: 'confirmed', decidedNumbers, licenceOverride: true })).toMatchObject({ licence: { status: 'active', byHand: true }, verification: 'found' });
+    }
+    expect(view({ people: [person('1'), person('2')], decision: 'confirmed', decidedNumbers: ['1'], ...active })).toMatchObject({ licence: { status: 'active' }, verification: 'found' });
+  });
+
   it('DET-006 AC6: the reason is given with manual review only', () => {
     expect(view({ state: 'manual_review', reason: 'TIMEOUT' }).reason).toBe('TIMEOUT');
     expect(view({ state: 'waiting', reason: 'TIMEOUT' }).reason).toBeNull();

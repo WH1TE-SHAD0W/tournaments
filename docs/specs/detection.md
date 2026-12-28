@@ -33,11 +33,12 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 ## Requirements
 
 ### DET-001 Every player is checked against the SSTZ register in the background
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** the choice between the real and the fake register (item 6) by #1689 (`register-env.ts` and `createFakeRegister` in
   `apps/server/src/modules/detection/`, test `register-env.test.ts`); items 1, 2, 5 and 6 on the server by #1659
   (`queueNewPlayers` and `requeueRenamedPlayer` in `apps/server/src/modules/detection/queue.ts`, test `queue.test.ts`); items 3 and 4 by #1660 (`checkAll` and
-  `checkPlayer` in `actions.ts` there, test `routes.test.ts`)
+  `checkPlayer` in `actions.ts` there, test `routes.test.ts`); the switch of item 6 on the screen
+  waits for #1662
 - **Acceptance:**
   1. A player is queued for a check by itself after a registration by QR code (REG-002), an add by hand or an import
      (REG-007), and again when their name is edited. A change of age or sex queues nothing; it only orders the found people

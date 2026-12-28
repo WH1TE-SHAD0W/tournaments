@@ -7,7 +7,9 @@ import { auditEntries } from '../../audit/schema.js';
 import { createAuth } from '../../auth/auth.js';
 import { user } from '../../auth/schema.js';
 import { deletePlayerData, playerVersion } from '../../registration/delete.js';
+import { divisions } from '../../divisions/schema.js';
 import { players } from '../../registration/schema.js';
+import { editPlayer, registerPlayer } from '../../registration/service.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { tournaments } from '../../tournament/schema.js';
 import { holdQueue, queueState } from '../queue.js';
@@ -206,6 +208,25 @@ describe('/api/admin/t/:tournamentId/detections', () => {
     expect((await audits()).filter((e) => e.what === 'detection.auto_check').map((e) => [e.before, e.after])).toEqual([[{ on: true }, { on: false }], [{ on: false }, { on: true }], [{ on: true }, { on: false }]]);
   });
 
+  it('DET-011 AC7, DET-006 AC10: the organiser sees every entry in the audit log of the tournament', async () => {
+    const id = await register(t.db, 'Ján Vlček');
+    for (const [method, path, body] of [...WRITES(id).slice(3), ...WRITES(id).slice(0, 3)]) await call(method, path, body);
+    const res = await app.request(`/api/admin/t/${tid}/audit?limit=50`, { headers: { Cookie: owner } });
+    const seen = JSON.stringify(await res.json());
+    for (const what of ['check', 'licence', 'auto_check', 'check_all', 'run', 'switch']) expect(seen, what).toContain(`"detection.${what}"`);
+  });
+
+  it('DET-011 AC2: a licence set by hand beside "check all" for a player without a row ends in no error', async () => {
+    const rows = await t.db.insert(players).values(Array.from({ length: 12 }, (_, i) => ({ tournamentId: tid, name: `Jozef Hruška${i}`, personalTokenHash: `old-${i}` }))).returning();
+    const answers = await Promise.all([
+      ...rows.map((p) => call('PUT', `/${p.id}/licence`, { override: true })),
+      call('POST', '/check-all'),
+      ...rows.map((p) => editPlayer(t.db, p.id, { name: `${p.name} Vlček` }).then(() => ({ status: 200 }))),
+    ]);
+    expect(answers.map((a) => a.status)).toEqual(answers.map(() => 200));
+    expect((await read()).players.every((p) => p.licenceOverride === true)).toBe(true);
+  });
+
   it('DET-011 AC7: no audit entry holds a name, a registration number or a birth year', async () => {
     const id = await register(t.db, 'Ján Vlček');
     await harness(t.db, [person('Vlček Ján', { number: '900001' })]).drive();
@@ -248,18 +269,22 @@ describe('/api/admin/t/:tournamentId/detections', () => {
     await register(t.db, 'Ján Vlček');
     await harness(t.db, [person('Vlček Ján', { number: '987654', club: 'STK Tajný' })]).drive();
     expect(JSON.stringify(await read())).toMatch(/987654.*STK Tajný/);
+    await t.db.insert(divisions).values({ id: 'd1', tournamentId: tid, name: 'Muži', stage: 'completed' });
+    await t.db.update(players).set({ divisionId: 'd1', finalPlacing: 1 });
+    const { personalToken } = await registerPlayer(t.db, { name: 'Mária Kováčová', age: 30, sex: 'F' } as Parameters<typeof registerPlayer>[1]);
+    // Every public address of a tournament that the app has, so a new one is covered too.
+    const publicPaths = [...new Set(app.routes.filter((r) => r.method === 'GET' && /^\/api\/public\/t\/:tournamentId\/[a-z-]+$/.test(r.path)).map((r) => r.path.replace(':tournamentId', tid)))];
+    expect(publicPaths.length).toBeGreaterThanOrEqual(6);
     const paths = [
-      ...['', '/tournament', '/tables', '/standings', '/matches', '/bracket', '/players', '/divisions'].map((p) => `/api/public/t/${tid}${p}`),
-      `/api/public/t/${tid}/register`,
+      ...publicPaths.map((path) => (path.endsWith('/player') ? `${path}?token=${personalToken}` : path)),
       `/api/admin/t/${tid}/export/matches.csv`,
+      `/api/admin/t/${tid}/export/divisions/d1/placings.csv`,
       '/api/config',
     ];
-    let answered = 0;
     for (const path of paths) {
       const res = await app.request(path, { headers: path.startsWith('/api/admin') ? { Cookie: owner } : {} });
-      if (res.status === 200) answered += 1;
-      expect(await res.text(), path).not.toMatch(/987654|Tajný|licence|"detection|verification|flag/i);
+      expect(res.status, path).toBe(200);
+      expect(await res.text(), path).not.toMatch(/987654|Tajný|licence|"detection|verification|"flag/i);
     }
-    expect(answered).toBeGreaterThanOrEqual(6);
   });
 });

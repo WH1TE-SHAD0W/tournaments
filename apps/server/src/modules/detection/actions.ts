@@ -22,8 +22,8 @@ export interface DetectionActor {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Locks the tournament's row and reads the switch. The lock is the weaker one, because every audit entry of the tournament
- * needs its key: a stronger one could block a change that already holds a player. While it is off nothing is sent
+ * Locks the tournament's row and reads the switch. The lock is the weaker one, because a new player or category needs the key of
+ * the row: a stronger one would hold them up. While it is off nothing is sent
  * (DET-001 item 6), so nothing can be asked for either.
  */
 async function lockTournament(tx: Db, tournamentId: string): Promise<{ detectionOn: boolean }> {
@@ -44,7 +44,11 @@ async function lockPlayer(tx: Db, tournamentId: string, playerId: string): Promi
   return { player, detection: detection! };
 }
 
-/** The tournament's players who may be queued by themselves and fit; one set by hand is left alone (DET-011 items 4 and 6). */
+/**
+ * The tournament's players who may be queued by themselves and fit; one set by hand is left alone (DET-011 items 4 and 6). Their
+ * rows are locked first, in one order: a new row in the queue needs its player's key, and waiting for that with other rows already
+ * written could end in a deadlock with an edit of the same player.
+ */
 async function checkableIds(tx: Db, tournamentId: string, which: SQL | undefined): Promise<string[]> {
   const rows = await tx
     .select({ id: players.id })
@@ -57,7 +61,9 @@ async function checkableIds(tx: Db, tournamentId: string, which: SQL | undefined
         ne(players.personalTokenHash, DELETED_TOKEN_HASH),
         or(isNull(playerDetections.playerId), and(isNull(playerDetections.decision), eq(playerDetections.autoCheck, true), which)),
       ),
-    );
+    )
+    .orderBy(players.id)
+    .for('key share', { of: players });
   return rows.map((row) => row.id);
 }
 
@@ -71,7 +77,7 @@ export async function checkAll(db: Db, actor: DetectionActor, cacheDays: number,
     const ids = await checkableIds(tx, actor.tournamentId, or(inArray(playerDetections.state, ['unchecked', 'manual_review']), and(ne(playerDetections.state, 'waiting'), old)));
     const queued = await enqueue(tx, ids, now);
     await nudgeQueue(tx); // a person asks again: a stopped queue goes on (DET-003 item 5)
-    await auditService.record(tx, { who: actor.who, what: 'detection.check_all', before: null, after: { players: queued } });
+    await auditService.record(tx, { who: actor.who, what: 'detection.check_all', tournamentId: actor.tournamentId, before: null, after: { players: queued } });
     return { queued };
   });
 }
@@ -96,7 +102,7 @@ export async function runNow(db: Db, actor: DetectionActor): Promise<void> {
     const tx = raw as unknown as Db;
     await requireOn(tx, actor.tournamentId);
     await nudgeQueue(tx);
-    await auditService.record(tx, { who: actor.who, what: 'detection.run', before: null, after: null });
+    await auditService.record(tx, { who: actor.who, what: 'detection.run', tournamentId: actor.tournamentId, before: null, after: null });
   });
 }
 
@@ -118,7 +124,7 @@ export async function setDetectionOn(db: Db, actor: DetectionActor, on: boolean,
       const own = tx.select({ id: players.id }).from(players).where(eq(players.tournamentId, actor.tournamentId));
       await unqueue(tx, inArray(playerDetections.playerId, own));
     }
-    await auditService.record(tx, { who: actor.who, what: 'detection.switch', before: { on: before.detectionOn }, after: { on } });
+    await auditService.record(tx, { who: actor.who, what: 'detection.switch', tournamentId: actor.tournamentId, before: { on: before.detectionOn }, after: { on } });
     return { detectionOn: on, queued };
   });
 }

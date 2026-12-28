@@ -89,41 +89,23 @@ export function detectionView(player: DetectionPlayerRow, stored: Detection | nu
   const memberState = memberStateOf(player);
   const { matches, likely, clarity } = matchRegistry(registryPlayer(player), people, options.date);
 
-  // DET-006 item 4: whose licence it is. Several people and nobody ahead: nobody's.
-  const named =
-    decision === 'confirmed'
-      ? people.some((p) => decidedNumbers.includes(p.number)) || people.length === 0
-      : matches.length === 1 || likely !== null;
+  // DET-006 item 4: whose licence it is. The stored columns are already those of that person (`licenceColumns`), so a confirmed
+  // person who is not among the people found, or was confirmed without a number, has an unknown one, never somebody else's.
+  const ofPerson: LicenceView = detection.licenceActive === null ? 'unknown' : detection.licenceActive ? 'active' : 'inactive';
   const fromRegister: DetectionPlayerView['licence']['status'] =
-    decision === 'rejected' || (decision === null && matches.length === 0)
-      ? 'none'
-      : !named
-        ? 'several'
-        : detection.licenceActive === null
-          ? 'unknown'
-          : detection.licenceActive
-            ? 'active'
-            : 'inactive';
+    decision === 'rejected' ? 'none' : decision === 'confirmed' ? ofPerson : matches.length === 0 ? 'none' : matches.length === 1 || likely ? ofPerson : 'several';
   const licence: DetectionPlayerView['licence'] =
     override === null
       ? { status: fromRegister, until: fromRegister === 'active' || fromRegister === 'inactive' ? detection.licenceUntil : null, byHand: false }
       : // The date of the register is shown only where it does not contradict what was set by hand.
         { status: override ? 'active' : 'inactive', until: detection.licenceActive === override ? detection.licenceUntil : null, byHand: true };
 
-  // DET-007: the licence that counts for the flag and the column. Before a decision one active person is enough.
+  // DET-007: the licence that counts for the flag and the column. Before a decision one active person is enough; after it only
+  // the confirmed one counts.
   const licences = matches.map((match) => LICENCE[licenceStatus(match.person.licenceUntil, options.date)]);
-  const counts: LicenceView | null =
-    matches.length === 0
-      ? null
-      : override !== null
-        ? override ? 'active' : 'inactive'
-        : decision === 'confirmed' && (fromRegister === 'active' || fromRegister === 'inactive' || fromRegister === 'unknown')
-          ? fromRegister
-          : licences.includes('active')
-            ? 'active'
-            : licences.includes('unknown')
-              ? 'unknown'
-              : 'inactive';
+  const best: LicenceView = licences.includes('active') ? 'active' : licences.includes('unknown') ? 'unknown' : 'inactive';
+  const byHand: LicenceView | null = override === null ? null : override ? 'active' : 'inactive';
+  const counts: LicenceView | null = decision === 'confirmed' ? (byHand ?? ofPerson) : matches.length === 0 ? null : (byHand ?? best);
 
   let verification: Verification;
   if (memberState === 'sstz') verification = 'verified';
