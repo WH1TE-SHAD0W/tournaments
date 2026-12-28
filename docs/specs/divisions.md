@@ -445,7 +445,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   3. The page has no "Obnoviť" and no "Automaticky rozdeliť do skupín" button, no "Malá kategória"
      card (DIV-005 item 3) and no "Vopred priradení hráči" card (DIV-006 item 4).
   4. Once a division is in stage `group_stage`, each of its group cards shows the group's standings:
-     position, matches played, won and lost (in this order, DSH-004 item 5), sets, and points, ranked as RUL-007 and RUL-008 say
+     position, matches played, won and lost (in this order, DSH-004 item 5), sets, and points in the sets ("Body v setoch"), ranked as RUL-008 says
      (the same table as the public Groups tab, DSH-004 item 1), with the small tables that decided a tie under it (DSH-004
      item 6). The standings update from the live
      system without a reload (LIV-004, about 2 seconds, LIV-008), and while the socket is down they
@@ -470,7 +470,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-24: item 4's column order delivered by #1501.
   2026-12-24: the owner corrected the order to Z, V, P (#1614). Status back to accepted until #1614's build.
   2026-12-24: item 4's column order delivered by #1614.
-  2026-12-28: owner's decision (#1650): item 4 shows the small tables of a tie (DSH-004 item 6). Status back to accepted until
+  2026-12-28: owner's decision (#1650): item 4 shows the small tables of a tie (DSH-004 item 6), and "Body v setoch"
+  replaces the standings points (DSH-004 item 5). Status back to accepted until
   #1650's build.
 
 ### DIV-014 The organiser places a present player by hand

@@ -94,7 +94,9 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   4. The cut line is drawn under the last eligible qualifier, not under a fixed row, so a skipped
      club player sits above or below it by their rank (ADM-019 item 6).
   5. The table's columns are, in this order: player with position, matches played (**Z**), won (**V**), lost (**P**), sets
-     and points; the console's groups page shows the same (DIV-013 item 4). They count matches, not sets, and played is won
+     and **Body v setoch**, the points won and lost in the sets of the group's matches (for example 132–120), as the sets
+     are shown; the console's groups page shows the same (DIV-013 item 4). The standings points (RUL-007) are not shown in
+     these tables: they decide no place (RUL-008). They count matches, not sets, and played is won
      plus lost. Default: a walkover counts as played for both players (RUL-008 item 1) and a cancelled match for nobody; the
      letters carry their full names (Odohrané zápasy, Výhry, Prehry) as a title and for a screen reader; at 390 px and at
      320 px no column is cut off and the page does not scroll sideways (settled by default, 2026-12-24). The TV standings
@@ -107,7 +109,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
      (DIV-013 item 4).
      Default: a small table appears once every match among its players is finished or cancelled, and goes or changes when a
      correction changes the tie. Its positions are the places in the group. A line under it names what decided, with each
-     player's figure, because the columns show neither the differences nor the in-game points: for example "Rozhodol rozdiel
+     player's figure, because the columns show no differences: for example "Rozhodol rozdiel
      setov: A +2, E −1, C −1. Rozhodol rozdiel bodov v setoch: E +3, C −12." It is shown also when the whole group is level.
      Two players left level by a small table get one line with their match, "Rozhodol vzájomný zápas", in place of a table; a
      tie of only two players gets nothing. When a small table separates nobody, the line says "Vzájomná tabuľka nerozhodla,
@@ -132,6 +134,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   only its result was visible. Status back to accepted until #1650's build.
   2026-12-28: owner's decision (#1650): item 6: the small table is a separate table below the group's with exactly the same
   columns, and the group's rows and cut line follow it.
+  2026-12-28: owner's decision (#1650): item 5: the column "Body v setoch" replaces "Body" (the standings points), so the
+  small table has it too.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
