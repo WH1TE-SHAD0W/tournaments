@@ -198,10 +198,11 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      answer in the register's usual shape.
   3. A new failure keeps the people found by an earlier check of the same name.
   4. A player is checked once at a time, also when two servers run or the organiser presses the button twice.
-- **Default:** "nobody" is a total of 0, or a short answer without a total, a card, a heading or a label of a person. A list
-  has to hold as many people as its total says (up to 240), each with a name and a registration number. In a list of 5 or more,
+- **Default:** "nobody" is only what the register says itself ("Žiadny hráči", checked live on 2026-12-28), in a short answer
+  without a trace of a person (a card, a name, a label, a link). Parts that only some people have are ignored. A list has to hold as many people as its total says (up to 240), each with one
+  name and one registration number. In a list of 5 or more,
   a birth year or licence label that nobody has means that it was renamed. Anything else is `FORMAT_CHANGED`. A person listed
-  twice is kept once, with the later licence.
+  twice is kept once, with the later licence; one number with two names is `FORMAT_CHANGED`.
 - **History:** 2026-12-28: new; manual review instead of endless retries from the owner's notes, the rest settled by default,
   2026-12-28. 2026-12-28: owner's answer (Q1): "not checked" is a state of its own, never "no match" (item 1, DET-010 item 2). 2026-12-28: the Default settled
   by default (#1658).
@@ -337,7 +338,8 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
 
 ### DET-009 Detections are for the organiser only and go with the player's data
 - **Status:** accepted
-- **Delivered by:** item 1 by #1661; items 3 and 4 for the cache by #1689 (`apps/server/src/modules/detection/search-cache.ts`,
+- **Delivered by:** item 1 by #1661; items 3 and 4 for the cache by #1689 and #1658 (`sstz-page.ts`,
+  `apps/server/src/modules/detection/search-cache.ts`,
   `apps/server/src/lib/expired-rows.ts`, test `search-cache.test.ts`); the other items wait for their issues
 - **Acceptance:**
   1. While the check is on for the tournament (DET-001 item 6), its registration form says that the name is looked up in the

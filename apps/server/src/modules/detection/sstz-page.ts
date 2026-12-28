@@ -4,7 +4,8 @@ import { REGISTER_PAGE_SIZE, type RegisterAnswer } from './register.js';
 
 /**
  * Reading the register's HTML (checked on 2026-12-28, #1658). Only text is taken out of it; no HTML goes any further
- * (DET-003 item 7). The page is read as a run of tags, so extra wrappers around the known parts do not matter.
+ * (DET-003 item 7). The page is read as a tree of elements, so extra wrappers around the known parts do not matter, and what
+ * stands after a card is never taken for a part of it.
  */
 
 type Token = { tag: string; classes: string[]; attrs: string } | { close: string } | { text: string };
@@ -78,7 +79,69 @@ function tokens(html: string): Token[] {
   return found;
 }
 
-const clean = (text: string) => text.normalize('NFC').replace(/\s+/gu, ' ').trim();
+/** One line of text. Control characters and halves of a character go too: Postgres refuses them in `jsonb`. */
+const clean = (text: string) => text.replace(/[\p{Cc}\p{Cs}]/gu, ' ').normalize('NFC').replace(/\s+/gu, ' ').trim();
+
+interface Element {
+  tag: string;
+  classes: string[];
+  parent: Element | null;
+  children: Array<Element | string>;
+}
+
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+/** Tags that do not separate words; every other one does, so `Vlček<br>Ján` is two words. */
+const INLINE_TAGS = new Set(['a', 'b', 'em', 'font', 'i', 'mark', 'small', 'span', 'strong', 'u']);
+/** Deeper than any real page; it keeps the walks below short. */
+const MAX_DEPTH = 200;
+
+/** The page as a tree, or null when it is nested too deeply to be the register's. A closing tag ends what is open inside it. */
+function readTree(html: string): Element | null {
+  const root: Element = { tag: '', classes: [], parent: null, children: [] };
+  let open = root;
+  let depth = 0;
+  for (const token of tokens(html)) {
+    if ('text' in token) open.children.push(token.text);
+    else if ('close' in token) {
+      let match: Element | null = open;
+      let levels = 1;
+      while (match && match.tag !== token.close) {
+        match = match.parent;
+        levels += 1;
+      }
+      if (!match?.parent) continue; // closes nothing that is open
+      open = match.parent;
+      depth -= levels;
+    } else {
+      const element: Element = { tag: token.tag, classes: token.classes, parent: open, children: [] };
+      open.children.push(element);
+      if (VOID_TAGS.has(token.tag)) continue;
+      open = element;
+      depth += 1;
+      if (depth > MAX_DEPTH) return null;
+    }
+  }
+  return root;
+}
+
+/** The elements inside `from` that fit, in order, without looking inside those that `stop` names. */
+function select(from: Element, fits: (e: Element) => boolean, stop: (e: Element) => boolean = () => false): Element[] {
+  return from.children.flatMap((child) => {
+    if (typeof child === 'string') return [];
+    const own = fits(child) ? [child] : [];
+    return stop(child) ? own : [...own, ...select(child, fits, stop)];
+  });
+}
+
+function textOf(element: Element, skip: (e: Element) => boolean = () => false): string {
+  return element.children
+    .map((child) => (typeof child === 'string' ? child : skip(child) ? '' : INLINE_TAGS.has(child.tag) ? textOf(child, skip) : ` ${textOf(child, skip)} `))
+    .join('');
+}
+
+const isCard = (e: Element) => e.classes.includes('plrs-card');
+const isSpan = (e: Element) => e.tag === 'span';
+const isBlock = (e: Element) => !isSpan(e) && e.classes.some((c) => c.startsWith('plrs-card__'));
 
 interface Card {
   name: string;
@@ -86,62 +149,35 @@ interface Card {
   values: Map<string, string>;
 }
 
-interface Page {
-  /** The number beside the heading; null when there is none or it is not a number. */
-  total: number | null;
-  cards: Card[];
+/** One card, or null when it has no name, more than one, or two registration numbers. Blocks it does not know are ignored. */
+function readCard(card: Element): Card | null {
+  const names = select(card, (e) => e.tag === 'h2');
+  const name = names.length === 1 ? clean(textOf(names[0]!)) : '';
+  if (name === '' || select(card, isCard).length > 0) return null;
+  const values = new Map<string, string>();
+  for (const block of select(card, isBlock)) {
+    if (select(block, isBlock).length > 0) continue; // only a wrapper around the blocks
+    const spans = select(block, isSpan, isSpan);
+    if (spans.length < 2) continue;
+    const label = clean(textOf(spans[0]!)).toLowerCase().replace(/\s*:$/, '');
+    // A mark inside the value, such as a small badge, is not a part of it.
+    const value = clean(textOf(spans.at(-1)!, isSpan)) || clean(textOf(spans.at(-1)!));
+    if (!values.has(label)) values.set(label, value);
+    else if (label === NUMBER && values.get(label) !== value) return null;
+  }
+  return { name, values };
 }
 
-function readPage(html: string): Page {
-  const page: Page = { total: null, cards: [] };
-  let card: Card | null = null;
-  let spans: string[] | null = null; // the texts of the block being read: the first is its label, the last its value
-  let into: 'name' | 'total' | 'span' | null = null;
-  let inHeading = false;
-  let text = '';
-  const endBlock = () => {
-    if (card && spans && spans.length >= 2) card.values.set(clean(spans[0]!).toLowerCase().replace(/:$/, ''), clean(spans.at(-1)!));
-    spans = null;
-  };
-  let closes = '';
-  const start = (what: typeof into, tag: string) => {
-    into = what;
-    closes = tag;
-    text = '';
-  };
-  for (const token of tokens(html)) {
-    if ('text' in token) {
-      if (into) text += token.text;
-    } else if ('close' in token) {
-      if (token.close === 'h3') inHeading = false;
-      if (into === null || token.close !== closes) continue;
-      if (into === 'name') card!.name = clean(text);
-      else if (into === 'span') spans?.push(text);
-      else {
-        const digits = text.replace(/[\s.]/gu, '');
-        page.total = /^\d{1,6}$/.test(digits) ? Number(digits) : null;
-      }
-      into = null;
-    } else if (token.classes.includes('plrs-card')) {
-      endBlock();
-      card = { name: '', values: new Map() };
-      page.cards.push(card);
-    } else if (spans && token.tag === 'span') {
-      start('span', 'span');
-    } else if (card && token.classes.some((c) => c.startsWith('plrs-card__'))) {
-      endBlock();
-      spans = [];
-    } else if (token.tag === 'h3') {
-      inHeading = true;
-    } else if (inHeading && page.total === null && token.classes.includes('badge')) {
-      start('total', token.tag);
-    } else if (card && token.tag === 'h2') {
-      endBlock();
-      start('name', 'h2');
-    }
-  }
-  endBlock();
-  return page;
+/** The number beside the heading: null when there is none, NaN when it cannot be read or two of them differ. */
+function readTotal(root: Element): number | null {
+  const badges = select(root, (e) => e.tag === 'h3', isCard).flatMap((h3) => select(h3, (e) => e.classes.includes('badge')));
+  const totals = new Set(
+    badges.map((badge) => {
+      const digits = textOf(badge).replace(/[\s.]/gu, '');
+      return /^\d{1,6}$/.test(digits) ? Number(digits) : Number.NaN;
+    }),
+  );
+  return totals.size === 0 ? null : totals.size === 1 ? [...totals][0]! : Number.NaN;
 }
 
 const NUMBER = 'reg. číslo';
@@ -149,10 +185,17 @@ const BIRTH_YEAR = 'rok narodenia';
 const LICENCE = 'licencia do';
 const CLUB = 'aktuálny oddiel - klub';
 
-/** An answer without anybody is far shorter than this; one card alone is about 1,500 characters. */
-const EMPTY_MAX_LENGTH = 2000;
-/** Any trace of a person or a list: an answer that has one but cannot be read is a changed page, never "nobody". */
-const LIST_TRACES = /plrs-|<h2|badge|\/hraci\/\d|reg\.\s*(?:č|&#?\w+;)|narodenia|licencia/i;
+/** What the register writes when it finds nobody (checked on 2026-12-28), beside the searched word. */
+const NOBODY = /žiadny hráči/i;
+/** That answer has about 550 characters; one card alone is about 1,500. */
+const NOBODY_MAX_LENGTH = 2000;
+/** Any trace of a person: an answer that has one but no card that can be read is a changed page, never "nobody". */
+const PERSON_TRACES = /plrs-|<h2|\/hraci\/[^"'\s]|reg\.\s*(?:č|&#?\w+;)|narodenia|licencia do/i;
+
+/** "Nobody" is only what the register says itself; an empty, unknown or failed answer is not. */
+function isNobody(html: string, root: Element, total: number | null): boolean {
+  return (total === null || total === 0) && html.length <= NOBODY_MAX_LENGTH && NOBODY.test(clean(textOf(root))) && !PERSON_TRACES.test(html);
+}
 
 /** From this many people on, a label that nobody has means that it was renamed, not that they all lack the value. */
 const ENOUGH_CARDS = 5;
@@ -163,19 +206,22 @@ const ENOUGH_CARDS = 5;
  * never stops the rest (DET-004 item 6).
  */
 export function parseSstzList(html: string): RegisterAnswer | null {
-  const { total, cards } = readPage(html);
-  if (cards.length === 0) {
-    const nobody = total === 0 || (total === null && html.trim().length <= EMPTY_MAX_LENGTH && !LIST_TRACES.test(html));
-    return nobody ? { foundCount: 0, listedCount: 0, people: [] } : null;
-  }
+  const root = readTree(html);
+  if (!root) return null;
+  const total = readTotal(root);
+  const found = select(root, isCard, isCard);
+  if (found.length === 0) return isNobody(html, root, total) ? { foundCount: 0, listedCount: 0, people: [] } : null;
   // Up to a full page everybody is listed: fewer, or more, means that we do not understand the page.
-  if (total === null || (total <= REGISTER_PAGE_SIZE && cards.length !== total)) return null;
-  if (cards.length >= ENOUGH_CARDS && [BIRTH_YEAR, LICENCE].some((label) => !cards.some((c) => c.values.has(label)))) return null;
+  if (total === null || !(total >= found.length) || (total <= REGISTER_PAGE_SIZE && found.length !== total)) return null;
 
   const people = new Map<string, RegisteredPerson>();
-  for (const { name, values } of cards) {
-    const number = values.get(NUMBER) ?? '';
-    if (name === '' || !/^\d{1,10}$/.test(number)) return null;
+  const labels = new Set<string>();
+  for (const element of found) {
+    const card = readCard(element);
+    const number = card?.values.get(NUMBER) ?? '';
+    if (!card || !/^\d{1,10}$/.test(number)) return null;
+    const { name, values } = card;
+    for (const label of values.keys()) labels.add(label);
     const year = values.get(BIRTH_YEAR) ?? '';
     const person: RegisteredPerson = {
       number,
@@ -185,15 +231,20 @@ export function parseSstzList(html: string): RegisterAnswer | null {
       licenceUntil: licenceDate(values.get(LICENCE) ?? ''),
     };
     const known = people.get(number);
+    if (known && known.name !== name) return null; // one number, two people: the numbers are not what we think
     if (!known || (person.licenceUntil ?? '') > (known.licenceUntil ?? '')) people.set(number, person);
   }
-  return { foundCount: total, listedCount: cards.length, people: [...people.values()] };
+  if (found.length >= ENOUGH_CARDS && !(labels.has(BIRTH_YEAR) && labels.has(LICENCE))) return null;
+  return { foundCount: total, listedCount: found.length, people: [...people.values()] };
 }
 
-/** The token in the page's head, which the register's own page sends with a search; null when there is none. */
+/** The token in the page's head, which the register's own page sends with a search; null when there is none that can be used. */
 export function sstzToken(html: string): string | null {
   for (const token of tokens(html)) {
-    if ('tag' in token && token.tag === 'meta' && attribute(token.attrs, 'name') === 'csrf-token') return attribute(token.attrs, 'content') || null;
+    if ('tag' in token && token.tag === 'meta' && attribute(token.attrs, 'name') === 'csrf-token') {
+      const content = attribute(token.attrs, 'content') ?? '';
+      return /^[\x21-\x7e]{1,500}$/.test(content) ? content : null; // anything else could not be sent in a header
+    }
   }
   return null;
 }

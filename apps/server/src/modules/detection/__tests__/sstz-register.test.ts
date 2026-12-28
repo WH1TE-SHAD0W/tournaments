@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../../../lib/logger.js';
 import { createSstzRegister, SSTZ_REGISTER_URL } from '../sstz-register.js';
-import { EMPTY_HTML, listHtml, sessionPage } from './sstz-pages.test-util.js';
+import { emptyHtml, listHtml, sessionPage } from './sstz-pages.test-util.js';
 
 // The adapter against a register on this machine that behaves like the SSTZ's; the real one is never called.
 interface Seen {
@@ -85,7 +85,8 @@ describe('the adapter for the SSTZ register', () => {
   it('DET-003 AC2: a second refusal ends the search; the next search starts a new session', async () => {
     const { register, seen } = await start((res) => res.writeHead(419).end());
     await expect(register.search(word)).rejects.toMatchObject({ reason: 'SESSION_EXPIRED' });
-    expect(seen).toHaveLength(4);
+    await expect(register.search(word)).rejects.toMatchObject({ reason: 'SESSION_EXPIRED' });
+    expect(seen.map((r) => r.method)).toEqual(['GET', 'POST', 'GET', 'POST', 'GET', 'POST', 'GET', 'POST']);
   });
 
   it('DET-003 AC3, AC5: other failures are passed on and not repeated here', async () => {
@@ -118,7 +119,7 @@ describe('the adapter for the SSTZ register', () => {
   });
 
   it('DET-005 AC1: an answer without anybody is "nobody found"', async () => {
-    const { register, lines } = await start((res) => res.end(answer(EMPTY_HTML)));
+    const { register, lines } = await start((res) => res.end(answer(emptyHtml('vlcek'))));
     expect(await register.search(word)).toEqual({ foundCount: 0, listedCount: 0, people: [] });
     expect(lines).toEqual([]);
   });

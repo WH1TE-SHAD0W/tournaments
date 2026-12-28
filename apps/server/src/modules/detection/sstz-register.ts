@@ -29,7 +29,7 @@ function searchForm({ term, menOnly }: RegisterQuery): string {
 /** Remembers the cookies the register sets, by name; attributes such as the path are not needed for one address. */
 function addCookies(jar: Map<string, string>, headers: Headers): void {
   for (const line of headers.getSetCookie()) {
-    const pair = /^\s*([^=;\s]+)=([^;]*)/.exec(line);
+    const pair = /^\s*([\x21-\x7e]+?)=([\x20-\x7e]*?)\s*(?:;|$)/.exec(line);
     if (pair) jar.set(pair[1]!, pair[2]!.trim());
   }
 }
@@ -69,12 +69,21 @@ export function createSstzRegister(options: RegisterHttpOptions & { url?: string
     return response;
   }
 
+  /** A session that the register refused is never used again, whichever try it was. */
+  async function sendOnce(query: RegisterQuery) {
+    try {
+      return await send(query);
+    } catch (err) {
+      if (err instanceof RegisterError && err.reason === 'SESSION_EXPIRED') session = null;
+      throw err;
+    }
+  }
+
   return {
     async search(query) {
-      const response = await send(query).catch((err: unknown) => {
+      const response = await sendOnce(query).catch((err: unknown) => {
         if (!(err instanceof RegisterError) || err.reason !== 'SESSION_EXPIRED') throw err;
-        session = null;
-        return send(query);
+        return sendOnce(query);
       });
       let body: unknown;
       try {

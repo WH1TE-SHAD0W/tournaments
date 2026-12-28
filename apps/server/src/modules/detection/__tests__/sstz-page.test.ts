@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { licenceDate } from '../sstz-date.js';
 import { parseSstzList, sstzToken } from '../sstz-page.js';
-import { cardHtml, EMPTY_HTML, listHtml, sessionPage, type TestCard } from './sstz-pages.test-util.js';
+import { cardHtml, emptyHtml, listHtml, sessionPage, type TestCard } from './sstz-pages.test-util.js';
 
 const jan: TestCard = { name: 'Vlček Ján', number: '900001' };
 const many = (n: number) => Array.from({ length: n }, (_, i): TestCard => ({ name: `Hruška Jozef${i}`, number: String(800000 + i) }));
@@ -47,17 +47,50 @@ describe('reading an answer of the SSTZ register', () => {
     expect(answer?.people.map((p) => p.licenceUntil)).toEqual(['2027-06-30']);
   });
 
-  it('DET-005 AC2: "nobody" is only a short answer without a trace of a person, or a total of 0', () => {
+  it('DET-005 AC2: "nobody" is only what the register says itself, without a trace of a person', () => {
     const nobody = { foundCount: 0, listedCount: 0, people: [] };
-    expect(parseSstzList(EMPTY_HTML)).toEqual(nobody);
-    expect(parseSstzList('')).toEqual(nobody);
-    expect(parseSstzList(listHtml([]))).toEqual(nobody);
-    // A changed page of any kind is null, never "nobody".
-    expect(parseSstzList(`${EMPTY_HTML}${'<p>text</p>'.repeat(200)}`)).toBeNull();
-    for (const trace of ['<h2>Vlček Ján</h2>', '<div class="plrs-item"></div>', '<span class="badge">3</span>', '<a href="/hraci/900001">x</a>', 'Reg. &ccaron;íslo', 'Rok narodenia', 'Licencia do']) {
-      expect(parseSstzList(`<div>${trace}</div>`)).toBeNull();
+    expect(parseSstzList(emptyHtml())).toEqual(nobody);
+    expect(parseSstzList(emptyHtml('vlcek jan'))).toEqual(nobody);
+    expect(parseSstzList(`<h3>Hráči <span class="badge">0</span></h3>${emptyHtml()}`)).toEqual(nobody);
+    // Anything else is a changed page, never "nobody": blank, an error, too long, or a list we cannot read.
+    for (const other of ['', ' \n ', '<div>Služba je dočasne nedostupná</div>', listHtml([]), emptyHtml().replace('Žiadny hráči', ''), emptyHtml() + '<p>text</p>'.repeat(200)]) {
+      expect(parseSstzList(other), other.slice(0, 60)).toBeNull();
     }
-    expect(parseSstzList(listHtml([jan]).replaceAll('plrs-card', 'player'))).toBeNull();
+    for (const trace of ['<h2>Vlček Ján</h2>', '<div class="plrs-item"></div>', '<h3>Hráči <span class="badge">3</span></h3>', '<a href="/hraci/900001">x</a>', '<a href="/hraci/vlcek-jan">x</a>', 'Reg. &ccaron;íslo', 'Rok narodenia', 'Licencia do']) {
+      expect(parseSstzList(emptyHtml() + trace), trace).toBeNull();
+    }
+    const renamed = listHtml([jan]).replaceAll('plrs-card', 'player');
+    expect(parseSstzList(renamed)).toBeNull();
+    expect(parseSstzList(`<h3>Filter <span class="badge">0</span></h3>${renamed.replace(/<h3>.*?<\/h3>/, '')}`)).toBeNull();
+  });
+
+  it('DET-005 AC2: a block that only some cards have, such as a hosting club, is ignored', () => {
+    const hosting = '<div class="plrs-card__club_hosting mb-2"><span>Hosťujúci oddiel - klub</span><span>STK Iný</span></div></div></div></div>';
+    const html = listHtml([jan]).replace(/<\/div>\s*<\/div>\s*<\/div><\/div><\/div>$/, `${hosting}</div></div>`);
+    expect(html).toContain('Hosťujúci');
+    expect(parseSstzList(html)).toEqual(parseSstzList(listHtml([jan])));
+  });
+
+  it('DET-005 AC2: what stands after a card or its block is never taken for a part of the person', () => {
+    const list = listHtml([jan, { name: 'Novák Peter', number: '900003', club: null }]);
+    const people = parseSstzList(list)!.people;
+    expect(people[1]).toMatchObject({ name: 'Novák Peter', club: null });
+    expect(parseSstzList(`${list}<h2>Partneri</h2><span>Ďalšia strana</span><div class="plrs-footer"><span>Licencia do</span><span>01.01.2030</span></div>`)!.people).toEqual(people);
+    // Inside a card a second name or a second value is something we do not understand.
+    expect(parseSstzList(list.replace('Novák Peter</h2>', 'Novák Peter</h2><h2>STK Iný</h2>'))).toBeNull();
+    expect(parseSstzList(list.replace('Novák Peter</h2>', 'Novák Peter</h2><div class="plrs-card__year"><span>Reg. číslo</span><span>900009</span></div>'))).toBeNull();
+    // A mark inside a value is not a part of it.
+    expect(parseSstzList(listHtml([{ ...jan, licence: '30.06.2027 <span class="badge">aktívna</span>' }]))!.people[0]!.licenceUntil).toBe('2027-06-30');
+  });
+
+  it('DET-005 AC2: one number with two names, or two different totals, is a changed page', () => {
+    expect(parseSstzList(listHtml([jan, { ...jan, name: 'Novák Peter' }]))).toBeNull();
+    expect(parseSstzList(`<h3>Filter <span class="badge">0</span></h3>${listHtml([jan])}`)).toBeNull();
+    expect(parseSstzList(`${listHtml([jan])}${'<div>'.repeat(300)}`)).toBeNull();
+  });
+
+  it('DET-009 AC7: a name holds no control character or half a character, which Postgres would refuse', () => {
+    expect(parseSstzList(listHtml([{ ...jan, name: 'Vlček<br>Ján\u0000&#xD800;&#7;' }]))!.people[0]!.name).toBe('Vlček Ján');
   });
 
   it('DET-005 AC2: a list without its total, shorter or longer than it, or without a name or number is a changed page', () => {
@@ -70,8 +103,8 @@ describe('reading an answer of the SSTZ register', () => {
       listHtml(many(24), 90), // the page size was ignored
       listHtml([jan, jan], 1),
       listHtml([jan], 0),
-      list.replace('<h2>Vlček Ján</h2>', ''),
-      list.replace('<h2>Vlček Ján</h2>', '<h2> </h2>'),
+      list.replace('>Vlček Ján</h2>', '></h2>'),
+      list.replaceAll('h2', 'h4'),
       list.replaceAll('Reg. číslo', 'Číslo hráča'),
       listHtml([{ ...jan, number: 'A-12' }]),
     ]) {
@@ -87,7 +120,7 @@ describe('reading an answer of the SSTZ register', () => {
   });
 
   it('DET-003 AC7: a broken page of 2 MB is read in a moment', () => {
-    for (const piece of ['<a ', '<a "', '<!--', '<div class="plrs-card"', '&#1', '<script', '<', '<h3>', '<a class="', `<a '>`]) {
+    for (const piece of ['<a ', '<a "', '<!--', '<div class="plrs-card"', '&#1', '<script', '<', '<h3>', '</div>', '<br>', '<b></b>', '<b></i>', '<a class="', `<a '>`]) {
       const started = performance.now();
       parseSstzList(piece.repeat(Math.floor((2 * 1024 * 1024) / piece.length)));
       expect(performance.now() - started, piece).toBeLessThan(2000);
@@ -98,6 +131,7 @@ describe('reading an answer of the SSTZ register', () => {
   it('DET-003 AC2: the token is read from the page, and a page without one gives none', () => {
     expect(sstzToken(sessionPage('abc123'))).toBe('abc123');
     expect(sstzToken('<META content="x&amp;y" NAME="csrf-token">')).toBe('x&y');
-    expect(sstzToken(sessionPage(null))).toBeNull();
+    for (const unusable of [null, 'a&#10;b', 'ž', '']) expect(sstzToken(sessionPage(unusable))).toBeNull();
+    expect(sstzToken('<meta name="csrf-token" content="">')).toBeNull();
   });
 });
