@@ -292,10 +292,13 @@ describe('DSH-007 AC18: the projector mode shows the same pages', () => {
   });
 
   it('DSH-007 AC18, PRV-001: no sex or age reaches the screen', async () => {
+    // The clock at which the match has run for 15:00: a running time is not the age of 15 (it failed by the time of day).
+    vi.useFakeTimers({ toFake: ['Date'], now: T0 + 300_000 });
     renderTab(<TvScreen />);
     await screen.findAllByText('Mária Kováčová');
     expect(document.body.innerHTML).not.toMatch(/\bage\b|\bsex\b/);
-    expect(document.querySelector('.tv-wall')!.textContent).not.toMatch(/\b15\b/);
+    expect(texts(document, '.tv-wall-match-time')).toEqual(['15:00']);
+    expect(document.querySelector('.tv-wall')!.textContent!.replace(/\d+(:\d{2})+/g, ' ')).not.toMatch(/\b15\b/);
   });
 });
 
