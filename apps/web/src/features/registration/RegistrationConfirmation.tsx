@@ -80,7 +80,7 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
 
   return (
     <main className="player-flow-shell confirmation-shell min-h-screen bg-background text-foreground p-6 flex flex-col justify-between">
-      <header className="player-flow-header flex items-center justify-between gap-2.5 border-b pb-4 mb-6">
+      <header className="player-flow-header flex items-center justify-between gap-2.5 max-[360px]:gap-1.5 border-b pb-4 mb-6">
         <Link className="brand flex items-center gap-2 font-bold text-lg min-h-11 -my-2" to="/" aria-label={tc("header.home")}>
           <BrandLogo className="brand-mark" />
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
