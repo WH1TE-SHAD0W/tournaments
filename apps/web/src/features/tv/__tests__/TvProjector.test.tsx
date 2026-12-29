@@ -9,9 +9,7 @@ import { TvFit } from '../TvFit';
 import { TvScreen } from '../TvScreen';
 import { TV_CONTROLS_MS } from '../useTvAwake';
 import { TV_PROJECTOR_STANDINGS, tvStandingsPages } from '../rotation';
-import { tvProjectorBracketZoom } from '../bracket-zoom';
 import type { PublicTable } from '../tv-api';
-import type { PublicBracketDivision } from '../../dashboard/playoffs/bracket-api';
 import { readTvLook, readTvPrefs, tvLookKey, writeTvLook, writeTvPrefs } from '../tv-prefs';
 import '@/lib/i18n';
 
@@ -206,7 +204,7 @@ describe('DSH-007 AC18: the projector mode shows the same pages', () => {
     expect(document.querySelector('.tv-group-card')!.textContent).toContain('Zuzana Balážová');
     openStep(/^Prejsť na: Pavúk play-off/);
     expect(title()).toBe('Pavúk play-off — Muži 18–35');
-    expect(document.querySelector('.tv-bracket')!.textContent).toContain('Ján Varga');
+    expect(document.querySelector('.tv-playoff')!.textContent).toContain('Ján Varga');
     openStep(/^Prejsť na: Partneri turnaja/);
     expect(document.querySelector('.tv-sponsors')!.textContent).toContain('Pekáreň Kováč');
   });
@@ -348,28 +346,6 @@ describe("DSH-007 AC18: the projector's sizes", () => {
     const pages = tvStandingsPages(groups, (g) => g.players, { width: 1900, height: 932 }, TV_PROJECTOR_STANDINGS);
     // Three columns of 422 px cards: two rows fit 932 px.
     expect(pages.map((p) => p.length)).toEqual([6, 1]);
-  });
-
-  it('DSH-007 AC18, AC4: a bracket is as large as the room allows, small or big', () => {
-    const division = (first: number) => {
-      const rounds = [];
-      for (let round = 1, count = first; count >= 1; round += 1, count /= 2) {
-        rounds.push({ round, matches: Array.from({ length: count }, (_, i) => ({ ...match(`r${round}m${i}`), round, nextMatchId: count > 1 ? `r${round + 1}m${Math.floor(i / 2)}` : null, nextSlot: i % 2 ? 'B' : 'A' })) });
-      }
-      return { id: 'd', name: 'Muži', stage: 'playoffs', rounds, thirdPlace: null } as unknown as PublicBracketDivision;
-    };
-    const hd = { width: 1900, height: 932 };
-    expect(tvProjectorBracketZoom(division(1), hd)).toBe(2.2);
-    expect(tvProjectorBracketZoom(division(8), hd)).toBeGreaterThan(1.3);
-    // On every screen the board with the results beside it (26 px of draw numbers, then columns of 196 px and gaps of
-    // 40 px) and its height (76 px a pair, the tag line, the round names) stay inside the room.
-    for (const area of [hd, { width: 1516, height: 716 }, { width: 1260, height: 572 }, { width: 1004, height: 620 }]) {
-      for (const [first, columns] of [[4, 3], [8, 4], [16, 5], [32, 6]] as const) {
-        const zoom = tvProjectorBracketZoom(division(first), area);
-        expect(zoom * (26 + columns * 236 + 196), `${first} in ${area.width}`).toBeLessThanOrEqual(area.width);
-        expect(zoom * (first * 76 + 16 + 22), `${first} in ${area.height}`).toBeLessThanOrEqual(area.height);
-      }
-    }
   });
 });
 

@@ -47,3 +47,14 @@
 @media (max-width: 760px) {
   .detection-filters .admin-search, .detection-filters .admin-select-wrap, .detection-filters .admin-select-wrap select { width: 100%; }
 }
+/* DET-008: the decisions, and the state toggle as the players list draws it. */
+.detection-decision { margin-bottom: 8px; }
+.detection-decision summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.detection-decision input { min-height: 44px; width: 12ch; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; color: var(--foreground); background: var(--background); font-size: 16px; }
+.detection-person .admin-primary-button { white-space: normal; text-align: left; }
+.detection-detail .admin-state-toggle { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
+.detection-detail .admin-state-options { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.detection-detail .admin-state-option { min-height: 44px; min-width: 56px; border: 0; padding: 0 10px; color: var(--foreground); background: var(--background); font-size: 12px; font-weight: 700; }
+.detection-detail .admin-state-option[aria-pressed='true'] { color: var(--primary-foreground); background: var(--primary); }
+.detection-detail .admin-state-option:disabled { opacity: .5; cursor: not-allowed; }
+.detection-detail .admin-state-ask > div { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -457,3 +457,46 @@ describe('DSH-007 AC15: the next and previous page', () => {
     expect([at(tvSkip(opened, 1, plan)), at(tvSkip(opened, -1, plan))]).toEqual(['bracket0', 'tables0']);
   });
 });
+
+describe('DSH-007 AC18: a bracket in parts', () => {
+  const plan = (over: Over = {}) => full({ standings: 0, brackets: ['muzi', 'zeny'], bracketParts: { muzi: 3 }, support: false, ...over });
+
+  it('DSH-007 AC18, AC8: each part is a step; a division without parts keeps its one step', () => {
+    expect(tvSteps(plan(), 'muzi').map((s) => s.key)).toEqual(['tables', 'muzi', 'muzi#1', 'muzi#2', 'sponsors']);
+    expect(tvSteps(plan(), 'zeny').map((s) => s.key)).toEqual(['tables', 'zeny', 'sponsors']);
+  });
+
+  it('DSH-007 AC18, AC4: all parts show in the same round, each for the bracket time, then the next division', () => {
+    const s = 1_000;
+    let p = tvAdvance(TV_START, 0, plan());
+    const seen: string[] = [];
+    for (const ms of [120, 40, 40, 40, 20, 120, 20]) {
+      p = tvAdvance(p, ms * s, plan());
+      seen.push(p.key);
+    }
+    expect(seen).toEqual(['muzi', 'muzi#1', 'muzi#2', 'sponsors', 'tables', 'zeny', 'zeny']);
+  });
+
+  it('DSH-007 AC18, AC8: with fewer parts than before the TV stays on that bracket, on its last part from zero', () => {
+    const third = tvAdvance(tvOpen(tvAdvance(TV_START, 0, plan()), tvSteps(plan(), 'muzi')[3]!, plan()), 5_000, plan());
+    for (const paused of [false, true]) {
+      expect(tvSettle({ ...third, paused }, plan({ bracketParts: { muzi: 2 } }))).toMatchObject({ view: 'bracket', key: 'muzi#1', page: 1, elapsed: 0, paused });
+      expect(tvSettle({ ...third, paused }, plan({ bracketParts: undefined }))).toMatchObject({ view: 'bracket', key: 'muzi', page: 0, paused });
+    }
+    expect(tvSettle(third, plan({ brackets: ['zeny'] }))).toMatchObject({ view: 'sponsors' });
+  });
+
+  it('DSH-007 AC18, AC12: brackets with different numbers of parts never break a round, whatever is hidden', () => {
+    const cases: Array<Record<string, number>> = [{ muzi: 4 }, { muzi: 2 }, { zeny: 3 }];
+    for (const bracketParts of cases) {
+      const p = plan({ support: true, bracketParts, ...hiding('tables', 'bracket') });
+      let at = tvAdvance(TV_START, 0, p);
+      const seen = new Set<string>();
+      for (let i = 0; i < 8; i += 1) {
+        seen.add(at.view);
+        at = tvAdvance(at, 20_000, p);
+      }
+      expect([...seen].sort()).toEqual(['sponsors', 'support']);
+    }
+  });
+});

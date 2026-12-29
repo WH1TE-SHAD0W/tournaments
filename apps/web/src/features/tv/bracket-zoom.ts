@@ -16,16 +16,3 @@ export function tvBracketZoom(division: PublicBracketDivision): number {
   const zoom = Math.min(1.6, TV_BRACKET_AREA.width / geometry.width, TV_BRACKET_AREA.height / height);
   return Math.max(0.4, Math.round(zoom * 100) / 100);
 }
-
-/** In the projector mode (DSH-007 item 18) the podium and the third-place pair stand in a column of their own beside the board (tv-projector.css). */
-const PROJECTOR_SIDE = { width: SHEET.gap + SHEET.column, height: 270 } as const;
-const ROUND_NAMES = 22;
-
-/** The largest scale at which the whole bracket fits the page's measured `area` in the projector mode, where the division is in the page's heading and the results stand beside the board. */
-export function tvProjectorBracketZoom(division: PublicBracketDivision, area: { width: number; height: number }): number {
-  const geometry = sheetGeometry(division.rounds.filter((r) => r.matches.length > 0));
-  const width = geometry.width + PROJECTOR_SIDE.width;
-  const height = Math.max(ROUND_NAMES + geometry.height, PROJECTOR_SIDE.height);
-  const zoom = Math.min(2.2, area.width / width, area.height / height);
-  return Math.max(0.2, Math.floor(zoom * 100) / 100);
-}

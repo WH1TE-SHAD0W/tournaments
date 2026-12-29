@@ -1,0 +1,51 @@
+/*
+ * DSH-007 item 18 (#1703): the bracket's page in the projector mode, in the style of the owner's second design "Choppa TV
+ * mode 2 — playoff": very large scoreboards, thick lines between the rounds, a small map and the podium. The type
+ * is `--font-projector` (theme.css). `--fit` and the figures' widths suit its letters: a condensed face can have a larger
+ * `--fit` and narrower columns.
+ */
+.tv-playoff { --fit: 205cqw; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.tv-playoff-column { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tv-playoff-heading { flex: none; min-height: 28px; margin: 0; padding: 0 4px; color: var(--projector-accent-text); font: 800 clamp(20px, 1.25vw, 26px)/1.1 var(--font-projector); letter-spacing: .06em; text-transform: uppercase; }
+.tv-playoff-matches { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, auto); gap: 8px; }
+.tv-playoff-lines { display: none; }
+.tv-playoff-side { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* The type of a match: three or more in a column, or two. */
+.tv-playoff-match {
+  --name: clamp(1.85rem, min(3.3vw, 6.1vh), 4.4rem); --won: clamp(2.6rem, min(4.4vw, 7.8vh), 5.75rem); --points: clamp(2.8rem, min(4.8vw, 8.2vh), 6.1rem); --table: clamp(3.25rem, min(5.5vw, 9.6vh), 7.25rem);
+  --won-width: clamp(2.5rem, 3.8vw, 4.75rem); --points-width: clamp(3.6rem, 5.3vw, 6.8rem); --rail: clamp(56px, 5vw, 96px); --dot: clamp(12px, 1vw, 20px);
+}
+.tv-playoff-match[data-compact='false'] {
+  --name: clamp(2.2rem, min(4.3vw, 8.2vh), 5.85rem); --won: clamp(3.2rem, min(6.6vw, 12vh), 8.5rem); --points: clamp(3.4rem, min(7.2vw, 13vh), 9.25rem); --table: clamp(3.75rem, min(7.8vw, 14vh), 10rem);
+  --won-width: clamp(3rem, 5.4vw, 6.8rem); --points-width: clamp(4rem, 7.6vw, 9.6rem); --rail: clamp(64px, 6.8vw, 130px); --dot: clamp(14px, 1.2vw, 24px);
+}
+/* A name is as large as the design has it, or as its box is wide: a long one gets smaller, never cut off. */
+.tv-playoff-name-box { container-type: inline-size; }
+.tv-playoff-name { font-size: min(var(--name), calc(var(--fit) / var(--name-length))); line-height: .94; overflow-wrap: anywhere; }
+.tv-playoff-bye { font-size: clamp(10px, .7vw, 14px); line-height: 1.1; letter-spacing: .06em; }
+.tv-playoff-won { width: var(--won-width); font-size: var(--won); line-height: .84; }
+.tv-playoff-points { box-sizing: border-box; width: var(--points-width); padding: 0 0 .09em; font-size: var(--points); line-height: .84; }
+.tv-playoff-serve { width: var(--dot); height: var(--dot); }
+.tv-playoff-table { width: var(--rail); container-type: inline-size; }
+.tv-playoff-table-number { font-size: min(var(--table), calc(var(--fit) / var(--label-length))); line-height: .86; overflow-wrap: anywhere; }
+
+.tv-playoff-podium { --name: clamp(1.8rem, min(3.3vw, 6.2vh), 4.25rem); }
+.tv-playoff-podium li { min-height: clamp(56px, 8.5vh, 110px); max-height: 190px; }
+.tv-playoff-place { width: clamp(48px, 4.4vw, 84px); font-size: clamp(2.4rem, min(4vw, 7.4vh), 5rem); color: var(--projector-on-accent); background: var(--projector-place-2); }
+[data-place='1'] > .tv-playoff-place { background: var(--projector-accent); }
+[data-place='3'] > .tv-playoff-place { background: var(--projector-place-3); }
+
+@media not ((min-width: 1024px) and (min-height: 600px)) { .tv-playoff-map { display: none; } }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tv-playoff { grid-template-columns: minmax(0, 1.38fr) clamp(20px, 1.7vw, 32px) minmax(0, 1fr) clamp(130px, 9.9vw, 190px); gap: 0; }
+  .tv-playoff[data-finals='true'] { grid-template-columns: minmax(0, 1.2fr) clamp(20px, 1.7vw, 32px) minmax(0, 1fr) 21%; }
+  .tv-playoff[data-lone='true'] { grid-template-columns: minmax(0, 1fr) 34%; }
+  .tv-playoff-next { padding-right: 10px; }
+  .tv-playoff-matches { grid-auto-rows: 1fr; }
+  .tv-playoff-matches[data-count='1'] { align-content: center; grid-auto-rows: auto; }
+  .tv-playoff-matches[data-count='2'] { grid-template-rows: repeat(2, 1fr); gap: 12px; }
+  /* Beside the matches, below the headings: the lines' own 0 to 400 is the height of the columns. */
+  .tv-playoff-lines { display: block; width: 100%; height: calc(100% - 32px); margin-top: 32px; }
+  .tv-playoff-podium { flex: 1; }
+}

@@ -26,7 +26,7 @@ export type TvView = (typeof TV_VIEWS)[number];
 
 export interface TvSlide {
   view: TvView;
-  /** The page on screen, 0-based: of the tables, or of the standings (#1318); 0 on the bracket, the sponsors and support. */
+  /** The page on screen, 0-based: of the tables, of the standings (#1318) or of a bracket in parts (item 18); 0 on the sponsors and support. */
   page: number;
 }
 
@@ -40,6 +40,8 @@ export interface TvRotationOptions {
   standings: string[];
   /** The divisions with a bracket to show; one of them has its turn per round. */
   brackets: string[];
+  /** How many parts a division's bracket is shown in (item 18, the projector mode); one when it is not listed. */
+  bracketParts?: Record<string, number>;
   /** Whether the tournament has sponsors to show (SPN-008). */
   sponsors: boolean;
   /** Whether the tournament's support is on (SPN-013). */
@@ -63,7 +65,7 @@ export interface TvPlan extends TvRotationOptions {
 
 /** Where the rotation stands. */
 export interface TvPosition {
-  /** The step on screen; `page` is the standings page, 0 for every other view. */
+  /** The step on screen; `page` is the standings page or the bracket's part, 0 for every other view. */
   view: TvView;
   page: number;
   key: string;
@@ -85,12 +87,14 @@ export interface TvPosition {
 export const TV_START: TvPosition = { view: 'tables', page: 0, key: 'tables', elapsed: 0, round: 0, turn: null, visit: 0, opened: false, alone: true, paused: false };
 
 /** The steps of a round, one dot each (item 8). The tables are one step, their pages alternate inside it. */
-export function tvSteps({ standings, brackets, sponsors, support }: TvRotationOptions, turn: string | null = null): TvStep[] {
+export function tvSteps({ standings, brackets, bracketParts, sponsors, support }: TvRotationOptions, turn: string | null = null): TvStep[] {
   const division = turnOf(turn, brackets);
   return [
     { view: 'tables', page: 0, key: 'tables' },
     ...standings.map((key, page): TvStep => ({ view: 'standings', page, key })),
-    ...(division !== null ? [{ view: 'bracket', page: 0, key: division } as const] : []),
+    ...(division !== null
+      ? Array.from({ length: Math.max(1, bracketParts?.[division] ?? 1) }, (_, page): TvStep => ({ view: 'bracket', page, key: page === 0 ? division : `${division}#${page}` }))
+      : []),
     ...(sponsors ? [{ view: 'sponsors', page: 0, key: 'sponsors' } as const] : []),
     ...(support ? [{ view: 'support', page: 0, key: 'support' } as const] : []),
   ];
@@ -159,7 +163,9 @@ function move(p: TvPosition, direction: 1 | -1, plan: TvPlan): TvPosition {
     const newRound = raw >= steps.length;
     const now = turnOf(p.turn, brackets);
     const turn = newRound && now !== null ? brackets[(brackets.indexOf(now) + 1) % brackets.length]! : now;
-    const step = tvSteps(plan, turn)[index]!;
+    // Another division's bracket can have another number of parts, so its round is read from its own steps.
+    const step = newRound ? tvSteps(plan, turn).find((s) => !tvIsHidden(s.view, plan)) : steps[index];
+    if (!step) return p;
     return { ...p, ...step, elapsed: 0, round: p.round + (newRound ? 1 : 0), turn, visit: p.visit + 1, opened: false, alone: isAlone(step, plan) };
   }
   return p;
@@ -171,7 +177,13 @@ function move(p: TvPosition, direction: 1 | -1, plan: TvPlan): TvPosition {
  * another appears.
  */
 export function tvSettle(position: TvPosition, plan: TvPlan): TvPosition {
-  const present = tvSteps(plan, position.turn).find((s) => same(s, position));
+  const steps = tvSteps(plan, position.turn);
+  const present = steps.find((s) => same(s, position));
+  // A bracket shown in fewer parts than before (its next round, or the other look): its last part, from zero.
+  const rest = position.view === 'bracket' && !present ? steps.filter((s) => s.view === 'bracket').at(-1) : undefined;
+  if (rest && position.key.startsWith(`${turnOf(position.turn, plan.brackets)}#`)) {
+    return tvSettle({ ...position, page: rest.page, key: rest.key, elapsed: 0, visit: position.visit + 1 }, plan);
+  }
   if (!present || (tvIsHidden(position.view, plan) && !position.opened)) return move(position, 1, plan);
   const turn = turnOf(position.turn, plan.brackets);
   const p = present.page === position.page && turn === position.turn ? position : { ...position, page: present.page, turn };

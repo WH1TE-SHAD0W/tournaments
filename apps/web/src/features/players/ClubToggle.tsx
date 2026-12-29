@@ -14,7 +14,16 @@ import { MEMBER_STATES, memberStateOf, playersListPrefix, setMemberState, type A
  * half a minute old, so it does not know for sure that the player is in no category. Not offered to a withdrawn player, who
  * does not change pool. A refusal is said in text under the toggle until the player's state changes.
  */
-export function ClubToggle({ player, disabled }: { player: AdminPlayer; disabled: boolean }) {
+export function ClubToggle({
+  player,
+  disabled,
+  onChanged,
+}: {
+  player: Pick<AdminPlayer, 'id' | 'name' | 'status' | 'memberState' | 'clubPlayer'>;
+  disabled: boolean;
+  /** Also told when a change was tried, for a screen with its own list ("Detekcie", DET-011 item 1). */
+  onChanged?: () => void;
+}) {
   const { t } = useTranslation('players');
   const queryClient = useQueryClient();
   const [error, setError] = useState<{ text: string; at: MemberState } | null>(null);
@@ -28,6 +37,7 @@ export function ClubToggle({ player, disabled }: { player: AdminPlayer; disabled
     // Also after a refusal or a lost answer: the row may be old, or the change may be saved.
     onSettled: () => {
       setAsking(null);
+      onChanged?.();
       void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
       void queryClient.invalidateQueries({ queryKey: divisionsKey });
       void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
