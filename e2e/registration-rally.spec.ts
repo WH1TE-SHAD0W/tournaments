@@ -1,17 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// REG-002 (#1652): the decoration beside the form is a moving rally that never changes the box's size.
-async function stubPage(page: Page) {
-  await page.route('**/api/public/t/e2e/tournament', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
-  );
-  await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/javascript', body: `window.turnstile = { render: function() { return 'w1'; }, reset: function() {}, remove: function() {} };` }),
-  );
-  await page.route((url) => url.pathname === '/api/public/t/e2e/register', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: true, fields: { phone: false, email: false } }) }),
-  );
-}
+import { startSweepStack, type SweepStack } from './route-sweep';
+
+// REG-002 (#1652): the decoration beside the form is a moving rally that never changes the box's size. The sweep stack
+// runs the real server with the registration window open (#733); only Cloudflare's Turnstile script is answered locally.
+let stack: SweepStack;
+
+test.beforeAll(async () => {
+  test.setTimeout(240_000);
+  stack = await startSweepStack();
+});
+
+test.afterAll(async () => {
+  await stack?.stop();
+});
 
 /** The size of the box now, with every animation of the decoration moved to `ms`. */
 async function sizeAt(page: Page, ms: number) {
@@ -27,7 +29,10 @@ async function sizeAt(page: Page, ms: number) {
 
 /** Puts the theme's class on the page's root, the way the app's theme toggle does. */
 async function openIn(page: Page, theme: 'dark' | 'light') {
-  await page.goto('/t/e2e/register');
+  await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: `window.turnstile = { render: function() { return 'w1'; }, reset: function() {}, remove: function() {} };` }),
+  );
+  await page.goto(`${stack.fixture.web}/t/current/register`);
   await expect(page.locator('.registration-graphic')).toBeVisible();
   await page.evaluate((t) => {
     document.documentElement.classList.remove('dark', 'light');
@@ -41,7 +46,6 @@ for (const theme of ['dark', 'light'] as const) {
 
     test.beforeEach(async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem('rally-theme', t), theme);
-      await stubPage(page);
     });
 
     test(`REG-002: the box keeps its size through the whole loop (${theme})`, async ({ page }) => {
