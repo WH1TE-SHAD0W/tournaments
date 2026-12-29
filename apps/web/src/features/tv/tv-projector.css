@@ -119,7 +119,7 @@
 .tv-wall-fit-text[data-break] { overflow-wrap: anywhere; }
 .tv-wall-player .player-marks { font-size: .6em; }
 .tv-wall-sets-cell { position: relative; flex: none; align-self: stretch; width: calc(var(--sets-col) * var(--u)); display: flex; align-items: center; justify-content: center; }
-.tv-wall-serve { position: absolute; top: calc(4 * var(--u)); left: 50%; width: calc(17 * var(--u)); height: calc(17 * var(--u)); transform: translateX(-50%); }
+.tv-wall-serve { position: absolute; top: calc(1 * var(--u)); left: 50%; width: calc(14 * var(--u)); height: calc(14 * var(--u)); transform: translateX(-50%); }
 .tv-wall-sets { padding-bottom: .1em; font-size: calc(var(--sets) * var(--u)); line-height: .72; }
 .tv-wall-points { flex: none; align-self: stretch; box-sizing: border-box; width: calc(var(--points-col) * var(--u)); display: flex; align-items: center; justify-content: center; margin: calc(3 * var(--u)) 0; font-size: calc(var(--points) * var(--u)); line-height: .72; letter-spacing: -.02em; padding-bottom: .1em; }
 .tv-wall-timeout-band { flex: none; box-sizing: border-box; height: calc(64 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); margin: calc(3 * var(--u)) calc(8 * var(--u)) 0; padding: 0 calc(10 * var(--u)); }
@@ -128,9 +128,14 @@
 .tv-wall-finished { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: calc(9 * var(--u)); margin-left: auto; }
 .tv-wall-queue { flex: none; display: grid; column-gap: calc(24 * var(--u)); padding: calc(4 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)); }
 .tv-wall-game { min-width: 0; display: flex; gap: calc(8 * var(--u)); }
+/* Below the TV's width every card has the shape of the smallest one, and so its number of games under a score. */
+@media (max-width: 1023.98px) {
+  .tv-wall-card:is([data-state='in_play'], [data-state='finished']) .tv-wall-game + .tv-wall-game, .tv-wall-card[data-state='timeout'] .tv-wall-queue { display: none; }
+}
 @media (min-width: 1024px) {
   .tv-wall-card[data-density='2']:not(:only-child) .tv-wall-queue { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tv-wall-game:only-child { grid-column: 1 / -1; }
+  .tv-wall-card[data-density='2']:not(:only-child) .tv-wall-serve { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
   /* The wide card has room for the dot beside the sets, its low rows have none above them. */
   .tv-wall-card[data-density='2']:not(:only-child) .tv-wall-serve { top: 50%; left: calc(12 * var(--u)); transform: translateY(-50%); }
 }

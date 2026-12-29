@@ -777,6 +777,15 @@ async function wallSizes(page: Page): Promise<WallSizes> {
     document.querySelectorAll('.tv-wall-row, .tv-wall-timeout-band').forEach((row) => {
       const box = row.getBoundingClientRect();
       let left = box.left;
+      // The digits are 0.7 of their size tall; their box is stretched to the row, so it says nothing about them.
+      row.querySelectorAll('.tv-wall-points').forEach((el) => {
+        if (0.72 * parseFloat(getComputedStyle(el).fontSize) > el.clientHeight) problems.push(`the points leave their box: ${el.clientHeight}`);
+      });
+      const [dot, sets] = [row.querySelector('.tv-wall-serve')?.getBoundingClientRect(), row.querySelector('.tv-wall-sets')];
+      if (dot && sets) {
+        const digit = sets.getBoundingClientRect();
+        if (dot.right > digit.left && dot.bottom > digit.top + 0.06 * parseFloat(getComputedStyle(sets).fontSize) + 1) problems.push('the serve dot meets the sets won');
+      }
       row.querySelectorAll('.tv-wall-fit-text, .tv-wall-sets, .tv-wall-points, .tv-wall-countdown').forEach((el) => {
         const r = el.getBoundingClientRect();
         if (r.top < box.top - 4 || r.bottom > box.bottom + 4) problems.push(`leaves its row: "${el.textContent}" ${Math.round(r.height)} > ${Math.round(box.height)}`);
@@ -784,10 +793,27 @@ async function wallSizes(page: Page): Promise<WallSizes> {
         left = r.right;
       });
     });
+    document.querySelectorAll('.tv-wall-number').forEach((block) => {
+      const box = block.getBoundingClientRect();
+      [...block.children].forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top < box.top - 1 || r.bottom > box.bottom + 1) problems.push(`the number's block is too low for "${block.textContent}"`);
+      });
+    });
+    const pale = getComputedStyle(document.querySelector('.tv-wall-body')!).getPropertyValue('--projector-faint').trim();
+    if (!pale) problems.push('the faint colour is not known');
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = pale;
+    const faint = getComputedStyle(probe).color;
+    probe.remove();
+    document.querySelectorAll('.tv-wall-line *, .tv-wall-queue *').forEach((el) => {
+      if (getComputedStyle(el).color === faint) problems.push(`a small text is pale: "${el.textContent}"`);
+    });
     document.querySelectorAll('.tv-wall-body').forEach((body) => {
       let top = body.getBoundingClientRect().top;
       [...body.children].forEach((part) => {
         const r = part.getBoundingClientRect();
+        if (r.height === 0) return; // not shown
         if (r.top < top - 1) problems.push(`parts of a card meet: ${part.className}`);
         top = r.bottom;
       });
@@ -869,8 +895,10 @@ test.describe('DSH-007 AC18: the projector mode reads from 15 m (#1726)', () => 
           await open(theme);
           await expect(page.locator('.tv-wall-card[data-state="in_play"]')).toHaveCount(count);
           const figures = await check(`deciding-sets-${theme}`);
-          expect(figures.points).toHaveLength(2 * count);
-          // Most names are far above the smallest size: at least 56 px unless they are long.
+          for (const key of ['points', 'sets', 'names'] as const) expect(figures[key], key).toHaveLength(2 * count);
+          expect(figures.number).toHaveLength(count);
+          expect(figures.small.length).toBeGreaterThan(4 * count);
+          // A name that is not long has at least 56 px (none may be on the tables: the draw is random).
           const short = await page.locator('.tv-wall-player').evaluateAll((els) => els.filter((el) => el.textContent!.length <= 12).map((el) => parseFloat(getComputedStyle(el).fontSize)));
           for (const size of short) expect(size).toBeGreaterThanOrEqual(56);
         }
@@ -881,6 +909,10 @@ test.describe('DSH-007 AC18: the projector mode reads from 15 m (#1726)', () => 
         await open('dark');
         await expect(page.locator('.tv-wall-timeout-band')).toBeVisible();
         await check('time-out');
+
+        // A phone: the card keeps its shape and its content stays inside.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(async () => (await wallSizes(page)).problems, { message: 'phone' }).toEqual([]);
       } finally {
         await s.stop();
       }
