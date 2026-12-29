@@ -32,7 +32,13 @@ const LAST = ['Hruška', 'Novák', 'Tomčík', 'Vlček', 'Horváth', 'Varga', 'K
 const MEN_NAMES = FIRST.flatMap((f) => LAST.map((l) => `${f} ${l}`)).slice(0, 44);
 // Six, in one group of 6: a division of one group under 6 players has no bracket since #1321 (DIV-005 item 4).
 const WOMEN_NAMES = ['Mária Kováčová', 'Lucia Sokolová', 'Zuzana Bieliková', 'Katarína Mlynárová', 'Eva Hudáková', 'Zuzana Kráľová'];
-const NAMES = [...MEN_NAMES, ...WOMEN_NAMES];
+/** #1726: long names for the projector mode's type sizes, the men of the wall tests' own stacks. */
+const LONG_NAMES = [
+  'Bartolomej Šimončič-Kováčik', 'Adela Jancovicova', 'Maximilián Hruškovič', 'Alexandra Konštantínová-Vlčková', 'Ján Varga',
+  'Svetozár Nedorostek', 'Dobromila Podhradská', 'Matej Straca', 'Žofia Čerešňová', 'Gregor Horák', 'Kristína Vlašičová', 'Ľubomír Ďurčanský',
+  'Radoslav Trnovec', 'Eva Tóth', 'Miloslava Hudáková', 'Benjamín Kráľ', 'Vladimíra Mlynárová', 'Jozef Hruška', 'Stanislav Bielik', 'Oľga Balážová',
+];
+const NAMES = [...MEN_NAMES, ...WOMEN_NAMES, ...LONG_NAMES];
 /** The part of Vite's API this spec uses (Vite is a dependency of apps/web, not of e2e/). */
 interface ViteModule {
   createServer: (config: Record<string, unknown>) => Promise<{ listen: () => Promise<unknown>; close: () => Promise<void> }>;
@@ -117,7 +123,7 @@ process.exit(0);
  * One tournament (PIN hash only), the two divisions in the pool with their players, and 12 tables. The divisions carry
  * their sex rules: since #1317 a start takes every fitting player of other pool divisions (DIV-004 item 3).
  */
-function seedRows(tableIds: readonly string[] = TABLES) {
+function seedRows(tableIds: readonly string[] = TABLES, men: readonly string[] = MEN_NAMES) {
   const player = (divisionId: string, sex: 'M' | 'F') => (name: string, i: number) => ({
     tournamentId: 'current',
     name,
@@ -142,16 +148,16 @@ function seedRows(tableIds: readonly string[] = TABLES) {
       { id: MEN, tournamentId: 'current', name: 'Muži 18–35', sexRule: 'male', groupSize: 4, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 5 }) },
       { id: WOMEN, tournamentId: 'current', name: 'Ženy', sexRule: 'female', groupSize: 6, qualifiersCount: 2, qualifiersMode: 'per_group', bestOfOverrides: JSON.stringify({ group: 7 }) },
     ],
-    players: [...MEN_NAMES.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
+    players: [...men.map(player(MEN, 'M')), ...WOMEN_NAMES.map(player(WOMEN, 'F'))],
     tables: tableIds.map((id, i) => ({ id, tournamentId: 'current', label: String(i + 1) })),
   };
 }
 
 /** Starts the database child and resolves with its connection string once the seed is in. */
-async function startDatabase(tableIds?: readonly string[]): Promise<{ url: string; child: ChildProcess }> {
+async function startDatabase(tableIds?: readonly string[], men?: readonly string[]): Promise<{ url: string; child: ChildProcess }> {
   const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', DATABASE_SCRIPT], {
     cwd: resolve(ROOT, 'apps/server'),
-    env: { ...process.env, E2E_SEED: JSON.stringify(seedRows(tableIds)), E2E_PIN: PIN },
+    env: { ...process.env, E2E_SEED: JSON.stringify(seedRows(tableIds, men)), E2E_PIN: PIN },
     stdio: ['pipe', 'pipe', 'inherit'],
   });
   const url = await new Promise<string>((done, fail) => {
@@ -167,13 +173,13 @@ async function startDatabase(tableIds?: readonly string[]): Promise<{ url: strin
 }
 
 /** A fresh migrated database, the real server on a free port and a Vite dev server that proxies /api and /ws to it. */
-async function startStack(tableIds?: readonly string[]): Promise<Stack> {
+async function startStack(tableIds?: readonly string[], men?: readonly string[]): Promise<Stack> {
   const stops: Array<() => Promise<void>> = [];
   const stop = async () => {
     for (const s of stops.reverse()) await s().catch(() => undefined);
   };
   try {
-    const database = await startDatabase(tableIds);
+    const database = await startDatabase(tableIds, men);
     stops.push(
       () =>
         new Promise<void>((done) => {
@@ -754,6 +760,132 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
       }
     }
   });
+});
+
+interface WallSizes {
+  figures: Record<'points' | 'sets' | 'number' | 'names' | 'small', number[]>;
+  scale: string | undefined;
+  problems: string[];
+}
+
+/** #1726: the sizes on screen (the TV's scale counted in) of a card's texts, and any that leave their row or pale. */
+async function wallSizes(page: Page): Promise<WallSizes> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const scale = Number(document.querySelector<HTMLElement>('.tv-fit')!.dataset.scale);
+    const sizes = (selector: string) => [...document.querySelectorAll(selector)].map((el) => parseFloat(getComputedStyle(el).fontSize) * scale);
+    document.querySelectorAll('.tv-wall-row, .tv-wall-timeout-band').forEach((row) => {
+      const box = row.getBoundingClientRect();
+      let left = box.left;
+      row.querySelectorAll('.tv-wall-fit-text, .tv-wall-sets, .tv-wall-points, .tv-wall-countdown').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top < box.top - 4 || r.bottom > box.bottom + 4) problems.push(`leaves its row: "${el.textContent}" ${Math.round(r.height)} > ${Math.round(box.height)}`);
+        if (r.left < left - 1 || r.right > box.right + 1) problems.push(`meets its neighbour: "${el.textContent}"`);
+        left = r.right;
+      });
+    });
+    document.querySelectorAll('.tv-wall-body').forEach((body) => {
+      let top = body.getBoundingClientRect().top;
+      [...body.children].forEach((part) => {
+        const r = part.getBoundingClientRect();
+        if (r.top < top - 1) problems.push(`parts of a card meet: ${part.className}`);
+        top = r.bottom;
+      });
+      body.querySelectorAll('.tv-wall-line, .tv-wall-queue').forEach((line) => {
+        if (Number(getComputedStyle(line).fontWeight) < 700) problems.push('a small line is not bold');
+        if (getComputedStyle(line).color !== getComputedStyle(document.querySelector('.tv-wall-body')!).color) problems.push('a small line is pale');
+      });
+    });
+    return {
+      figures: {
+        points: sizes('.tv-wall-points'),
+        sets: sizes('.tv-wall-sets'),
+        number: sizes('.tv-wall-label'),
+        names: sizes('.tv-wall-player'),
+        small: sizes('.tv-wall-line, .tv-wall-line > span:not(.sr-only), .tv-wall-queue, .tv-wall-queue *, .tv-wall-word'),
+      },
+      scale: String(scale),
+      problems: problems.slice(0, 10),
+    };
+  });
+}
+
+// #1726: "a poor data projector, 15 m away": what item 18 sets for 6 tables; 2 and 4 tables are at least as large.
+test.describe('DSH-007 AC18: the projector mode reads from 15 m (#1726)', () => {
+  const LEAST = { points: 110, sets: 90, number: 120, names: 44, small: 28 };
+  for (const count of [6, 4, 2]) {
+    test(`DSH-007 AC18, AC1: with ${count} tables and long names the figures, the names and the small lines keep their sizes, and nothing is cut off`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'tv-webkit', 'TV size only');
+      test.setTimeout(180_000);
+      const s = await startStack(TABLES.slice(0, count), LONG_NAMES);
+      try {
+        const request = page.context().request;
+        const open = async (theme: string) => {
+          await page.evaluate((t) => {
+            localStorage.setItem('rally-theme', t);
+            localStorage.setItem('tv-look:current', 'projector');
+          }, theme);
+          await page.goto(`${s.web}/t/current/tv`);
+          await expect(page.locator('.tv-wall-card')).toHaveCount(count, { timeout: 30_000 });
+          await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+          await page.evaluate(() => document.fonts.ready);
+        };
+        const check = async (shows: string) => {
+          await expect.poll(() => projectorProblems(page), { message: shows }).toEqual([]);
+          const { figures, problems } = await wallSizes(page);
+          expect(problems, shows).toEqual([]);
+          for (const key of Object.keys(LEAST) as (keyof typeof LEAST)[]) {
+            if (figures[key].length > 0) expect(Math.min(...figures[key]), `${shows}: ${key}`).toBeGreaterThanOrEqual(LEAST[key]);
+          }
+          await testInfo.attach(`tv-wall-${count}-${shows}`, { body: await page.screenshot(), contentType: 'image/png' });
+          return figures;
+        };
+
+        // Free tables, before any match.
+        await page.goto(`${s.web}/t/current/tv`);
+        await open('dark');
+        await expect(page.locator('.tv-wall-free')).toHaveCount(count);
+        await check('free');
+        const free = await page.locator('.tv-wall-free').evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+        expect(Math.min(...free)).toBeGreaterThanOrEqual(56);
+
+        await signInAdmin(request, s);
+        for (const division of [MEN, WOMEN]) {
+          await admin(request, s, 'POST', `/divisions/${division}/start`, {});
+          await admin(request, s, 'POST', `/divisions/${division}/lock`, {});
+        }
+        const signin = await request.post(`${s.web}/api/referee/signin`, { headers: { 'x-device-id': DEVICE, origin: s.web }, data: { pin: PIN } });
+        expect(signin.status(), 'referee sign-in').toBe(200);
+        const started: Scoring[] = [];
+        for (const id of TABLES.slice(0, count)) {
+          const table = (await matchList(request, s)).tables.find((x) => x.id === id)!;
+          const first = table.matches.filter((m) => m.playerA && m.playerB).sort((a, b) => (a.queuePosition ?? 99) - (b.queuePosition ?? 99))[0];
+          expect(first, `a match dealt to ${id}`).toBeTruthy();
+          const m = await start(request, s, first!);
+          await playToDecider(request, s, m);
+          started.push(m);
+        }
+        for (const theme of ['dark', 'light']) {
+          await open(theme);
+          await expect(page.locator('.tv-wall-card[data-state="in_play"]')).toHaveCount(count);
+          const figures = await check(`deciding-sets-${theme}`);
+          expect(figures.points).toHaveLength(2 * count);
+          // Most names are far above the smallest size: at least 56 px unless they are long.
+          const short = await page.locator('.tv-wall-player').evaluateAll((els) => els.filter((el) => el.textContent!.length <= 12).map((el) => parseFloat(getComputedStyle(el).fontSize)));
+          for (const size of short) expect(size).toBeGreaterThanOrEqual(56);
+        }
+
+        // A time-out on the first table: its band fits under the names, which keep their size.
+        const m = started[0]!;
+        await referee(request, s, m.id, 'timeout/start', { version: m.version, seq: m.seq + 1, player: 'A' });
+        await open('dark');
+        await expect(page.locator('.tv-wall-timeout-band')).toBeVisible();
+        await check('time-out');
+      } finally {
+        await s.stop();
+      }
+    });
+  }
 });
 
 test.describe('DSH-007 AC7: the progress block takes no room from the table cards', () => {

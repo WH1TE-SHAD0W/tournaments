@@ -11,6 +11,7 @@ import { TV_CONTROLS_MS } from '../useTvAwake';
 import { TV_PROJECTOR_STANDINGS, tvStandingsPages } from '../rotation';
 import type { PublicTable } from '../tv-api';
 import { readTvLook, readTvPrefs, tvLookKey, writeTvLook, writeTvPrefs } from '../tv-prefs';
+import { largestFit } from '../useFitText';
 import '@/lib/i18n';
 
 // DSH-007 AC18 (#1698): the projector mode and the toggle in the top panel.
@@ -242,14 +243,14 @@ describe('DSH-007 AC18: the projector mode shows the same pages', () => {
     expect(document.querySelector('.tv-wall-page')!.textContent).toBe('Strana 1 / 2');
   });
 
-  it("DSH-007 AC18, I18N-004: the card's and the header's figures are in Barlow Condensed, and nothing of today's look is", async () => {
+  it("DSH-007 AC18, I18N-004: the card's names and figures and the header's figures are in Barlow Condensed, and nothing of today's look is", async () => {
     const big = card();
     for (const selector of ['.tv-wall-label', '.tv-wall-sets', '.tv-wall-points']) {
       const figures = [...big.querySelectorAll(selector)];
       expect(figures.length, selector).toBeGreaterThan(0);
       for (const figure of figures) expect(figure.classList.contains('font-projector'), selector).toBe(true);
     }
-    expect(big.querySelector('.tv-wall-player')!.closest('.font-projector')).toBeNull();
+    expect(big.querySelector('.tv-wall-player')!.closest('.font-projector')).not.toBeNull();
     cleanup();
     renderTab(<TvScreen />);
     const header = within(document.querySelector('header')!);
@@ -354,6 +355,20 @@ describe('DSH-007 AC18: a table card in the projector mode', () => {
     expect(next[0]).toContain('Štvrťfinále');
   });
 
+  it('DSH-007 AC18: with 6 tables one game stands under a score, two under a called match, and a time-out takes their room (#1726)', () => {
+    const games = (over: Record<string, unknown>, density: 2 | 4 | 6) => {
+      const { container } = render(<ProjectorTableCard table={table(over)} live={undefined} now={T0} density={density} />);
+      const count = container.querySelectorAll('.tv-wall-queue [data-match-id]').length;
+      cleanup();
+      return count;
+    };
+    const timeout = { current: current({ timeoutEndsAt: iso(T0 + 42_000), timeoutPlayer: 'B' }) };
+    const called = { status: 'free', current: null, queue: [queued('q1', 0, true), queued('q2', 1), queued('q3', 2)] };
+    expect([games({}, 6), games({}, 4), games({}, 2)]).toEqual([1, 2, 2]);
+    expect([games(timeout, 6), games(timeout, 4), games(timeout, 2)]).toEqual([0, 1, 1]);
+    expect(games(called, 6)).toBe(2);
+  });
+
   it('DSH-007 AC18, AC2: a free table and one out of service', () => {
     const free = card({ status: 'free', current: null, queue: [] });
     expect(free.textContent).toContain('Stôl je voľný');
@@ -366,6 +381,13 @@ describe('DSH-007 AC18: a table card in the projector mode', () => {
 });
 
 describe("DSH-007 AC18: the projector's sizes", () => {
+  it('DSH-007 AC18: a name takes the largest size that fits, and never less than the smallest (#1726)', () => {
+    expect(largestFit(44, 132, () => true)).toBe(132);
+    expect(largestFit(44, 132, (size) => size <= 71)).toBeGreaterThan(70);
+    expect(largestFit(44, 132, (size) => size <= 71)).toBeLessThanOrEqual(71);
+    expect(largestFit(44, 132, () => false)).toBe(44);
+  });
+
   it('DSH-007 AC18, AC4: the standings are split for the larger rows, whole groups only', () => {
     const groups = Array.from({ length: 7 }, (_, i) => ({ id: i, players: 6 }));
     const pages = tvStandingsPages(groups, (g) => g.players, { width: 1900, height: 932 }, TV_PROJECTOR_STANDINGS);
