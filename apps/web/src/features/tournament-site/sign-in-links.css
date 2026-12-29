@@ -7,7 +7,7 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
 .sign-in-link svg { width: 14px; height: 14px; }
 
 /* A failed sign-out, right under the header (DSH-015 item 5), as in the console. */
-.header-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger); background: var(--surface); font-size: 14px; }
+.header-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger-text); background: var(--surface); font-size: 14px; }
 
 /* Below 1200 px: one "Menu"; the row of links would not fit beside the tabs and the live badge. */
 .sign-in-links-wide { display: none; }
@@ -27,7 +27,7 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
 /* A tournament header's failed sign-out (DSH-015 item 5): a strip along the header's lower edge, over the page so that
    nothing under a referee's finger moves, until a menu opens again. The header is what it is placed against. */
 .topbar, .ref-header, .player-flow-header { position: relative; }
-.sign-out-error { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger); background: var(--surface); font-size: 14px; }
+.sign-out-error { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin: 0; border-bottom: 1px solid var(--border); padding: 8px max(14px, calc((100% - 1180px) / 2)); color: var(--danger-text); background: var(--surface); font-size: 14px; }
 
 /* The narrowest phones (360 px): tighter gaps, so the live badge still fits beside the menu. */
 @media (max-width: 379px) {
@@ -48,6 +48,11 @@ button.sign-in-link[aria-disabled='true'] { cursor: default; opacity: .6; }
 @media (max-width: 350px) {
   .topbar .topbar-inner:has(.header-register) .brand > span { display: none; }
   .topbar .topbar-inner:has(.header-register) :is(.sign-in-menu-list, .sign-out-menu-list) { right: auto; left: -58px; }
+}
+/* The referee's header has the most beside its menu button (the offline badge, the public link, the toggle), so on a phone
+   the open list hangs from the header's right edge: from the button it was cut off on the left (#1713). */
+@media (max-width: 620px) {
+  .ref-header .sign-in-menu { position: static; }
 }
 
 /* A small tablet: the two main tabs, the menu and the badge share the row. */

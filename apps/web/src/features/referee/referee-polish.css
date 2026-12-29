@@ -26,7 +26,7 @@
 .ref-score-error { font-size: 11px; }
 .ref-game-timer { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; background: var(--surface); }
 .ref-game-timer > div:first-child { display: flex; align-items: center; gap: 8px; }
-.ref-game-timer > div:first-child > svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--primary); }
+.ref-game-timer > div:first-child > svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--accent-text); }
 .ref-game-timer > div:first-child > span { color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .05em; }
 .ref-game-timer > div:first-child > strong { color: var(--foreground); font: 700 13px 'Geist Mono', monospace; }
 .ref-game-timer > div:last-child { display: flex; gap: 6px; }

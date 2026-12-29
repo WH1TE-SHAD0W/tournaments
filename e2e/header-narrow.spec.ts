@@ -48,19 +48,26 @@ test.describe('tournament headers on a narrow phone', () => {
     }
   }
 
+  /** The open menu is not cut off on either side, which no scroll width would show. Leaves the menu closed. */
+  async function expectMenuFits(page: Page) {
+    await page.setViewportSize({ width: 320, height: 844 });
+    const menu = page.locator('header summary').filter({ visible: true }).first();
+    await menu.click();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      const list = (await page.locator('header .sign-in-menu-list').boundingBox())!;
+      expect.soft(list.x, `${width}: the menu's left edge`).toBeGreaterThanOrEqual(0);
+      expect.soft(list.x + list.width, `${width}: the menu's right edge`).toBeLessThanOrEqual(width);
+    }
+    await menu.click();
+    await expect(page.locator('header .sign-in-menu-list')).toBeHidden();
+  }
+
   test('DSH-012 AC2: with registration open, the public header fits from 320 px', async ({ page }) => {
     await open(page, '/t/current/tables');
     await expect(page.locator('header .header-register')).toHaveText('Registrácia');
     await expectHeaderFits(page, ['.brand', 'summary', '.header-register', '.theme-button']);
-    // The open menu is not cut off on the left, which no scroll width would show.
-    await page.setViewportSize({ width: 320, height: 844 });
-    await page.locator('header summary').filter({ visible: true }).click();
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 844 });
-      const list = (await page.locator('header .sign-in-menu-list').boundingBox())!;
-      expect(list.x, `${width}: the menu's left edge`).toBeGreaterThanOrEqual(0);
-      expect(list.x + list.width, `${width}: the menu's right edge`).toBeLessThanOrEqual(width);
-    }
+    await expectMenuFits(page);
   });
 
   test('DSH-012 AC2: the registration header keeps its label clear of the logo and fits from 320 px', async ({ page }) => {
@@ -106,12 +113,14 @@ test.describe('tournament headers on a narrow phone', () => {
     await expectHeaderFits(page, ['.brand', 'summary', '.theme-button']);
     await openRoute(page, find('/t/$tournamentId/referee'), stack.fixture);
     await expectHeaderFits(page, ['.brand', 'summary', '.ref-public-link', '.theme-button']);
+    await expectMenuFits(page);
     await openRoute(page, find('/t/$tournamentId/referee/match/$id'), stack.fixture);
     await expectHeaderFits(page, ['.brand', 'summary', '.ref-public-link', '.theme-button']);
     // Out of the net the list's header carries the offline badge too.
     await page.context().setOffline(true);
     await expect(page.locator('header .ref-offline-badge')).toBeVisible();
     await expectHeaderFits(page, ['.brand', 'summary', '.ref-offline-badge', '.ref-public-link', '.theme-button']);
+    await expectMenuFits(page);
     await page.context().setOffline(false);
     await openRoute(page, find('/t/$tournamentId/buffet'), stack.fixture);
     await expectHeaderFits(page, ['.brand', 'summary', '.register-back-link', '.theme-button']);

@@ -11,12 +11,12 @@
 .tournaments-confirm p, .tournaments-create p { color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
 .tournaments-confirm .tournaments-subject { color: var(--foreground); font-weight: 650; }
 .tournaments-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.tournaments-refusal { color: var(--danger); }
+.tournaments-refusal { color: var(--danger-text); }
 .tournaments-frame-bar { display: none; }
 @media (max-width: 760px) {
   .tournaments-frame-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid var(--border); padding: 8px 12px; background: var(--background); font-size: 13px; }
   .tournaments-frame-bar strong { overflow-wrap: anywhere; }
-  .tournaments-frame-bar a { min-height: 44px; display: inline-flex; align-items: center; color: var(--primary); font-weight: 650; text-decoration: none; }
+  .tournaments-frame-bar a { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent-text); font-weight: 650; text-decoration: none; }
 }
 .admin-sidebar-back { min-height: 44px; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 0 10px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; text-decoration: none; }
 .admin-sidebar-back:hover { color: var(--foreground); }
