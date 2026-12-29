@@ -1,5 +1,6 @@
 # Main entry of the one CI/CD pipeline (PLT-008 item 7, #1301), as one run:
-#   checks and tests (pipeline.yml) -> push the image to GHCR -> deploy STAGING (self-hosted runner).
+#   checks and tests (pipeline.yml) -> push the image to GHCR -> deploy STAGING (self-hosted runner,
+#   only when the repository variable STAGING_RUNNER is true, #1721).
 # The production Patroni image (PLT-015) is pushed next to it; the staging deploy does not wait for it.
 #
 # Safety: this repository is public, so the staging runner must never run pull request code. The
@@ -138,8 +139,12 @@ jobs:
     # Only this repository (never a fork's copy) and only from main. Either this run pushed the
     # image for its own commit, or a manual run names the SHA of an image already in GHCR (then
     # pipeline and push-image are skipped, so `!cancelled()` replaces the default success() check).
+    # Only while a staging runner exists (#1721): without the repository variable STAGING_RUNNER=true
+    # the job is skipped, because a job queued for a missing self-hosted runner waits 24 hours and,
+    # with cancel-in-progress false, holds every later main run (and so every image build) behind it.
     if: >-
       !cancelled() &&
+      vars.STAGING_RUNNER == 'true' &&
       github.repository == 'WH1TE-SHAD0W/tournaments' &&
       github.ref == 'refs/heads/main' &&
       (

@@ -366,7 +366,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
   cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: items 2 and 5 point to PLT-018, the Hetzner fallback, added at the owner's request (#1629). 2026-12-28: owner's decision (#1678): the
-  WebKit tests run in 6 shards with a 20-minute limit each, instead of 3 shards and 15 minutes (item 7, Default).
+  WebKit tests run in 6 shards with a 20-minute limit each, instead of 3 shards and 15 minutes (item 7, Default). 2026-12-29: item 3's staging deploy job runs only when the repository variable `STAGING_RUNNER` is `true`: no staging runner exists since the platform loss, and its queued job held every later main run behind it (#1721).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
