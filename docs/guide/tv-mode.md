@@ -111,9 +111,12 @@ a phone is not changed. A private window forgets them when it is closed. If a pa
 the mouse or press a key, then press **Režim pre projektor** at the top right (DSH-007 item 18, #1698). It shows the same
 pages, live scores and controls with bigger type and stronger contrast:
 
-- Each table is a card with its number large on orange, the two names, the sets won and the points of the set in play. The
-  points of the finished sets stand small at the bottom right of the card, in the order of the names (**11:7 9:11**).
-- The queue lists the next two games. A time-out shows as a frame under the names with the player and the countdown.
+- Each table is a card filled for reading from about 15 m (#1726): its number large on orange, the two names as large as they
+  fit (a long name takes two or three lines), the sets won and the points of the set in play. The orange dot marks who serves.
+  Under them stand the set's and the match's time and the points of the finished sets, in the order of the names (**11:7 9:11**).
+- Fewer tables on the page give larger cards; two tables stand one above the other.
+- The queue lists the next two games, or one under a match in play when six tables share the page. A time-out shows as a frame
+  under the names with the player and the countdown; with six tables that table's queue is hidden until it ends.
 - The header has the page's name, **Prítomní**, **Hrajú**, the progress and the page (**Strana 1 / 2**). A paused TV shows
   **POZASTAVENÉ** there, in the place of **NAŽIVO**.
 - The bracket page shows the round being played, up to four matches at a time, very large: the table, the names, the sets won

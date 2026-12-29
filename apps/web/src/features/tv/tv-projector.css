@@ -69,16 +69,76 @@
 .tv-projector .tv-dot-track { background: var(--projector-track); }
 @media (min-width: 1800px) and (min-height: 600px) { .tv-projector .tv-controls { bottom: 5px; } }
 
-/* The wall of tables. */
-.tv-wall { display: grid; gap: 12px; grid-auto-rows: minmax(0, auto); grid-template-columns: minmax(0, 1fr); }
+/*
+ * The wall of tables (#1726: read from 15 m on a poor projector). On the TV layout the cards share the whole room; on a
+ * smaller screen, where the page scrolls, a card keeps its shape. Everything in a card is sized by the card itself: `--u`
+ * is 1 px on a 1920x1080 screen, so the page never needs scaling down.
+ */
+.tv-wall { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.tv-wall-card { position: relative; box-sizing: border-box; min-width: 0; aspect-ratio: 620 / 456; overflow: hidden; container-type: size; }
 @media (min-width: 1024px) {
   .tv-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
   .tv-wall[data-density='6'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tv-wall > :only-child { grid-column: 1 / -1; }
+  .tv-wall[data-density='2'] { grid-template-columns: minmax(0, 1fr); }
+  .tv-wall-card[data-density='4'], .tv-wall-card:only-child { aspect-ratio: 940 / 456; }
+  .tv-wall-card[data-density='2']:where(:not(:only-child)) { aspect-ratio: 1890 / 456; }
 }
-/* The number is as large as the design's, or as its block is wide for a longer label. */
-.tv-wall-number { container-type: inline-size; }
-.tv-wall-label { font-size: min(var(--number), calc(150cqw / var(--label-length))); overflow-wrap: anywhere; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tv-projector .tv-fit-inner:has(> .tv-wall) { position: relative; }
+  .tv-projector .tv-fit-inner > .tv-wall { position: absolute; inset: 0; grid-auto-rows: minmax(0, 1fr); }
+  .tv-projector .tv-wall-card { aspect-ratio: auto; }
+}
+.tv-wall-body {
+  --u: min(100cqw / 616, 100cqh / 452);
+  --small: 30; --word: 30; --number: 126; --number-block: 132; --sets: 98; --sets-col: 52; --points: 122; --points-col: 128; --countdown: 60;
+  position: absolute; inset: 0; display: flex; flex-direction: column; font-size: calc(var(--small) * var(--u)); line-height: 1.1;
+}
+@media (min-width: 1024px) {
+  .tv-wall-card[data-density='4'] > .tv-wall-body, .tv-wall-card:only-child > .tv-wall-body {
+    --u: min(100cqw / 936, 100cqh / 452);
+    --small: 32; --word: 34; --number: 166; --number-block: 172; --sets: 112; --sets-col: 72; --points: 148; --points-col: 156; --countdown: 64;
+  }
+  .tv-wall-card[data-density='2']:not(:only-child) > .tv-wall-body {
+    --u: min(100cqw / 1886, 100cqh / 452);
+    --small: 36; --word: 40; --number: 180; --number-block: 220; --sets: 132; --sets-col: 140; --points: 150; --points-col: 200; --countdown: 72;
+  }
+}
+.tv-wall-line { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)); }
+.tv-wall-main { flex: 1 1 0; min-height: 0; display: flex; }
+.tv-wall-number { flex: none; box-sizing: border-box; width: calc(var(--number-block) * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(6 * var(--u)); }
+.tv-wall-word { font-size: calc(var(--word) * var(--u)); line-height: 1; }
+/* The number is as large as its block is wide for the label. */
+.tv-wall-label { max-width: 100%; font-size: calc(min(var(--number), var(--label-fit) * var(--number-block)) * var(--u)); line-height: .8; text-align: center; overflow-wrap: anywhere; }
+.tv-wall-rows { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 0 calc(10 * var(--u)); }
+.tv-wall-row { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: calc(8 * var(--u)); }
+/* The box a text is fitted to: its size never depends on the text. */
+.tv-wall-fit { flex: 1 1 0; align-self: stretch; min-width: 0; min-height: 0; display: flex; align-items: center; --fit-min: 44; --fit-max: 132; }
+.tv-wall-fit[data-fit='free'] { --fit-min: 56; --fit-max: 110; }
+.tv-wall-fit[data-fit='timeout'] { --fit-min: 30; --fit-max: 54; }
+.tv-wall-fit-text { flex: 1 1 0; min-width: 0; font-size: calc(var(--fit, var(--fit-min)) * var(--u)); line-height: .97; letter-spacing: -.01em; transform: translateY(-.04em); }
+.tv-wall-fit-text[data-break] { overflow-wrap: anywhere; }
+.tv-wall-player .player-marks { font-size: .6em; }
+.tv-wall-sets-cell { position: relative; flex: none; align-self: stretch; width: calc(var(--sets-col) * var(--u)); display: flex; align-items: center; justify-content: center; }
+.tv-wall-serve { position: absolute; top: calc(1 * var(--u)); left: 50%; width: calc(14 * var(--u)); height: calc(14 * var(--u)); transform: translateX(-50%); }
+.tv-wall-sets { padding-bottom: .1em; font-size: calc(var(--sets) * var(--u)); line-height: .72; }
+.tv-wall-points { flex: none; align-self: stretch; box-sizing: border-box; width: calc(var(--points-col) * var(--u)); display: flex; align-items: center; justify-content: center; margin: calc(3 * var(--u)) 0; font-size: calc(var(--points) * var(--u)); line-height: .72; letter-spacing: -.02em; padding-bottom: .1em; }
+.tv-wall-timeout-band { flex: none; box-sizing: border-box; height: calc(64 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); margin: calc(3 * var(--u)) calc(8 * var(--u)) 0; padding: 0 calc(10 * var(--u)); }
+.tv-wall-timeout-band svg { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+.tv-wall-countdown { font-size: calc(var(--countdown) * var(--u)); line-height: .8; }
+.tv-wall-finished { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: calc(9 * var(--u)); margin-left: auto; }
+.tv-wall-queue { flex: none; display: grid; column-gap: calc(24 * var(--u)); padding: calc(4 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)); }
+.tv-wall-game { min-width: 0; display: flex; gap: calc(8 * var(--u)); }
+/* Below the TV's width every card has the shape of the smallest one, and so its number of games under a score. */
+@media (max-width: 1023.98px) {
+  .tv-wall-card:is([data-state='in_play'], [data-state='finished']) .tv-wall-game + .tv-wall-game, .tv-wall-card[data-state='timeout'] .tv-wall-queue { display: none; }
+}
+@media (min-width: 1024px) {
+  .tv-wall-card[data-density='2']:not(:only-child) .tv-wall-queue { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tv-wall-game:only-child { grid-column: 1 / -1; }
+  .tv-wall-card[data-density='2']:not(:only-child) .tv-wall-serve { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+  /* The wide card has room for the dot beside the sets, its low rows have none above them. */
+  .tv-wall-card[data-density='2']:not(:only-child) .tv-wall-serve { top: 50%; left: calc(12 * var(--u)); transform: translateY(-50%); }
+}
 
 /* The loading, error and empty lines. */
 .tv-projector .tv-state { border-width: 2px; border-radius: 12px; font-size: clamp(20px, 1.9vw, 36px); font-weight: 800; }
