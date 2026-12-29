@@ -13,6 +13,7 @@ import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 import { handOverPublicName, handOverRegistrationStatus } from "@/lib/registration-handover";
 import { loadPublicConfig, reloadPublicConfig, TURNSTILE_TEST_SITE_KEY, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 import { BrandLogo } from "@/components/BrandLogo";
+import "@/styles/registration-rally.css";
 
 declare global {
   interface Window {
@@ -444,9 +445,11 @@ export function PlayerRegistration({
             </div>
           </div>
           <div className="registration-graphic relative h-24 overflow-hidden rounded-xl border bg-card/50" aria-hidden="true">
-            <span className="absolute inset-x-0 top-1/2 border-b border-dashed border-muted-foreground/30" />
-            <span className="absolute inset-y-0 left-1/2 border-r border-muted-foreground/30" />
-            <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-primary/60 shadow-lg" />
+            <span className="rally-table" />
+            <span className="rally-centre" />
+            <span className="rally-net" />
+            <span className="rally-ring" />
+            <span className="rally-ball" />
           </div>
           <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo?.venue}</span>
         </section>
