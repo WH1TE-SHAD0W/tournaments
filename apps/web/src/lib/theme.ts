@@ -48,9 +48,11 @@ function subscribe(listener: () => void) {
   };
 }
 
+const snapshot = () => current;
+
 /** The setting and its switch; every component that reads it follows a change made by any other. */
 export function useTheme(): { theme: Theme; toggle: () => void } {
-  return { theme: useSyncExternalStore(subscribe, () => current), toggle };
+  return { theme: useSyncExternalStore(subscribe, snapshot, snapshot), toggle };
 }
 
 // Modules that carry the toggle are also loaded without a page (tests in Node).
