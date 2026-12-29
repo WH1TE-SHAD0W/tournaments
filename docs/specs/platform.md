@@ -407,7 +407,9 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Status:** accepted
 - **Delivered by:** item 4 by #1292 (the logo SVG, icons and web app) and #1294 (PDFs, sign-in
   e-mails, default tournament name); item 5 by #1709 (`apps/web/src/lib/theme.ts`, `components/ThemeToggle.tsx` in every
-  header; `lib/theme.test.tsx`, `e2e/global-theme.spec.ts`, `e2e/header-narrow.spec.ts`); items 1–3 wait for their issue
+  header; `lib/theme.test.tsx`, `e2e/global-theme.spec.ts`, `e2e/header-narrow.spec.ts`) and #1713
+  (light-theme text colours, the personal-link notices, Turnstile; `styles/theme-contrast.test.ts`, `e2e/light-contrast.spec.ts`);
+  items 1–3 wait for their issue
 - **Acceptance:**
   1. All colours are CSS variables in one file: a dark theme (the default) and a light theme, both
      with the warm orange accent, a light/dark toggle, and a TV type scale.

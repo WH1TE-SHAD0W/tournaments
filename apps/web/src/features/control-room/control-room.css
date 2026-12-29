@@ -9,12 +9,12 @@
 
 .control-room .admin-control-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .control-room .admin-control-toolbar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.control-room .admin-live-indicator { display: inline-flex; align-items: center; gap: 6px; color: var(--primary); font: 650 11px var(--font-mono); letter-spacing: .06em; }
+.control-room .admin-live-indicator { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); font: 650 11px var(--font-mono); letter-spacing: .06em; }
 .control-room .admin-live-indicator i { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
 .control-room .admin-muted-count { color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .055em; white-space: nowrap; }
 
 .control-room .admin-info-strip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--muted-foreground); background: var(--background); font-size: 12px; line-height: 1.45; }
-.control-room .admin-info-strip svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
+.control-room .admin-info-strip svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning-text); }
 
 .admin-table-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .admin-floor-card { min-height: 139px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; padding: 10px; background: var(--surface); }
@@ -23,19 +23,19 @@
 .admin-floor-table { font: 700 17px var(--font-mono); }
 .admin-floor-status { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); font: 650 10px var(--font-mono); }
 .admin-floor-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted-foreground); }
-.admin-floor-status.is-playing { color: var(--primary); }
+.admin-floor-status.is-playing { color: var(--accent-text); }
 .admin-floor-status.is-playing i { background: var(--primary); }
-.admin-floor-status.is-queued { color: var(--warning); }
+.admin-floor-status.is-queued { color: var(--warning-text); }
 .admin-floor-status.is-queued i { background: var(--warning); }
-.admin-floor-status.is-free { color: var(--success); }
+.admin-floor-status.is-free { color: var(--success-text); }
 .admin-floor-status.is-free i { background: var(--success); }
 .admin-floor-card > strong { margin-top: 10px; font-size: 13px; }
 .admin-floor-card > strong i { color: var(--muted-foreground); font-size: 11px; font-style: normal; }
-.admin-floor-score { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 7px; color: var(--primary); font: 700 15px var(--font-mono); }
+.admin-floor-score { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 7px; color: var(--accent-text); font: 700 15px var(--font-mono); }
 .admin-floor-score span { color: var(--muted-foreground); font: 600 10px var(--font-mono); }
 .admin-floor-start { color: var(--muted-foreground) !important; }
 .admin-floor-empty { display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; color: var(--muted-foreground); font-size: 12px; }
-.admin-floor-empty svg { width: 14px; height: 14px; color: var(--success); }
+.admin-floor-empty svg { width: 14px; height: 14px; color: var(--success-text); }
 .admin-floor-empty.is-out svg { color: var(--muted-foreground); }
 
 .admin-queue-panel { padding-bottom: 4px; }
@@ -48,7 +48,7 @@
 .admin-queue-match span { color: var(--muted-foreground); font-size: 11px; }
 
 .control-room-status { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 160px; margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 20px; text-align: center; color: var(--muted-foreground); background: var(--surface); font-size: 13px; }
-.control-room-error svg { width: 21px; height: 21px; color: var(--danger); }
+.control-room-error svg { width: 21px; height: 21px; color: var(--danger-text); }
 .control-room-error strong { color: var(--foreground); font-size: 14px; }
 
 /*
@@ -57,7 +57,7 @@
  */
 .admin-floor-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 9px; border-top: 1px solid var(--border); padding-top: 8px; }
 .control-room .admin-action-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; color: var(--muted-foreground); background: var(--background); font-size: 12px; font-weight: 600; }
-.control-room .admin-action-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.control-room .admin-action-button:hover:not(:disabled) { border-color: var(--primary); color: var(--accent-text); }
 .control-room .admin-action-button:disabled { cursor: not-allowed; opacity: .6; }
 .control-room .admin-action-button svg { width: 13px; height: 13px; }
 .admin-floor-actions .admin-form-error { font-size: 12px; }
@@ -74,15 +74,15 @@
 .admin-issue-card { display: flex; align-items: start; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--surface); font-size: 11px; }
 .admin-issue-icon { width: 29px; height: 29px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 5px; background: var(--surface-2); }
 .admin-issue-icon svg { width: 15px; height: 15px; }
-.admin-issue-icon.issue-open { color: var(--warning); }
+.admin-issue-icon.issue-open { color: var(--warning-text); }
 .admin-issue-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: start; }
 .admin-issue-meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .04em; }
 .admin-issue-copy h2 { margin: 5px 0 2px; font-size: 16px; }
 .admin-issue-copy p { margin: 0 0 7px; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
-.admin-issue-copy .admin-form-error { margin-top: 7px; color: var(--danger); font-size: 12px; }
+.admin-issue-copy .admin-form-error { margin-top: 7px; color: var(--danger-text); font-size: 12px; }
 .admin-status-label { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--font-mono); text-transform: uppercase; }
 .admin-status-label i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.admin-status-label.status-open { color: var(--warning); }
+.admin-status-label.status-open { color: var(--warning-text); }
 .admin-issue-card .admin-secondary-button { margin-left: auto; }
 
 @media (max-width: 1050px) {
@@ -111,13 +111,13 @@
 .admin-queue-actions { display: flex; align-items: center; gap: 6px; }
 .admin-queue-actions select, .control-room .admin-seed-swap select { min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font-size: 12px; }
 .admin-queue-actions select { width: 140px; }
-.admin-queue-error { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--danger); font-size: 12px; }
+.admin-queue-error { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--danger-text); font-size: 12px; }
 .admin-queue-error svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .control-room .admin-seed-swap { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 4px; border-top: 1px solid var(--border); padding: 10px 0; }
 .control-room .admin-seed-swap > div { display: flex; flex: 1 1 180px; flex-direction: column; gap: 2px; }
 .control-room .admin-seed-swap > div strong { font-size: 13px; }
 .control-room .admin-seed-swap > div span { color: var(--muted-foreground); font-size: 11px; }
-.control-room .admin-seed-swap > svg { width: 13px; height: 13px; color: var(--primary); }
+.control-room .admin-seed-swap > svg { width: 13px; height: 13px; color: var(--accent-text); }
 .control-room .admin-seed-swap select { max-width: 220px; }
 .control-room .admin-small-primary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px; padding: 0 12px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .control-room .admin-small-primary:disabled { cursor: not-allowed; opacity: .45; }
@@ -137,3 +137,5 @@
 }
 /* TAB-007: the groups a table holds, on its card and in the groups panel (#932). */
 .admin-floor-groups { margin: 6px 0 0; color: var(--muted-foreground); font: 600 11px var(--font-mono); overflow-wrap: anywhere; }
+/* The players screen's outlined button turns orange under the pointer: too light as text on the light theme (PLT-012, #1713). */
+.control-room .admin-secondary-button:hover:not(:disabled), .control-room-flags .admin-secondary-button:hover:not(:disabled) { color: var(--accent-text); }

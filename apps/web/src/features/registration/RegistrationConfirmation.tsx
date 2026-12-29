@@ -85,7 +85,7 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           <BrandLogo className="brand-mark" />
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
-        <div className={`register-top-label flex items-center gap-2 max-[360px]:hidden! text-xs font-semibold px-3 py-1 rounded-full max-sm:gap-1 max-sm:px-2 max-sm:text-[10px] ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
+        <div className={`register-top-label flex items-center gap-2 max-[360px]:hidden! text-xs font-semibold px-3 py-1 rounded-full max-sm:gap-1 max-sm:px-2 max-sm:text-[10px] ${status === "active" ? "bg-emerald-500/10 text-confirm-text" : "bg-muted text-muted-foreground"}`}>
           <span className={`registration-complete-mark shrink-0 w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> <span className="max-[520px]:sr-only">{status === "active" ? t("completeMark") : t("recordedMark")}</span>
         </div>
         <div className="flex items-center gap-1">
@@ -99,13 +99,13 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
 
       <div className="confirmation-layout grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto w-full my-auto">
         <section className="confirmation-message flex flex-col justify-center gap-4">
-          <span className="confirmation-check w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl">
+          <span className="confirmation-check w-12 h-12 rounded-full bg-primary/10 text-accent-text flex items-center justify-center text-xl">
             <Check className="w-6 h-6" />
           </span>
           <p className="player-eyebrow text-xs font-semibold text-muted-foreground tracking-wider uppercase">{t(`eyebrow_${variant}`)}</p>
           <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
             {t("welcomePrefix")}<br />
-            <span className="text-primary">{firstName}{t("periodSuffix")}</span>
+            <span className="text-accent-text">{firstName}{t("periodSuffix")}</span>
           </h1>
           {/* REG-003 item 6: only for a confirmed registration; high on the page so a phone shows it. */}
           {status === "active" && (
@@ -195,12 +195,12 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
             </div>
             {/* The 44x44 hit area (PLT-010 item 3) is the button; the 32x32 chip inside is the prototype's look, and the negative margin keeps the row's height. */}
             <button onClick={copyLink} aria-label={copied ? t("copiedAria") : t("copyAria")} className="qr-copy-button group -m-1.5 flex size-11 shrink-0 items-center justify-center text-foreground">
-              <span className="p-2 rounded-md bg-muted group-hover:bg-muted/80 transition-colors">{copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}</span>
+              <span className="p-2 rounded-md bg-muted group-hover:bg-muted/80 transition-colors">{copied ? <Check className="w-4 h-4 text-confirm-text" /> : <Copy className="w-4 h-4" />}</span>
             </button>
           </div>
 
-          {notSaved && <p className="link-not-saved-message text-xs text-destructive font-medium mb-2" role="alert">{t("linkNotSaved")}</p>}
-          {copied && <p className="copied-message text-xs text-emerald-500 font-medium mb-2" role="status">{t("linkCopied")}</p>}
+          {notSaved && <p className="link-not-saved-message text-xs text-danger-text font-medium mb-2" role="alert">{t("linkNotSaved")}</p>}
+          {copied && <p className="copied-message text-xs text-confirm-text font-medium mb-2" role="status">{t("linkCopied")}</p>}
           <p className="qr-card-note text-xs text-muted-foreground text-center mt-2">{t("qrNote")}</p>
         </section>
       </div>

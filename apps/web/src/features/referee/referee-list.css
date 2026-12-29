@@ -1,17 +1,17 @@
 /* Match list and start sheet (SCO-002, SCO-003): rules taken from design/v0 referee.css, unchanged except the sizes marked below. */
-.ref-offline-badge { min-height: 30px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #facc1555; border-radius: 5px; padding: 0 9px; color: var(--warning); background: #facc150c; font: 650 8px 'Geist Mono', monospace; white-space: nowrap; }
+.ref-offline-badge { min-height: 30px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #facc1555; border-radius: 5px; padding: 0 9px; color: var(--warning-text); background: #facc150c; font: 650 8px 'Geist Mono', monospace; white-space: nowrap; }
 .ref-offline-badge svg { width: 13px; height: 13px; }
 .ref-public-link { color: var(--muted-foreground); text-decoration: none; font-size: 10px; font-weight: 600; }
 .ref-public-link:hover { color: var(--foreground); }
 .ref-label { display: flex; flex-direction: column; gap: 8px; color: var(--foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .045em; }
-.ref-form-error { margin: 8px 0 0 !important; color: var(--danger) !important; font-size: 9px !important; line-height: 1.5; }
+.ref-form-error { margin: 8px 0 0 !important; color: var(--danger-text) !important; font-size: 9px !important; line-height: 1.5; }
 .ref-screen { width: min(1080px, calc(100% - 40px)); flex: 1; margin-inline: auto; padding: 20px 0 32px; }
 .ref-screen-top { min-height: 40px; display: flex; align-items: center; justify-content: space-between; }
 .ref-back-button { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; border: 0; padding: 0 3px; color: var(--muted-foreground); background: transparent; font-size: 10px; font-weight: 600; }
 .ref-back-button:hover { color: var(--foreground); }
 .ref-back-button svg { width: 15px; height: 15px; }
 .ref-stage-label { color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .1em; }
-.ref-stage-label i { padding: 0 3px; color: var(--primary); font-style: normal; }
+.ref-stage-label i { padding: 0 3px; color: var(--accent-text); font-style: normal; }
 .ref-page-title { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 25px 0 19px; }
 .ref-page-title p { margin: 0; color: var(--muted-foreground); font-size: 11px; }
 .ref-availability { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 9px; white-space: nowrap; }
@@ -26,9 +26,9 @@
 .ref-table-number { color: var(--foreground); font: 700 22px 'Geist Mono', monospace; letter-spacing: -.08em; }
 .ref-table-state { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 4px; padding: 5px 6px; color: var(--muted-foreground); font: 650 7px 'Geist Mono', monospace; letter-spacing: .04em; }
 .ref-table-state i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted-foreground); }
-.ref-table-state.free { border-color: color-mix(in srgb, var(--success), transparent 70%); color: var(--success); }
+.ref-table-state.free { border-color: color-mix(in srgb, var(--success), transparent 70%); color: var(--success-text); }
 .ref-table-state.free i { background: var(--success); }
-.ref-table-state.taken { border-color: color-mix(in srgb, var(--primary), transparent 70%); color: var(--primary); }
+.ref-table-state.taken { border-color: color-mix(in srgb, var(--primary), transparent 70%); color: var(--accent-text); }
 .ref-table-state.taken i { background: var(--primary); }
 .ref-table-queue-label { margin-top: 11px; color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; letter-spacing: .06em; }
 .ref-table-pair { margin-top: 4px; color: var(--foreground); font-size: 12px; font-weight: 600; }
@@ -39,7 +39,7 @@
 .ref-current-match { border: 1px solid color-mix(in srgb, var(--primary), transparent 65%); border-radius: 8px; padding: 15px 17px 0; background: linear-gradient(145deg, color-mix(in srgb, var(--primary), transparent 94%), var(--surface) 45%); }
 .ref-current-match.match-is-final { border-color: color-mix(in srgb, var(--success), transparent 65%); background: linear-gradient(145deg, color-mix(in srgb, var(--success), transparent 94%), var(--surface) 45%); }
 .ref-match-card-head { display: flex; justify-content: space-between; gap: 10px; color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .06em; }
-.ref-match-card-head > span:first-child { color: var(--primary); }
+.ref-match-card-head > span:first-child { color: var(--accent-text); }
 .ref-current-round { margin-top: 6px; color: var(--muted-foreground); font: 500 8px 'Geist Mono', monospace; }
 .ref-player-line { min-height: 57px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
 .ref-player-seed { width: 22px; height: 22px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 650 8px 'Geist Mono', monospace; }
@@ -47,7 +47,7 @@
 .ref-player-line > b { color: var(--foreground); font: 700 16px 'Geist Mono', monospace; }
 .ref-current-match-foot { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; letter-spacing: .04em; }
 .ref-current-match-foot span:first-child { display: flex; align-items: center; gap: 5px; color: var(--foreground); }
-.ref-current-match-foot svg { width: 12px; height: 12px; color: var(--primary); }
+.ref-current-match-foot svg { width: 12px; height: 12px; color: var(--accent-text); }
 .ref-start-button { width: 100%; min-height: 62px; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 11px; border: 0; border-radius: 7px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 15px; font-weight: 780; box-shadow: 0 7px 24px color-mix(in srgb, var(--primary), transparent 85%); }
 .ref-start-button:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
 .ref-start-button:disabled { opacity: .55; }
@@ -72,7 +72,7 @@
 .ref-winner-select { display: flex; flex-direction: column; gap: 7px; margin: 0; border: 0; padding: 0; }
 .ref-winner-select legend { margin-bottom: 7px; color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; }
 .ref-winner-select button { min-height: 46px; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border); border-radius: 5px; padding: 0 12px; color: var(--foreground); background: var(--background); font-size: 10px; font-weight: 600; }
-.ref-winner-select button.winner-selected { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 92%); }
+.ref-winner-select button.winner-selected { border-color: var(--primary); color: var(--accent-text); background: color-mix(in srgb, var(--primary), transparent 92%); }
 .ref-winner-select button svg { width: 15px; height: 15px; }
 .ref-sheet-text-button { min-height: 42px; border: 0; color: var(--muted-foreground); background: transparent; font-size: 9px; font-weight: 600; }
 .ref-sheet-content textarea { min-height: 80px; resize: vertical; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--foreground); background: var(--background); font: 500 10px/1.5 'Geist', sans-serif; }
@@ -97,7 +97,7 @@
 .ref-own-match { margin-top: 14px; }
 .ref-list-note { margin-top: 14px; border: 1px solid var(--border); border-radius: 7px; padding: 12px 14px; background: var(--surface); color: var(--muted-foreground); font-size: 12px; }
 .ref-list-banner { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
-.ref-sheet-error { margin: 0; border: 1px solid color-mix(in srgb, var(--danger), transparent 60%); border-radius: 5px; padding: 10px; color: var(--danger); font-size: 12px; line-height: 1.5; }
+.ref-sheet-error { margin: 0; border: 1px solid color-mix(in srgb, var(--danger), transparent 60%); border-radius: 5px; padding: 10px; color: var(--danger-text); font-size: 12px; line-height: 1.5; }
 @media (max-width: 620px) {
   .ref-header { width: calc(100% - 28px); }
   /* The badge breaks into short lines inside the header, so the header fits and nothing below it moves (#1709). */
@@ -128,7 +128,7 @@
 .ref-side-selected { border-color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 92%); }
 .ref-side-place, .ref-side-serve { color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; }
 .ref-side-name { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
-.ref-side-selected .ref-side-name { color: var(--primary); }
+.ref-side-selected .ref-side-name { color: var(--accent-text); }
 .ref-serve-ball { appearance: none; -webkit-appearance: none; width: 44px; height: 44px; margin: 0; border: 2px solid var(--muted-foreground); border-radius: 50%; background: transparent; cursor: pointer; }
 .ref-serve-ball:checked { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--primary), white 25%); }
 .ref-serve-ball:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 3px; }
