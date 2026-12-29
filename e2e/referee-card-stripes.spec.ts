@@ -310,7 +310,7 @@ async function shapeStyle(button: Locator) {
   });
 }
 
-/** The light theme is the `light` class on <html> (PLT-012, `features/dashboard/theme.ts`); the referee screen follows it. */
+/** The light theme is the `light` class on <html> (PLT-012, `lib/theme.ts`); the referee screen follows it. */
 async function setTheme(page: Page, theme: 'dark' | 'light') {
   await page.evaluate((next) => {
     document.documentElement.classList.toggle('light', next === 'light');

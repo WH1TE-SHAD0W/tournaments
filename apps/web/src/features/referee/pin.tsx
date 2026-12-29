@@ -11,6 +11,7 @@ import { getDeviceId } from "../../lib/device"
 import { useTournament } from "../dashboard/useTournament"
 import { scopeApiUrlToPage, useTournamentId } from "@/lib/tournament-path"
 import { BrandLogo } from "@/components/BrandLogo"
+import { ThemeToggle } from "@/components/ThemeToggle"
 import { clearDiscardedNotice, discardWaiting, hasWaiting, noteDiscarded, peekDiscardedNotice } from "./sign-out-outbox"
 
 /** How long the PIN screen waits for the session check (SCO-013 item 6); without an answer nothing is decided. */
@@ -116,6 +117,7 @@ export function RefereePinScreen() {
         </div>
         <div className="ref-header-actions">
           <SignInLinks tournamentId={tournamentId} />
+          <ThemeToggle />
         </div>
       </header>
 

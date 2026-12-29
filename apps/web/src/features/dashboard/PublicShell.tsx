@@ -1,18 +1,18 @@
 import './dashboard.css';
 import { useEffect, useRef } from 'react';
 import { Link, Outlet, useChildMatches, useLocation } from '@tanstack/react-router';
-import { Expand, MapPin, Moon, Sun, UserPlus } from 'lucide-react';
+import { Expand, MapPin, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format';
 import { ConnectionBadge } from './ConnectionBadge';
 import { ProgressWidget } from './ProgressWidget';
-import { useTheme } from './theme';
 import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { SponsorsCard } from '../sponsors/SponsorsCard';
 import { useSignedIn } from '../tournament-site/use-signed-in';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const TABS = [
   { to: '/t/$tournamentId/tables', key: 'tables' },
@@ -35,7 +35,6 @@ const SUPPORT_TAB = { to: '/t/$tournamentId/support', key: 'support' } as const;
  */
 export function PublicShell() {
   const { t } = useTranslation('dashboard');
-  const { theme, toggle } = useTheme();
   const tournament = useTournament();
   const tournamentId = useTournamentId();
   const info = tournament.data;
@@ -97,14 +96,7 @@ export function PublicShell() {
                 </span>
               )
             )}
-            <button
-              type="button"
-              className="icon-button theme-button"
-              aria-label={theme === 'light' ? t('theme.toDark') : t('theme.toLight')}
-              onClick={toggle}
-            >
-              {theme === 'light' ? <Moon /> : <Sun />}
-            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>

@@ -628,7 +628,7 @@ test.describe('DSH-007: every TV page fits 1920×1080 (#1310, #1318)', () => {
     const footer = page.locator('footer.tv-footer');
     await expect(footer.getByRole('link', { name: 'Späť na turnaj' })).toBeVisible();
     const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled));
-    await expect(page.locator('main.tv-mode button:not(.tv-controls button, .tv-look-toggle)')).toHaveCount(supported ? 1 : 0);
+    await expect(page.locator('main.tv-mode button:not(.tv-controls button, .tv-header-toggles button)')).toHaveCount(supported ? 1 : 0);
     if (supported) await expect(footer.getByRole('button', { name: 'Na celú obrazovku' })).toBeVisible();
 
     // DSH-007 AC18: the same in the projector mode, both themes: the fullest cards.

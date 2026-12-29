@@ -125,8 +125,11 @@ pages, live scores and controls with bigger type and stronger contrast:
 - From the semifinals on, one page shows the semifinals, the final, the third-place match and **Konečné poradie**.
 
 The button, now **Bežný vzhľad**, switches back. It fades out with the other controls. The choice is remembered on this
-computer only, for this tournament, also after a reload; without one the TV opens in its usual look. The mode follows the light
-or dark theme chosen on the public pages in the same browser: try the light one if the hall is bright. Try both at the rehearsal.
+computer only, for this tournament, also after a reload; without one the TV opens in its usual look.
+
+**Light or dark.** The sun or moon button beside it switches the TV between the dark and the light theme, in both looks, and fades
+out with the other controls (PLT-012 item 5, #1709). Try the light one if the hall is bright. It is the same setting as on every
+other page: the TV also follows a change made in another window of the same browser, for example in the console.
 
 **Partneri turnaja.** When the tournament has sponsors, each round has one page of them for 20 seconds, after the
 standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and

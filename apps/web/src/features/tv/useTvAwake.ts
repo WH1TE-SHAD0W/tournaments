@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObje
 /** The controls fade out this long after the last mouse move, touch or key press (DSH-007 item 14). */
 export const TV_CONTROLS_MS = 5_000;
 
-/** Whether the TV's fading controls show: the row in the footer and the look's toggle in the header (item 18). */
+/** Whether the TV's fading controls show: the row in the footer and the two toggles in the header (item 18, PLT-012 item 5). */
 export interface TvAwake {
   awake: boolean;
   bar: RefObject<HTMLDivElement | null>;
-  toggle: RefObject<HTMLButtonElement | null>;
+  toggles: RefObject<HTMLDivElement | null>;
   /** Goes on `onClickCapture`: takes away the click of a press that began while the controls were faded out. */
   guard: (event: MouseEvent) => void;
 }
@@ -27,7 +27,7 @@ export function focusVisible(element: Element | null | undefined): boolean {
  */
 export function useTvAwake(fits: boolean): TvAwake {
   const bar = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const toggles = useRef<HTMLDivElement>(null);
   const asleepAtPress = useRef(false);
   const [awake, setAwake] = useState(false);
   useEffect(() => {
@@ -37,7 +37,7 @@ export function useTvAwake(fits: boolean): TvAwake {
     let shown = false;
     const sleep = () => {
       const focused = document.activeElement;
-      if (focused && (bar.current?.contains(focused) || toggle.current === focused) && focusVisible(focused)) timer = setTimeout(sleep, TV_CONTROLS_MS);
+      if (focused && (bar.current?.contains(focused) || toggles.current?.contains(focused)) && focusVisible(focused)) timer = setTimeout(sleep, TV_CONTROLS_MS);
       else {
         shown = false;
         setAwake(false);
@@ -77,5 +77,5 @@ export function useTvAwake(fits: boolean): TvAwake {
     // The press may have focused a button nobody saw: Space must pause, not press it (item 15).
     if (event.target instanceof Element) event.target.closest('button')?.blur();
   }, []);
-  return { awake: awake || !fits, bar, toggle, guard };
+  return { awake: awake || !fits, bar, toggles, guard };
 }

@@ -11,9 +11,10 @@
 .admin-top-sep::before { content: '/'; }
 .admin-context-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 9px color-mix(in srgb, var(--primary), transparent 55%); }
 .admin-header-actions { min-width: 0; display: flex; align-items: center; gap: 18px; margin-left: auto; }
-/* ADM-020: folded, the "Menu" (HeaderMenu) stands last, after the name; its entry is then the sign-out. The button stands
+/* ADM-020: folded, the "Menu" (HeaderMenu) stands after the name, before the theme's button; its entry is then the sign-out. The button stands
    only beside the row of links, from the same 1200 px. */
 .admin-header-actions .sign-in-menu { order: 1; }
+.admin-header-actions .theme-button { order: 2; }
 .admin-header-actions > .admin-signout { display: none; }
 @media (min-width: 1200px) {
   .admin-header-actions > .admin-signout { display: block; flex-shrink: 0; }

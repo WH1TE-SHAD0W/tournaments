@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /** The buffet page's frame (PLT-014 item 1): the player pages' header with the brand, sign-in links and the back link. */
 export function BuffetShell({
@@ -36,6 +37,7 @@ export function BuffetShell({
           <Link className="register-back-link" to="/t/$tournamentId/tables" params={{ tournamentId }}>
             <ArrowLeft aria-hidden="true" /> {t('buffet.back')}
           </Link>
+          <ThemeToggle />
         </div>
       </header>
       <div className="player-profile-content">{children}</div>

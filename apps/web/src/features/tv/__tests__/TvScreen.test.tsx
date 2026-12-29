@@ -210,7 +210,7 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and its controls in
     expect(within(cards[2]).getByText('Stôl je mimo prevádzky')).toBeTruthy();
     expect((await screen.findAllByText(/RALLY — SLOVENSKÝ POHÁR/)).length).toBeGreaterThan(0);
     const pressable = [...container.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [role="link"]')];
-    expect(pressable.filter((el) => !el.closest('footer .tv-controls, .tv-look-toggle'))).toHaveLength(1);
+    expect(pressable.filter((el) => !el.closest('footer .tv-controls, .tv-header-toggles'))).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Späť na turnaj' }).getAttribute('href')).toBe('/t/$tournamentId/tables');
   });
 
@@ -225,7 +225,7 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and its controls in
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true });
     const { container } = renderTab(<TvScreen />);
     expect((await screen.findByRole('alert')).textContent).toBe('Stoly sa nepodarilo načítať. Skúšame to znova.');
-    expect(container.querySelectorAll('button:not(.tv-controls button, .tv-look-toggle)')).toHaveLength(0);
+    expect(container.querySelectorAll('button:not(.tv-controls button, .tv-header-toggles button)')).toHaveLength(0);
     await waitFor(() => expect(screen.getByText('Mária Kováčová')).toBeTruthy(), { timeout: TV_RETRY_MS * 3 });
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -234,28 +234,6 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and its controls in
     tablesGet.mockResolvedValue(okJson({ tables: [] }));
     renderTab(<TvScreen />);
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Zatiaľ nie sú pridané žiadne stoly.'));
-  });
-});
-
-describe('PLT-012: the TV follows the chosen theme (#1691)', () => {
-  afterEach(() => {
-    localStorage.removeItem('rally-theme');
-  });
-
-  it('PLT-012 AC1: with the light theme chosen on the public pages, the TV shows the light theme', async () => {
-    localStorage.setItem('rally-theme', 'light');
-    document.documentElement.classList.remove('light', 'dark');
-    renderTab(<TvScreen />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Práve pri stole' })).toBeTruthy();
-    expect(document.documentElement.classList.contains('light')).toBe(true);
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
-  });
-
-  it('PLT-012 AC1: with no choice stored, the TV shows the dark default', async () => {
-    document.documentElement.classList.remove('light', 'dark');
-    renderTab(<TvScreen />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Práve pri stole' })).toBeTruthy();
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 });
 
@@ -747,7 +725,7 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     expect(badge.getAttribute('data-state')).toBe('offline');
     expect(badge.querySelector('.sync-dot')).toBeTruthy();
     expect(screen.queryByText('NAŽIVO')).toBeNull();
-    expect(container.querySelectorAll('button:not(.tv-controls button, .tv-look-toggle), [role="button"]')).toHaveLength(0);
+    expect(container.querySelectorAll('button:not(.tv-controls button, .tv-header-toggles button), [role="button"]')).toHaveLength(0);
     expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Späť na turnaj']);
   });
 

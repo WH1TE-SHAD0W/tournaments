@@ -13,6 +13,7 @@ import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 import { handOverPublicName, handOverRegistrationStatus } from "@/lib/registration-handover";
 import { loadPublicConfig, reloadPublicConfig, TURNSTILE_TEST_SITE_KEY, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 declare global {
   interface Window {
@@ -412,15 +413,16 @@ export function PlayerRegistration({
 
   return (
     <main className="player-flow-shell min-h-screen bg-background text-foreground flex flex-col justify-between p-4 md:p-8">
-      <header className="player-flow-header flex items-center justify-between gap-3 border-b pb-4 mb-8">
+      <header className="player-flow-header flex items-center justify-between gap-3 max-[520px]:gap-2 border-b pb-4 mb-8">
         <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/" aria-label={tc("header.home")}>
           <BrandLogo className="brand-mark" />
           <span>{t("brandName")}<span className="brand-period text-primary">{t("brandPeriod")}</span></span>
         </Link>
-        <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground max-[375px]:hidden!"><span className="register-live-dot shrink-0 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>
+        <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground max-[520px]:hidden!"><span className="register-live-dot shrink-0 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>
         <div className="flex items-center gap-1">
           <SignInLinks tournamentId={tournamentId} />
-          <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
+          <Link className="register-back-link flex items-center gap-1 whitespace-nowrap text-sm text-primary hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4 max-[360px]:hidden" /> {t("liveTourney")}</Link>
+          <ThemeToggle className="max-[520px]:-mr-2" />
         </div>
       </header>
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">

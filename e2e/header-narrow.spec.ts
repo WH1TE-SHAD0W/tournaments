@@ -1,12 +1,12 @@
 import { expect as baseExpect, test, type Page } from '@playwright/test';
-import { openRoute, setSweepRegistration, startSweepStack, type SweepStack } from './route-sweep';
+import { SWEEP_ROUTES, openRoute, setSweepRegistration, startSweepStack, type SweepStack } from './route-sweep';
 
 // #1442: the tournament headers on narrow phones (DSH-012 item 2) and the player page's back link (DSH-006). Nothing of
 // our own server is faked (#733): the route sweep's stack runs the real server with one running tournament
 // (`current`, registration open) and synthetic players. The tests share that stack and run in order.
 
 const expect = baseExpect.configure({ timeout: 15000 });
-const WIDTHS = [320, 340, 351, 360, 375, 390, 400, 402, 414, 430];
+const WIDTHS = [320, 340, 351, 360, 375, 390, 400, 402, 414, 430, 480, 520];
 
 test.describe('tournament headers on a narrow phone', () => {
   test.describe.configure({ mode: 'serial' });
@@ -65,14 +65,17 @@ test.describe('tournament headers on a narrow phone', () => {
 
   test('DSH-012 AC2: the registration header keeps its label clear of the logo and fits from 320 px', async ({ page }) => {
     await open(page, '/t/current/register');
+    // Below 520 px the label, which the page's heading repeats, gives its room to the theme toggle (PLT-012 item 5).
+    await expect(page.locator('header .register-top-label')).toBeHidden();
+    await page.setViewportSize({ width: 520, height: 844 });
     await expect(page.locator('header .register-top-label')).toBeVisible();
-    await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+    await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link', '.theme-button']);
   });
 
   test('DSH-012 AC2: the confirmation header keeps its mark clear of the logo and fits from 320 px', async ({ page }) => {
     await open(page, '/t/current/register/confirmation');
     await expect(page.locator('header .register-top-label')).toBeVisible();
-    await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+    await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link', '.theme-button']);
   });
 
   test('DSH-012 AC2: the registration headers fit after a visit to the player page, whose styles stay loaded', async ({ page }) => {
@@ -82,7 +85,7 @@ test.describe('tournament headers on a narrow phone', () => {
     for (const url of ['/t/current/register', '/t/current/register/confirmation']) {
       await open(page, url);
       await page.addStyleTag({ content: css });
-      await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link']);
+      await expectHeaderFits(page, ['.brand', '.register-top-label', 'summary', '.register-back-link', '.theme-button']);
     }
   });
 
@@ -90,10 +93,30 @@ test.describe('tournament headers on a narrow phone', () => {
     await open(page, `/t/current/player?token=${encodeURIComponent(stack.fixture.playerToken)}`);
     const back = page.locator('header').getByRole('link', { name: 'Živý turnaj' });
     await expect(back).toHaveAttribute('href', '/t/current/tables');
-    await expectHeaderFits(page, ['.brand', 'summary', '.register-back-link']);
+    await expectHeaderFits(page, ['.brand', 'summary', '.register-back-link', '.theme-button']);
     await back.click();
     await expect(page).toHaveURL(/\/t\/current\/tables$/);
     await expect(page.locator('header.topbar')).toBeVisible();
+  });
+
+  test('PLT-012 AC5, DSH-012 AC2: the referee, buffet and console headers fit with the theme toggle from 320 px', async ({ page }) => {
+    test.setTimeout(120_000);
+    const find = (path: string) => SWEEP_ROUTES.find((r) => r.path === path)!;
+    await openRoute(page, find('/t/$tournamentId/referee/pin'), stack.fixture);
+    await expectHeaderFits(page, ['.brand', 'summary', '.theme-button']);
+    await openRoute(page, find('/t/$tournamentId/referee'), stack.fixture);
+    await expectHeaderFits(page, ['.brand', 'summary', '.ref-public-link', '.theme-button']);
+    await openRoute(page, find('/t/$tournamentId/referee/match/$id'), stack.fixture);
+    await expectHeaderFits(page, ['.brand', 'summary', '.ref-public-link', '.theme-button']);
+    // Out of the net the list's header carries the offline badge too.
+    await page.context().setOffline(true);
+    await expect(page.locator('header .ref-offline-badge')).toBeVisible();
+    await expectHeaderFits(page, ['.brand', 'summary', '.ref-offline-badge', '.ref-public-link', '.theme-button']);
+    await page.context().setOffline(false);
+    await openRoute(page, find('/t/$tournamentId/buffet'), stack.fixture);
+    await expectHeaderFits(page, ['.brand', 'summary', '.register-back-link', '.theme-button']);
+    await openRoute(page, find('/admin/t/$tournamentId/setup'), stack.fixture);
+    await expectHeaderFits(page, ['.brand', 'summary', '.theme-button']);
   });
 
   test('DSH-012 AC2, AC7: with registration closed, the live badge shrinks to its dot at 360 px and the header fits from 320 px', async ({ page }) => {

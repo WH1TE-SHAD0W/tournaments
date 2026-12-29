@@ -16,6 +16,7 @@ import { setOrganiserSession } from '../organiser-session';
 import { SectionHelp } from './SectionHelp';
 import { PLATFORM_SECTIONS, TOURNAMENT_SECTIONS, type AdminSectionId, type TournamentSectionId } from './sections';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /** The chosen tournament's id and section, read from the address (ADM-011 item 8). */
 function chosenFrom(pathname: string): { tournamentId: string; section?: TournamentSectionId } | null {
@@ -142,6 +143,7 @@ export function AdminConsole() {
           <button type="button" className="admin-signout" onClick={() => void handleSignOut()} disabled={signingOut}>
             {t('console.signOut')}
           </button>
+          <ThemeToggle />
         </div>
       </header>
       {signOutFailed && (

@@ -1,4 +1,5 @@
 import './lib/i18n';
+import './lib/theme';
 import { dropEarlyReports, flushEarlyReports, initSentry, reactRootOptions, startEarlyCapture } from './lib/sentry';
 import { loadPublicConfig, releaseFor, sentryDsnFor } from './lib/public-config';
 import { StrictMode } from 'react';
