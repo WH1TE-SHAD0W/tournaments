@@ -69,6 +69,11 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   again loads the script without a page reload, keeping what was typed. Until the check appears, its place says
   "Načítava sa overenie proti robotom…". A script that has not arrived after 10 seconds, or a check that cannot be
   drawn, counts as "could not load"; if the script arrives later after all, the check replaces the message.
+- **Default:** the decoration beside the form (the box under the facts) is a table seen from above with white edge lines,
+  a centre line and the net, and a ball in a looping rally: three shots cross the net, the fourth is a smash that hits
+  hard, flies off the table and fades, and the rally starts again (about 4 s a loop). It is decoration only
+  (`aria-hidden`), keeps the box's size, uses the theme's colours in both themes, and stands still when the device asks
+  for reduced motion (owner's choice of variant C from the prototype, 2026-12-29, #1652).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
   2026-12-17: contact fields settled by default (#713, #308): their purpose and limits as above, off unless the
@@ -76,7 +81,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
   2026-12-24: the form's answer to a Turnstile script that cannot load, settled by default, 2026-12-24 (#1531).
   2026-12-24: the loading text and the 10-second wait for the Turnstile script settled by default, 2026-12-24 (#1576).
-  2026-12-24: the server's 5-second limit on the Turnstile check settled by default (#1558).
+  2026-12-24: the server's 5-second limit on the Turnstile check settled by default (#1558). 2026-12-29: owner's request (#1652): the
+  registration page's decoration is the looping rally with a smash (variant C), settled as a Default.
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
