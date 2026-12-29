@@ -118,11 +118,13 @@ test.describe('PLT-012 AC5: one theme on every screen', () => {
       expect(await themeOf(page)).toEqual(['light']);
       await page.screenshot({ path: info.outputPath(`theme-tv-${look}-light.png`) });
 
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.clock.fastForward(5_100);
       await expect(toggle).toHaveAttribute('data-awake', 'false');
       await expect(toggle).toHaveCSS('pointer-events', 'none');
-      // A press on the hidden toggle only shows it.
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      // A press on the hidden toggle only shows it. No move first, as with a touch: a move shows the controls by itself.
+      await page.mouse.down();
+      await page.mouse.up();
       await expect(toggle).toHaveAttribute('data-awake', 'true');
       expect(await themeOf(page)).toEqual(['light']);
     });
