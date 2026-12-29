@@ -869,6 +869,8 @@ test.describe('DSH-007 AC18: the projector mode reads from 15 m (#1726)', () => 
 
         // Free tables, before any match.
         await page.goto(`${s.web}/t/current/tv`);
+        // Loaded in full first: WebKit gives up a page that is opened while the one before it still loads.
+        await expect(page.locator('article.tv-court-card')).toHaveCount(count, { timeout: 30_000 });
         await open('dark');
         await expect(page.locator('.tv-wall-free')).toHaveCount(count);
         await check('free');
