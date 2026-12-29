@@ -205,6 +205,19 @@ describe('DET-006: the Detekcie section', () => {
     expect(screen.queryByRole('button', { name: 'Zobraziť všetkých' })).toBeNull();
   });
 
+  it('DET-006 AC9, DET-007 AC7: with one player opened from the players list, "Zobraziť všetkých" leaves that mode', async () => {
+    const onShowAll = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DetectionsScreen playerId="p1" onShowAll={onShowAll} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Overených 3 / 4');
+    expect(group('Bez zhody').textContent).toBe('Bez zhody · 1 · zobrazení 0');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Zobraziť všetkých' })[0]!);
+    expect(onShowAll).toHaveBeenCalled();
+  });
+
   it('DET-006 AC11: a player checked and not found has the green flag "Nenájdený"; nobody else does', async () => {
     data.players.push(
       player('p6', 'Zuzana Bieliková', { state: 'unchecked', group: 'waiting', flag: null, people: [], foundCount: 0 }),
