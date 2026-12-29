@@ -90,8 +90,8 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
         </div>
         <div className="flex items-center gap-1">
           <SignInLinks tournamentId={tournamentId} />
-          <Link className="register-back-link flex items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
-          <ArrowLeft className="w-4 h-4 max-[520px]:hidden" /> {t("backLink")}
+          <Link className="register-back-link flex min-w-11 items-center justify-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
+          <ArrowLeft className="w-4 h-4 max-[360px]:hidden" /> {t("backLink")}
         </Link>
           <ThemeToggle className="max-[520px]:-mr-2" />
         </div>

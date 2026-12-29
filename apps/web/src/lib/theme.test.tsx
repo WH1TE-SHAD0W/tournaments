@@ -57,6 +57,14 @@ describe('PLT-012 AC5: one theme for the whole app', () => {
     expect(screen.getByRole('button', { name: TO_DARK })).toBeTruthy();
   });
 
+  it('PLT-012 AC5: a page the browser brings back with Back shows the choice made meanwhile', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    fireEvent(window, new PageTransitionEvent('pageshow', { persisted: false }));
+    expect(shown()).toEqual(['dark']);
+    fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(shown()).toEqual(['light']);
+  });
+
   it('PLT-012 AC5: with a blocked storage the toggle still switches there and back', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });

@@ -54,6 +54,10 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
 }
 
 applyStoredTheme();
+// A page the browser kept and brings back with Back missed the changes made meanwhile.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) applyStoredTheme();
+});
 // A change in another tab of this browser (the console beside the TV) shows here too; `key` is null when all is cleared.
 window.addEventListener('storage', (event) => {
   if (event.key === THEME_STORAGE_KEY || event.key === null) applyStoredTheme();
