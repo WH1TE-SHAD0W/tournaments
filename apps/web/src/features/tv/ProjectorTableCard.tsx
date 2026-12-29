@@ -88,7 +88,7 @@ function Card({
                   <div className="tv-wall-queue-players min-w-0 break-words">
                     {item.playerA ?? t('table.unknownPlayer')} <span className="text-projector-accent-text">{t('table.next.versus')}</span>{' '}
                     {item.playerB ?? t('table.unknownPlayer')}
-                    {stage && <> <Dot /> <span className="whitespace-nowrap">{stage}</span></>}
+                    {stage && <> <span className="inline-block"><Dot /> {stage}</span></>}
                   </div>
                 </div>
               );
