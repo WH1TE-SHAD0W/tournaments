@@ -218,11 +218,12 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   by default (#1658).
 
 ### DET-006 The console has a "Detekcie" section
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** the section (items 1 to 11) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`,
   `e2e/admin-detections.spec.ts`); of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`,
   tests `queue.test.ts` and `worker.test.ts`); the server part of items 1 to 7 and 10 by #1660 (`/api/admin/t/<id>/detections`:
-  `routes.ts`, `actions.ts` and `view.ts` there, tests `routes.test.ts` and `view.test.ts`)
+  `routes.ts`, `actions.ts` and `view.ts` there, tests `routes.test.ts` and `view.test.ts`); of item 9, the hidden-player counts and **Zobraziť všetkých** by #1723
+  (`DetectionsScreen.tsx`, tests `DetectionsScreen.test.tsx` and `e2e/admin-detections.spec.ts`)
 - **Acceptance:**
   1. A chosen tournament's console (ADM-011) has a section "Detekcie" (`/admin/t/<id>/detections`) after "Hráči", with a help
      message (ADM-014). Only the tournament's organiser and a platform admin can open it or use its endpoints (`401` without
@@ -269,6 +270,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   section says how many more there were.
 - **Default:** a player who was never checked stands in the group "Čakajú na overenie", told apart by "Neoverované". A person's link is
   built from the registration number (the live check of 2026-12-28 found both numbers equal); with the fake register there is none.
+- **Default:** "Zobraziť všetkých" also resets the licence filter (item 9), which could otherwise keep them hidden.
 - **History:** 2026-12-28: new, owner's request ("a new tab in the organizator console on detections") and notes (manual
   spot-checks at the desk). The groups, the notes and the Default settled by default, 2026-12-28. 2026-12-28: owner: "the
   license activation would be another column in our tab and DB": item 4 added; its wording, "Viac osôb", the sorting and the
@@ -279,7 +281,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   new players) settled by default. 2026-12-28: owner: "when nobody found comes back it puts a green flag on the person in
   the sstz tab": item 11; its colour, text and that it stays in "Detekcie" settled by default.
   2026-12-28: the second Default settled by default (#1660).
-  2026-12-28: items 1 to 11 delivered by #1659, #1660 and #1662; status implemented. 2026-12-29: owner's request (#1723): item 9 shows when the filter hides a group's players; settled by default. Status back to accepted until its build.
+  2026-12-28: items 1 to 11 delivered by #1659, #1660 and #1662; status implemented. 2026-12-29: owner's request (#1723): item 9 shows when the filter hides a group's players; settled by default. Status back to accepted until its build. 2026-12-29: built (#1723); the button also resets the licence filter, which could otherwise keep them hidden (settled by default); status implemented.
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** implemented

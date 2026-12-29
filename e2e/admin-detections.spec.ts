@@ -75,6 +75,19 @@ test.describe('DET-006: the Detekcie section', () => {
     await expect(page.getByText('Potvrdený.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Potvrdiť ako SSTZ' }).first()).toBeVisible();
 
+    // DET-006 item 9: a search that hides everybody says so in the group, and one tap shows the player again.
+    await page.getByRole('searchbox').fill('nikto');
+    const toCheck = page.locator('.detection-table tbody').filter({ hasText: 'Na kontrolu' });
+    await expect(toCheck.getByRole('button', { name: /^Na kontrolu · \d+ · zobrazení 0$/ })).toBeVisible();
+    await expect(toCheck.getByText(/tejto skupiny (je|sú) skryt/)).toBeVisible();
+    const showHidden = toCheck.getByRole('button', { name: 'Zobraziť všetkých', exact: true });
+    expect((await showHidden.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await showHidden.click();
+    await expect(page.getByRole('searchbox')).toHaveValue('');
+    await expect(page.getByRole('combobox', { name: 'Filter hráčov' })).toHaveValue('all');
+    await expect(page.getByRole('rowheader', { name: /Ján Vlček/ })).toBeVisible();
+
     const check = page.getByRole('switch', { name: 'Overovanie zapnuté' });
     await expect(check).toBeChecked();
     await check.click();

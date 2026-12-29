@@ -11,7 +11,9 @@ Association (SSTZ), with the evidence, and overruling the check by hand (DET-006
   top), **Potvrdení**, **Zamietnutí**, **Bez zhody**, **Čakajú na overenie**.
 - **Filter and search.** At first only the flagged players are listed (**Označení**). The search looks through everybody,
   ignoring accents; clear it to get the filter back. A second filter keeps only active or only inactive licences, and a
-  tap on the **LICENCIA** header sorts by the licence.
+  tap on the **LICENCIA** header sorts by the licence. When the search or a filter hides players of a
+  group, its header says how many are shown ("Bez zhody · 15 · zobrazení 0"); an open group with all of them hidden has the
+  button **Zobraziť všetkých**, which sets both filters to all and clears the search.
 - **Each player**: name, age and sex as registered, when they were last checked, and every person of the register that
   matches: number, name, birth year, club, licence, notes (**Ročník nesedí**, **Pohlavie nesedí**, **Čiastočná zhoda
   mena**) and a link to the register. A player the app could not check says why and links to the register, so you can
