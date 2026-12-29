@@ -15,6 +15,7 @@ type FakePlayer = {
   status: string;
   source: string;
   divisionId: string | null;
+  createdAt?: string;
 };
 
 // Synthetic players (Slovak sample names, docs/05-slovak.md). The answer carries contact fields on purpose:
@@ -353,6 +354,27 @@ test('ADM-003 AC7: a column header sorts the list, both ways, and is a 44 px tar
   await expect(first).toContainText('Mária Kováčová');
   // The player with no age stays last in both directions.
   await expect(table.locator('tbody tr').last()).toContainText('Peter Novák');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('ADM-003 AC10: at phone size the "Registrovaný" column shows the time, sorts both ways and the page does not scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const year = new Date().getFullYear();
+  const times = [`${year}-03-28T14:05:00`, `${year}-03-04T08:07:00`, `${year}-03-30T09:00:00`];
+  await fakeServer(page, { players: PLAYERS.map((p, i) => ({ ...p, createdAt: times[i] })) });
+  await page.goto('/admin/t/t1/players');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('row', { name: /Mária Kováčová/ })).toContainText('28. 3. 14:05');
+  const head = table.getByRole('columnheader', { name: 'REGISTROVANÝ' });
+  const button = head.getByRole('button', { name: 'REGISTROVANÝ' });
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await button.click();
+  await expect(head).toHaveAttribute('aria-sort', 'ascending');
+  await expect(table.locator('tbody tr').first()).toContainText('Peter Novák');
+  await button.click();
+  await expect(head).toHaveAttribute('aria-sort', 'descending');
+  await expect(table.locator('tbody tr').first()).toContainText('Ján Varga');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

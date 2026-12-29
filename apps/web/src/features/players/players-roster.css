@@ -67,6 +67,7 @@
 .admin-players .admin-data-table tbody tr { transition: background-color 120ms; }
 .admin-players .admin-data-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2), transparent 40%); }
 .admin-players .admin-data-table tbody tr[aria-selected='true'] { background: color-mix(in srgb, var(--primary), transparent 95%); }
+.admin-players .admin-data-table td.admin-registered,
 .admin-players .admin-data-table td:nth-child(5) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* The player cell: 32 px round initials, coloured by status, and the name (struck through once withdrawn). */

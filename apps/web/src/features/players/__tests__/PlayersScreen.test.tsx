@@ -201,7 +201,7 @@ describe('ADM-003 AC1: the admin players list', () => {
     renderScreen();
     await rowOf('Mária Kováčová');
     const headings = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headings).toEqual(['', 'PRÍTOMNOSŤ', 'HRÁČ', 'OVERENIE SSTZ', 'VEK', 'POHLAVIE', 'STAV', 'ZDROJ', 'KATEGÓRIA', 'FÁZA', 'Akcie']);
+    expect(headings).toEqual(['', 'PRÍTOMNOSŤ', 'HRÁČ', 'OVERENIE SSTZ', 'VEK', 'POHLAVIE', 'STAV', 'ZDROJ', 'KATEGÓRIA', 'FÁZA', 'REGISTROVANÝ', 'Akcie']);
   });
 
   it('ADM-003 AC1: missing age and sex show an empty value, never 0 or null', async () => {

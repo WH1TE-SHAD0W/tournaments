@@ -1,7 +1,7 @@
 import { hasAttendance, VERIFICATIONS, type AdminPlayer } from './players-api';
 
 /** ADM-003 item 7: the columns the list can be sorted by. */
-export type SortKey = 'name' | 'age' | 'sex' | 'status' | 'source' | 'division' | 'phase' | 'arrived' | 'verification';
+export type SortKey = 'name' | 'age' | 'sex' | 'status' | 'source' | 'division' | 'phase' | 'registered' | 'arrived' | 'verification';
 export interface PlayersSort {
   key: SortKey;
   dir: 'asc' | 'desc';
@@ -33,6 +33,8 @@ export function sortPlayers(players: readonly AdminPlayer[], { key, dir }: Playe
     if (key === 'name') return player.name;
     if (key === 'age') return player.age;
     if (key === 'phase') return player.phase ?? 1;
+    // ADM-003 item 10: by the time itself, not by the text the cell shows.
+    if (key === 'registered') return player.createdAt ? Date.parse(player.createdAt) : null;
     // A row with no attendance button (ADM-021 item 3) has an empty cell, whatever time is stored.
     if (key === 'arrived') return hasAttendance(player) && player.arrivedAt ? Date.parse(player.arrivedAt) : null;
     // DET-007 item 7: the column sorts in the order of its table, not by its words.
