@@ -96,12 +96,14 @@
 .tv-projector .tv-standings-division-title { font-weight: 800; }
 
 /* The sponsors and the support page. */
-.tv-projector .tv-sponsors { --name: clamp(24px, 2vw, 40px); --text: clamp(16px, 1.25vw, 24px); }
-.tv-projector .tv-sponsors[data-size='medium'] { --name: clamp(20px, 1.6vw, 31px); --text: clamp(15px, 1.05vw, 20px); }
-.tv-projector .tv-sponsors[data-size='small'] { --name: clamp(17px, 1.2vw, 23px); --text: clamp(13px, .9vw, 17px); }
-.tv-projector .tv-sponsors h2 { font: 800 clamp(14px, 1.15vw, 22px) 'Geist Variable', 'Geist', sans-serif; }
+.tv-projector .tv-sponsors { --name: clamp(32px, 3.4vw, 68px); --text: clamp(18px, 1.6vw, 31px); }
+.tv-projector .tv-sponsors[data-size='medium'] { --name: clamp(24px, 2.2vw, 42px); --text: clamp(15px, 1.1vw, 22px); }
+.tv-projector .tv-sponsors[data-size='small'] { --name: clamp(20px, 1.4vw, 27px); --text: clamp(13px, .9vw, 17px); }
+.tv-projector .tv-fit-inner > .tv-sponsors { align-self: stretch; }
+.tv-projector .tv-sponsors h2 { font: 800 clamp(20px, 1.4vw, 27px)/1.2 var(--font-projector); }
 .tv-projector .tv-sponsor-card { border-width: 2px; border-radius: 12px; }
-.tv-projector .tv-sponsor-card strong, .tv-projector .tv-support-recipient { font-weight: 800; }
+.tv-projector .tv-sponsor-card strong { font-family: var(--font-projector); font-weight: 800; letter-spacing: 0; line-height: 1.05; }
+.tv-projector .tv-support-recipient { font-weight: 800; }
 .tv-projector .tv-support { padding-top: 6px; }
 .tv-projector .tv-support-text, .tv-projector .tv-support-scan { font-size: clamp(18px, 1.5vw, 29px); font-weight: 700; }
 .tv-projector .tv-support-iban { font-weight: 800; }

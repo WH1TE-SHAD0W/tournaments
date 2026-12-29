@@ -31,13 +31,47 @@ const cutOff = (page: Page) =>
     });
     document.querySelectorAll('.tv-sponsor-card').forEach((card) => {
       const box = card.getBoundingClientRect();
-      if (Array.from(card.querySelectorAll('img, strong, span')).some((el) => !inside(el, box))) out.push(`overflows its card: ${card.textContent}`);
+      if (Array.from(card.querySelectorAll('.tv-sponsor-logo, img, strong, span')).some((el) => el.getClientRects().length > 0 && !inside(el, box))) out.push(`overflows its card: ${card.textContent}`);
     });
     return out;
   });
 
+/** The height of each card's logo panel as drawn, as a share of the screen. */
+const logoShares = (page: Page) =>
+  page.locator('.tv-sponsor-logo').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height / window.innerHeight));
+
+/** Each look in each theme, on a screen already showing the sponsors. */
+async function everyLook(page: Page, check: (name: string) => Promise<void>) {
+  for (const look of ['standard', 'projector']) {
+    for (const theme of ['dark', 'light']) {
+      await page.addInitScript(([l, t]) => {
+        localStorage.setItem('tv-look:current', l!);
+        localStorage.setItem('rally-theme', t!);
+      }, [look, theme]);
+      await openAfterStandings(page, new URL(page.url()).origin);
+      await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'sponsors');
+      await expect.poll(() => cutOff(page)).toEqual([]);
+      await check(`${look}-${theme}`);
+    }
+  }
+}
+
+/** A fresh screen, stepped to just after the last standings page (one locked group: 2 min of tables, then 20 s). */
+async function openAfterStandings(page: Page, web: string) {
+  await page.clock.install();
+  const answered = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/public/t/current/sponsors');
+  await page.goto(`${web}/t/current/tv`);
+  await answered;
+  await expect(page.locator('article.tv-court-card, .tv-wall-card').first()).toBeVisible();
+  const main = page.locator('main.tv-mode');
+  await page.clock.fastForward(125_000);
+  await expect(main).toHaveAttribute('data-view', 'standings');
+  await page.clock.fastForward(20_000);
+  return main;
+}
+
 test.describe('SPN-008: the sponsors page on the TV', () => {
-  test.describe.configure({ mode: 'serial' });
+  test.describe.configure({ mode: 'serial', timeout: 120_000 });
   test.beforeEach(() => {
     test.skip(test.info().project.name !== 'tv-webkit', 'TV size only');
   });
@@ -63,23 +97,38 @@ test.describe('SPN-008: the sponsors page on the TV', () => {
     return id;
   }
 
-  /** A fresh screen, stepped to just after the last standings page (one locked group: 2 min of tables, then 20 s). */
-  async function openAfterStandings(page: Page, web: string) {
-    await page.clock.install();
-    const answered = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/public/t/current/sponsors');
-    await page.goto(`${web}/t/current/tv`);
-    await answered;
-    await expect(page.locator('article.tv-court-card').first()).toBeVisible();
-    const main = page.locator('main.tv-mode');
-    await page.clock.fastForward(125_000);
-    await expect(main).toHaveAttribute('data-view', 'standings');
-    await page.clock.fastForward(20_000);
-    return main;
+  async function remove(page: Page, web: string, ids: string[]) {
+    for (const id of ids) {
+      const gone = await page.context().request.delete(`${web}${BASE}/${id}`, { headers: { origin: web, 'x-request-id': randomUUID() } });
+      expect(gone.status(), 'sponsor deleted').toBe(200);
+    }
   }
 
   test('SPN-008 AC3: without sponsors the tables follow the standings', async ({ page }) => {
     const main = await openAfterStandings(page, stack!.fixture.web);
     await expect(main).toHaveAttribute('data-view', 'tables');
+  });
+
+  test('SPN-008 AC2, DSH-007 AC1: two sponsors are two large cards side by side, logo first, in both looks and themes', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const { web } = stack!.fixture;
+    await signInAdminPage(page, web);
+    const ids = [
+      await add(page, web, { name: 'Mäsiarstvo Horný', category: 'catering', cateringItem: 'Klobása', publicText: 'Domáce mäsové špeciality · Občerstvenie turnaja' }, logoPng(160, 30, 30)),
+      await add(page, web, { name: 'Pekáreň Kováč', category: 'catering', cateringItem: 'Hot dog' }, logoPng(30, 120, 80)),
+    ];
+    await openAfterStandings(page, web);
+    await everyLook(page, async (name) => {
+      const boxes = await page.locator('.tv-sponsor-card').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+      expect(boxes[0]!.top).toBe(boxes[1]!.top);
+      expect(boxes[0]!.width).toBeGreaterThan(1920 * 0.4);
+      const shares = await logoShares(page);
+      expect(shares).toHaveLength(2);
+      for (const share of shares) expect(share).toBeGreaterThanOrEqual(0.35);
+      await expect(page.getByText('Domáce mäsové špeciality · Občerstvenie turnaja')).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`tv-sponsors-2-${name}.png`) });
+    });
+    await remove(page, web, ids);
   });
 
   test('SPN-008 AC2, DSH-007 AC1: six sponsors with the longest texts still read large', async ({ page }, info) => {
@@ -95,10 +144,7 @@ test.describe('SPN-008: the sponsors page on the TV', () => {
     const drawn = await page.locator('.tv-sponsor-card span').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize) * Number(el.closest('.tv-fit')!.getAttribute('data-scale')));
     expect(drawn).toBeGreaterThanOrEqual(14);
     await page.screenshot({ path: info.outputPath('tv-sponsors-long.png') });
-    for (const id of ids) {
-      const gone = await page.context().request.delete(`${web}${BASE}/${id}`, { headers: { origin: web, 'x-request-id': randomUUID() } });
-      expect(gone.status(), 'sponsor deleted').toBe(200);
-    }
+    await remove(page, web, ids);
   });
 
   test('SPN-008 AC1, AC2, AC4: a few sponsors show large for 20 s with their logos, then the tables come back', async ({ page }, info) => {
@@ -141,6 +187,7 @@ test.describe('SPN-008: the sponsors page on the TV', () => {
       await expect(page.locator('.tv-sponsors h2')).toHaveText(['Hlavní partneri', 'Partneri občerstvenia', 'Mediálni partneri', 'Partneri']);
       await expect.poll(() => cutOff(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath(`tv-sponsors-${to}.png`) });
+      if (to === 24) await everyLook(page, async (look) => { await page.screenshot({ path: info.outputPath(`tv-sponsors-24-${look}.png`) }); });
     });
   }
 });
