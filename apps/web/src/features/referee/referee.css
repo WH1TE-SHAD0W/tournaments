@@ -1,5 +1,6 @@
 .referee-app { min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 20px; background: var(--background); color: var(--foreground); }
 .ref-header { width: min(1160px, calc(100% - 40px)); min-height: 65px; display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-inline: auto; border-bottom: 1px solid var(--border); }
+.ref-header-actions { display: flex; align-items: center; gap: 14px; }
 .ref-header-event { display: flex; align-items: center; gap: 7px; color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .1em; }
 .ref-header-event > span:nth-child(2) { color: var(--primary); }
 .ref-event-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 9px #ff6a1380; }
@@ -46,6 +47,7 @@
 @media (max-width: 620px) {
   .referee-app { min-height: 100dvh; padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
   .ref-header { width: calc(100% - 28px); min-height: 57px; gap: 6px; }
+  .ref-header-actions { gap: 6px; }
   .ref-header .brand { gap: 5px; font-size: 15px; }
   .ref-header .brand-mark { width: 20px; height: 20px; }
   .ref-pin-layout { width: calc(100% - 28px); grid-template-columns: 1fr; gap: 19px; padding: 22px 0 29px; }

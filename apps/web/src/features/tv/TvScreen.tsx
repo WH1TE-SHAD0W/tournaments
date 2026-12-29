@@ -10,7 +10,6 @@ import { Maximize, Minimize, X } from 'lucide-react';
 import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { useProgress } from '../dashboard/progress';
-import { useTheme } from '../dashboard/theme';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
@@ -36,6 +35,7 @@ import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 import { tvClockOffset } from './tv-clock';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /** While a read fails the TV asks again this often: it has no retry button, so nobody can press "retry" (DSH-007 item 1). */
 export const TV_RETRY_MS = 3_000;
@@ -69,14 +69,11 @@ function releaseFocus(event: MouseEvent) {
  * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
  * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
  * the screen reads again every 3 s meanwhile and once on reconnect (`usePublicLive`), and the badge then goes. The
- * card's other parts come with their own issues. The toggle in the header switches this TV to the projector mode and back
- * (item 18, #1698): the same pages, data and controls, drawn by tv-projector.css, `ProjectorHeader` and `ProjectorTableCard`.
+ * card's other parts come with their own issues. The toggles in the header switch the app's
+ * light or dark theme (PLT-012 item 5) and this TV to the projector mode and back (item 18, #1698): the same pages, data and controls, drawn by tv-projector.css, `ProjectorHeader` and `ProjectorTableCard`.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
-  // PLT-012 items 1 and 4 (#1691): the TV follows the light or dark theme chosen on the public pages. It is outside
-  // PublicShell, whose theme class goes when it unmounts, so it sets the stored theme itself; it shows no toggle.
-  useTheme();
   const tournamentId = useTournamentId();
   const tournament = useTournament().data;
   // DSH-007 item 18: this TV's look, kept in its browser.
@@ -192,7 +189,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
           ? { page: page + 1, pages: partsCount }
           : null;
   const fullscreen = useFullscreen();
-  const { awake, bar: controlsRef, toggle: toggleRef, guard } = useTvAwake(area !== null);
+  const { awake, bar: controlsRef, toggles: togglesRef, guard } = useTvAwake(area !== null);
 
   // DSH-007 item 6, LIV-006 item 3: while the socket is wanted but down, the last data stays and a badge says so.
   const connection = useLiveConnection();
@@ -262,9 +259,12 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             )}
           </>
         )}
-        {/* One element in both looks, so the toggle keeps the keyboard's focus when it is pressed. */}
+        {/* One element in both looks, so a toggle keeps the keyboard's focus when it is pressed. */}
         <div className="tv-header-side" onClick={releaseFocus}>
-          <TvLookToggle ref={toggleRef} look={look} awake={awake} guard={guard} onChange={changeLook} />
+          <div ref={togglesRef} className="tv-header-toggles" onClickCapture={guard}>
+            <ThemeToggle className="tv-exit" data-awake={awake} />
+            <TvLookToggle look={look} awake={awake} onChange={changeLook} />
+          </div>
           {projector && rotation.position.paused && <span className="tv-wall-paused">{t('controls.paused')}</span>}
           {offline ? (
             <div className="tv-live sync-state tv-offline" data-state="offline">

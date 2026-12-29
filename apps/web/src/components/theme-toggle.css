@@ -1,0 +1,4 @@
+/* The light/dark button (PLT-012 item 5): the public top bar's icon button, on its own so every header can carry it. */
+.theme-button { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 8px; padding: 0; color: var(--muted-foreground); background: transparent; cursor: pointer; }
+.theme-button:hover { border-color: var(--border); color: var(--foreground); background: var(--surface-2); }
+.theme-button svg { width: 16px; height: 16px; }

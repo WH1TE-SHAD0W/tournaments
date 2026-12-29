@@ -26,6 +26,12 @@ The live system (LIV) and the Slovak language (I18N) have no page of their own: 
 pages above (the screens' live updates and their fallback every 3 seconds; Slovak text, sorting and accent-insensitive
 search).
 
+## Light or dark, on every screen
+The app opens dark. The sun or moon button at the right of every page's header (the public pages, the player's page, registration,
+referee, buffet, the console and the sign-in) switches between dark and light; on the TV it is in the top panel with the
+controls that fade out. The choice is one for the whole app and is kept in that browser, so it stays when you go to another page
+or come back later (PLT-012 item 5, #1709).
+
 ## Every page
 Pages:
 - `event-setup.md`: module page: setting up the event on **Nastavenie**, in order, from the details to starting the tournament.

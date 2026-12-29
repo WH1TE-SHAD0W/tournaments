@@ -16,6 +16,7 @@ import {
 } from "@/lib/personal-link";
 import type { PublicNameChoice, RegistrationStatus } from "@/lib/registration-handover";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type PlayerInfo = {
   id?: string;
@@ -84,14 +85,15 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           <BrandLogo className="brand-mark" />
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
-        <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full max-sm:gap-1 max-sm:px-2 max-sm:text-[10px] ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
-          <span className={`registration-complete-mark shrink-0 w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> <span className="max-[390px]:sr-only">{status === "active" ? t("completeMark") : t("recordedMark")}</span>
+        <div className={`register-top-label flex items-center gap-2 max-[360px]:hidden! text-xs font-semibold px-3 py-1 rounded-full max-sm:gap-1 max-sm:px-2 max-sm:text-[10px] ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
+          <span className={`registration-complete-mark shrink-0 w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> <span className="max-[520px]:sr-only">{status === "active" ? t("completeMark") : t("recordedMark")}</span>
         </div>
         <div className="flex items-center gap-1">
           <SignInLinks tournamentId={tournamentId} />
-          <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
-          <ArrowLeft className="w-4 h-4" /> {t("backLink")}
+          <Link className="register-back-link flex min-w-11 items-center justify-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
+          <ArrowLeft className="w-4 h-4 max-[360px]:hidden" /> {t("backLink")}
         </Link>
+          <ThemeToggle className="max-[520px]:-mr-2" />
         </div>
       </header>
 

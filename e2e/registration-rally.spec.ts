@@ -27,17 +27,14 @@ async function sizeAt(page: Page, ms: number) {
   }, ms);
 }
 
-/** Puts the theme's class on the page's root, the way the app's theme toggle does. */
+/** Opens the page and checks that it shows the stored theme (PLT-012 item 5), which each test puts in the browser first. */
 async function openIn(page: Page, theme: 'dark' | 'light') {
   await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: `window.turnstile = { render: function() { return 'w1'; }, reset: function() {}, remove: function() {} };` }),
   );
   await page.goto(`${stack.fixture.web}/t/current/register`);
   await expect(page.locator('.registration-graphic')).toBeVisible();
-  await page.evaluate((t) => {
-    document.documentElement.classList.remove('dark', 'light');
-    document.documentElement.classList.add(t);
-  }, theme);
+  await expect(page.locator('html')).toHaveClass(theme);
 }
 
 for (const theme of ['dark', 'light'] as const) {

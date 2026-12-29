@@ -2,13 +2,12 @@ import '../dashboard/dashboard.css';
 import './start.css';
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Moon, Sun } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useTheme } from '../dashboard/theme';
 import { organiserSessionOptions, useOrganiserSignOut } from '../admin/organiser-session';
 import { HeaderMenu } from '../tournament-site/HeaderMenu';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /**
  * The frame of the platform's own pages (`/`, `/turnaje`, `/navod`, the not-found screen): the public site's top bar
@@ -20,7 +19,6 @@ import { BrandLogo } from '@/components/BrandLogo';
 export function StartShell({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
   const { t } = useTranslation('dashboard');
   const { t: tc } = useTranslation('common');
-  const { theme, toggle } = useTheme();
   // Until the check answers, and when it fails, the header reads as signed out (DSH-014 item 3).
   const organiser = useQuery(organiserSessionOptions()).data === true;
   const organiserSignOut = useOrganiserSignOut();
@@ -51,14 +49,7 @@ export function StartShell({ children, fill = false }: { children: ReactNode; fi
                 </button>
               )}
             </HeaderMenu>
-            <button
-              type="button"
-              className="icon-button theme-button"
-              aria-label={theme === 'light' ? t('theme.toDark') : t('theme.toLight')}
-              onClick={toggle}
-            >
-              {theme === 'light' ? <Moon /> : <Sun />}
-            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>

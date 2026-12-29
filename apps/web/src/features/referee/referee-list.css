@@ -1,5 +1,4 @@
 /* Match list and start sheet (SCO-002, SCO-003): rules taken from design/v0 referee.css, unchanged except the sizes marked below. */
-.ref-header-actions { display: flex; align-items: center; gap: 14px; }
 .ref-offline-badge { min-height: 30px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #facc1555; border-radius: 5px; padding: 0 9px; color: var(--warning); background: #facc150c; font: 650 8px 'Geist Mono', monospace; white-space: nowrap; }
 .ref-offline-badge svg { width: 13px; height: 13px; }
 .ref-public-link { color: var(--muted-foreground); text-decoration: none; font-size: 10px; font-weight: 600; }
@@ -101,6 +100,9 @@
 .ref-sheet-error { margin: 0; border: 1px solid color-mix(in srgb, var(--danger), transparent 60%); border-radius: 5px; padding: 10px; color: var(--danger); font-size: 12px; line-height: 1.5; }
 @media (max-width: 620px) {
   .ref-header { width: calc(100% - 28px); }
+  /* The badge breaks into short lines inside the header, so the header fits and nothing below it moves (#1709). */
+  .ref-header .ref-offline-badge { min-width: 0; gap: 4px; padding: 0 6px; line-height: 1.15; white-space: normal; }
+  .ref-header .ref-offline-badge svg { flex: none; }
   .ref-screen { width: calc(100% - 28px); padding: 13px 0 22px; }
   .ref-page-title { align-items: start; flex-direction: column; gap: 10px; margin: 20px 0 13px; }
   .ref-sheet-backdrop { padding: 0; }

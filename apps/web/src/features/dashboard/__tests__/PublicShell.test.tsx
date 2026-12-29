@@ -15,7 +15,7 @@ import { LiveProvider } from '@/lib/live/provider';
 import { PublicShell } from '../PublicShell';
 import { ConnectionBadge } from '../ConnectionBadge';
 import { useTournament } from '../useTournament';
-import { THEME_STORAGE_KEY } from '../theme';
+import { THEME_STORAGE_KEY, applyStoredTheme } from '@/lib/theme';
 import { MatchesTab, PlayerViewTab, PlayoffsTab, GroupsTab, TablesTab } from '../tabs';
 import '@/lib/i18n';
 
@@ -108,7 +108,7 @@ beforeEach(() => {
   // No session anywhere: no personal link or PIN note in this browser, and the admin check says no.
   adminSessionMock.mockReset().mockResolvedValue(false);
   localStorage.clear();
-  document.documentElement.className = '';
+  applyStoredTheme();
 });
 
 afterEach(() => {
@@ -233,6 +233,7 @@ describe('PLT-012 items 1 and 4: dark by default, light on the toggle, kept', ()
 
   it('PLT-012 item 4: a stored light choice is used on the next visit', async () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    applyStoredTheme();
     renderShell('/tables');
     await screen.findByText('Bratislava');
     expect(document.documentElement.classList.contains('light')).toBe(true);

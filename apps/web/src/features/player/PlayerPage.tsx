@@ -33,6 +33,7 @@ import { usePublicSponsors } from '../sponsors/public-sponsors';
 import { SignInLinks } from '../tournament-site/SignInLinks';
 import { useTournamentId } from '@/lib/tournament-path';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /** The page asks again every 30 s (a match with no table yet is not on the live feed). */
 export const PLAYER_POLL_MS = 30_000;
@@ -223,6 +224,7 @@ export function PlayerPage({
           <a className="register-back-link" href={`/t/${encodeURIComponent(tournamentId)}/tables`}>
             <ArrowLeft aria-hidden="true" /> {t('page.back')}
           </a>
+          <ThemeToggle />
         </div>
       </header>
 

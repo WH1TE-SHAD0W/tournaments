@@ -27,17 +27,20 @@
 .tv-projector .tv-live.tv-offline { border-color: var(--projector-called); color: var(--projector-called); background: none; }
 .tv-wall-paused { border-radius: 6px; padding: 8px 12px; color: var(--projector-bar); background: var(--projector-text); font-size: 14px; font-weight: 800; line-height: 1.2; letter-spacing: .05em; white-space: nowrap; }
 
-/* The toggle of the two looks. In today's look it stands left of "NAŽIVO", out of the flow, so the header is unchanged. */
+/* The toggles of the theme (PLT-012 item 5) and of the two looks. In today's look they stand left of "NAŽIVO", out of the flow, so the header is unchanged. */
 .tv-header-side { position: relative; flex: none; display: flex; align-items: center; gap: 12px; }
+.tv-header-toggles { display: flex; align-items: center; gap: 8px; }
+.tv-header .theme-button { width: 44px; height: 44px; margin: 0; border-color: var(--border); padding: 0; background: var(--surface); }
+.tv-header-toggles svg { width: 18px; height: 18px; flex: none; }
 .tv-look-toggle { box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; font: 600 12px 'Geist Mono', monospace; white-space: nowrap; cursor: pointer; }
-.tv-look-toggle svg { width: 18px; height: 18px; flex: none; }
-.tv-projector .tv-look-toggle { border: 2px solid var(--projector-control-line); border-radius: 8px; color: var(--projector-text); background: var(--projector-control); font: 800 12px 'Geist Variable', 'Geist', sans-serif; }
-.tv-look-toggle:hover { border-color: var(--primary); }
+.tv-projector .tv-header-toggles > button { border: 2px solid var(--projector-control-line); border-radius: 8px; color: var(--projector-text); background: var(--projector-control); }
+.tv-projector .tv-look-toggle { font: 800 12px 'Geist Variable', 'Geist', sans-serif; }
+.tv-header .tv-header-toggles > button:hover { border-color: var(--primary); }
 @media not ((min-width: 1024px) and (min-height: 600px)) { .tv-header { flex-wrap: wrap; row-gap: 8px; } }
 @media (min-width: 1024px) and (min-height: 600px) {
-  .tv-look-toggle { opacity: 0; pointer-events: none; transition: opacity .3s; }
-  .tv-look-toggle[data-awake='true'] { opacity: 1; pointer-events: auto; }
-  .tv-mode:not(.tv-projector) .tv-look-toggle { position: absolute; top: 50%; right: calc(100% + 16px); transform: translateY(-50%); }
+  .tv-header-toggles > button { opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .tv-header-toggles > button[data-awake='true'] { opacity: 1; pointer-events: auto; }
+  .tv-mode:not(.tv-projector) .tv-header-toggles { position: absolute; top: 50%; right: calc(100% + 16px); transform: translateY(-50%); }
   /* One height on every page, so the room below and the split of the standings never change (item 3). */
   .tv-projector > .tv-header { height: 72px; flex-wrap: nowrap; }
   .tv-projector .tv-wall-progress { flex: none; flex-wrap: nowrap; }
@@ -48,7 +51,7 @@
   .tv-projector .brand > span:last-child, .tv-projector .tv-wall-rule { display: none; }
   .tv-projector .tv-look-toggle { max-width: 100px; padding-block: 0; white-space: normal; }
 }
-@media (prefers-reduced-motion: reduce) { .tv-look-toggle { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tv-header-toggles > button { transition: none; } }
 
 /* The accent alone is too light for a focus ring on the light bars. */
 .tv-projector :is(button, a):focus-visible { outline-color: var(--projector-accent-text) !important; }

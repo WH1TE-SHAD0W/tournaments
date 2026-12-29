@@ -180,6 +180,31 @@ describe('DSH-007 AC18: the toggle in the top panel', () => {
   });
 });
 
+describe("PLT-012 AC5: the theme's toggle in the top panel", () => {
+  const themeToggle = () => document.querySelector<HTMLButtonElement>('header .theme-button')!;
+
+  it.each(['standard', 'projector'] as const)('PLT-012 AC5, DSH-007 AC14: it stands beside the look\'s toggle, hides with the controls and switches the app (%s)', async (look) => {
+    writeTvLook('t1', look);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    renderTab(<TvScreen />);
+    await screen.findAllByText('Mária Kováčová');
+    expect(themeToggle().nextElementSibling).toBe(toggle());
+    const press = () => {
+      fireEvent.pointerDown(themeToggle());
+      fireEvent.click(themeToggle(), { detail: 1 });
+    };
+    const before = document.documentElement.classList.contains('light');
+    expect(themeToggle().dataset.awake).toBe('false');
+    press();
+    expect(themeToggle().dataset.awake).toBe('true');
+    expect(document.documentElement.classList.contains('light')).toBe(before);
+    press();
+    expect(document.documentElement.classList.contains('light')).toBe(!before);
+    await act(async () => { await vi.advanceTimersByTimeAsync(TV_CONTROLS_MS + 100); });
+    expect(themeToggle().dataset.awake).toBe('false');
+  });
+});
+
 describe('DSH-007 AC18: the projector mode shows the same pages', () => {
   beforeEach(() => writeTvLook('t1', 'projector'));
 

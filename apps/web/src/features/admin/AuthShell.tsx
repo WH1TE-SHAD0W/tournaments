@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /** Page shell shared by the admin sign-in and password reset screens (composed from the prototype's referee PIN screen). */
 export function AuthShell({
@@ -28,6 +29,7 @@ export function AuthShell({
           <BrandLogo className="admin-signin-mark" />
           <span>{t('signIn.brand')}</span>
         </Link>
+        <ThemeToggle className="ml-auto" />
       </header>
 
       <section className="admin-signin-layout">

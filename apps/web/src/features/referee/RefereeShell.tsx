@@ -9,6 +9,7 @@ import { SignInLinks } from "../tournament-site/SignInLinks";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 /**
  * The referee pages' frame: the header of the prototype (brand, event, offline badge, public link). `signedIn`: the page
@@ -37,8 +38,9 @@ export function RefereeShell({ offline = false, signedIn, children }: { offline?
             // The session is over, so the "points are waiting" question cannot keep the referee here.
             onSignedOut={(role) => (role === "referee" ? router.navigate({ ...pin, replace: true, ignoreBlocker: true }) : undefined)}
           />
-          {offline && <span className="ref-offline-badge" role="status"><WifiOff />{t("list.offline")}</span>}
+          {offline && <span className="ref-offline-badge" role="status"><WifiOff /><span className="max-[360px]:sr-only">{t("list.offline")}</span></span>}
           <Link className="ref-public-link" to="/t/$tournamentId/tables" params={{ tournamentId }}>{t("list.link_public")}</Link>
+          <ThemeToggle />
         </div>
       </header>
       {children}
