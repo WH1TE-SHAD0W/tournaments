@@ -72,7 +72,7 @@ function Card({
           style={{ '--label-length': Math.max(1, table.label.length) } as CSSProperties}
         >
           <span className={`font-extrabold uppercase leading-none tracking-[0.14em] ${TABLE_WORD[density]}`}>{t('projector.table')}</span>
-          <span className="tv-wall-label mt-1 max-w-full text-center font-extrabold leading-[0.9] tracking-tight tabular-nums">{table.label}</span>
+          <span className="tv-wall-label mt-1 font-projector max-w-full text-center font-extrabold leading-[0.9] tracking-tight tabular-nums">{table.label}</span>
           {format && <span className="mt-2 font-mono text-[10px] font-extrabold uppercase tracking-wider min-[1600px]:text-xs">{format}</span>}
         </div>
         <div className={`flex min-w-0 flex-1 flex-col justify-between ${BODY_PADDING[density]}`}>{children}</div>
@@ -193,9 +193,9 @@ function MatchCard({
           </PlayerName>
         </div>
         <div className="flex shrink-0 items-center gap-2 tabular-nums" aria-hidden="true">
-          <span className={`tv-wall-sets text-center font-extrabold leading-none text-projector-figure ${SETS_COL[density]} ${SETS_TEXT[density]}`}>{sets}</span>
+          <span className={`tv-wall-sets text-center font-projector font-extrabold leading-none text-projector-figure ${SETS_COL[density]} ${SETS_TEXT[density]}`}>{sets}</span>
           <span
-            className={`tv-wall-points flex items-center justify-center rounded-lg border-2 py-0.5 font-extrabold leading-[0.9] tracking-[-0.04em] ${POINTS_COL[density]} ${POINTS_TEXT[density]} ${
+            className={`tv-wall-points font-projector flex items-center justify-center rounded-lg border-2 py-0.5 font-extrabold leading-[0.9] tracking-[-0.04em] ${POINTS_COL[density]} ${POINTS_TEXT[density]} ${
               finished ? 'border-transparent text-projector-text' : 'border-projector-score-line bg-projector-score text-projector-on-score'
             }`}
           >
@@ -233,7 +233,7 @@ function MatchCard({
         >
           <TimerReset aria-hidden="true" className="h-6 w-6 shrink-0 text-projector-accent-text" />
           <span className={`min-w-0 flex-1 break-words font-extrabold tracking-[-0.02em] ${PLAYER_TEXT[density]}`}>{timeoutSide && nameOf(timeoutSide)}</span>
-          <strong className={`shrink-0 font-extrabold leading-none tabular-nums text-projector-figure ${SETS_TEXT[density]}`}>{formatElapsed(timeoutLeft)}</strong>
+          <strong className={`shrink-0 font-projector font-extrabold leading-none tabular-nums text-projector-figure ${SETS_TEXT[density]}`}>{formatElapsed(timeoutLeft)}</strong>
         </div>
       )}
       {(running || before.length > 0) && (

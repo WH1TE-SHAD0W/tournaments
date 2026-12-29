@@ -4,7 +4,7 @@
  * is `--font-projector` (theme.css). `--fit` and the figures' widths suit its letters: a condensed face can have a larger
  * `--fit` and narrower columns.
  */
-.tv-playoff { --fit: 150cqw; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.tv-playoff { --fit: 205cqw; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .tv-playoff-column { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .tv-playoff-heading { flex: none; min-height: 28px; margin: 0; padding: 0 4px; color: var(--projector-accent-text); font: 800 clamp(20px, 1.25vw, 26px)/1.1 var(--font-projector); letter-spacing: .06em; text-transform: uppercase; }
 .tv-playoff-matches { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, auto); gap: 8px; }
@@ -14,11 +14,11 @@
 /* The type of a match: three or more in a column, or two. */
 .tv-playoff-match {
   --name: clamp(1.85rem, min(3.3vw, 6.1vh), 4.4rem); --won: clamp(2.6rem, min(4.4vw, 7.8vh), 5.75rem); --points: clamp(2.8rem, min(4.8vw, 8.2vh), 6.1rem); --table: clamp(3.25rem, min(5.5vw, 9.6vh), 7.25rem);
-  --won-width: clamp(2.5rem, 3.8vw, 4.75rem); --points-width: clamp(4.2rem, 6.9vw, 8.5rem); --rail: clamp(56px, 5vw, 96px); --dot: clamp(12px, 1vw, 20px);
+  --won-width: clamp(2.5rem, 3.8vw, 4.75rem); --points-width: clamp(3.6rem, 5.3vw, 6.8rem); --rail: clamp(56px, 5vw, 96px); --dot: clamp(12px, 1vw, 20px);
 }
 .tv-playoff-match[data-compact='false'] {
   --name: clamp(2.2rem, min(4.3vw, 8.2vh), 5.85rem); --won: clamp(3.2rem, min(6.6vw, 12vh), 8.5rem); --points: clamp(3.4rem, min(7.2vw, 13vh), 9.25rem); --table: clamp(3.75rem, min(7.8vw, 14vh), 10rem);
-  --won-width: clamp(3rem, 5.4vw, 6.8rem); --points-width: clamp(5rem, 10vw, 12.5rem); --rail: clamp(64px, 6.8vw, 130px); --dot: clamp(14px, 1.2vw, 24px);
+  --won-width: clamp(3rem, 5.4vw, 6.8rem); --points-width: clamp(4rem, 7.6vw, 9.6rem); --rail: clamp(64px, 6.8vw, 130px); --dot: clamp(14px, 1.2vw, 24px);
 }
 /* A name is as large as the design has it, or as its box is wide: a long one gets smaller, never cut off. */
 .tv-playoff-name-box { container-type: inline-size; }

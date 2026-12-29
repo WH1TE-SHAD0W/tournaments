@@ -9,7 +9,7 @@ function Figure({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-baseline gap-2 whitespace-nowrap">
       <dt className="text-xs font-bold text-projector-muted min-[1600px]:text-sm">{label}</dt>
-      <dd className="m-0 text-3xl font-extrabold leading-none tabular-nums text-projector-text min-[1600px]:text-4xl">{value}</dd>
+      <dd className="m-0 font-projector text-3xl font-extrabold leading-none tabular-nums text-projector-text min-[1600px]:text-4xl">{value}</dd>
     </div>
   );
 }
@@ -23,7 +23,7 @@ function Matches({ progress }: { progress: Progress }) {
   const percent = progressPercent(played, total);
   return (
     <div className="flex items-center gap-3">
-      <strong aria-hidden="true" className="text-3xl font-extrabold leading-none tabular-nums text-projector-text min-[1600px]:text-4xl">
+      <strong aria-hidden="true" className="font-projector text-3xl font-extrabold leading-none tabular-nums text-projector-text min-[1600px]:text-4xl">
         {percent}{td('progress.percentSign')}
       </strong>
       <div className="flex min-w-[165px] flex-col gap-1">
@@ -86,7 +86,7 @@ export function ProjectorHeader({
       {pill && (
         <div className="tv-wall-page flex shrink-0 items-baseline gap-1.5 whitespace-nowrap" data-page={pill.page}>
           <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-projector-muted">{t('projector.page')}</span>{' '}
-          <span className="text-3xl font-extrabold leading-none tabular-nums text-projector-figure min-[1600px]:text-4xl">{t('projector.pageOf', pill)}</span>
+          <span className="font-projector text-3xl font-extrabold leading-none tabular-nums text-projector-figure min-[1600px]:text-4xl">{t('projector.pageOf', pill)}</span>
         </div>
       )}
     </>

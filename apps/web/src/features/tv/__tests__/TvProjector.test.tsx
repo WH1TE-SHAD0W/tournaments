@@ -217,6 +217,22 @@ describe('DSH-007 AC18: the projector mode shows the same pages', () => {
     expect(document.querySelector('.tv-wall-page')!.textContent).toBe('Strana 1 / 2');
   });
 
+  it("DSH-007 AC18, I18N-004: the card's and the header's figures are in Barlow Condensed, and nothing of today's look is", async () => {
+    const big = card();
+    for (const selector of ['.tv-wall-label', '.tv-wall-sets', '.tv-wall-points']) {
+      const figures = [...big.querySelectorAll(selector)];
+      expect(figures.length, selector).toBeGreaterThan(0);
+      for (const figure of figures) expect(figure.classList.contains('font-projector'), selector).toBe(true);
+    }
+    expect(big.querySelector('.tv-wall-player')!.closest('.font-projector')).toBeNull();
+    cleanup();
+    renderTab(<TvScreen />);
+    const header = within(document.querySelector('header')!);
+    for (const figure of ['70', '64']) expect((await header.findByText(figure)).classList.contains('font-projector')).toBe(true);
+    fireEvent.click(toggle());
+    expect(document.querySelector('.font-projector')).toBeNull();
+  });
+
   it('DSH-007 AC18, AC10: a paused TV says so in the header', async () => {
     renderTab(<TvScreen />);
     fireEvent.click(await screen.findByRole('button', { name: 'Pozastaviť' }));
