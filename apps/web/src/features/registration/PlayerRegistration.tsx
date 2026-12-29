@@ -14,6 +14,7 @@ import { handOverPublicName, handOverRegistrationStatus } from "@/lib/registrati
 import { loadPublicConfig, reloadPublicConfig, TURNSTILE_TEST_SITE_KEY, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTheme } from "@/lib/theme";
 import "@/styles/registration-rally.css";
 
 declare global {
@@ -99,6 +100,7 @@ export function PlayerRegistration({
   const submittingRef = useRef(false);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const wasBlockedRef = useRef(false);
+  const { theme } = useTheme();
   const widgetIdRef = useRef<string | undefined>(undefined);
   // What stands in the widget's place: a loading text, the widget, or, when it did not arrive in time (#1531, #1576),
   // the "could not load" message with a button to try again. A late script still replaces the message with the widget.
@@ -159,6 +161,7 @@ export function PlayerRegistration({
 
   // The Turnstile widget lives exactly as long as its container (REG-002 AC3, #1529): a ref callback, because its
   // clean-up runs while the element is still on the page, which `turnstile.remove` needs; an effect's runs too late.
+  // Cloudflare cannot recolour a drawn widget, so a change of the app's theme draws a new one (PLT-012 item 5).
   const turnstileContainer = useCallback(
     (container: HTMLDivElement | null) => {
       if (!container || !siteKey) return;
@@ -185,7 +188,7 @@ export function PlayerRegistration({
               setTurnstileToken("");
               setErrors(curr => ({ ...curr, turnstile: t("errors.turnstileFailed") }));
             },
-            theme: 'auto',
+            theme,
           });
           widgetIdRef.current = widgetId;
           drawn = true;
@@ -248,7 +251,7 @@ export function PlayerRegistration({
         }
       };
     },
-    [siteKey, t],
+    [siteKey, t, theme],
   );
 
   const retryWidget = () => {
@@ -422,7 +425,7 @@ export function PlayerRegistration({
         <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground max-[520px]:hidden!"><span className="register-live-dot shrink-0 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>
         <div className="flex items-center gap-1">
           <SignInLinks tournamentId={tournamentId} />
-          <Link className="register-back-link flex items-center gap-1 whitespace-nowrap text-sm text-primary hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4 max-[360px]:hidden" /> {t("liveTourney")}</Link>
+          <Link className="register-back-link flex items-center gap-1 whitespace-nowrap text-sm text-accent-text hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4 max-[360px]:hidden" /> {t("liveTourney")}</Link>
           <ThemeToggle className="max-[520px]:-mr-2" />
         </div>
       </header>
@@ -433,16 +436,16 @@ export function PlayerRegistration({
             <span className="registration-edition-rule h-px w-12 bg-border" />
             <span>{tournamentInfo?.date.slice(0, 4)}</span>
           </div>
-          <p className="player-eyebrow text-xs font-bold tracking-widest text-primary uppercase">{t("editionSubtitle")}</p>
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-none">{t("headlineFirst")}<br /><span className="text-primary">{t("headlineSecond")}</span></h1>
+          <p className="player-eyebrow text-xs font-bold tracking-widest text-accent-text uppercase">{t("editionSubtitle")}</p>
+          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-none">{t("headlineFirst")}<br /><span className="text-accent-text">{t("headlineSecond")}</span></h1>
           <p className="registration-description text-muted-foreground text-lg">{t("description")}</p>
           <div className="registration-fact-list flex flex-col gap-4 mt-2">
             <div className="registration-fact flex items-start gap-4">
-              <span className="registration-fact-icon p-3 rounded-lg bg-primary/10 text-primary"><Trophy className="w-6 h-6" /></span>
+              <span className="registration-fact-icon p-3 rounded-lg bg-primary/10 text-accent-text"><Trophy className="w-6 h-6" /></span>
               <div><strong className="block text-base">{t("fact1Title")}</strong><span className="text-sm text-muted-foreground">{t("fact1Desc")}</span></div>
             </div>
             <div className="registration-fact flex items-start gap-4">
-              <span className="registration-fact-icon p-3 rounded-lg bg-primary/10 text-primary"><Table2 className="w-6 h-6" /></span>
+              <span className="registration-fact-icon p-3 rounded-lg bg-primary/10 text-accent-text"><Table2 className="w-6 h-6" /></span>
               <div><strong className="block text-base">{t("fact2Title")}</strong><span className="text-sm text-muted-foreground">{t("fact2Desc")}</span></div>
             </div>
           </div>
@@ -470,12 +473,12 @@ export function PlayerRegistration({
         {!closed && (
         <section hidden={full} className="registration-form-wrap bg-card p-8 rounded-2xl border shadow-sm">
           <div className="registration-form-heading mb-6">
-            <span className="registration-step text-xs font-bold text-primary tracking-wider uppercase block mb-1">{t("step")}</span>
+            <span className="registration-step text-xs font-bold text-accent-text tracking-wider uppercase block mb-1">{t("step")}</span>
             <h2 className="text-2xl font-bold">{t("formHeading")}</h2>
             <p className="text-sm text-muted-foreground mt-1">{t("formSubheading")}</p>
           </div>
           <form className="player-registration-form flex flex-col gap-4" onSubmit={submit} noValidate>
-            {errors.form && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm font-medium" role="alert">{errors.form}</div>}
+            {errors.form && <div className="p-3 rounded-lg bg-destructive/10 text-danger-text text-sm font-medium" role="alert">{errors.form}</div>}
             
             <div className="player-form-field flex flex-col gap-1.5">
               <label htmlFor="player-name" className="text-sm font-semibold flex justify-between">
@@ -493,7 +496,7 @@ export function PlayerRegistration({
                 aria-describedby={errors.name ? "player-name-error" : "player-name-hint"}
                 className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
-              {errors.name ? <span className="field-error text-xs text-destructive" id="player-name-error">{errors.name}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-name-hint">{t("nameHint")}</span>}
+              {errors.name ? <span className="field-error text-xs text-danger-text" id="player-name-error">{errors.name}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-name-hint">{t("nameHint")}</span>}
             </div>
 
             <label className="flex items-center gap-2 text-sm font-medium cursor-pointer min-h-11 -my-3 self-start">
@@ -503,7 +506,7 @@ export function PlayerRegistration({
                 type="checkbox"
                 checked={showName}
                 onChange={(event) => { setShowName(event.target.checked); setErrors((current) => ({ ...current, nickname: undefined })) }}
-                className="w-4 h-4 rounded border-primary text-primary focus:ring-primary"
+                className="w-4 h-4 rounded border-primary text-accent-text focus:ring-primary"
               />
               <span>{t("showNameLabel")}</span>
             </label>
@@ -526,7 +529,7 @@ export function PlayerRegistration({
                   aria-describedby={errors.nickname ? "player-nickname-error" : "player-nickname-hint"}
                   className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                {errors.nickname ? <span className="field-error text-xs text-destructive" id="player-nickname-error" role="alert">{errors.nickname}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-nickname-hint">{t("nickname.hint")}</span>}
+                {errors.nickname ? <span className="field-error text-xs text-danger-text" id="player-nickname-error" role="alert">{errors.nickname}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-nickname-hint">{t("nickname.hint")}</span>}
               </div>
             )}
 
@@ -550,7 +553,7 @@ export function PlayerRegistration({
                   aria-describedby={errors.age ? "player-age-error" : "player-age-hint"}
                   className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                {errors.age ? <span className="field-error text-xs text-destructive" id="player-age-error">{errors.age}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-age-hint">{t("ageHint")}</span>}
+                {errors.age ? <span className="field-error text-xs text-danger-text" id="player-age-error">{errors.age}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-age-hint">{t("ageHint")}</span>}
               </div>
 
               <div className="player-form-field flex flex-col gap-1.5">
@@ -575,7 +578,7 @@ export function PlayerRegistration({
                   </select>
                   <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                 </div>
-                {errors.sex && <span className="field-error text-xs text-destructive" id="player-sex-error">{errors.sex}</span>}
+                {errors.sex && <span className="field-error text-xs text-danger-text" id="player-sex-error">{errors.sex}</span>}
               </div>
             </div>
 
@@ -600,7 +603,7 @@ export function PlayerRegistration({
                   aria-describedby={errors.phone ? "player-phone-error" : "player-phone-hint"}
                   className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                {errors.phone ? <span className="field-error text-xs text-destructive" id="player-phone-error" role="alert">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
+                {errors.phone ? <span className="field-error text-xs text-danger-text" id="player-phone-error" role="alert">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
               </div>
             )}
 
@@ -623,7 +626,7 @@ export function PlayerRegistration({
                   aria-describedby={errors.email ? "player-email-error" : "player-email-hint"}
                   className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                {errors.email ? <span className="field-error text-xs text-destructive" id="player-email-error" role="alert">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
+                {errors.email ? <span className="field-error text-xs text-danger-text" id="player-email-error" role="alert">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
               </div>
             )}
               </div>
@@ -636,11 +639,11 @@ export function PlayerRegistration({
                     type="checkbox"
                     checked={parentConsent}
                     onChange={(e) => { setParentConsent(e.target.checked); setErrors(curr => ({ ...curr, parentConsent: undefined })) }}
-                    className="w-4 h-4 rounded border-primary text-primary focus:ring-primary"
+                    className="w-4 h-4 rounded border-primary text-accent-text focus:ring-primary"
                   />
                   <span>{t("parentConsentLabel")}</span>
                 </label>
-                {errors.parentConsent && <span className="field-error text-xs text-destructive">{errors.parentConsent}</span>}
+                {errors.parentConsent && <span className="field-error text-xs text-danger-text">{errors.parentConsent}</span>}
               </div>
             )}
 
@@ -650,11 +653,11 @@ export function PlayerRegistration({
               <span className="registration-check-loading text-sm text-muted-foreground text-center" role="status">{widgetPossible && widget === "loading" ? t("turnstileLoading") : null}</span>
               {(!widgetPossible || widget === "failed") && (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
-                  <span className="text-sm text-destructive">{t(keyState.status === "not-set-up" ? "notSetUpText" : "notReadyText")}</span>
+                  <span className="text-sm text-danger-text">{t(keyState.status === "not-set-up" ? "notSetUpText" : "notReadyText")}</span>
                   <button type="button" className="registration-not-ready-retry min-h-11 px-4 text-sm underline" onClick={widgetPossible ? retryWidget : retryKey}>{t("tryAgainBtn")}</button>
                 </div>
               )}
-              {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
+              {errors.turnstile && <span className="field-error text-xs text-danger-text text-center" role="alert">{errors.turnstile}</span>}
             </div>
 
             <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting || !siteKey || widget === "failed"} aria-busy={submitting}>
@@ -664,7 +667,7 @@ export function PlayerRegistration({
           {/* REG-002 AC2, PRV-002 AC1: why each field is collected, that names and results are kept, how to ask for deletion.
               The optional fields' purpose lines show only while the admin has turned those fields on. */}
           <div className="registration-security-note registration-data-notice flex items-start gap-2 text-xs text-muted-foreground mt-6 pt-4 border-t">
-            <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-500" aria-hidden="true" />
+            <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-confirm-text" aria-hidden="true" />
             <div className="flex flex-col gap-1.5">
               <p className="font-semibold text-foreground">{t("dataUseTitle")}</p>
               <p>{t(showName ? "purposeName" : "purposeNameHidden")}</p>
@@ -677,7 +680,7 @@ export function PlayerRegistration({
               <p>{t("retentionNote")}</p>
               <p>
                 {t("deletionPrefix")}{" "}
-                <a className="registration-deletion-link inline-flex min-h-11 items-center text-primary underline" href="https://www.skstvo.sk" target="_blank" rel="noopener noreferrer">{t("deletionLink")}</a>
+                <a className="registration-deletion-link inline-flex min-h-11 items-center text-accent-text underline" href="https://www.skstvo.sk" target="_blank" rel="noopener noreferrer">{t("deletionLink")}</a>
               </p>
             </div>
           </div>

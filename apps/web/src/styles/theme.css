@@ -24,6 +24,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-accent-text: var(--accent-text);
+  --color-danger-text: var(--danger-text);
+  --color-confirm-text: var(--confirm-text);
   --font-sans: 'Geist Variable', 'Geist', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
   --color-projector-match-line: var(--projector-match-line);
@@ -130,7 +133,7 @@
   --foreground: #15151D;
   --muted-foreground: #656575;
   --primary: #FF6A13;
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #15151D; /* white on the orange is 2.9:1 */
   --primary-gradient: linear-gradient(135deg, #FF8A1F, #FF4D12);
   --success: #22C55E;
   --warning: #CA8A04;
@@ -185,6 +188,20 @@
   button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 }
 
-/* Orange for small text: the accent itself is 2.9:1 on white, so the light theme uses a darker orange (4.5:1 or more). */
-:root, .dark { --accent-text: var(--primary); }
-.light, .light-mode { --accent-text: #B43E00; }
+/* Colours for small text (PLT-012, #1713). The dark theme keeps the plain accent and state colours. On the light theme
+   those are about 2 to 4.4:1 on the page, so each has a darker shade that reaches 4.5:1 on every light surface.
+   `--confirm-text` is the registration screens' green. */
+:root, .dark {
+  --accent-text: var(--primary);
+  --success-text: var(--success);
+  --warning-text: var(--warning);
+  --danger-text: var(--danger);
+  --confirm-text: oklch(69.6% 0.17 162.48);
+}
+.light, .light-mode {
+  --accent-text: #B43E00;
+  --success-text: #166534;
+  --warning-text: #854D0E;
+  --danger-text: #B91C1C;
+  --confirm-text: #166534;
+}

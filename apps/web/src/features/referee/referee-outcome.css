@@ -1,6 +1,6 @@
 /* The walkover, no-show timer and issue flag (SCO-010, SCO-011). Tap targets are at least 44 px with margin between them. */
 .ref-outcome-alert { display: flex; gap: 8px; align-items: flex-start; border: 1px solid color-mix(in srgb, var(--danger), transparent 60%); border-radius: 5px; padding: 10px; color: var(--foreground); font-size: 12px; line-height: 1.5; }
-.ref-outcome-alert svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--danger); }
+.ref-outcome-alert svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--danger-text); }
 .ref-outcome-action { min-height: 48px; margin-top: 10px; }
 .ref-sheet-content .ref-sheet-text-button.ref-outcome-action { min-height: 44px; min-width: 44px; margin-top: 4px; }
 .ref-sheet-content .ref-outcome-action + .ref-outcome-action { margin-top: 6px; }
@@ -21,7 +21,7 @@
   padding: 0 12px;
   border: 1px solid var(--primary);
   border-radius: 5px;
-  color: var(--primary);
+  color: var(--accent-text);
   background: var(--background);
   font-size: 13px;
   font-weight: 650;

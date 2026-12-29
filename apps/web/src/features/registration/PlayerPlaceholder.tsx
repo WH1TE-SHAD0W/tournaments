@@ -12,6 +12,8 @@ import {
 } from '@/lib/personal-link';
 import { PlayerPage } from '@/features/player/PlayerPage';
 import type { PlayerPageData } from '@/features/player/player-model';
+import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 /**
  * What the server said about one address token. `valid` opens the player page (DSH-006) with that answer;
@@ -133,16 +135,26 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
 
 /**
  * A neutral card in the style of the registration pages' closed panel. Its heading takes focus when it is shown;
- * each kind of notice has its own key, so a change of text moves the focus to the new heading again.
+ * each kind of notice has its own key, so a change of text moves the focus to the new heading again. Above it is the
+ * player page's header with the brand (not a link: the page has none, REG-003)
+ * and the light/dark toggle (PLT-012 item 5).
  */
 function Notice({ heading, children }: { heading: string; children: ReactNode }) {
+  const { t } = useTranslation('player');
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
   return (
-    <main className="player-flow-shell min-h-screen bg-background text-foreground flex items-center justify-center p-4 md:p-8">
-      <section className="registration-blocked bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4 w-full max-w-md">
+    <main className="player-flow-shell min-h-screen bg-background text-foreground flex flex-col items-center">
+      <header className="player-flow-header">
+        <div className="brand">
+          <BrandLogo className="brand-mark" />
+          <span>{t('page.brandName')}<span className="brand-period">{t('page.brandPeriod')}</span></span>
+        </div>
+        <ThemeToggle />
+      </header>
+      <section className="registration-blocked my-auto bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4 w-[calc(100%-2rem)] max-w-md">
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold focus:outline-none">{heading}</h1>
         {children}
       </section>

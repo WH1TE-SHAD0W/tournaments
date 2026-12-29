@@ -23,5 +23,5 @@
 .match-editor button svg { width: 14px; height: 14px; }
 .match-editor-knock-on { display: grid; gap: 8px; border: 1px solid var(--warning); border-radius: 6px; padding: 10px 12px; }
 .match-editor-knock-on p { display: flex; gap: 8px; align-items: flex-start; color: var(--foreground); }
-.match-editor-knock-on p svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--warning); }
+.match-editor-knock-on p svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--warning-text); }
 .match-editor-knock-on ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--foreground); font-size: 13px; line-height: 1.5; }

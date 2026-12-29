@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PlayerRegistration } from '../PlayerRegistration';
 import { RpcError } from '@/lib/rpc';
+import { THEME_STORAGE_KEY, applyStoredTheme } from '@/lib/theme';
 
 const mockRegisterPost = vi.fn();
 
@@ -333,5 +334,46 @@ describe('PLT-006 AC1: errors inside the Turnstile script can be read (#1548)', 
     act(() => void script()!.dispatchEvent(new Event('error')));
     fireEvent.click(screen.getByRole('button', { name: 'tryAgainBtn' }));
     expect(script()!.getAttribute('crossorigin')).toBe('anonymous');
+  });
+});
+
+describe('PLT-012 AC5: the widget follows the app\'s theme (#1713)', () => {
+  const themes = (turnstile: ReturnType<typeof fakeTurnstile>) =>
+    turnstile.api.render.mock.calls.map(([, options]) => (options as unknown as { theme: string }).theme);
+  const toggle = () => fireEvent.click(document.querySelector('.theme-button')!);
+
+  beforeEach(() => {
+    localStorage.clear();
+    applyStoredTheme();
+  });
+
+  it('PLT-012 AC5: it is drawn in the stored theme, and the toggle replaces it with one in the other', async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    applyStoredTheme();
+    const turnstile = fakeTurnstile();
+    window.turnstile = turnstile.api;
+    mockRegisterPost.mockResolvedValue({ json: async () => ({}) });
+    render(<PlayerRegistration />);
+    await waitFor(() => expect(turnstile.drawn).toHaveLength(1));
+    toggle();
+    expect(themes(turnstile)).toEqual(['light', 'dark']);
+    expect(turnstile.removed).toEqual([{ id: 'widget-1', onPage: true }]);
+    // What was typed stays, and the new widget's token is the one sent.
+    fillAndSend();
+    await waitFor(() => expect(mockRegisterPost).toHaveBeenCalledTimes(1));
+    expect(mockRegisterPost.mock.calls[0]![0].json.cfTurnstileToken).toBe('token-2');
+  });
+
+  it('PLT-012 AC5, REG-002 AC3: a toggle while the script loads or after it failed keeps the form working', async () => {
+    const turnstile = fakeTurnstile();
+    render(<PlayerRegistration />);
+    await siteKeyArrived();
+    toggle();
+    act(() => void script()!.dispatchEvent(new Event('error')));
+    expect(screen.getByText('notReadyText')).toBeTruthy();
+    toggle();
+    act(() => loadScript(turnstile.api));
+    expect(themes(turnstile)).toEqual(['dark']);
+    expect(screen.queryByText('notReadyText')).toBeNull();
   });
 });

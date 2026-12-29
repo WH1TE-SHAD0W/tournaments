@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PlayerPlaceholder } from '../PlayerPlaceholder';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { applyStoredTheme } from '@/lib/theme';
 import { PERSONAL_LINK_STORAGE_KEY, storePersonalLink } from '@/lib/personal-link';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -211,5 +212,28 @@ describe('REG-003 AC4: no token in the address and none stored', () => {
     expect(screen.getByRole('heading', { name: 'needLinkTitle' })).toBeTruthy();
     expect(mockPlayerGet).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('PLT-012 AC5: the personal-link notices have the light/dark toggle (#1713)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it.each([
+    ['notValidTitle', TOKEN, notFound],
+    ['unavailableTitle', TOKEN, () => Promise.reject(new RpcError(503, 'INTERNAL_ERROR'))],
+    ['needLinkTitle', undefined, notFound],
+  ])('PLT-012 AC5: %s', async (title, token, answer) => {
+    localStorage.clear();
+    applyStoredTheme();
+    mockPlayerGet.mockImplementation(answer);
+    renderPlaceholder(<PlayerPlaceholder searchToken={token} />);
+    await screen.findByRole('heading', { name: title });
+    const toggles = document.querySelectorAll('header .theme-button');
+    expect(toggles).toHaveLength(1);
+    fireEvent.click(toggles[0]!);
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+    expect(screen.getByRole('heading', { name: title })).toBeTruthy();
   });
 });

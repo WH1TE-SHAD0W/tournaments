@@ -30,7 +30,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--primary);
+  color: var(--accent-text);
 }
 
 .ref-score-live i {
@@ -138,7 +138,7 @@
   border: 1px dashed color-mix(in srgb, var(--primary), transparent 40%);
   border-radius: 4px;
   padding: 2px 6px;
-  color: var(--primary);
+  color: var(--accent-text);
   font: 650 9px "Geist Mono", monospace;
 }
 
@@ -295,7 +295,7 @@
 .ref-finish-match-sets li { padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; }
 
 /* SCO-005 AC2: the serve marker reuses the look of the pending chip (dashed primary frame, prototype badge size). */
-.ref-serve-chip { display: inline-flex; align-self: flex-start; margin-top: 6px; padding: 2px 7px; border: 1px dashed color-mix(in srgb, var(--primary), transparent 40%); border-radius: 4px; color: var(--primary); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.ref-serve-chip { display: inline-flex; align-self: flex-start; margin-top: 6px; padding: 2px 7px; border: 1px dashed color-mix(in srgb, var(--primary), transparent 40%); border-radius: 4px; color: var(--accent-text); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
 /* SCO-014 AC2: the running set and match times sit in the prototype's timer strip. */
 .ref-match-timers { justify-content: space-between; }
 /* #1448: the match time's label and value have the set time's style (the prototype's timer strip) on every screen. */
@@ -337,7 +337,7 @@
   font-size: 72px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--primary);
+  color: var(--accent-text);
 }
 
 .ref-timeout-inner .ref-primary-button {
@@ -415,7 +415,7 @@
 }
 
 .ref-player-card .ref-current-points {
-  color: var(--primary);
+  color: var(--accent-text);
   /* Fallback for a browser without container query units (the next line is dropped there). */
   font: 700 96px "Geist Mono", monospace;
   font: 700 min(92cqh, 160cqw) "Geist Mono", monospace;
