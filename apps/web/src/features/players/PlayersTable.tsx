@@ -7,6 +7,7 @@ import { ClubToggle } from './ClubToggle';
 import type { PlayersSort, SortKey } from './players-sort';
 import { DetectionFlag, VerificationValue } from './SstzCells';
 import { PlayerName } from "@/components/PlayerName";
+import { formatRegistered } from '@/lib/format';
 
 /**
  * What the division lookup knows: still loading, failed, or the names by id. An id missing from a loaded lookup
@@ -149,6 +150,8 @@ function PlayerRow({
         <DivisionCell divisionId={player.divisionId} lookup={lookup} />
       </td>
       <td>{player.phase ?? 1}</td>
+      {/* ADM-003 item 10: when the player registered or was added; admin-only, like the rest of the list. */}
+      <td className="admin-registered">{player.createdAt === null ? <EmptyValue /> : formatRegistered(player.createdAt)}</td>
       <td className="admin-row-actions">
         <button type="button" className="admin-secondary-button" aria-label={t('row.editLabel', { name: player.name })} disabled={editDisabled} onClick={(event) => onEdit(player, event.currentTarget)}>
           <Pencil aria-hidden="true" />
@@ -274,6 +277,7 @@ export function PlayersTable({
             <SortHeader column="source" sort={sort} onSort={onSort} />
             <SortHeader column="division" sort={sort} onSort={onSort} />
             <SortHeader column="phase" sort={sort} onSort={onSort} />
+            <SortHeader column="registered" sort={sort} onSort={onSort} />
             <th scope="col">
               <span className="sr-only">{t('columns.actions')}</span>
             </th>

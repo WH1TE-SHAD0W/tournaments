@@ -41,6 +41,20 @@ export function formatDateTime(date: Date | string | number): string {
 }
 
 /**
+ * ADM-003 item 10: day, month and time (e.g. "28. 12. 14:05"), with the year only when it is not this year's.
+ */
+export function formatRegistered(date: Date | string | number, now: Date = new Date()): string {
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '';
+  const day = new Intl.DateTimeFormat(LOCALE, {
+    day: 'numeric',
+    month: 'numeric',
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  }).format(d);
+  return `${day} ${formatTime(d)}`;
+}
+
+/**
  * Format a number according to sk-SK locale.
  */
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
