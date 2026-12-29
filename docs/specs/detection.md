@@ -218,7 +218,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   by default (#1658).
 
 ### DET-006 The console has a "Detekcie" section
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** the section (items 1 to 11) by #1662 (`apps/web/src/features/detection/`; tests `DetectionsScreen.test.tsx`,
   `e2e/admin-detections.spec.ts`); of item 10, waking the worker by #1659 (`nudgeQueue` in `apps/server/src/modules/detection/queue.ts`,
   tests `queue.test.ts` and `worker.test.ts`); the server part of items 1 to 7 and 10 by #1660 (`/api/admin/t/<id>/detections`:
@@ -250,7 +250,10 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
      **"Označení"** by default: only the players flagged in the players list (red or orange, DET-007 items 1 and 2). Its
      other values are each group of item 2 and "Všetci". The search finds players by name, ignoring case and diacritics
      (I18N-006), and searches all the players whatever the filter, so the desk finds anyone at once; clearing it brings the
-     filter back. The groups' counts always count all players.
+     filter back. The groups' counts always count all players. When the search or the filter hides some of a group's
+     players, its header says how many are shown (e.g. "Bez zhody · 15 · zobrazení 0"), and an open group whose players
+     are all hidden says so in one line with a button **"Zobraziť všetkých"** that sets the filter to "Všetci" and clears
+     the search, so the desk never takes a hidden group for an empty one.
   10. A button **"Spustiť teraz"** nudges the background check: the queue starts its next search at once instead of
      waiting for its next round, and a queue stopped by a refusal (DET-003 item 5) starts again. It adds no players (that is
      "Skontrolovať všetkých") and never breaks DET-003: no second search at the same time, at least the 6-second pause
@@ -276,7 +279,7 @@ country's register, and the toggle's third state and the SSTZ pool with its cate
   new players) settled by default. 2026-12-28: owner: "when nobody found comes back it puts a green flag on the person in
   the sstz tab": item 11; its colour, text and that it stays in "Detekcie" settled by default.
   2026-12-28: the second Default settled by default (#1660).
-  2026-12-28: items 1 to 11 delivered by #1659, #1660 and #1662; status implemented.
+  2026-12-28: items 1 to 11 delivered by #1659, #1660 and #1662; status implemented. 2026-12-29: owner's request (#1723): item 9 shows when the filter hides a group's players; settled by default. Status back to accepted until its build.
 
 ### DET-007 The players list flags likely registered players by itself
 - **Status:** implemented
