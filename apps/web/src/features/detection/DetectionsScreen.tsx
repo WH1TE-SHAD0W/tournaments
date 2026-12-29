@@ -120,6 +120,14 @@ export function DetectionsScreen({ playerId, onShowAll }: { playerId?: string; o
   const showAll = () => {
     if (playerId) onShowAll?.();
   };
+  /** DET-006 item 9: from a group whose players are all hidden. The licence select is a filter too, or they would stay hidden. */
+  const showHidden = (group: DetectionGroup) => {
+    setSearch('');
+    setFilter('all');
+    setLicenceFilter('');
+    showAll();
+    setOpened({ ...opened, [group]: true });
+  };
   const narrowed = only !== undefined || search.trim() !== '' || licence !== '' || (filter !== 'marked' && filter !== 'all');
   const isOpen = (group: DetectionGroup) => opened[group] ?? (narrowed || group === 'to_check');
   const SortIcon = sort === 'asc' ? ArrowUp : sort === 'desc' ? ArrowDown : ArrowUpDown;
@@ -243,10 +251,24 @@ export function DetectionsScreen({ playerId, onShowAll }: { playerId?: string; o
                     <button type="button" aria-expanded={open} onClick={() => setOpened({ ...opened, [group]: !open })}>
                       <Chevron aria-hidden="true" />
                       {/* Items 2 and 9: the count is of all players, whatever the search and the filters show. */}
-                      {t('groupCount', { group: t(`group.${group}`), total: inGroup.length })}
+                      {t(rows.length < inGroup.length ? 'groupCountShown' : 'groupCount', {
+                        group: t(`group.${group}`),
+                        total: inGroup.length,
+                        shown: rows.length,
+                      })}
                     </button>
                   </th>
                 </tr>
+                {open && inGroup.length > 0 && rows.length === 0 && (
+                  <tr className="detection-hidden">
+                    <td colSpan={2}>
+                      <span>{t('hidden', { count: inGroup.length })}</span>
+                      <button type="button" className="admin-secondary-button" onClick={() => showHidden(group)}>
+                        {t('showHidden')}
+                      </button>
+                    </td>
+                  </tr>
+                )}
                 {open &&
                   rows.map((player) => (
                     <PlayerRows

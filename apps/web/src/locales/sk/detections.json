@@ -47,6 +47,12 @@
     "waiting": "Čakajú na overenie"
   },
   "groupCount": "{{group}} · {{total}}",
+  "groupCountShown": "{{group}} · {{total}} · zobrazení {{shown}}",
+  "hidden_one": "{{count}} hráč tejto skupiny je skrytý.",
+  "hidden_few": "{{count}} hráči tejto skupiny sú skrytí.",
+  "hidden_many": "{{count}} hráča tejto skupiny je skrytého.",
+  "hidden_other": "{{count}} hráčov tejto skupiny je skrytých.",
+  "showHidden": "Zobraziť všetkých",
   "empty": {
     "title": "Žiadni hráči",
     "search": "Nikto nezodpovedá hľadanému menu.",

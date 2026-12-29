@@ -106,7 +106,8 @@ const group = (name: string) => screen.getByRole('button', { name: new RegExp(`^
 describe('DET-006: the Detekcie section', () => {
   it('DET-006 AC2: five groups with the counts of all players, "Na kontrolu" open first with the unclear ones first', async () => {
     await show();
-    for (const [name, count] of [['Na kontrolu', 3], ['Potvrdení', 1], ['Zamietnutí', 0], ['Bez zhody', 1], ['Čakajú na overenie', 0]] as const) {
+    // Item 9: the default filter hides the unflagged ones, so those headers say how many are shown.
+    for (const [name, count] of [['Na kontrolu', '3 · zobrazení 2'], ['Potvrdení', '1'], ['Zamietnutí', '0'], ['Bez zhody', '1 · zobrazení 0'], ['Čakajú na overenie', '0']] as const) {
       expect(group(name).textContent).toBe(`${name} · ${count}`);
     }
     expect(group('Na kontrolu').getAttribute('aria-expanded')).toBe('true');
@@ -164,12 +165,44 @@ describe('DET-006: the Detekcie section', () => {
     expect(row('Peter Novák')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'tomcik' } });
     expect(row('Martin Tomčík')).toBeTruthy();
-    expect(group('Na kontrolu').textContent).toBe('Na kontrolu · 3');
+    expect(group('Na kontrolu').textContent).toBe('Na kontrolu · 3 · zobrazení 0');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     expect(row('Martin Tomčík')).toBeNull();
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter hráčov' }), { target: { value: 'all' } });
     fireEvent.click(group('Bez zhody'));
     expect(row('Martin Tomčík')).toBeTruthy();
+  });
+
+  it('DET-006 AC9: a header says how many are shown only when the group has hidden players; the total stays', async () => {
+    await show();
+    expect(group('Bez zhody').textContent).toBe('Bez zhody · 1 · zobrazení 0');
+    expect(group('Zamietnutí').textContent).toBe('Zamietnutí · 0');
+    // A closed group has no line; the open one shows some rows, so it has none either.
+    expect(screen.queryByRole('button', { name: 'Zobraziť všetkých' })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter hráčov' }), { target: { value: 'all' } });
+    for (const [name, count] of [['Na kontrolu', 3], ['Potvrdení', 1], ['Bez zhody', 1]] as const) {
+      expect(group(name).textContent).toBe(`${name} · ${count}`);
+    }
+  });
+
+  it('DET-006 AC9: an open group with every player hidden says so; "Zobraziť všetkých" resets the filters and the search', async () => {
+    await show();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter licencie' }), { target: { value: 'inactive' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nikto' } });
+    expect(screen.getByText('3 hráči tejto skupiny sú skrytí.')).toBeTruthy();
+    expect(screen.getAllByText('1 hráč tejto skupiny je skrytý.')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Zobraziť všetkých' })).toHaveLength(3);
+    fireEvent.click(group('Bez zhody'));
+    expect(screen.getAllByRole('button', { name: 'Zobraziť všetkých' })).toHaveLength(2);
+    fireEvent.click(group('Bez zhody'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Zobraziť všetkých' })[2]!);
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+    expect((screen.getByRole('combobox', { name: 'Filter hráčov' }) as HTMLSelectElement).value).toBe('all');
+    expect((screen.getByRole('combobox', { name: 'Filter licencie' }) as HTMLSelectElement).value).toBe('');
+    // The group it was tapped in stays open.
+    expect(row('Martin Tomčík')).toBeTruthy();
+    expect(group('Bez zhody').textContent).toBe('Bez zhody · 1');
+    expect(screen.queryByRole('button', { name: 'Zobraziť všetkých' })).toBeNull();
   });
 
   it('DET-006 AC11: a player checked and not found has the green flag "Nenájdený"; nobody else does', async () => {
