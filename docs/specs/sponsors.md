@@ -169,9 +169,14 @@ much.
   3. A tournament without sponsors has no such page and its rotation is unchanged.
   4. Default: when there are no standings or no bracket, the page follows whichever part comes last. Links are not
      shown. The TV asks for the sponsors again every minute; when that fails it keeps the last list (DSH-007 item 6).
+- **Default:** the cards fill the page and put the logo first: each card shows the logo as large as fits in its top half,
+  on a light panel in both themes, and under it the name in large bold type and the sponsor's public text when set; with
+  few sponsors the cards are large (two sponsors: two cards side by side, the full height of the page), with more they
+  shrink so all still fit (item 2). The same in today's look and the projector mode (owner's request "make the logos
+  more visible", 2026-12-29, #1718).
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
   2026-12-24: owner's decision (#1490, epic #1489): item 1 names the support page after this one.
-  Status back to accepted until #1493's build. 2026-12-24: item 1 delivered by #1493.
+  Status back to accepted until #1493's build. 2026-12-24: item 1 delivered by #1493. 2026-12-29: owner's request (#1718): the logo-first cards that fill the page, settled as a Default.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
 - **Status:** implemented
