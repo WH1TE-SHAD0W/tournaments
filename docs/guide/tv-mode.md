@@ -132,7 +132,8 @@ out with the other controls (PLT-012 item 5, #1709). Try the light one if the ha
 other page: the TV also follows a change made in another window of the same browser, for example in the console.
 
 **Partneri turnaja.** When the tournament has sponsors, each round has one page of them for 20 seconds, after the
-standings and the bracket: every sponsor with its logo, name and text, grouped by category. Many sponsors and
+standings and the bracket: every sponsor on a card that shows the logo large on a white panel, with the name and text under it,
+grouped by category. The cards fill the screen: two sponsors stand side by side at full height. Many sponsors and
 long texts are drawn smaller, so keep the texts short. The TV reads the list again every minute, also while the
 connection is down; if it cannot be read, the last one stays. A new sponsor shows the next time the page comes up
 (SPN-008).

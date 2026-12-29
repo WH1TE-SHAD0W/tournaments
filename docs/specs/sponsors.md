@@ -159,7 +159,8 @@ much.
 ### SPN-008 The TV rotation has a sponsors page
 - **Status:** implemented
 - **Delivered by:** #1394 (`apps/web/src/features/tv/TvSponsors.tsx`, `TvScreen.tsx`, `rotation.ts`; tests
-  `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-sponsors.spec.ts`); item 1's support page by #1493 (`e2e/tv-support.spec.ts`)
+  `__tests__/rotation.test.ts`, `__tests__/TvScreen.test.tsx`, `e2e/tv-sponsors.spec.ts`); item 1's support page by #1493 (`e2e/tv-support.spec.ts`);
+  the logo-first cards by #1718 (`TvSponsors.tsx`, `tv.css`, `tv-projector.css`; tests `e2e/tv-sponsors.spec.ts`)
 - **Acceptance:**
   1. The TV rotation (DSH-007 item 4) shows one sponsors page for 20 s in each round, after the group standings and the
      brackets, then shows the support page when it is on (SPN-013) and returns to the tables.
@@ -176,7 +177,7 @@ much.
   more visible", 2026-12-29, #1718).
 - **History:** 2026-12-22: new, owner's decision 7 on #1387. Item 4 settled by default, 2026-12-22. 2026-12-22: delivered by #1394.
   2026-12-24: owner's decision (#1490, epic #1489): item 1 names the support page after this one.
-  Status back to accepted until #1493's build. 2026-12-24: item 1 delivered by #1493. 2026-12-29: owner's request (#1718): the logo-first cards that fill the page, settled as a Default.
+  Status back to accepted until #1493's build. 2026-12-24: item 1 delivered by #1493. 2026-12-29: owner's request (#1718): the logo-first cards that fill the page, settled as a Default. 2026-12-29: the logo-first cards delivered by #1718.
 
 ### SPN-009 The personal-link page learns of the player's latest serving
 - **Status:** implemented
