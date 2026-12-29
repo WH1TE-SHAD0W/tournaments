@@ -424,6 +424,10 @@ The conventions every module follows, and what it takes to run the app reliably 
      48), `favicon.svg`, a 180 px apple-touch-icon, and PWA manifest icons of 192 px and 512 px plus a
      512 px icon with `"purpose": "maskable"` and safe padding. The toggle is ported from the v0 design;
      `design/v0/` keeps the old name, and the port deviates from it here by the owner's decision.
+  5. The light or dark choice is one setting for the whole app, kept in the browser: every screen follows it (public
+     pages, the player's page, registration, referee, buffet, the organiser console, sign-in, Systém and the TV), and
+     every screen's header offers the toggle; on the TV it is in the top panel beside the projector toggle and hides
+     with the TV's controls (DSH-007 item 14). Without a choice the app is dark.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
   owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
@@ -432,7 +436,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   (#1290; supersedes the Rally name of `context.md` §8 item 7 / #45 and the #988 icons): the app is
   renamed Choppa with the new logo as an SVG, which also replaces the header logo. The icon set, the
   logo placement, the brand-only scope and the logo-only green settled by default, 2026-12-20. Item 4
-  changed.
+  changed. 2026-12-29: owner's request (#1709): item 5, one global theme with the toggle on every screen.
 
 ### PLT-013 A server key encrypts the copies of the PINs and of the personal links
 - **Status:** implemented
