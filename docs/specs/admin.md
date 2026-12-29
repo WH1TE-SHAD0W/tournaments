@@ -123,6 +123,9 @@ and manage every tournament.
      It works together with the search and the other filters (item 6); from it the players are placed by hand (DIV-014). Default: "Bez skupiny" also lists a
      player whose attendance mark was taken back, because they too keep the group matches from starting.
   9. The flags, their numbers, the column "Overenie SSTZ" and its filter: DET-007.
+  10. The list has a column **"Registrovaný"** with the date and time each player was registered or added (the
+      player's creation time, `players.created_at`), in Slovak format (I18N-003, e.g. "28. 12. 14:05"), the year only
+      when it is not this year's. A tap on its header sorts by it (item 7). It is admin-only, like the rest of the list.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. 2026-12-20:
   owner's decision on #1317, 2026-12-20: item 1 adds the "Fáza" column next to the division.
   2026-12-20: owner's decision on #1323, 2026-12-20 (club players, edge case 42): item 4 added (ADM-018).
@@ -144,7 +147,7 @@ and manage every tournament.
   2026-12-25: "Odkaz a QR" delivered by #1643; status stays accepted (item 3).
   2026-12-28: owner's request (#1654): item 9 refers to the SSTZ flag (DET-007), after the event.
   2026-12-28: item 9 but the orange flag delivered by #1663; status stays accepted (items 3 and 9).
-  2026-12-28: item 9 delivered by #1664; status stays accepted (item 3).
+  2026-12-28: item 9 delivered by #1664; status stays accepted (item 3). 2026-12-29: owner's request (#1714): item 10, the "Registrovaný" column; its format and sorting settled by default.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
