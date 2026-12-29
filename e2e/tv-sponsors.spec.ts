@@ -50,6 +50,9 @@ async function everyLook(page: Page, check: (name: string) => Promise<void>) {
       }, [look, theme]);
       await openAfterStandings(page, new URL(page.url()).origin);
       await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'sponsors');
+      // The look and theme under test are really the ones drawn.
+      await expect(page.locator('main.tv-projector')).toHaveCount(look === 'projector' ? 1 : 0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('light') || document.documentElement.dataset.theme === 'light')).toBe(theme === 'light');
       await expect.poll(() => cutOff(page)).toEqual([]);
       await check(`${look}-${theme}`);
     }
