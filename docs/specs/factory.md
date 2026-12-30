@@ -73,6 +73,7 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `adr` | writes an Architecture Decision Record |
 | `github-issues` | issue, label and status conventions |
 | `pii-sanitizer` | privacy rules and the redaction helper |
+| `graphify` | how to ask the code graph (`graphify-out/`) where code lives and what connects to what, and how to rebuild it locally (FAC-017) |
 | `tasteofux` | a short UX intake to help the owner prepare a v0 design brief, and a review of a ported screen; never used to design a screen (ADR 0012) |
 
 ## Guards (`factory/guards/`) and rules (`factory/rules/`)
@@ -91,6 +92,7 @@ answers (ADR 0013).
 | `tmp-write-guard` | lets `pr-manager` and `pr-reviewer` write only temp files |
 | `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
 | `verify-on-stop` | runs typecheck and tests when a session or agent stops with uncommitted changes in `apps/` or `packages/`, once per changed state (the same state is not checked again); a missing or unreachable database is reported as not verified and does not send the agent back |
+| `graphify-hint` | advice, never a block: once per session, before a search (`grep`, `find`, `cat`, `sed`, the search and read tools), it points a Claude Code agent at the code graph; silent when Graphify or `graphify-out/` is missing (FAC-017). The other tools have `AGENTS.md` for it |
 | `sync.mjs --check` | fails CI when a generated tool config (`.claude/`, `.opencode/`, `opencode.json`, `.agents/` except skills) no longer matches its source (ADR 0013) |
 | `scripts/check-factory-drift.mjs` | fails CI when a factory file names another project or stack, describes another product, or cites a missing file, folder, ADR or `AGENTS.md` section (FAC-014) |
 | `rules/server.md`, `web.md`, `rules-package.md`, `migrations.md`, `tests.md` | path-scoped instructions loaded when those files are touched; `web.md` also carries the v0 porting rules (ADR 0012) |
@@ -103,6 +105,7 @@ answers (ADR 0013).
 | `factory/scripts/gather-ticket.mjs` | item 1 (gather a ticket) | Fetches a GitHub issue from `origin`, extracts cited requirement IDs, loads their full sections from `docs/specs/`, and flags any missing, not `accepted`, or with an **Open:** line |
 | `factory/scripts/check-pr-body.mjs` (the `pr-body` job of `.github/workflows/pipeline.yml`) | item 2 (PR-body check) | Fails a PR whose body lacks a non-empty `## Lessons` section, a `Closes #N` line (except `chore/roadmap-refresh` under FAC-012 item 6, and `Refs #N` for the branch's own issue on a `docs/<N>-…` branch), or a test line in `## Tests` for every requirement ID its linked issue cites |
 | `factory/scripts/refresh-roadmap.mjs` (`.github/workflows/roadmap-refresh.yml`) | FAC-015 (roadmap refresh) | Generates and checks the roadmap status view between `<!-- roadmap-status:start -->` and `<!-- roadmap-status:end -->` in `docs/roadmap.md` from live GitHub Issues and spec **Open:** lines |
+| `factory/scripts/code-graph.mjs` (`.github/workflows/code-graph.yml`; the `factory` job of `.github/workflows/pipeline.yml`) | FAC-017 (code graph) | Builds the code graph of one commit with the pinned Graphify, the same bytes every time; refuses the CI commit when anything but the graph's three files changed; fails a pull request that changes `graphify-out/` |
 | `factory/scripts/run-tests.mjs` (the `factory` job of `.github/workflows/pipeline.yml`) | #772 (test record) | Runs one package's Vitest suite (`server`, `web`, `rules`) on a clean worktree and writes a record for its HEAD commit into the worktree's git folder. Repeats only the test files named after the known Windows worker crash (exit code 3221226505) when the run had no other failure; any other failure is `failed`, and a crashed file that crashes again alone is `not-proven`. Restores `apps/web/src/routeTree.gen.ts` when its only change is line endings or end-of-line whitespace (before the clean check and after each run), and, saying so in one line each, links a linked worktree's missing `node_modules` folders to the main checkout's and a package's missing `node_modules/vitest` to the root's real Vitest (#946). In a linked worktree it tests against `tournaments_<worktree folder>` on the server `DATABASE_URL` names, created when missing; a failed record with no failed test names the file that failed to run or never reported (from Vitest's JSON report) and the crash class, in the record and on the last output line (#948) |
 | `factory/scripts/check-branch.mjs` (the `factory` job of `.github/workflows/pipeline.yml`, tests) | #772 (test record gate) | Before review, refuses a branch that changes `apps/` or `packages/` unless its record is a `passed` record for exactly the branch's tip commit. Compares with `origin/main`, fetched first, so a stale local `main` never adds commits the branch already has (#947); `--base <ref>` compares with another ref |
 | `factory/scripts/merge-squashed-base.mjs` (the `factory` job of `.github/workflows/pipeline.yml`) | #760 (squashed bases) | On a stacked branch, after a base pull request was squash-merged: proves the squash `M` is its last commit `S` merged into `M^`, then `git merge M^` and `git merge -s ours M`. A real conflict is left for a person. It never rebases, resets or pushes |
@@ -306,8 +309,8 @@ answers (ADR 0013).
   requests, and also runs on pushes to `main` that change the specs, the roadmap or the generator (#1198).
 
 ### FAC-017 Agents read a committed code graph before searching broadly
-- **Status:** accepted
-- **Delivered by:** —
+- **Status:** implemented
+- **Delivered by:** `factory/scripts/code-graph.mjs`, `.github/workflows/code-graph.yml`, the `factory` job of `.github/workflows/pipeline.yml`, the `graphify` skill and the `graphify-hint` guard (#1729, ADR 0018)
 - **Acceptance:**
   1. The repository carries a code graph built by Graphify (Graphify-Labs/graphify, PyPI `graphifyy`): the folder
      `graphify-out/` with `graph.json`, `graph.html` and `GRAPH_REPORT.md`, committed, covering the public content of
@@ -332,6 +335,7 @@ answers (ADR 0013).
   pre-search hook and committing the whole graph are the owner's answers; item 2 (code-only graph), item 4 (advisory
   hook) and item 5 (CI commits to `main`, as FAC-015 does) settled by default. The same goes into the software-factory
   template. 2026-12-30: renumbered from FAC-016, which the secrets rule already had (#1729).
+  2026-12-30: delivered by #1729.
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
