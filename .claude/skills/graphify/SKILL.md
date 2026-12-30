@@ -33,13 +33,19 @@ Start with the narrowest command that answers the question:
 | What is in this file? | `graphify outline <file>` |
 | How are two things connected? | `graphify path <A> <B>` |
 | How does a feature work, across files? | `graphify query "<question>" --budget 1500` |
-| What does this document section say? | `graphify section "docs/workflow.md#Rules"` |
+| What does this document section say? | `graphify section "docs/workflow.md::Rules"` |
 
-- A name in several files gives a list and exit code 3: repeat with `<file>:<name>`, or with the full
-  id for `path`. Exit code 4 means no match: search as usual.
+- A name in several files gives a list and exit code 3: repeat with the file in front, as
+  `<file>::<name>` for `path`, `explain` and `section`, and `<file>:<name>` (one colon) for `def`,
+  `callers`, `callees` and `tests`. Exit code 4 means no match: search as usual.
+- `outline` and `importers` match a file by its name, so `service.ts` prints every module's: pipe it
+  through `rg <the file's path>`.
+- An empty answer proves nothing (`tests` misses many): confirm with a text search before you say that
+  nothing uses a name.
 - `query` matches words with names in the code, so use the code's English words, not the UI's Slovak.
 - For the overview, read the first part of `graphify-out/GRAPH_REPORT.md` (summary, hubs, import
-  cycles). Never open `graph.json` or `graph.html` as text: they are megabytes.
+  cycles). Never open `graph.json` or `graph.html` as text: they are megabytes,
+  with very long lines. `rg` and `git grep` skip them; a plain `grep -r` does not.
 - An `INFERRED` edge is a guess. A text match, a route path, a translation key or a CSS class is not
   in the graph: use a text search for those. Check the code before you rely on an answer.
 
@@ -53,4 +59,4 @@ git restore graphify-out/               # before you commit
 
 A pull request that changes `graphify-out/` fails CI (`code-graph.mjs --check-pr`), so parallel pull
 requests never conflict on it. CI's own build is `node factory/scripts/code-graph.mjs --build`, which
-gives the same bytes for the same commit. What the graph leaves out is in `.graphifyignore`.
+gives the same bytes for the same commit (on Linux, where CI runs). What the graph leaves out is in `.graphifyignore`.

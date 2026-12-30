@@ -76,7 +76,11 @@ jobs:
 
   commit:
     needs: build
-    if: github.event_name != 'pull_request' && needs.build.outputs.changed == 'true'
+    # Never in a fork: a bot commit there would make its main differ from ours.
+    if: >-
+      github.repository == 'WH1TE-SHAD0W/tournaments' &&
+      github.event_name != 'pull_request' &&
+      needs.build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

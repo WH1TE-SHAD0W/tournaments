@@ -34,3 +34,6 @@ graphify-out/
 
 # Generated from apps/server/src/db/schema.ts, which is in the graph.
 apps/server/migrations/
+
+# The roadmap bot rewrites it without starting a workflow, so its headings would go stale here.
+docs/roadmap.md
