@@ -341,5 +341,6 @@ answers (ADR 0013).
   template. 2026-12-30: renumbered from FAC-016, which the secrets rule already had (#1729).
   2026-12-30: delivered by #1729.
   2026-12-30: owner's request (#1734): item 7, the cloud session installs Graphify from the repository; status back to accepted until its build.
+
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
