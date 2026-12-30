@@ -38,6 +38,18 @@ permissions:
   - { action: shell, resource: "Get-Content*", effect: allow }
   - { action: shell, resource: "Select-String*", effect: allow }
   - { action: shell, resource: "Get-Date*", effect: allow }
+  - { action: shell, resource: "graphify query *", effect: allow }
+  - { action: shell, resource: "graphify path *", effect: allow }
+  - { action: shell, resource: "graphify explain *", effect: allow }
+  - { action: shell, resource: "graphify section *", effect: allow }
+  - { action: shell, resource: "graphify affected *", effect: allow }
+  - { action: shell, resource: "graphify def *", effect: allow }
+  - { action: shell, resource: "graphify callers *", effect: allow }
+  - { action: shell, resource: "graphify callees *", effect: allow }
+  - { action: shell, resource: "graphify chain *", effect: allow }
+  - { action: shell, resource: "graphify importers *", effect: allow }
+  - { action: shell, resource: "graphify tests *", effect: allow }
+  - { action: shell, resource: "graphify outline *", effect: allow }
   - { action: shell, resource: "gh issue view*", effect: allow }
   - { action: shell, resource: "gh issue list*", effect: allow }
   - { action: shell, resource: "gh issue status*", effect: allow }

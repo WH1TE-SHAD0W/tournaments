@@ -26,3 +26,5 @@ CLAUDE.md
 README.md
 context.md
 opencode.json
+graphify-out/
+.graphifyignore

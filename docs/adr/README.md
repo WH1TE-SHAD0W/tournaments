@@ -22,3 +22,4 @@ supersede it with a new record.
 | [0015](0015-missing-screens-are-built-from-the-prototype.md) | Screens the v0 design lacks are built from the prototype's existing parts | Accepted |
 | [0016](0016-organisers-sign-up-and-platform-admins-approve-them.md) | Organisers sign up and platform admins approve them; each tournament has its own referee PIN | Accepted |
 | [0017](0017-production-runs-as-a-three-node-patroni-cluster.md) | Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback | Accepted |
+| [0018](0018-ci-writes-the-code-graph-to-main.md) | CI builds the code graph from the code alone and writes only its three files directly to `main` | Accepted |

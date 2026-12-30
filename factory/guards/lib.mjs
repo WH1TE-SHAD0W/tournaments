@@ -6,6 +6,7 @@
 //                           continuationActive }
 //           neutral       { command | path, content, cwd }
 //   allow   exit 0 and print nothing.
+//   advise  Claude Code only (graphify-hint): exit 0 and print hookSpecificOutput.additionalContext.
 //   block   Claude Code and the neutral contract: exit 2 with the reason on stderr.
 //           Antigravity (detected from the input): exit 0 and print { "decision": "deny", "reason" },
 //           or for a Stop hook { "decision": "continue", "reason" }.
@@ -33,6 +34,9 @@ export async function readInput() {
       .filter((v) => typeof v === "string")
       .join("\n"),
     cwd: str(data.cwd) || (Array.isArray(data.workspacePaths) ? str(data.workspacePaths[0]) : undefined),
+    tool: str(data.tool_name),
+    // A subagent shares its parent's session id but not its context.
+    session: str(data.session_id) && [data.session_id, str(data.agent_id)].filter(Boolean).join("/"),
     stopActive: Boolean(data.stop_hook_active || data.continuationActive),
   };
 }

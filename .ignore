@@ -1,0 +1,4 @@
+# Text searches (ripgrep and the tools built on it) skip the generated code graph: ask it with
+# `graphify query` instead (FAC-017).
+graphify-out/graph.json
+graphify-out/graph.html
