@@ -242,6 +242,12 @@ const CASES = [
   ["reviewer", "shell", "pnpm test", D],
   ["reviewer", "shell", "git commit -m x", D],
   ["reviewer", "shell", "cat a.txt > b.txt", D],
+  // the code graph's lookups, never its build or install (FAC-017)
+  ["reviewer", "shell", 'graphify query "who calls advanceBracket"', A],
+  ["reviewer", "shell", "graphify callers advanceBracket --depth 2", A],
+  ["reviewer", "shell", "graphify update .", D],
+  ["reviewer", "shell", "graphify claude install --project", D],
+  ["reviewer", "shell", "graphify query x > notes.txt", D],
   // documenter
   ["documenter", "shell", "git add docs/adr/0013-x.md", A],
   ["documenter", "shell", `git commit -m "docs: x"${TRAILER_PLAIN}`, A],
@@ -339,5 +345,53 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 
-console.log(`${CASES.length} cases, ${checks} checks, ${stopChecks} stop checks, ${failed} failed`);
+// graphify-hint (FAC-017): advice before a search, once per session, and never a block.
+let hintChecks = 0;
+const hintWork = mkdtempSync(join(tmpdir(), "graphify-hint-"));
+try {
+  const project = join(hintWork, "project");
+  const bin = join(hintWork, "bin");
+  mkdirSync(join(project, "graphify-out"), { recursive: true });
+  mkdirSync(bin);
+  mkdirSync(join(hintWork, "tmp"));
+  writeFileSync(join(project, "graphify-out", "graph.json"), "{}");
+  writeFileSync(join(bin, process.platform === "win32" ? "graphify.exe" : "graphify"), "");
+  const hint = (label, want, input, { cwd = project, path = bin } = {}) => {
+    const tmp = join(hintWork, "tmp");
+    const env = { PATH: path, TMPDIR: tmp, TEMP: tmp, TMP: tmp, SystemRoot: process.env.SystemRoot ?? "" };
+    const r = spawnSync(process.execPath, [join(HERE, "graphify-hint.mjs")], {
+      input: typeof input === "string" ? input : JSON.stringify({ cwd, ...input }),
+      encoding: "utf8",
+      env,
+    });
+    let got = "silent";
+    if (r.stdout) {
+      const out = JSON.parse(r.stdout);
+      const { hookEventName, additionalContext, ...rest } = out.hookSpecificOutput ?? {};
+      const advice = hookEventName === "PreToolUse" && /graphify query/.test(additionalContext ?? "");
+      got = advice && Object.keys(rest).length === 0 && Object.keys(out).length === 1 ? "hint" : `bad output: ${r.stdout}`;
+    }
+    hintChecks++;
+    if (r.status !== 0 || got !== want) {
+      failed++;
+      console.error(`FAIL hint: ${label} -> exit ${r.status}, ${got}; want exit 0, ${want}`);
+    }
+  };
+  const bash = (session_id, command) => ({ session_id, tool_name: "Bash", tool_input: { command } });
+  hint("no graph", "silent", bash("s1", "grep -rn x apps"), { cwd: hintWork });
+  hint("Graphify not installed", "silent", bash("s1", "grep -rn x apps"), { path: hintWork });
+  hint("not a search", "silent", bash("s1", "pnpm test"));
+  hint("a search word that is only an argument", "silent", bash("s1", "git log --grep find"));
+  hint("no session id", "silent", { tool_name: "Grep", tool_input: { pattern: "x" } });
+  hint("input that is not JSON", "silent", "not json");
+  hint("the first search", "hint", bash("s1", "cd apps && grep -rn x ."));
+  hint("the second search of the session", "silent", { session_id: "s1", tool_name: "Grep", tool_input: { pattern: "x" } });
+  hint("a subagent of the same session", "hint", { session_id: "s1", agent_id: "a1", tool_name: "Read", tool_input: { file_path: "a.ts" } });
+  for (const [i, c] of ["find . -name x", "cat a.ts", "sed -n 1,9p a.ts", "rg x", "git grep x"].entries()) hint(c, "hint", bash(`c${i}`, c));
+  for (const t of ["Grep", "Glob", "Read"]) hint(t, "hint", { session_id: t, tool_name: t, tool_input: {} });
+} finally {
+  rmSync(hintWork, { recursive: true, force: true });
+}
+
+console.log(`${CASES.length} cases, ${checks} checks, ${stopChecks} stop checks, ${hintChecks} hint checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);

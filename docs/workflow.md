@@ -32,7 +32,7 @@ on staging, then production (ADR 0004)
 | PR | one issue = one PR; the title is a Conventional Commit; body sections: Problem, Approach, Tests, Risk, Exclusions, Questions, Lessons; `Closes #N` |
 | Who merges | **the owner only**; agents never merge |
 | Merge method | squash, then delete the branch |
-| `main` | changed through PRs, except the roadmap refresh workflow may commit only its generated status block directly to `main` (FAC-012, FAC-015, ADR 0014); the initial import of the specs and factory is also exempt |
+| `main` | changed through PRs, except the roadmap refresh workflow may commit only its generated status block directly to `main` (FAC-012, FAC-015, ADR 0014), and the code graph workflow only the graph's three files in `graphify-out/` (FAC-017, ADR 0018; a PR that changes that folder fails CI); the initial import of the specs and factory is also exempt |
 | CI | must be green before merging: one pipeline (PLT-008 item 7), defined once in `.github/workflows/pipeline.yml`; a pull request runs its checks and tests stages from `.github/workflows/pr.yml`, a push to `main` runs them, pushes the image and deploys staging from `.github/workflows/main.yml` |
 | Undecided design | routine gaps are settled at the recommendation and listed under **Decisions taken**; the owner vetoes in a PR comment. Only product, contradiction, gated, schema or privacy gaps are asked, once, in one batch on the issue |
 | Freeze | from 27 December 2026: fixes only, no migrations; anything else waits until after the event |

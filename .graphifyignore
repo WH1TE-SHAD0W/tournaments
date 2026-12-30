@@ -1,0 +1,39 @@
+# What Graphify leaves out of the code graph (FAC-017), on top of .gitignore. Same syntax.
+
+# Secrets and ignored files. The CI build reads tracked files only; these lines keep a local
+# `graphify update .` clean as well.
+.env
+.env.*
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+backups/
+*.log
+*.dump
+*.pem
+.claude/settings.local.json
+.claude/worktrees/
+compose/ansible/inventory.*
+compose/ansible/hosts
+compose/ansible/hosts.yml
+compose/**/prod.env
+compose/**/staging.env
+
+# The graph itself.
+graphify-out/
+
+# Generated copies of factory/ and .agents/skills/ (node factory/sync.mjs): each would be in the
+# graph up to three times.
+.claude/
+.opencode/
+.agents/agents/
+.agents/rules/
+.agents/agent-hooks/
+
+# Generated from apps/server/src/db/schema.ts, which is in the graph.
+apps/server/migrations/
+
+# The roadmap bot rewrites it without starting a workflow, so its headings would go stale here.
+docs/roadmap.md

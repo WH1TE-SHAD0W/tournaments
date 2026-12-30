@@ -16,6 +16,7 @@ factory/
   agents/*.md             the roles, with tool-neutral frontmatter (below)
   rules/*.md              path-scoped instructions (`paths:`)
   guards/*.mjs            the guard scripts, and selftest.mjs
+  graphify/               the pinned Graphify version and its hashes (code graph, ADR 0018)
   sync.mjs                the generator
 .agents/skills/<id>/      Agent Skills (source, read natively by OpenCode, Codex, Antigravity)
 generated:
@@ -47,6 +48,7 @@ generated:
 | Per-agent shell and GitHub limits | guard scripts, per command segment | guard scripts, per command segment (fail open) | permission rules over the whole command | `AGENTS.md` text |
 | `design/` read-only, temp-only writes | guard scripts | guard scripts (fail open) | permission rules | `AGENTS.md` text |
 | No real secret written into a file | guard script on content | guard script on content (fail open) | not expressible; CI only | CI |
+| Hint to ask the code graph before a search (advice, never blocks) | hook, once per session | `AGENTS.md` text | `AGENTS.md` text | `AGENTS.md` text |
 | Typecheck and tests before finishing | Stop hook | Stop hook | prompt instruction | `AGENTS.md` §4 |
 
 "Fail open": Antigravity ignores a workspace hook that crashes or times out instead of blocking the
@@ -55,6 +57,19 @@ call. A guard that runs gives the same answer as in Claude Code.
 The guard scripts are the reference. `node factory/guards/selftest.mjs` runs the same cases through
 them in Claude Code's and Antigravity's input shapes (Antigravity through the generated hook files),
 and through the generated OpenCode rules. Add a case there with every guard change.
+
+## The code graph
+
+`graphify-out/` is a graph of the repository's code that agents ask before they search broadly
+(FAC-017, ADR 0018): the `graphify` skill says how. `.github/workflows/code-graph.yml` rebuilds it after
+each push to `main` with `factory/scripts/code-graph.mjs` and commits it there; pull requests never
+change it. To move to another Graphify version, change `graphify/requirements.in` and the version in
+the skill, then regenerate the hashes:
+
+```bash
+uv pip compile --generate-hashes --universal --python-version 3.13 --no-header \
+  factory/graphify/requirements.in -o factory/graphify/requirements.txt
+```
 
 ## Typical flow (any tool)
 

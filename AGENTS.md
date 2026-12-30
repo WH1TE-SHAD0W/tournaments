@@ -28,6 +28,7 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
 
 ## 0. Read before every task
 Never re-read `AGENTS.md`. Use `node factory/scripts/gather-ticket.mjs <N>` & line slices, not full specs.
+Where code lives or how modules connect: read `graphify-out/GRAPH_REPORT.md` or run `graphify query "…"` before a broad search (skill `graphify`); never commit `graphify-out/` (CI does, ADR 0018).
 1. `context.md` (§3 dates, §8 undecided), `docs/README.md`, relevant ADRs in `docs/adr/`.
 2. Module spec (`docs/specs/`) for cited IDs (`RUL-004`), `docs/architecture.md`, `docs/01-rules.md`–`docs/05-slovak.md`.
 3. Screens: `design/v0/README.md` → `design/v0/` (ADRs 0012, 0015). `context/brainstorm-log.md` only for *why*.

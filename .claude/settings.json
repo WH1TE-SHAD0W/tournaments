@@ -30,6 +30,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Grep|Glob|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/graphify-hint.mjs\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

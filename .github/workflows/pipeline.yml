@@ -71,9 +71,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A pull request is checked out merged into its base; its first parent is that base.
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # CI commits the graph to main itself (code-graph.yml, ADR 0018); a pull request never does.
+      - name: The pull request leaves the code graph alone (FAC-017)
+        if: github.event_name == 'pull_request'
+        run: node factory/scripts/code-graph.mjs --check-pr --base HEAD^1
       - name: Generated tool configs are up to date
         run: node factory/sync.mjs --check
       - name: Guards and OpenCode permission rules agree

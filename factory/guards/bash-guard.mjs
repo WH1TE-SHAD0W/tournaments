@@ -59,6 +59,8 @@ const READONLY = [
   /^git\s+branch(\s+(-a|-r|--list|--show-current|-v+))*\s*$/,
   /^git\s+remote(\s+(-v|get-url\s+\S+))?\s*$/,
   /^(ls|pwd|wc|head|tail|sort|uniq|grep|rg|cat|echo|date)\b/,
+  // The code graph's read-only lookups (FAC-017); its build and install commands stay refused.
+  /^graphify\s+(query|path|explain|section|affected|def|callers|callees|chain|importers|tests|outline)\b/,
   /^(Get-ChildItem|Get-Content|Select-String|Get-Date)\b/i,
 ];
 const RESTRICTED = ["readonly", "docs-writer", "pr-writer", "pr-review"];

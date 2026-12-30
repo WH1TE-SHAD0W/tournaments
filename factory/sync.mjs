@@ -133,6 +133,9 @@ put(
           { matcher: SHELL, hooks: [cmdHook(GUARD("block-dangerous-commands"), 10)] },
           { matcher: SHELL, hooks: [cmdHook(GUARD("commit-trailer"), 10)] },
           { matcher: `${SHELL}|${EDIT}`, hooks: [cmdHook(GUARD("secrets-guard"), 10)] },
+          // Advice only, never a decision (FAC-017). OpenCode's rules and Antigravity's hooks have no
+          // way to advise without deciding the call; there AGENTS.md says it.
+          { matcher: `${SHELL}|Grep|Glob|Read`, hooks: [cmdHook(GUARD("graphify-hint"), 10)] },
         ],
         Stop: [{ hooks: [cmdHook(GUARD("verify-on-stop"), 180)] }],
       },
@@ -188,6 +191,9 @@ const READONLY = shellAllow(
   "git branch -r", "git branch --list*", "git remote -v", "git remote get-url *", "ls*", "pwd", "wc *",
   "head *", "tail *", "sort*", "uniq*", "grep *", "rg *", "cat *", "echo *", "date*", "Get-ChildItem*",
   "Get-Content*", "Select-String*", "Get-Date*",
+  // The code graph's read-only lookups (FAC-017)
+  ...["query", "path", "explain", "section", "affected", "def", "callers", "callees", "chain", "importers", "tests", "outline"]
+    .map((c) => `graphify ${c} *`),
 );
 const NO_REDIRECT = shellDeny("*>*", "*Out-File*", "*Set-Content*");
 const REDIRECT_OK = shellAllow("*2>/dev/null", "*2>$null");
