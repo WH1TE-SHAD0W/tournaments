@@ -248,6 +248,9 @@ describe("FAC-017 AC7: a cloud session installs the pinned Graphify", () => {
       assert.equal(r.started.length, 1);
       assert.deepEqual(r.started[0].slice(0, 3), ["uv", "tool", "install"]);
       assert.equal(r.started[0].at(-1), `graphifyy==${pin}`);
+      assert.ok(r.started[0].includes("--no-build"));
+      const c = r.started[0].indexOf("--constraints");
+      assert.equal(r.started[0][c + 1], join(ROOT, "factory/graphify/requirements.txt"));
       assert.match(r.line, /^Installing graphifyy .* in the background \(FAC-017\)\.$/);
     }
   });

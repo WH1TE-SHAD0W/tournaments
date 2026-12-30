@@ -69,8 +69,9 @@ export function installInCloud({ env = process.env, exec = spawnSync, start = de
   const found = probe("graphify");
   if (found.status === 0 && found.stdout.trim().split(/\s+/).pop() === pin) return undefined;
   if (probe("uv").status === 0) {
-    // The constraints hold every dependency at the version CI builds the graph with.
-    start("uv", ["tool", "install", "--quiet", "--constraints", requirements, `graphifyy==${pin}`], withBin);
+    // The constraints hold every dependency at the version CI builds the graph with; wheels only, so no
+    // package's build code runs. Unlike CI and the pip path, uv does not check the hashes here.
+    start("uv", ["tool", "install", "--quiet", "--no-build", "--constraints", requirements, `graphifyy==${pin}`], withBin);
   } else {
     start("pip3", ["install", "--quiet", "--require-hashes", "--only-binary", ":all:", "-r", requirements], withBin);
   }
