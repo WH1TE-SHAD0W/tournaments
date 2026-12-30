@@ -1,7 +1,7 @@
 # Graph Report - tournaments
 
 ## Corpus Check
-- 1834 files · ~1,769,656 words
+- 1834 files · ~1,769,746 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 39 file(s) not represented in the graph (top: (none) 17, .example 5, .ttf 3)
 
