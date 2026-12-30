@@ -63,7 +63,8 @@ and through the generated OpenCode rules. Add a case there with every guard chan
 `graphify-out/` is a graph of the repository's code that agents ask before they search broadly
 (FAC-017, ADR 0018): the `graphify` skill says how. `.github/workflows/code-graph.yml` rebuilds it after
 each push to `main` with `factory/scripts/code-graph.mjs` and commits it there; pull requests never
-change it. To move to another Graphify version, change `graphify/requirements.in` and the version in
+change it. A cloud session installs the pinned Graphify itself (`code-graph.mjs --install`, run by
+Claude Code's `SessionStart` hook; OpenCode and Antigravity have no session-start event). To move to another Graphify version, change `graphify/requirements.in` and the version in
 the skill, then regenerate the hashes:
 
 ```bash

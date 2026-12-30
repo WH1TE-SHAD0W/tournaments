@@ -138,6 +138,11 @@ put(
           { matcher: `${SHELL}|Grep|Glob|Read`, hooks: [cmdHook(GUARD("graphify-hint"), 10)] },
         ],
         Stop: [{ hooks: [cmdHook(GUARD("verify-on-stop"), 180)] }],
+        // Cloud sessions get the pinned Graphify from the repository (FAC-017). OpenCode's rules and
+        // Antigravity's hooks have no session-start event.
+        SessionStart: [
+          { hooks: [cmdHook('node "$CLAUDE_PROJECT_DIR/factory/scripts/code-graph.mjs" --install', 30)] },
+        ],
       },
     },
     null,

@@ -8,6 +8,9 @@
 //       exit 1 unless every change in the work tree is one of the three files (the CI commit)
 //   node factory/scripts/code-graph.mjs --check-pr --base <commit>
 //       exit 1 when HEAD changes graphify-out/ compared with <commit>, the PR's base (CI)
+//   node factory/scripts/code-graph.mjs --install
+//       Claude Code's SessionStart hook (FAC-017 item 7): in a cloud session without the pinned
+//       Graphify, start its install in the background. Always exits 0.
 //
 // The build is code-only: Graphify's local syntax pass, no language model, no API key. The same
 // commit always gives the same bytes, because the build
@@ -18,10 +21,10 @@
 //     in the id of an import it cannot resolve, and the report's date.
 // graph.json is written with one node or edge per line, so a text search that hits it prints one
 // entry and not the whole file.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -41,6 +44,38 @@ export function pinnedVersion(requirements) {
   const m = /^graphifyy==(\S+)/m.exec(requirements);
   if (!m) throw new Error(`No graphifyy==<version> line in ${REQUIREMENTS}.`);
   return m[1];
+}
+
+/** Starts a command that outlives this process; a command that cannot start is not an error here. */
+function detach(cmd, args, env) {
+  const child = spawn(cmd, args, { env, detached: true, stdio: "ignore", windowsHide: true });
+  child.on("error", () => {});
+  child.unref();
+}
+
+/**
+ * Starts the install of the pinned Graphify in a cloud session that lacks it (FAC-017 item 7).
+ * Only the two version checks are waited for: the install runs detached, so it never holds up the
+ * session start. Returns the line to print, or nothing when there is nothing to do.
+ */
+export function installInCloud({ env = process.env, exec = spawnSync, start = detach, home = homedir() } = {}) {
+  if (env.CLAUDE_CODE_REMOTE !== "true") return undefined;
+  const requirements = join(ROOT, REQUIREMENTS);
+  const pin = pinnedVersion(readFileSync(requirements, "utf8"));
+  // Windows spells it `Path`; two spellings in one environment would be ambiguous.
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const withBin = { ...env, [key]: [join(home, ".local", "bin"), env[key]].filter(Boolean).join(delimiter) };
+  const probe = (cmd) => exec(cmd, ["--version"], { env: withBin, encoding: "utf8", timeout: 10_000 });
+  const found = probe("graphify");
+  if (found.status === 0 && found.stdout.trim().split(/\s+/).pop() === pin) return undefined;
+  if (probe("uv").status === 0) {
+    // The constraints hold every dependency at the version CI builds the graph with; wheels only, so no
+    // package's build code runs. Unlike CI and the pip path, uv does not check the hashes here.
+    start("uv", ["tool", "install", "--quiet", "--no-build", "--constraints", requirements, `graphifyy==${pin}`], withBin);
+  } else {
+    start("pip3", ["install", "--quiet", "--require-hashes", "--only-binary", ":all:", "-r", requirements], withBin);
+  }
+  return `Installing graphifyy ${pin} in the background (FAC-017).`;
 }
 
 /** Graphify turns a path into an id by lower-casing it and joining its words with `_`. */
@@ -128,6 +163,16 @@ export function graphChangesInPr(base, root = ROOT) {
 }
 
 function main(argv) {
+  if (argv[0] === "--install") {
+    // A session start must never fail because of this.
+    try {
+      const line = installInCloud();
+      if (line) console.log(line);
+    } catch (error) {
+      console.log(`Graphify was not installed: ${error.message.split("\n")[0]}`);
+    }
+    return;
+  }
   const option = (name) => {
     const i = argv.indexOf(name);
     if (i === -1) return undefined;
@@ -153,7 +198,7 @@ function main(argv) {
     }
     console.log("The pull request leaves the code graph alone.");
   } else {
-    throw new Error("Use --build, --verify-only-graph or --check-pr --base <commit>.");
+    throw new Error("Use --build, --verify-only-graph, --check-pr --base <commit> or --install.");
   }
 }
 

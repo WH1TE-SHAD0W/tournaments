@@ -17,6 +17,10 @@ The version is pinned in `factory/graphify/requirements.in`; install that one:
 uv tool install graphifyy==0.9.138     # or: pipx install graphifyy==0.9.138
 ```
 
+A cloud session needs no step: Claude Code's `SessionStart` hook
+(`node factory/scripts/code-graph.mjs --install`) starts this install in the background when the pinned
+version is missing, so `graphify` may be there only after a moment.
+
 Not installed and not needed often? Read `graphify-out/GRAPH_REPORT.md` and search as usual. Never
 run `graphify install` or `graphify <tool> install`: they write into `AGENTS.md`, `CLAUDE.md` and the
 generated tool configs (`node factory/sync.mjs` owns those).

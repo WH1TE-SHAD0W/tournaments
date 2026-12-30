@@ -52,6 +52,17 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/scripts/code-graph.mjs\" --install",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

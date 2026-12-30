@@ -8,6 +8,7 @@ import {
   GRAPH_FILES,
   changesOutsideGraph,
   graphChangesInPr,
+  installInCloud,
   normalizeGraph,
   normalizeText,
   pathSlug,
@@ -207,5 +208,75 @@ describe("code graph set-up", () => {
     const job = wf.slice(wf.indexOf("\n  factory:"), wf.indexOf("\n  pr-body:"));
     assert.match(job, /fetch-depth: 2/);
     assert.match(job, /if: github\.event_name == 'pull_request'\n {8}run: node factory\/scripts\/code-graph\.mjs --check-pr --base HEAD\^1/);
+  });
+});
+
+describe("FAC-017 AC7: a cloud session installs the pinned Graphify", () => {
+  const pin = pinnedVersion(text("factory/graphify/requirements.txt"));
+  // `found` is what `<cmd> --version` answers; a command not listed is missing.
+  const attempt = (found, env = { CLAUDE_CODE_REMOTE: "true", PATH: "/usr/bin" }) => {
+    const probes = [];
+    const started = [];
+    const line = installInCloud({
+      env,
+      home: "/home/dev",
+      exec: (cmd, args, options) => {
+        probes.push({ cmd, path: options.env.PATH });
+        return cmd in found ? { status: 0, stdout: found[cmd] } : { status: null, error: new Error("ENOENT") };
+      },
+      start: (cmd, args) => started.push([cmd, ...args]),
+    });
+    return { line, probes, started };
+  };
+
+  it("FAC-017 AC7: a local session is left alone", () => {
+    for (const env of [{}, { CLAUDE_CODE_REMOTE: "false" }]) {
+      assert.deepEqual(attempt({}, env), { line: undefined, probes: [], started: [] });
+    }
+  });
+
+  it("FAC-017 AC7: the pinned version already there is not installed again", () => {
+    const r = attempt({ graphify: `graphify ${pin}\n`, uv: "uv 1.0.0" });
+    assert.equal(r.line, undefined);
+    assert.deepEqual(r.started, []);
+    assert.ok(r.probes[0].path.startsWith(join("/home/dev", ".local", "bin")), r.probes[0].path);
+  });
+
+  it("FAC-017 AC7: a missing or other version is installed with uv", () => {
+    for (const found of [{ uv: "uv 1.0.0" }, { graphify: "graphify 0.0.1\n", uv: "uv 1.0.0" }]) {
+      const r = attempt(found);
+      assert.equal(r.started.length, 1);
+      assert.deepEqual(r.started[0].slice(0, 3), ["uv", "tool", "install"]);
+      assert.equal(r.started[0].at(-1), `graphifyy==${pin}`);
+      assert.ok(r.started[0].includes("--no-build"));
+      const c = r.started[0].indexOf("--constraints");
+      assert.equal(r.started[0][c + 1], join(ROOT, "factory/graphify/requirements.txt"));
+      assert.match(r.line, /^Installing graphifyy .* in the background \(FAC-017\)\.$/);
+    }
+  });
+
+  it("FAC-017 AC7: without uv, pip installs the hash-checked requirements", () => {
+    const r = attempt({});
+    assert.equal(r.started[0][0], "pip3");
+    assert.ok(r.started[0].includes("--require-hashes"));
+    assert.equal(resolve(r.started[0].at(-1)), join(ROOT, "factory/graphify/requirements.txt"));
+  });
+
+  it("FAC-017 AC7: the hook exits 0, with no installer on the machine and in a local session", () => {
+    const empty = mkdtempSync(join(tmpdir(), "code-graph-install-"));
+    try {
+      for (const remote of ["true", "false"]) {
+        const env = { CLAUDE_CODE_REMOTE: remote, PATH: empty, HOME: empty, USERPROFILE: empty };
+        const r = spawnSync(process.execPath, [join(ROOT, "factory/scripts/code-graph.mjs"), "--install"], {
+          env,
+          encoding: "utf8",
+        });
+        assert.equal(r.status, 0, r.stderr);
+        assert.equal(r.stdout.trim().split("\n").length, 1);
+        assert.equal(r.stdout.trim() === "", remote === "false");
+      }
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
   });
 });

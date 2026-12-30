@@ -309,8 +309,8 @@ answers (ADR 0013).
   requests, and also runs on pushes to `main` that change the specs, the roadmap or the generator (#1198).
 
 ### FAC-017 Agents read a committed code graph before searching broadly
-- **Status:** accepted
-- **Delivered by:** `factory/scripts/code-graph.mjs`, `.github/workflows/code-graph.yml`, the `factory` job of `.github/workflows/pipeline.yml`, the `graphify` skill and the `graphify-hint` guard (#1729, ADR 0018)
+- **Status:** implemented
+- **Delivered by:** `factory/scripts/code-graph.mjs`, `.github/workflows/code-graph.yml`, the `factory` job of `.github/workflows/pipeline.yml`, the `graphify` skill and the `graphify-hint` guard (#1729, ADR 0018); the `SessionStart` hook in `factory/sync.mjs` running `code-graph.mjs --install` (#1734)
 - **Acceptance:**
   1. The repository carries a code graph built by Graphify (Graphify-Labs/graphify, PyPI `graphifyy`): the folder
      `graphify-out/` with `graph.json`, `graph.html` and `GRAPH_REPORT.md`, committed, covering the public content of
@@ -341,6 +341,7 @@ answers (ADR 0013).
   template. 2026-12-30: renumbered from FAC-016, which the secrets rule already had (#1729).
   2026-12-30: delivered by #1729.
   2026-12-30: owner's request (#1734): item 7, the cloud session installs Graphify from the repository; status back to accepted until its build.
+  2026-12-30: delivered by #1734.
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
