@@ -305,5 +305,33 @@ answers (ADR 0013).
   2026-12-19: item 6 delivered: the workflow commits to `main` instead of opening refresh pull
   requests, and also runs on pushes to `main` that change the specs, the roadmap or the generator (#1198).
 
+### FAC-016 Agents read a committed code graph before searching broadly
+- **Status:** accepted
+- **Delivered by:** —
+- **Acceptance:**
+  1. The repository carries a code graph built by Graphify (Graphify-Labs/graphify, PyPI `graphifyy`): the folder
+     `graphify-out/` with `graph.json`, `graph.html` and `GRAPH_REPORT.md`, committed, covering the public content of
+     the repository (folders, modules, code, docs, UI). It never covers secrets or ignored files: `.env` files,
+     `node_modules/`, build output, test results and anything `.gitignore` leaves out stay out (a `.graphifyignore`
+     lists them).
+  2. The graph that is committed is built from the code alone (Graphify's local syntax pass, no language model, no API
+     key, `GRAPHIFY_BACKEND=none`), so the same commit always gives the same graph and building it costs nothing.
+  3. A skill `graphify` (in `.agents/skills/`, generated into each tool's config by `node factory/sync.mjs`) tells an
+     agent how to query the graph (`graphify query`, `graphify path`, reading `GRAPH_REPORT.md`) and how to rebuild it
+     locally (`graphify update .`). `AGENTS.md` says to read `graphify-out/GRAPH_REPORT.md` before broad questions
+     about where code lives or how modules connect.
+  4. A guard in `factory/guards/`, wired as a hook before search-style tool calls (the shell's grep, find, cat, sed
+     and the tools' own search and read tools), points the agent at the graph first. It only advises: it never blocks
+     a call, and it does nothing when Graphify is not installed or `graphify-out/` is missing.
+  5. CI keeps the graph current: after each push to `main` it rebuilds the graph and, when it differs, commits it
+     directly to `main` like the roadmap's status view (FAC-015 item 6, ADR 0014): the commit changes only
+     `graphify-out/`, and the workflow keeps only the permissions it needs. Pull requests do not commit the graph, so
+     parallel pull requests never conflict on it.
+  6. A pull request that changes `graphify-out/` by hand fails CI, like a hand edit of the roadmap's status view.
+- **History:** 2026-12-30: new, owner's request (#1729): "implement graphify into the repo"; the skill with the
+  pre-search hook and committing the whole graph are the owner's answers; item 2 (code-only graph), item 4 (advisory
+  hook) and item 5 (CI commits to `main`, as FAC-015 does) settled by default. The same goes into the software-factory
+  template.
+
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
