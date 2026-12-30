@@ -305,7 +305,7 @@ answers (ADR 0013).
   2026-12-19: item 6 delivered: the workflow commits to `main` instead of opening refresh pull
   requests, and also runs on pushes to `main` that change the specs, the roadmap or the generator (#1198).
 
-### FAC-016 Agents read a committed code graph before searching broadly
+### FAC-017 Agents read a committed code graph before searching broadly
 - **Status:** accepted
 - **Delivered by:** —
 - **Acceptance:**
@@ -331,7 +331,7 @@ answers (ADR 0013).
 - **History:** 2026-12-30: new, owner's request (#1729): "implement graphify into the repo"; the skill with the
   pre-search hook and committing the whole graph are the owner's answers; item 2 (code-only graph), item 4 (advisory
   hook) and item 5 (CI commits to `main`, as FAC-015 does) settled by default. The same goes into the software-factory
-  template.
+  template. 2026-12-30: renumbered from FAC-016, which the secrets rule already had (#1729).
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
