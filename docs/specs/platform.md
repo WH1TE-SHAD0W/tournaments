@@ -409,19 +409,26 @@ The conventions every module follows, and what it takes to run the app reliably 
   e-mails, default tournament name); item 5 by #1709 (`apps/web/src/lib/theme.ts`, `components/ThemeToggle.tsx` in every
   header; `lib/theme.test.tsx`, `e2e/global-theme.spec.ts`, `e2e/header-narrow.spec.ts`) and #1713
   (light-theme text colours, the personal-link notices, Turnstile; `styles/theme-contrast.test.ts`, `e2e/light-contrast.spec.ts`);
-  items 1–3 wait for their issue
+  items 1 and 2 wait for their issue; items 3, 6 and 12 wait for #1749 (colours and type), items 7 and 9 to 11 for #1750
+  (shared parts and movement), and each page takes them in its own issue
 - **Acceptance:**
   1. All colours are CSS variables in one file: a dark theme (the default) and a light theme, both
      with the warm orange accent, a light/dark toggle, and a TV type scale.
   2. The app never uses the WTT name, logo or artwork.
-  3. The theme file's tokens are those of the owner's v0 theme export in `design/v0/` (`app/globals.css`)
-     (ADR 0012); agents do not choose colours.
+  3. The theme file's tokens come from `design/designer-v2/STYLE.md` (ADR 0028), with Choppa's own colours: the orange
+     `#FF6A13`, the backgrounds of both themes and the toggle stay; agents do not choose colours. A page not yet moved
+     to the new design keeps its v0 layout until its own issue; the shared colours, type and base parts may reach it
+     earlier, and it stays readable and usable.
+     Default: STYLE.md's floor is the theme's `--background` and its ink on that ground is `--foreground`, in both
+     themes. Text on an ink fill is `--background`, also where STYLE.md says white; a field is filled with
+     `--background`, with its text and edge in `--foreground`. Lines and text on a table are white, and the number sheet
+     is white with ink `#0D2019`, in both themes. Lines between rows are `--border`. A value still missing for a theme
+     is derived from these to reach the contrast, 4.5:1 for text.
   4. The app is named "Choppa", with no subtitle wherever the brand shows (header, browser tab title,
      PWA install name and short name, TV mode, the public how-to page, diplomas, exports, sign-in
      screens and emails). A tournament's own name, typed by the admin, is not the brand. The logo is
      the owner's Choppa mark (#1290): an orange table-tennis paddle (the accent's orange family) with a
-     gap between blade and handle, and four green slanted bars rising left to right; the green is used
-     only inside the logo. It is kept as a vector SVG with a transparent background and replaces the old
+     gap between blade and handle, and four green slanted bars rising left to right. It is kept as a vector SVG with a transparent background and replaces the old
      logo at the same size in the in-app header and wherever the app logo shows (TV, diplomas, sign-in,
      how-to page). A default tournament name equal to the old brand becomes "Choppa". The app icons are generated from that SVG on a black tile: `favicon.ico` (16, 32,
      48), `favicon.svg`, a 180 px apple-touch-icon, and PWA manifest icons of 192 px and 512 px plus a
@@ -431,6 +438,33 @@ The conventions every module follows, and what it takes to run the app reliably 
      pages, the player's page, registration, referee, buffet, the organiser console, sign-in, Systém and the TV), and
      every screen's header offers the toggle; on the TV it is in the top panel beside the projector toggle and hides
      with the TV's controls (DSH-007 item 14). Without a choice the app is dark.
+  6. A table is green, `#0A5F47` with the edge `#063C2D`, in both themes. Orange stays the accent and marks what is
+     yours or called now. Text on orange is dark in both themes. Where a requirement gives orange another use (a tie, a
+     flag, a chosen button, the serve dot), that stays; otherwise buttons follow `design/designer-v2/STYLE.md`.
+  7. Green that carries a meaning (going through, free, success) is told apart from the green of a table, and never by
+     colour alone: it always has a word or a shape too. It uses `--success` for fills and marks and `--success-text` for
+     all text on the ground, never the table's green; a won half of a table stays table green, with its word.
+  8. The brand's story, which items 9 and 10 draw: Choppa is a chop so strong that it cuts the grass, played with long
+     pimples. The paddle and the blades of grass in the logo tell it.
+  9. The loading screen is animated by the chop: the paddle cuts the grass with one quick slanted chop, at the angle of
+     the logo's blades, and the Choppa logo is what remains. It takes the place of the loading picture of
+     `design/designer-v2/STYLE.md` (two torn halves with a ball).
+     - It shows only while the app really loads, and nowhere else in the app. The app loads from opening it until its
+       first page can be shown; data loading inside a page keeps that page's own loading state.
+     - Default: when the load fails, the logo stands still with the failure text and the retry the page has today.
+     - It never holds back a page that is ready: the page replaces it at once, also in the middle of the chop.
+     - Default: it appears only when the load has taken 300 ms, so a quick load shows nothing. It has no minimum time
+       on screen.
+     - Under reduced motion (`prefers-reduced-motion`) the logo stands still.
+     - It has a Slovak text for screen readers.
+  10. The long pimples are a quiet dot pattern on the orange half of the table. It is tried on one page before any other
+      gets it; the issue that switches it on names the page. Names and scores on that half stay easy to read.
+  11. Calls, serves, points, sets and wins keep the simple movements of `design/designer-v2/STYLE.md`. They are short
+      and interruptible, and under reduced motion nothing slides, grows, fades or flashes; a value or a bar changes at
+      once.
+  12. The web app's text is set in Archivo, in the design's type scale (`design/designer-v2/STYLE.md`): a variable font
+      that the app serves itself, with no request to a third party. In the TV's projector mode the sizes of DSH-007 item
+      18 apply instead; the TV's other look keeps its own sizes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
   owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
@@ -440,6 +474,14 @@ The conventions every module follows, and what it takes to run the app reliably 
   renamed Choppa with the new logo as an SVG, which also replaces the header logo. The icon set, the
   logo placement, the brand-only scope and the logo-only green settled by default, 2026-12-20. Item 4
   changed. 2026-12-29: owner's request (#1709): item 5, one global theme with the toggle on every screen.
+  2027-01-02: owner's decision (#1748, ADR 0028): the new design and green tables. Item 3 takes its tokens from
+  `design/designer-v2/STYLE.md` instead of the v0 export; item 4 no longer keeps green inside the logo; items 6 to 12
+  added (colours, green with a meaning, the brand's story, the loading screen, long pimples, movement, type). The
+  loading screen's 300 ms delay with no minimum showing time settled by default, 2027-01-02. Also settled by default,
+  2027-01-02: which theme colours STYLE.md's floor, ink, lines and sheet take, and what an unmoved page keeps (item 3);
+  orange's other uses (item 6); the success tokens (item 7); what counts as loading and how a failed load looks
+  (item 9); the issue names the dots' first page (item 10); the serve's movement and what reduced motion stops
+  (item 11); the type sizes of the TV's two looks (item 12).
 
 ### PLT-013 A server key encrypts the copies of the PINs and of the personal links
 - **Status:** implemented
