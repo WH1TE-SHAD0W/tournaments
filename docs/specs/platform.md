@@ -420,9 +420,10 @@ The conventions every module follows, and what it takes to run the app reliably 
      to the new design keeps its v0 layout until its own issue; the shared colours, type and base parts may reach it
      earlier, and it stays readable and usable.
      Default: STYLE.md's floor is the theme's `--background` and its ink on that ground is `--foreground`, in both
-     themes. Lines and text on a table are white, and the number sheet is white with ink `#0D2019`, in both themes.
-     Lines between rows are `--border`. A value still missing for a theme is derived from these to reach the contrast,
-     4.5:1 for text.
+     themes. Text on an ink fill is `--background`, also where STYLE.md says white; a field is filled with
+     `--background`, with its text and edge in `--foreground`. Lines and text on a table are white, and the number sheet
+     is white with ink `#0D2019`, in both themes. Lines between rows are `--border`. A value still missing for a theme
+     is derived from these to reach the contrast, 4.5:1 for text.
   4. The app is named "Choppa", with no subtitle wherever the brand shows (header, browser tab title,
      PWA install name and short name, TV mode, the public how-to page, diplomas, exports, sign-in
      screens and emails). A tournament's own name, typed by the admin, is not the brand. The logo is
@@ -438,12 +439,11 @@ The conventions every module follows, and what it takes to run the app reliably 
      every screen's header offers the toggle; on the TV it is in the top panel beside the projector toggle and hides
      with the TV's controls (DSH-007 item 14). Without a choice the app is dark.
   6. A table is green, `#0A5F47` with the edge `#063C2D`, in both themes. Orange stays the accent and marks what is
-     yours or called now. Text on orange is dark in both themes. Where a
-     requirement gives orange another use (a tie, a flag, a chosen button, the serve dot), that stays; otherwise buttons
-     follow `design/designer-v2/STYLE.md`.
+     yours or called now. Text on orange is dark in both themes. Where a requirement gives orange another use (a tie, a
+     flag, a chosen button, the serve dot), that stays; otherwise buttons follow `design/designer-v2/STYLE.md`.
   7. Green that carries a meaning (going through, free, success) is told apart from the green of a table, and never by
-     colour alone: it always has a word or a shape too. It uses `--success` (`--success-text` for small text), never the
-     table's green; a won half of a table stays table green, with its word.
+     colour alone: it always has a word or a shape too. It uses `--success` for fills and marks and `--success-text` for
+     all text on the ground, never the table's green; a won half of a table stays table green, with its word.
   8. The brand's story, which items 9 and 10 draw: Choppa is a chop so strong that it cuts the grass, played with long
      pimples. The paddle and the blades of grass in the logo tell it.
   9. The loading screen is animated by the chop: the paddle cuts the grass with one quick slanted chop, at the angle of
@@ -460,9 +460,11 @@ The conventions every module follows, and what it takes to run the app reliably 
   10. The long pimples are a quiet dot pattern on the orange half of the table. It is tried on one page before any other
       gets it; the issue that switches it on names the page. Names and scores on that half stay easy to read.
   11. Calls, serves, points, sets and wins keep the simple movements of `design/designer-v2/STYLE.md`. They are short
-      and interruptible, and under reduced motion nothing slides, grows or fades; a value or a bar changes at once.
+      and interruptible, and under reduced motion nothing slides, grows, fades or flashes; a value or a bar changes at
+      once.
   12. The web app's text is set in Archivo, in the design's type scale (`design/designer-v2/STYLE.md`): a variable font
-      that the app serves itself, with no request to a third party. On the TV the sizes of DSH-007 item 18 apply.
+      that the app serves itself, with no request to a third party. In the TV's projector mode the sizes of DSH-007 item
+      18 apply instead; the TV's other look keeps its own sizes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
   owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
@@ -479,7 +481,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   2027-01-02: which theme colours STYLE.md's floor, ink, lines and sheet take, and what an unmoved page keeps (item 3);
   orange's other uses (item 6); the success tokens (item 7); what counts as loading and how a failed load looks
   (item 9); the issue names the dots' first page (item 10); the serve's movement and what reduced motion stops
-  (item 11); the TV's type sizes (item 12).
+  (item 11); the type sizes of the TV's two looks (item 12).
 
 ### PLT-013 A server key encrypts the copies of the PINs and of the personal links
 - **Status:** implemented
