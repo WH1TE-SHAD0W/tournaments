@@ -1,0 +1,7 @@
+# Zimný turnaj 2026: stolný tenis naživo, stoly a výsledky
+
+> Jednodňový turnaj v stolnom tenise, Mestská športová hala. Kto hrá na ktorom stole, skóre naživo, skupiny, play-off a víťazi na jednej stránke.
+
+Zimný turnaj 2026 je jednodňový turnaj v stolnom tenise. Koná sa 29. 12. 2026, miesto: Mestská športová hala. Prítomní hráči: 28, divízie: Deti do 18, Muži 18–35, Ženy. Hrá sa na dva víťazné sety, set do 11 bodov s rozdielom dvoch. Odohrané zápasy: 41 z 50. Práve sa hrá: stôl 3, Boris Horváth a Dušan Šimko, sety 1:1; stôl 4, Filip Žilka a Hugo Čierny, sety 0:0; stôl 2, Leo Jesenský a Nina Vlčková, sety 1:0. Divízia Ženy sa skončila: 1. Zuzana Kováčová, 2. Katarína Bartošová, 3. Lenka Hlinková. Skupiny sa ešte hrajú, divízia Muži 18–35, play-off tu ešte len bude.
+
+- [Zimný turnaj 2026: stolný tenis naživo, stoly a výsledky](https://turnaj.example/): Jedna stránka s tým, kto hrá na ktorom stole, so skóre, skupinami, play-off a víťazmi.

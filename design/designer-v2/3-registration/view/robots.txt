@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://registracia.turnaj.example/sitemap.xml

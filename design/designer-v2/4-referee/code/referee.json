@@ -1,0 +1,304 @@
+{
+ "note": "Sample data. All names are made up. Slivka is a, Dvorský is b in the match to score.",
+ "tournament": {
+  "name": "Zimný turnaj 2026",
+  "venue": "Mestská športová hala",
+  "date": "2026-12-29",
+  "now": "13:42",
+  "bestOf": 3
+ },
+ "rules": {
+  "setTo": 11,
+  "ahead": 2,
+  "serveChangesEvery": 2,
+  "serveChangesEveryPointFrom": 10,
+  "changeEndsInLastSetAt": 5,
+  "timeoutSeconds": 60,
+  "timeoutsPerPlayer": 1,
+  "lockRunsOutAfterSeconds": 120,
+  "noShowMinutes": 10,
+  "callTheDeskAfterSeconds": 30,
+  "refereeName": [
+   1,
+   40
+  ]
+ },
+ "tables": [
+  {
+   "number": 1,
+   "outOfService": false,
+   "matches": [
+    {
+     "id": "m34",
+     "table": 1,
+     "division": "Muži 18–35",
+     "stage": {
+      "type": "group",
+      "name": "D"
+     },
+     "a": "Matej Slivka",
+     "b": "Norbert Dvorský",
+     "status": "called",
+     "bestOf": 3
+    },
+    {
+     "id": "m35",
+     "table": 1,
+     "division": "Muži 18–35",
+     "stage": {
+      "type": "group",
+      "name": "D"
+     },
+     "a": "Norbert Dvorský",
+     "b": "Patrik Zelenay-Hronský",
+     "status": "queued",
+     "bestOf": 3
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "outOfService": false,
+   "matches": [
+    {
+     "id": "m48",
+     "table": 2,
+     "division": "Deti do 18",
+     "stage": {
+      "type": "semifinal"
+     },
+     "a": "Leo Jesenský",
+     "b": "Nina Vlčková",
+     "status": "playing",
+     "bestOf": 3,
+     "referee": "Milan",
+     "sets": [
+      [
+       11,
+       9
+      ]
+     ],
+     "now": [
+      7,
+      8
+     ],
+     "lastTapSecondsAgo": 8
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "outOfService": false,
+   "matches": [
+    {
+     "id": "m17",
+     "table": 3,
+     "division": "Muži 18–35",
+     "stage": {
+      "type": "group",
+      "name": "A"
+     },
+     "a": "Boris Horváth",
+     "b": "Dušan Šimko",
+     "status": "playing",
+     "bestOf": 3,
+     "referee": "Oskar",
+     "sets": [
+      [
+       8,
+       11
+      ],
+      [
+       11,
+       6
+      ]
+     ],
+     "now": [
+      9,
+      10
+     ],
+     "lastTapSecondsAgo": 8
+    },
+    {
+     "id": "m18",
+     "table": 3,
+     "division": "Muži 18–35",
+     "stage": {
+      "type": "group",
+      "name": "A"
+     },
+     "a": "Cyril Baláž",
+     "b": "Adam Kováč",
+     "status": "queued",
+     "bestOf": 3
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "outOfService": false,
+   "matches": [
+    {
+     "id": "m23",
+     "table": 4,
+     "division": "Muži 18–35",
+     "stage": {
+      "type": "group",
+      "name": "B"
+     },
+     "a": "Filip Žilka",
+     "b": "Hugo Čierny",
+     "status": "playing",
+     "bestOf": 3,
+     "referee": "Beáta",
+     "sets": [],
+     "now": [
+      5,
+      3
+     ],
+     "lastTapSecondsAgo": 8
+    },
+    {
+     "id": "m24",
+     "table": 4,
+     "division": "Muži 18–35",
+     "stage": {
+      "type": "group",
+      "name": "B"
+     },
+     "a": "Gabriel Ťažký",
+     "b": "Erik Ďurica",
+     "status": "queued",
+     "bestOf": 3
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "outOfService": false,
+   "matches": []
+  },
+  {
+   "number": 6,
+   "outOfService": true,
+   "matches": []
+  }
+ ],
+ "toScore": {
+  "match": "m34",
+  "referee": "Jana",
+  "calledSecondsAgo": 225,
+  "left": "b",
+  "firstServer": "a",
+  "leftNote": "How the players really stand, seen from the referee. The app starts with a on the left, so the referee has to change it.",
+  "taps": [
+   "abaabbaababaabbaaba",
+   "babbaabbabaabbabaababb",
+   "aabbaabaabaabbaaa"
+  ],
+  "sets": [
+   [
+    11,
+    8
+   ],
+   [
+    10,
+    12
+   ],
+   [
+    11,
+    6
+   ]
+  ],
+  "also": [
+   {
+    "afterTap": 15,
+    "do": "timeout",
+    "player": "b"
+   },
+   {
+    "afterTap": 27,
+    "do": "yellow card",
+    "player": "a"
+   }
+  ],
+  "moments": {
+   "note": "How many taps of the match have been made (a confirmed set is confirmed).",
+   "firstSetWon": 19,
+   "secondSetAt10All": 39,
+   "secondSetWon": 41,
+   "lastSetChangeOfEnds": 49,
+   "matchWon": 58
+  }
+ },
+ "after": {
+  "note": "What the list looks like at table 1 when the result is stored: the next match is called by itself.",
+  "called": "m35"
+ },
+ "elsewhere": [
+  {
+   "at": 6,
+   "type": "finished",
+   "match": "m17"
+  },
+  {
+   "at": 70,
+   "type": "called",
+   "match": "m18"
+  },
+  {
+   "at": 174,
+   "type": "finished",
+   "match": "m48"
+  }
+ ],
+ "situations": {
+  "connectionLost": {
+   "afterTap": 24,
+   "tapsWhileOffline": 5,
+   "note": "Five more taps are made without a connection, then it comes back."
+  },
+  "noAnswer": {
+   "afterTap": 30,
+   "seconds": 35
+  },
+  "takenOver": {
+   "afterTap": 12,
+   "by": "Roman",
+   "tapsWaiting": 2
+  },
+  "changedByOrganiser": {
+   "afterTap": 14,
+   "tapsWaiting": 1,
+   "now": [
+    7,
+    6
+   ],
+   "note": "The organiser's score at that moment, in the first set."
+  },
+  "deadPhone": {
+   "match": "m17",
+   "lastTapSecondsAgo": 190,
+   "note": "Oskar's phone has gone quiet; the lock has run out."
+  },
+  "alreadyStarted": {
+   "match": "m34",
+   "by": "Roman"
+  },
+  "notCome": {
+   "match": "m34",
+   "calledSecondsAgo": 600,
+   "missing": "b"
+  },
+  "longNames": {
+   "a": {
+    "name": "Patrik Zelenay-Hronský"
+   },
+   "b": {
+    "name": "Jakub Vrábeľ",
+    "nickname": "Kubo"
+   },
+   "note": "Referees are signed in, so they see the real name and the nickname."
+  }
+ }
+}

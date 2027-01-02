@@ -28,10 +28,10 @@ Renumbered on 2 January 2027, when the factory was updated to 2.2.0 (#1737). Tex
 | [0009](0009-player-data-is-deleted-on-request.md) | Player data is kept for the history, deleted on request; age and sex removed after the event | Accepted |
 | [0010](0010-drizzle-sql-migrations-none-after-the-freeze.md) | Drizzle with SQL migrations; never edit an applied one; none after the freeze | Accepted |
 | [0011](0011-server-split-by-module-rules-stay-pure.md) | Server code split by module; routes call services; rules stay in packages/rules | Proposed |
-| [0012](0012-screens-are-designed-in-v0.md) | Screens are designed in v0 by the owner; agents port them and never create them | Accepted, partly superseded by 0015 and 0017 |
+| [0012](0012-screens-are-designed-in-v0.md) | Screens are designed in v0 by the owner; agents port them and never create them | Accepted, partly superseded by 0015, 0017 and 0028 |
 | [0013](0013-the-factory-is-tool-neutral.md) | The factory is tool-neutral: one source in `factory/`, generated configs per coding tool | Accepted |
 | [0014](0014-roadmap-refresh-writes-status-to-main.md) | The roadmap refresh workflow writes only its generated status markers directly to `main` | Accepted |
-| [0015](0015-missing-screens-are-built-from-the-prototype.md) | Screens the v0 design lacks are built from the prototype's existing parts | Accepted, partly superseded by 0017 |
+| [0015](0015-missing-screens-are-built-from-the-prototype.md) | Screens the v0 design lacks are built from the prototype's existing parts | Accepted, partly superseded by 0017 and 0028 |
 | [0016](0016-organisers-sign-up-and-platform-admins-approve-them.md) | Organisers sign up and platform admins approve them; each tournament has its own referee PIN | Accepted |
 | [0017](0017-a-designer-agent-owns-open-looks.md) | A designer agent designs pages whose look is open; an independent critic judges them | Accepted, partly superseded by 0025 |
 | [0018](0018-pictures-come-from-three-sources.md) | Pictures are real, rendered by us, or generated, and each source has its limits | Accepted |
@@ -43,3 +43,4 @@ Renumbered on 2 January 2027, when the factory was updated to 2.2.0 (#1737). Tex
 | [0025](0025-one-build-for-an-open-look-and-one-role-per-spawn.md) | A page with an open look has one build, and every spawn has one role | Accepted |
 | [0026](0026-self-host-on-dkit-behind-cloudflare-tunnel.md) | Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later | Accepted, partly superseded by 0027 |
 | [0027](0027-production-runs-as-a-three-node-patroni-cluster.md) | Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback | Accepted |
+| [0028](0028-every-page-follows-the-designer-v2-design.md) | Every page follows the designer-v2 design, in Choppa's colours | Accepted |
