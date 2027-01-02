@@ -162,7 +162,7 @@
 .standings-head { min-height: 25px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; }
 .standings-head span:not(:first-child), .standings-row > span:not(:first-child), .standings-row strong { text-align: center; }
 .standings-row { min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); color: var(--muted-foreground); font: 500 10px 'Geist Mono', monospace; }
-.standings-player { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--foreground); font: 550 10px 'Geist', sans-serif; overflow-wrap: anywhere; }
+.standings-player { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--foreground); font: 550 10px var(--font-sans); overflow-wrap: anywhere; }
 .standings-player b { width: 17px; height: 17px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 8px 'Geist Mono', monospace; }
 .standings-row:first-of-type .standings-player b { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .standings-row strong { color: var(--foreground); }

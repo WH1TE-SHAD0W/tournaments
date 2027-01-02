@@ -6,8 +6,8 @@
   background: linear-gradient(110deg, color-mix(in srgb, var(--primary), transparent 91%), var(--surface) 55%);
 }
 .admin-setup .admin-setup-overline { color: var(--muted-foreground); font: 650 10px 'Geist Mono', monospace; letter-spacing: .12em; }
-.admin-setup .admin-setup-hero h2 { margin: 4px 0 2px; color: var(--foreground); font: 700 22px 'Geist', sans-serif; letter-spacing: -.04em; overflow-wrap: anywhere; }
-.admin-setup .admin-setup-hero p { margin: 0; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
+.admin-setup .admin-setup-hero h2 { margin: 4px 0 2px; color: var(--foreground); font: 700 22px var(--font-sans); letter-spacing: -.04em; overflow-wrap: anywhere; }
+.admin-setup .admin-setup-hero p { margin: 0; color: var(--muted-foreground); font: 500 13px var(--font-sans); }
 .admin-setup .admin-hero-status {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--success);
   font: 650 11px 'Geist Mono', monospace; letter-spacing: .08em; white-space: nowrap;

@@ -409,8 +409,9 @@ The conventions every module follows, and what it takes to run the app reliably 
   e-mails, default tournament name); item 5 by #1709 (`apps/web/src/lib/theme.ts`, `components/ThemeToggle.tsx` in every
   header; `lib/theme.test.tsx`, `e2e/global-theme.spec.ts`, `e2e/header-narrow.spec.ts`) and #1713
   (light-theme text colours, the personal-link notices, Turnstile; `styles/theme-contrast.test.ts`, `e2e/light-contrast.spec.ts`);
-  items 1 and 2 wait for their issue; items 3, 6 and 12 wait for #1749 (colours and type), items 7 and 9 to 11 for #1750
-  (shared parts and movement), and each page takes them in its own issue
+  the tokens and type of items 1, 3, 6, 7 and 12 by #1749 (`styles/theme.css`, `assets/fonts/archivo/`;
+  `styles/theme-contrast.test.ts`, `styles/theme-type.test.ts`); item 2 waits for its issue, the shared parts of item 7
+  and items 9 to 11 for #1750 (shared parts and movement), and each page takes them in its own issue
 - **Acceptance:**
   1. All colours are CSS variables in one file: a dark theme (the default) and a light theme, both
      with the warm orange accent, a light/dark toggle, and a TV type scale.
@@ -422,7 +423,8 @@ The conventions every module follows, and what it takes to run the app reliably 
      Default: STYLE.md's floor is the theme's `--background` and its ink on that ground is `--foreground`, in both
      themes. Text on an ink fill is `--background`, also where STYLE.md says white; a field is filled with
      `--background`, with its text and edge in `--foreground`. Lines and text on a table are white, and the number sheet
-     is white with ink `#0D2019`, in both themes. Lines between rows are `--border`. A value still missing for a theme
+     is white with ink `#0D2019`, in both themes. A chosen table's sheet is the reverse, `#0D2019` with a white number,
+     in both themes. Lines between rows are `--border`. A value still missing for a theme
      is derived from these to reach the contrast, 4.5:1 for text.
   4. The app is named "Choppa", with no subtitle wherever the brand shows (header, browser tab title,
      PWA install name and short name, TV mode, the public how-to page, diplomas, exports, sign-in
@@ -481,7 +483,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   2027-01-02: which theme colours STYLE.md's floor, ink, lines and sheet take, and what an unmoved page keeps (item 3);
   orange's other uses (item 6); the success tokens (item 7); what counts as loading and how a failed load looks
   (item 9); the issue names the dots' first page (item 10); the serve's movement and what reduced motion stops
-  (item 11); the type sizes of the TV's two looks (item 12).
+  (item 11); the type sizes of the TV's two looks (item 12). 2027-01-02: the sheet of a chosen table settled by
+  default (#1749). Item 3 changed.
 
 ### PLT-013 A server key encrypts the copies of the PINs and of the personal links
 - **Status:** implemented

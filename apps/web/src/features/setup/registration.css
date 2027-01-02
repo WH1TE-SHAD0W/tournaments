@@ -27,10 +27,10 @@
   justify-content: center; border: 1px solid #0B0B10; border-radius: 4px; background: #FFFFFF; color: #0B0B10; cursor: pointer;
 }
 .registration-large-close svg { width: 20px; height: 20px; }
-.registration-large-name { margin: 0; font: 700 clamp(22px, 4vh, 48px) 'Geist', sans-serif; }
+.registration-large-name { margin: 0; font: 700 clamp(22px, 4vh, 48px) var(--font-sans); }
 .registration-large-qr { width: max(200px, min(86vw, 72vh)); max-width: 100%; }
 .registration-large-qr svg { display: block; width: 100%; height: auto; }
-.registration-large-instruction { margin: 0; font: 600 clamp(18px, 3vh, 34px) 'Geist', sans-serif; }
+.registration-large-instruction { margin: 0; font: 600 clamp(18px, 3vh, 34px) var(--font-sans); }
 .registration-large-address { margin: 0; font: 500 clamp(14px, 2.2vh, 26px) 'Geist Mono', monospace; overflow-wrap: anywhere; user-select: all; }
 
 /* The print sheet: rendered into a portal on the body and hidden on screen. When printing, the page's own content is hidden
@@ -45,9 +45,9 @@
     page: registrationSheet; display: flex; flex-direction: column; align-items: center; gap: 10mm; box-sizing: border-box;
     width: 100%; max-height: 267mm; overflow: hidden; break-inside: avoid; background: #FFFFFF; color: #0B0B10; text-align: center;
   }
-  .registration-print-sheet h2 { margin: 0; font: 700 26pt 'Geist', sans-serif; }
+  .registration-print-sheet h2 { margin: 0; font: 700 26pt var(--font-sans); }
   .registration-print-qr { width: 120mm; }
   .registration-print-qr svg { display: block; width: 100%; height: auto; }
   .registration-print-address { margin: 0; font: 500 13pt 'Geist Mono', monospace; overflow-wrap: anywhere; }
-  .registration-print-instruction { margin: 0; font: 600 16pt 'Geist', sans-serif; }
+  .registration-print-instruction { margin: 0; font: 600 16pt var(--font-sans); }
 }

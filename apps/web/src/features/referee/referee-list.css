@@ -75,7 +75,7 @@
 .ref-winner-select button.winner-selected { border-color: var(--primary); color: var(--accent-text); background: color-mix(in srgb, var(--primary), transparent 92%); }
 .ref-winner-select button svg { width: 15px; height: 15px; }
 .ref-sheet-text-button { min-height: 42px; border: 0; color: var(--muted-foreground); background: transparent; font-size: 9px; font-weight: 600; }
-.ref-sheet-content textarea { min-height: 80px; resize: vertical; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--foreground); background: var(--background); font: 500 10px/1.5 'Geist', sans-serif; }
+.ref-sheet-content textarea { min-height: 80px; resize: vertical; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--foreground); background: var(--background); font: 500 10px/1.5 var(--font-sans); }
 @keyframes ref-sheet-in { from { opacity: .65; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Added for the one-handed referee: every tap target is at least 44 px (SCO-002, SCO-003). */

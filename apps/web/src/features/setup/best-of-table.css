@@ -10,7 +10,7 @@
 }
 .admin-best-of-table thead th:first-child { text-align: left; }
 .admin-best-of-table tbody th {
-  padding-right: 10px; color: var(--foreground); font: 600 14px 'Geist', sans-serif; text-align: left;
+  padding-right: 10px; color: var(--foreground); font: 600 14px var(--font-sans); text-align: left;
   overflow-wrap: anywhere;
 }
 .admin-best-of-table td { width: 64px; padding: 0 3px; text-align: center; }

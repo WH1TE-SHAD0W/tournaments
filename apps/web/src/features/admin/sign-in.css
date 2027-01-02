@@ -5,7 +5,7 @@
 .admin-signin-mark { width: 22px; height: 22px; display: block; flex-shrink: 0; }
 .admin-signin-layout { width: min(980px, calc(100% - 28px)); flex: 1; display: grid; grid-template-columns: 1fr; align-items: center; gap: 24px; margin: 0 auto; padding: 24px 0 32px; }
 .admin-signin-kicker { color: var(--muted-foreground); font: 650 11px var(--font-mono); letter-spacing: .12em; }
-.admin-signin-aside h1 { margin: 12px 0 0; font-size: clamp(40px, 11vw, 53px); font-weight: 760; letter-spacing: -.075em; line-height: 1; }
+.admin-signin-aside h1 { margin: 12px 0 0; font-size: clamp(40px, 11vw, 53px); font-weight: 760; letter-spacing: -.075em; word-spacing: .08em; line-height: 1; }
 .admin-signin-aside > p { max-width: 365px; margin: 12px 0 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
 .admin-signin-note { display: none; align-items: center; gap: 8px; margin-top: 20px; color: var(--muted-foreground); font-size: 12px; }
 .admin-signin-note svg { width: 15px; height: 15px; color: var(--success); }
