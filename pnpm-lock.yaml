@@ -135,9 +135,6 @@ importers:
       '@base-ui/react':
         specifier: ^1.5.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fontsource-variable/geist':
-        specifier: ^5.0.0
-        version: 5.3.1
       '@fontsource-variable/geist-mono':
         specifier: ^5.0.0
         version: 5.3.1
@@ -1042,9 +1039,6 @@ packages:
 
   '@fontsource-variable/geist-mono@5.3.1':
     resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
-
-  '@fontsource-variable/geist@5.3.1':
-    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
   '@google/genai@3.11.1':
     resolution: {integrity: sha512-IhazjUofhgDthSIZ5ngWjjplLOKUnRO4O4yN6znAfyQiVA68EvssL0igPNWeYbkSdY06KbaTdcBfSIvJaiCfjA==}
@@ -4023,8 +4017,6 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource-variable/geist-mono@5.3.1': {}
-
-  '@fontsource-variable/geist@5.3.1': {}
 
   '@google/genai@3.11.1':
     dependencies:

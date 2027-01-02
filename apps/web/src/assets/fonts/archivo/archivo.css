@@ -1,0 +1,23 @@
+/*
+ * Archivo (SIL Open Font License, OFL.txt beside this file), self-hosted: the web app's text (PLT-012 item 12, #1749).
+ * One variable font, weight 100 to 900 and width 62% to 125%, in two files: `ext` holds the Slovak č ď ĺ ľ ň ŕ š ť ž,
+ * `latin` the other letters. The files and the ranges are the owner's design's (design/designer-v2).
+ */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url('./archivo-ext.woff2') format('woff2');
+  unicode-range: U+0100-02FF, U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url('./archivo-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2122, U+2212;
+}

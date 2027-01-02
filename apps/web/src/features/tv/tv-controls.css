@@ -32,10 +32,10 @@
 /* Item 9: the preview over the dot. */
 .tv-preview { position: absolute; bottom: calc(100% + 10px); left: 50%; z-index: 1; box-sizing: border-box; padding: 9px; border: 1px solid var(--primary); border-radius: 10px; color: var(--foreground); background: var(--surface); box-shadow: 0 12px 40px rgb(0 0 0 / 45%); transform: translateX(-50%); pointer-events: none; }
 .tv-preview-frame { overflow: hidden; border-radius: 6px; background: var(--background); }
-.tv-preview-stage { display: flex; flex-direction: column; transform-origin: top left; font: 400 16px/1.5 'Geist', sans-serif; font-variant-numeric: normal; letter-spacing: normal; }
+.tv-preview-stage { display: flex; flex-direction: column; transform-origin: top left; font: 400 16px/1.5 var(--font-sans); font-variant-numeric: normal; letter-spacing: normal; }
 .tv-preview-title { flex: none; padding: 10px 0 14px; font-size: 64px; font-weight: 760; letter-spacing: -.055em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-preview-stage[data-view='support'] .tv-preview-title { padding-block: 0; text-align: center; }
-.tv-preview-name { width: 316px; display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font: 600 13px 'Geist', sans-serif; letter-spacing: 0; }
+.tv-preview-name { width: 316px; display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font: 600 13px var(--font-sans); letter-spacing: 0; }
 .tv-preview-name > span:last-child { flex: none; color: var(--muted-foreground); font-family: 'Geist Mono', monospace; }
 
 @media (min-width: 1024px) and (min-height: 600px) {

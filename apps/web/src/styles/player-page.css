@@ -57,7 +57,7 @@
 .profile-standing-header { min-height: 26px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; letter-spacing: .05em; }
 .profile-standing-header span:not(:first-child), .profile-standing-row > span:not(:first-child), .profile-standing-row > strong { text-align: center; }
 .profile-standing-row { min-height: 35px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 35%); color: var(--muted-foreground); font: 500 9px 'Geist Mono', monospace; }
-.profile-standing-name { display: flex; align-items: center; gap: 7px; color: var(--foreground); font: 550 9px 'Geist', sans-serif; }
+.profile-standing-name { display: flex; align-items: center; gap: 7px; color: var(--foreground); font: 550 9px var(--font-sans); }
 .profile-standing-name > b { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 7px 'Geist Mono', monospace; }
 .profile-standing-row > strong { color: var(--foreground); }
 .you-standing { border-color: #ff6a1340; background: #ff6a130a; }

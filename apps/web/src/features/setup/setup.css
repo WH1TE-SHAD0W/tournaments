@@ -4,20 +4,20 @@
 .admin-setup { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
 .admin-setup .admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
 .admin-setup .admin-panel-heading span { color: var(--primary); font: 600 10px 'Geist Mono', monospace; letter-spacing: .08em; }
-.admin-setup .admin-panel-heading h2 { margin: 4px 0 0; color: var(--foreground); font: 700 20px 'Geist', sans-serif; }
+.admin-setup .admin-panel-heading h2 { margin: 4px 0 0; color: var(--foreground); font: 700 20px var(--font-sans); }
 .admin-setup-form { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .admin-setup .admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .admin-setup .admin-field-wide { grid-column: 1 / -1; }
 .admin-setup .admin-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .04em; }
 .admin-setup .admin-field input {
   min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 10px;
-  color: var(--foreground); background: var(--background); font: 500 16px 'Geist', sans-serif;
+  color: var(--foreground); background: var(--background); font: 500 16px var(--font-sans);
 }
 .admin-setup .admin-field input:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
 .admin-setup .admin-field input:disabled { opacity: .6; }
 .admin-setup .admin-field input[aria-invalid='true'] { border-color: var(--danger); }
-.admin-setup .admin-field-hint { color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; letter-spacing: 0; }
-.admin-setup .admin-field-error { margin: 0; color: var(--danger); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-field-hint { color: var(--muted-foreground); font: 500 13px var(--font-sans); letter-spacing: 0; }
+.admin-setup .admin-field-error { margin: 0; color: var(--danger); font: 600 14px var(--font-sans); }
 .admin-setup .admin-primary-button,
 .admin-setup .admin-secondary-button {
   min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px;
@@ -33,7 +33,7 @@
 .admin-setup .admin-secondary-button svg { width: 14px; height: 14px; }
 .admin-setup .admin-primary-button:disabled { cursor: not-allowed; opacity: .45; }
 .admin-setup .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
-.admin-setup .admin-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; font: 600 14px var(--font-sans); }
 .admin-setup .admin-notice:focus { outline: 2px solid color-mix(in srgb, var(--primary), transparent 60%); outline-offset: 2px; }
 .admin-setup .admin-notice-error { border-color: var(--danger); color: var(--danger); }
 .admin-setup .admin-notice-stale { border-color: var(--warning); }
@@ -63,7 +63,7 @@
 /* A transparent bridge over the 4 px gap, so the mouse can move onto the popup without leaving it (WCAG 1.4.13). */
 .admin-setup .admin-pin-change-tip::before { content: ''; position: absolute; right: 0; bottom: 100%; left: 0; height: 6px; }
 .admin-setup .admin-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px 'Geist', sans-serif; }
+.admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px var(--font-sans); }
 
 /* The match format (DIV-010): the per-division list with each division's effective values, and its editor. */
 .admin-setup .admin-setup-formats .admin-setup-form { margin-top: 14px; }
@@ -73,18 +73,18 @@
 .admin-setup .admin-setup-formats .admin-setup-formats-actions { display: flex; justify-content: center; }
 .admin-setup .admin-division-format-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
 .admin-setup .admin-division-format-row { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 12px; min-width: 0; }
-.admin-setup .admin-division-format-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--foreground); font: 700 16px 'Geist', sans-serif; }
+.admin-setup .admin-division-format-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--foreground); font: 700 16px var(--font-sans); }
 .admin-setup .admin-division-format-tag { border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; color: var(--muted-foreground); font: 600 11px 'Geist Mono', monospace; letter-spacing: .04em; }
 .admin-setup .admin-division-format-values { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; margin: 0; }
 .admin-setup .admin-division-format-values div { min-width: 0; }
-.admin-setup .admin-division-format-values dt { color: var(--muted-foreground); font: 500 12px 'Geist', sans-serif; }
-.admin-setup .admin-division-format-values dd { margin: 0; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-division-format-values dt { color: var(--muted-foreground); font: 500 12px var(--font-sans); }
+.admin-setup .admin-division-format-values dd { margin: 0; color: var(--foreground); font: 600 14px var(--font-sans); }
 .admin-setup .admin-division-format-own { margin-left: 6px; color: var(--primary); font-weight: 600; }
 .admin-setup .admin-division-format-row .admin-secondary-button { align-self: flex-start; }
 .admin-setup .admin-division-format-row .admin-setup-form { margin-top: 0; }
 .admin-setup .admin-field select {
   min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 10px;
-  color: var(--foreground); background: var(--background); font: 500 16px 'Geist', sans-serif;
+  color: var(--foreground); background: var(--background); font: 500 16px var(--font-sans);
 }
 .admin-setup .admin-field select:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
 .admin-setup .admin-field select:disabled { opacity: .6; }
@@ -100,7 +100,7 @@
    service has a dashed edge. An off button is `aria-disabled` (it keeps hover
    and focus for its reason) and looks like a `:disabled` one; its bubble (`OffReason`, the console help's card) sits
    under the whole list, never wider than it, so it stays on screen wherever the button is. */
-.admin-setup .admin-tables-count { margin: 0; padding-top: 10px; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-tables-count { margin: 0; padding-top: 10px; color: var(--foreground); font: 600 14px var(--font-sans); }
 .admin-setup .admin-tables .admin-field-hint { margin: 2px 0 4px; }
 .admin-setup .admin-tables #tables-hint { padding-top: 10px; }
 .admin-setup .admin-secondary-button:disabled { cursor: not-allowed; opacity: .5; }
@@ -142,7 +142,7 @@
    row-label font (best-of-table.css, `.admin-best-of-table tbody th`); the hints keep `.admin-field-hint`. The cap input is
    narrow (a few digits and the spin arrows) with its hint on the same line, wrapping under it when the row is too narrow.
    Every checkbox is the same 44 px box on the left with its label beside it, the explanation under the label. */
-.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-label { color: var(--foreground); font: 600 14px 'Geist', sans-serif; letter-spacing: 0; }
+.admin-setup :is(.admin-setup-regsettings, .admin-setup-support) .admin-setup-reg-label { color: var(--foreground); font: 600 14px var(--font-sans); letter-spacing: 0; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-cap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-cap-row input { flex: 0 0 auto; width: 96px; }
 .admin-setup .admin-setup-regsettings .admin-setup-reg-cap-row .admin-field-hint { flex: 1 1 160px; min-width: 0; }
@@ -160,11 +160,11 @@
 .admin-setup .admin-setup-support .admin-setup-form > .admin-field-hint { margin: 0; }
 .admin-setup .admin-field textarea {
   min-width: 0; resize: vertical; border: 1px solid var(--border); border-radius: 4px; padding: 10px;
-  color: var(--foreground); background: var(--background); font: 500 16px 'Geist', sans-serif;
+  color: var(--foreground); background: var(--background); font: 500 16px var(--font-sans);
 }
 .admin-setup .admin-field textarea:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
 .admin-setup .admin-field textarea:disabled { opacity: .6; }
 .admin-setup .admin-field textarea[aria-invalid='true'] { border-color: var(--danger); }
 .admin-setup .admin-setup-support-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; }
 .admin-setup .admin-setup-support-preview svg { max-width: 100%; height: auto; border-radius: 7px; }
-.admin-setup .admin-setup-support-preview figcaption { overflow-wrap: anywhere; text-align: center; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
+.admin-setup .admin-setup-support-preview figcaption { overflow-wrap: anywhere; text-align: center; color: var(--muted-foreground); font: 500 13px var(--font-sans); }

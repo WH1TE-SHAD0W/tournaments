@@ -27,14 +27,27 @@
   --color-accent-text: var(--accent-text);
   --color-danger-text: var(--danger-text);
   --color-confirm-text: var(--confirm-text);
-  --font-sans: 'Geist Variable', 'Geist', sans-serif;
+  --color-table: var(--table);
+  --color-table-edge: var(--table-edge);
+  --color-table-line: var(--table-line);
+  --color-table-mark: var(--table-mark);
+  --color-table-offline: var(--table-offline);
+  --color-offline-stripe: var(--offline-stripe);
+  --color-sheet: var(--sheet);
+  --color-sheet-ink: var(--sheet-ink);
+  --color-sheet-chosen: var(--sheet-chosen);
+  --color-sheet-chosen-ink: var(--sheet-chosen-ink);
+  --color-sheet-shadow: var(--sheet-shadow);
+  --color-card-yellow: var(--card-yellow);
+  --color-card-red: var(--card-red);
+  --font-sans: 'Archivo', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
   --color-projector-match-line: var(--projector-match-line);
   --color-projector-score-idle: var(--projector-score-idle);
   --color-projector-set-badge: var(--projector-set-badge);
   --color-projector-place-2: var(--projector-place-2);
   --color-projector-place-3: var(--projector-place-3);
-  --font-projector: 'Barlow Condensed', 'Geist Variable', 'Geist', sans-serif;
+  --font-projector: 'Barlow Condensed', 'Archivo', sans-serif;
   --color-projector-wall: var(--projector-wall);
   --color-projector-bar: var(--projector-bar);
   --color-projector-bar-line: var(--projector-bar-line);
@@ -205,3 +218,69 @@
   --danger-text: #B91C1C;
   --confirm-text: #166534;
 }
+
+/* The tables of the new design (PLT-012 items 3, 6 and 7, #1749; design/designer-v2/STYLE.md §2 and §3). A table looks
+   the same in both themes. What STYLE.md calls floor, ink, white field and line between rows has its name already:
+   `--background`, `--foreground` and `--border`; "you" is `--primary` with `--primary-foreground` on it. */
+:root, .dark, .light, .light-mode {
+  --table: #0A5F47;
+  --table-edge: #063C2D;
+  --table-line: #FFFFFF; /* lines and text on a table */
+  --sheet: #FFFFFF; /* the number sheet */
+  --sheet-ink: #0D2019;
+  --sheet-chosen: #0D2019; /* the sheet of a chosen table */
+  --sheet-chosen-ink: #FFFFFF;
+  --sheet-shadow: #0D201966;
+  --table-offline: #8FA69A; /* a table without a connection; its text is `--sheet-ink` */
+  --card-yellow: #FFD400;
+  --card-red: #D3121B;
+}
+/* Table green drawn straight on the ground: dashes of a waiting or free table, outlines, a winner's line. Dark: lighter,
+   to reach 3:1. `--offline-stripe` is your half without a connection, striped with `--background` under
+   `--foreground` text. Dark: deeper, to reach 4.5:1. */
+:root, .dark {
+  --table-mark: #3B7F6C;
+  --offline-stripe: #94674A;
+}
+.light, .light-mode {
+  --table-mark: #0A5F47;
+  --offline-stripe: #F0A471;
+}
+
+/* The type scale (PLT-012 items 1 and 12, #1749; STYLE.md §5): one class per step, for a page that moves to the new
+   design. The headings grow once, from 900 px. */
+:root {
+  --type-h1-size: clamp(2rem, 9.6vw, 2.7rem);
+}
+@media (min-width: 900px) {
+  :root { --type-h1-size: clamp(2.6rem, 4.6vw, 4rem); }
+}
+@utility type-h1 { font-size: var(--type-h1-size); font-weight: 800; font-stretch: 80%; line-height: 1; }
+@utility type-h1-long { font-size: var(--type-h1-size); font-weight: 800; font-stretch: 66%; line-height: 1; }
+@utility type-h2 { font-size: 1.5rem; font-weight: 800; font-stretch: 80%; line-height: 1.1; }
+@utility type-text { font-size: 1.0625rem; font-weight: 500; font-stretch: 100%; line-height: 1.35; }
+@utility type-under-table { font-size: 1rem; font-weight: 500; font-stretch: 82%; line-height: 1.25; }
+@utility type-smallest { font-size: .9375rem; font-weight: 500; font-stretch: 100%; line-height: 1.35; }
+@utility type-name { font-size: 1.0625rem; font-weight: 600; font-stretch: 82%; line-height: 1.08; }
+@utility type-number { font-size: 3rem; font-weight: 800; font-stretch: 88%; line-height: .86; font-variant-numeric: tabular-nums; }
+@utility type-list-number { font-size: 1.9rem; font-weight: 800; font-stretch: 88%; line-height: .86; font-variant-numeric: tabular-nums; }
+
+/* The TV's projector mode (DSH-007 item 18, #1726: read from 15 m): the smallest size of each step on a page with 6
+   tables, in px of a 1920x1080 screen. `--tv-px` is that px on the screen in use; a card that sizes itself sets its own.
+   A page with 2 or 4 tables sets larger numbers. A long name shrinks to `--type-tv-name-least` and no further. */
+:root {
+  --tv-px: min(100vw / 1920, 100vh / 1080);
+  --type-tv-points: 110;
+  --type-tv-sets: 90;
+  --type-tv-table: 120;
+  --type-tv-name: 56;
+  --type-tv-name-least: 44;
+  --type-tv-free: 56;
+  --type-tv-line: 28;
+}
+@utility type-tv-points { font-size: calc(var(--type-tv-points) * var(--tv-px)); font-weight: 800; font-stretch: 88%; line-height: .86; font-variant-numeric: tabular-nums; }
+@utility type-tv-sets { font-size: calc(var(--type-tv-sets) * var(--tv-px)); font-weight: 800; font-stretch: 88%; line-height: .86; font-variant-numeric: tabular-nums; }
+@utility type-tv-table { font-size: calc(var(--type-tv-table) * var(--tv-px)); font-weight: 800; font-stretch: 88%; line-height: .86; font-variant-numeric: tabular-nums; }
+@utility type-tv-name { font-size: calc(var(--type-tv-name) * var(--tv-px)); font-weight: 600; font-stretch: 82%; line-height: 1.08; }
+@utility type-tv-free { font-size: calc(var(--type-tv-free) * var(--tv-px)); font-weight: 800; font-stretch: 80%; line-height: 1.1; }
+@utility type-tv-line { font-size: calc(var(--type-tv-line) * var(--tv-px)); font-weight: 700; font-stretch: 82%; line-height: 1.25; }

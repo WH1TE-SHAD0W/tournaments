@@ -65,7 +65,9 @@ apps/
                                device, personal-link, public-config, sentry, sort, format, i18n
       locales/sk/              i18next translation files, one per screen area (ADR 0008)
       components/ui/           shadcn/ui components, as the v0 designs use them
-      styles/theme.css         every colour as a CSS variable, from design/v0 (app/globals.css) (PLT-012)
+      styles/theme.css         every colour as a CSS variable, dark and light, and the type scale, from
+                               design/designer-v2/STYLE.md in Choppa's colours (PLT-012, ADR 0028)
+      assets/fonts/            self-hosted fonts: Archivo (the app's text), Barlow Condensed (the TV's projector mode)
 packages/
   rules/src/                   pure functions (RUL-*): scoring, matchState, fixtures, groups, standings,
                                qualifiers, tie deciders, brackets, final placings, table allocation, rng

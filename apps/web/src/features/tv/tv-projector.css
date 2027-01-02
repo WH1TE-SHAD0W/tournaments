@@ -34,7 +34,7 @@
 .tv-header-toggles svg { width: 18px; height: 18px; flex: none; }
 .tv-look-toggle { box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; font: 600 12px 'Geist Mono', monospace; white-space: nowrap; cursor: pointer; }
 .tv-projector .tv-header-toggles > button { border: 2px solid var(--projector-control-line); border-radius: 8px; color: var(--projector-text); background: var(--projector-control); }
-.tv-projector .tv-look-toggle { font: 800 12px 'Geist Variable', 'Geist', sans-serif; }
+.tv-projector .tv-look-toggle { font: 800 12px var(--font-sans); }
 .tv-header .tv-header-toggles > button:hover { border-color: var(--primary); }
 @media not ((min-width: 1024px) and (min-height: 600px)) { .tv-header { flex-wrap: wrap; row-gap: 8px; } }
 @media (min-width: 1024px) and (min-height: 600px) {
@@ -63,7 +63,7 @@
 .tv-projector .tv-fit-inner > :not(.tv-wall, .tv-playoff) { align-self: start; }
 
 /* The bottom bar, with the rotation controls in the design's buttons. */
-.tv-projector[data-view] > .tv-footer { box-sizing: border-box; align-items: center; border-top: 2px solid var(--projector-bar-line); padding: 5px 20px; background: var(--projector-bar); font: 800 12px 'Geist Variable', 'Geist', sans-serif; letter-spacing: .05em; }
+.tv-projector[data-view] > .tv-footer { box-sizing: border-box; align-items: center; border-top: 2px solid var(--projector-bar-line); padding: 5px 20px; background: var(--projector-bar); font: 800 12px var(--font-sans); letter-spacing: .05em; }
 .tv-projector .tv-footer .tv-exit, .tv-projector .tv-control { border-color: var(--projector-control-line); border-radius: 8px; color: var(--projector-text); background: var(--projector-control); font-size: 12px; font-weight: 800; }
 .tv-projector .tv-controls { background: var(--projector-bar); }
 .tv-projector .tv-dot-track { background: var(--projector-track); }
@@ -147,7 +147,7 @@
    sizes are in rotation.ts too (TV_PROJECTOR_STANDINGS), which splits the groups into pages. */
 .tv-projector .tv-standings { grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 12px; }
 .tv-projector .tv-group-card { box-sizing: border-box; min-height: 0; overflow: hidden; border-width: 2px; border-radius: 12px; padding: 0 0 6px; }
-.tv-projector .tv-group-card .tv-court-top { min-height: 50px; margin: 0; padding: 4px 18px; color: var(--projector-on-accent); background: var(--projector-accent); font: 800 24px/1.2 'Geist Variable', 'Geist', sans-serif; letter-spacing: .02em; }
+.tv-projector .tv-group-card .tv-court-top { min-height: 50px; margin: 0; padding: 4px 18px; color: var(--projector-on-accent); background: var(--projector-accent); font: 800 24px/1.2 var(--font-sans); letter-spacing: .02em; }
 .tv-projector .tv-standings-head, .tv-projector .tv-standings-row { grid-template-columns: minmax(0, 1fr) 84px 84px 72px; padding-inline: 18px; }
 .tv-projector .tv-standings-head { min-height: 36px; padding-bottom: 0; font-size: 14px; font-weight: 800; }
 .tv-projector .tv-standings-row { box-sizing: border-box; min-height: 54px; border-top: 2px solid var(--projector-divider); font-size: clamp(18px, 1.4vw, 27px); font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
