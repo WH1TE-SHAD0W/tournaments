@@ -2,13 +2,13 @@
 
 For the owner. Serves #1358 (with #1351, #1352, #1354, #1355, #1356). Requirements: PLT-015, PLT-016, PLT-007 and
 PLT-008 (`docs/specs/platform.md`), PRV-006 item 2 (`docs/specs/privacy.md`). Why the cluster exists: ADR
-[0017](../adr/0017-production-runs-as-a-three-node-patroni-cluster.md).
+[0027](../adr/0027-production-runs-as-a-three-node-patroni-cluster.md).
 
 Production runs on **three VMs** (`pg1`, `pg2`, `pg3`), all from `compose/cluster/cluster.yml`. Each VM runs Postgres
 under Patroni, an etcd member, HAProxy, the app, and `cloudflared` with the one production tunnel token, using host
 networking. The three VMs communicate directly over their private LAN IPv4 addresses (no Tailscale in this initial
 setup; see [PLT-015 item 5](../specs/platform.md) and the 2026-12-21 amendment of ADR
-[0017](../adr/0017-production-runs-as-a-three-node-patroni-cluster.md)). A host `nftables` allowlist
+[0027](../adr/0027-production-runs-as-a-three-node-patroni-cluster.md)). A host `nftables` allowlist
 (`tournaments-cluster-firewall.service`) permits TCP `5432`, `2379`, `2380` and `8008` only from loopback and the three
 cluster `/32` addresses and keeps `3000` (app) and `5000` (HAProxy) loopback-only. Patroni keeps exactly one leader;
 the app on each VM reaches it only through HAProxy on `127.0.0.1:5000`. A watchdog on each VM (systemd) takes the VM
