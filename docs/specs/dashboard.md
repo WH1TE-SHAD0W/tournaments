@@ -312,9 +312,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   17. A category of the SSTZ pool is named and ordered as DIV-015 item 8 says.
   18. **Projector mode.** A toggle in the TV's top panel switches between today's look and the projector mode, and
      back. The projector mode is made for projectors that show contrast and small type poorly: it shows the same pages,
-     rotation, live data, offline badge, progress and controls as items 1 to 17. Its look comes from the hall screen of
-     the owner's design (`design/designer-v2/2-tv/` and `design/designer-v2/STYLE.md`, ADR 0028), in Choppa's colours
-     (PLT-012); what the screen shows and does is what this requirement says, also where the design's demo differs.
+     rotation, live data, offline badge, progress and controls as items 1 to 17. Both looks, today's and the projector
+     mode, take their look from the hall screen of the owner's design (`design/designer-v2/2-tv/` and
+     `design/designer-v2/STYLE.md`, ADR 0028), in Choppa's colours (PLT-012) with green tables; what the screen shows
+     and does is what this requirement says, also where the design's demo differs. The projector mode stays apart by its
+     larger figures and names, readable from far, and its own layout below.
      The toggle is a real button with a Slovak name, at least 44 × 44 px, and follows the controls' visibility of item 14.
      The choice is kept on that TV only, in its browser, per tournament, like item 13, and survives a reload; without a choice the TV
      opens in today's look. Default: the sets won and the points of the set in play are the card's large figures; the
@@ -421,6 +423,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2027-01-02: owner's decision (#1748, ADR 0028): item 18's look comes from `design/designer-v2/2-tv/` and STYLE.md, no
   longer from `design/choppa-—-práve-pri-stole/` and `design/choppa-tv-mode-2-playoff/`; what the TV shows and does is
   unchanged, and nothing was settled by default. Status back to accepted until the new look is built.
+  2027-01-02: owner's decision (#1759): both TV looks, today's look and the projector mode, follow
+  design/designer-v2/2-tv/ and STYLE.md (ADR 0028).
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
