@@ -1,4 +1,6 @@
-# design/designer-v2: a second design for four pages
+# design/designer-v2: a second design for four pages (owner-owned, read-only for agents)
+
+**Read-only, like `design/v0`.** It is a source for work downstream: agents build from it in `apps/web/src/` and never change, move or reformat anything here. What is wrong in it is fixed in the app, not in this folder.
 
 A proposal beside `design/v0`, made by the factory's designer. **`docs/specs/` decides what a screen does and shows; this is a look.** Where the two differ, the spec wins. `v0` stays the design to port until the owner says otherwise in an issue.
 
