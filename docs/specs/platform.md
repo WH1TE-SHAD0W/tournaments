@@ -417,7 +417,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   2. The app never uses the WTT name, logo or artwork.
   3. The theme file's tokens come from `design/designer-v2/STYLE.md` (ADR 0028), with Choppa's own colours: the orange
      `#FF6A13`, the backgrounds of both themes and the toggle stay; agents do not choose colours. A page not yet moved
-     to the new design keeps its v0 look until its own issue.
+     to the new design keeps its v0 layout until its own issue; the shared colours, type and base parts may reach it
+     earlier, and it stays readable and usable.
+     Default: STYLE.md's floor is the theme's `--background` and its ink on that ground is `--foreground`, in both
+     themes. Lines and text on a table are white, and the number sheet is white with ink `#0D2019`, in both themes.
+     Lines between rows are `--border`. A value still missing for a theme is derived from these to reach the contrast,
+     4.5:1 for text.
   4. The app is named "Choppa", with no subtitle wherever the brand shows (header, browser tab title,
      PWA install name and short name, TV mode, the public how-to page, diplomas, exports, sign-in
      screens and emails). A tournament's own name, typed by the admin, is not the brand. The logo is
@@ -433,26 +438,31 @@ The conventions every module follows, and what it takes to run the app reliably 
      every screen's header offers the toggle; on the TV it is in the top panel beside the projector toggle and hides
      with the TV's controls (DSH-007 item 14). Without a choice the app is dark.
   6. A table is green, `#0A5F47` with the edge `#063C2D`, in both themes. Orange stays the accent and marks what is
-     yours or called now. Text on orange is dark in both themes.
+     yours or called now. Text on orange is dark in both themes. Where a
+     requirement gives orange another use (a tie, a flag, a chosen button, the serve dot), that stays; otherwise buttons
+     follow `design/designer-v2/STYLE.md`.
   7. Green that carries a meaning (going through, free, success) is told apart from the green of a table, and never by
-     colour alone: it always has a word or a shape too.
+     colour alone: it always has a word or a shape too. It uses `--success` (`--success-text` for small text), never the
+     table's green; a won half of a table stays table green, with its word.
   8. The brand's story, which items 9 and 10 draw: Choppa is a chop so strong that it cuts the grass, played with long
      pimples. The paddle and the blades of grass in the logo tell it.
   9. The loading screen is animated by the chop: the paddle cuts the grass with one quick slanted chop, at the angle of
      the logo's blades, and the Choppa logo is what remains. It takes the place of the loading picture of
      `design/designer-v2/STYLE.md` (two torn halves with a ball).
-     - It shows only while the app really loads, and nowhere else in the app.
+     - It shows only while the app really loads, and nowhere else in the app. The app loads from opening it until its
+       first page can be shown; data loading inside a page keeps that page's own loading state.
+     - Default: when the load fails, the logo stands still with the failure text and the retry the page has today.
      - It never holds back a page that is ready: the page replaces it at once, also in the middle of the chop.
      - Default: it appears only when the load has taken 300 ms, so a quick load shows nothing. It has no minimum time
        on screen.
      - Under reduced motion (`prefers-reduced-motion`) the logo stands still.
      - It has a Slovak text for screen readers.
   10. The long pimples are a quiet dot pattern on the orange half of the table. It is tried on one page before any other
-      gets it. Names and scores on that half stay easy to read.
-  11. Calls, points, sets and wins keep the simple movements of `design/designer-v2/STYLE.md`. They are short and
-      interruptible, and under reduced motion nothing moves.
+      gets it; the issue that switches it on names the page. Names and scores on that half stay easy to read.
+  11. Calls, serves, points, sets and wins keep the simple movements of `design/designer-v2/STYLE.md`. They are short
+      and interruptible, and under reduced motion nothing slides, grows or fades; a value or a bar changes at once.
   12. The web app's text is set in Archivo, in the design's type scale (`design/designer-v2/STYLE.md`): a variable font
-      that the app serves itself, with no request to a third party.
+      that the app serves itself, with no request to a third party. On the TV the sizes of DSH-007 item 18 apply.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
   owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
@@ -465,7 +475,11 @@ The conventions every module follows, and what it takes to run the app reliably 
   2027-01-02: owner's decision (#1748, ADR 0028): the new design and green tables. Item 3 takes its tokens from
   `design/designer-v2/STYLE.md` instead of the v0 export; item 4 no longer keeps green inside the logo; items 6 to 12
   added (colours, green with a meaning, the brand's story, the loading screen, long pimples, movement, type). The
-  loading screen's 300 ms delay with no minimum showing time settled by default, 2027-01-02.
+  loading screen's 300 ms delay with no minimum showing time settled by default, 2027-01-02. Also settled by default,
+  2027-01-02: which theme colours STYLE.md's floor, ink, lines and sheet take, and what an unmoved page keeps (item 3);
+  orange's other uses (item 6); the success tokens (item 7); what counts as loading and how a failed load looks
+  (item 9); the issue names the dots' first page (item 10); the serve's movement and what reduced motion stops
+  (item 11); the TV's type sizes (item 12).
 
 ### PLT-013 A server key encrypts the copies of the PINs and of the personal links
 - **Status:** implemented
