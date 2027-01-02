@@ -1,0 +1,36 @@
+{
+  "note": "Sample data. All names, ages and addresses are made up.",
+  "tournament": { "id": "zimny-2026", "name": "Zimný turnaj 2026", "venue": "Mestská športová hala", "date": "2026-12-29", "now": "08:40" },
+  "settings": { "registrationOpen": true, "contacts": false, "lookupInRegister": true, "approval": false, "full": false, "waitingList": false },
+  "limits": { "name": [1, 80], "age": [4, 100], "nickname": [2, 30], "phone": [6, 20], "email": 254, "parentUnder": 16, "robotCheckGivesUpAfterSeconds": 10 },
+  "sex": [{ "value": "M", "text": "muž" }, { "value": "F", "text": "žena" }, { "value": "other", "text": "iné" }],
+  "fillIn": {
+    "adult": { "name": "Matej Slivka", "age": 24, "sex": "M", "showName": true },
+    "child": { "name": "Nina Vlčková", "age": 11, "sex": "F", "showName": true, "parentConfirms": true },
+    "nickname": { "name": "Jakub Vrábeľ", "age": 27, "sex": "M", "showName": false, "nickname": "Kubo", "note": "Accepted, as long as nobody else is Kubo: the demo takes him as the one who has it." },
+    "nicknameTaken": { "name": "Filip Žilka", "age": 22, "sex": "M", "showName": false, "nickname": "kubo " },
+    "secondTime": { "name": "Adam Kováč", "age": 31, "sex": "M", "showName": true },
+    "longName": { "name": "Patrik Zelenay-Hronský", "age": 33, "sex": "M", "showName": true }
+  },
+  "serverKnows": {
+    "note": "Only the pretended server of the demo uses this. The page never shows any of it.",
+    "nicknames": [{ "nickname": "Kubo", "of": "Jakub Vrábeľ" }],
+    "players": [{ "name": "Adam Kováč", "age": 31, "sex": "M" }, { "name": "Boris Horváth", "age": 29, "sex": "M" }, { "name": "Zuzana Kováčová", "age": 38, "sex": "F" }],
+    "offensive": ["zlé slovo"],
+    "offensiveNote": "Stands for the whole list of offensive words, so that the refusal can be tried."
+  },
+  "answers": {
+    "confirmed": { "status": "active", "link": "https://turnaje.example/t/zimny-2026/player?token=prvy-vymysleny-odkaz" },
+    "approval": { "status": "pending", "link": "https://turnaje.example/t/zimny-2026/player?token=druhy-vymysleny-odkaz" },
+    "waiting": { "status": "waitlist", "link": "https://turnaje.example/t/zimny-2026/player?token=treti-vymysleny-odkaz" },
+    "full": { "error": "REGISTRATION_FULL" },
+    "closed": { "error": "REGISTRATION_CLOSED" },
+    "nicknameTaken": { "error": "NICKNAME_TAKEN", "field": "nickname" },
+    "nicknameOffensive": { "error": "VALIDATION_ERROR", "field": "nickname" },
+    "tooMany": { "error": "RATE_LIMITED", "waitSeconds": 240 },
+    "robotCheckFailed": { "error": "ROBOT_CHECK_FAILED" },
+    "unknownTournament": { "error": "NOT_FOUND" },
+    "noAnswer": null
+  },
+  "links": { "deletion": "https://organizator.example/", "tournament": "https://turnaje.example/t/zimny-2026", "tournaments": "https://turnaje.example/turnaje" }
+}

@@ -1,6 +1,6 @@
 # 0015. Screens the v0 design lacks are built from the prototype's existing parts
 
-- **Status:** Accepted
+- **Status:** Accepted; the design whose parts are used is now the one of 0028
 - **Date:** 2026-12-16
 - **Source:** owner's instruction, 2026-12-16 (no v0 credits are left and the deadline is close, so
   agents use what is already made); design issues #55 to #69. Supersedes the part of ADR 0012 that
