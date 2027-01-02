@@ -37,7 +37,7 @@ describe('PLT-012 AC12: Archivo, self-hosted (#1749)', () => {
 
   it('PLT-012 AC12, I18N-004: every Slovak letter is in the range of exactly one file', () => {
     const letters = 'áäčďéíĺľňóôŕšťúýž';
-    for (const letter of letters + letters.toUpperCase() + 'aZ09') {
+    for (const letter of letters + letters.toUpperCase() + 'aZ09€') {
       const code = letter.codePointAt(0)!;
       const files = faces.filter(({ ranges }) => ranges.some(([from, to]) => code >= from && code <= to));
       expect(files.map((face) => face.file), letter).toHaveLength(1);

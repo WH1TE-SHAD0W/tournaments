@@ -25,6 +25,8 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-accent-text: var(--accent-text);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
   --color-danger-text: var(--danger-text);
   --color-confirm-text: var(--confirm-text);
   --color-table: var(--table);
@@ -221,7 +223,8 @@
 
 /* The tables of the new design (PLT-012 items 3, 6 and 7, #1749; design/designer-v2/STYLE.md §2 and §3). A table looks
    the same in both themes. What STYLE.md calls floor, ink, white field and line between rows has its name already:
-   `--background`, `--foreground` and `--border`; "you" is `--primary` with `--primary-foreground` on it. */
+   `--background`, `--foreground` and `--border`; "you" is `--primary` with `--primary-foreground` on it. Text on a `--success` fill is `--sheet-ink`: white is about
+   2.3:1 there. */
 :root, .dark, .light, .light-mode {
   --table: #0A5F47;
   --table-edge: #063C2D;

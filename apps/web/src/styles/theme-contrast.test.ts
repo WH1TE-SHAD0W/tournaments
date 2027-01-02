@@ -83,6 +83,7 @@ describe('PLT-012: the tables of the new design (#1749)', () => {
     ['AC3, text on the ground or in a field', '--foreground', '--background'],
     ['AC3, a table without a connection', '--sheet-ink', '--table-offline'],
     ['AC3, your half without a connection', '--foreground', '--offline-stripe'],
+    ['AC7, text on a success fill', '--sheet-ink', '--success'],
     ['AC6, text on orange', '--primary-foreground', '--primary'],
   ];
   /** Shapes, not text (WCAG 1.4.11): 3:1 against what they lie on. */
