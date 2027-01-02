@@ -3,7 +3,7 @@
 From the build plan handed over on 14 December (`context/handover-2026-12-14/06-build-plan.md`). Code
 freeze **27 December**, rehearsal at the venue **28 December**, event **29 December**. Everything in
 the MVP list (`context.md` §4) must work at the freeze; there is no cut list. Each wave is a batch of
-issues; when its last issue closes, run `/retro <wave>` (ADR 0003). A docs PR keeps this page
+issues; when its last issue closes, run `/retro <wave>` (ADR 0003). `documenter` keeps this page
 current after merges; feature PRs never edit it.
 
 ## Status
@@ -744,7 +744,7 @@ out of scope for it (`context.md` §4), and the event's admins are defined in ea
 
 1. The owner answers [#450](https://github.com/WH1TE-SHAD0W/tournaments/issues/450): who subscribes,
    what stays free, plans and prices, what a lapsed subscription allows, checkout, invoices and VAT.
-2. `builder` writes, with the `spec` skill, `docs/specs/billing.md` (prefix BIL) from the answers; the owner merges it.
+2. `spec-writer` writes `docs/specs/billing.md` (prefix BIL) from the answers; the owner merges it.
 3. The tasks are filed under the epic [#449](https://github.com/WH1TE-SHAD0W/tournaments/issues/449),
    citing the BIL requirements, in the milestone
    [Phase 7 · Stripe subscriptions (after the event)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/10).
