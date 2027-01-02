@@ -2,7 +2,7 @@
 
 **Read-only, like `design/v0`.** It is a source for work downstream: agents build from it in `apps/web/src/` and never change, move or reformat anything here. What is wrong in it is fixed in the app, not in this folder.
 
-A proposal beside `design/v0`, made by the factory's designer. **`docs/specs/` decides what a screen does and shows; this is a look.** Where the two differ, the spec wins. `v0` stays the design to port until the owner says otherwise in an issue.
+Made by the factory's designer, and **the design to port since ADR 0028**. **The specs and the docs supersede it:** `docs/` decides what a screen does, shows and says; this is only the look. That holds for the `REQUIREMENTS.md` in these folders too, which were written for the demos. The colours are Choppa's (PLT-012), not the demos': the orange `#FF6A13`, dark and light, with green tables.
 
 One design, four pages. All of them are demos with made-up people and results: no server, no login, nothing is stored.
 
@@ -16,13 +16,13 @@ One design, four pages. All of them are demos with made-up people and results: n
 ## In each folder
 - `view/`: the page as it was judged. Open `index.html`. The strip at the top switches between the states.
 - `code/`: the readable code.
-- `REQUIREMENTS.md`: what the page must do and may say. `FEATURES.md`: the same as a list to tick off.
+- `REQUIREMENTS.md`: what the demo was made to do; `docs/` supersedes it. `FEATURES.md`: the same as a list to tick off.
 - `STATES.md`: every state and how to open it.
 
 `STYLE.md` holds for all four: colours, one look and one name for every state, words, sizes, controls, movement.
 
 **About the code.** In `1-public-page` and `2-tv` the original source wasn't kept. Layout, class names, texts and `style.css` are readable, but variables in `app.js` have one-letter names and a small copy of Preact is inside. Take the
-look from `style.css` and the behaviour from `REQUIREMENTS.md`, and write the components again. `3-registration`: `npm install`, `npm run build`. `4-referee`: `node build.mjs`.
+look from `style.css` and the behaviour from `docs/specs/`, and write the components again. `3-registration`: `npm install`, `npm run build`. `4-referee`: `node build.mjs`.
 
 ## How to build it for real
 1. **Share first:** colours, type, the table with its two halves, the number sheet, the net, the button, from `STYLE.md` and `style.css`. All four pages use them.
@@ -32,7 +32,7 @@ look from `style.css` and the behaviour from `REQUIREMENTS.md`, and write the co
 
 For the first issue:
 
-> Build the public page from `design/designer-v2/1-public-page` in place of its `v0` design. `view/` is how it looks and behaves, `STYLE.md` and `REQUIREMENTS.md` decide. Use our real data and API, not the demo. Fix what the README lists for this page.
+> Build the public page from `design/designer-v2/1-public-page` in place of its `v0` design. `view/` and `STYLE.md` are the look; the specs and the docs decide everything else. Use our real data and API, not the demo. Fix what the README lists for this page.
 
 ## Fix while building
 **Public page**
