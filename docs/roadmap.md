@@ -21,7 +21,7 @@ Generated from live GitHub Issues: **548 wave/factory tasks** across **48 epics*
 | 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 88 | 84 | 0 | 1 | 3 |
 | 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 24 | 18 | 1 | 0 | 5 |
 | — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 16 | 16 | 0 | 0 | 0 |
-| **Total** | **Waves 0–7 + Factory** | **548** | **526** | **1** | **6** | **15** |
+| **Total** | **All waves + Factory** | **548** | **526** | **1** | **6** | **15** |
 
 - **Startable (1):**
   - Wave 7: [#682](https://github.com/WH1TE-SHAD0W/tournaments/issues/682) docs: write the event-day runbook
