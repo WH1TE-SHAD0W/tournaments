@@ -1,4 +1,4 @@
-// Commit trailer guard for every agent (#949): a `git commit` whose message the guard can see must
+// Commit trailer guard for every agent: a `git commit` whose message the guard can see must
 // carry exactly one attribution, one `Co-Authored-By:` value, repeated lines allowed. The rule
 // that decides which value is right is in `.agents/skills/implement/SKILL.md` ("Commit trailer").
 //
@@ -82,13 +82,13 @@ for (const command of commands(outside)) {
   values.delete("");
   if (values.size === 0) {
     deny(
-      "Blocked by repository policy (#949): this commit has no `Co-Authored-By:` trailer. " +
+      "Blocked by repository policy: this commit has no `Co-Authored-By:` trailer. " +
         "Add exactly one, as the implement skill's 'Commit trailer' rule says, and commit again.",
     );
   }
   if (values.size > 1) {
     deny(
-      `Blocked by repository policy (#949): this commit has ${values.size} different \`Co-Authored-By:\` trailers. ` +
+      `Blocked by repository policy: this commit has ${values.size} different \`Co-Authored-By:\` trailers. ` +
         "Keep exactly one, as the implement skill's 'Commit trailer' rule says, and commit again.",
     );
   }

@@ -1,0 +1,29 @@
+{
+  "about": "This project's answers for the factory. name, description, slug, language and locale are written into the factory's files by import.mjs: change them by running it again with the flag. heldIssues and heldMilestones are left out of next-issues.mjs (an epic's number holds its children). staleNames fail check-factory-drift.mjs when a factory file contains one: names of other projects, products and stacks.",
+  "name": "Choppa",
+  "description": "One-day table tennis tournament app",
+  "slug": "tournaments",
+  "language": "Slovak",
+  "locale": "sk",
+  "heldIssues": [
+    449,
+    450
+  ],
+  "heldMilestones": [
+    "Phase 7",
+    "Wave 7"
+  ],
+  "staleNames": [
+    "command-center",
+    "džingel",
+    "dzingel",
+    "D1",
+    "R2",
+    "Wrangler",
+    "Svelte",
+    "workerd",
+    "habits",
+    "meals",
+    "recipes"
+  ]
+}

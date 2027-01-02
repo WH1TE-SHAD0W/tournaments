@@ -25,7 +25,7 @@ function repo(files, listed = []) {
 const REAL = "test('registers', async ({ page }) => { await page.goto('/register'); await page.waitForResponse('**/api/register'); });";
 const FAKE = "test('registers', async ({ page }) => { await page.route('**/api/register', (r) => r.fulfill({ status: 200, body: '{}' })); });";
 
-describe("check-e2e-fakes (#733)", () => {
+describe("check-e2e-fakes", () => {
   it("#733: is red on a new spec file that fakes /api/register, and names the file", () => {
     const errors = main([], repo({ "e2e/new.spec.ts": FAKE }));
     assert.equal(errors.length, 1);

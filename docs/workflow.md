@@ -5,7 +5,7 @@
 ## The loop
 
 ```
-Owner: decides the behaviour → spec-writer drafts a spec PR in docs/specs/ → owner merges it
+Owner: decides the behaviour → builder drafts a spec PR in docs/specs/ → owner merges it
    │
 Owner: files or approves an issue that cites the requirement IDs ("Implements: RUL-004")
    │   "/build-feature N" in an agent session (Claude Code, OpenCode, …), or "work on #N"
@@ -20,7 +20,7 @@ Agent: reads the issue + AGENTS.md + docs → branch <type>/<N>-<slug>
 Owner: reviews the PR → squash-merges → the branch is deleted → the issue closes via "Closes #N"
    ▼
 GitHub Actions builds the image and pushes it to GHCR → the owner deploys by changing the image tag
-on staging, then production (ADR 0004)
+on staging, then production (ADR 0026)
 ```
 
 ## Rules
@@ -32,10 +32,15 @@ on staging, then production (ADR 0004)
 | PR | one issue = one PR; the title is a Conventional Commit; body sections: Problem, Approach, Tests, Risk, Exclusions, Questions, Lessons; `Closes #N` |
 | Who merges | **the owner only**; agents never merge |
 | Merge method | squash, then delete the branch |
-| `main` | changed through PRs, except the roadmap refresh workflow may commit only its generated status block directly to `main` (FAC-012, FAC-015, ADR 0014), and the code graph workflow only the graph's three files in `graphify-out/` (FAC-017, ADR 0018; a PR that changes that folder fails CI); the initial import of the specs and factory is also exempt |
+| `main` | changed through PRs, except the roadmap refresh workflow may commit only its generated status block directly to `main` (FAC-012, FAC-015, ADR 0014), and the graph refresh workflow only `graphify-out/` (FAC-017, ADR 0004; a PR that changes that folder fails CI); the initial import of the specs and factory is also exempt |
 | CI | must be green before merging: one pipeline (PLT-008 item 7), defined once in `.github/workflows/pipeline.yml`; a pull request runs its checks and tests stages from `.github/workflows/pr.yml`, a push to `main` runs them, pushes the image and deploys staging from `.github/workflows/main.yml` |
 | Undecided design | routine gaps are settled at the recommendation and listed under **Decisions taken**; the owner vetoes in a PR comment. Only product, contradiction, gated, schema or privacy gaps are asked, once, in one batch on the issue |
 | Freeze | from 27 December 2026: fixes only, no migrations; anything else waits until after the event |
+
+## A page with an open look
+
+`designer` makes it (you choose one of three sketches). A new `reviewer` reads it as one of the people it is for, another uses it as a stranger to find faults, a new `designer`
+repairs and finishes, and a new `reviewer` reviews the code and checks the repairs once (ADR 0025). Nobody scores it: **you judge the look when you merge.**
 
 ## What makes an issue ready for an agent
 
@@ -46,6 +51,7 @@ on staging, then production (ADR 0004)
 - For a screen: its v0 design is in `design/v0/` (see its screen map) (ADR 0012). A screen without
   one is composed from the prototype's parts (ADR 0015); it does not wait.
 - Names anything explicitly **out of scope**.
+- For a page that should have its own look, or explain by interaction and motion: say **"the look is open"** (ADR 0017).
 - Leaves no open design choice. If one exists, decide it in the issue first, or say "propose
   options in the PR".
 
@@ -119,6 +125,17 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 pnpm exec vitest run --dir load   # the load test's report arithmetic, a CI step
 pnpm build
 pnpm e2e                          # when apps/web changed: Playwright WebKit, phone and TV size
+# For a built page, each with --dir <the built folder>; --help says the rest
+node factory/scripts/check-findable.mjs    # SEO and AI readiness of a public page
+node factory/scripts/check-craft.mjs       # covered, cut-off and overlapping text at every size
+node factory/scripts/check-access.mjs      # WCAG, keyboard, zoom, and what a screen reader is given
+node factory/scripts/check-return.mjs      # is a page whole after a reload in the middle?
+node factory/scripts/between.mjs           # films of the way from one state to the next, for the eye
+node factory/scripts/check-media.mjs       # weight and sharpness of pictures and films
+node factory/scripts/check-upgrade.mjs     # what an upgrade lost or invented, against the old version
+node factory/scripts/sentences.mjs         # what is said in every state, for somebody who looks for what is false
+node factory/scripts/make-image.mjs        # a generated picture (needs a Gemini API key, costs money)
+node factory/scripts/blender.mjs setup     # Blender for realistic 3D objects and stills
 ```
 
 Useful dev commands:

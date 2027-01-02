@@ -36,83 +36,36 @@ test("FAC-014 AC1: passes with zero findings on the current repository", () => {
   assert.deepEqual(findings, []);
 });
 
-test("FAC-014 AC1: flags stale project names (command-center, džingel, dzingel)", () => {
-  const dir = makeTempRepo(BASE_REPO_FILES);
+const CONFIG = JSON.stringify({ staleNames: ["old-shop", "kávička", "D1", "table booking"] });
+
+test("FAC-014 AC1: flags the stale names of factory/project.json, whole words, any case, across a line break", () => {
+  const dir = makeTempRepo({ ...BASE_REPO_FILES, "factory/project.json": CONFIG });
   try {
-    const ctx = loadRepoContext(dir);
     const findings = checkFileContent(
       "factory/agents/developer.md",
-      "Works on Command-Center, džingel, and DZINGEL.\n",
+      "Works on Old-Shop and KÁVIČKA.\nDeploy with D1, not D10 or old-shopper.\nA table\nbooking app.\n",
       dir,
-      ctx,
+      loadRepoContext(dir),
     );
-    assert.equal(findings.length, 3);
-    assert.match(findings[0].reason, /command-center/i);
-    assert.match(findings[1].reason, /džingel/i);
-    assert.match(findings[2].reason, /dzingel/i);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("FAC-014 AC1: flags stale stack terms (D1, R2, Wrangler, Astro, Svelte, workerd)", () => {
-  const dir = makeTempRepo(BASE_REPO_FILES);
-  try {
-    const ctx = loadRepoContext(dir);
-    const findings = checkFileContent(
-      "factory/rules/server.md",
-      "Deploy via Wrangler to workerd with D1 and R2.\nFrontend in Astro and Svelte.\n",
-      dir,
-      ctx,
-    );
-    assert.equal(findings.length, 6);
     assert.deepEqual(
-      findings.map((f) => f.line),
-      [1, 1, 1, 1, 2, 2],
+      findings.map((f) => [f.line, f.reason]),
+      [
+        [1, 'stale name "Old-Shop"'],
+        [1, 'stale name "KÁVIČKA"'],
+        [2, 'stale name "D1"'],
+        [3, 'stale name "table booking"'],
+      ],
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("FAC-014 AC1: flags unframed Cloudflare Workers but allows later/future/ADR 0004 framing", () => {
+test("FAC-014 AC1: no stale names are flagged when the list is missing or empty", () => {
   const dir = makeTempRepo(BASE_REPO_FILES);
   try {
-    const ctx = loadRepoContext(dir);
-    const allowed = checkFileContent(
-      "factory/rules/rules-package.md",
-      "Runs in Node, the browser and, later,\nCloudflare Workers.\nAlso see Cloudflare Workers (ADR 0004) or future Cloudflare Workers target.\n",
-      dir,
-      ctx,
-    );
-    assert.deepEqual(allowed, []);
-
-    const rejected = checkFileContent(
-      "factory/agents/developer.md",
-      "Build the API to run on Cloudflare Workers today.\n",
-      dir,
-      ctx,
-    );
-    assert.equal(rejected.length, 1);
-    assert.equal(rejected[0].line, 1);
-    assert.match(rejected[0].reason, /Cloudflare Workers/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("FAC-014 AC1: flags stale product domain terms (habits, meals, recipes)", () => {
-  const dir = makeTempRepo(BASE_REPO_FILES);
-  try {
-    const ctx = loadRepoContext(dir);
-    const findings = checkFileContent(
-      ".agents/skills/ticket/SKILL.md",
-      "Track daily habits, plan meals, and store recipes.\n",
-      dir,
-      ctx,
-    );
-    assert.equal(findings.length, 3);
-    assert.ok(findings.every((f) => f.line === 1));
+    const text = "Works on old-shop with D1.\n";
+    assert.deepEqual(checkFileContent("factory/agents/developer.md", text, dir, loadRepoContext(dir)), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -196,7 +149,8 @@ test("FAC-014 AC2: CLI exits 0 on clean repo and exits 1 printing file:line: rea
 
   const dir = makeTempRepo({
     ...BASE_REPO_FILES,
-    ".agents/skills/broken/SKILL.md": "Line 1 ok\nUse command-center with D1 and habits (ADR 0098)\n",
+    "factory/project.json": CONFIG,
+    ".agents/skills/broken/SKILL.md": "Line 1 ok\nUse old-shop with D1 (ADR 0098)\n",
   });
   try {
     const dirtyRes = spawnSync(process.execPath, [SCRIPT_PATH, "--root", dir], {
@@ -204,9 +158,8 @@ test("FAC-014 AC2: CLI exits 0 on clean repo and exits 1 printing file:line: rea
       encoding: "utf8",
     });
     assert.equal(dirtyRes.status, 1);
-    assert.match(dirtyRes.stderr, /\.agents\/skills\/broken\/SKILL\.md:2: stale project name "command-center"/);
-    assert.match(dirtyRes.stderr, /\.agents\/skills\/broken\/SKILL\.md:2: stale stack term "D1"/);
-    assert.match(dirtyRes.stderr, /\.agents\/skills\/broken\/SKILL\.md:2: stale product domain term "habits"/);
+    assert.match(dirtyRes.stderr, /\.agents\/skills\/broken\/SKILL\.md:2: stale name "old-shop"/);
+    assert.match(dirtyRes.stderr, /\.agents\/skills\/broken\/SKILL\.md:2: stale name "D1"/);
     assert.match(dirtyRes.stderr, /\.agents\/skills\/broken\/SKILL\.md:2: missing ADR 0098/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

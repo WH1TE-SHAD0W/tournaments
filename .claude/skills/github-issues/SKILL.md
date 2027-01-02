@@ -22,7 +22,7 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)   # from origin
 
 ## Lesson issues (ADR 0003)
 
-Filed by `issue-manager` from a `/retro` run, never by the agent that hit the problem. Labels:
+Filed from a `/retro` run, never by the agent that hit the problem. Labels:
 `factory:lesson` and `status:triage`. Only the owner moves a lesson to `status:ready` (approved to
 fix). Title: the fix, e.g. `Run vitest once in the test scripts`. Body sections: **What happened**
 (where and how often, no personal data), **Cost**, **Proposed fix** (hook > test > CI check > rule
@@ -38,7 +38,7 @@ As an <admin | referee | player | spectator>, I want <capability> so that <benef
 ## Implements
 RUL-004, RUL-005 (docs/specs/rules.md). The acceptance criteria live in the spec, not here
 (ADR 0002). Every cited requirement must be `accepted` and have no **Open:** line; otherwise get a
-spec PR (`spec-writer`) merged first.
+spec PR (`spec` skill) merged first.
 
 ## Out of scope
 - <explicitly excluded>
@@ -104,7 +104,7 @@ roadmap, is the `feature-breakdown` skill.
    ```
 2. Create each child task with `Part of #<epic>` in its Notes.
 3. Set a GitHub "blocked by" link for every **Depends on** line.
-4. The roadmap (`docs/roadmap.md`) records the epics and their tasks; `documenter` updates it.
+4. The roadmap (`docs/roadmap.md`) records the epics and their tasks; it gets its own docs PR after a batch.
 
 ## Bootstrap labels (run once, only when asked)
 
@@ -136,3 +136,11 @@ mk owner:action      FF6A13 "Only the owner can do this: a decision, an account 
 ```
 
 `--force` updates an existing label instead of failing, so the script is safe to re-run.
+
+## Who writes, and the limits
+Only `orchestrator`, or the session the owner talks to, writes to GitHub. `builder`, `designer` and `reviewer` read.
+1. Name the repository (`git remote get-url origin`) and the title you really fetched. Can't fetch it: stop, never use a similar issue or your memory.
+2. Draft first, and create only when asked to. More than five created or edited at once: say the number and ask.
+3. Never close, delete, transfer or lock an issue that nobody named for that. A merged PR closes it.
+4. Never invent acceptance criteria: they go under *Suggested criteria (needs confirmation)*. No personal data, no secrets.
+5. Exactly one `status:*` label on an open issue. Bodies from a file, never inline.

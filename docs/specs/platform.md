@@ -1,7 +1,7 @@
 # Spec: platform
 
 - **Module:** cross-cutting server conventions, operations and delivery; `apps/server/src/lib`, `compose/`, `Dockerfile`, `.github/workflows/` · **Prefix:** PLT · **Epic:** #4, #5, #6, #7, #34, #35, #36
-- **Intent:** `context.md` §3, §7 · **ADRs:** 0004, 0005, 0006, 0010 · **Design:** `docs/03-data-and-api.md`, `docs/roadmap.md`
+- **Intent:** `context.md` §3, §7 · **ADRs:** 0005, 0006, 0010, 0026, 0027 · **Design:** `docs/03-data-and-api.md`, `docs/roadmap.md`
 
 ## Purpose
 The conventions every module follows, and what it takes to run the app reliably on event day.
@@ -365,7 +365,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   stays one VM (owner's update on #1349, 2026-12-21, replacing the draft's three-VM staging); item 3: production deploys with
   `cluster-deploy.yml`, one node at a time. 2026-12-21: item 2's cluster Compose stack delivered by #1354. 2026-12-21:
   item 1: the main entry also pushes the Patroni image (`tournaments-patroni`, same full-SHA tag) for the PLT-015
-  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0017 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: items 2 and 5 point to PLT-018, the Hetzner fallback, added at the owner's request (#1629). 2026-12-28: owner's decision (#1678): the
+  cluster (#1351). 2026-12-21: item 3's `cluster-deploy.yml` delivered by #1355 (not yet run on the VMs). 2026-12-21: the production deploy, rollback and the single-node fallback written in `docs/runbooks/cluster.md` by #1358. 2026-12-21: item 5 updated at the owner's request (first cluster setup): Tailscale dropped for now in favour of direct LAN between the three cluster VMs, guarded by a host `nftables` allowlist (see `PLT-015` and ADR 0027 amendment). 2026-12-21: the cluster's CI checks delivered by #1357. 2026-12-25: items 2 and 5 point to PLT-018, the Hetzner fallback, added at the owner's request (#1629). 2026-12-28: owner's decision (#1678): the
   WebKit tests run in 6 shards with a 20-minute limit each, instead of 3 shards and 15 minutes (item 7, Default). 2026-12-29: item 3's staging deploy job runs only when the repository variable `STAGING_RUNNER` is `true`: no staging runner exists since the platform loss, and its queued job held every later main run behind it (#1721).
 
 ### PLT-009 CI on every pull request
@@ -537,7 +537,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   failover is shown by the drill). 2026-12-21: the Patroni image (part of item 1) delivered by #1351. 2026-12-21: item 7 says
   "right after it becomes leader" instead of "before the node takes writes": Patroni runs its role-change callback just
   after promotion, so a write can come first; a screen that misses the gap resyncs on the next one; settled by default,
-  2026-12-21 (#1349). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs). 2026-12-21: the failover drill (item 3) and the cluster runbook written by #1358, on the production cluster before real data as decided; ADR 0017 records the hosting. 2026-12-21: owner's decision during the first cluster setup (branch `feat/cluster-direct-lan`): dropped Tailscale in favour of direct LAN IPv4 between `pg1`, `pg2` and `pg3`, restricted by a host `nftables` allowlist (item 5, `PLT-008 item 5`, ADR 0017 amendment). Tailscale or mTLS can be added in a later hardening stage. 2026-12-21: CI checks and script tests for the cluster files delivered by #1357. 2026-12-22: the dump import fixed so that a dump of the app database restores (#1376).
+  2026-12-21 (#1349). 2026-12-21: item 8's Ansible delivered by #1355 (not yet run on the VMs). 2026-12-21: the failover drill (item 3) and the cluster runbook written by #1358, on the production cluster before real data as decided; ADR 0027 records the hosting. 2026-12-21: owner's decision during the first cluster setup (branch `feat/cluster-direct-lan`): dropped Tailscale in favour of direct LAN IPv4 between `pg1`, `pg2` and `pg3`, restricted by a host `nftables` allowlist (item 5, `PLT-008 item 5`, ADR 0027 amendment). Tailscale or mTLS can be added in a later hardening stage. 2026-12-21: CI checks and script tests for the cluster files delivered by #1357. 2026-12-22: the dump import fixed so that a dump of the app database restores (#1376).
 
 ### PLT-016 A node takes itself out of the tunnel while its app is unhealthy
 - **Status:** implemented

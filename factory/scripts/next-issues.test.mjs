@@ -4,7 +4,7 @@ import { buildQueue, fetchOpenIssues, issuesOfPull, kindRank, parseArgs, priorit
 
 const issue = (number, labels, extra = {}) => ({ number, title: `Issue ${number}`, labels, body: "", ...extra });
 
-describe("next-issues order (#1071)", () => {
+describe("next-issues order", () => {
   it("orders by priority, then features and frontend, then chores, then factory lessons", () => {
     const { queue } = buildQueue([
       issue(1, ["factory:lesson", "status:ready", "priority:high"]),
@@ -43,7 +43,7 @@ describe("next-issues order (#1071)", () => {
   });
 });
 
-describe("next-issues exclusions (#1071)", () => {
+describe("next-issues exclusions", () => {
   it("leaves out owner actions, blocked, in-progress, in-review and epics", () => {
     const { queue, excluded } = buildQueue([
       issue(1, ["owner:action", "priority:high"]),
@@ -75,25 +75,25 @@ describe("next-issues exclusions (#1071)", () => {
     assert.deepEqual(excluded, [{ number: 40, reason: "lesson not approved" }]);
   });
 
-  it("leaves out Stripe and Wave 7", () => {
+  it("leaves out held issues, their children and held milestones", () => {
     const { queue, excluded } = buildQueue([
       issue(449, ["type:feature"]),
       issue(450, []),
       issue(500, ["type:feature"], { body: "Part of #449." }),
-      issue(501, [], { milestone: { title: "Phase 7 · Stripe subscriptions (after the event)" } }),
-      issue(682, ["type:chore"], { milestone: { title: "Wave 7 · 26–27 Dec (freeze)" } }),
-      issue(683, ["type:chore"], { milestone: { title: "Wave 6 · 24–25 Dec" } }),
-    ]);
+      issue(501, [], { milestone: { title: "Later · after the first release" } }),
+      issue(682, ["type:chore"], { milestone: { title: "Wave 1 · held" } }),
+      issue(683, ["type:chore"], { milestone: { title: "Wave 10 · 24–25 May" } }),
+    ], { issues: new Set([449, 450]), milestones: ["Later", "Wave 1"] });
     assert.deepEqual(
       queue.map((i) => i.number),
       [683],
     );
     assert.deepEqual(excluded, [
-      { number: 449, reason: "Stripe" },
-      { number: 450, reason: "Stripe" },
-      { number: 500, reason: "Stripe" },
-      { number: 501, reason: "Stripe" },
-      { number: 682, reason: "Wave 7" },
+      { number: 449, reason: "held" },
+      { number: 450, reason: "held" },
+      { number: 500, reason: "held" },
+      { number: 501, reason: "held milestone Later" },
+      { number: 682, reason: "held milestone Wave 1" },
     ]);
   });
 
@@ -128,7 +128,7 @@ describe("next-issues exclusions (#1071)", () => {
   });
 });
 
-describe("next-issues GitHub reads (#1071)", () => {
+describe("next-issues GitHub reads", () => {
   it("finds a PR's issue from Closes lines, else from its branch", () => {
     assert.deepEqual(issuesOfPull({ body: "Closes #12\nFixes #13", head: { ref: "feat/99-x" } }), [12, 13]);
     assert.deepEqual(issuesOfPull({ body: "Refs #5", head: { ref: "docs/913-showcase" } }), [913]);

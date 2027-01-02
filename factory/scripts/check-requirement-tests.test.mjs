@@ -183,7 +183,7 @@ describe("check-requirement-tests: the repository check (FAC-002)", () => {
     assert.match(formatReport(result), /RUL-077: packages\/rules\/src\/a\.test\.ts:2/);
   });
 
-  it("FAC-002 AC2: lists a test naming an accepted or retired requirement without failing (owner, #141)", () => {
+  it("FAC-002 AC2: lists a test naming an accepted or retired requirement without failing", () => {
     writeFile(
       root,
       "packages/rules/src/a.test.ts",

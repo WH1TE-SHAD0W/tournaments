@@ -6,7 +6,7 @@ const input = await readInput();
 const cmd = input.command;
 if (typeof cmd !== "string" || !cmd.trim()) process.exit(0);
 
-// ---------- force push (#1464) ----------
+// ---------- force push ----------
 // Block unless proven harmless. The old rule ("`git push` and later a force flag on the same line")
 // is relaxed only when EVERY command on the line is on the known list below (none of them can run
 // text or a variable). Then, and only then:

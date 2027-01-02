@@ -13,7 +13,8 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
 - **Docs/tickets:** `docs/01-rules.md`–`docs/05-slovak.md`, `docs/architecture.md`, `docs/data-model.md`, `docs/adr/`, `docs/roadmap.md`. Issues on `origin`: fetch exact `#N` or stop; never substitute. Spec decides behaviour; ticket decides scope; report conflicts.
 
 ## Boundaries & architecture
-- **Ownership:** App (`apps/server/src/`, `apps/server/migrations/`, `apps/web/src/`, `packages/rules/src/`) → `developer`. Tests (`**/*.test.ts*`, `e2e/`, `load/`) → `tester`. Docs (`docs/`, `README.md`, not `docs/specs/`) → `documenter`. Specs (`docs/specs/`) → `spec-writer` (impl PRs edit only **Status**/**Delivered by**, **History**, and a routine gap's `Default:`). Factory (`AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/` + generated, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) → `factory-steward` via `factory:lesson` (ADR 0003). Infra (`compose/`, `Dockerfile`, `.github/workflows/`) only via explicit issue.
+- **Four roles (ADRs 0024, 0025):** `orchestrator` hands out issues and is the only one that writes to GitHub; `designer` takes those whose look is open; `builder` everything else; `reviewer` checks and never edits. One spawn, one role. Everything else is a skill. Runbook: `factory/agents/orchestrator.md`.
+- **Ownership:** `designer`: the web app's source and public files. `builder`: app (`apps/server/src/`, `apps/server/migrations/`, `apps/web/src/`, `packages/rules/src/`), tests (`**/*.test.ts*`, `e2e/`, `load/`), `docs/`, `README.md`; specs (`docs/specs/`) in a PR of their own with the `spec` skill (impl PRs edit only **Status**/**Delivered by**, **History**, and a routine gap's `Default:`); the factory (`AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/` + generated, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) only for an approved `factory:lesson` (ADR 0003). Infra (`compose/`, `Dockerfile`, `.github/workflows/`) only via explicit issue.
 - `context.md`, `context/` human-owned; `design/v0/` read-only (ADR 0012). Never deploy, alter stacks, touch DkIT VMs, Cloudflare, GHCR tags, or migrate staging/prod unless asked.
 - **Architecture (ADRs 0005, 0006, 0010, 0011):**
   - **Rules:** pure functions (no I/O, clock, randomness except injected RNG), tested from `docs/01-rules.md`, shared by server & phone.
@@ -21,14 +22,15 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
   - **Live:** tap updates `LiveMatchState` + same-tx `NOTIFY` on table channel w/ per-table seq (docs/04); finished sets/matches only (no point history); stateless server.
   - **Mutations:** zod-validated Hono RPC w/ request id (idempotency) & match version (optimistic lock); audit admin/takeover/undo/score changes.
 
-## Frontend (ADRs 0012, 0015) & Working rules
-- **Port `design/v0/` (`design/v0/README.md`):** keep layout, Tailwind, colours, icons, copy; adapt Next.js → Vite/TanStack Router, mocks → RPC + TanStack Query, fake handlers → real calls. No v0 design (screen, state, copy) → compose it from the prototype's existing parts, never ask or wait (ADR 0015). Spec beats prototype; list omitted unasked elements in PR.
-- **Working rules:** (1) UI text only in `apps/web/src/locales/sk/` (Slovak verbatim; translate English via `docs/05-slovak.md`); server returns error codes, never prose. (2) Public screens show full names; **sex admin-only; age never public**; public routes return public fields only. (3) Referees have no records (shared PIN); typed name saved on match only. (4) Hash personal tokens, reg key, PIN; `Referrer-Policy: no-referrer`; strip names/tokens from logs/errors. (5) CSS vars in `design/v0/` (`app/globals.css`); dark default + light toggle, orange accent; no WTT branding. (6) Sort via `Intl.Collator('sk')` & Postgres ICU; search ignores diacritics (`unaccent`). (7) Small commits, short branches, CI green.
+## Frontend (ADRs 0012, 0015, 0017, 0018) & Working rules
+- **The look is matched unless the issue says it is open.** Open → `designer`; only then is anything about designing loaded. A public page that can be read without a login meets `factory/rules/findable.md`.
+- **Matched: port `design/v0/` (`design/v0/README.md`):** keep layout, Tailwind, colours, icons, copy; adapt Next.js → Vite/TanStack Router, mocks → RPC + TanStack Query, fake handlers → real calls. No v0 design (screen, state, copy) → compose it from the prototype's existing parts, never ask or wait (ADR 0015). Spec beats prototype; list omitted unasked elements in PR.
+- **Working rules:** (1) UI text only in `apps/web/src/locales/sk/` (Slovak verbatim; translate English via `docs/05-slovak.md`); server returns error codes, never prose. (2) Public screens show full names; **sex admin-only; age never public**; public routes return public fields only. (3) Referees have no records (shared PIN); typed name saved on match only. (4) Hash personal tokens, reg key, PIN; `Referrer-Policy: no-referrer`; strip names/tokens from logs/errors. (5) CSS vars in `design/v0/` (`app/globals.css`); dark default + light toggle, orange accent; no WTT branding; a tool or company the page names appears as its own unaltered logo. (6) Sort via `Intl.Collator('sk')` & Postgres ICU; search ignores diacritics (`unaccent`). (7) Small commits, short branches, CI green.
 - **Out of scope (first event):** payments, native apps (PWA only; Capacitor later), doubles, rest time, cards/warnings, sound, multi-day leagues, cross-tournament rankings, Organiser role, admin diagnostics, seeds, language switch. Stripe sign-in is phase 7.
 
 ## 0. Read before every task
 Never re-read `AGENTS.md`. Use `node factory/scripts/gather-ticket.mjs <N>` & line slices, not full specs.
-Where code lives or how modules connect: read `graphify-out/GRAPH_REPORT.md` or run `graphify query "…"` before a broad search (skill `graphify`); never commit `graphify-out/` (CI does, ADR 0018).
+0. Before a broad search, read `graphify-out/GRAPH_REPORT.md` or ask the code graph (`graphify` skill). CI builds it from `main`; never edit or commit `graphify-out/` (FAC-017).
 1. `context.md` (§3 dates, §8 undecided), `docs/README.md`, relevant ADRs in `docs/adr/`.
 2. Module spec (`docs/specs/`) for cited IDs (`RUL-004`), `docs/architecture.md`, `docs/01-rules.md`–`docs/05-slovak.md`.
 3. Screens: `design/v0/README.md` → `design/v0/` (ADRs 0012, 0015). `context/brainstorm-log.md` only for *why*.
@@ -54,7 +56,7 @@ Where code lives or how modules connect: read `graphify-out/GRAPH_REPORT.md` or 
 
 ## 5. The learning loop (ADR 0003)
 - Fill **Lessons** honestly in every PR (mechanism, never personal data; no habitual "none").
-- After a wave closes, `/retro <wave>` runs `factory-steward` to file `factory:lesson` issues; `status:ready` fixes land in separate PRs (prefer hooks/tests/CI over prose). Never fix factory issues in feature PRs.
+- After a wave closes, `/retro <wave>` files `factory:lesson` issues; `status:ready` fixes land in separate PRs (prefer hooks/tests/CI over prose). Never fix factory issues in feature PRs.
 
 ## 6. Where code goes
 Per `docs/architecture.md`: rules in `packages/rules`; server modules in `apps/server/src/modules/<module>/` (routes → service → db; cross-module via `service.ts` only); screens in `apps/web/src/features/<module>/` ported from `design/v0/`.

@@ -95,7 +95,7 @@ describe("check-branch (FAC-013 / #620)", () => {
     }
   });
 
-  it("refuses an app branch without a passing run-tests record for exactly its tip (#772)", () => {
+  it("refuses an app branch without a passing run-tests record for exactly its tip", () => {
     const root = mkdtempSync(join(tmpdir(), "check-branch-record-"));
     const mainRepo = join(root, "main-repo");
     const wtRepo = join(root, "wt-repo");
@@ -138,7 +138,7 @@ describe("check-branch (FAC-013 / #620)", () => {
     }
   });
 
-  it("compares with a freshly fetched origin/main, not a stale local main (#947)", () => {
+  it("compares with a freshly fetched origin/main, not a stale local main", () => {
     const root = mkdtempSync(join(tmpdir(), "check-branch-origin-"));
     const seed = join(root, "seed");
     const remote = join(root, "origin.git");
@@ -188,7 +188,7 @@ describe("check-branch (FAC-013 / #620)", () => {
     }
   });
 
-  it("fetches only remote-tracking bases and explains a failed fetch (#947)", () => {
+  it("fetches only remote-tracking bases and explains a failed fetch", () => {
     const calls = [];
     const run = (fail) => (cmd, args) => {
       calls.push(args.join(" "));

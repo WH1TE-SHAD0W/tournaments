@@ -2,7 +2,13 @@
   "$schema": "https://opencode.ai/config.json",
   "instructions": [
     "context.md",
-    "factory/rules/*.md"
+    "factory/rules/findable.md",
+    "factory/rules/migrations.md",
+    "factory/rules/rules-package.md",
+    "factory/rules/server.md",
+    "factory/rules/tests.md",
+    "factory/rules/ui-practices.md",
+    "factory/rules/web.md"
   ],
   "permissions": [
     {

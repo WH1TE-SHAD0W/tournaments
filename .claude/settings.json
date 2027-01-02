@@ -1,5 +1,17 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/scripts/graph.mjs\" session-start",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell",
@@ -36,8 +48,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/graphify-hint.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/graph-hint.mjs\"",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/design-tools-hint.mjs\"",
+            "timeout": 90
           }
         ]
       }
@@ -49,17 +71,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/verify-on-stop.mjs\"",
             "timeout": 180
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/factory/scripts/code-graph.mjs\" --install",
-            "timeout": 30
           }
         ]
       }

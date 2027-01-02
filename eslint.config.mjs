@@ -71,7 +71,7 @@ export default defineConfig([
     },
   },
   {
-    // Pre-existing factory scripts/guards are owned by factory-steward (ADR 0003);
+    // Pre-existing factory scripts/guards are owned by the factory (ADR 0003);
     // keep linting them for syntax/globals while suppressing 4 pre-existing ESLint 10 findings.
     files: ['factory/**/*.mjs'],
     rules: {
@@ -79,6 +79,24 @@ export default defineConfig([
       'no-empty': 'off',
       'no-useless-assignment': 'off',
       'preserve-caught-error': 'off',
+      '@typescript-eslint/no-unused-expressions': 'off',
+      'no-regex-spaces': 'off',
+    },
+  },
+  {
+    // The factory's page checks pass functions to a browser page (Playwright's evaluate), where the DOM and
+    // the helpers they put on `window` first are global (#1737).
+    files: [
+      'factory/scripts/{built-site,check-access,check-craft,check-media,check-return,check-upgrade,sentences,shoot}.mjs',
+    ],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        announced: 'readonly',
+        placeOf: 'readonly',
+        scroller: 'readonly',
+        trueSizes: 'readonly',
+      },
     },
   },
   {

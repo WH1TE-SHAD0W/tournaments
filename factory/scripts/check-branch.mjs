@@ -2,8 +2,8 @@
 // Pre-review coordinator guard: verifies a builder worktree is clean of tracked edits,
 // fetches <worktree> <branch> into refs/heads/pr/<N>-<slug>, and confirms origin/main..<ref>
 // has at least one commit before invoking reviewer. The base is origin/main, fetched first, because
-// the main checkout's own `main` falls behind (#947); `--base <ref>` compares with any other ref. A branch that changes apps/ or packages/
-// also needs a passing run-tests record for its tip commit (#772). Zero external npm dependencies.
+// the main checkout's own `main` falls behind; `--base <ref>` compares with any other ref. A branch that changes apps/ or packages/
+// also needs a passing run-tests record for its tip commit. Zero external npm dependencies.
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -87,7 +87,7 @@ function defaultRunCommand(cmd, args, cwd) {
 
 /**
  * A branch that changes `apps/` or `packages/` needs a passing `run-tests` record for exactly its
- * tip commit (#772). Returns null when no record is needed, otherwise the record that passed.
+ * tip commit. Returns null when no record is needed, otherwise the record that passed.
  * @param {{ worktreePath: string, branch: string, prRef: string, base: string, cwd: string, runCommand: typeof defaultRunCommand }} options
  */
 export function checkTestRecord({ worktreePath, branch, prRef, base, cwd, runCommand }) {
@@ -126,7 +126,7 @@ export function checkTestRecord({ worktreePath, branch, prRef, base, cwd, runCom
 
 /**
  * Bring a remote-tracking base such as `origin/main` up to date with `git fetch <remote> <branch>`,
- * so the comparison never runs against a stale copy (#947). Any other base (a local branch, a
+ * so the comparison never runs against a stale copy. Any other base (a local branch, a
  * commit) is used as it is.
  * @param {{ base: string, cwd: string, runCommand: typeof defaultRunCommand }} options
  * @returns {boolean} whether the base was fetched

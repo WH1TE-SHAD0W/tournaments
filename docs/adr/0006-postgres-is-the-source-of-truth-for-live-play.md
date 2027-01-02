@@ -30,4 +30,4 @@ No test result was provided. LIV-010 (load test on staging) verifies the load.
 - **Redis pub/sub:** not needed at 1 to 3 events per second, and writes and events could drift apart.
 - **MySQL, SQLite, MongoDB:** no built-in transactional pub/sub; SQLite allows only one instance;
   MongoDB fits relational data badly.
-- **Supabase Realtime:** connection quotas and monthly cost (ADR 0004).
+- **Supabase Realtime:** connection quotas and monthly cost (ADR 0026).

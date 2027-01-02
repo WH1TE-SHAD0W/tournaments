@@ -1,7 +1,7 @@
 # Spec: live system
 
 - **Module:** live state, events and WebSocket delivery; `apps/server/src/lib/events`, `apps/server/src/modules/live`, `apps/web/src/lib/live` · **Prefix:** LIV · **Epic:** #21, #37
-- **Intent:** `context.md` §3, §7 · **ADRs:** 0004, 0006 · **Design:** `docs/04-live-system.md`
+- **Intent:** `context.md` §3, §7 · **ADRs:** 0006, 0026 · **Design:** `docs/04-live-system.md`
 
 ## Purpose
 Every tap reaches the TV and phones within about 2 seconds, and a score is never shown that was not
@@ -34,7 +34,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
      changed) sends a refresh event naming what to reload; the screen reloads that data.
   3. Every queue change sends an event on each affected table's channel.
   4. The event shape is documented in `docs/architecture.md` and stays the same when the transport
-     changes (ADR 0004).
+     changes (ADR 0026).
   5. Every event names the tournament it belongs to.
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. 2026-12-18: owner's decision (multi-tournament platform): item 5
   added. 2026-12-18: item 5 delivered by #1028.

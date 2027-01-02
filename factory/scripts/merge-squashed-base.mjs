@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Brings a stacked branch up to date after its base pull request was squash-merged (#760).
+// Brings a stacked branch up to date after its base pull request was squash-merged.
 // Run in the stacked branch's worktree, once per merged base, in the order they were merged:
 //   node factory/scripts/merge-squashed-base.mjs <S> <M>
 //   S = the merged pull request's last commit (its head), M = the squash commit on main.

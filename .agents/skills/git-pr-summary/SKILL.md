@@ -23,7 +23,4 @@ disable-model-invocation: true
      whose issue must stay open (an epic, a feature whose code comes later) ends `Refs #<N>` for
      that same N instead; the `pr-body` check (FAC-013 item 2) accepts nothing else.
    - End with the attribution line your tool adds, if any (Claude Code: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`).
-4. Inside `/build-feature`, `pr-manager` follows its own steps from here (push + create, then
-   `pr-reviewer` verifies). Used on its own: show it. Only on the human's go-ahead: push the branch and run
-   `gh pr create --base main --title "<conventional title>" --body-file <tmp>`, then ask
-   `issue-manager` to set `status:in-review` on the issue.
+4. The orchestrator opens it with `node factory/scripts/open-pr.mjs --title "<conventional title>" --body-file <file>` after the reviewer approved, and sets `status:in-review`. Used on its own: show it, and push and open only on the human's go-ahead.

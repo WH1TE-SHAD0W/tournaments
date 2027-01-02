@@ -8,7 +8,7 @@ PLT-008 items 2, 4, 5 and 6 (`docs/specs/platform.md`). Nothing is marked delive
 Nobody has run these steps yet. Every step is **not tried yet**. Cloudflare changes its menus often; settings are named by their label. If a label
 differs, use the closest one and tell us.
 
-**Production is a three-node cluster since 21 December 2026** (PLT-015, ADR 0017). Its VMs, tunnel, Tailscale, bucket
+**Production is a three-node cluster since 21 December 2026** (PLT-015, ADR 0027). Its VMs, tunnel, Tailscale, bucket
 and `prod.env` are set up with [cluster.md](cluster.md), not with this page. This page still sets up **staging** (one
 VM), and the **single-node production fallback** (`compose/production.yml`) if the drill is a no-go or two cluster
 nodes are lost ([cluster.md, section 10](cluster.md#10-the-single-node-fallback-composeproductionyml)): wherever it

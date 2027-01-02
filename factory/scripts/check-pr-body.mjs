@@ -281,7 +281,7 @@ export async function fetchIssue(
   const base = apiUrl.replace(/\/$/, "");
   const headers = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "tournaments-pr-body-check",
+    "User-Agent": "factory-pr-body-check",
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (token) {

@@ -48,7 +48,7 @@ function frontmatter(text) {
   return { data, body: text.slice(m[0].length) };
 }
 const q = (s) => JSON.stringify(s);
-// An agent's `model:` in one tool's words. An unknown value would be written as `undefined` (#1464).
+// An agent's `model:` in one tool's words. An unknown value would be written as `undefined`.
 function modelOf(map, a) {
   const model = a.data.model ?? "inherit";
   if (!Object.hasOwn(map, model)) throw new Error(`${a.file}: unknown model ${model} (use ${Object.keys(map).join(", ")})`);
@@ -64,7 +64,7 @@ const skills = readdirSync(SKILLS)
   .filter((n) => statSync(join(SKILLS, n)).isDirectory())
   .sort()
   .map((id) => ({ id, ...frontmatter(read(join(SKILLS, id, "SKILL.md"))) }));
-// Path rules: `paths:` is a YAML block list.
+// Path rules: `paths:` is a YAML block list. A rule with `load: named` is never loaded by itself: only who is told its name reads it.
 const rulesSrc = readdirSync(join(SRC, "rules"))
   .filter((n) => n.endsWith(".md"))
   .sort()
@@ -73,7 +73,7 @@ const rulesSrc = readdirSync(join(SRC, "rules"))
     const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
     const paths = m ? [...m[1].matchAll(/^\s*-\s*"?([^"\n]+?)"?\s*$/gm)].map((x) => x[1]) : [];
     const heading = /^#\s+(.+)$/m.exec(text)?.[1] ?? file;
-    return { file, text, paths, heading, body: m ? text.slice(m[0].length) : text };
+    return { file, text, paths, named: /^load: named$/m.test(m?.[1] ?? ""), heading, body: m ? text.slice(m[0].length) : text };
   });
 
 const out = new Map(); // repo-relative path -> content
@@ -83,6 +83,7 @@ const put = (p, content) => out.set(p, content.endsWith("\n") ? content : conten
 const GUARD = (name, arg = "") => `node "$CLAUDE_PROJECT_DIR/factory/guards/${name}.mjs"${arg ? " " + arg : ""}`;
 const SHELL = "Bash|PowerShell";
 const EDIT = "Write|Edit";
+const SEARCH = "Grep|Glob|Read";
 
 // ---------- Claude Code ----------
 const CLAUDE_TOOLS = { read: ["Read", "Glob", "Grep"], write: ["Write"], edit: ["Edit"], shell: ["Bash"], web: ["WebFetch"], skills: ["Skill"] };
@@ -97,9 +98,7 @@ const hookYaml = (matcher, command, timeout) =>
 
 for (const a of agents) {
   const d = a.data;
-  const tools = d.delegates?.length
-    ? `Agent(${d.delegates.join(", ")})`
-    : (d.tools ?? []).flatMap((t) => CLAUDE_TOOLS[t] ?? (() => { throw new Error(`${a.file}: unknown tool ${t}`); })()).join(", ");
+  const tools = [...(d.delegates?.length ? [`Agent(${d.delegates.join(", ")})`] : []), ...(d.tools ?? []).flatMap((t) => CLAUDE_TOOLS[t] ?? (() => { throw new Error(`${a.file}: unknown tool ${t}`); })())].join(", ");
   const fm = [
     `# ${NOTE}`,
     `name: ${d.name}`,
@@ -112,7 +111,6 @@ for (const a of agents) {
   const pre = [];
   if (d.shell) pre.push(hookYaml(SHELL, GUARD("bash-guard", d.shell), 10));
   if (d["edit-guard"] === "design") pre.push(hookYaml(EDIT, GUARD("design-guard"), 10));
-  if (d["edit-guard"] === "temp-only") pre.push(hookYaml(EDIT, GUARD("tmp-write-guard"), 10));
   if (pre.length || d["verify-on-stop"]) {
     fm.push("hooks:");
     if (pre.length) fm.push("  PreToolUse:", ...pre);
@@ -121,7 +119,7 @@ for (const a of agents) {
   put(`.claude/agents/${a.file}`, `---\n${fm.join("\n")}\n---\n${a.body}`);
 }
 for (const f of walk(SKILLS)) put(`.claude/skills/${rel(f).slice(".agents/skills/".length)}`, read(f));
-for (const r of rulesSrc) put(`.claude/rules/${r.file}`, r.text);
+for (const r of rulesSrc.filter((r) => !r.named)) put(`.claude/rules/${r.file}`, r.text);
 
 const cmdHook = (command, timeout) => ({ type: "command", command, timeout });
 put(
@@ -129,20 +127,16 @@ put(
   JSON.stringify(
     {
       hooks: {
+        // A cloud session starts in a new container, without graphify (FAC-017).
+        SessionStart: [{ matcher: "startup|resume", hooks: [cmdHook('node "$CLAUDE_PROJECT_DIR/factory/scripts/graph.mjs" session-start', 30)] }],
         PreToolUse: [
           { matcher: SHELL, hooks: [cmdHook(GUARD("block-dangerous-commands"), 10)] },
           { matcher: SHELL, hooks: [cmdHook(GUARD("commit-trailer"), 10)] },
           { matcher: `${SHELL}|${EDIT}`, hooks: [cmdHook(GUARD("secrets-guard"), 10)] },
-          // Advice only, never a decision (FAC-017). OpenCode's rules and Antigravity's hooks have no
-          // way to advise without deciding the call; there AGENTS.md says it.
-          { matcher: `${SHELL}|Grep|Glob|Read`, hooks: [cmdHook(GUARD("graphify-hint"), 10)] },
+          { matcher: `${SHELL}|${SEARCH}`, hooks: [cmdHook(GUARD("graph-hint"), 10)] },
+          { matcher: "Agent|Task", hooks: [cmdHook(GUARD("design-tools-hint"), 90)] },
         ],
         Stop: [{ hooks: [cmdHook(GUARD("verify-on-stop"), 180)] }],
-        // Cloud sessions get the pinned Graphify from the repository (FAC-017). OpenCode's rules and
-        // Antigravity's hooks have no session-start event.
-        SessionStart: [
-          { hooks: [cmdHook('node "$CLAUDE_PROJECT_DIR/factory/scripts/code-graph.mjs" --install', 30)] },
-        ],
       },
     },
     null,
@@ -196,9 +190,8 @@ const READONLY = shellAllow(
   "git branch -r", "git branch --list*", "git remote -v", "git remote get-url *", "ls*", "pwd", "wc *",
   "head *", "tail *", "sort*", "uniq*", "grep *", "rg *", "cat *", "echo *", "date*", "Get-ChildItem*",
   "Get-Content*", "Select-String*", "Get-Date*",
-  // The code graph's read-only lookups (FAC-017)
-  ...["query", "path", "explain", "section", "affected", "def", "callers", "callees", "chain", "importers", "tests", "outline"]
-    .map((c) => `graphify ${c} *`),
+  ...["query", "path", "explain", "section", "affected", "def", "callers", "callees", "chain", "importers", "tests",
+    "outline", "god-nodes", "cycles"].map((c) => `graphify ${c} *`),
 );
 const NO_REDIRECT = shellDeny("*>*", "*Out-File*", "*Set-Content*");
 const REDIRECT_OK = shellAllow("*2>/dev/null", "*2>$null");
@@ -207,32 +200,26 @@ const restricted = (...extra) => [
 ];
 const SHELL_RULES = {
   "gh-readonly": [R("shell", "*", "allow"), ...shellDeny("gh *", "* gh *"), ...GH_READ, ...GH_API_WRITE],
-  readonly: restricted(),
-  "docs-writer": restricted(shellAllow("git add docs/*", "git add -- docs/*", "git add README.md", "git commit -m *")),
-  "pr-writer": restricted(
-    shellAllow("git push origin *", "git push -u origin *", "git push --set-upstream origin *", "gh pr create*", "gh pr edit*"),
-    shellDeny(
-      "git push * main", "git push * master", "git push * HEAD", "git push *:*", "gh pr edit*--base*",
-      "gh pr edit* -B *", "*--add-reviewer*", "*--remove-reviewer*", "* -H main*", "* --head main*",
+  "no-merge": [
+    R("shell", "*", "allow"),
+    ...shellDeny(
+      "gh pr merge*", "gh pr close*", "gh pr review*--approve*", "gh pr review* -a*", "gh issue delete*", "gh repo delete*", "gh release delete*",
+      "gh label delete*", "gh api */merge*", "gh api *DELETE*", "git push*main", "git push*master",
     ),
-  ),
-  "pr-review": restricted(
-    shellAllow("gh pr comment*", "gh pr review* --comment*", "gh pr review* -c*"),
-    shellDeny("gh pr review*--approve*", "gh pr review* -a*", "gh pr review*--request-changes*", "gh pr review* -r*", "*--edit-last*", "*--delete-last*"),
-  ),
+  ],
+  readonly: restricted(shellAllow("npm run build", "pnpm build", "pnpm --filter * build", ...["shoot", "between", "sentences", "gather-ticket", "check-*"].map((x) => `node factory/scripts/${x}.mjs*`))),
 };
 const EDIT_RULES = {
   design: [R("edit", "design/*", "deny"), R("edit", "*design/v0/*", "deny")],
-  "temp-only": [R("edit", "*", "deny"), R("edit", "*/Temp/*", "allow"), R("edit", "*/tmp/*", "allow"), R("edit", "/tmp/*", "allow")],
 };
-const HEX = { blue: "#3B82F6", purple: "#A855F7", yellow: "#EAB308", orange: "#F97316", green: "#22C55E", cyan: "#06B6D4", red: "#EF4444" };
+const HEX = { blue: "#3B82F6", purple: "#A855F7", yellow: "#EAB308", orange: "#F97316", green: "#22C55E", cyan: "#06B6D4", red: "#EF4444", pink: "#EC4899" };
 
 function opencodePermissions(d) {
   const tools = new Set(d.tools ?? []);
   const rules = [];
   if (d.delegates?.length) {
     rules.push(R("subagent", "*", "deny"), ...d.delegates.map((n) => R("subagent", n, "allow")));
-    for (const a of ["read", "glob", "grep"]) rules.push(R(a, "*", "deny"));
+    if (!tools.has("read")) for (const a of ["read", "glob", "grep"]) rules.push(R(a, "*", "deny"));
   } else {
     rules.push(R("subagent", "*", "deny"));
   }
@@ -283,7 +270,7 @@ put(
   JSON.stringify(
     {
       $schema: "https://opencode.ai/config.json",
-      instructions: ["context.md", "factory/rules/*.md"],
+      instructions: ["context.md", ...rulesSrc.filter((r) => !r.named).map((r) => `factory/rules/${r.file}`)],
       permissions: [R("subagent", "*", "allow"), ...HARD],
     },
     null,
@@ -307,12 +294,11 @@ for (const a of agents) {
   const d = a.data;
   const id = a.file.replace(/\.md$/, "");
   const tools = d.delegates?.length
-    ? ["invoke_subagent", "send_message"]
+    ? [...new Set(["invoke_subagent", "send_message", ...(d.tools ?? []).flatMap((t) => AG_TOOLS[t])])]
     : [...new Set([...(d.tools ?? []).flatMap((t) => AG_TOOLS[t]), "send_message"])];
   const pre = [];
   if (d.shell) pre.push(agHook(AG_SHELL, agCmd("bash-guard", d.shell)));
   if (d["edit-guard"] === "design") pre.push(agHook(AG_EDIT, agCmd("design-guard")));
-  if (d["edit-guard"] === "temp-only") pre.push(agHook(AG_EDIT, agCmd("tmp-write-guard")));
   const hookFile = `.agents/agent-hooks/${id}.json`;
   const own = {};
   if (pre.length) own.PreToolUse = pre;
@@ -336,7 +322,7 @@ for (const a of agents) {
   const body = extra.length ? `${a.body.trimEnd()}\n\n## In Antigravity\n${extra.join("\n")}\n` : a.body;
   put(`.agents/agents/${a.file}`, `---\n${fm.join("\n")}\n---\n${body}`);
 }
-for (const r of rulesSrc) {
+for (const r of rulesSrc.filter((r) => !r.named)) {
   put(
     `.agents/rules/${r.file}`,
     `---\n# ${NOTE}\ntrigger: glob\ndescription: ${q(r.heading)}\nglobs: ${q(r.paths.join(", "))}\n---\n${r.body}`,

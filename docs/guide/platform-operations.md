@@ -7,7 +7,7 @@ what exists and where to look. It uses placeholders such as `<staging-host>`, ne
 ## Deploy and roll back
 The app runs as one Docker image built by GitHub Actions, in Docker Compose behind Cloudflare Tunnel: **staging** on
 one VM (`compose/staging.yml`), **production** on a three-node cluster (`compose/cluster/cluster.yml`: Postgres under
-Patroni, etcd, HAProxy, the app and one `cloudflared` per VM, over Tailscale; PLT-015, ADR 0017). If the cluster fails
+Patroni, etcd, HAProxy, the app and one `cloudflared` per VM, over Tailscale; PLT-015, ADR 0027). If the cluster fails
 its drill, production runs on one VM instead (`compose/production.yml`, the fallback).
 1. Deploy a tag to staging, check it, then deploy the same tag to production. Staging:
    [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md). The production cluster: `cluster-deploy.yml`, one node

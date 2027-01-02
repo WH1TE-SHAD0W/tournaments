@@ -264,9 +264,12 @@ export function extractEpicNumber(issue) {
   return match ? Number(match[1]) : null;
 }
 
+/** The factory group sorts after every wave. */
+const FACTORY_ORDER = Number.MAX_SAFE_INTEGER;
+
 /**
  * Map a wave/factory issue to its wave descriptor, or `null` if it is an epic,
- * Phase 7 issue, or standalone non-wave task.
+ * or has no `Wave <n>` or `Factory` milestone.
  * @param {{ labels: string[], milestone: { number: number | null, title: string, url: string | null } | null }} issue
  */
 export function classifyWave(issue) {
@@ -274,9 +277,7 @@ export function classifyWave(issue) {
   if (!issue.milestone) return null;
 
   const title = issue.milestone.title || "";
-  if (/^Phase\s*7\b/i.test(title)) return null;
-
-  const waveMatch = /^Wave\s+([0-7])\b/i.exec(title);
+  const waveMatch = /^Wave\s+(\d+)\b/i.exec(title);
   if (waveMatch) {
     const waveNum = Number(waveMatch[1]);
     return {
@@ -292,29 +293,8 @@ export function classifyWave(issue) {
     return {
       key: "factory",
       label: "—",
-      order: 8,
+      order: FACTORY_ORDER,
       title,
-      url: issue.milestone.url,
-    };
-  }
-
-  if (issue.milestone.number !== null && issue.milestone.number >= 1 && issue.milestone.number <= 8) {
-    const waveNum = issue.milestone.number - 1;
-    return {
-      key: `wave-${waveNum}`,
-      label: String(waveNum),
-      order: waveNum,
-      title: title || `Wave ${waveNum}`,
-      url: issue.milestone.url,
-    };
-  }
-
-  if (issue.milestone.number === 9) {
-    return {
-      key: "factory",
-      label: "—",
-      order: 8,
-      title: title || "Factory (if it saves time)",
       url: issue.milestone.url,
     };
   }
@@ -789,7 +769,7 @@ export function renderRoadmapStatus(status) {
   }
 
   lines.push(
-    `| **Total** | **Waves 0–7 + Factory** | **${totals.total}** | **${totals.done}** | **${totals.startable}** | **${totals.needsOwner}** | **${totals.locked}** |`,
+    `| **Total** | **All waves + Factory** | **${totals.total}** | **${totals.done}** | **${totals.startable}** | **${totals.needsOwner}** | **${totals.locked}** |`,
     "",
   );
 
@@ -1010,7 +990,7 @@ export async function fetchIssuesGraphql({
           Accept: "application/vnd.github+json",
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
-          "User-Agent": "tournaments-roadmap-refresh",
+          "User-Agent": "factory-roadmap-refresh",
         },
         body: JSON.stringify({
           query: GRAPHQL_QUERY,

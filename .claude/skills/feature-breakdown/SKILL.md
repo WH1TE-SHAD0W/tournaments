@@ -6,7 +6,7 @@ argument-hint: "<issue number or feature name>"
 
 # Feature breakdown
 
-How the owner wants a feature turned into work (carried over from the owner's earlier project).
+How the owner wants a feature turned into work.
 Follow it step by step. The owner sets the defaults and vetoes by exception (AGENTS.md §1); with the
 27 December freeze, ask only what changes the product or the schema.
 
@@ -50,7 +50,7 @@ Follow it step by step. The owner sets the defaults and vetoes by exception (AGE
      including anything they change in `context.md`. That file is the owner's to edit, so flag the
      change, don't make it.
 3. **Write the decisions down.** Put the owner's answers into a hand-over note (the shared notes
-   folder, if there is one) and have `spec-writer` turn them into a spec PR:
+   folder, if there is one) and turn them into a spec PR with the `spec` skill:
    - a new spec with its own prefix (the prefix is the owner's call);
    - every requirement starting as `accepted`;
    - every unsettled item as an **Open:** line.

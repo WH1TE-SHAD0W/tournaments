@@ -111,7 +111,7 @@ You see a table with `pg1`, `pg2` and `pg3`: one `Leader` (`running`), one `Sync
       the drill checks it (rehearsals.md, 7.8).
 
 ### 2.2 Direct LAN networking (replaces Tailscale for this stage)
-Tailscale was dropped on 2026-12-21 (ADR 0017 amendment) to keep the initial setup simple and avoid DERP relay
+Tailscale was dropped on 2026-12-21 (ADR 0027 amendment) to keep the initial setup simple and avoid DERP relay
 latency/dependencies:
 - Confirm all three VMs can reach each other's LAN IPv4 addresses directly on TCP `5432`, `2379`, `2380` and `8008`.
 - Ansible writes and enables `tournaments-cluster-firewall.service` (`/etc/tournaments-cluster.nft`) before starting

@@ -75,4 +75,4 @@ the other tournament is ever in the answer. Implemented in `lib/tournament-acces
 - **One referee PIN for the whole platform (ADR 0007 as written):** a referee at one event could score
   another organiser's matches, and a PIN change would sign out every event's referees.
 - **Separate deployments per organiser:** one stack per event multiplies the self-hosting work
-  (ADR 0004) and the database migrations, for no benefit over scoping rows by tournament.
+  (ADR 0026) and the database migrations, for no benefit over scoping rows by tournament.

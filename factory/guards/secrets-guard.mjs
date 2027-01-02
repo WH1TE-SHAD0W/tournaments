@@ -1,5 +1,5 @@
 // Shell and edit guard for every agent (FAC-016). Secrets live in a `.env` file on
-// each machine or VM, outside the repository (ADR 0004). Their contents must never be printed,
+// each machine, outside the repository. Their contents must never be printed,
 // copied, sent or staged, and a real-looking secret must never be written into a committed file.
 // CI repeats the tracked-file check, because people do not run this hook.
 import { readInput, deny, segments } from "./lib.mjs";
@@ -19,7 +19,7 @@ const SECRET_VALUE = [
 
 const why = (what) =>
   `Blocked by repository policy (FAC-016, secrets): ${what}. ` +
-  "Secrets live only in a git-ignored .env on the machine or VM. Stop and tell the human what you need.";
+  "Secrets live only in a git-ignored .env on the machine. Stop and tell the human what you need.";
 
 const input = await readInput();
 

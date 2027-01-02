@@ -20,7 +20,7 @@ function createFixtureRepo(t, extraFiles = {}) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
   const files = {
-    "factory/agents/developer.md": "# developer\n",
+    "factory/agents/builder.md": "# builder\n",
     ".agents/skills/git-commit/SKILL.md": "# git-commit\n",
     ".agents/skills/adr/SKILL.md": "# adr\n",
     "factory/guards/bash-guard.mjs": "// guard\n",
@@ -33,7 +33,7 @@ function createFixtureRepo(t, extraFiles = {}) {
       "",
       "| Agent | Step |",
       "|---|---|",
-      "| `developer` | 3 |",
+      "| `builder` | 3 |",
       "",
       "| Skill | What |",
       "|---|---|",

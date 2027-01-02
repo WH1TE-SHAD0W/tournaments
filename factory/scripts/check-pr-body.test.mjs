@@ -275,7 +275,7 @@ describe("check-pr-body (FAC-013)", () => {
     };
 
     const result = await processPrEvent({
-      repository: "WH1TE-SHAD0W/tournaments",
+      repository: "acme/app",
       token: "test-token",
       fetchImpl: mockFetch,
       payload: {
@@ -286,7 +286,7 @@ describe("check-pr-body (FAC-013)", () => {
       },
     });
     assert.equal(result.ok, true);
-    assert.deepEqual(requestedUrls, ["https://api.github.com/repos/WH1TE-SHAD0W/tournaments/issues/92"]);
+    assert.deepEqual(requestedUrls, ["https://api.github.com/repos/acme/app/issues/92"]);
 
     // Verify helper parsing utilities directly
     assert.equal(extractSection("```md\n## Lessons\nfake\n```\n## Lessons\nreal\n", "Lessons")?.trim(), "real");
@@ -301,7 +301,7 @@ describe("check-pr-body (FAC-013)", () => {
     writeFileSync(
       passEventPath,
       JSON.stringify({
-        repository: { full_name: "WH1TE-SHAD0W/tournaments" },
+        repository: { full_name: "acme/app" },
         pull_request: {
           head: { ref: "chore/roadmap-refresh" },
           body: "## Lessons\nnone\n",
@@ -319,7 +319,7 @@ describe("check-pr-body (FAC-013)", () => {
     writeFileSync(
       failEventPath,
       JSON.stringify({
-        repository: { full_name: "WH1TE-SHAD0W/tournaments" },
+        repository: { full_name: "acme/app" },
         pull_request: {
           head: { ref: "feat/99-invalid" },
           body: "## Lessons\nnone\n",

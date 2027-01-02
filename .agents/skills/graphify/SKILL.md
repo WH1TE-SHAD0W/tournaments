@@ -1,66 +1,46 @@
 ---
 name: graphify
-description: "Answers questions about where code lives, what calls what and how modules connect from the repository's committed code graph (graphify-out/, built by Graphify) instead of broad text searches, and rebuilds that graph locally. Use before exploring an unfamiliar part of the codebase, for 'where is X', 'what uses X', 'what breaks if I change X' and 'how does X reach Y', or when asked about the code graph."
+description: "Answers questions about the repository from its committed code graph (graphify-out/). Use before a broad search: where something is defined, who calls it, what a change would affect, how two parts connect, or how the repository is laid out."
 ---
 
-# Skill: code graph (`graphify`)
+# Skill: ask the code graph (`graphify`)
 
-`graphify-out/` holds a graph of this repository's code and document headings, built by
-[Graphify](https://github.com/Graphify-Labs/graphify) from syntax alone: no language model, no API
-key (FAC-017, ADR 0018). CI rebuilds it after every push to `main`, so it shows **`main`, not your
-branch**. Files are named with a line number: open only those lines.
+`graphify-out/` is a map of `main`: files, symbols, headings, and the links between them (FAC-017). CI builds
+it after every push to `main`. It has no text of the files, only names and line numbers.
 
-## Setup
-The version is pinned in `factory/graphify/requirements.in`; install that one:
+## Is it there?
+- No `graphify-out/graph.json`: CI has not built it yet. Search the files as usual.
+- No `graphify` command: `node factory/scripts/graph.mjs install` installs the pinned version (it needs
+  `uv`). Without it, read `graphify-out/GRAPH_REPORT.md` and search as usual. Do not stop for this.
 
-```bash
-uv tool install graphifyy==0.9.138     # or: pipx install graphifyy==0.9.138
-```
-
-A cloud session needs no step: Claude Code's `SessionStart` hook
-(`node factory/scripts/code-graph.mjs --install`) starts this install in the background when the pinned
-version is missing, so `graphify` may be there only after a moment.
-
-Not installed and not needed often? Read `graphify-out/GRAPH_REPORT.md` and search as usual. Never
-run `graphify install` or `graphify <tool> install`: they write into `AGENTS.md`, `CLAUDE.md` and the
-generated tool configs (`node factory/sync.mjs` owns those).
-
-## Ask the graph
-Start with the narrowest command that answers the question:
+## Ask it
 
 | Question | Command |
 |---|---|
-| Where is it defined? | `graphify def advanceBracket` |
-| Who calls it / what does it call? | `graphify callers <name>` (`--depth 2`), `graphify callees <name>` |
-| What could a change break? | `graphify affected <name>`, `graphify tests <name>` |
-| Who imports this file? | `graphify importers packages/rules/src/bracket.ts` |
-| What is in this file? | `graphify outline <file>` |
-| How are two things connected? | `graphify path <A> <B>` |
-| How does a feature work, across files? | `graphify query "<question>" --budget 1500` |
-| What does this document section say? | `graphify section "docs/workflow.md::Rules"` |
+| How is the repository laid out? | read `graphify-out/GRAPH_REPORT.md`: *Community Hubs* and *God Nodes* first |
+| How does a feature work across files? | `graphify query "<question>"` (`--budget 1000` for less) |
+| Where is it defined? | `graphify def NAME` |
+| Who calls it, and what does it call? | `graphify callers NAME`, `graphify callees NAME` |
+| What could a change break? | `graphify affected NAME`, `graphify tests NAME` |
+| Who imports this file? | `graphify importers FILE` |
+| What is in this file? | `graphify outline FILE` |
+| How do two things connect? | `graphify path "A" "B"` |
 
-- A name in several files gives a list and exit code 3: repeat with the file in front, as
-  `<file>::<name>` for `path`, `explain` and `section`, and `<file>:<name>` (one colon) for `def`,
-  `callers`, `callees` and `tests`. Exit code 4 means no match: search as usual.
-- `outline` and `importers` match a file by its name, so `service.ts` prints every module's: pipe it
-  through `rg <the file's path>`.
-- An empty answer proves nothing (`tests` misses many): confirm with a text search before you say that
-  nothing uses a name.
-- `query` matches words with names in the code, so use the code's English words, not the UI's Slovak.
-- For the overview, read the first part of `graphify-out/GRAPH_REPORT.md` (summary, hubs, import
-  cycles). Never open `graph.json` or `graph.html` as text: they are megabytes,
-  with very long lines. `rg` and `git grep` skip them; a plain `grep -r` does not.
-- An `INFERRED` edge is a guess. A text match, a route path, a translation key or a CSS class is not
-  in the graph: use a text search for those. Check the code before you rely on an answer.
+Exit code 3 means the name is ambiguous (the candidates are listed), 4 means nothing matches.
 
-## Rebuild it locally
-Only when you need your own changes in the graph (about a minute):
+## Then read the files
+- The graph finds the place; the file is the truth. Open the lines it names before you rely on them.
+- It shows `main` when it was last built, not your branch. For something you or your branch changed,
+  search the files.
+- A link marked `INFERRED` is a guess. No link does not prove that there is none.
+- To find an exact text, use a normal search.
+- `query` matches words with names in the code: use the code's English words, not the UI's Slovak.
+- `outline` and `importers` match a file by its name, so `service.ts` prints every module's: filter for the path.
 
-```bash
-GRAPHIFY_BACKEND=none graphify update .
-git restore graphify-out/               # before you commit
-```
-
-A pull request that changes `graphify-out/` fails CI (`code-graph.mjs --check-pr`), so parallel pull
-requests never conflict on it. CI's own build is `node factory/scripts/code-graph.mjs --build`, which
-gives the same bytes for the same commit (on Linux, where CI runs). What the graph leaves out is in `.graphifyignore`.
+## Never
+- **Never edit or commit `graphify-out/`.** CI does; a pull request that changes it fails.
+- **Never run `graphify install` or `graphify claude install`.** They write into generated files
+  (ADR 0013). This skill, the `graph-hint` guard and `AGENTS.md` do the same job.
+- To see the graph of your branch, build it outside the repository:
+  `GRAPHIFY_BACKEND=none GRAPHIFY_OUT=<temp folder> graphify update .`, then add
+  `--graph <temp folder>/graph.json` to the commands above.

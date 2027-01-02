@@ -39,7 +39,7 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 
 `pnpm format:check` runs Prettier (`.prettierrc`); CI does not run it, and most files do not pass it yet. A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
 
-## Environments (ADR 0004, ADR 0017, PLT-008, PLT-015)
+## Environments (ADR 0026, ADR 0027, PLT-008, PLT-015)
 | | Staging | Production (the cluster) | Production fallback |
 |---|---|---|---|
 | Where | its own VM on the DkIT XCP-ng cluster | three VMs (`pg1`, `pg2`, `pg3`), each meant to be on a different physical host | one VM, only after a no-go of the failover drill or when two cluster nodes are lost |
@@ -188,6 +188,24 @@ tables, so the script asks for the stack's name as usual.
 | Subdomain chosen; DNS moved from Websupport to Cloudflare (MX, SPF, DKIM copied, DNS only) | open |
 | Two admin accounts: who holds them | open |
 | iPhone for the 28 December rehearsal | open |
+
+## Google Stitch (agents only, optional)
+The app never uses it. `STITCH_API_KEY` in `.env` is the key for the MCP server in `.mcp.json`; without it Stitch shows as
+failed in `/mcp` and nothing else is affected.
+
+Claude Code does not read `.env` by itself. Start it with the values loaded, on any system:
+
+```bash
+node --env-file=.env -e "require('child_process').spawnSync('claude', { stdio: 'inherit', shell: true })"
+```
+
+In a Claude cloud session there is no `.env`: save the key on the environment as a network secret for
+`stitch.googleapis.com`, header `X-Goog-Api-Key`.
+
+`.mcp.json` connects Claude Code to Stitch, for exploring layouts before a screen is designed. Claude Code asks
+once before it uses a project's MCP server. What Stitch makes is a reference only: screens still come from
+`design/v0/` (ADRs 0012, 0015), and its HTML is never pasted into the app. The factory's agents have no
+Stitch tools; only the main session does. OpenCode and Antigravity are not connected.
 
 ## Scaffold verification (1ed1488, Refs #70)
 A record of the scaffold commit only; the scripts have grown since (see Checks above). Results reported by `tester`; this agent does not run tests and does not re-verify them:

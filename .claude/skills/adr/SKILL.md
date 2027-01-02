@@ -9,7 +9,7 @@ description: "Writes an Architecture Decision Record into docs/adr/ using the pr
 Write one when the decision constrains future work and the reason is not obvious from the code: a
 technology deliberately rejected, a boundary deliberately drawn, a privacy
 obligation, a trade-off with a real cost, anything that must survive the later move to Cloudflare
-Workers (ADR 0004). Do
+Workers (ADR 0026). Do
 **not** write one for a naming choice or a refactor.
 
 ## Steps
@@ -20,7 +20,7 @@ Workers (ADR 0004). Do
 4. Cite the origin of the constraint — the GitHub issue (`owner/repo#N`), a requirement ID from
    `docs/specs/`, `context.md`, or the relevant section of `AGENTS.md` /
    `factory/rules/*.md`.
-5. Include the exact test result supplied by `tester` in Verification, attributed to that agent. If
+5. Include the exact test result of your run in Verification. If
    no result was supplied, state that no test result was provided; never invent one.
 
 ## Template
@@ -42,7 +42,7 @@ What we do now, in the present tense. One paragraph.
 What this makes easy, what it makes hard, and what a future contributor must not do without revisiting this record.
 
 ## Verification
-The exact test summary reported by `tester`, attributed to that agent. If no test result was provided, say so.
+The exact test summary of the run. If no test result was provided, say so.
 
 ## Alternatives considered
 Each rejected option and the specific reason it was rejected. "It was worse" is not a reason.
