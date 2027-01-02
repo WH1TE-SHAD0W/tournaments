@@ -37,6 +37,8 @@ describe('the queue of the register checks', () => {
     throw new RegisterError(reason, retryAfterMs);
   };
   const player = async (id: string) => (await t.db.select().from(players).where(eq(players.id, id)))[0]!;
+  /** The likely birth year is the year of registration less the age (DET-004), so a test that names birth years fixes that year. */
+  const registeredIn2026 = (id: string) => t.db.update(players).set({ createdAt: new Date('2026-12-20T12:00:00Z') }).where(eq(players.id, id));
 
   describe('who is queued', () => {
     it('DET-001 AC1: a registration, an add by hand and an import queue each new player', async () => {
@@ -143,6 +145,7 @@ describe('the queue of the register checks', () => {
 
     it('DET-004 AC5, DET-006 Default: the people are kept in order with the sex that was asked, at most 10 of them', async () => {
       const id = await register(t.db, 'Sáša Vlček');
+      await registeredIn2026(id);
       const namesakes = Array.from({ length: 12 }, (_, i) => person('Vlček Sáša', { birthYear: 1990 - i }));
       const woman = person('Vlček Sáša', { sex: 'F', number: '1' });
       const h = harness(t.db, [...namesakes, woman]);
@@ -156,6 +159,7 @@ describe('the queue of the register checks', () => {
 
     it('DET-010 AC3: the licence is that of the only or likely person, and follows an edited age and the date of the tournament', async () => {
       const id = await register(t.db, 'Ján Vlček', { age: 14 });
+      await registeredIn2026(id);
       await harness(t.db, [person('Vlček Ján', { birthYear: 2011, licenceUntil: '2026-12-29' }), person('Vlček Ján', { birthYear: 1990, licenceUntil: '2020-06-30' })]).drive();
       expect(await detectionOf(t.db, id)).toMatchObject({ licenceUntil: '2026-12-29', licenceActive: true });
       await updateTournamentDetails(t.db, { date: '2026-12-30' }, 'admin@example.test', tid);

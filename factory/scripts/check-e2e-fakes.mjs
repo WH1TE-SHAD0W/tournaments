@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// Fails when an end-to-end test fakes our own server (#733).
+// Fails when an end-to-end test fakes our own server.
 //
 // A file under e2e/ that intercepts an address under /api/ (`page.route`, `context.route`,
-// `routeFromHAR`) answers with what its author expects, not what the server does; #712, #173,
-// #196 and #222 passed CI that way while the real screen was broken. Fakes of other sites
-// (Cloudflare Turnstile) stay allowed. Error states that are hard to cause on the real server
+// `routeFromHAR`) answers with what its author expects, not what the server does, so
+// it can pass CI while the real screen is broken. Fakes of other sites (a third-party widget) stay allowed. Error states that are hard to cause on the real server
 // belong in component tests. Not covered: a fake made by overriding `window.fetch` in
 // `addInitScript`, or route helpers kept outside e2e/.
 //
@@ -142,7 +141,7 @@ export function main(argv = process.argv.slice(2), root = repoRoot) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const errors = main();
   if (errors.length) {
-    console.error("End-to-end tests fake our own server (#733):");
+    console.error("End-to-end tests fake our own server:");
     for (const e of errors) console.error(`  - ${e}`);
     process.exit(1);
   }

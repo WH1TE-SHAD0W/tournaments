@@ -1,7 +1,7 @@
 # Module specs
 
 The living record of behaviour (ADR 0002). A requirement exists only here, as a numbered ID. Issues
-cite IDs; tests name them; the PR that delivers one sets its status. Owned by `spec-writer`.
+cite IDs; tests name them; the PR that delivers one sets its status. Written with the `spec` skill.
 
 ## Modules
 | Spec | Prefix | Covers | Epic |
@@ -32,6 +32,14 @@ cite IDs; tests name them; the PR that delivers one sets its status. Owned by `s
 
 ## Purpose
 <two or three sentences>
+
+## Users
+<for anything people see, and it stands before the requirements: a row for each kind of user>
+| User | Knows already | Doesn't know | Story |
+|---|---|---|---|
+| <who> | <what needs no explaining> | <what must be shown or said in everyday words> | As a <user>, I want <what>, so that <why> |
+
+**To remember:** <one sentence, in the owner's words>
 
 ## Requirements
 

@@ -29,3 +29,6 @@ graphify-out/*
 !graphify-out/graph.json
 !graphify-out/graph.html
 !graphify-out/GRAPH_REPORT.md
+# Agent factory: left behind by an update until it is merged.
+.factory-new/
+.factory-old/

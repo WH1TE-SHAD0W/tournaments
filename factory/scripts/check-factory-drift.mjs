@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Checks factory/, .agents/skills/, CLAUDE.md and AGENTS.md for stale project/stack/domain names
-// and missing cited ADRs, AGENTS.md sections, or repository files/folders (FAC-014).
+// Checks factory/, .agents/skills/, CLAUDE.md and AGENTS.md for stale names (`staleNames` in
+// factory/project.json: other projects, stacks and products this repository is not) and missing cited ADRs, AGENTS.md sections, or repository files/folders (FAC-014).
 //
 // Usage: node factory/scripts/check-factory-drift.mjs
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -10,8 +10,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, "../..");
 
+// The list of stale names and the import record necessarily hold what the check looks for.
 const EXCLUDED_FILES = new Set([
   "factory/scripts/check-factory-drift.mjs",
+  "factory/project.json",
+  "factory/import.json",
 ]);
 
 function isExcludedFile(relPath) {
@@ -33,17 +36,15 @@ const EXISTING_ROOT_DIRS = new Set([
 // Documented wave-1+ pre-scaffold or git-ignored paths that are allowed before scaffolding.
 const ALLOWED_MISSING_PREFIXES = [
   "docs/guide/",
+  "docs/runbooks/",
+  "design/v0/",
+  "context/",
   ".github/ISSUE_TEMPLATE/",
   ".github/pull_request_template.md",
   ".claude/settings.local.json",
   ".claude/worktrees/",
 ];
 
-const STALE_PROJECT_RE = /(?<![\p{L}\p{N}_])(?:command-center|džingel|dzingel)(?![\p{L}\p{N}_])/giu;
-const STALE_STACK_RE = /\b(D1|R2|Wrangler|Astro|Svelte|workerd)\b/gi;
-const CLOUDFLARE_WORKERS_RE = /\bCloudflare\s+Workers\b/gi;
-const WORKERS_LATER_CONTEXT_RE = /\b(later|future|ADR\s*0004|later\s+target)\b/i;
-const STALE_DOMAIN_RE = /\b(habits|meals|recipes)\b/gi;
 const ADR_CITE_RE = /\bADRs?\s+(\d{4}(?:\s*(?:,|and)\s*\d{4})*)\b/g;
 const AGENTS_SECTION_CITE_RE = /(?:`AGENTS\.md`|AGENTS\.md)[`,:\s]*§(\d+)\b/g;
 const SECTION_REF_RE = /§(\d+)\b/g;
@@ -103,6 +104,13 @@ export function collectTargetFiles(root = DEFAULT_ROOT) {
   return files.sort();
 }
 
+/** One pattern for every stale name, whole words only, any case; null when the list is empty. */
+export function staleNamesRe(names) {
+  if (!names?.length) return null;
+  const words = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
+  return new RegExp(`(?<![\\p{L}\\p{N}_])(?:${words.join("|")})(?![\\p{L}\\p{N}_])`, "giu");
+}
+
 /**
  * Load existing ADR numbers and AGENTS.md numbered sections from the repository.
  */
@@ -134,7 +142,11 @@ export function loadRepoContext(root = DEFAULT_ROOT) {
     }
   }
 
-  return { adrs, agentsSections, docsNumbered };
+  const configPath = join(root, "factory", "project.json");
+  const config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : {};
+  const staleRe = staleNamesRe(config.staleNames);
+
+  return { adrs, agentsSections, docsNumbered, staleRe };
 }
 
 function isAllowedMissingPath(normPath) {
@@ -148,7 +160,7 @@ function repoPathExists(normPath, root, repoCtx) {
   if (!clean) return true;
   if (isAllowedMissingPath(normPath) || isAllowedMissingPath(clean)) return true;
   if (existsSync(join(root, clean))) return true;
-  // Support shorthand citations like `docs/01` or `docs/04` for `docs/01-rules.md`..`docs/05-slovak.md`.
+  // Support shorthand citations like `docs/01` for a page such as `docs/01-flows.md`.
   const docNum = /^docs\/(\d{2})$/.exec(clean);
   if (docNum && repoCtx.docsNumbered.has(docNum[1])) return true;
   return false;
@@ -183,28 +195,10 @@ export function checkFileContent(relPath, rawContent, root = DEFAULT_ROOT, repoC
     findings.push({ file: relPath, line, reason });
   };
 
-  for (const m of content.matchAll(STALE_PROJECT_RE)) {
-    addFinding(lineNumberAt(lineStarts, m.index), `stale project name "${m[0]}"`);
-  }
-
-  for (const m of content.matchAll(STALE_STACK_RE)) {
-    addFinding(lineNumberAt(lineStarts, m.index), `stale stack term "${m[0]}"`);
-  }
-
-  for (const m of content.matchAll(CLOUDFLARE_WORKERS_RE)) {
-    const start = Math.max(0, m.index - 140);
-    const end = Math.min(content.length, m.index + m[0].length + 100);
-    const windowText = content.slice(start, end);
-    if (!WORKERS_LATER_CONTEXT_RE.test(windowText)) {
-      addFinding(
-        lineNumberAt(lineStarts, m.index),
-        `stale stack term "${m[0].replace(/\s+/g, " ")}" (must be framed as a later/future target, ADR 0004)`,
-      );
+  if (repoCtx.staleRe) {
+    for (const m of content.matchAll(repoCtx.staleRe)) {
+      addFinding(lineNumberAt(lineStarts, m.index), `stale name "${m[0].replace(/\s+/g, " ")}"`);
     }
-  }
-
-  for (const m of content.matchAll(STALE_DOMAIN_RE)) {
-    addFinding(lineNumberAt(lineStarts, m.index), `stale product domain term "${m[0]}"`);
   }
 
   for (const m of content.matchAll(ADR_CITE_RE)) {

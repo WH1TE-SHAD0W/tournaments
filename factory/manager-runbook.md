@@ -48,7 +48,7 @@ message can be stale (it may say "not merged" after the owner already merged).
 - **3–5 related issues per track** (same module, same files, or a spec → build → test chain). That reuses the
   loaded context and saves tokens. More than 5 and the track grows too long to recover if it derails.
 - **1 issue per track** for: infra/workflows, security-sensitive work, anything touching `context.md`, and
-  one-off owner requests (e.g. "a small hover message").
+  one-off owner requests.
 - **Stacked chains** (each PR builds on the previous): give the whole chain to one track, land it **one PR at a
   time**: track merges `origin/main` in → green → manager merges → manager replies "merged" → next. A squash
   merge makes the next stacked PR conflict; the fix is always merge `origin/main`, never rebase/force-push.
@@ -60,8 +60,7 @@ message can be stale (it may say "not merged" after the owner already merged).
 
 ## 5. Model sizing
 
-All tracks in this run used **opus** (cost seen per track: $3–9 for 1–4 small issues, ~$53 for the 5-issue
-web+server track 4). Use the cheapest model that can do the work:
+Use the cheapest model that can do the work:
 
 | Work | Model |
 |---|---|
@@ -72,6 +71,9 @@ web+server track 4). Use the cheapest model that can do the work:
 | Docs fixes, stale statements, issue tidy-up, PR template fixes, simple tests | sonnet (haiku for pure mechanical edits) |
 | Investigations "is X really broken on main?" | sonnet; escalate only if it turns into code |
 
+**Who works in a track** is in `factory/agents/orchestrator.md`: `designer` for an issue whose look is open, `builder` for every other, `reviewer` before each PR. Its rules on tokens hold for tracks too. A page with an open look takes the
+five spawns of *A page with an open look* there (ADR 0025): write them into the track's prompt.
+
 Within a track, AGENTS.md routing still applies: mechanical subagent work to `fast`/`flash`, `inherit` for
 planning, rules/schema, complex features; the reviewer runs on Opus.
 
@@ -79,7 +81,7 @@ planning, rules/schema, complex features; the reviewer runs on Opus.
 
 `create_session` with: `model`, `source_url` = the repo, `tags` (`track-N`, `wave-X`), `title`, and the prompt.
 Use `source_revision` only for a pushed branch. **Workers cannot see the manager's local, unpushed commits:**
-push a branch first (e.g. the owner's WIP staging files went out as `ci/staging-cd`, then track 17 took over).
+push a branch first.
 
 Prompt = **head** (who it is, manager session id, the task, numbered steps, background facts already checked,
 what is off limits for this task) + the **shared block** below. Write prompt files with the Write tool, not
@@ -155,11 +157,11 @@ again (main moved); `not green` → tell the track what is red; `head != expecte
 - Owner-only items (secrets, `.env` values, GitHub settings, runner tokens, GitGuardian false positives,
   `context.md` unless approved) go on the owner's to-do list, never worked around.
 
-## 10. Pitfalls seen in this run
+## 10. Known pitfalls
 
 - Stacked squash merges → next PR dirty. Merge main in, in order.
 - Old red check runs beside new green ones → use the latest run per name.
-- GitGuardian on old commits blocks merge → owner's call; don't route around it.
+- A secret scanner on old commits blocks merge → owner's call; don't route around it.
 - Guard hooks match command **text**: avoid `.env`, `TRUNCATE`, `--force` and `git push` + `gh api -F` in one
   bash command (false force-push hit). Split the command or reword the log line.
 - Workflows can't trigger checks on PRs made with `GITHUB_TOKEN` (the old roadmap bot); fixed by ADR 0014's
@@ -172,4 +174,4 @@ again (main moved); `not green` → tell the track what is red; `head != expecte
 ## 11. Closing the run
 
 Tell the owner: what merged (table), what is waiting on them (numbered), what was dropped, and lesson candidates
-for the next `/retro` (factory issues are filed by `factory-steward`, not fixed in feature PRs).
+for the next `/retro` (factory issues go through `/retro`, and are not fixed in feature PRs).

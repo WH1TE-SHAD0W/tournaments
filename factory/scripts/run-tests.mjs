@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs one package's Vitest suite and records the result for the exact commit it ran on (#772).
+// Runs one package's Vitest suite and records the result for the exact commit it ran on.
 // Usage: node factory/scripts/run-tests.mjs <package>   (package = the directory name: server, web, rules)
 //
 // Only the known Windows worker crash is repeated: exit code 3221226505 with no failed test
@@ -7,12 +7,12 @@
 // failure is "failed" and nothing is repeated. The record lives in the worktree's git folder, and
 // check-branch.mjs refuses an app branch whose record is not a pass for its HEAD commit.
 //
-// Worktree noise is handled without a manual step (#946): a `routeTree.gen.ts` that Vitest rewrote
+// Worktree noise is handled without a manual step: a `routeTree.gen.ts` that Vitest rewrote
 // with line-ending or end-of-line whitespace changes only is restored before the clean check and
 // after the run; in a linked worktree, every missing `node_modules` folder is linked
 // to the main checkout's; and a package with no `node_modules/vitest` gets a link to the root's.
 //
-// Each linked worktree tests against its own database (#948): `tournaments_<worktree folder>` on
+// Each linked worktree tests against its own database: `tournaments_<worktree folder>` on
 // the server DATABASE_URL names, created when missing and passed to Vitest, so parallel worktrees
 // never share one. A failed record with no failed test always states why: the file that failed to
 // run or never reported, or the crash class.
@@ -112,7 +112,7 @@ function gitOut(cwd, args) {
 
 /**
  * Restores the generated route tree when its only change is line endings or end-of-line
- * whitespace, which Vitest's router plugin leaves behind in a worktree (#946). A real route change
+ * whitespace, which Vitest's router plugin leaves behind in a worktree. A real route change
  * is left in place, so the clean check still refuses it.
  * @returns {boolean} whether the file was restored
  */
@@ -151,7 +151,7 @@ function rootCandidates(cwd) {
 }
 
 /**
- * Links `<pkg>/node_modules/vitest` to the root's Vitest when a fresh worktree has none (#946).
+ * Links `<pkg>/node_modules/vitest` to the root's Vitest when a fresh worktree has none.
  * @returns {string | null} the linked target, or null when nothing was linked
  */
 export function ensureVitestLink(pkgDir, roots, { log = () => {} } = {}) {
@@ -183,7 +183,7 @@ export function ensureVitestLink(pkgDir, roots, { log = () => {} } = {}) {
 /**
  * In a linked worktree, links every missing `node_modules` folder (the root's and each package's,
  * since web tests import server code) to the main checkout's (link-worktree-deps.mjs), so a fresh
- * worktree needs no install (#946).
+ * worktree needs no install.
  * @returns {string[]} the folders linked
  */
 export function linkMissingDeps(cwd, { log = () => {}, link = linkWorktreeDeps } = {}) {
@@ -196,7 +196,7 @@ export function linkMissingDeps(cwd, { log = () => {}, link = linkWorktreeDeps }
 
 /**
  * The database a linked worktree tests against: `tournaments_<folder>` from the worktree folder's
- * name (#948). Null in the main checkout, which keeps the database it is given.
+ * name. Null in the main checkout, which keeps the database it is given.
  */
 export function worktreeDatabaseName(cwd) {
   const [worktreeRoot, mainRoot] = rootCandidates(cwd);
@@ -276,7 +276,7 @@ export function readReport(reportFile, pkgDir) {
 }
 
 /**
- * Why a failed run failed when no test failed (#948): the files that failed to run or never
+ * Why a failed run failed when no test failed: the files that failed to run or never
  * reported, and the crash class. Null when a test failed (its summary says why).
  * @param {string} output Vitest output without colour codes
  * @param {{ reported?: Set<string> | null, listFiles?: () => string[] }} [options] `reported` from
@@ -378,8 +378,8 @@ export function runTests({
   }
   const commit = gitOut(cwd, ["rev-parse", "HEAD"]);
 
-  // One database per worktree (#948), on the server that DATABASE_URL names. Without the variable
-  // nothing is invented: the tests then stop with their own message (#730).
+  // One database per worktree, on the server that DATABASE_URL names. Without the variable
+  // nothing is invented: the tests then stop with their own message.
   const env = { ...baseEnv };
   const database = env.DATABASE_URL?.trim() ? worktreeDatabaseName(cwd) : null;
   if (database) {
@@ -423,7 +423,7 @@ export function runTests({
     }
   }
 
-  // A failed record never stands without a reason that names the file or the crash (#948).
+  // A failed record never stands without a reason that names the file or the crash.
   if (result === "failed" && runs.length === 1) {
     const why = explainFailure(first.output.replace(ANSI, ""), {
       reported: readReport(reportFile, pkgDir),

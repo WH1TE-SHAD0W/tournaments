@@ -1,0 +1,102 @@
+# Keep the code graph in graphify-out/ current with main (FAC-017, ADR 0004). Like the roadmap refresh, it
+# commits straight to main and opens no branch or pull request.
+#
+# Two jobs, so that graphify and the packages it brings never run where the write token is: `build` can
+# only read, and `commit` runs nothing but git on the three files it was handed.
+name: graph-refresh
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - graphify-out/**
+  workflow_dispatch:
+permissions:
+  contents: read
+# One at a time. A run that waits is replaced by a newer one, which builds the newer main.
+concurrency:
+  group: graph-refresh
+  cancel-in-progress: false
+jobs:
+  build:
+    # The bot's own push cannot start this again: pushes made with GITHUB_TOKEN start no workflow. The
+    # path filter and the actor check are further guards.
+    if: github.event_name == 'workflow_dispatch' || github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.graph.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install graphify
+        run: |
+          pipx install uv==0.11.32
+          node factory/scripts/graph.mjs install
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+      - name: Build the graph
+        id: graph
+        run: node factory/scripts/graph.mjs build
+      - uses: actions/upload-artifact@v4
+        if: steps.graph.outputs.changed == 'true'
+        with:
+          name: graph
+          path: graphify-out/
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: graph
+          path: ${{ runner.temp }}/graph
+      - name: Commit the graph to main (ADR 0004)
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # If main moves before the push, the push is rejected (never forced): put the same files on the
+          # new main, a bounded number of times. The push that moved main has its own run, which follows.
+          for attempt in 1 2 3; do
+            git fetch --quiet origin main
+            git checkout --quiet --force -B graph-refresh-work origin/main
+
+            # These three names and nothing else, whatever the artifact holds.
+            mkdir -p graphify-out
+            for name in graph.json graph.html GRAPH_REPORT.md; do
+              if [ -f "$RUNNER_TEMP/graph/$name" ]; then
+                cp "$RUNNER_TEMP/graph/$name" "graphify-out/$name"
+              else
+                rm -f "graphify-out/$name"
+              fi
+            done
+            git add --all --force -- graphify-out
+            if git diff --cached --quiet; then
+              echo "The graph on main is already up to date."
+              exit 0
+            fi
+
+            git commit --quiet -m "chore(docs): refresh code graph"
+            if git push origin HEAD:main; then
+              echo "Committed the graph to main ($(git rev-parse HEAD))."
+              exit 0
+            fi
+            echo "main moved during attempt $attempt."
+          done
+          echo "::error::Could not push the graph after 3 attempts."
+          exit 1

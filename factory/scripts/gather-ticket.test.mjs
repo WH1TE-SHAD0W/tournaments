@@ -62,9 +62,9 @@ describe("gather-ticket (FAC-013)", () => {
     assert.match(fac013.text, /5\. Agents set `status:in-progress`/);
     assert.doesNotMatch(fac013.text, /### FAC-014/);
 
-    const i18n001 = specs.get("I18N-001");
-    assert.ok(i18n001, "4-char prefix I18N-001 should be loaded from docs/specs/i18n.md");
-    assert.equal(typeof i18n001.status, "string");
+    withTempSpecs({ "i18n.md": "### I18N-001 Text\n- **Status:** accepted\n" }, (dir) => {
+      assert.equal(loadSpecs(dir).get("I18N-001")?.status, "accepted", "a prefix with digits is loaded too");
+    });
   });
 
   it("FAC-013 AC1: flags cited requirements whose status is not accepted", () => {
@@ -184,12 +184,12 @@ describe("gather-ticket (FAC-013)", () => {
           cwd: ROOT,
           runCommand: (cmd) => {
             if (cmd === "git") {
-              return { status: 0, stdout: "https://github.com/WH1TE-SHAD0W/tournaments.git\n", stderr: "" };
+              return { status: 0, stdout: "https://github.com/acme/app.git\n", stderr: "" };
             }
             return { status: 1, stdout: "", stderr: "GraphQL: Could not resolve to an issue" };
           },
         }),
-      /Failed to fetch issue #999999 from WH1TE-SHAD0W\/tournaments/,
+      /Failed to fetch issue #999999 from acme\/app/,
     );
 
     const badArgs = spawnSync(process.execPath, [SCRIPT_PATH, "not-a-number"], { encoding: "utf8" });
@@ -207,10 +207,10 @@ describe("gather-ticket (FAC-013)", () => {
   });
 
   it("FAC-013 AC1: resolves owner/repo from HTTPS and SSH origin URLs and formats body, comments, and flags", () => {
-    assert.equal(parseRepoFromRemoteUrl("https://github.com/WH1TE-SHAD0W/tournaments.git"), "WH1TE-SHAD0W/tournaments");
-    assert.equal(parseRepoFromRemoteUrl("https://github.com/WH1TE-SHAD0W/tournaments"), "WH1TE-SHAD0W/tournaments");
-    assert.equal(parseRepoFromRemoteUrl("git@github.com:WH1TE-SHAD0W/tournaments.git"), "WH1TE-SHAD0W/tournaments");
-    assert.equal(parseRepoFromRemoteUrl("ssh://git@github.com/WH1TE-SHAD0W/tournaments.git"), "WH1TE-SHAD0W/tournaments");
+    assert.equal(parseRepoFromRemoteUrl("https://github.com/acme/app.git"), "acme/app");
+    assert.equal(parseRepoFromRemoteUrl("https://github.com/acme/app"), "acme/app");
+    assert.equal(parseRepoFromRemoteUrl("git@github.com:acme/app.git"), "acme/app");
+    assert.equal(parseRepoFromRemoteUrl("ssh://git@github.com/acme/app.git"), "acme/app");
 
     assert.deepEqual(parseArgs(["76"]), { issueNumber: 76, json: false });
     assert.deepEqual(parseArgs(["--json", "#76"]), { issueNumber: 76, json: true });
@@ -220,7 +220,7 @@ describe("gather-ticket (FAC-013)", () => {
       specsDir: join(ROOT, "docs", "specs"),
       runCommand: (cmd) => {
         if (cmd === "git") {
-          return { status: 0, stdout: "git@github.com:WH1TE-SHAD0W/tournaments.git\n", stderr: "" };
+          return { status: 0, stdout: "git@github.com:acme/app.git\n", stderr: "" };
         }
         return {
           status: 0,
@@ -230,7 +230,7 @@ describe("gather-ticket (FAC-013)", () => {
             state: "OPEN",
             labels: [{ name: "type:chore" }],
             body: "Implements FAC-013.",
-            comments: [{ author: { login: "WH1TE-SHAD0W" }, createdAt: "2026-12-14T10:00:00Z", body: "Scope confirmed." }],
+            comments: [{ author: { login: "acme-owner" }, createdAt: "2026-12-14T10:00:00Z", body: "Scope confirmed." }],
           }),
           stderr: "",
         };
@@ -238,7 +238,7 @@ describe("gather-ticket (FAC-013)", () => {
     });
 
     const md = formatMarkdown(gathered);
-    assert.match(md, /# WH1TE-SHAD0W\/tournaments#76 — chore: write the gather-ticket script/);
+    assert.match(md, /# acme\/app#76 — chore: write the gather-ticket script/);
     assert.match(md, /Implements FAC-013\./);
     assert.match(md, /Scope confirmed\./);
     assert.match(md, /### FAC-013 A step with a fixed answer/);

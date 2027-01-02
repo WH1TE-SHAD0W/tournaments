@@ -100,7 +100,7 @@ function fakeVitest(full, alone = {}) {
   return { runVitest, calls };
 }
 
-describe("run-tests (#772)", () => {
+describe("run-tests", () => {
   it("classifies sample outputs: only a clean run and a crash that passes alone are not failures", () => {
     assert.deepEqual(classify({ exitCode: 0, output: CLEAN }).result, "passed");
     assert.equal(classify({ exitCode: CRASH, output: CRASH_OUTPUT }).result, "crash");
@@ -222,7 +222,7 @@ function makeWebRepo() {
 const crlf = (root) =>
   writeFileSync(join(root, ROUTE_TREE), "export const a = 1;\r\nexport const b = 2;\r\n", "utf8");
 
-describe("run-tests worktree noise (#946)", () => {
+describe("run-tests worktree noise", () => {
   it("restores a route tree with line-ending changes only, before and after the run, twice in a row", () => {
     const root = makeWebRepo();
     try {
@@ -331,8 +331,8 @@ describe("run-tests worktree noise (#946)", () => {
   });
 });
 
-describe("run-tests database per worktree and failure reasons (#948)", () => {
-  const LOCAL = "postgres://tournaments:tournaments@localhost:5432/tournaments";
+describe("run-tests database per worktree and failure reasons", () => {
+  const LOCAL = "postgres://app:app@localhost:5432/tournaments";
 
   it("gives a linked worktree its own database, created when missing, and passes it to Vitest", () => {
     const root = makeRepo();
@@ -362,10 +362,10 @@ describe("run-tests database per worktree and failure reasons (#948)", () => {
         log: (l) => lines.push(l),
       });
       assert.deepEqual(ensured, [[LOCAL, "tournaments_slot_b_2"]]);
-      assert.deepEqual(seen, ["postgres://tournaments:tournaments@localhost:5432/tournaments_slot_b_2"]);
+      assert.deepEqual(seen, ["postgres://app:app@localhost:5432/tournaments_slot_b_2"]);
       assert.equal(record.database, "tournaments_slot_b_2");
       assert.ok(lines.includes("test database: tournaments_slot_b_2 (created; one per worktree)"));
-      assert.ok(!lines.some((l) => l.includes("tournaments:tournaments@")), "the URL is never logged");
+      assert.ok(!lines.some((l) => l.includes("app:app@")), "the URL is never logged");
 
       // Two worktrees never share a database.
       const other = join(dirname(wt), "slot-c");

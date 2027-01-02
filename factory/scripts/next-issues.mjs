@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lists the open, unblocked issues in the order an agent should take them (#1071), built from the
+// Lists the open, unblocked issues in the order an agent should take them, built from the
 // labels already on the issues, so no coordinator notes are needed. Reads GitHub with `gh api`
 // REST only (GraphQL is blocked in cloud sessions).
 //
@@ -9,7 +9,7 @@
 // Order: priority:high, medium, low, none; within a priority, type:feature/type:bug/area:web first,
 // then the rest (chores, docs), then factory:lesson; then the earlier wave milestone; then the
 // lower issue number. Left out: epics, owner:action, status:blocked, status:in-progress,
-// status:in-review, factory lessons not yet approved (no status:ready), Stripe (#449, #450 and their children), Wave 7, issues with an open pull
+// status:in-review, factory lessons not yet approved (no status:ready), work held in factory/project.json (heldIssues and their children, heldMilestones), issues with an open pull
 // request, and any issue whose
 // "Depends on:" / "Blocked by:" issues or GitHub blocked-by links are still open. If the blocked-by
 // links of an issue cannot be read, it prints a warning and judges that issue by its body alone.
@@ -25,7 +25,11 @@ const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const USAGE =
   "Usage: node factory/scripts/next-issues.mjs [--limit N] [--json] [--repo owner/repo] [--input issues.json]";
 
-export const STRIPE_ISSUES = new Set([449, 450]);
+/** Held work from factory/project.json: issue numbers (with their children) and milestone title starts. */
+export function loadHeld(root = DEFAULT_ROOT) {
+  const config = JSON.parse(readFileSync(resolve(root, "factory/project.json"), "utf8"));
+  return { issues: new Set(config.heldIssues ?? []), milestones: config.heldMilestones ?? [] };
+}
 const PRIORITY_RANK = { "priority:high": 0, "priority:medium": 1, "priority:low": 2 };
 const EXCLUDED_LABELS = ["type:epic", "owner:action", "status:blocked", "status:in-progress", "status:in-review"];
 
@@ -54,7 +58,7 @@ function milestoneTitle(issue) {
   return typeof issue.milestone === "string" ? issue.milestone : (issue.milestone?.title ?? "");
 }
 
-/** Wave number from a milestone such as "Wave 4 · 20–21 Dec"; no wave sorts last. */
+/** Wave number from a milestone such as "Wave 4 · 20–21 May"; no wave sorts last. */
 export function waveNumber(issue) {
   const m = /^Wave\s+(\d+)\b/i.exec(milestoneTitle(issue));
   return m ? Number(m[1]) : Number.POSITIVE_INFINITY;
@@ -73,16 +77,20 @@ export function kindRank(labels) {
 }
 
 /** Why an issue is left out of the queue, or null when it can be picked. */
-export function exclusionReason(issue, openNumbers) {
+export function exclusionReason(issue, openNumbers, held = loadHeld()) {
   const labels = labelNames(issue);
   const label = EXCLUDED_LABELS.find((l) => labels.includes(l));
   if (label) return label;
   if (labels.includes("factory:lesson") && !labels.includes("status:ready")) return "lesson not approved";
   const epic = extractEpicNumber({ parent: issue.parent ?? null, body: issue.body ?? "" });
-  if (STRIPE_ISSUES.has(issue.number) || STRIPE_ISSUES.has(epic) || /stripe/i.test(milestoneTitle(issue))) {
-    return "Stripe";
-  }
-  if (waveNumber(issue) === 7) return "Wave 7";
+  if (held.issues.has(issue.number) || held.issues.has(epic)) return "held";
+  const title = milestoneTitle(issue).toLowerCase();
+  // "Wave 1" must not match "Wave 10": the held text ends at a word boundary.
+  const milestone = held.milestones.find((m) => {
+    const start = m.toLowerCase();
+    return title.startsWith(start) && !/^[\p{L}\p{N}]/u.test(title.slice(start.length));
+  });
+  if (milestone) return `held milestone ${milestone}`;
   if (issue.openPr) return `open PR #${issue.openPr}`;
   const blockers = [...new Set([...extractBodyBlockers(issue.body ?? ""), ...(issue.blockedBy ?? [])])];
   const open = blockers.filter((n) => openNumbers.has(n)).sort((a, b) => a - b);
@@ -98,13 +106,13 @@ export function exclusionReason(issue, openNumbers) {
  *   `openPr` the open pull request that already closes or names the issue
  * @returns {{ queue: object[], excluded: Array<{ number: number, reason: string }> }}
  */
-export function buildQueue(issues) {
+export function buildQueue(issues, held = loadHeld()) {
   const real = issues.filter((i) => !i.pull_request);
   const openNumbers = new Set(real.map((i) => i.number));
   const queue = [];
   const excluded = [];
   for (const issue of real) {
-    const reason = exclusionReason(issue, openNumbers);
+    const reason = exclusionReason(issue, openNumbers, held);
     if (reason) {
       excluded.push({ number: issue.number, reason });
       continue;

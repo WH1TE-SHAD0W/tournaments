@@ -59,7 +59,7 @@ function setup({ extraOnMain = false, stackConflict = false } = {}) {
   return { root, repo, S, M };
 }
 
-describe("merge-squashed-base (#760)", () => {
+describe("merge-squashed-base", () => {
   it("brings a stacked branch up to a squash-merged base where the usual merge conflicts", () => {
     const { root, repo, S, M } = setup();
     try {
@@ -79,7 +79,7 @@ describe("merge-squashed-base (#760)", () => {
       assert.equal(readFileSync(join(repo, "a.txt"), "utf8"), "a\nB\nZ\nd\nE\n", "both sides survive");
       assert.equal(git(repo, "status", "--porcelain", "--untracked-files=no"), "");
       assert.equal(spawnSync("git", ["merge-base", "--is-ancestor", M, "HEAD"], { cwd: repo }).status, 0);
-      assert.equal(git(repo, "rev-parse", "HEAD^2").length, 40, "the squash is recorded as a second parent");
+      assert.match(git(repo, "rev-parse", "HEAD^2"), /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, "the squash is recorded as a second parent");
       assert.notEqual(git(repo, "rev-parse", "HEAD"), before);
     } finally {
       rmSync(root, { recursive: true, force: true });

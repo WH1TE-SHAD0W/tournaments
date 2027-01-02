@@ -20,6 +20,6 @@ globs: "apps/server/migrations/**, apps/server/src/**/schema.ts, apps/server/src
 5. Player names use the ICU `sk` collation; search uses `unaccent` (both extensions created in a
    migration). Secrets are stored as hashes only.
 6. **No migrations after the 27 December 2026 freeze.**
-7. Update `docs/data-model.md` via `documenter` when the schema changes.
+7. Update `docs/data-model.md` when the schema changes.
 8. Never apply migrations to staging or production yourself; the `migrate` container does it on
    deploy, which the owner runs.

@@ -13,7 +13,7 @@ As an <admin | referee | player | spectator>, I want <capability> so that <benef
 ## Implements
 <!-- RUL-004, RUL-005 (docs/specs/rules.md). The acceptance criteria live in the spec, not here
      (ADR 0002). Every cited requirement must be `accepted` and have no **Open:** line; otherwise get a
-     spec PR (`spec-writer`) merged first. -->
+     spec PR (`spec` skill) merged first. -->
 
 ## Out of scope
 - <explicitly excluded>

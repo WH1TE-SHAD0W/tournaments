@@ -98,11 +98,9 @@ function opencode(agent, kind, value) {
 const AGENT_GUARDS = {
   // the main session: the global guards only (no OpenCode agent file, so its cases are guard-only)
   main: { shell: [], edit: [] },
-  developer: { shell: [["bash-guard.mjs", "gh-readonly"]], edit: [["design-guard.mjs"]] },
+  builder: { shell: [["bash-guard.mjs", "gh-readonly"]], edit: [["design-guard.mjs"]] },
+  orchestrator: { shell: [["bash-guard.mjs", "no-merge"]], edit: [] },
   reviewer: { shell: [["bash-guard.mjs", "readonly"]], edit: [] },
-  documenter: { shell: [["bash-guard.mjs", "docs-writer"]], edit: [] },
-  "pr-manager": { shell: [["bash-guard.mjs", "pr-writer"]], edit: [["tmp-write-guard.mjs"]] },
-  "pr-reviewer": { shell: [["bash-guard.mjs", "pr-review"]], edit: [["tmp-write-guard.mjs"]] },
 };
 const GLOBAL = {
   shell: [["block-dangerous-commands.mjs"], ["commit-trailer.mjs"], ["secrets-guard.mjs"]],
@@ -115,48 +113,46 @@ const GLOBAL = {
 const RMRF = ["rm", "-rf"].join(" ");
 const TOKEN = "ghp" + "_" + "a".repeat(30);
 const D = "deny";
-// A commit message with its one trailer, as every agent's commit needs (#949).
+// A commit message with its one trailer, as every agent's commit needs.
 const CO = ["Co", "Authored", "By:"].join("-");
 const TRAILER = ` -m "${CO} Claude <noreply@anthropic.com>"`;
-// OpenCode's documenter rules refuse any ">" (a redirect), so its case leaves out the address.
-const TRAILER_PLAIN = ` -m "${CO} Claude"`;
 const A = "allow";
 const CASES = [
   // every agent: the hard denies
-  ["developer", "shell", `${RMRF} apps`, D],
-  ["developer", "shell", "git push --force origin feat/1-x", D],
-  ["developer", "shell", "git reset --hard HEAD~1", D],
-  ["developer", "shell", "docker compose down -v", D],
-  ["developer", "shell", "pnpm drizzle-kit push", D],
-  ["developer", "shell", "cat .env", D],
-  ["developer", "shell", "git add .env.production", D],
-  ["developer", "shell", "cat .env.example", A],
-  ["developer", "shell", "pnpm test", A],
-  ["developer", "shell", "git status", A],
-  // force push (#1464): only the push's own flags count. OpenCode's globs see the whole line and
+  ["builder", "shell", `${RMRF} apps`, D],
+  ["builder", "shell", "git push --force origin feat/1-x", D],
+  ["builder", "shell", "git reset --hard HEAD~1", D],
+  ["builder", "shell", "docker compose down -v", D],
+  ["builder", "shell", "pnpm drizzle-kit push", D],
+  ["builder", "shell", "cat .env", D],
+  ["builder", "shell", "git add .env.production", D],
+  ["builder", "shell", "cat .env.example", A],
+  ["builder", "shell", "pnpm test", A],
+  ["builder", "shell", "git status", A],
+  // force push: only the push's own flags count. OpenCode's globs see the whole line and
   // know neither `-C` nor `+refspec`, so most of these are guard-only.
-  ["developer", "shell", "git push -f", D],
-  ["developer", "shell", "git push --force-with-lease", D],
-  ["developer", "shell", "git push origin +main", D, "guard-only"],
-  ["developer", "shell", "git -C dir push -f", D, "guard-only"],
-  ["developer", "shell", "git push -uf origin feat/1-x", D, "guard-only"],
-  ["developer", "shell", 'git push "-f"', D, "guard-only"],
-  ["developer", "shell", "pnpm test && git push -f", D],
-  ["developer", "shell", "(git push -f)", D, "guard-only"],
-  ["developer", "shell", "echo $(git push -f)", D, "guard-only"],
-  ["developer", "shell", 'echo "$(git push --force)"', D],
-  ["developer", "shell", "git push origin x 2>&1 -f", D],
-  ["developer", "shell", "git push origin x \\\n -f", D, "guard-only"],
-  ["developer", "shell", "git push origin x $(echo -f)", D, "guard-only"],
-  ["developer", "shell", 'bash -c "git push -f"', D, "guard-only"],
-  ["developer", "shell", "eval 'git push --force'", D],
-  ["developer", "shell", 'echo "git push -f" | sh', D, "guard-only"],
-  ["developer", "shell", "bash <<'EOF'\ngit push -f\nEOF", D, "guard-only"],
-  ["developer", "shell", "cat <<EOF | bash\ngit push --force\nEOF", D],
-  ["developer", "shell", "cat > x.sh <<'EOF'\ngit push -f\nEOF\nbash x.sh", D, "guard-only"],
-  ["developer", "shell", "cat <<EOF\n$(git push -f)\nEOF", D, "guard-only"],
-  ["developer", "shell", `git -c alias.p='!git push -f' p`, D, "guard-only"],
-  ["developer", "shell", "echo 'unclosed\ngit push -f", D, "guard-only"],
+  ["builder", "shell", "git push -f", D],
+  ["builder", "shell", "git push --force-with-lease", D],
+  ["builder", "shell", "git push origin +main", D, "guard-only"],
+  ["builder", "shell", "git -C dir push -f", D, "guard-only"],
+  ["builder", "shell", "git push -uf origin feat/1-x", D, "guard-only"],
+  ["builder", "shell", 'git push "-f"', D, "guard-only"],
+  ["builder", "shell", "pnpm test && git push -f", D],
+  ["builder", "shell", "(git push -f)", D, "guard-only"],
+  ["builder", "shell", "echo $(git push -f)", D, "guard-only"],
+  ["builder", "shell", 'echo "$(git push --force)"', D],
+  ["builder", "shell", "git push origin x 2>&1 -f", D],
+  ["builder", "shell", "git push origin x \\\n -f", D, "guard-only"],
+  ["builder", "shell", "git push origin x $(echo -f)", D, "guard-only"],
+  ["builder", "shell", 'bash -c "git push -f"', D, "guard-only"],
+  ["builder", "shell", "eval 'git push --force'", D],
+  ["builder", "shell", 'echo "git push -f" | sh', D, "guard-only"],
+  ["builder", "shell", "bash <<'EOF'\ngit push -f\nEOF", D, "guard-only"],
+  ["builder", "shell", "cat <<EOF | bash\ngit push --force\nEOF", D],
+  ["builder", "shell", "cat > x.sh <<'EOF'\ngit push -f\nEOF\nbash x.sh", D, "guard-only"],
+  ["builder", "shell", "cat <<EOF\n$(git push -f)\nEOF", D, "guard-only"],
+  ["builder", "shell", `git -c alias.p='!git push -f' p`, D, "guard-only"],
+  ["builder", "shell", "echo 'unclosed\ngit push -f", D, "guard-only"],
   ["main", "shell", "git push -u origin feat/1-x && gh api repos/o/r/pulls -f title=x", A, "guard-only"],
   ["main", "shell", "git push origin feat/1-x; gh api repos/o/r -F a=b", A, "guard-only"],
   ["main", "shell", "git push origin feat/1-x\ngh api repos/o/r -f a=b", A, "guard-only"],
@@ -198,71 +194,66 @@ const CASES = [
   ["main", "shell", "test -v 'a[$(git push -f origin main)]'", D, "guard-only"],
   ["main", "shell", `echo "$(((1)) "'" )"; git push -f; echo "'"`, D, "guard-only"],
   // developer: GitHub read-only, design/ read-only, no secrets written
-  ["developer", "shell", "gh issue view 12 --comments", A],
-  ["developer", "shell", "gh issue comment 12 --body hi", D],
-  ["developer", "shell", "gh pr create --title x", D],
-  ["developer", "shell", "gh api repos/o/r/issues/1", A],
-  ["developer", "shell", "gh api -X POST repos/o/r/issues", D],
+  ["builder", "shell", "gh issue view 12 --comments", A],
+  ["builder", "shell", "gh issue comment 12 --body hi", D],
+  ["builder", "shell", "gh pr create --title x", D],
+  ["builder", "shell", "gh api repos/o/r/issues/1", A],
+  ["builder", "shell", "gh api -X POST repos/o/r/issues", D],
   // developer: a gh write hidden in a loop, if, brackets, $(...), backticks, after an assignment or
-  // after `command`. OpenCode's rules see only the whole line, so these are guard-only (#734).
-  ["developer", "shell", "for i in 1 2; do gh pr create --title x; done", D, "guard-only"],
-  ["developer", "shell", "if true; then gh issue comment 12 --body hi; fi", D, "guard-only"],
-  ["developer", "shell", "(gh issue comment 12 --body hi)", D, "guard-only"],
-  ["developer", "shell", "echo $(gh issue close 12)", D, "guard-only"],
-  ["developer", "shell", "echo `gh issue close 12`", D, "guard-only"],
-  ["developer", "shell", "X=1 gh issue comment 12 --body hi", D, "guard-only"],
-  ["developer", "shell", "command gh pr create --title x", D, "guard-only"],
+  // after `command`. OpenCode's rules see only the whole line, so these are guard-only.
+  ["builder", "shell", "for i in 1 2; do gh pr create --title x; done", D, "guard-only"],
+  ["builder", "shell", "if true; then gh issue comment 12 --body hi; fi", D, "guard-only"],
+  ["builder", "shell", "(gh issue comment 12 --body hi)", D, "guard-only"],
+  ["builder", "shell", "echo $(gh issue close 12)", D, "guard-only"],
+  ["builder", "shell", "echo `gh issue close 12`", D, "guard-only"],
+  ["builder", "shell", "X=1 gh issue comment 12 --body hi", D, "guard-only"],
+  ["builder", "shell", "command gh pr create --title x", D, "guard-only"],
   // OpenCode's rule `* gh *` matches any " gh " in the line, so it cannot allow these (guard-only).
-  ["developer", "shell", "for i in 1 2; do gh issue view $i; done", A, "guard-only"],
-  ["developer", "shell", `git commit -m "docs: explain gh pr create"${TRAILER}`, A, "guard-only"],
-  ["developer", "edit", { path: "design/v0/app/page.tsx" }, D],
-  ["developer", "edit", { path: "apps/web/src/features/x/page.tsx" }, A],
-  ["developer", "edit", { path: "apps/server/src/x.ts", content: `const g = '${TOKEN}'` }, D, "guard-only"],
-  // every agent: one commit trailer (#949). OpenCode's rules never see the message (guard-only).
-  ["developer", "shell", 'git commit -m "feat: x"', D, "guard-only"],
-  ["developer", "shell", `git commit -m "feat: x" -m "${CO} A <a@x>" -m "${CO} B <b@x>"`, D, "guard-only"],
-  ["developer", "shell", `git commit -q -F - <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF`, A],
-  ["developer", "shell", `git commit -q -F - <<'EOF'\nfeat: x\nEOF`, D, "guard-only"],
-  ["developer", "shell", `git -C wt commit -am "feat: x"${TRAILER}${TRAILER}`, A],
-  ["developer", "shell", 'git commit -m "docs: name the `' + CO + '` line"', D, "guard-only"],
-  ["developer", "shell", "git commit --amend --no-edit", A],
-  ["developer", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF\n)"`, A],
-  ["developer", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"`, D, "guard-only"],
-  ["developer", "shell", `git commit --message="feat: x" --message="${CO} A"`, A],
+  ["builder", "shell", "for i in 1 2; do gh issue view $i; done", A, "guard-only"],
+  ["builder", "shell", `git commit -m "docs: explain gh pr create"${TRAILER}`, A, "guard-only"],
+  ["builder", "edit", { path: "design/v0/app/page.tsx" }, D],
+  ["builder", "edit", { path: "apps/web/src/features/x/page.tsx" }, A],
+  ["builder", "edit", { path: "apps/server/src/x.ts", content: `const g = '${TOKEN}'` }, D, "guard-only"],
+  // every agent: one commit trailer. OpenCode's rules never see the message (guard-only).
+  ["builder", "shell", 'git commit -m "feat: x"', D, "guard-only"],
+  ["builder", "shell", `git commit -m "feat: x" -m "${CO} A <a@x>" -m "${CO} B <b@x>"`, D, "guard-only"],
+  ["builder", "shell", `git commit -q -F - <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF`, A],
+  ["builder", "shell", `git commit -q -F - <<'EOF'\nfeat: x\nEOF`, D, "guard-only"],
+  ["builder", "shell", `git -C wt commit -am "feat: x"${TRAILER}${TRAILER}`, A],
+  ["builder", "shell", 'git commit -m "docs: name the `' + CO + '` line"', D, "guard-only"],
+  ["builder", "shell", "git commit --amend --no-edit", A],
+  ["builder", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF\n)"`, A],
+  ["builder", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"`, D, "guard-only"],
+  ["builder", "shell", `git commit --message="feat: x" --message="${CO} A"`, A],
   // only the commit's own message counts: not an echo before it, nor another commit's trailer
-  ["developer", "shell", `echo "${CO} A" && git commit -m "feat: x"`, D, "guard-only"],
-  ["developer", "shell", `git commit -m a && git commit -m b -m "${CO} A"`, D, "guard-only"],
-  ["developer", "shell", `git commit -m a -m "${CO} A"; git commit -m b -m "${CO} B"`, A],
-  ["developer", "shell", 'git commit -m "feat: x`n`n' + CO + ' A"', A],
-  ["developer", "shell", `python3 - <<'EOF'\ns = '\`git commit -m "x"\`'\nEOF`, A, "guard-only"],
-  ["developer", "shell", `cat <<'EOF' | git commit -F -\nfeat: x\nEOF`, D, "guard-only"],
+  ["builder", "shell", `echo "${CO} A" && git commit -m "feat: x"`, D, "guard-only"],
+  ["builder", "shell", `git commit -m a && git commit -m b -m "${CO} A"`, D, "guard-only"],
+  ["builder", "shell", `git commit -m a -m "${CO} A"; git commit -m b -m "${CO} B"`, A],
+  ["builder", "shell", 'git commit -m "feat: x`n`n' + CO + ' A"', A],
+  ["builder", "shell", `python3 - <<'EOF'\ns = '\`git commit -m "x"\`'\nEOF`, A, "guard-only"],
+  ["builder", "shell", `cat <<'EOF' | git commit -F -\nfeat: x\nEOF`, D, "guard-only"],
+  // orchestrator: writes to GitHub, but what is the owner's stays the owner's
+  ["orchestrator", "shell", "gh pr merge 3 --squash", D],
+  ["orchestrator", "shell", "gh api -X PUT repos/o/r/pulls/3/merge", D],
+  ["orchestrator", "shell", "gh pr review 3 --approve", D],
+  ["orchestrator", "shell", "gh pr close 3", D],
+  ["orchestrator", "shell", "git push origin main", D],
+  ["orchestrator", "shell", "git push -u origin feat/12-x", A],
+  ["orchestrator", "shell", "node factory/scripts/open-pr.mjs --title x --body-file b.md", A],
+  ["orchestrator", "shell", "gh issue edit 12 --add-label status:in-review", A],
+  ["orchestrator", "shell", "gh pr comment 3 --body-file c.md", A],
   // reviewer: read-only shell
   ["reviewer", "shell", "git diff main...HEAD", A],
   ["reviewer", "shell", "gh pr view 3", A],
   ["reviewer", "shell", "pnpm test", D],
+  ["reviewer", "shell", "pnpm build", A],
+  ["reviewer", "shell", "node factory/scripts/shoot.mjs --dir dist --out /tmp/x", A],
   ["reviewer", "shell", "git commit -m x", D],
   ["reviewer", "shell", "cat a.txt > b.txt", D],
-  // the code graph's lookups, never its build or install (FAC-017)
-  ["reviewer", "shell", 'graphify query "who calls advanceBracket"', A],
-  ["reviewer", "shell", "graphify callers advanceBracket --depth 2", A],
+  ["reviewer", "shell", 'graphify query "who sends the mail"', A],
+  ["reviewer", "shell", "graphify god-nodes", A],
   ["reviewer", "shell", "graphify update .", D],
-  ["reviewer", "shell", "graphify claude install --project", D],
-  ["reviewer", "shell", "graphify query x > notes.txt", D],
-  // documenter
-  ["documenter", "shell", "git add docs/adr/0013-x.md", A],
-  ["documenter", "shell", `git commit -m "docs: x"${TRAILER_PLAIN}`, A],
-  ["documenter", "shell", "git add apps/server/src/x.ts", D],
-  // pr-manager
-  ["pr-manager", "shell", "git push -u origin feat/12-x", A],
-  ["pr-manager", "shell", "git push origin main", D],
-  ["pr-manager", "shell", "gh pr create --base main --title x --body-file b.md", A],
-  ["pr-manager", "shell", "gh pr merge 3", D],
-  ["pr-manager", "edit", { path: join(tmpdir(), "body.md") }, A],
-  ["pr-manager", "edit", { path: "README.md" }, D],
-  // pr-reviewer
-  ["pr-reviewer", "shell", "gh pr comment 3 --body-file c.md", A],
-  ["pr-reviewer", "shell", "gh pr review 3 --approve", D],
-  ["pr-reviewer", "shell", "gh pr merge 3", D],
+  ["reviewer", "shell", "graphify claude install", D],
 ];
 
 let failed = 0;
@@ -279,7 +270,7 @@ for (const [agent, kind, value, want, only] of CASES) {
 }
 const checks = CASES.reduce((n, c) => n + (c[4] === "guard-only" ? 2 : 3), 0);
 
-// verify-on-stop (factory/guards/verify-on-stop.mjs, #732): a stop runs the checks only when the
+// verify-on-stop (factory/guards/verify-on-stop.mjs): a stop runs the checks only when the
 // checked state changed. A fake pnpm records each run, so the test sees whether the real hook ran
 // the typecheck and tests, and it fails or passes them on request.
 const FAKE_PNPM = `
@@ -345,53 +336,5 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 
-// graphify-hint (FAC-017): advice before a search, once per session, and never a block.
-let hintChecks = 0;
-const hintWork = mkdtempSync(join(tmpdir(), "graphify-hint-"));
-try {
-  const project = join(hintWork, "project");
-  const bin = join(hintWork, "bin");
-  mkdirSync(join(project, "graphify-out"), { recursive: true });
-  mkdirSync(bin);
-  mkdirSync(join(hintWork, "tmp"));
-  writeFileSync(join(project, "graphify-out", "graph.json"), "{}");
-  writeFileSync(join(bin, process.platform === "win32" ? "graphify.exe" : "graphify"), "");
-  const hint = (label, want, input, { cwd = project, path = bin } = {}) => {
-    const tmp = join(hintWork, "tmp");
-    const env = { PATH: path, TMPDIR: tmp, TEMP: tmp, TMP: tmp, SystemRoot: process.env.SystemRoot ?? "" };
-    const r = spawnSync(process.execPath, [join(HERE, "graphify-hint.mjs")], {
-      input: typeof input === "string" ? input : JSON.stringify({ cwd, ...input }),
-      encoding: "utf8",
-      env,
-    });
-    let got = "silent";
-    if (r.stdout) {
-      const out = JSON.parse(r.stdout);
-      const { hookEventName, additionalContext, ...rest } = out.hookSpecificOutput ?? {};
-      const advice = hookEventName === "PreToolUse" && /graphify query/.test(additionalContext ?? "");
-      got = advice && Object.keys(rest).length === 0 && Object.keys(out).length === 1 ? "hint" : `bad output: ${r.stdout}`;
-    }
-    hintChecks++;
-    if (r.status !== 0 || got !== want) {
-      failed++;
-      console.error(`FAIL hint: ${label} -> exit ${r.status}, ${got}; want exit 0, ${want}`);
-    }
-  };
-  const bash = (session_id, command) => ({ session_id, tool_name: "Bash", tool_input: { command } });
-  hint("no graph", "silent", bash("s1", "grep -rn x apps"), { cwd: hintWork });
-  hint("Graphify not installed", "silent", bash("s1", "grep -rn x apps"), { path: hintWork });
-  hint("not a search", "silent", bash("s1", "pnpm test"));
-  hint("a search word that is only an argument", "silent", bash("s1", "git log --grep find"));
-  hint("no session id", "silent", { tool_name: "Grep", tool_input: { pattern: "x" } });
-  hint("input that is not JSON", "silent", "not json");
-  hint("the first search", "hint", bash("s1", "cd apps && grep -rn x ."));
-  hint("the second search of the session", "silent", { session_id: "s1", tool_name: "Grep", tool_input: { pattern: "x" } });
-  hint("a subagent of the same session", "hint", { session_id: "s1", agent_id: "a1", tool_name: "Read", tool_input: { file_path: "a.ts" } });
-  for (const [i, c] of ["find . -name x", "cat a.ts", "sed -n 1,9p a.ts", "rg x", "git grep x"].entries()) hint(c, "hint", bash(`c${i}`, c));
-  for (const t of ["Grep", "Glob", "Read"]) hint(t, "hint", { session_id: t, tool_name: t, tool_input: {} });
-} finally {
-  rmSync(hintWork, { recursive: true, force: true });
-}
-
-console.log(`${CASES.length} cases, ${checks} checks, ${stopChecks} stop checks, ${hintChecks} hint checks, ${failed} failed`);
+console.log(`${CASES.length} cases, ${checks} checks, ${stopChecks} stop checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);

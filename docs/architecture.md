@@ -1,8 +1,8 @@
 # Architecture
 
 How the code is laid out and how a request travels, **as built on `main`** (checked against the code on
-18 December 2026, #684). Decisions: ADRs 0004–0011 and 0016. Behaviour: `docs/specs/`. The database is described
-in [data-model.md](data-model.md). `documenter` keeps this page true as code lands.
+18 December 2026, #684). Decisions: ADRs 0005–0011, 0016, 0026 and 0027. Behaviour: `docs/specs/`. The database is described
+in [data-model.md](data-model.md). The PR that changes it keeps this page true.
 
 ## The pieces
 
@@ -319,7 +319,7 @@ type LiveEvent =
       what: "match" | "queue" | "table" | "standings" | "bracket" | "stage" };
 ```
 `tournament` is the id of the table's tournament (LIV-002 item 5); `seq` stays per table. The shape is the contract with every screen and stays the same when the transport moves to Durable
-Objects (ADR 0004).
+Objects (ADR 0026).
 
 ## Decisions settled by default while setting up (veto in an ADR or spec PR)
 - Test runner Vitest; server tests against a real Postgres (a CI service container), never mocks.

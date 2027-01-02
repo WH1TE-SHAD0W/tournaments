@@ -38,10 +38,10 @@ function withTempWorkspace(fn) {
 const WAVE0 = { number: 1, title: "Wave 0 · owner", url: "https://example.test/milestone/1" };
 const WAVE1 = { number: 2, title: "Wave 1 · 14–15 Dec", url: "https://example.test/milestone/2" };
 const FACTORY = { number: 9, title: "Factory (if it saves time)", url: "https://example.test/milestone/9" };
-const PHASE7 = { number: 10, title: "Phase 7 · Stripe subscriptions", url: "https://example.test/milestone/10" };
+const LATER = { number: 10, title: "Later · after the first release", url: "https://example.test/milestone/10" };
 
 describe("refresh-roadmap (FAC-015)", () => {
-  it("FAC-015 AC1: groups tasks into done, startable, needs-owner, and locked while excluding epics, Phase 7, and standalone chores", () => {
+  it("FAC-015 AC1: groups tasks into done, startable, needs-owner, and locked while excluding epics, other milestones, and standalone chores", () => {
     const issues = [
       {
         number: 4,
@@ -61,7 +61,7 @@ describe("refresh-roadmap (FAC-015)", () => {
       },
       {
         number: 50,
-        title: "action: DkIT policy",
+        title: "action: hosting policy",
         state: "OPEN",
         labels: ["owner:action"],
         milestone: WAVE0,
@@ -102,7 +102,7 @@ describe("refresh-roadmap (FAC-015)", () => {
       },
       {
         number: 449,
-        title: "Epic: Phase 7",
+        title: "Epic: Later",
         state: "OPEN",
         labels: ["type:epic"],
         milestone: null,
@@ -110,10 +110,10 @@ describe("refresh-roadmap (FAC-015)", () => {
       },
       {
         number: 450,
-        title: "decide: Phase 7 pricing",
+        title: "decide: pricing",
         state: "OPEN",
         labels: ["owner:action"],
-        milestone: PHASE7,
+        milestone: LATER,
         body: "",
       },
     ];
@@ -183,7 +183,7 @@ describe("refresh-roadmap (FAC-015)", () => {
         issues: [
           {
             number: 81,
-            title: "feat: Slovak string pass",
+            title: "feat: string pass",
             state: "OPEN",
             labels: ["type:feature"],
             milestone: WAVE1,
@@ -363,7 +363,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     assert.deepEqual(afterBothClosed.groups.locked, []);
   });
 
-  it("FAC-015 AC1: an issue closed as not planned or duplicate is outside every count and the graph, and listed as not planned (#1196)", () => {
+  it("FAC-015 AC1: an issue closed as not planned or duplicate is outside every count and the graph, and listed as not planned", () => {
     const issues = [
       { number: 4, title: "Epic: Scaffold", state: "OPEN", labels: ["type:epic"], milestone: null, body: "" },
       { number: 70, title: "done", state: "CLOSED", stateReason: "COMPLETED", labels: [], milestone: WAVE1, body: "Part of #4." },
@@ -397,7 +397,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     assert.match(none, /- \*\*Not planned \(0, not counted\):\*\* none/);
   });
 
-  it("FAC-015 AC2: a blocker closed as not planned no longer locks its dependants (#1196)", () => {
+  it("FAC-015 AC2: a blocker closed as not planned no longer locks its dependants", () => {
     const issues = [
       { number: 70, title: "dropped blocker", state: "CLOSED", stateReason: "NOT_PLANNED", labels: [], milestone: WAVE1, body: "" },
       {
@@ -416,7 +416,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     assert.deepEqual(status.groups.locked, []);
   });
 
-  it("FAC-015 AC1: the GraphQL query asks for each issue's close reason (#1196)", async () => {
+  it("FAC-015 AC1: the GraphQL query asks for each issue's close reason", async () => {
     let sentQuery = "";
     await fetchIssuesGraphql({
       repo: "owner/repo",
@@ -493,7 +493,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     });
   });
 
-  it("FAC-015 AC6: --verify-markers-only passes a change between the markers and refuses any change outside them (#1198)", () => {
+  it("FAC-015 AC6: --verify-markers-only passes a change between the markers and refuses any change outside them", () => {
     const base = `# Roadmap\n\nProse.\n${START_MARKER}\nold\n${END_MARKER}\n\nMore prose.\n`;
     const inside = base.replace("\nold\n", "\nnew status\nwith lines\n");
     assert.deepEqual(verifyOnlyMarkersChanged(base, inside), { ok: true, reason: null });
@@ -553,7 +553,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     });
   });
 
-  it("FAC-015 AC6: only an edit of the roadmap file passes the changed-files check (#1198)", () => {
+  it("FAC-015 AC6: only an edit of the roadmap file passes the changed-files check", () => {
     assert.deepEqual(verifyOnlyRoadmapFileChanged(""), { ok: true, reason: null });
     assert.equal(verifyOnlyRoadmapFileChanged(" M docs/roadmap.md\n").ok, true);
     assert.equal(verifyOnlyRoadmapFileChanged("M  docs/roadmap.md\n").ok, true);
@@ -562,7 +562,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     }
   });
 
-  it("FAC-015 AC3: an issue title cannot put HTML or a marker into the status view (#1198)", () => {
+  it("FAC-015 AC3: an issue title cannot put HTML or a marker into the status view", () => {
     assert.equal(escapeTitle(`x ${END_MARKER} <b>&\ny`), "x &lt;!-- roadmap-status:end --&gt; &lt;b&gt;&amp; y");
     const status = computeRoadmapStatus({
       issues: [{ number: 70, title: `evil ${END_MARKER}`, state: "OPEN", labels: [], milestone: WAVE1, body: "" }],
@@ -573,7 +573,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     assert.equal(verifyOnlyMarkersChanged(`a\n${START_MARKER}\nold\n${END_MARKER}\nb\n`, roadmap).ok, true);
   });
 
-  it("FAC-015 AC5: any change to an issue starts the refresh with no agent (#1198)", () => {
+  it("FAC-015 AC5: any change to an issue starts the refresh with no agent", () => {
     const wf = readFileSync(WORKFLOW_PATH, "utf8");
     const types = /\n {2}issues:\n {4}types: \[([^\]]+)\]/.exec(wf);
     assert.ok(types, "the workflow runs on issue events");
@@ -586,7 +586,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     }
   });
 
-  it("FAC-015 AC6, FAC-012 AC6: the refresh workflow commits to main with contents: write and issues: read only, and opens no branch or pull request (#1198)", () => {
+  it("FAC-015 AC6, FAC-012 AC6: the refresh workflow commits to main with contents: write and issues: read only, and opens no branch or pull request", () => {
     const wf = readFileSync(WORKFLOW_PATH, "utf8");
     assert.doesNotMatch(wf, /gh pr\b|pulls|pull-requests:\s*write|chore\/roadmap-refresh/, "no refresh branch or pull request");
     for (const pushLine of wf.split("\n").filter((l) => /\bgit push\b/.test(l))) {

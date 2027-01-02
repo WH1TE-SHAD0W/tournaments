@@ -34,4 +34,4 @@ When modifying or generating code in `apps/server/src/`:
    log ids and outcomes. Use `redact()` from the `pii-sanitizer` skill for any free text that must be
    logged; Sentry's `beforeSend` strips names, tokens and query strings.
 10. **Testing obligation:** one test per acceptance item, naming the requirement ID, against a real
-    Postgres with synthetic data (written by `tester`).
+    Postgres with synthetic data.

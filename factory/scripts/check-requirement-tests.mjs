@@ -7,7 +7,7 @@
 //     allowlist (`factory/scripts/requirement-tests-allowlist.json`) lists it with a reason;
 //   - fails when a test title names a requirement ID that no spec defines;
 //   - lists, without failing, requirement IDs named by a test while their spec does not mark them
-//     `implemented` (a test may name a requirement it does not deliver; owner's note on #141).
+//     `implemented` (a test may name a requirement it does not deliver).
 //
 // A test title is the first argument of `it`, `test`, `describe` or `bench` (with modifiers such as
 // `.skip`, `.only`, `.each(...)`) in `**/*.test.{ts,tsx,mjs}` and any script under `e2e/` or `load/`.

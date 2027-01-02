@@ -67,7 +67,7 @@ function createGitHubClient({ token, repository, apiUrl = "https://api.github.co
   const headers = {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${token}`,
-    "User-Agent": "tournaments-issue-status",
+    "User-Agent": "factory-issue-status",
     "X-GitHub-Api-Version": "2022-11-28",
   };
 
