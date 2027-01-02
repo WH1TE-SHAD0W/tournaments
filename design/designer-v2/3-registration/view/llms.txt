@@ -1,0 +1,7 @@
+# Zimný turnaj 2026: registrácia hráča
+
+> Prihlás hráča na turnaj v stolnom tenise 29. 12. 2026, Mestská športová hala. Bez účtu a hesla. Pred odoslaním vidíš, čo bude verejné.
+
+Na tejto stránke sa hráč prihlási na Zimný turnaj 2026 v stolnom tenise. Koná sa 29. 12. 2026, miesto: Mestská športová hala. Netreba účet ani heslo. Vypĺňa sa meno a priezvisko, vek od 4 do 100 rokov a pohlavie. Telefón a e-mail sú nepovinné a vypĺňajú sa, len keď ich organizátor chce. Kto nechce zverejniť meno, zvolí si prezývku. Hráča do 16 rokov prihlasuje rodič alebo zákonný zástupca. Meno alebo prezývka a výsledky sú verejné, vek nie. Po odoslaní dostane hráč osobný odkaz. Keď je prihláška potvrdená, treba sa ešte nahlásiť u organizátora skôr, ako sa začne kategória hráča.
+
+- [Zimný turnaj 2026: registrácia hráča](https://registracia.turnaj.example/): Stránka, na ktorej sa hráč alebo jeho rodič prihlási na turnaj a dostane osobný odkaz.

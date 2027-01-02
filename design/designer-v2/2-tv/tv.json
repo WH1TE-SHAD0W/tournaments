@@ -1,0 +1,3336 @@
+{
+ "note": "Sample data. All names are made up.",
+ "tournament": {
+  "name": "Zimný turnaj 2026",
+  "venue": "Mestská športová hala",
+  "date": "2026-12-29",
+  "now": "13:42",
+  "bestOf": 3
+ },
+ "progress": {
+  "present": 28,
+  "playing": 28,
+  "played": 41,
+  "total": 50,
+  "playoffStillToCome": true
+ },
+ "divisions": [
+  {
+   "id": "kids",
+   "name": "Deti do 18",
+   "stage": "playoff"
+  },
+  {
+   "id": "men",
+   "name": "Muži 18–35",
+   "stage": "groups"
+  },
+  {
+   "id": "women",
+   "name": "Ženy",
+   "stage": "completed",
+   "places": [
+    "p25",
+    "p26",
+    "p27"
+   ]
+  }
+ ],
+ "players": {
+  "p1": {
+   "name": "Samuel Malík",
+   "division": "kids"
+  },
+  "p2": {
+   "name": "Nina Vlčková",
+   "division": "kids"
+  },
+  "p3": {
+   "name": "Tobias Hruška",
+   "division": "kids"
+  },
+  "p4": {
+   "name": "Ema Šťastná",
+   "division": "kids"
+  },
+  "p5": {
+   "name": "Leo Jesenský",
+   "division": "kids"
+  },
+  "p6": {
+   "name": "Sára Poláková",
+   "division": "kids"
+  },
+  "p7": {
+   "name": "Alex Sokol",
+   "division": "kids"
+  },
+  "p8": {
+   "name": "Viki Bielik",
+   "division": "kids"
+  },
+  "p9": {
+   "name": "Adam Kováč",
+   "division": "men"
+  },
+  "p10": {
+   "name": "Boris Horváth",
+   "division": "men"
+  },
+  "p11": {
+   "name": "Cyril Baláž",
+   "division": "men"
+  },
+  "p12": {
+   "name": "Dušan Šimko",
+   "division": "men"
+  },
+  "p13": {
+   "name": "Erik Ďurica",
+   "division": "men",
+   "outside": true
+  },
+  "p14": {
+   "name": "Filip Žilka",
+   "division": "men"
+  },
+  "p15": {
+   "name": "Gabriel Ťažký",
+   "division": "men"
+  },
+  "p16": {
+   "name": "Hugo Čierny",
+   "division": "men"
+  },
+  "p17": {
+   "name": "Igor Ľupták",
+   "division": "men"
+  },
+  "p18": {
+   "name": "Kubo",
+   "division": "men"
+  },
+  "p19": {
+   "name": "Kristián Mráz",
+   "division": "men"
+  },
+  "p20": {
+   "name": "Lukáš Hrúz",
+   "division": "men"
+  },
+  "p21": {
+   "name": "Matej Slivka",
+   "division": "men"
+  },
+  "p22": {
+   "name": "Norbert Dvorský",
+   "division": "men"
+  },
+  "p23": {
+   "name": "Oliver Krajčír",
+   "division": "men",
+   "withdrawn": true
+  },
+  "p24": {
+   "name": "Patrik Zelenay-Hronský",
+   "division": "men"
+  },
+  "p25": {
+   "name": "Zuzana Kováčová",
+   "division": "women"
+  },
+  "p26": {
+   "name": "Katarína Bartošová",
+   "division": "women"
+  },
+  "p27": {
+   "name": "Lenka Hlinková",
+   "division": "women"
+  },
+  "p28": {
+   "name": "Mária Ondrejková",
+   "division": "women"
+  },
+  "p29": {
+   "name": "Ivana Wagnerová",
+   "division": "women"
+  }
+ },
+ "tables": [
+  {
+   "number": 1,
+   "status": "free",
+   "match": null,
+   "next": [
+    "m34",
+    "m35"
+   ]
+  },
+  {
+   "number": 2,
+   "status": "playing",
+   "match": "m48",
+   "next": []
+  },
+  {
+   "number": 3,
+   "status": "playing",
+   "match": "m17",
+   "next": [
+    "m18"
+   ]
+  },
+  {
+   "number": 4,
+   "status": "playing",
+   "match": "m23",
+   "next": [
+    "m24"
+   ]
+  },
+  {
+   "number": 5,
+   "status": "free",
+   "match": null,
+   "next": []
+  },
+  {
+   "number": 6,
+   "status": "out of service",
+   "match": null,
+   "next": []
+  }
+ ],
+ "groups": [
+  {
+   "id": "kids-A",
+   "division": "kids",
+   "name": "A",
+   "table": 1,
+   "players": [
+    "p1",
+    "p2",
+    "p3",
+    "p4"
+   ],
+   "through": 2,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p1",
+     "played": 3,
+     "won": 3,
+     "lost": 0,
+     "sets": [
+      6,
+      1
+     ],
+     "points": [
+      76,
+      51
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 2,
+     "player": "p2",
+     "played": 3,
+     "won": 2,
+     "lost": 1,
+     "sets": [
+      5,
+      2
+     ],
+     "points": [
+      74,
+      49
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 3,
+     "player": "p3",
+     "played": 3,
+     "won": 1,
+     "lost": 2,
+     "sets": [
+      2,
+      4
+     ],
+     "points": [
+      40,
+      60
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 4,
+     "player": "p4",
+     "played": 3,
+     "won": 0,
+     "lost": 3,
+     "sets": [
+      0,
+      6
+     ],
+     "points": [
+      37,
+      67
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [],
+   "final": true
+  },
+  {
+   "id": "kids-B",
+   "division": "kids",
+   "name": "B",
+   "table": 2,
+   "players": [
+    "p5",
+    "p6",
+    "p7",
+    "p8"
+   ],
+   "through": 2,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p5",
+     "played": 3,
+     "won": 3,
+     "lost": 0,
+     "sets": [
+      6,
+      0
+     ],
+     "points": [
+      66,
+      32
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 2,
+     "player": "p7",
+     "played": 3,
+     "won": 1,
+     "lost": 2,
+     "sets": [
+      3,
+      4
+     ],
+     "points": [
+      50,
+      64
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 3,
+     "player": "p6",
+     "played": 3,
+     "won": 1,
+     "lost": 2,
+     "sets": [
+      3,
+      5
+     ],
+     "points": [
+      66,
+      74
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 4,
+     "player": "p8",
+     "played": 3,
+     "won": 1,
+     "lost": 2,
+     "sets": [
+      2,
+      5
+     ],
+     "points": [
+      63,
+      75
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [
+    {
+     "rows": [
+      {
+       "player": "p7",
+       "played": 2,
+       "won": 1,
+       "lost": 1,
+       "sets": [
+        3,
+        2
+       ],
+       "points": [
+        42,
+        42
+       ]
+      },
+      {
+       "player": "p6",
+       "played": 2,
+       "won": 1,
+       "lost": 1,
+       "sets": [
+        3,
+        3
+       ],
+       "points": [
+        60,
+        52
+       ]
+      },
+      {
+       "player": "p8",
+       "played": 2,
+       "won": 1,
+       "lost": 1,
+       "sets": [
+        2,
+        3
+       ],
+       "points": [
+        45,
+        53
+       ]
+      }
+     ],
+     "decided": "sets"
+    }
+   ],
+   "final": true
+  },
+  {
+   "id": "men-A",
+   "division": "men",
+   "name": "A",
+   "table": 3,
+   "players": [
+    "p9",
+    "p10",
+    "p11",
+    "p12"
+   ],
+   "through": 2,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p9",
+     "played": 2,
+     "won": 2,
+     "lost": 0,
+     "sets": [
+      4,
+      0
+     ],
+     "points": [
+      44,
+      28
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 2,
+     "player": "p10",
+     "played": 2,
+     "won": 1,
+     "lost": 1,
+     "sets": [
+      2,
+      2
+     ],
+     "points": [
+      34,
+      30
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 3,
+     "player": "p11",
+     "played": 2,
+     "won": 1,
+     "lost": 1,
+     "sets": [
+      2,
+      2
+     ],
+     "points": [
+      30,
+      34
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 4,
+     "player": "p12",
+     "played": 2,
+     "won": 0,
+     "lost": 2,
+     "sets": [
+      0,
+      4
+     ],
+     "points": [
+      28,
+      44
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [],
+   "final": false
+  },
+  {
+   "id": "men-B",
+   "division": "men",
+   "name": "B",
+   "table": 4,
+   "players": [
+    "p13",
+    "p14",
+    "p15",
+    "p16"
+   ],
+   "through": 2,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p14",
+     "played": 2,
+     "won": 2,
+     "lost": 0,
+     "sets": [
+      4,
+      2
+     ],
+     "points": [
+      62,
+      43
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 2,
+     "player": "p13",
+     "played": 2,
+     "won": 1,
+     "lost": 1,
+     "sets": [
+      3,
+      2
+     ],
+     "points": [
+      46,
+      44
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 3,
+     "player": "p15",
+     "played": 2,
+     "won": 1,
+     "lost": 1,
+     "sets": [
+      3,
+      3
+     ],
+     "points": [
+      49,
+      54
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 4,
+     "player": "p16",
+     "played": 2,
+     "won": 0,
+     "lost": 2,
+     "sets": [
+      1,
+      4
+     ],
+     "points": [
+      36,
+      52
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [],
+   "final": false
+  },
+  {
+   "id": "men-C",
+   "division": "men",
+   "name": "C",
+   "table": 5,
+   "players": [
+    "p17",
+    "p18",
+    "p19",
+    "p20"
+   ],
+   "through": 2,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p18",
+     "played": 3,
+     "won": 2,
+     "lost": 1,
+     "sets": [
+      5,
+      3
+     ],
+     "points": [
+      77,
+      69
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 2,
+     "player": "p17",
+     "played": 3,
+     "won": 2,
+     "lost": 1,
+     "sets": [
+      5,
+      3
+     ],
+     "points": [
+      85,
+      70
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 3,
+     "player": "p19",
+     "played": 3,
+     "won": 2,
+     "lost": 1,
+     "sets": [
+      4,
+      3
+     ],
+     "points": [
+      70,
+      66
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 4,
+     "player": "p20",
+     "played": 3,
+     "won": 0,
+     "lost": 3,
+     "sets": [
+      1,
+      6
+     ],
+     "points": [
+      46,
+      73
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [
+    {
+     "rows": [
+      {
+       "player": "p18",
+       "played": 2,
+       "won": 1,
+       "lost": 1,
+       "sets": [
+        3,
+        2
+       ],
+       "points": [
+        48,
+        45
+       ]
+      },
+      {
+       "player": "p17",
+       "played": 2,
+       "won": 1,
+       "lost": 1,
+       "sets": [
+        3,
+        3
+       ],
+       "points": [
+        63,
+        60
+       ]
+      },
+      {
+       "player": "p19",
+       "played": 2,
+       "won": 1,
+       "lost": 1,
+       "sets": [
+        2,
+        3
+       ],
+       "points": [
+        48,
+        54
+       ]
+      }
+     ],
+     "decided": "sets"
+    }
+   ],
+   "final": true
+  },
+  {
+   "id": "men-D",
+   "division": "men",
+   "name": "D",
+   "table": 1,
+   "players": [
+    "p21",
+    "p22",
+    "p23",
+    "p24"
+   ],
+   "through": 2,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p21",
+     "played": 2,
+     "won": 2,
+     "lost": 0,
+     "sets": [
+      2,
+      0
+     ],
+     "points": [
+      22,
+      17
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 2,
+     "player": "p22",
+     "played": 1,
+     "won": 1,
+     "lost": 0,
+     "sets": [
+      0,
+      0
+     ],
+     "points": [
+      0,
+      0
+     ],
+     "goesThrough": true
+    },
+    {
+     "place": 3,
+     "player": "p24",
+     "played": 2,
+     "won": 1,
+     "lost": 1,
+     "sets": [
+      0,
+      2
+     ],
+     "points": [
+      17,
+      22
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 4,
+     "player": "p23",
+     "played": 3,
+     "won": 0,
+     "lost": 3,
+     "sets": [
+      0,
+      0
+     ],
+     "points": [
+      0,
+      0
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [],
+   "final": false
+  },
+  {
+   "id": "women-A",
+   "division": "women",
+   "name": "A",
+   "table": 2,
+   "players": [
+    "p25",
+    "p26",
+    "p27",
+    "p28",
+    "p29"
+   ],
+   "through": 0,
+   "standings": [
+    {
+     "place": 1,
+     "player": "p25",
+     "played": 4,
+     "won": 4,
+     "lost": 0,
+     "sets": [
+      8,
+      0
+     ],
+     "points": [
+      90,
+      51
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 2,
+     "player": "p26",
+     "played": 4,
+     "won": 3,
+     "lost": 1,
+     "sets": [
+      6,
+      3
+     ],
+     "points": [
+      91,
+      67
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 3,
+     "player": "p27",
+     "played": 4,
+     "won": 2,
+     "lost": 2,
+     "sets": [
+      5,
+      4
+     ],
+     "points": [
+      77,
+      71
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 4,
+     "player": "p28",
+     "played": 4,
+     "won": 1,
+     "lost": 3,
+     "sets": [
+      2,
+      7
+     ],
+     "points": [
+      60,
+      87
+     ],
+     "goesThrough": false
+    },
+    {
+     "place": 5,
+     "player": "p29",
+     "played": 4,
+     "won": 0,
+     "lost": 4,
+     "sets": [
+      1,
+      8
+     ],
+     "points": [
+      53,
+      95
+     ],
+     "goesThrough": false
+    }
+   ],
+   "smallTables": [],
+   "final": true
+  }
+ ],
+ "matches": [
+  {
+   "id": "m1",
+   "division": "kids",
+   "stage": "group",
+   "a": "p1",
+   "b": "p4",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     5
+    ],
+    [
+     11,
+     7
+    ]
+   ],
+   "group": "kids-A",
+   "winner": "p1"
+  },
+  {
+   "id": "m2",
+   "division": "kids",
+   "stage": "group",
+   "a": "p2",
+   "b": "p3",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     4
+    ],
+    [
+     11,
+     4
+    ]
+   ],
+   "group": "kids-A",
+   "winner": "p2"
+  },
+  {
+   "id": "m3",
+   "division": "kids",
+   "stage": "group",
+   "a": "p4",
+   "b": "p3",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     10,
+     12
+    ],
+    [
+     6,
+     11
+    ]
+   ],
+   "group": "kids-A",
+   "winner": "p3"
+  },
+  {
+   "id": "m4",
+   "division": "kids",
+   "stage": "group",
+   "a": "p1",
+   "b": "p2",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     12,
+     10
+    ],
+    [
+     9,
+     11
+    ],
+    [
+     11,
+     9
+    ]
+   ],
+   "group": "kids-A",
+   "winner": "p1"
+  },
+  {
+   "id": "m5",
+   "division": "kids",
+   "stage": "group",
+   "a": "p2",
+   "b": "p4",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     3
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "group": "kids-A",
+   "winner": "p2"
+  },
+  {
+   "id": "m6",
+   "division": "kids",
+   "stage": "group",
+   "a": "p3",
+   "b": "p1",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     3,
+     11
+    ],
+    [
+     6,
+     11
+    ]
+   ],
+   "group": "kids-A",
+   "winner": "p1"
+  },
+  {
+   "id": "m7",
+   "division": "kids",
+   "stage": "group",
+   "a": "p5",
+   "b": "p8",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     9
+    ],
+    [
+     11,
+     9
+    ]
+   ],
+   "group": "kids-B",
+   "winner": "p5"
+  },
+  {
+   "id": "m8",
+   "division": "kids",
+   "stage": "group",
+   "a": "p6",
+   "b": "p7",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     4
+    ],
+    [
+     7,
+     11
+    ],
+    [
+     11,
+     5
+    ]
+   ],
+   "group": "kids-B",
+   "winner": "p6"
+  },
+  {
+   "id": "m9",
+   "division": "kids",
+   "stage": "group",
+   "a": "p8",
+   "b": "p7",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     7,
+     11
+    ],
+    [
+     6,
+     11
+    ]
+   ],
+   "group": "kids-B",
+   "winner": "p7"
+  },
+  {
+   "id": "m10",
+   "division": "kids",
+   "stage": "group",
+   "a": "p5",
+   "b": "p6",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     4
+    ],
+    [
+     11,
+     2
+    ]
+   ],
+   "group": "kids-B",
+   "winner": "p5"
+  },
+  {
+   "id": "m11",
+   "division": "kids",
+   "stage": "group",
+   "a": "p6",
+   "b": "p8",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     7
+    ],
+    [
+     8,
+     11
+    ],
+    [
+     12,
+     14
+    ]
+   ],
+   "group": "kids-B",
+   "winner": "p8"
+  },
+  {
+   "id": "m12",
+   "division": "kids",
+   "stage": "group",
+   "a": "p7",
+   "b": "p5",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     6,
+     11
+    ],
+    [
+     2,
+     11
+    ]
+   ],
+   "group": "kids-B",
+   "winner": "p5"
+  },
+  {
+   "id": "m13",
+   "division": "men",
+   "stage": "group",
+   "a": "p9",
+   "b": "p12",
+   "table": 3,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     8
+    ],
+    [
+     11,
+     8
+    ]
+   ],
+   "group": "men-A",
+   "winner": "p9"
+  },
+  {
+   "id": "m14",
+   "division": "men",
+   "stage": "group",
+   "a": "p10",
+   "b": "p11",
+   "table": 3,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     6
+    ],
+    [
+     11,
+     2
+    ]
+   ],
+   "group": "men-A",
+   "winner": "p10"
+  },
+  {
+   "id": "m15",
+   "division": "men",
+   "stage": "group",
+   "a": "p12",
+   "b": "p11",
+   "table": 3,
+   "status": "finished",
+   "sets": [
+    [
+     7,
+     11
+    ],
+    [
+     5,
+     11
+    ]
+   ],
+   "group": "men-A",
+   "winner": "p11"
+  },
+  {
+   "id": "m16",
+   "division": "men",
+   "stage": "group",
+   "a": "p9",
+   "b": "p10",
+   "table": 3,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     6
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "group": "men-A",
+   "winner": "p9"
+  },
+  {
+   "id": "m17",
+   "division": "men",
+   "stage": "group",
+   "a": "p10",
+   "b": "p12",
+   "table": 3,
+   "status": "playing",
+   "sets": [
+    [
+     8,
+     11
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "group": "men-A",
+   "now": [
+    9,
+    10
+   ],
+   "server": "b",
+   "timeoutUsed": [
+    "a"
+   ],
+   "referee": "Oskar",
+   "setSeconds": 331,
+   "matchSeconds": 905
+  },
+  {
+   "id": "m18",
+   "division": "men",
+   "stage": "group",
+   "a": "p11",
+   "b": "p9",
+   "table": 3,
+   "status": "waiting",
+   "sets": [],
+   "group": "men-A"
+  },
+  {
+   "id": "m19",
+   "division": "men",
+   "stage": "group",
+   "a": "p13",
+   "b": "p16",
+   "table": 4,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     5
+    ],
+    [
+     11,
+     9
+    ]
+   ],
+   "group": "men-B",
+   "winner": "p13"
+  },
+  {
+   "id": "m20",
+   "division": "men",
+   "stage": "group",
+   "a": "p14",
+   "b": "p15",
+   "table": 4,
+   "status": "finished",
+   "sets": [
+    [
+     10,
+     12
+    ],
+    [
+     11,
+     6
+    ],
+    [
+     11,
+     1
+    ]
+   ],
+   "group": "men-B",
+   "winner": "p14"
+  },
+  {
+   "id": "m21",
+   "division": "men",
+   "stage": "group",
+   "a": "p16",
+   "b": "p15",
+   "table": 4,
+   "status": "finished",
+   "sets": [
+    [
+     5,
+     11
+    ],
+    [
+     11,
+     8
+    ],
+    [
+     6,
+     11
+    ]
+   ],
+   "group": "men-B",
+   "winner": "p15"
+  },
+  {
+   "id": "m22",
+   "division": "men",
+   "stage": "group",
+   "a": "p13",
+   "b": "p14",
+   "table": 4,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     8
+    ],
+    [
+     9,
+     11
+    ],
+    [
+     4,
+     11
+    ]
+   ],
+   "group": "men-B",
+   "winner": "p14"
+  },
+  {
+   "id": "m23",
+   "division": "men",
+   "stage": "group",
+   "a": "p14",
+   "b": "p16",
+   "table": 4,
+   "status": "playing",
+   "sets": [],
+   "group": "men-B",
+   "now": [
+    5,
+    3
+   ],
+   "server": "a",
+   "timeout": {
+    "by": "b",
+    "secondsLeft": 41
+   },
+   "timeoutUsed": [
+    "b"
+   ],
+   "cards": [
+    {
+     "player": "a",
+     "colour": "yellow"
+    }
+   ],
+   "referee": "Beáta",
+   "setSeconds": 174,
+   "matchSeconds": 174
+  },
+  {
+   "id": "m24",
+   "division": "men",
+   "stage": "group",
+   "a": "p15",
+   "b": "p13",
+   "table": 4,
+   "status": "waiting",
+   "sets": [],
+   "group": "men-B"
+  },
+  {
+   "id": "m25",
+   "division": "men",
+   "stage": "group",
+   "a": "p17",
+   "b": "p20",
+   "table": 5,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     4
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "group": "men-C",
+   "winner": "p17"
+  },
+  {
+   "id": "m26",
+   "division": "men",
+   "stage": "group",
+   "a": "p18",
+   "b": "p19",
+   "table": 5,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     5
+    ],
+    [
+     11,
+     9
+    ]
+   ],
+   "group": "men-C",
+   "winner": "p18"
+  },
+  {
+   "id": "m27",
+   "division": "men",
+   "stage": "group",
+   "a": "p20",
+   "b": "p19",
+   "table": 5,
+   "status": "finished",
+   "sets": [
+    [
+     3,
+     11
+    ],
+    [
+     9,
+     11
+    ]
+   ],
+   "group": "men-C",
+   "winner": "p19"
+  },
+  {
+   "id": "m28",
+   "division": "men",
+   "stage": "group",
+   "a": "p17",
+   "b": "p18",
+   "table": 5,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     7
+    ],
+    [
+     9,
+     11
+    ],
+    [
+     11,
+     8
+    ]
+   ],
+   "group": "men-C",
+   "winner": "p17"
+  },
+  {
+   "id": "m29",
+   "division": "men",
+   "stage": "group",
+   "a": "p18",
+   "b": "p20",
+   "table": 5,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     8
+    ],
+    [
+     7,
+     11
+    ],
+    [
+     11,
+     5
+    ]
+   ],
+   "group": "men-C",
+   "winner": "p18"
+  },
+  {
+   "id": "m30",
+   "division": "men",
+   "stage": "group",
+   "a": "p19",
+   "b": "p17",
+   "table": 5,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     9
+    ],
+    [
+     11,
+     13
+    ],
+    [
+     12,
+     10
+    ]
+   ],
+   "group": "men-C",
+   "winner": "p19"
+  },
+  {
+   "id": "m31",
+   "division": "men",
+   "stage": "group",
+   "a": "p21",
+   "b": "p24",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     8
+    ],
+    [
+     11,
+     9
+    ]
+   ],
+   "group": "men-D",
+   "winner": "p21"
+  },
+  {
+   "id": "m32",
+   "division": "men",
+   "stage": "group",
+   "a": "p22",
+   "b": "p23",
+   "table": 1,
+   "status": "walkover",
+   "sets": [],
+   "group": "men-D",
+   "winner": "p22"
+  },
+  {
+   "id": "m33",
+   "division": "men",
+   "stage": "group",
+   "a": "p24",
+   "b": "p23",
+   "table": 1,
+   "status": "walkover",
+   "sets": [],
+   "group": "men-D",
+   "winner": "p24"
+  },
+  {
+   "id": "m34",
+   "division": "men",
+   "stage": "group",
+   "a": "p21",
+   "b": "p22",
+   "table": 1,
+   "status": "called",
+   "sets": [],
+   "group": "men-D"
+  },
+  {
+   "id": "m35",
+   "division": "men",
+   "stage": "group",
+   "a": "p22",
+   "b": "p24",
+   "table": 1,
+   "status": "waiting",
+   "sets": [],
+   "group": "men-D"
+  },
+  {
+   "id": "m36",
+   "division": "men",
+   "stage": "group",
+   "a": "p23",
+   "b": "p21",
+   "table": 1,
+   "status": "walkover",
+   "sets": [],
+   "group": "men-D",
+   "winner": "p21"
+  },
+  {
+   "id": "m37",
+   "division": "women",
+   "stage": "group",
+   "a": "p26",
+   "b": "p29",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     5
+    ],
+    [
+     11,
+     5
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p26"
+  },
+  {
+   "id": "m38",
+   "division": "women",
+   "stage": "group",
+   "a": "p27",
+   "b": "p28",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     5
+    ],
+    [
+     11,
+     8
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p27"
+  },
+  {
+   "id": "m39",
+   "division": "women",
+   "stage": "group",
+   "a": "p29",
+   "b": "p27",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     1,
+     11
+    ],
+    [
+     5,
+     11
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p27"
+  },
+  {
+   "id": "m40",
+   "division": "women",
+   "stage": "group",
+   "a": "p25",
+   "b": "p26",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     13,
+     11
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p25"
+  },
+  {
+   "id": "m41",
+   "division": "women",
+   "stage": "group",
+   "a": "p25",
+   "b": "p29",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     8
+    ],
+    [
+     11,
+     8
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p25"
+  },
+  {
+   "id": "m42",
+   "division": "women",
+   "stage": "group",
+   "a": "p28",
+   "b": "p26",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     6,
+     11
+    ],
+    [
+     5,
+     11
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p26"
+  },
+  {
+   "id": "m43",
+   "division": "women",
+   "stage": "group",
+   "a": "p27",
+   "b": "p25",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     5,
+     11
+    ],
+    [
+     6,
+     11
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p25"
+  },
+  {
+   "id": "m44",
+   "division": "women",
+   "stage": "group",
+   "a": "p28",
+   "b": "p29",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     2
+    ],
+    [
+     7,
+     11
+    ],
+    [
+     11,
+     8
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p28"
+  },
+  {
+   "id": "m45",
+   "division": "women",
+   "stage": "group",
+   "a": "p25",
+   "b": "p28",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     2
+    ],
+    [
+     11,
+     5
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p25"
+  },
+  {
+   "id": "m46",
+   "division": "women",
+   "stage": "group",
+   "a": "p26",
+   "b": "p27",
+   "table": 2,
+   "status": "finished",
+   "sets": [
+    [
+     8,
+     11
+    ],
+    [
+     11,
+     5
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "group": "women-A",
+   "winner": "p26"
+  },
+  {
+   "id": "m47",
+   "division": "kids",
+   "stage": "semifinal",
+   "a": "p1",
+   "b": "p7",
+   "table": 1,
+   "status": "finished",
+   "sets": [
+    [
+     11,
+     8
+    ],
+    [
+     6,
+     11
+    ],
+    [
+     11,
+     9
+    ]
+   ],
+   "winner": "p1",
+   "order": 1
+  },
+  {
+   "id": "m48",
+   "division": "kids",
+   "stage": "semifinal",
+   "a": "p5",
+   "b": "p2",
+   "table": 2,
+   "status": "playing",
+   "sets": [
+    [
+     11,
+     9
+    ]
+   ],
+   "now": [
+    7,
+    8
+   ],
+   "server": "a",
+   "order": 2,
+   "referee": "Milan",
+   "setSeconds": 262,
+   "matchSeconds": 610
+  },
+  {
+   "id": "m49",
+   "division": "kids",
+   "stage": "third",
+   "a": "p7",
+   "b": null,
+   "table": null,
+   "status": "waiting",
+   "sets": [],
+   "from": [
+    "loser of m47",
+    "loser of m48"
+   ]
+  },
+  {
+   "id": "m50",
+   "division": "kids",
+   "stage": "final",
+   "a": "p1",
+   "b": null,
+   "table": null,
+   "status": "waiting",
+   "sets": [],
+   "from": [
+    "winner of m47",
+    "winner of m48"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "at": 5,
+   "type": "point",
+   "match": "m17",
+   "now": [
+    9,
+    11
+   ]
+  },
+  {
+   "at": 6,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    8
+   ]
+  },
+  {
+   "at": 6,
+   "type": "finished",
+   "match": "m17",
+   "sets": [
+    [
+     8,
+     11
+    ],
+    [
+     11,
+     6
+    ],
+    [
+     9,
+     11
+    ]
+   ],
+   "winner": "p12"
+  },
+  {
+   "at": 17,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    9
+   ]
+  },
+  {
+   "at": 20,
+   "type": "started",
+   "match": "m34",
+   "table": 1,
+   "now": [
+    0,
+    0
+   ],
+   "referee": "Jana"
+  },
+  {
+   "at": 24,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    10
+   ]
+  },
+  {
+   "at": 33,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    11
+   ]
+  },
+  {
+   "at": 34,
+   "type": "set",
+   "match": "m48",
+   "sets": [
+    [
+     11,
+     9
+    ],
+    [
+     8,
+     11
+    ]
+   ]
+  },
+  {
+   "at": 42,
+   "type": "timeout over",
+   "match": "m23"
+  },
+  {
+   "at": 43,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    1,
+    0
+   ]
+  },
+  {
+   "at": 45,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    5,
+    4
+   ]
+  },
+  {
+   "at": 53,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    1,
+    1
+   ]
+  },
+  {
+   "at": 58,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    5,
+    5
+   ]
+  },
+  {
+   "at": 67,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    2,
+    1
+   ]
+  },
+  {
+   "at": 67,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    5,
+    6
+   ]
+  },
+  {
+   "at": 70,
+   "type": "called",
+   "match": "m18",
+   "table": 3
+  },
+  {
+   "at": 75,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    6,
+    6
+   ]
+  },
+  {
+   "at": 81,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    3,
+    1
+   ]
+  },
+  {
+   "at": 88,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    4,
+    1
+   ]
+  },
+  {
+   "at": 89,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    6,
+    7
+   ]
+  },
+  {
+   "at": 96,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    5,
+    1
+   ]
+  },
+  {
+   "at": 100,
+   "type": "connection lost"
+  },
+  {
+   "at": 101,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    7,
+    7
+   ]
+  },
+  {
+   "at": 108,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    7,
+    8
+   ]
+  },
+  {
+   "at": 109,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    6,
+    1
+   ]
+  },
+  {
+   "at": 112,
+   "type": "connection back"
+  },
+  {
+   "at": 115,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    8,
+    8
+   ]
+  },
+  {
+   "at": 118,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    7,
+    1
+   ]
+  },
+  {
+   "at": 127,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    1
+   ]
+  },
+  {
+   "at": 128,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    8,
+    9
+   ]
+  },
+  {
+   "at": 133,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    2
+   ]
+  },
+  {
+   "at": 135,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    8,
+    10
+   ]
+  },
+  {
+   "at": 139,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    8,
+    3
+   ]
+  },
+  {
+   "at": 142,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    8,
+    11
+   ]
+  },
+  {
+   "at": 143,
+   "type": "set",
+   "match": "m23",
+   "sets": [
+    [
+     8,
+     11
+    ]
+   ]
+  },
+  {
+   "at": 146,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    9,
+    3
+   ]
+  },
+  {
+   "at": 148,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    1,
+    0
+   ]
+  },
+  {
+   "at": 154,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    10,
+    3
+   ]
+  },
+  {
+   "at": 156,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    2,
+    0
+   ]
+  },
+  {
+   "at": 161,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    10,
+    4
+   ]
+  },
+  {
+   "at": 170,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    2,
+    1
+   ]
+  },
+  {
+   "at": 173,
+   "type": "point",
+   "match": "m48",
+   "now": [
+    11,
+    4
+   ]
+  },
+  {
+   "at": 174,
+   "type": "finished",
+   "match": "m48",
+   "sets": [
+    [
+     11,
+     9
+    ],
+    [
+     8,
+     11
+    ],
+    [
+     11,
+     4
+    ]
+   ],
+   "winner": "p5"
+  },
+  {
+   "at": 182,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    2,
+    2
+   ]
+  },
+  {
+   "at": 190,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    3,
+    2
+   ]
+  },
+  {
+   "at": 198,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    3,
+    3
+   ]
+  },
+  {
+   "at": 204,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    4,
+    3
+   ]
+  },
+  {
+   "at": 213,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    4,
+    4
+   ]
+  },
+  {
+   "at": 219,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    4,
+    5
+   ]
+  },
+  {
+   "at": 232,
+   "type": "point",
+   "match": "m23",
+   "now": [
+    5,
+    5
+   ]
+  }
+ ],
+ "timing": {
+  "note": "Seconds. How long each part is on before the next one comes.",
+  "tables": 120,
+  "whenTablesNeedTwoTurns": 15,
+  "standings": 20,
+  "bracket": 40,
+  "tryAgainWithoutConnection": 3
+ },
+ "moreTables": {
+  "note": "Only for the state with ten tables. These people are not in the tournament above.",
+  "division": "Muži 36–65",
+  "tables": [
+   {
+    "number": 7,
+    "status": "playing",
+    "match": {
+     "group": "A",
+     "a": "Štefan Kučera",
+     "b": "Rastislav Gajdoš",
+     "sets": [
+      [
+       11,
+       9
+      ]
+     ],
+     "now": [
+      4,
+      6
+     ],
+     "server": "b",
+     "referee": "Tamara",
+     "setSeconds": 140,
+     "matchSeconds": 455
+    },
+    "next": [
+     {
+      "group": "A",
+      "a": "Ľubomír Švec",
+      "b": "Tibor Nemec"
+     }
+    ]
+   },
+   {
+    "number": 8,
+    "status": "playing",
+    "match": {
+     "group": "B",
+     "a": "Bohuslav Hrivňák",
+     "b": "Ctibor Ďurkovič",
+     "sets": [
+      [
+       12,
+       14
+      ],
+      [
+       11,
+       3
+      ]
+     ],
+     "now": [
+      0,
+      1
+     ],
+     "server": "a",
+     "referee": "Oto",
+     "setSeconds": 12,
+     "matchSeconds": 720
+    },
+    "next": []
+   },
+   {
+    "number": 9,
+    "status": "free",
+    "match": null,
+    "called": true,
+    "next": [
+     {
+      "group": "C",
+      "a": "Vojtech Hrabovec",
+      "b": "Ján Záhradník-Podhorský"
+     },
+     {
+      "group": "C",
+      "a": "Emil Šebo",
+      "b": "Vojtech Hrabovec"
+     },
+     {
+      "group": "C",
+      "a": "Ján Záhradník-Podhorský",
+      "b": "Emil Šebo"
+     }
+    ]
+   },
+   {
+    "number": 10,
+    "status": "free",
+    "match": null,
+    "next": []
+   }
+  ]
+ },
+ "before": {
+  "note": "Before the first match: nothing is drawn, every table is free but 6.",
+  "now": "09:05",
+  "progress": {
+   "present": 21,
+   "playing": 0,
+   "played": 0,
+   "total": 0
+  },
+  "tables": [
+   {
+    "number": 1,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 2,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 3,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 4,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 5,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 6,
+    "status": "out of service",
+    "match": null,
+    "next": []
+   }
+  ]
+ },
+ "playoffs": {
+  "note": "The men's quarter-finals. The children are finished, the women too.",
+  "now": "15:20",
+  "progress": {
+   "present": 28,
+   "playing": 28,
+   "played": 52,
+   "total": 58
+  },
+  "divisions": [
+   {
+    "id": "kids",
+    "stage": "completed",
+    "places": [
+     "p5",
+     "p1",
+     "p2"
+    ]
+   },
+   {
+    "id": "men",
+    "stage": "playoff"
+   },
+   {
+    "id": "women",
+    "stage": "completed",
+    "places": [
+     "p25",
+     "p26",
+     "p27"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "number": 1,
+    "status": "free",
+    "match": null,
+    "next": [
+     "m55"
+    ]
+   },
+   {
+    "number": 2,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 3,
+    "status": "playing",
+    "match": "m53",
+    "next": []
+   },
+   {
+    "number": 4,
+    "status": "free",
+    "match": null,
+    "next": [
+     "m54"
+    ]
+   },
+   {
+    "number": 5,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 6,
+    "status": "out of service",
+    "match": null,
+    "next": []
+   }
+  ],
+  "matches": [
+   {
+    "id": "m47",
+    "division": "kids",
+    "stage": "semifinal",
+    "a": "p1",
+    "b": "p7",
+    "table": 1,
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      8
+     ],
+     [
+      6,
+      11
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "winner": "p1",
+    "order": 1
+   },
+   {
+    "id": "m48",
+    "division": "kids",
+    "stage": "semifinal",
+    "a": "p5",
+    "b": "p2",
+    "table": 2,
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      4
+     ]
+    ],
+    "order": 2,
+    "winner": "p5"
+   },
+   {
+    "id": "m49",
+    "division": "kids",
+    "stage": "third",
+    "a": "p7",
+    "b": "p2",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      5,
+      11
+     ],
+     [
+      8,
+      11
+     ]
+    ],
+    "winner": "p2"
+   },
+   {
+    "id": "m50",
+    "division": "kids",
+    "stage": "final",
+    "a": "p1",
+    "b": "p5",
+    "status": "finished",
+    "sets": [
+     [
+      9,
+      11
+     ],
+     [
+      11,
+      8
+     ],
+     [
+      12,
+      14
+     ]
+    ],
+    "winner": "p5"
+   },
+   {
+    "id": "m51",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p11",
+    "b": "p15",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      7
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "order": 1,
+    "winner": "p11"
+   },
+   {
+    "id": "m52",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p18",
+    "b": "p22",
+    "status": "finished",
+    "sets": [
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      6
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "order": 2,
+    "winner": "p18"
+   },
+   {
+    "id": "m53",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p14",
+    "b": "p9",
+    "status": "playing",
+    "sets": [
+     [
+      11,
+      7
+     ]
+    ],
+    "order": 3,
+    "table": 3,
+    "now": [
+     6,
+     4
+    ],
+    "server": "b",
+    "referee": "Oskar",
+    "setSeconds": 205,
+    "matchSeconds": 498
+   },
+   {
+    "id": "m54",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p21",
+    "b": "p17",
+    "status": "called",
+    "sets": [],
+    "order": 4,
+    "table": 4
+   },
+   {
+    "id": "m55",
+    "division": "men",
+    "stage": "semifinal",
+    "order": 1,
+    "from": [
+     "winner of m51",
+     "winner of m52"
+    ],
+    "a": "p11",
+    "b": "p18",
+    "status": "called",
+    "sets": [],
+    "table": 1
+   },
+   {
+    "id": "m56",
+    "division": "men",
+    "stage": "semifinal",
+    "order": 2,
+    "from": [
+     "winner of m53",
+     "winner of m54"
+    ],
+    "a": null,
+    "b": null,
+    "status": "waiting",
+    "sets": []
+   },
+   {
+    "id": "m57",
+    "division": "men",
+    "stage": "third",
+    "from": [
+     "loser of m55",
+     "loser of m56"
+    ],
+    "a": null,
+    "b": null,
+    "status": "waiting",
+    "sets": []
+   },
+   {
+    "id": "m58",
+    "division": "men",
+    "stage": "final",
+    "from": [
+     "winner of m55",
+     "winner of m56"
+    ],
+    "a": null,
+    "b": null,
+    "status": "waiting",
+    "sets": []
+   }
+  ]
+ },
+ "finished": {
+  "note": "Everything is over.",
+  "now": "16:55",
+  "progress": {
+   "present": 28,
+   "playing": 28,
+   "played": 58,
+   "total": 58
+  },
+  "divisions": [
+   {
+    "id": "kids",
+    "stage": "completed",
+    "places": [
+     "p5",
+     "p1",
+     "p2"
+    ]
+   },
+   {
+    "id": "men",
+    "stage": "completed",
+    "places": [
+     "p21",
+     "p18",
+     "p11"
+    ]
+   },
+   {
+    "id": "women",
+    "stage": "completed",
+    "places": [
+     "p25",
+     "p26",
+     "p27"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "number": 1,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 2,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 3,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 4,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 5,
+    "status": "free",
+    "match": null,
+    "next": []
+   },
+   {
+    "number": 6,
+    "status": "out of service",
+    "match": null,
+    "next": []
+   }
+  ],
+  "lastGroupMatches": [
+   {
+    "id": "m17",
+    "a": "p10",
+    "b": "p12",
+    "sets": [
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      6
+     ],
+     [
+      9,
+      11
+     ]
+    ],
+    "winner": "p12"
+   },
+   {
+    "id": "m18",
+    "a": "p11",
+    "b": "p9",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      7,
+      11
+     ],
+     [
+      11,
+      8
+     ]
+    ],
+    "winner": "p11"
+   },
+   {
+    "id": "m23",
+    "a": "p14",
+    "b": "p16",
+    "sets": [
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      7
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "winner": "p14"
+   },
+   {
+    "id": "m24",
+    "a": "p15",
+    "b": "p13",
+    "sets": [
+     [
+      11,
+      6
+     ],
+     [
+      11,
+      8
+     ]
+    ],
+    "winner": "p15"
+   },
+   {
+    "id": "m34",
+    "a": "p21",
+    "b": "p22",
+    "sets": [
+     [
+      11,
+      8
+     ],
+     [
+      10,
+      12
+     ],
+     [
+      11,
+      6
+     ]
+    ],
+    "winner": "p21"
+   },
+   {
+    "id": "m35",
+    "a": "p22",
+    "b": "p24",
+    "sets": [
+     [
+      11,
+      7
+     ],
+     [
+      9,
+      11
+     ],
+     [
+      11,
+      5
+     ]
+    ],
+    "winner": "p22"
+   }
+  ],
+  "matches": [
+   {
+    "id": "m47",
+    "division": "kids",
+    "stage": "semifinal",
+    "a": "p1",
+    "b": "p7",
+    "table": 1,
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      8
+     ],
+     [
+      6,
+      11
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "winner": "p1",
+    "order": 1
+   },
+   {
+    "id": "m48",
+    "division": "kids",
+    "stage": "semifinal",
+    "a": "p5",
+    "b": "p2",
+    "table": 2,
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      4
+     ]
+    ],
+    "order": 2,
+    "winner": "p5"
+   },
+   {
+    "id": "m49",
+    "division": "kids",
+    "stage": "third",
+    "a": "p7",
+    "b": "p2",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      5,
+      11
+     ],
+     [
+      8,
+      11
+     ]
+    ],
+    "winner": "p2"
+   },
+   {
+    "id": "m50",
+    "division": "kids",
+    "stage": "final",
+    "a": "p1",
+    "b": "p5",
+    "status": "finished",
+    "sets": [
+     [
+      9,
+      11
+     ],
+     [
+      11,
+      8
+     ],
+     [
+      12,
+      14
+     ]
+    ],
+    "winner": "p5"
+   },
+   {
+    "id": "m51",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p11",
+    "b": "p15",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      7
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "order": 1,
+    "winner": "p11"
+   },
+   {
+    "id": "m52",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p18",
+    "b": "p22",
+    "status": "finished",
+    "sets": [
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      6
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "order": 2,
+    "winner": "p18"
+   },
+   {
+    "id": "m53",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p14",
+    "b": "p9",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      7
+     ],
+     [
+      8,
+      11
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "order": 3,
+    "winner": "p14"
+   },
+   {
+    "id": "m54",
+    "division": "men",
+    "stage": "quarterfinal",
+    "a": "p21",
+    "b": "p17",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      5
+     ],
+     [
+      11,
+      8
+     ]
+    ],
+    "order": 4,
+    "winner": "p21"
+   },
+   {
+    "id": "m55",
+    "division": "men",
+    "stage": "semifinal",
+    "a": "p11",
+    "b": "p18",
+    "status": "finished",
+    "sets": [
+     [
+      9,
+      11
+     ],
+     [
+      8,
+      11
+     ]
+    ],
+    "order": 1,
+    "from": [
+     "winner of m51",
+     "winner of m52"
+    ],
+    "winner": "p18"
+   },
+   {
+    "id": "m56",
+    "division": "men",
+    "stage": "semifinal",
+    "a": "p14",
+    "b": "p21",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      7,
+      11
+     ],
+     [
+      10,
+      12
+     ]
+    ],
+    "order": 2,
+    "from": [
+     "winner of m53",
+     "winner of m54"
+    ],
+    "winner": "p21"
+   },
+   {
+    "id": "m57",
+    "division": "men",
+    "stage": "third",
+    "a": "p11",
+    "b": "p14",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      8
+     ],
+     [
+      11,
+      6
+     ]
+    ],
+    "from": [
+     "loser of m55",
+     "loser of m56"
+    ],
+    "winner": "p11"
+   },
+   {
+    "id": "m58",
+    "division": "men",
+    "stage": "final",
+    "a": "p18",
+    "b": "p21",
+    "status": "finished",
+    "sets": [
+     [
+      11,
+      9
+     ],
+     [
+      9,
+      11
+     ],
+     [
+      11,
+      13
+     ]
+    ],
+    "from": [
+     "winner of m55",
+     "winner of m56"
+    ],
+    "winner": "p21"
+   }
+  ]
+ }
+}
