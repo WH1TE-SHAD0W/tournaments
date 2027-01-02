@@ -1,334 +1,332 @@
 # Graph Report - tournaments
 
 ## Corpus Check
-- 1879 files · ~1,818,423 words
+- 1925 files · ~1,942,285 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 40 file(s) not represented in the graph (top: (none) 19, .example 5, .ttf 3)
+- Unclassified: 54 file(s) not represented in the graph (top: (none) 19, .woff2 14, .example 5)
 
 ## Summary
-- 15622 nodes · 41268 edges · 613 communities (556 shown, 57 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 726 edges (avg confidence: 0.89)
+- 16306 nodes · 42903 edges · 631 communities (565 shown, 66 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 920 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- ref_react
 - vitest
-- drizzle-orm
-- adminRequest
-- tournament/schema.ts
-- ref_lib
-- adminKey
-- registration/service.ts
-- ControlRoomBoard.tsx
-- createApp
-- ref_node_crypto
-- public/schemas.ts
-- scoring/service.ts
-- route-sweep.ts
-- auth-api.ts
-- PlayoffsTab.tsx
-- errorResponse
-- check-access.mjs
-- getOrCreateTournament
-- admin-edit.ts
-- createLogger
-- playoffs/service.ts
-- ref_node_path
-- TvScreen.test.tsx
-- DivisionsScreen.tsx
-- actions.ts
+- Db
+- src/app.ts
+- ref_react
 - ScoringScreen.tsx
-- DetectionsScreen.tsx
-- use-scoring.ts
+- PlayersScreen.tsx
+- registration/service.ts
+- public/schemas.ts
+- ref_lib
+- games
 - playoffs-api.ts
-- PublicShell.tsx
-- protocol.ts
-- env.ts
-- ExportsScreen.tsx
-- rotation.ts
-- src/bracket.ts
-- server/src/index.ts
-- choppa-tv-mode-2-playoff/src/App.tsx
-- compute.ts
-- timeline-model.ts
-- DivisionBoard.tsx
-- ref_node_child_process
-- worker.ts
-- GroupsScreen.tsx
-- qualifiers.ts
-- refresh-roadmap.mjs
-- template-service.ts
-- buffet-api.ts
-- @playwright/test
-- sign-out-outbox.ts
-- DivisionsScreen.test.tsx
-- TablesPanel.tsx
-- AGENTS.md — repository rules
-- database/service.ts
-- createLiveClient
-- exports/service.ts
-- queue.test-util.ts
-- tieDecider.ts
-- run.ts
-- bracketAdvance.test.ts
-- table-tennis-tournament-prototype/package.json
-- vekové-kategórie-—-turnajový-manažér/src/App.tsx
-- server/package.json
-- divisions-model.ts
-- timeline-edit-model.ts
-- rules/src/index.ts
-- bergerRounds
-- QualifierRuleForm.test.tsx
-- TvTableCard.tsx
-- sentry.test.tsx
-- TvScreen.tsx
-- sstz-page.ts
-- SponsorsPanel.tsx
-- blob-store.ts
-- RulesDialog.tsx
+- adminKey
+- makeLiveClient
+- ref_node_path
+- @testing-library/react
+- @tanstack/react-query
+- divisions/service.ts
+- @testing-library/jest-dom
+- route-sweep.ts
+- check-access.mjs
 - public-api.ts
-- client.ts
-- README.md
+- createLogger
+- worker.ts
+- src/bracket.ts
+- 1-public-page/view/app.js
+- env.ts
+- TvScreen.test.tsx
 - search-cache.test.ts
-- use-start-preview.ts
+- 4-referee/view/app.js
+- public/routes.ts
+- rotation.ts
+- hub.test.ts
+- PlayoffsTab.tsx
+- @playwright/test
+- server/src/index.ts
+- template-service.ts
+- timeline-model.ts
+- hub-snapshot.test.ts
+- DetectionsScreen.tsx
+- buffet/service.ts
+- rules/src/index.ts
+- refresh-roadmap.mjs
+- sponsors/service.ts
+- errorResponse
+- compute.ts
+- setup-model.ts
+- TvScreen.tsx
+- real-server.test.ts
+- buffet-api.ts
+- SetupScreen.tsx
+- ref_node_child_process
+- 2-tv/code/app.js
+- 2-tv/view/app.js
+- hub.ts
+- TvTableCard.tsx
+- nickname.ts
+- silent-failures.test.ts
+- StartPage.tsx
+- createLiveClient
+- block-dangerous-commands.mjs
+- DivisionsScreen.tsx
+- vekové-kategórie-—-turnajový-manažér/src/App.tsx
+- tieDecider.ts
+- sentry.test.tsx
+- timeline-edit-model.ts
+- LifecyclePanel.tsx
+- actions.ts
+- sign-out-outbox.ts
+- table-tennis-tournament-prototype/package.json
+- admin-console.tsx
+- scoring.ts
+- setup-api.ts
+- BracketBoard.tsx
+- lifecycle-real-server.test.tsx
+- bracketAdvance.test.ts
+- divisions-model.ts
+- sstz-page.ts
+- client.ts
+- exports/service.ts
+- computeQualifiers
 - choppa-—-práve-pri-stole/package.json
 - choppa-tv-mode-2-playoff/package.json
-- diploma-templates/__tests__/routes.test.ts
-- ImportDialog.tsx
+- DivisionsScreen.test.tsx
 - package.json
-- ref_node_os
+- README.md
+- gemini-analyzer.ts
+- docs/README.md
+- print-on-template.test.ts
+- SupportSettingsPanel.tsx
+- use-start-preview.ts
+- SponsorsPanel.tsx
 - guide/README.md
 - Runbook: set up the servers, Cloudflare and secrets
 - tv-fit.spec.ts
-- .constructor
-- gemini-analyzer.ts
-- MatchEditorDialog.tsx
-- use-timeout.ts
-- tap-send.ts
-- ref_node_fs
-- Requirements
+- RulesDialog.tsx
+- use-scoring.ts
+- src/app.js
 - PlayerPage.tsx
 - sw.test.ts
-- admin-screens.tsx
-- finish-match.test.ts
+- tables/routes.ts
 - Table Tennis Tournament App – Product Spec v0.3
-- CreateTournamentScreen.tsx
-- docs/README.md
-- idempotency/service.ts
-- StartPage.tsx
-- choppa-—-práve-pri-stole/src/App.tsx
+- sync.mjs
+- tap-queue.ts
 - with
-- admin-console.tsx
-- getPublicStandings
-- DiplomaTemplateCard.tsx
-- refresh
-- createDb
-- AuditScreen.tsx
-- Runbook: the production cluster
-- standings-model.ts
-- selftest.mjs
-- render.test.ts
-- tasks
-- graph.test.mjs
-- referee-full-match.spec.ts
 - lib/rpc.ts
-- environment
-- vekové-kategórie-—-turnajový-manažér/src/types/tournament.ts
-- RefereeConsole
-- public-live-scores.spec.ts
-- scoring.ts
-- hub.ts
 - shoot.mjs
-- Runbook: the load test and the rehearsals
-- admin-diploma-template.spec.ts
-- ref_node_test
-- next-issues.mjs
+- DiplomaTemplateCard.tsx
+- choppa-—-práve-pri-stole/src/App.tsx
+- refresh
+- ref_node_os
+- playoffs/routes.ts
+- AuditScreen.tsx
+- queueChange.ts
+- database/service.ts
+- tasks
+- RefereeConsole
+- server/app.ts
+- graph.test.mjs
+- Runbook: the production cluster
+- qualifiers.ts
+- queue.test-util.ts
+- Requirements
+- CreateTournamentScreen.tsx
+- Standings.test.tsx
+- environment
+- choppa-tv-mode-2-playoff/src/App.tsx
 - diploma-file.ts
+- TvFinishedSets.test.tsx
+- tv-sponsors.spec.ts
+- public-live-scores.spec.ts
+- SponsorsCard.test.tsx
+- 1-public-page/code/app.js
+- admin-diploma-template.spec.ts
+- selftest.mjs
+- next-issues.mjs
+- sk/index.ts
+- use-stage-move.ts
+- RefereePinPanel.tsx
+- sponsors-model.ts
 - environment
 - hetzner.sh
 - open-pr.mjs
-- sponsors/service.ts
-- playoffs-model.ts
-- web/src/main.tsx
-- personal-link.ts
+- TablesPanel.tsx
 - environment
 - environment
-- server/app.ts
+- check-factory-docs.mjs
+- restore-script.test.ts
+- Requirements
 - web-client-harness.ts
-- hub.test.ts
-- TvControls.test.tsx
-- db-failover.test.ts
-- tournament-site.test.tsx
-- sponsors/public-routes.ts
-- dashboard/progress.ts
+- personal-link.ts
+- 3-registration/view/app.js
+- untranslated-strings.spec.ts
+- referee-full-match.spec.ts
+- tournament-dashboard.tsx
+- mock-data.ts
 - AdminConsole
-- auto-play.ts
 - PlayerThanks.test.tsx
-- PlayerRegistration.tsx
 - two-tournaments.spec.ts
 - check-requirement-tests.mjs
-- sync.mjs
-- two-instances.test.ts
-- SponsorsCard.test.tsx
-- TvProjector.test.tsx
+- dependencies
+- auto-play.ts
+- fetchSetup
+- s
+- vekové-kategórie-—-turnajový-manažér/src/types/tournament.ts
+- server/package.json
 - migrate-runner.ts
+- mailer.ts
 - tournament/validation.ts
-- TablesTab.tsx
+- TvControls.test.tsx
 - postgres
-- groupTies.ts
-- tv-sponsors.spec.ts
+- demo.js
 - small-division-groups.spec.ts
+- ref_node_test
 - check-factory-drift.mjs
-- issue-flags/service.ts
-- FinalPlacingsPanel.tsx
+- LiveMatchState
+- compareDivisions
+- dashboard/progress.ts
+- tap-queue.test.ts
+- initialPlayoff.ts
+- model.js
+- rehearsals.md
+- finish-match.test.ts
 - defaults.ts
 - referee-card-stripes.spec.ts
 - referee-timeout-view.spec.ts
-- public-tournament.test.ts
-- createLiveHub
-- results.ts
-- restore-script.test.ts
-- sk/index.ts
-- PlayerRegistration
+- ImportDialog.tsx
 - tournaments_cluster.yml
-- Requirements
+- GroupsView.tsx
 - division-to-placings.spec.ts
 - check-upgrade.mjs
 - steps
 - AccountsScreen.tsx
 - BulkMove.test.tsx
-- finish-match-screen.test.tsx
+- server.js
+- Tables
+- groupTables.ts
 - referee-finish-match.spec.ts
-- nickname.ts
-- register-http.ts
-- backup-script.test.ts
-- createLiveListener
 - dependencies
-- finish-set-screen.test.tsx
+- devDependencies
+- backup-script.test.ts
+- tableAllocation.ts
 - init-prod-env.sh
 - init-env.sh
-- Notes per migration
+- Runbook: the load test and the rehearsals
+- report.ts
 - Requirements
-- devDependencies
 - scoring-offline.test.tsx
-- scoring-timeout.test.tsx
 - register-real-server.test.tsx
 - RegistrationPanel.test.tsx
-- player-pages.tsx
+- public-config.ts
 - compilerOptions
-- Tables
+- PlayersView.tsx
 - referee-landscape.spec.ts
 - winners-tab.spec.ts
+- run.ts
 - createDeviceLimiter
+- walkover.test.ts
 - web/components.json
 - check-i18n-keys.mjs
 - PlayersScreen.test.tsx
-- scoring-screen.test.tsx
 - LifecyclePanel.test.tsx
 - compilerOptions
 - compilerOptions
+- T
+- player-pages.tsx
 - table-tennis-tournament-prototype/components.json
-- SetupView
-- PlayersView.tsx
 - compilerOptions
 - tv-scored-point.spec.ts
-- block-dangerous-commands.mjs
 - deploy-fake-docker.test.ts
-- public/routes.ts
 - PlayerPage.test.tsx
-- scoring-controls.test.tsx
-- TvTableCard.test.tsx
-- web/vite.config.ts
 - cloudflared-1
 - deploy.sh
 - cloudflared-1
 - cloudflared-1
-- rehearsals.md
+- page.js
 - Runbook: deploy, check, promote and roll back
+- Requirements
 - groups-ranking.spec.ts
 - pr.yml
-- config/service.ts
+- runLoad
 - watchdog-script.test.ts
-- health/service.ts
-- undo.test.ts
+- dump-reader.ts
+- GroupMoves.test.tsx
+- MatchFormats.test.tsx
 - SponsorsPanel.test.tsx
 - kit.py
 - tasks
 - deploy-local.yml
 - etcd
 - Requirements
-- Requirements
 - rules/package.json
 - compilerOptions
 - cluster-import.test.ts
-- init-prod-env-script.test.ts
 - patroni-scripts.test.ts
+- playoffs/groupStage.ts
 - auto-play.test.ts
-- make-icons.mjs
-- DuplicatePairs.test.tsx
+- ImportDialog
 - PersonalLink.test.tsx
-- lifecycle-real-server.test.tsx
+- scoring-real-server.test.tsx
 - ansible/cluster.yml
 - cluster-import.yml
 - block
 - ansible/group_vars/all.yml
 - hetzner/group_vars/all.yml
-- live-tv-mode.tsx
+- App
+- 3-registration/code/package.json
 - dependencies
 - devDependencies
 - Development and operations
 - Admin: the players list
 - Requirements
 - referee-offline-replay.spec.ts
-- check-factory-docs.mjs
 - steps
-- logo-file.ts
+- config/service.ts
 - table-tennis-tournament-prototype/components/ui/button.tsx
+- DivisionStages.test.tsx
+- duplicates-real-server.test.tsx
 - players/__tests__/Nicknames.test.tsx
-- QualifierRuleForm.tsx
-- scoring-resume.test.tsx
-- MatchFormats.test.tsx
-- registration-real-server.test.tsx
+- protocol.ts
 - theme.ts
 - tasks
 - tasks
 - restore.sh
+- show
 - admin-division-timeline-edit.spec.ts
 - referee-finish-set.spec.ts
 - tv-support.spec.ts
 - UI design: explain by showing
 - scripts
 - deploy-scripts.test.ts
-- console-reads.ts
-- nicknameProblem
-- per-tournament-referee.test.ts
 - web/package.json
 - pending-real-server.test.tsx
-- TvExit.test.tsx
+- TvTableCard.test.tsx
 - block
 - environment
-- Lang
-- player-thanks.spec.ts
+- adr/README.md
 - referee-offline.spec.ts
 - Manager runbook — running the queue with parallel tracks
 - env
-- logs-script.test.ts
-- sponsors-api.ts
+- AGENTS.md — repository rules
 - manifest.test.ts
 - theme-contrast.test.ts
 - compilerOptions
 - backup-cluster.sh
 - migrate
 - options
+- choppa-—-práve-pri-stole/vite.config.ts
+- an
 - Admin: the bracket preview
 - Runbook: backups and monitoring
-- Requirements
 - admin-group-schedule.spec.ts
 - referee-scoring.spec.ts
 - with
 - Skill: GitHub Issues conventions (`github-issues`)
 - Modern Web Guidance
-- public-standings-ranking.test.ts
+- ensureNotProduction
 - pin-session-marker.ts
 - cluster-status.yml
 - cloudflared
@@ -338,7 +336,7 @@
 - app
 - app
 - Live system
-- Category
+- Style: Zimný turnaj 2026
 - Admin: the control room board
 - Admin: divisions (age and sex categories)
 - Admin: the groups board
@@ -347,11 +345,10 @@
 - Platform: deploy, health and backups
 - admin-division-rules-popup.spec.ts
 - bracket-sheet.spec.ts
-- bracketWorkedExamples.test.ts
 - template.md
-- PlayerBuffetCard.tsx
-- scoring-route.test.tsx
-- contact-fields.test.tsx
+- import-real-server.test.tsx
+- ImportDialog.test.tsx
+- RevealWhileSaving.test.tsx
 - app
 - app
 - options
@@ -359,9 +356,13 @@
 - options
 - postgres
 - context.md — what this app is and why
+- table
+- Registrácia hráča: what it must do
+- Rozhodca: what it must do
 - 0009. Player data is kept for the tournament history, deleted on request, and age and sex are removed after the event
 - The admin console and the audit log
 - Runbook: production on one Hetzner VM (disaster fallback)
+- Requirements
 - Requirements
 - admin-console.spec.ts
 - admin-division-card-quick.spec.ts
@@ -371,9 +372,11 @@
 - postgres
 - image-smoke
 - 2. Set up
+- pg-tools.ts
+- planDeal
 - scripts
-- nickname.test.tsx
-- turnstile-widget.test.tsx
+- RefereePinVersion.test.tsx
+- snapshot-loader.ts
 - cluster-rejoin.yml
 - ansible/deploy.yml
 - ansible/rollback.yml
@@ -386,35 +389,34 @@
 - vekové-kategórie-—-turnajový-manažér/package.json
 - Admin: exports and diplomas
 - Quick Start Guide
+- 7. Failover drill on the production cluster (PLT-015 item 3, #1358)
 - admin-division-start-preview.spec.ts
 - admin-match-formats.spec.ts
 - admin-players.spec.ts
 - club-players-board.spec.ts
 - factory/: the factory, written once for every coding tool
 - steps
-- src/groupStage.ts
+- src/fixtures.ts
 - /batch-issues — generate a staged multi-track `/goal` prompt (`Model: "flash"`)
 - Blender: objects for a page that must look real
-- parseImportContent
 - compilerOptions
-- format.ts
 - registration-handover.ts
 - cluster-deploy.yml
 - migrate
 - migrate
 - Roles, screens and flows
 - Table Tennis Tournament App: instructions for Claude Code
+- Obrazovka v hale: what it must do
 - Buffet: confirming a player's food
-- Postmortem: production platform lost, backups unreadable (25 December 2026)
 - Runbook: what Sentry and Cloudflare keep
+- Spec: factory
 - Requirements
-- admin-audit.spec.ts
+- Requirements
 - admin-division-counts.spec.ts
 - admin-division-present.spec.ts
 - admin-duplicates.spec.ts
 - admin-organiser-sign-up.spec.ts
 - admin-pending-review.spec.ts
-- admin-tables.spec.ts
 - UI practices from Google's Modern Web Guidance
 - pull_request_template.md
 - sha
@@ -425,9 +427,10 @@
 - compilerOptions
 - Taste of UX
 - Page
+- send
 - server/tsconfig.json
+- BrandLogo.test.tsx
 - fakeServer
-- router.ts
 - rescue
 - pre_tasks
 - healthcheck
@@ -438,11 +441,11 @@
 - services
 - healthcheck
 - Stored data, actions and privacy
+- Verejná stránka turnaja: what it must do
 - scripts
 - 0001. Work is tracked in GitHub Issues; one issue, one branch, one PR; only the owner merges
 - 0002. Living module specs with numbered requirements are the record of behaviour
 - 0003. The factory learns from every pull request
-- 0004. A committed code graph, built by CI and written directly to `main`, helps agents find their way
 - 0005. One pnpm TypeScript monorepo: React SPA, Hono on Node, and a pure rules package
 - 0008. The whole UI is Slovak, with every string in i18next translation files
 - 0010. Drizzle with SQL migrations in the repository; never edit an applied migration; none after the freeze
@@ -461,15 +464,17 @@
 - 0024. Four roles, and everything else is a skill
 - 0025. A page with an open look has one build, and every spawn has one role
 - 0027. Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback
+- 0028. Every page follows the designer-v2 design, in Choppa's colours
 - Admin: the registration window
 - Admin: signing in, resetting the password, verifying the email
-- Spec: factory
+- Requirements
 - admin-bracket-section.spec.ts
 - admin-division-timeline.spec.ts
 - admin-groups.spec.ts
 - admin-lifecycle.spec.ts
 - admin-pin-panels.spec.ts
 - dashboard-tables.spec.ts
+- player-nickname.spec.ts
 - player-page.spec.ts
 - registration-flow.spec.ts
 - tsconfig.base.json
@@ -481,19 +486,23 @@
 - tests
 - allowBuilds
 - Skill: Architecture Decision Record (`adr`)
+- Implement — code & test checklist
 - Review a change
 - Finish: the eye for what is not right yet
 - exports
 - server
-- R
-- i18n.ts
+- seedMatches
 - runner.yml
 - ansible/setup.yml
 - haproxy
 - watchdog.sh
 - services
 - hetzner/setup.yml
-- adr/README.md
+- Build plan (14 to 27 December 2026)
+- 4-referee/code/package.json
+- Every state and how to reach it
+- design/designer-v2: a second design for four pages (owner-owned, read-only for agents)
+- SettingsView.tsx
 - 0007. Admins sign in with Better Auth; referees share one PIN and have no records
 - 0026. Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later
 - Admin: Detekcie (the SSTZ register)
@@ -505,6 +514,7 @@
 - Registration
 - Tables and the control room
 - admin-division-phases.spec.ts
+- admin-divisions.spec.ts
 - admin-registration.spec.ts
 - admin-session-guard.spec.ts
 - admin-sign-in.spec.ts
@@ -518,16 +528,18 @@
 - push-image
 - playwright-webkit
 - load/tsconfig.json
-- setup
+- sortTablesByLabel
+- setUp
 - Screen
+- Screen
+- tournamentId
 - setup
 - web/postcss.config.mjs
-- feeder
 - ScoringScreenOutbox
+- sort.test.ts
 - ansible.builtin.set_fact
 - ansible.builtin.stat
 - ansible.builtin.systemd_service
-- design/v0 — the screen designs (owner-owned, read-only for agents)
 - Admin: the audit log
 - Admin: starting and completing the tournament
 - Admin: match format (sets)
@@ -538,12 +550,8 @@
 - Exports and diplomas
 - The app without signal, and after a new version (PLT-010 item 2)
 - Player: the registration form
-- admin-division-pools.spec.ts
-- admin-manual-placement.spec.ts
-- registration-nickname.spec.ts
 - Builder — delivery persona
 - A page to read: it tells a story
-- read
 - chore.md
 - feature.md
 - Load test result: local-full-2min
@@ -552,16 +560,17 @@
 - Feature breakdown
 - /retro: learn from one roadmap wave
 - Spec: write down what the owner decided
+- setUp
 - BracketMatch
 - memoryStorage
 - player-name.ts
-- i18next.d.ts
 - ansible.builtin.include_role
 - ansible.builtin.lineinfile
 - ansible.builtin.lineinfile
 - ansible.builtin.set_fact
 - entrypoint.sh
 - post-bootstrap.sh
+- Every state and how to reach it
 - Admin: deleting a player's data
 - Admin: merge possible duplicates
 - Admin: importing players
@@ -572,9 +581,12 @@
 - Reviewer — one spawn, one role
 - Findable: search engines and AI agents (SEO and GEO)
 - Frontend guardrails (React SPA, Vite, TanStack, Tailwind + shadcn/ui, i18next)
+- playoffRoundCode
 - Reader
 - Stranger
+- startHop
 - DeviceAttempt
+- breakDatabase
 - _template/routes.ts
 - _template/schema.ts
 - tournaments — Claude Code entry point
@@ -588,24 +600,29 @@
 - Language: Slovak (sk-SK)
 - Run and deploy your AI Studio app
 - Run and deploy your AI Studio app
+- words.js
 - next.config.mjs
 - table-tennis-tournament-prototype/pnpm-workspace.yaml
 - Run and deploy your AI Studio app
-- q
 - build-feature/SKILL.md
 - git-commit/SKILL.md
 - ticket/SKILL.md
 - walk
 - _template/service.ts
 - _template/validation.ts
-- @fontsource-variable/geist-mono@^5.0.0
+- class-variance-authority@^0.7.1
 - hono@^4.13.26
-- react@^19.0.0
-- tailwind-merge@^3.3.1
-- @tournaments/rules@workspace:*
-- sharp@^0.35.6
-- @types/react@^19.0.0
+- react-dom@^19.0.0
+- jsdom@^31.3.0
+- postcss@^8.5
+- @vitejs/plugin-react@^4.4.0
 - context/README.md
+- 1-public-page/FEATURES.md
+- 2-tv/FEATURES.md
+- 2-tv/STATES.md
+- 3-registration/FEATURES.md
+- 3-registration/STATES.md
+- 4-referee/FEATURES.md
 - express@^4.21.2
 - hono@^5.0.3
 - @tailwindcss/vite@^4.3.3
@@ -620,7 +637,6 @@
 - sentences-task.md
 - taste.md
 - .mcp.json
-- walk
 
 ## God Nodes (most connected - your core abstractions)
 1. `vitest` - 604 edges
@@ -635,16 +651,16 @@
 10. `divisions` - 172 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `1.1 The guard as it is` --references--> `ensureNotProduction()`  [INFERRED]
-  docs/runbooks/rehearsals.md → apps/server/src/lib/prod-guard.ts
 - `ADM-009 Organisers sign up and wait for a platform admin's approval` --references--> `requireApprovedAccount()`  [INFERRED]
   docs/specs/admin.md → apps/server/src/lib/tournament-access.ts
 - `2.4 The two admin accounts (#251, ADM-001 item 3)` --references--> `seedAdmins()`  [INFERRED]
   docs/runbooks/deploy-and-rollback.md → apps/server/src/modules/auth/seed.ts
-- `Privacy ([`docs/specs/privacy.md`](docs/specs/privacy.md))` --references--> `removeTournamentDetections()`  [INFERRED]
-  README.md → apps/server/src/modules/detection/queue.ts
-- `DET-006 The console has a "Detekcie" section` --references--> `nudgeQueue()`  [INFERRED]
-  docs/specs/detection.md → apps/server/src/modules/detection/queue.ts
+- `DET-008 The organiser confirms or rejects a detection` --references--> `reopens()`  [INFERRED]
+  docs/specs/detection.md → apps/server/src/modules/detection/result.ts
+- `DET-002 The cache is read first, and one search serves everybody with the same surname` --references--> `nextSearchStep()`  [INFERRED]
+  docs/specs/detection.md → apps/server/src/modules/detection/search-plan.ts
+- `DET-007 The players list flags likely registered players by itself` --references--> `detectionMarks()`  [INFERRED]
+  docs/specs/detection.md → apps/server/src/modules/detection/view.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/server/src/modules/divisions/service.ts -> apps/server/src/modules/registration/service.ts -> apps/server/src/modules/divisions/service.ts`
@@ -668,327 +684,327 @@
 - 4-file cycle: `apps/server/src/modules/live/service.ts -> apps/server/src/modules/registration/service.ts -> apps/server/src/modules/scoring/service.ts -> apps/server/src/modules/scoring/correct.ts -> apps/server/src/modules/live/service.ts`
 - 4-file cycle: `apps/server/src/modules/live/service.ts -> apps/server/src/modules/registration/service.ts -> apps/server/src/modules/scoring/service.ts -> apps/server/src/modules/scoring/finish-match.ts -> apps/server/src/modules/live/service.ts`
 
-## Communities (613 total, 57 thin omitted)
+## Communities (631 total, 66 thin omitted)
 
-### Community 0 - "ref_react"
+### Community 0 - "vitest"
 Cohesion: 0.01
-Nodes (208): PickToggleProps, ErrorState, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, requestPasswordReset(), requestVerificationEmail(), resetPassword(), AuthShell() (+200 more)
+Nodes (258): DEFAULT_MIGRATIONS_FOLDER, Kind, TABLES, ADR-0010, ADR-0011, Db, COUNTED, databaseBeforeMigration() (+250 more)
 
-### Community 1 - "vitest"
+### Community 1 - "Db"
 Cohesion: 0.02
-Nodes (179): CreateAppOptions, DEFAULT_STATIC_DIR, Kind, TABLES, ADR-0010, ADR-0011, realFolder, TestDb (+171 more)
+Nodes (356): Db, AppError, DB_UNAVAILABLE_SQLSTATES, DB_UNREACHABLE_NODE_CODES, ERROR_CODES, ErrorCode, ErrorHttpStatus, ErrorResponse (+348 more)
 
-### Community 2 - "drizzle-orm"
-Cohesion: 0.02
-Nodes (218): ConsoleEnv, NO_TOURNAMENT_ID, Db, DeviceLimiter, DeviceLimiterOptions, sharedCheckGate, ErrorResponse, DbExecutor (+210 more)
-
-### Community 3 - "adminRequest"
-Cohesion: 0.02
-Nodes (230): resolveMatchBestOf(), mergeSettingsPatch(), adminRequest(), reportUnauthorized(), PanelHeading(), SetupCheck(), BestOfTable(), BestOfTableProps (+222 more)
-
-### Community 4 - "tournament/schema.ts"
-Cohesion: 0.02
-Nodes (163): Db, addClassicDivisions(), callReporter(), DB_UNAVAILABLE_SQLSTATES, DB_UNREACHABLE_NODE_CODES, ErrorHttpStatus, extractZodField(), PG_UNREACHABLE_MESSAGES (+155 more)
-
-### Community 5 - "ref_lib"
+### Community 2 - "src/app.ts"
 Cohesion: 0.01
-Nodes (165): PlayerName(), signed(), SmallTableData, SmallTables(), fakeServer(), mockNavigate, renderConsole(), reply() (+157 more)
+Nodes (251): createApp(), DEFAULT_STATIC_DIR, isApiPath(), ConsoleEnv, ConsoleUser, createConsoleSessionMiddleware(), requirePlatformAdmin(), DB_STATEMENT_TIMEOUT_MS (+243 more)
 
-### Community 6 - "adminKey"
+### Community 3 - "ref_react"
+Cohesion: 0.01
+Nodes (181): PickToggleProps, signed(), SmallTableData, SmallTables(), AccountNotApproved(), handleSignOut(), AdminGuard(), ADR-0015 (+173 more)
+
+### Community 4 - "ScoringScreen.tsx"
 Cohesion: 0.02
-Nodes (175): adminKey(), LockedMoveNotice, NO_PICK, PanelDivision, Pick, Target, ArrivedToggle(), ADR-0015 (+167 more)
+Nodes (192): ChangeEndsDialog(), ControlKind, MatchCards, NO_CARDS, CardReply, CONFIRM_KEY, ControlSheet(), confirm() (+184 more)
 
-### Community 7 - "registration/service.ts"
+### Community 5 - "PlayersScreen.tsx"
 Cohesion: 0.02
-Nodes (178): base, Db, currentTournamentId(), decryptSecretCopy(), encryptSecretCopy(), keyFor(), SecretCopyPurpose, TestDatabase (+170 more)
+Nodes (192): placeByRange(), ArrivedToggle(), ADR-0015, BulkMoveBar(), MoveOutcome, REFUSAL_KEYS, RefusalKey, refusalKey() (+184 more)
 
-### Community 8 - "ControlRoomBoard.tsx"
+### Community 6 - "registration/service.ts"
 Cohesion: 0.02
-Nodes (154): EmptyState(), takeOverMatchAsAdmin(), TakeoverRoute, takeoverRoute(), BoardGroup, boardKey(), BoardMatch, BoardQueueItem (+146 more)
+Nodes (202): realFolder, TestDb, withDb(), base, Db, currentTournamentId(), searchName(), decryptSecretCopy() (+194 more)
 
-### Community 9 - "createApp"
+### Community 7 - "public/schemas.ts"
+Cohesion: 0.01
+Nodes (178): Refreshment, refreshments, AdminBoard, AdminBoardGroup, adminBoardGroupSchema, adminBoardSchema, adminBoardTableSchema, adminTableMatchSchema (+170 more)
+
+### Community 8 - "ref_lib"
 Cohesion: 0.02
-Nodes (126): AppType, createApp(), isApiPath(), getRefereeCookieSecret(), REVALIDATED_PATHS, staticCacheHeaders(), TOURNAMENT_PARAM, world() (+118 more)
+Nodes (148): adminRequest(), reportUnauthorized(), takeOverMatchAsAdmin(), TakeoverRoute, takeoverRoute(), BoardGroup, boardKey(), BoardMatch (+140 more)
 
-### Community 10 - "ref_node_crypto"
-Cohesion: 0.03
-Nodes (122): divisionsService, bracket(), confirmedBracket(), Row, row(), wonInPlay(), settledDivision(), playersCall() (+114 more)
-
-### Community 11 - "public/schemas.ts"
+### Community 9 - "games"
 Cohesion: 0.02
-Nodes (132): Refreshment, refreshments, BUFFET_COOKIE_NAME, BuffetPlayer, listedStatus, readSession(), servingsJoin, servingTimes (+124 more)
+Nodes (128): divisionsService, advanceDecidedMatches(), loadBracketRows(), bracket(), confirmedBracket(), Row, row(), wonInPlay() (+120 more)
 
-### Community 12 - "scoring/service.ts"
-Cohesion: 0.05
-Nodes (116): AppError, ERROR_CODES, ErrorCode, DbTransaction, events, LiveEventInput, ServingNotice, tournamentOf() (+108 more)
+### Community 10 - "playoffs-api.ts"
+Cohesion: 0.02
+Nodes (156): EmptyState(), SetupCheck(), StatCard(), fetchMembership(), listedDivisions(), PhaseStatsBlock(), fetchDivisions(), BracketOverview() (+148 more)
 
-### Community 13 - "route-sweep.ts"
-Cohesion: 0.03
-Nodes (80): expect, expect, expect, linkOf(), expect, expect, expect, expect (+72 more)
+### Community 11 - "adminKey"
+Cohesion: 0.02
+Nodes (139): adminKey(), lockSizeSummary(), StageDialog(), StartLeftOut(), fetchGroups(), fetchGroupSizes(), fetchSchedule(), movePlayer() (+131 more)
 
-### Community 14 - "auth-api.ts"
-Cohesion: 0.03
-Nodes (83): AccountNotApproved(), handleSignOut(), AdminGuard(), ADR-0015, AdminSignIn(), errorText(), goToTarget(), handleSignOut() (+75 more)
+### Community 12 - "makeLiveClient"
+Cohesion: 0.02
+Nodes (82): fireEvent, mockNavigate, mountList(), mountScreen(), playerIds, Server, answer(), confirmOk() (+74 more)
 
-### Community 15 - "PlayoffsTab.tsx"
+### Community 13 - "ref_node_path"
+Cohesion: 0.02
+Nodes (85): root, source, target, root, source, target, addPlayer(), realFolder (+77 more)
+
+### Community 14 - "@testing-library/react"
+Cohesion: 0.02
+Nodes (74): Answer, cancelIn(), confirmIn(), dialogEl(), DIVISIONS, FakePlayer, fakeServer(), PLAYERS (+66 more)
+
+### Community 15 - "@tanstack/react-query"
 Cohesion: 0.04
-Nodes (78): PublicBracketMatch, fetchBracket(), PublicBracketDivision, BracketLayout, Connector, layoutBracket(), LayoutMatch, PlacedMatch (+70 more)
+Nodes (85): AUTH_SCREENS, currentAdminPath(), safeAdminPath(), SESSION_KEY, DiplomaTemplateCard(), eventDataKey(), EventDataRemoval, EventDataStatus (+77 more)
 
-### Community 16 - "errorResponse"
-Cohesion: 0.04
-Nodes (90): requirePlatformAdmin(), clearAppCookie(), EnforcedCookieOptions, getCookieOptions(), SECURE_COOKIE_ATTRIBUTES, setAppCookie(), buildErrorBody(), errorResponse() (+82 more)
-
-### Community 17 - "check-access.mjs"
-Cohesion: 0.05
-Nodes (86): between(), parseArgs(), worth(), differs(), drawsNothing(), drawsSmall(), fileOf(), findPlaywright() (+78 more)
-
-### Community 18 - "getOrCreateTournament"
+### Community 16 - "divisions/service.ts"
 Cohesion: 0.03
-Nodes (59): ErrorHandlerOptions, resolveTournamentId(), routeTournament(), routeTournamentId(), exportFileName(), IMPORT_MAX_BYTES, database(), run (+51 more)
+Nodes (75): AdminGroupWithMembers, listDivisionGroupsWithMembers(), needsRelocation(), actorOf(), createdDivisionJson(), Division, divisionPoolEnum, str() (+67 more)
 
-### Community 19 - "admin-edit.ts"
-Cohesion: 0.05
-Nodes (88): settleQueues(), emitBracketChanged(), emitMatchFinished(), emitQueueChanged(), emitRefreshForTarget(), emitStandingsChanged(), advanceDecidedMatches(), fixPlacings() (+80 more)
+### Community 17 - "@testing-library/jest-dom"
+Cohesion: 0.02
+Nodes (77): PlayerName(), getSessionUser(), AdminConsole(), chosenFrom(), platformSectionAt(), SectionHelp(), SectionHelpProps, ADR-0015 (+69 more)
 
-### Community 20 - "createLogger"
-Cohesion: 0.04
-Nodes (62): Rules, Skill: PII sanitizer (`pii-sanitizer`), Standard helper — `apps/server/src/lib/redact.ts` (create on first use), CrashOrigin, ownPosition(), ErrorReporter, createLogger(), log() (+54 more)
-
-### Community 21 - "playoffs/service.ts"
-Cohesion: 0.05
-Nodes (89): emitStageChanged(), AdvanceOutcome, bracketCanBeConfirmed(), skipsBracketOf(), CancelResult, collatorSk, FORCEABLE, forceWalkover() (+81 more)
-
-### Community 22 - "ref_node_path"
+### Community 18 - "route-sweep.ts"
 Cohesion: 0.03
-Nodes (54): root, source, target, root, source, target, addPlayer(), realFolder (+46 more)
+Nodes (64): expect, expect, expect, seed(), send(), expect, KIDS, send() (+56 more)
 
-### Community 23 - "TvScreen.test.tsx"
-Cohesion: 0.03
-Nodes (58): bm(), bracket(), bracketGet, done(), Over, P, tablesGet, bm() (+50 more)
+### Community 19 - "check-access.mjs"
+Cohesion: 0.05
+Nodes (87): between(), parseArgs(), worth(), differs(), drawsNothing(), drawsSmall(), fileOf(), findPlaywright() (+79 more)
 
-### Community 24 - "DivisionsScreen.tsx"
+### Community 20 - "public-api.ts"
 Cohesion: 0.04
-Nodes (70): StatCard(), ConfirmDialog(), ConfirmDialogProps, ActionKind, createDivision(), createNextPhase(), deleteDivision(), DivisionsRoutes (+62 more)
+Nodes (80): PlayerFixtureRow, PublicFixture, PublicStandings, Division, FINAL, Group, GroupCard(), GroupsTab() (+72 more)
 
-### Community 25 - "actions.ts"
-Cohesion: 0.05
-Nodes (79): latestPlayerEntry(), checkableIds(), checkAll(), checkPlayer(), Confirmation, decide(), DetectionActor, licenceName() (+71 more)
-
-### Community 26 - "ScoringScreen.tsx"
-Cohesion: 0.05
-Nodes (51): ChangeEndsDialog(), ControlKind, MatchCards, NO_CARDS, ControlSheet(), confirm(), leaveWith(), FinishMatchDialog() (+43 more)
-
-### Community 27 - "DetectionsScreen.tsx"
-Cohesion: 0.05
-Nodes (68): activeFor(), Confirm(), send(), DecisionControls(), PersonDecision(), Props, ADR-0015, body() (+60 more)
-
-### Community 28 - "use-scoring.ts"
-Cohesion: 0.06
-Nodes (69): BestOf, canConfirm(), canFinish(), canTap(), canUndo(), clearHold(), Confirmed, confirmedFromMatch() (+61 more)
-
-### Community 29 - "playoffs-api.ts"
-Cohesion: 0.06
-Nodes (69): ConsoleBracket, ConsoleBracketMatch, listedDivisions(), fetchDivisions(), BracketOverview(), overviewBracketKey(), STATE_CLASS, BracketPreviewScreen() (+61 more)
-
-### Community 30 - "PublicShell.tsx"
-Cohesion: 0.05
-Nodes (55): checkSupport(), ConnectionBadge(), fetchPlayer(), groupText(), NoLink(), PLAYER_TAB_POLL_MS, PlayerSummary(), PlayerViewTab() (+47 more)
-
-### Community 31 - "protocol.ts"
+### Community 21 - "createLogger"
 Cohesion: 0.04
-Nodes (41): LiveClient, LiveClientOptions, LiveSocket, OnlineSource, TableState, connected(), last(), make() (+33 more)
+Nodes (63): Rules, Skill: PII sanitizer (`pii-sanitizer`), Standard helper — `apps/server/src/lib/redact.ts` (create on first use), CreateAppOptions, CrashOrigin, ErrorReporter, createLogger(), log() (+55 more)
 
-### Community 32 - "env.ts"
-Cohesion: 0.05
-Nodes (63): ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH, decodePinEncryptionKey(), emptyAsAbsent(), envSchema, EnvValidationError, EnvValidationIssue, isHttpUrl() (+55 more)
+### Community 22 - "worker.ts"
+Cohesion: 0.04
+Nodes (80): confirmedActive(), holdQueue(), QueueState, queueState(), waitingPlayers(), LicenceColumns, licenceColumns(), LicenceScope (+72 more)
 
-### Community 33 - "ExportsScreen.tsx"
-Cohesion: 0.05
-Nodes (63): DiplomaTemplateCard(), eventDataKey(), EventDataRemoval, EventDataStatus, fetchEventDataStatus(), isCount(), readOrThrow(), removeEventData() (+55 more)
+### Community 23 - "src/bracket.ts"
+Cohesion: 0.04
+Nodes (76): QualifiersStatus, BracketPreviewView, ConfirmBracketResult, BracketPreviewView, BracketColumn, SheetMatch, BRK-004 The bracket preview compares the modes, Bracket (+68 more)
 
-### Community 34 - "rotation.ts"
+### Community 24 - "1-public-page/view/app.js"
 Cohesion: 0.07
-Nodes (65): isAlone(), move(), same(), turnOf(), TV_NO_PREFS, TV_STAGE, TV_STANDINGS, TV_START (+57 more)
+Nodes (86): an(), as(), at(), B(), be(), bs(), bt(), catchUp() (+78 more)
 
-### Community 35 - "src/bracket.ts"
-Cohesion: 0.05
-Nodes (64): QualifiersStatus, BracketPreviewView, ConfirmBracketResult, BracketPreviewView, BRK-004 The bracket preview compares the modes, Bracket, BracketMode, BracketQualifier (+56 more)
-
-### Community 36 - "server/src/index.ts"
-Cohesion: 0.05
-Nodes (60): app, db, liveHub, liveListener, logger, sentry, server, shutdown() (+52 more)
-
-### Community 37 - "choppa-tv-mode-2-playoff/src/App.tsx"
-Cohesion: 0.07
-Nodes (50): App(), handleChangeBracketSize(), handleCompleteActivePlayoffRound(), handleResetPlayoff(), loadPrefs(), ProjectorPrefs, BottomControlBar(), BottomControlBarProps (+42 more)
-
-### Community 38 - "compute.ts"
-Cohesion: 0.05
-Nodes (65): advancingRule(), applyRecords(), lastSpotEntry(), newest(), outcomeOf(), standing(), byText(), computeQualifiers() (+57 more)
-
-### Community 39 - "timeline-model.ts"
-Cohesion: 0.06
-Nodes (57): AgeTimeline(), edgeKey(), edgeTarget(), endDrag(), moveDrag(), onPointerMove(), AgeTimelineProps, laneStyle() (+49 more)
-
-### Community 40 - "DivisionBoard.tsx"
-Cohesion: 0.06
-Nodes (57): confirmLines(), lockSizeSummary(), StageDialog(), StartLeftOut(), fetchGroups(), fetchGroupSizes(), fetchSchedule(), movePlayer() (+49 more)
-
-### Community 41 - "ref_node_child_process"
-Cohesion: 0.05
-Nodes (58): checkBranch(), checkTestRecord(), DEFAULT_BASE, DEFAULT_ROOT, derivePrRef(), HERE, isMain, main() (+50 more)
-
-### Community 42 - "worker.ts"
-Cohesion: 0.06
-Nodes (59): confirmedActive(), holdQueue(), waitingPlayers(), LicenceColumns, licenceColumns(), LicenceScope, MAX_KEPT_PEOPLE, registryPlayer() (+51 more)
-
-### Community 43 - "GroupsScreen.tsx"
+### Community 25 - "env.ts"
 Cohesion: 0.04
-Nodes (43): divisionsShown(), groupsSearch(), hasGroups(), toggleDivision(), GroupsScreen(), press(), GroupsScreenProps, board() (+35 more)
+Nodes (67): ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH, decodePinEncryptionKey(), emptyAsAbsent(), envSchema, EnvValidationError, EnvValidationIssue, isHttpUrl() (+59 more)
 
-### Community 44 - "qualifiers.ts"
+### Community 26 - "TvScreen.test.tsx"
+Cohesion: 0.04
+Nodes (56): bm(), bracket(), bracketGet, done(), Over, P, tablesGet, bm() (+48 more)
+
+### Community 27 - "search-cache.test.ts"
+Cohesion: 0.05
+Nodes (60): detectionWorker, createFakeRegister(), createRegisterFromEnv(), RegisterEnv, registerEnvSchema, usesRealRegister(), FAKE_PEOPLE, FakeRegister (+52 more)
+
+### Community 28 - "4-referee/view/app.js"
 Cohesion: 0.06
-Nodes (51): statsFor(), standingsFor(), listed(), sideOf(), TournamentSettingsChange, FinishedMatch, groupTable(), GroupTableRow (+43 more)
+Nodes (76): app, barState(), changed(), go(), hall(), late(), listScreen(), outScreen() (+68 more)
 
-### Community 45 - "refresh-roadmap.mjs"
+### Community 29 - "public/routes.ts"
+Cohesion: 0.05
+Nodes (67): scopePublicToTournament(), extractZodField(), MalformedBodyError, parseBody(), Parsed, Part, validated, validateRequest() (+59 more)
+
+### Community 30 - "rotation.ts"
+Cohesion: 0.07
+Nodes (64): isAlone(), move(), same(), turnOf(), TV_NO_PREFS, TV_STAGE, TV_STANDINGS, TV_START (+56 more)
+
+### Community 31 - "hub.test.ts"
+Cohesion: 0.05
+Nodes (49): DB_CONNECT_TIMEOUT_MS, getTableChannel(), createHealthRoutes(), createHealthChecker(), checkDatabase(), DatabasePart, discard(), expectedMigrations() (+41 more)
+
+### Community 32 - "PlayoffsTab.tsx"
+Cohesion: 0.06
+Nodes (51): PublicBracketMatch, fetchBracket(), PublicBracketDivision, RoundName, roundName(), FinalistPaths, finalistPaths(), slotOf() (+43 more)
+
+### Community 33 - "@playwright/test"
+Cohesion: 0.03
+Nodes (24): expect, FakeEntry, fakeServer(), makeEntries(), MATCHES, PLAYERS, Division, expect (+16 more)
+
+### Community 34 - "server/src/index.ts"
+Cohesion: 0.05
+Nodes (56): app, db, liveHub, liveListener, logger, sentry, server, shutdown() (+48 more)
+
+### Community 35 - "template-service.ts"
+Cohesion: 0.07
+Nodes (63): getPinEncryptionKey(), analyzeDiploma(), DiplomaAnalyzer, A4_MM, DIPLOMA_CONTENT_TYPES, DIPLOMA_FONT_SIZE, DIPLOMA_PLACES, DiplomaPlaceNumber (+55 more)
+
+### Community 36 - "timeline-model.ts"
+Cohesion: 0.06
+Nodes (56): pool(), AgeTimeline(), edgeKey(), edgeTarget(), endDrag(), moveDrag(), onPointerMove(), AgeTimelineProps (+48 more)
+
+### Community 37 - "hub-snapshot.test.ts"
+Cohesion: 0.04
+Nodes (54): getDefaultDb(), generateTournamentId(), NO_TOURNAMENT_ID, closeDb(), createDb(), createPool(), errorCode(), withDatabase() (+46 more)
+
+### Community 38 - "DetectionsScreen.tsx"
+Cohesion: 0.06
+Nodes (59): activeFor(), Confirm(), send(), DecisionControls(), PersonDecision(), Props, ADR-0015, body() (+51 more)
+
+### Community 39 - "buffet/service.ts"
+Cohesion: 0.06
+Nodes (61): clearAppCookie(), EnforcedCookieOptions, getCookieOptions(), SECURE_COOKIE_ATTRIBUTES, setAppCookie(), getRefereeCookieSecret(), emitServing(), routeTournament() (+53 more)
+
+### Community 40 - "rules/src/index.ts"
+Cohesion: 0.05
+Nodes (49): standingsFor(), listed(), sideOf(), RUL-008 Group ranking order, FinishedMatch, groupTable(), GroupTableRow, ADR-0005 (+41 more)
+
+### Community 41 - "refresh-roadmap.mjs"
 Cohesion: 0.06
 Nodes (60): ADR-0014, DEFAULT_ROOT, evaluateRequirements(), extractRequirementIds(), fetchIssue(), formatMarkdown(), gatherTicket(), gatherTicketFromIssue() (+52 more)
 
-### Community 46 - "template-service.ts"
+### Community 42 - "sponsors/service.ts"
 Cohesion: 0.07
-Nodes (57): BlobStore, getPinEncryptionKey(), A4_MM, DIPLOMA_CONTENT_TYPES, DIPLOMA_FONT_SIZE, DIPLOMA_PLACES, DiplomaPlaceNumber, diplomaSlotSchema (+49 more)
+Nodes (53): StoredBlob, createLogoCache(), LOGO_CACHE_MAX_BYTES, FORMATS, invalid(), LOGO_FIELD, LOGO_MAX_BYTES, LOGO_MAX_SIDE_PX (+45 more)
 
-### Community 47 - "buffet-api.ts"
+### Community 43 - "errorResponse"
 Cohesion: 0.06
-Nodes (42): buffetKeys, BuffetPlayer, collator, confirmBuffetPlayer(), deviceHeaders(), fetchBuffetPlayer(), fetchBuffetPlayers(), fetchBuffetSession() (+34 more)
+Nodes (60): buildErrorBody(), errorResponse(), canAccessTournament(), requireApprovedAccount(), requireTournamentAccess(), TournamentEnv, requireInTournament(), createAuditRoutes() (+52 more)
 
-### Community 48 - "@playwright/test"
-Cohesion: 0.03
-Nodes (18): Division, expect, Division, expect, Player, expect, fakeServer(), json() (+10 more)
+### Community 44 - "compute.ts"
+Cohesion: 0.06
+Nodes (62): applyRecords(), lastSpotEntry(), newest(), outcomeOf(), standing(), byText(), ComputeInput, departuresOf() (+54 more)
 
-### Community 49 - "sign-out-outbox.ts"
+### Community 45 - "setup-model.ts"
+Cohesion: 0.09
+Nodes (54): mergeSettingsPatch(), BestOfTable(), BestOfTableProps, DivisionFormatPanel(), closeEditor(), readDivisions(), save(), DivisionFormatPanelProps (+46 more)
+
+### Community 46 - "TvScreen.tsx"
+Cohesion: 0.05
+Nodes (45): fakeLiveClient(), PublicTournamentInfo, FullscreenDocument, fullscreenSupported(), useFullscreen(), TV_PROJECTOR_STANDINGS, tvTablePages(), bracketGet (+37 more)
+
+### Community 47 - "real-server.test.ts"
+Cohesion: 0.05
+Nodes (29): LIVE_LIMITS, LiveClient, LiveClientOptions, LiveSocket, OnlineSource, TableState, connected(), last() (+21 more)
+
+### Community 48 - "buffet-api.ts"
+Cohesion: 0.06
+Nodes (41): buffetKeys, BuffetPlayer, collator, confirmBuffetPlayer(), deviceHeaders(), fetchBuffetPlayer(), fetchBuffetPlayers(), fetchBuffetSession() (+33 more)
+
+### Community 49 - "SetupScreen.tsx"
+Cohesion: 0.05
+Nodes (43): QueueSettingsPanel(), saveSetup(), changedDetails(), checkSetupForm(), formatSlovakDate(), isCalendarDate(), isSameDetails(), MAX_TEXT_LENGTH (+35 more)
+
+### Community 50 - "ref_node_child_process"
 Cohesion: 0.07
-Nodes (45): endOrganiserSession(), signOutBuffet(), handleSubmit(), busy(), discardWaiting(), hasWaiting(), inFlight, keepWaiting() (+37 more)
+Nodes (51): checkBranch(), checkTestRecord(), DEFAULT_BASE, DEFAULT_ROOT, derivePrRef(), HERE, isMain, main() (+43 more)
 
-### Community 50 - "DivisionsScreen.test.tsx"
+### Community 51 - "2-tv/code/app.js"
+Cohesion: 0.09
+Nodes (59): a(), Ae(), Be(), bn(), Bt(), Ce(), cn(), dn() (+51 more)
+
+### Community 52 - "2-tv/view/app.js"
+Cohesion: 0.09
+Nodes (59): a(), Ae(), Be(), bn(), Bt(), Ce(), cn(), dn() (+51 more)
+
+### Community 53 - "hub.ts"
+Cohesion: 0.05
+Nodes (43): getBuffetChannel(), actionSchema, buffetTournamentSchema, Client, clientAddress(), CLOSE_POLICY, CLOSE_RESTART, createLiveHub() (+35 more)
+
+### Community 54 - "TvTableCard.tsx"
+Cohesion: 0.08
+Nodes (46): marksOf(), Card(), Current, Dot(), FinishedSet(), FitText(), MatchCard(), nameOf() (+38 more)
+
+### Community 55 - "nickname.ts"
+Cohesion: 0.05
+Nodes (51): initialValues(), parseAge(), PlayerForm(), buildPlan(), check(), onKeyDown(), requestClose(), send() (+43 more)
+
+### Community 56 - "silent-failures.test.ts"
+Cohesion: 0.07
+Nodes (35): @aws-sdk/client-s3@^3.1193.0, assertKey(), assertPrefix(), BlobCallOptions, BlobStore, BlobStoreError, BlobStoreErrorCode, createBlobStoreFromEnv() (+27 more)
+
+### Community 57 - "StartPage.tsx"
 Cohesion: 0.04
-Nodes (44): fetchMembership(), DivisionsScreen(), poolSearch(), calls, divisions, fakeServer(), pid(), player() (+36 more)
+Nodes (43): adminRoutes, OPEN_SCREENS, router, routes, Call, calls, renderPage(), Row (+35 more)
 
-### Community 51 - "TablesPanel.tsx"
-Cohesion: 0.06
-Nodes (46): OffReason(), createTable(), deleteTable(), fetchTables(), RequestOptions, tablesKey, TablesRoute, withRequestId() (+38 more)
-
-### Community 52 - "AGENTS.md — repository rules"
-Cohesion: 0.03
-Nodes (55): 0. Read before every task, 1. The owner decides; you implement, 2. One issue → one branch → one PR → the owner merges, 3. Hard rules, 4. Verify before you push, 5. The learning loop (ADR 0003), 6. Where code goes, AGENTS.md — repository rules (+47 more)
-
-### Community 53 - "database/service.ts"
-Cohesion: 0.06
-Nodes (50): COPY_RE, DumpHandler, DumpSummary, DumpTable, InvalidDumpError, MIGRATIONS_TABLE, readDump(), summariseDump() (+42 more)
-
-### Community 54 - "createLiveClient"
+### Community 58 - "createLiveClient"
 Cohesion: 0.08
 Nodes (48): createLiveClient(), answered(), anyWatched(), apply(), backoff(), clearTimers(), closeSocket(), connect() (+40 more)
 
-### Community 55 - "exports/service.ts"
-Cohesion: 0.07
-Nodes (49): CSV_DELIMITER, csvCell(), toCsv(), UTF8_BOM, BRAND_LOGO_PATHS, BRAND_LOGO_VIEWBOX, baseName, cache (+41 more)
-
-### Community 56 - "queue.test-util.ts"
+### Community 59 - "block-dangerous-commands.mjs"
 Cohesion: 0.06
-Nodes (34): detectionWorker, Clock, createPace(), pick(), readyAt(), FAKE_PAUSE, Pace, Pause (+26 more)
+Nodes (45): GH_READ, ADR-0013, OWNERS, READONLY, segs, forcedWords(), forcePush(), GIT_VALUE_OPTIONS (+37 more)
 
-### Community 57 - "tieDecider.ts"
-Cohesion: 0.10
-Nodes (36): groupTieOutcome(), lastSpotOutcome(), wholeOrder(), RUL-010 A tie for the last qualifying spot is settled by a decider, settleDecided(), P(), ranks(), tie() (+28 more)
-
-### Community 58 - "run.ts"
-Cohesion: 0.08
-Nodes (45): callerDir(), main(), numberArg(), ParsedRun, parseRunArgs(), buildReport(), DeliveryResult, DeliveryTracker (+37 more)
-
-### Community 59 - "bracketAdvance.test.ts"
-Cohesion: 0.08
-Nodes (49): plan(), toRule(), SlotName, advance(), AdvanceRefusal, AdvanceResult, champion(), Filled (+41 more)
-
-### Community 60 - "table-tennis-tournament-prototype/package.json"
-Cohesion: 0.05
-Nodes (52): geist, geistMono, metadata, viewport, dependencies, @base-ui/react@^1.5.0, class-variance-authority@^0.7.1, clsx@^2.1.1 (+44 more)
+### Community 60 - "DivisionsScreen.tsx"
+Cohesion: 0.06
+Nodes (50): ConfirmDialog(), createDivision(), createNextPhase(), deleteDivision(), DivisionsRoutes, Json, membershipKey, mergeDivisions() (+42 more)
 
 ### Community 61 - "vekové-kategórie-—-turnajový-manažér/src/App.tsx"
-Cohesion: 0.06
-Nodes (37): App(), handleCreateCategory(), handleMergeGender(), handleReset(), handleShuffle(), handleToggleLang(), applyLinkedEdgeChange(), AppView (+29 more)
-
-### Community 62 - "server/package.json"
 Cohesion: 0.05
-Nodes (53): dependencies, @aws-sdk/client-s3@^3.1193.0, better-auth@^1.7.30, drizzle-orm@^0.45.4, @google/genai@^3.11.1, hono@^4.0.0, @hono/node-server@^2.1.11, nodemailer@^10.6.7 (+45 more)
+Nodes (40): App(), handleCreateCategory(), handleMergeGender(), handleReset(), handleShuffle(), handleToggleLang(), applyLinkedEdgeChange(), AppView (+32 more)
 
-### Community 63 - "divisions-model.ts"
+### Community 62 - "tieDecider.ts"
+Cohesion: 0.09
+Nodes (37): groupTieOutcome(), lastSpotOutcome(), wholeOrder(), RUL-010 A tie for the last qualifying spot is settled by a decider, settleDecided(), P(), ranks(), tie() (+29 more)
+
+### Community 63 - "sentry.test.tsx"
 Cohesion: 0.08
-Nodes (41): AgeInput(), CardProps, DELETE_REASON, DivisionCard(), escapeCloses(), MergeForm(), QuickActions, RenameForm() (+33 more)
+Nodes (48): dropEarlyReports(), earlyErrors, flushEarlyReports(), InitOptions, initSentry(), isHttpDsn(), keepEarly(), answerOf() (+40 more)
 
 ### Community 64 - "timeline-edit-model.ts"
 Cohesion: 0.08
-Nodes (43): newDivisionId(), askMerge(), runEdit(), splitDone(), timelineEditFor(), inPhase(), run(), withPhase() (+35 more)
+Nodes (45): newDivisionId(), askMerge(), quickMergeSex(), splitDone(), timelineEditFor(), inPhase(), run(), withPhase() (+37 more)
 
-### Community 65 - "rules/src/index.ts"
+### Community 65 - "LifecyclePanel.tsx"
 Cohesion: 0.08
-Nodes (39): swapBlockedHeads(), inPlayBlock(), mayCross(), onBoth(), SwapBlockedHeadsOptions, SwapBlockedHeadsResult, TableHeadOutcome, [JANA, PETER, MARTINA, JURAJ, LUCIA, TOMAS, ZUZANA, MICHAL] (+31 more)
+Nodes (46): completeTournament(), startTournament(), LifecycleFacts, LifecycleKind, LifecycleStatus, Missing, openDivisionCount(), refusedOutcome() (+38 more)
 
-### Community 66 - "bergerRounds"
+### Community 66 - "actions.ts"
 Cohesion: 0.06
-Nodes (41): DealPlan, GroupTableChange, MatchMove, planDeal(), busyWindows(), left(), onTable(), playOrder() (+33 more)
+Nodes (54): latestPlayerEntry(), checkableIds(), checkAll(), checkPlayer(), Confirmation, decide(), DetectionActor, licenceName() (+46 more)
 
-### Community 67 - "QualifierRuleForm.test.tsx"
-Cohesion: 0.07
-Nodes (40): QualifiersView, Answer, Call, fakeServer(), json(), groupOf(), groupTiedView(), NAMES (+32 more)
-
-### Community 68 - "TvTableCard.tsx"
-Cohesion: 0.09
-Nodes (42): Card(), Current, Dot(), FinishedSet(), FitText(), MatchCard(), elapsed(), nameOf() (+34 more)
-
-### Community 69 - "sentry.test.tsx"
+### Community 67 - "sign-out-outbox.ts"
 Cohesion: 0.08
-Nodes (47): dropEarlyReports(), earlyErrors, flushEarlyReports(), InitOptions, initSentry(), isHttpDsn(), keepEarly(), answerOf() (+39 more)
+Nodes (42): RefereePinScreen(), handleSubmit(), busy(), clearDiscardedNotice(), discardWaiting(), hasWaiting(), inFlight, isRefusal() (+34 more)
 
-### Community 70 - "TvScreen.tsx"
-Cohesion: 0.06
-Nodes (33): PublicTables, tvTablePages(), Current, inPlay(), iso(), standingsGet, T0, tablesGet (+25 more)
-
-### Community 71 - "sstz-page.ts"
-Cohesion: 0.08
-Nodes (43): licenceDate(), attribute(), Card, clean(), decodeEntities(), Element, ENTITIES, INLINE_TAGS (+35 more)
-
-### Community 72 - "SponsorsPanel.tsx"
-Cohesion: 0.09
-Nodes (42): logoAddress(), sponsorsKey(), bodyOf(), FORM_FIELDS, formOf(), invalidFields(), LOGO_ACCEPT, LOGO_MAX_BYTES (+34 more)
-
-### Community 73 - "blob-store.ts"
-Cohesion: 0.09
-Nodes (32): assertKey(), assertPrefix(), BlobCallOptions, BlobStoreError, BlobStoreErrorCode, createBlobStoreFromEnv(), createMemoryBlobStore(), createR2BlobStore() (+24 more)
-
-### Community 74 - "RulesDialog.tsx"
-Cohesion: 0.08
-Nodes (41): effectiveGroupCount(), DEFAULT_GROUP_SIZE, RuleChange, ruleChange(), RuleProblem, SMALL_DIVISION_LIMIT, checkSizing(), formatChange() (+33 more)
-
-### Community 75 - "public-api.ts"
-Cohesion: 0.07
-Nodes (40): PublicFixture, Division, FINAL, Group, GroupCard(), GroupsTab(), Mark, Row (+32 more)
-
-### Community 76 - "client.ts"
-Cohesion: 0.09
-Nodes (37): Action, documentVisibility, LIVE_LIMITS, LiveConnectionState, LivePlayerHandlers, LivePlayerStatus, LiveTableLoader, LiveTableStatus (+29 more)
-
-### Community 77 - "README.md"
+### Community 68 - "table-tennis-tournament-prototype/package.json"
 Cohesion: 0.05
-Nodes (31): Purpose, Spec: detection of registered players, Purpose, Spec: divisions and groups, Purpose, Spec: platform, Purpose, Spec: playoffs (+23 more)
+Nodes (52): geist, geistMono, metadata, viewport, dependencies, @base-ui/react@^1.5.0, class-variance-authority@^0.7.1, clsx@^2.1.1 (+44 more)
 
-### Community 78 - "search-cache.test.ts"
+### Community 69 - "admin-console.tsx"
+Cohesion: 0.06
+Nodes (38): AdminGroup, AdminIssue, AdminPage, AdultPoolSetup(), AgeBandEditor(), AuditEntry, BergerFixture, csvEscape() (+30 more)
+
+### Community 70 - "scoring.ts"
 Cohesion: 0.08
-Nodes (36): FAKE_PEOPLE, REGISTER_FAILURES, REGISTER_PAGE_SIZE, RegisterAnswer, RegisterFailure, DetectedPerson, detectionDecisionEnum, detectionStateEnum (+28 more)
+Nodes (47): countByRules(), countSides(), isBestOf(), NONE, SetsWonBySide, setsWonBySide(), Side, StoredMatchForSets (+39 more)
 
-### Community 79 - "use-start-preview.ts"
-Cohesion: 0.10
-Nodes (37): generateDivisionGroupsAndDraw(), fetchDivisions(), fetchStartPlayers(), LeftOutPlayer, StartPlayer, startPlayersKey, fixedPlaces(), groupLetter() (+29 more)
+### Community 71 - "setup-api.ts"
+Cohesion: 0.09
+Nodes (40): PanelHeading(), LifecycleReply, LifecyclePanelProps, MatchFormatPanelProps, PanelNoticeValue, ShownNotice, usePanelNotice(), checkRegistrationForm() (+32 more)
+
+### Community 72 - "BracketBoard.tsx"
+Cohesion: 0.08
+Nodes (44): BracketLayout, Connector, layoutBracket(), feeder(), place(), slotCentre(), unitsOf(), part() (+36 more)
+
+### Community 73 - "lifecycle-real-server.test.tsx"
+Cohesion: 0.06
+Nodes (36): useDialogBehaviour(), sendRegistrationAction(), registerPath(), registrationAddress(), QrCode(), RegistrationLargeView(), Attempt, Kind (+28 more)
+
+### Community 74 - "bracketAdvance.test.ts"
+Cohesion: 0.08
+Nodes (46): SlotName, advance(), AdvanceRefusal, AdvanceResult, champion(), Filled, MatchRow, MatchStatus (+38 more)
+
+### Community 75 - "divisions-model.ts"
+Cohesion: 0.08
+Nodes (37): ActionKind, AgeInput(), CardProps, DELETE_REASON, DivisionCard(), escapeCloses(), MergeForm(), QuickActions (+29 more)
+
+### Community 76 - "sstz-page.ts"
+Cohesion: 0.08
+Nodes (42): licenceDate(), attribute(), Card, clean(), decodeEntities(), Element, ENTITIES, INLINE_TAGS (+34 more)
+
+### Community 77 - "client.ts"
+Cohesion: 0.08
+Nodes (38): Action, defaultUrl(), documentVisibility, LiveConnectionState, LivePlayerHandlers, LivePlayerStatus, LiveTableStatus, LiveWatch (+30 more)
+
+### Community 78 - "exports/service.ts"
+Cohesion: 0.08
+Nodes (41): tournamentOf(), CSV_DELIMITER, csvCell(), toCsv(), UTF8_BOM, BRAND_LOGO_PATHS, BRAND_LOGO_VIEWBOX, loadDivisionExportLabels() (+33 more)
+
+### Community 79 - "computeQualifiers"
+Cohesion: 0.06
+Nodes (41): groupsOf(), player(), started(), advancingRule(), bracketCanBeConfirmed(), computeQualifiers(), decidedSeeds(), refOf() (+33 more)
 
 ### Community 80 - "choppa-—-práve-pri-stole/package.json"
 Cohesion: 0.06
@@ -998,1061 +1014,1065 @@ Nodes (48): dependencies, dotenv@^17.2.3, express@^4.21.2, @google/genai@^2.4.0,
 Cohesion: 0.06
 Nodes (48): dependencies, dotenv@^17.2.3, express@^4.21.2, @google/genai@^2.4.0, lucide-react@^0.546.0, react@^19.0.1, react-dom@^19.0.1, @tailwindcss/vite@^4.3.3 (+40 more)
 
-### Community 82 - "diploma-templates/__tests__/routes.test.ts"
-Cohesion: 0.08
-Nodes (22): DEFAULT_MIGRATIONS_FOLDER, withTemplateApp(), t, A4, Db, PLACED, PRIVATE, privateFieldsIn() (+14 more)
+### Community 82 - "DivisionsScreen.test.tsx"
+Cohesion: 0.05
+Nodes (32): DivisionsScreen(), poolSearch(), calls, divisions, fakeServer(), pid(), player(), players (+24 more)
 
-### Community 83 - "ImportDialog.tsx"
-Cohesion: 0.08
-Nodes (36): executeImport(), ImportInput, ImportPreviewRow, ImportResult, ImportRowStatus, previewImport(), checkImportText(), decodeImportBytes() (+28 more)
-
-### Community 84 - "package.json"
+### Community 83 - "package.json"
 Cohesion: 0.06
 Nodes (46): ADR-0003, RULES_RESTRICTED_GLOBALS, RULES_RESTRICTED_IMPORTS, description, devDependencies, eslint@^10.17.0, eslint-config-prettier@^10.2.0, @eslint/js@^10.0.1 (+38 more)
 
-### Community 85 - "ref_node_os"
-Cohesion: 0.07
-Nodes (30): REPO_ROOT, ROLE, GH_READ, ADR-0013, OWNERS, READONLY, segs, bodies (+22 more)
+### Community 84 - "README.md"
+Cohesion: 0.05
+Nodes (31): Purpose, Spec: admin console, Purpose, Spec: buffet, Purpose, Spec: dashboard and TV mode, Purpose, Spec: detection of registered players (+23 more)
 
-### Community 86 - "guide/README.md"
+### Community 85 - "gemini-analyzer.ts"
+Cohesion: 0.07
+Nodes (34): AnalyzerAnswer, analyzerAnswerSchema, createFakeDiplomaAnalyzer(), DIPLOMA_ANALYSIS_TIMEOUT_MS, DIPLOMA_FONT_SIZE_PT, DIPLOMA_PAGE_MARGIN_MM, DiplomaAnalysis, DiplomaAnalysisUnavailableError (+26 more)
+
+### Community 86 - "docs/README.md"
+Cohesion: 0.05
+Nodes (37): Adding or updating a design, design/v0 — the screen designs (owner-owned, read-only for agents), Known differences from the spec (the spec wins), The prototype, Divisions, Fixtures: Berger tables, Groups, Match format (+29 more)
+
+### Community 87 - "print-on-template.test.ts"
+Cohesion: 0.08
+Nodes (34): pdfjs-dist@^6.5.438, DiplomaContentType, DiplomaSlot, A4_PT, DIPLOMA_NAME_FONT_FILE, DiplomaBackground, DiplomaNameStyle, embedDiplomaFont() (+26 more)
+
+### Community 88 - "SupportSettingsPanel.tsx"
+Cohesion: 0.09
+Nodes (29): checkSupport(), resolveSupport(), PanelNotice(), checkSupportForm(), MAX_RECIPIENT_LENGTH, MAX_SUPPORT_TEXT_LENGTH, SupportField, SupportForm (+21 more)
+
+### Community 89 - "use-start-preview.ts"
+Cohesion: 0.10
+Nodes (34): fetchDivisions(), SMALL_DIVISION_LIMIT, fetchStartPlayers(), LeftOutPlayer, StartPlayer, startPlayersKey, fixedPlaces(), groupLetter() (+26 more)
+
+### Community 90 - "SponsorsPanel.tsx"
+Cohesion: 0.11
+Nodes (39): createSponsor(), deleteSponsor(), fetchSponsors(), logoAddress(), orderSponsors(), removeLogo(), route(), sponsorOf() (+31 more)
+
+### Community 91 - "guide/README.md"
 Cohesion: 0.12
 Nodes (5): Moving a division through its stages, Player: your page from the personal link, Spectators and players: the public site's tabs, Referee: the match list and starting a match, Organisers: the TV screen for the projector
 
-### Community 87 - "Runbook: set up the servers, Cloudflare and secrets"
+### Community 92 - "Runbook: set up the servers, Cloudflare and secrets"
 Cohesion: 0.04
 Nodes (45): 1.1 Save the old records, 1.2 Add the domain to Cloudflare, 1.3 Compare every record and set it to DNS only, 1.4 Check Cloudflare's name servers before the switch, 1.5 Switch the name servers, 1.6 Check mail after the move, 1.7 Go back, 2.0 The Ansible route, from WSL (normal way) (+37 more)
 
-### Community 88 - "tv-fit.spec.ts"
+### Community 93 - "tv-fit.spec.ts"
 Cohesion: 0.07
 Nodes (37): ADMIN_PASSWORD, checkProjector(), confirmSet(), controlsProblems(), finish(), finishDecider(), FIRST, freePort() (+29 more)
 
-### Community 89 - ".constructor"
+### Community 94 - "RulesDialog.tsx"
+Cohesion: 0.11
+Nodes (37): checkRule(), DEFAULT_GROUP_SIZE, isOpenEnd(), OPEN_END_AGE, RuleChange, ruleChange(), RuleValues, checkSizing() (+29 more)
+
+### Community 95 - "use-scoring.ts"
 Cohesion: 0.08
-Nodes (27): createTestApp(), deleteUnplayedMatches(), hasPlayed(), leaveCategory(), refuse(), nextPosition(), relocateOne(), relocatePlayersAfterLock() (+19 more)
+Nodes (38): rememberStoredResult(), registerScoringScreen(), canUndo(), FinishedSet, Refusal, retryDelayMs(), TapReply, UndoReply (+30 more)
 
-### Community 90 - "gemini-analyzer.ts"
+### Community 96 - "src/app.js"
 Cohesion: 0.08
-Nodes (32): analyzeDiploma(), AnalyzerAnswer, analyzerAnswerSchema, createFakeDiplomaAnalyzer(), DIPLOMA_ANALYSIS_TIMEOUT_MS, DIPLOMA_FONT_SIZE_PT, DIPLOMA_PAGE_MARGIN_MM, DiplomaAnalysis (+24 more)
+Nodes (38): alike(), answer(), app, asked, ball, box(), calm(), copy() (+30 more)
 
-### Community 91 - "MatchEditorDialog.tsx"
-Cohesion: 0.07
-Nodes (30): BracketEffect, EditableMatch, EditBody, EditStatus, fetchEditableMatch(), KnockOnPreview, matchEditorKey(), MatchRoutes (+22 more)
-
-### Community 92 - "use-timeout.ts"
-Cohesion: 0.07
-Nodes (34): MatchOutcomePath, MatchTimers(), formatElapsed(), recordServerTime(), resetServerClock(), serverClockOffset(), serverNow(), SERVER_NOW (+26 more)
-
-### Community 93 - "tap-send.ts"
-Cohesion: 0.05
-Nodes (38): isRefusal(), trackRequest(), ConfirmReply, FinishedSet, ActionOutcome, ConfirmOutcome, FinishOutcome, requestAction() (+30 more)
-
-### Community 94 - "ref_node_fs"
-Cohesion: 0.08
-Nodes (25): buildCspHeader(), securityHeaders(), sentryIngestOrigin(), assertSecurityHeaders(), compareSlovak(), slovakCollator, sortSlovak(), explain() (+17 more)
-
-### Community 95 - "Requirements"
-Cohesion: 0.07
-Nodes (35): computeDivisionSuggestion(), drawnDivisionIds(), normalizeSexForRules(), startSet(), takeStartSet(), createMatch(), ADM-019 Club players are shown and explained around the mark, DIV-002 The app suggests how to split the pool (+27 more)
-
-### Community 96 - "PlayerPage.tsx"
+### Community 97 - "PlayerPage.tsx"
 Cohesion: 0.12
 Nodes (38): recordPlayerServerDate(), awaitingTable(), calledKey(), CalledView, calledView(), divisionCompleted(), GroupView, groupView() (+30 more)
 
-### Community 97 - "sw.test.ts"
+### Community 98 - "sw.test.ts"
 Cohesion: 0.07
 Nodes (25): BYPASS_PATHS, CACHE_PREFIX, cacheNameFor(), decide(), ExtendableEventLike, FetchDecision, FetchEventLike, installShellWorker() (+17 more)
 
-### Community 98 - "admin-screens.tsx"
-Cohesion: 0.11
-Nodes (36): Screen map, Page(), AdminAuditOption, AdminBergerFixture, AdminDivisionOption, AdminGroupOption, AdminIssueOption, AuditView() (+28 more)
-
-### Community 99 - "finish-match.test.ts"
-Cohesion: 0.05
-Nodes (16): addMatch(), addPool(), listen(), Listener, MatchOpts, NAMES, newPlayer(), TestDb (+8 more)
+### Community 99 - "tables/routes.ts"
+Cohesion: 0.06
+Nodes (34): resolveTournamentId(), routeTournamentId(), loadMatchesExportLabels(), createAdminExportRoutes(), defaultExportLanguage, exportFilename(), exportMatchesCsv(), pointsText() (+26 more)
 
 ### Community 100 - "Table Tennis Tournament App – Product Spec v0.3"
 Cohesion: 0.05
 Nodes (41): 10. Admin console, 11.1 TV mode, 11. Live dashboard, 12. Data model, 13. Non-functional requirements and privacy, 14. Screen inventory, 15. MVP versus later, 16. Language and localisation (+33 more)
 
-### Community 101 - "CreateTournamentScreen.tsx"
+### Community 101 - "sync.mjs"
+Cohesion: 0.06
+Nodes (34): AG_MODEL, AG_TOOLS, agents, CHECK, CLAUDE_MODEL, CLAUDE_TOOLS, EDIT_RULES, frontmatter() (+26 more)
+
+### Community 102 - "tap-queue.ts"
 Cohesion: 0.09
-Nodes (30): SetupProblem, dropTournamentAnswers(), KEPT, CreateTournamentScreen(), submit(), Field, FIELD_ID, fieldOf() (+22 more)
+Nodes (38): BestOf, canConfirm(), canFinish(), canTap(), clearHold(), confirmedFromMatch(), confirmedFromSeed(), confirmRefusalKind() (+30 more)
 
-### Community 102 - "docs/README.md"
-Cohesion: 0.05
-Nodes (33): Divisions, Fixtures: Berger tables, Groups, Match format, Per-table queues, Qualification and brackets, Rules and algorithms, Standings (+25 more)
-
-### Community 103 - "idempotency/service.ts"
-Cohesion: 0.10
-Nodes (33): decryptReply(), derive(), ENCRYPTED_PREFIX, encryptReply(), replyAad(), replyKey(), serverSecret(), BODILESS_STATUSES (+25 more)
-
-### Community 104 - "StartPage.tsx"
-Cohesion: 0.07
-Nodes (29): fetchSoleTournamentId(), PublicTournamentListItem, SOLE_TOURNAMENT_TIMEOUT_MS, soleTournamentId(), startKeys, tournamentTablesHref(), usePublicTournaments(), DEMO (+21 more)
-
-### Community 105 - "choppa-—-práve-pri-stole/src/App.tsx"
-Cohesion: 0.11
-Nodes (25): App(), loadPrefs(), ProjectorPrefs, BottomControlBar(), BottomControlBarProps, ChoppaLogo(), ChoppaLogoProps, formatDuration() (+17 more)
-
-### Community 106 - "with"
+### Community 103 - "with"
 Cohesion: 0.06
 Nodes (39): if, outputs, runs-on, steps, timeout-minutes, if, needs, permissions (+31 more)
 
-### Community 107 - "admin-console.tsx"
+### Community 104 - "lib/rpc.ts"
 Cohesion: 0.08
-Nodes (32): AdminGroup, AdminIssue, AdminPage, AuditEntry, BergerFixture, csvEscape(), DivisionRow, groupsFromPlayers() (+24 more)
+Nodes (24): AppType, createApiClient(), consoleTournamentId(), currentConsoleTournamentId(), NOT_PER_TOURNAMENT, scopeConsoleUrl(), api, createTypedApiClient() (+16 more)
 
-### Community 108 - "getPublicStandings"
+### Community 105 - "shoot.mjs"
 Cohesion: 0.10
-Nodes (32): getTableSnapshot(), groupTable(), publicCut(), getPublicBracket(), groupGames(), getPublicMatches(), createPublicRoutes(), createTournamentPublicRoutes() (+24 more)
+Nodes (30): rulesRoot, tscBin, ADR-0017, ask(), install(), look(), playwright(), reach() (+22 more)
 
-### Community 109 - "DiplomaTemplateCard.tsx"
+### Community 106 - "DiplomaTemplateCard.tsx"
 Cohesion: 0.13
 Nodes (35): checkDiplomaFiles(), deleteDiplomaTemplate(), DIPLOMA_ACCEPT, DIPLOMA_MAX_BYTES, DIPLOMA_PLACES, DiplomaDraft, DiplomaPlace, diplomaTemplateKey() (+27 more)
 
-### Community 110 - "refresh"
+### Community 107 - "choppa-—-práve-pri-stole/src/App.tsx"
+Cohesion: 0.12
+Nodes (25): App(), loadPrefs(), ProjectorPrefs, BottomControlBar(), BottomControlBarProps, ChoppaLogo(), ChoppaLogoProps, formatDuration() (+17 more)
+
+### Community 108 - "refresh"
 Cohesion: 0.07
 Nodes (37): if, permissions, runs-on, steps, timeout-minutes, cancel-in-progress, group, GITHUB_TOKEN (+29 more)
 
-### Community 111 - "createDb"
-Cohesion: 0.10
-Nodes (22): getDefaultDb(), DATABASE_URL_MISSING_MESSAGE, requireDatabaseUrl(), closeDb(), createDb(), createPool(), errorCode(), withDatabase() (+14 more)
+### Community 109 - "ref_node_os"
+Cohesion: 0.06
+Nodes (20): realFolder, ANSWERS, CLUSTER, dirs, GENERATED, NODE_ENV_EXAMPLE, PROD_ENV_EXAMPLE, REPO_ROOT (+12 more)
 
-### Community 112 - "AuditScreen.tsx"
+### Community 110 - "playoffs/routes.ts"
+Cohesion: 0.10
+Nodes (34): listUnplayedGroupMatches(), loadDivisionBracket(), actorOf(), createPlayoffsRoutes(), CompleteDivisionInput, completeDivisionSchema, ConfirmBracketInput, confirmBracketSchema (+26 more)
+
+### Community 111 - "AuditScreen.tsx"
 Cohesion: 0.10
 Nodes (26): AUDIT_PAGE_SIZE, AuditEntry, AuditFilter, auditKey(), auditMatchesKey(), AuditMatchOption, AuditPage, auditPlayersKey() (+18 more)
 
-### Community 113 - "Runbook: the production cluster"
-Cohesion: 0.05
-Nodes (37): T, 10. The single-node fallback (`compose/production.yml`), 11. Event-day rules (29 December), 1. Order, 2.1 Three VMs, each on a different physical host (PLT-015 item 1), 2.2 Direct LAN networking (replaces Tailscale for this stage), 2.3 Cloudflare: one tunnel, one public hostname, 2.4 The backup bucket (PLT-007, PRV-006 item 2) (+29 more)
+### Community 112 - "queueChange.ts"
+Cohesion: 0.11
+Nodes (27): swapBlockedHeads(), inPlayBlock(), mayCross(), onBoth(), SwapBlockedHeadsOptions, SwapBlockedHeadsResult, TableHeadOutcome, [JANA, PETER, MARTINA, JURAJ, LUCIA, TOMAS, ZUZANA, MICHAL] (+19 more)
 
-### Community 114 - "standings-model.ts"
-Cohesion: 0.08
-Nodes (34): checkStandingsForm(), DEFAULT_STANDINGS, isStoredCriterion(), parsePoints(), StandingsForm, standingsOf(), standingsPatch(), StandingsProblem (+26 more)
-
-### Community 115 - "selftest.mjs"
-Cohesion: 0.08
-Nodes (32): AGENT_GUARDS, antigravity(), CASES, checks, CO, fakePnpm, GLOBAL, globRe() (+24 more)
-
-### Community 116 - "render.test.ts"
+### Community 113 - "database/service.ts"
 Cohesion: 0.10
-Nodes (29): pdf-lib@^1.17.1, @pdf-lib/fontkit@^1.1.1, DiplomaContentType, DiplomaSlot, A4_PT, createDiplomaDocument(), DIPLOMA_NAME_FONT_FILE, DiplomaBackground (+21 more)
+Nodes (34): ownClient(), createDatabaseRoutes(), limit(), requireFileType(), requireRequestId(), announce(), asRefusal(), COPY_LOCK_KEY (+26 more)
 
-### Community 117 - "tasks"
+### Community 114 - "tasks"
 Cohesion: 0.06
 Nodes (35): fail_msg, quiet, success_msg, that, argv, backups_line, cmd, executable (+27 more)
 
-### Community 118 - "graph.test.mjs"
+### Community 115 - "RefereeConsole"
+Cohesion: 0.10
+Nodes (27): RefereePage(), formatTimer(), GameScore, matchForTable(), playerFullName(), RefereeConsole(), adjustPoint(), changePoints() (+19 more)
+
+### Community 116 - "server/app.ts"
+Cohesion: 0.08
+Nodes (30): app, routes, bergerMatchSchema, boundaryModeSchema, bracketFormatSchema, bulkDeleteSchema, bulkImportPlayersSchema, bulkStatusSchema (+22 more)
+
+### Community 117 - "graph.test.mjs"
 Cohesion: 0.11
 Nodes (31): ADR-0004, buildGraph(), changedGraphFiles(), DEFAULT_ROOT, FILES, installArgs(), installInCloud(), localBin() (+23 more)
 
-### Community 119 - "referee-full-match.spec.ts"
-Cohesion: 0.09
-Nodes (28): confirmSetBodySchema, finishMatchBodySchema, startMatchBodySchema, tapBodySchema, undoBodySchema, apply(), applyConfirm(), applyFinish() (+20 more)
+### Community 118 - "Runbook: the production cluster"
+Cohesion: 0.06
+Nodes (36): 10. The single-node fallback (`compose/production.yml`), 11. Event-day rules (29 December), 1. Order, 2.1 Three VMs, each on a different physical host (PLT-015 item 1), 2.2 Direct LAN networking (replaces Tailscale for this stage), 2.3 Cloudflare: one tunnel, one public hostname, 2.4 The backup bucket (PLT-007, PRV-006 item 2), 2.5 The age key pair (+28 more)
 
-### Community 120 - "lib/rpc.ts"
-Cohesion: 0.09
-Nodes (23): createApiClient(), consoleTournamentId(), currentConsoleTournamentId(), NOT_PER_TOURNAMENT, scopeConsoleUrl(), api, createTypedApiClient(), customFetch() (+15 more)
+### Community 119 - "qualifiers.ts"
+Cohesion: 0.10
+Nodes (29): RUL-009 Qualifiers and the cross-group ranking, applyDecidedOrders(), cutPositions(), eligibleTiesOnly(), order(), GroupTieSide, groupTieSide(), orderGroupTie() (+21 more)
 
-### Community 121 - "environment"
+### Community 120 - "queue.test-util.ts"
+Cohesion: 0.09
+Nodes (20): Clock, createPace(), pick(), readyAt(), FAKE_PAUSE, Pace, Pause, SSTZ_PAUSE (+12 more)
+
+### Community 121 - "Requirements"
+Cohesion: 0.09
+Nodes (29): computeDivisionSuggestion(), normalizeSexForRules(), startSet(), createMatch(), ADM-019 Club players are shown and explained around the mark, DIV-001 Default divisions with editable rules, DIV-002 The app suggests how to split the pool, DIV-003 The admin reshapes divisions until groups lock (+21 more)
+
+### Community 122 - "CreateTournamentScreen.tsx"
+Cohesion: 0.10
+Nodes (26): isPlatformAdmin(), dropTournamentAnswers(), KEPT, Field, FIELD_ID, ADR-0015, fakeServer(), Handler (+18 more)
+
+### Community 123 - "Standings.test.tsx"
+Cohesion: 0.10
+Nodes (24): checkStandingsForm(), DEFAULT_STANDINGS, isStoredCriterion(), moveCriterion(), parsePoints(), StandingsForm, standingsOf(), standingsPatch() (+16 more)
+
+### Community 124 - "environment"
 Cohesion: 0.06
 Nodes (35): environment, ADMIN_1_EMAIL, ADMIN_1_NAME, ADMIN_1_PASSWORD, ADMIN_2_EMAIL, ADMIN_2_NAME, ADMIN_2_PASSWORD, APP_ORIGIN (+27 more)
 
-### Community 122 - "vekové-kategórie-—-turnajový-manažér/src/types/tournament.ts"
-Cohesion: 0.11
-Nodes (28): BracketView(), BracketViewProps, GroupsView(), GroupsViewProps, areAllCategoryGroupsFinished(), BergerMatch, buildGroupsForCategory(), buildPlayoffBracket() (+20 more)
-
-### Community 123 - "RefereeConsole"
-Cohesion: 0.10
-Nodes (25): RefereePage(), formatTimer(), GameScore, matchForTable(), playerFullName(), RefereeConsole(), adjustPoint(), changePoints() (+17 more)
-
-### Community 124 - "public-live-scores.spec.ts"
-Cohesion: 0.09
-Nodes (24): admin(), ADMIN_PASSWORD, followOneMatch(), cells(), standing(), freePort(), NAMES, openTabs() (+16 more)
-
-### Community 125 - "scoring.ts"
+### Community 125 - "choppa-tv-mode-2-playoff/src/App.tsx"
 Cohesion: 0.14
-Nodes (28): SetsWonBySide, finishMatch(), mutate(), applyUndo(), RUL-003 Undo steps back one point at a time to the start of the match, RUL-014 Walkovers and retirements produce a result, createMatchScoreState(), addPoint() (+20 more)
+Nodes (26): ProjectorPrefs, BottomControlBar(), BottomControlBarProps, SlideButtonItem, ChoppaLogo(), ChoppaLogoProps, formatDuration(), TableCard() (+18 more)
 
-### Community 126 - "hub.ts"
-Cohesion: 0.06
-Nodes (22): actionSchema, buffetTournamentSchema, Client, clientAddress(), CLOSE_POLICY, CLOSE_RESTART, HUB_ERROR_CODES, HUB_LIMITS (+14 more)
-
-### Community 127 - "shoot.mjs"
-Cohesion: 0.12
-Nodes (28): ADR-0017, ask(), install(), look(), playwright(), reach(), report(), SITES (+20 more)
-
-### Community 128 - "Runbook: the load test and the rehearsals"
-Cohesion: 0.06
-Nodes (33): 1.1 The guard as it is, 1.2 What the guard does not catch, 1.3 Habits, with pass or fail, 1. Keep seed and auto-play away from production, 2.1 Way A: an empty staging database and the load seed, 2.2 Way B: set it up in the admin console, 2.3 Make the staging database empty, 2. A prepared tournament on staging (+25 more)
-
-### Community 129 - "admin-diploma-template.spec.ts"
-Cohesion: 0.09
-Nodes (27): ADMIN_PASSWORD, blobCount(), crc32(), CRC_TABLE, diplomaPng(), DIPLOMAS, expect, expectA4Portrait() (+19 more)
-
-### Community 130 - "ref_node_test"
-Cohesion: 0.09
-Nodes (25): go(), KIT, main(), modelSize(), python, KIT, SCRIPT, attributes() (+17 more)
-
-### Community 131 - "next-issues.mjs"
-Cohesion: 0.12
-Nodes (22): applyChanges(), computeLabelChanges(), createGitHubClient(), extractClosingIssues(), main(), processEvent(), buildQueue(), DEFAULT_ROOT (+14 more)
-
-### Community 132 - "diploma-file.ts"
+### Community 126 - "diploma-file.ts"
 Cohesion: 0.11
 Nodes (25): CanvasLike, DIPLOMA_MAX_BYTES, DiplomaContentType, invalid(), isA4Portrait(), JPEG_MAGIC, PDF_MAGIC, PDF_RENDER_DEADLINE_MS (+17 more)
 
-### Community 133 - "environment"
+### Community 127 - "TvFinishedSets.test.tsx"
+Cohesion: 0.08
+Nodes (20): PublicTables, Current, inPlay(), iso(), standingsGet, T0, tablesGet, tournamentGet (+12 more)
+
+### Community 128 - "tv-sponsors.spec.ts"
+Cohesion: 0.09
+Nodes (21): add(), expect, expectFits(), chunk(), CRC, logoPng(), addSponsor(), buffet() (+13 more)
+
+### Community 129 - "public-live-scores.spec.ts"
+Cohesion: 0.09
+Nodes (24): admin(), ADMIN_PASSWORD, followOneMatch(), cells(), standing(), freePort(), NAMES, openTabs() (+16 more)
+
+### Community 130 - "SponsorsCard.test.tsx"
+Cohesion: 0.09
+Nodes (20): PublicSponsors, qrPayloadOf(), PlayerBuffetCard(), PlayerQrCard(), ADR-0015, PlayerThanksPopup(), ADR-0015, modulesOf() (+12 more)
+
+### Community 131 - "1-public-page/code/app.js"
+Cohesion: 0.13
+Nodes (29): at(), bs(), bt(), catchUp(), Cn(), drain(), fe(), force() (+21 more)
+
+### Community 132 - "admin-diploma-template.spec.ts"
+Cohesion: 0.09
+Nodes (27): ADMIN_PASSWORD, blobCount(), crc32(), CRC_TABLE, diplomaPng(), DIPLOMAS, expect, expectA4Portrait() (+19 more)
+
+### Community 133 - "selftest.mjs"
+Cohesion: 0.09
+Nodes (29): AGENT_GUARDS, antigravity(), CASES, checks, CO, fakePnpm, GLOBAL, globRe() (+21 more)
+
+### Community 134 - "next-issues.mjs"
+Cohesion: 0.12
+Nodes (22): applyChanges(), computeLabelChanges(), createGitHubClient(), extractClosingIssues(), main(), processEvent(), buildQueue(), DEFAULT_ROOT (+14 more)
+
+### Community 135 - "sk/index.ts"
+Cohesion: 0.07
+Nodes (6): errors(), ErrorTranslationKey, translateErrorCode(), skResources, i18next, CustomTypeOptions
+
+### Community 136 - "use-stage-move.ts"
+Cohesion: 0.10
+Nodes (21): lockDivisionStage(), LockReply, playersKey, startDivisionStage(), StartReply, ConfirmLine, confirmLines(), GroupSize (+13 more)
+
+### Community 137 - "RefereePinPanel.tsx"
+Cohesion: 0.09
+Nodes (20): PinChangeWarning(), ADR-0015, RefereePinPanel(), send(), submit(), typed(), RefereePinPanelProps, Restore (+12 more)
+
+### Community 138 - "sponsors-model.ts"
+Cohesion: 0.13
+Nodes (23): SponsorCategoryName(), SponsorMark(), bodyOf(), formOf(), groupByCategory(), invalidFields(), LOGO_MAX_BYTES, MAX_SPONSORS (+15 more)
+
+### Community 139 - "environment"
 Cohesion: 0.06
 Nodes (32): environment, ADMIN_1_EMAIL, ADMIN_1_NAME, ADMIN_1_PASSWORD, ADMIN_2_EMAIL, ADMIN_2_NAME, ADMIN_2_PASSWORD, APP_ORIGIN (+24 more)
 
-### Community 134 - "hetzner.sh"
+### Community 140 - "hetzner.sh"
 Cohesion: 0.09
 Nodes (30): die(), full_sha(), host_var(), latest_sha(), need_inventory(), play(), hetzner.sh script, usage() (+22 more)
 
-### Community 135 - "open-pr.mjs"
+### Community 141 - "open-pr.mjs"
 Cohesion: 0.12
 Nodes (24): extractClosingIssues(), extractDocsRefsIssue(), extractRequirementIds(), extractSection(), fetchIssue(), isMain, lookupIssue(), main() (+16 more)
 
-### Community 136 - "sponsors/service.ts"
-Cohesion: 0.17
-Nodes (25): createSponsorsRoutes(), logoInvalid(), readLogo(), audit(), AuditKind, consoleSponsor(), createSponsor(), deleteSponsor() (+17 more)
+### Community 142 - "TablesPanel.tsx"
+Cohesion: 0.11
+Nodes (25): createTable(), deleteTable(), fetchTables(), RequestOptions, tablesKey, TablesRoute, withRequestId(), Operation (+17 more)
 
-### Community 137 - "playoffs-model.ts"
-Cohesion: 0.12
-Nodes (27): BracketBoard(), columnLabel(), isFinal(), renderMatch(), roundText(), slotText(), BracketMatch, LastSpotDecider (+19 more)
-
-### Community 138 - "web/src/main.tsx"
-Cohesion: 0.12
-Nodes (21): api, entryOf(), SnapshotAnswer, snapshotLoader(), playing, FetchConfig, loadPublicConfig(), PUBLIC_CONFIG_TIMEOUT_MS (+13 more)
-
-### Community 139 - "personal-link.ts"
-Cohesion: 0.18
-Nodes (25): defaultUrl(), buildPersonalLink(), clearStoredPersonalLink(), extractTokenFromPersonalLink(), getHandedOverPersonalToken(), getStorage(), getStoredPersonalLink(), getStoredPersonalToken() (+17 more)
-
-### Community 140 - "environment"
+### Community 143 - "environment"
 Cohesion: 0.06
 Nodes (31): environment, ADMIN_1_EMAIL, ADMIN_1_NAME, ADMIN_1_PASSWORD, ADMIN_2_EMAIL, ADMIN_2_NAME, ADMIN_2_PASSWORD, APP_ORIGIN (+23 more)
 
-### Community 141 - "environment"
+### Community 144 - "environment"
 Cohesion: 0.06
 Nodes (31): environment, ADMIN_1_EMAIL, ADMIN_1_NAME, ADMIN_1_PASSWORD, ADMIN_2_EMAIL, ADMIN_2_NAME, ADMIN_2_PASSWORD, APP_ORIGIN (+23 more)
 
-### Community 142 - "server/app.ts"
+### Community 145 - "check-factory-docs.mjs"
+Cohesion: 0.11
+Nodes (24): check(), fakesApi(), findFakers(), LIST_PATH, main(), parseList(), repoRoot, routeMatchers() (+16 more)
+
+### Community 146 - "restore-script.test.ts"
+Cohesion: 0.10
+Nodes (19): DATABASE_URL_MISSING_MESSAGE, requireDatabaseUrl(), backUp(), COMPOSE_FILE, databases, databasesLike(), Lab, labs (+11 more)
+
+### Community 147 - "Requirements"
 Cohesion: 0.09
-Nodes (29): routes, bergerMatchSchema, boundaryModeSchema, bracketFormatSchema, bulkDeleteSchema, bulkImportPlayersSchema, bulkStatusSchema, categoryCreateSchema (+21 more)
+Nodes (28): listAuditEntries(), resolveTvTimeoutIcon(), formatDate(), formatDateTime(), formatDuration(), formatNumber(), formatRegistered(), formatTime() (+20 more)
 
-### Community 143 - "web-client-harness.ts"
+### Community 148 - "web-client-harness.ts"
 Cohesion: 0.10
 Nodes (9): createHarness(), EMAIL, EMAIL_TWO, loadClient(), NEW_PASSWORD, ORIGIN, PASSWORD, PASSWORD_TWO (+1 more)
 
-### Community 144 - "hub.test.ts"
-Cohesion: 0.09
-Nodes (16): attachLiveHub(), HubLimits, LiveHub, listTableIds(), startInstance(), Client, Ctx, Msg (+8 more)
+### Community 149 - "personal-link.ts"
+Cohesion: 0.19
+Nodes (24): buildPersonalLink(), clearStoredPersonalLink(), extractTokenFromPersonalLink(), getHandedOverPersonalToken(), getStorage(), getStoredPersonalLink(), getStoredPersonalToken(), handOverPersonalToken() (+16 more)
 
-### Community 145 - "TvControls.test.tsx"
-Cohesion: 0.09
-Nodes (20): active(), bar(), brackets(), button(), countdown(), dotNames(), dots(), match() (+12 more)
+### Community 150 - "3-registration/view/app.js"
+Cohesion: 0.15
+Nodes (24): Ae(), Be(), Ct(), De(), dn(), Ee(), Et(), fe() (+16 more)
 
-### Community 146 - "db-failover.test.ts"
+### Community 151 - "untranslated-strings.spec.ts"
+Cohesion: 0.08
+Nodes (21): expect, expectHeaderFits(), expectMenuFits(), WIDTHS, expect, expectReadable(), lowContrast(), routeTreeCoverage() (+13 more)
+
+### Community 152 - "referee-full-match.spec.ts"
+Cohesion: 0.11
+Nodes (23): apply(), applyConfirm(), applyFinish(), applyTap(), applyUndo(), Body, FakeServer, finishDialog() (+15 more)
+
+### Community 153 - "tournament-dashboard.tsx"
+Cohesion: 0.18
+Nodes (24): Screen map, Page(), ControlView(), DivisionsView(), ExportView(), durationLabel(), LiveTvMode(), winnerGames() (+16 more)
+
+### Community 154 - "mock-data.ts"
 Cohesion: 0.10
-Nodes (20): DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS, Ctx, quiet, startHop(), getTableChannel(), isMalformedStatementError(), LISTENER_MAX_DELAY_MS (+12 more)
+Nodes (24): RegisterPage(), groupsFromPlayers(), recalculatePlayers(), PlayerRegistration(), submit(), registeredNames, AgeBand, ageDivisionFor() (+16 more)
 
-### Community 147 - "tournament-site.test.tsx"
-Cohesion: 0.09
-Nodes (20): adminRoutes, OPEN_SCREENS, router, routes, Call, calls, renderPage(), Row (+12 more)
-
-### Community 148 - "sponsors/public-routes.ts"
-Cohesion: 0.10
-Nodes (24): StoredBlob, createLogoCache(), LOGO_CACHE_MAX_BYTES, createPublicSponsorRoutes(), logoUrl(), publicSponsors(), publicSponsorsSchema, tournamentId() (+16 more)
-
-### Community 149 - "dashboard/progress.ts"
-Cohesion: 0.14
-Nodes (16): PublicProgress, fetchProgress(), Progress, PROGRESS_RELOAD_MS, progressPercent(), useProgress(), ProgressBar(), ProgressWidget() (+8 more)
-
-### Community 150 - "AdminConsole"
+### Community 155 - "AdminConsole"
 Cohesion: 0.15
 Nodes (25): seedPlayers(), AdminPage(), AdminConsole(), addAgeBand(), autoAssignMatches(), autoShuffleGroups(), changeMatchTable(), createDivision() (+17 more)
 
-### Community 151 - "auto-play.ts"
-Cohesion: 0.13
-Nodes (27): AutoPlayOptions, AutoPlaySummary, DEFAULTS, hash32(), ListMatch, MatchList, matchRng(), nextStep() (+19 more)
-
-### Community 152 - "PlayerThanks.test.tsx"
+### Community 156 - "PlayerThanks.test.tsx"
 Cohesion: 0.11
 Nodes (18): playerServerNow(), resetPlayerClock(), PLAYER_BUFFET_POLL_MS, advance(), connection, FakeObserver, live, NOW (+10 more)
 
-### Community 153 - "PlayerRegistration.tsx"
-Cohesion: 0.08
-Nodes (17): ContactFields, FormState, NO_CONTACT_FIELDS, Window, RegistrationConfirmation(), mockNavigate, mockRegisterPost, mockNavigate (+9 more)
-
-### Community 154 - "two-tournaments.spec.ts"
+### Community 157 - "two-tournaments.spec.ts"
 Cohesion: 0.10
 Nodes (22): A, admin(), B, C, expect, expectNone(), freePort(), PENDING (+14 more)
 
-### Community 155 - "check-requirement-tests.mjs"
+### Community 158 - "check-requirement-tests.mjs"
 Cohesion: 0.13
 Nodes (25): ALLOWLIST_PATH, checkRequirementTests(), countNewlines(), DEFAULT_ROOT, extractTestTitles(), findTestFiles(), formatReport(), HERE (+17 more)
 
-### Community 156 - "sync.mjs"
+### Community 159 - "dependencies"
 Cohesion: 0.07
-Nodes (20): AG_MODEL, AG_TOOLS, CHECK, CLAUDE_MODEL, CLAUDE_TOOLS, EDIT_RULES, GENERATED_DIRS, GH_API_WRITE (+12 more)
+Nodes (27): dependencies, better-auth@^1.7.30, drizzle-orm@^0.45.4, @google/genai@^3.11.1, hono@^4.0.0, @hono/node-server@^2.1.11, nodemailer@^10.6.7, pdf-lib@^1.17.1 (+19 more)
 
-### Community 157 - "two-instances.test.ts"
-Cohesion: 0.09
-Nodes (21): buildLiveEvent(), emit(), tap(), tap(), clients, Ctx, instances, Msg (+13 more)
+### Community 160 - "auto-play.ts"
+Cohesion: 0.14
+Nodes (26): AutoPlayOptions, AutoPlaySummary, DEFAULTS, hash32(), ListMatch, MatchList, matchRng(), numberArg() (+18 more)
 
-### Community 158 - "SponsorsCard.test.tsx"
-Cohesion: 0.15
-Nodes (18): PublicSponsors, fetchPublicSponsors(), PublicSponsor, publicSponsorsKey(), usePublicSponsors(), SponsorCategoryName(), SponsorMark(), groupByCategory() (+10 more)
-
-### Community 159 - "TvProjector.test.tsx"
+### Community 161 - "fetchSetup"
 Cohesion: 0.10
-Nodes (18): TV_PROJECTOR_STANDINGS, card(), current(), iso(), isProjector(), main(), queued(), reads (+10 more)
+Nodes (15): fetchSetup(), FakeOptions, fakeServer(), json(), PanelHarness(), renderPanel(), Stored, FakeOptions (+7 more)
 
-### Community 160 - "migrate-runner.ts"
+### Community 162 - "s"
+Cohesion: 0.17
+Nodes (27): as(), be(), Ce(), cs(), dn(), ds(), Fn(), fs() (+19 more)
+
+### Community 163 - "vekové-kategórie-—-turnajový-manažér/src/types/tournament.ts"
+Cohesion: 0.12
+Nodes (23): RulesModal(), RulesModalProps, BergerMatch, BracketFormat, buildGroupsForCategory(), buildSeedPreviewRows(), CategoryRules, computeGroupPlan() (+15 more)
+
+### Community 164 - "server/package.json"
+Cohesion: 0.10
+Nodes (24): description, devDependencies, drizzle-kit@^0.31.11, tsx@^4.23.16, @types/node@^22.0.0, @types/nodemailer@^8.0.2, @types/pdfkit@^0.17.7, @types/pg@^8.23.1 (+16 more)
+
+### Community 165 - "migrate-runner.ts"
 Cohesion: 0.12
 Nodes (18): checkMigrationFiles(), CliIo, describeFailure(), fileOfStatement(), firstLine(), JournalEntry, migrateFromEnvironment(), MIGRATION_LOCK_KEY (+10 more)
 
-### Community 161 - "tournament/validation.ts"
+### Community 166 - "mailer.ts"
+Cohesion: 0.13
+Nodes (22): ServerEnv, announceEmailStatus, APP_BRAND, buildTransportOptions(), createMailService(), announceStatus(), isEnabled(), sendEmail() (+14 more)
+
+### Community 167 - "tournament/validation.ts"
 Cohesion: 0.08
 Nodes (25): DEFAULT_NO_SHOW_MINUTES, DEFAULT_QUEUE_DEPTH, isoDate, matchFormatsSchema, MAX_NAME_LENGTH, MAX_NO_SHOW_MINUTES, MAX_QUEUE_DEPTH, MAX_RECIPIENT_LENGTH (+17 more)
 
-### Community 162 - "TablesTab.tsx"
-Cohesion: 0.14
-Nodes (15): marksOf(), PlayerMarksView, PlayerMarks(), fetchTables(), TableCardView, tableCardView(), TableCurrentView, TableNextView (+7 more)
+### Community 168 - "TvControls.test.tsx"
+Cohesion: 0.11
+Nodes (17): active(), bar(), brackets(), button(), countdown(), dotNames(), dots(), match() (+9 more)
 
-### Community 163 - "postgres"
+### Community 169 - "postgres"
 Cohesion: 0.08
 Nodes (25): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, interval, retries, start_period, test, timeout (+17 more)
 
-### Community 164 - "groupTies.ts"
-Cohesion: 0.14
-Nodes (20): RUL-009 Qualifiers and the cross-group ranking, applyDecidedOrders(), cutPositions(), eligibleTiesOnly(), order(), GroupTieSide, groupTieSide(), orderGroupTie() (+12 more)
+### Community 170 - "demo.js"
+Cohesion: 0.13
+Nodes (21): at(), auto(), corrected(), D, drawStrip(), elsewhere(), finger(), fresh() (+13 more)
 
-### Community 165 - "tv-sponsors.spec.ts"
-Cohesion: 0.12
-Nodes (17): add(), expect, expectFits(), chunk(), CRC, logoPng(), cardOf(), expect (+9 more)
-
-### Community 166 - "small-division-groups.spec.ts"
+### Community 171 - "small-division-groups.spec.ts"
 Cohesion: 0.11
 Nodes (22): ADMIN_PASSWORD, adminPost(), expect, freePort(), getJson(), NAMES, OTHER_NAMES, PIN (+14 more)
 
-### Community 167 - "check-factory-drift.mjs"
+### Community 172 - "ref_node_test"
+Cohesion: 0.13
+Nodes (20): go(), KIT, main(), modelSize(), python, KIT, SCRIPT, attributes() (+12 more)
+
+### Community 173 - "check-factory-drift.mjs"
 Cohesion: 0.12
 Nodes (23): ALLOWED_MISSING_PREFIXES, buildLineStarts(), checkFactoryDrift(), checkFileContent(), collectTargetFiles(), DEFAULT_ROOT, EXCLUDED_FILES, EXISTING_ROOT_DIRS (+15 more)
 
-### Community 168 - "issue-flags/service.ts"
-Cohesion: 0.12
-Nodes (23): requireInTournament(), adminEmailOf(), createIssueFlagAdminRoutes(), flagIdParamSchema, emitFlagChanged(), FLAGGABLE_MATCH_STATUSES, ISSUE_FLAG_KINDS, IssueFlagKind (+15 more)
+### Community 174 - "LiveMatchState"
+Cohesion: 0.08
+Nodes (22): Boundaries & architecture, LiveMatchState, Flow of a tap, Channels and subscriptions, Events, Fallback and scaling, Flow of a tap, Later target (+14 more)
 
-### Community 169 - "FinalPlacingsPanel.tsx"
-Cohesion: 0.12
-Nodes (19): failureText(), FinalPlacingsPanel(), refresh(), PlacingsList(), ADR-0015, FinalPlacingsView, placingsKey(), completeFailure() (+11 more)
+### Community 175 - "compareDivisions"
+Cohesion: 0.09
+Nodes (23): order(), DSH-001 One public site per tournament, with tabs, DSH-002 Tables tab, DSH-003 Matches tab, DSH-004 Groups tab, DSH-005 Playoffs tab shows a real bracket diagram, DSH-006 Player view, DSH-008 The start page explains the app (+15 more)
 
-### Community 170 - "defaults.ts"
-Cohesion: 0.12
-Nodes (23): api, getNextPlayerId(), getStoreState(), resetStoreState(), setStoreState(), state, createInitialTournamentState(), createRng() (+15 more)
+### Community 176 - "dashboard/progress.ts"
+Cohesion: 0.14
+Nodes (14): fetchProgress(), Progress, PROGRESS_RELOAD_MS, progressPercent(), useProgress(), ProgressBar(), base, progressMock (+6 more)
 
-### Community 171 - "referee-card-stripes.spec.ts"
+### Community 177 - "tap-queue.test.ts"
+Cohesion: 0.13
+Nodes (15): Confirmed, FinishReply, initialTapState, reduceTap(), TapState, stateOf(), waitingFinish(), waitingWithSets() (+7 more)
+
+### Community 178 - "initialPlayoff.ts"
+Cohesion: 0.17
+Nodes (17): BracketMinimap(), BracketMinimapProps, MatchNodeCard(), MatchNodeCardProps, PlayoffBracketView(), PlayoffBracketViewProps, PlayoffEditorModalProps, completeRoundMatches() (+9 more)
+
+### Community 179 - "model.js"
+Cohesion: 0.15
+Nodes (19): add(), ask(), clone(), finish(), flush(), get(), keep, label() (+11 more)
+
+### Community 180 - "rehearsals.md"
+Cohesion: 0.16
+Nodes (13): Before you run it, If it stops or refuses, Rehearsal auto-player (PLT-011 item 2), Run it, What you see, Action items, Impact, Postmortem: production platform lost, backups unreadable (25 December 2026) (+5 more)
+
+### Community 181 - "finish-match.test.ts"
+Cohesion: 0.09
+Nodes (9): addMatch(), addPool(), listen(), Listener, MatchOpts, NAMES, newPlayer(), TestDb (+1 more)
+
+### Community 182 - "defaults.ts"
+Cohesion: 0.13
+Nodes (22): api, getNextPlayerId(), getStoreState(), resetStoreState(), setStoreState(), state, createInitialTournamentState(), createRng() (+14 more)
+
+### Community 183 - "referee-card-stripes.spec.ts"
 Cohesion: 0.12
 Nodes (20): admin(), ADMIN_PASSWORD, expectStriped(), freePort(), NAMES, PIN, referee(), RefereeMatch (+12 more)
 
-### Community 172 - "referee-timeout-view.spec.ts"
+### Community 184 - "referee-timeout-view.spec.ts"
 Cohesion: 0.11
 Nodes (18): admin(), ADMIN_PASSWORD, expectTimeoutPlayer(), freePort(), NAMES, PIN, referee(), RefereeMatch (+10 more)
 
-### Community 173 - "public-tournament.test.ts"
-Cohesion: 0.12
-Nodes (18): PublicAnswerError, compareKeys(), getPublicPlayerPage(), pickNext(), rankAtTables(), toPlayerMatch(), createPlayerPageRoutes(), MAX_PERSONAL_TOKEN_LENGTH (+10 more)
+### Community 185 - "ImportDialog.tsx"
+Cohesion: 0.18
+Nodes (18): ImportInput, ImportPreviewRow, ImportResult, ImportRowStatus, checkImportText(), decodeImportBytes(), hasControlCharacter(), IMPORT_MAX_CHARACTERS (+10 more)
 
-### Community 174 - "createLiveHub"
-Cohesion: 0.20
-Nodes (19): getBuffetChannel(), createLiveHub(), bad(), flushRefused(), follow(), followPlayer(), frameTo(), isKnown() (+11 more)
-
-### Community 175 - "results.ts"
-Cohesion: 0.15
-Nodes (20): countByRules(), countSides(), isBestOf(), NONE, setsWonBySide(), Side, StoredMatchForSets, StoredSetForSets (+12 more)
-
-### Community 176 - "restore-script.test.ts"
-Cohesion: 0.12
-Nodes (16): backUp(), COMPOSE_FILE, databases, databasesLike(), Lab, labs, makeLab(), MIGRATIONS (+8 more)
-
-### Community 178 - "PlayerRegistration"
-Cohesion: 0.10
-Nodes (14): loadFormState(), PlayerRegistration(), errorsFor(), submit(), turnstileScriptUrl(), mockRegisterGet, renderWith(), stubServer() (+6 more)
-
-### Community 179 - "tournaments_cluster.yml"
+### Community 186 - "tournaments_cluster.yml"
 Cohesion: 0.09
 Nodes (22): cluster_compose, cluster_dir, cluster_env_path, cluster_etcd_health, cluster_etcd_members, cluster_inspect_health, cluster_inspect_running, cluster_min_free_bytes (+14 more)
 
-### Community 180 - "Requirements"
-Cohesion: 0.09
-Nodes (23): ADM-001 Organisers and platform admins sign in with email and password, ADM-002 Tournament setup and lifecycle, ADM-003 Players list, ADM-004 Referee PIN, ADM-005 Audit log, ADM-006 The admin can edit any match, ADM-007 Exports, ADM-008 Printable diplomas (+15 more)
+### Community 187 - "GroupsView.tsx"
+Cohesion: 0.21
+Nodes (18): PersistedState, BracketView(), BracketViewProps, GroupsView(), GroupsViewProps, PlayersViewProps, TournamentState, areAllCategoryGroupsFinished() (+10 more)
 
-### Community 181 - "division-to-placings.spec.ts"
+### Community 188 - "division-to-placings.spec.ts"
 Cohesion: 0.12
 Nodes (19): ADMIN_PASSWORD, freePort(), ListMatch, MatchList, NAMES, PIN, playAll(), playMatch() (+11 more)
 
-### Community 182 - "check-upgrade.mjs"
+### Community 189 - "check-upgrade.mjs"
 Cohesion: 0.19
 Nodes (20): claims(), clean(), compare(), FEATURES, fold(), look(), made(), main() (+12 more)
 
-### Community 183 - "steps"
+### Community 190 - "steps"
 Cohesion: 0.09
 Nodes (22): GITHUB_TOKEN, types, jobs, status-labels, name, on, issues, pull_request (+14 more)
 
-### Community 184 - "AccountsScreen.tsx"
+### Community 191 - "AccountsScreen.tsx"
 Cohesion: 0.15
 Nodes (16): AccountDecision, decideAccount(), fetchPendingAccounts(), PENDING_ACCOUNTS_KEY, PendingAccount, AccountsScreen(), Outcome, outcomeOf() (+8 more)
 
-### Community 185 - "BulkMove.test.tsx"
+### Community 192 - "BulkMove.test.tsx"
 Cohesion: 0.11
 Nodes (16): bar(), boxOf(), chooseTarget(), DIVISIONS, enabledMove(), fakeServer(), Group, MoveAnswer (+8 more)
 
-### Community 186 - "finish-match-screen.test.tsx"
-Cohesion: 0.10
-Nodes (11): clearStoredResult(), peekStoredResult(), rememberStoredResult(), answer(), fetchMock, finishOk(), mockBlocker, mockGet (+3 more)
+### Community 193 - "server.js"
+Cohesion: 0.13
+Nodes (19): address(), demo(), note(), clear(), FAULTS, fills, fresh(), has() (+11 more)
 
-### Community 187 - "referee-finish-match.spec.ts"
+### Community 194 - "Tables"
+Cohesion: 0.09
+Nodes (22): `audit_entries` (module `audit`), Better Auth tables (module `auth`): `user`, `session`, `account`, `verification`, Conventions (ADR 0010), Data model, `diploma_template` (module `exports`), `divisions` (module `divisions`), `games` (module `scoring`), `group_memberships` (module `divisions`, `group-schema.ts`) (+14 more)
+
+### Community 195 - "groupTables.ts"
+Cohesion: 0.16
+Nodes (16): RUL-012 Matches are dealt into per-table queues: a group plays on one table, playoffs go to the table free soonest, assignGroupsToTables(), byId(), FreeTableWork, GroupForTable, GroupMatchState, GroupProgress, GroupTableAssignment (+8 more)
+
+### Community 196 - "referee-finish-match.spec.ts"
 Cohesion: 0.14
 Nodes (14): applyConfirm(), applyFinish(), applyTap(), applyUndo(), FakeServer, finishDialog(), FinishedSet, finishedSet() (+6 more)
 
-### Community 188 - "nickname.ts"
-Cohesion: 0.15
-Nodes (17): DIGITS, foldNicknameWords(), isOffensive(), loadWordList(), NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH, NicknameProblem, ENTRIES (+9 more)
+### Community 197 - "dependencies"
+Cohesion: 0.10
+Nodes (21): dependencies, bysquare@4.2.0, clsx@^2.1.1, @fontsource-variable/geist@^5.0.0, i18next@^24.0.0, jsqr@1.4.0, lucide-react@^1.91.0, qrcode.react@^3.1.0 (+13 more)
 
-### Community 189 - "register-http.ts"
-Cohesion: 0.16
-Nodes (14): createRegisterHttp(), failed(), failureOf(), readLimited(), REGISTER_MAX_BYTES, REGISTER_USER_AGENT, RegisterHttp, RegisterHttpOptions (+6 more)
+### Community 198 - "devDependencies"
+Cohesion: 0.10
+Nodes (21): devDependencies, sharp@^0.35.6, tailwindcss@^4.3.3, @tailwindcss/postcss@^4.3.3, @tanstack/router-plugin@^1.170.1, @testing-library/jest-dom@^8.0.0, @testing-library/react@^16.3.3, @tournaments/server@workspace:* (+13 more)
 
-### Community 190 - "backup-script.test.ts"
+### Community 199 - "backup-script.test.ts"
 Cohesion: 0.12
 Nodes (15): BACKUP, cluster(), CLUSTER_BACKUP, COMPOSE_FILE, DUMP_NAME(), dumps(), HEALTHY, Lab (+7 more)
 
-### Community 191 - "createLiveListener"
-Cohesion: 0.19
-Nodes (13): createLiveListener(), connect(), dropClient(), errorCode(), isClosed(), listenNow(), onNotification(), runOnClient() (+5 more)
+### Community 200 - "tableAllocation.ts"
+Cohesion: 0.13
+Nodes (16): DealPlan, GroupTableChange, MatchMove, PlanGroup, PlanMatch, PlanStatus, PlanTable, ScheduledMatch (+8 more)
 
-### Community 192 - "dependencies"
-Cohesion: 0.10
-Nodes (20): dependencies, @base-ui/react@^1.5.0, bysquare@4.2.0, clsx@^2.1.1, @fontsource-variable/geist@^5.0.0, i18next@^24.0.0, jsqr@1.4.0, lucide-react@^1.91.0 (+12 more)
-
-### Community 193 - "finish-set-screen.test.tsx"
-Cohesion: 0.12
-Nodes (11): answer(), confirmOk(), fetchMock, finishingTap(), finishTheSet(), match(), mockBlocker, mockGet (+3 more)
-
-### Community 194 - "init-prod-env.sh"
+### Community 201 - "init-prod-env.sh"
 Cohesion: 0.21
 Nodes (18): ask(), ask_password(), die(), gen(), is_age(), is_bucket(), is_hex32(), is_https_dsn() (+10 more)
 
-### Community 195 - "init-env.sh"
+### Community 202 - "init-env.sh"
 Cohesion: 0.21
 Nodes (18): ask(), ask_password(), die(), is_age(), is_bucket(), is_gemini_model(), is_hex32(), is_https_dsn() (+10 more)
 
-### Community 196 - "Notes per migration"
+### Community 203 - "Runbook: the load test and the rehearsals"
 Cohesion: 0.10
-Nodes (20): Attendance (migration 0030, #1477), Club players (migration after #1317's, #1323), Columns added for the playoffs (migration 0012, #186), Conventions (ADR 0010), Data model, Detections of SSTZ players (migration 0034, #1657), Diploma templates (migration 0024, #1123), Indexes and constraints (+12 more)
+Nodes (20): 2.1 Way A: an empty staging database and the load seed, 2.2 Way B: set it up in the admin console, 2.3 Make the staging database empty, 2. A prepared tournament on staging, 3. Load test on staging (#407, LIV-010), 4. Dress rehearsal on staging (#433, PLT-011 item 2), 5. Venue rehearsal on 28 December (#275, PLT-010 item 1), 6. Clear the rehearsal data from staging (+12 more)
 
-### Community 197 - "Requirements"
+### Community 204 - "report.ts"
+Cohesion: 0.16
+Nodes (12): buildReport(), DeliveryResult, DeliveryTracker, formatReport(), LIV_008_LIMIT_MS, LIV_008_PERCENTILE, LoadCounts, LoadReport (+4 more)
+
+### Community 205 - "Requirements"
 Cohesion: 0.11
 Nodes (19): RateLimit, PLT-001 Every mutation is a validated, idempotent, audited endpoint, PLT-002 Public read endpoints, PLT-003 Security headers, PLT-004 Rate limits, PLT-005 Health check and uptime monitor, PLT-007 Backups on event day, PLT-008 Build and deploy (+11 more)
 
-### Community 198 - "devDependencies"
-Cohesion: 0.11
-Nodes (19): devDependencies, postcss@^8.5, tailwindcss@^4.3.3, @tailwindcss/postcss@^4.3.3, @tanstack/router-plugin@^1.170.1, @testing-library/jest-dom@^8.0.0, @testing-library/react@^16.3.3, @tournaments/server@workspace:* (+11 more)
-
-### Community 199 - "scoring-offline.test.tsx"
+### Community 206 - "scoring-offline.test.tsx"
 Cohesion: 0.12
 Nodes (10): answer(), fetchMock, listOf(), mockBlocker, mockGet, mockNavigate, mockPreload, mockSignOut (+2 more)
 
-### Community 200 - "scoring-timeout.test.tsx"
-Cohesion: 0.11
-Nodes (7): answer(), fetchMock, listWith(), mockBlocker, mockGet, mockNavigate, renderScreen()
-
-### Community 201 - "register-real-server.test.tsx"
+### Community 207 - "register-real-server.test.tsx"
 Cohesion: 0.13
 Nodes (16): fillAndSubmit(), fireEvent, installTurnstile(), issue(), mockNavigate, render(), renderForm(), requestIds (+8 more)
 
-### Community 202 - "RegistrationPanel.test.tsx"
+### Community 208 - "RegistrationPanel.test.tsx"
 Cohesion: 0.12
 Nodes (8): ADDRESS(), FakeOptions, fakeServer(), FakeState, json(), PanelHarness(), renderPanel(), view()
 
-### Community 203 - "player-pages.tsx"
-Cohesion: 0.16
-Nodes (14): first(), PlayerProfilePage(), SearchValue, validDivision(), first(), RegistrationConfirmationPage(), SearchValue, validDivision() (+6 more)
+### Community 209 - "public-config.ts"
+Cohesion: 0.17
+Nodes (15): FetchConfig, loadPublicConfig(), PUBLIC_CONFIG_TIMEOUT_MS, PublicConfig, PublicConfigState, releaseFor(), reloadPublicConfig(), request() (+7 more)
 
-### Community 204 - "compilerOptions"
+### Community 210 - "compilerOptions"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
-### Community 205 - "Tables"
-Cohesion: 0.11
-Nodes (19): `audit_entries` (module `audit`), Better Auth tables (module `auth`): `user`, `session`, `account`, `verification`, `diploma_template` (module `exports`), `divisions` (module `divisions`), `games` (module `scoring`), `group_memberships` (module `divisions`, `group-schema.ts`), `groups` (module `divisions`, `group-schema.ts`), `idempotency_requests` (module `idempotency`) (+11 more)
+### Community 211 - "PlayersView.tsx"
+Cohesion: 0.15
+Nodes (10): getInitials(), hexToRgba(), normalizeName(), parseImportText(), PlayersView(), handleSubmitModal(), clamp(), Gender (+2 more)
 
-### Community 206 - "referee-landscape.spec.ts"
+### Community 212 - "referee-landscape.spec.ts"
 Cohesion: 0.15
 Nodes (13): dragSeamTo(), expect, placement(), seed(), send(), expect, expectReachable(), LONG_NAMES (+5 more)
 
-### Community 207 - "winners-tab.spec.ts"
+### Community 213 - "winners-tab.spec.ts"
 Cohesion: 0.13
 Nodes (13): ADMIN_PASSWORD, freePort(), MEN, MEN_PLACES, ROOT, seedRows(), Stack, startDatabase() (+5 more)
 
-### Community 208 - "createDeviceLimiter"
+### Community 214 - "run.ts"
+Cohesion: 0.17
+Nodes (15): callerDir(), main(), numberArg(), ParsedRun, parseRunArgs(), ListMatch, LiveEvent, loadAddresses() (+7 more)
+
+### Community 215 - "createDeviceLimiter"
 Cohesion: 0.17
 Nodes (11): createDeviceLimiter(), clear(), cookieName(), enterQueue(), readDevice(), readHeaderId(), sign(), withCookie() (+3 more)
 
-### Community 209 - "web/components.json"
+### Community 216 - "walkover.test.ts"
+Cohesion: 0.12
+Nodes (7): addMatch(), listen(), Listener, MatchOpts, NAMES, newPlayer(), TestDb
+
+### Community 217 - "web/components.json"
 Cohesion: 0.11
 Nodes (17): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+9 more)
 
-### Community 210 - "check-i18n-keys.mjs"
+### Community 218 - "check-i18n-keys.mjs"
 Cohesion: 0.19
 Nodes (16): allowFile, allowRe(), collectUsage(), __dirname, escapeRe(), fileNamespaces(), findMissing(), findUnused() (+8 more)
 
-### Community 211 - "PlayersScreen.test.tsx"
+### Community 219 - "PlayersScreen.test.tsx"
 Cohesion: 0.14
 Nodes (13): Call, DIVISIONS, FakePlayer, fakeServer(), fold(), formEl(), Handler, PLAYERS (+5 more)
 
-### Community 212 - "scoring-screen.test.tsx"
-Cohesion: 0.12
-Nodes (9): answer(), fetchMock, mockBlocker, mockGet, mockNavigate, refusedMatch, renderScreen(), tapOk() (+1 more)
-
-### Community 213 - "LifecyclePanel.test.tsx"
+### Community 220 - "LifecyclePanel.test.tsx"
 Cohesion: 0.15
 Nodes (12): button(), confirmNow(), FakeOptions, fakeServer(), json(), newClient(), PanelHarness(), renderPanel() (+4 more)
 
-### Community 214 - "compilerOptions"
+### Community 221 - "compilerOptions"
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowImportingTsExtensions, allowJs, experimentalDecorators, isolatedModules, jsx, lib, module (+9 more)
 
-### Community 215 - "compilerOptions"
+### Community 222 - "compilerOptions"
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowImportingTsExtensions, allowJs, experimentalDecorators, isolatedModules, jsx, lib, module (+9 more)
 
-### Community 216 - "table-tennis-tournament-prototype/components.json"
+### Community 223 - "T"
+Cohesion: 0.24
+Nodes (18): B(), ct(), $e(), en(), Et(), jt(), ln(), Oe() (+10 more)
+
+### Community 224 - "player-pages.tsx"
+Cohesion: 0.18
+Nodes (13): first(), PlayerProfilePage(), SearchValue, validDivision(), first(), RegistrationConfirmationPage(), SearchValue, validDivision() (+5 more)
+
+### Community 225 - "table-tennis-tournament-prototype/components.json"
 Cohesion: 0.11
 Nodes (17): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+9 more)
 
-### Community 217 - "SetupView"
-Cohesion: 0.16
-Nodes (7): AdultPoolSetup(), AgeBandEditor(), SetupView(), SetupViewProps, PanelHeading(), SetupCheck(), StatCard()
-
-### Community 218 - "PlayersView.tsx"
-Cohesion: 0.16
-Nodes (9): getInitials(), hexToRgba(), normalizeName(), parseImportText(), PlayersView(), handleSubmitModal(), clamp(), Gender (+1 more)
-
-### Community 219 - "compilerOptions"
+### Community 226 - "compilerOptions"
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowImportingTsExtensions, allowJs, experimentalDecorators, isolatedModules, jsx, lib, module (+9 more)
 
-### Community 220 - "tv-scored-point.spec.ts"
+### Community 227 - "tv-scored-point.spec.ts"
 Cohesion: 0.14
 Nodes (13): ADMIN_PASSWORD, freePort(), NAMES, PIN, RefereeMatch, ROOT, seedRows(), Stack (+5 more)
 
-### Community 221 - "block-dangerous-commands.mjs"
-Cohesion: 0.23
-Nodes (17): forcedWords(), forcePush(), GIT_VALUE_OPTIONS, harmless(), isForcePush(), KEYWORDS, loose(), ADR-0013 (+9 more)
-
-### Community 222 - "deploy-fake-docker.test.ts"
+### Community 228 - "deploy-fake-docker.test.ts"
 Cohesion: 0.12
 Nodes (13): COMPOSE_FILE, DEPLOY, deploy(), Lab, labs, makeLab(), REPO_ROOT, runEnv() (+5 more)
 
-### Community 223 - "public/routes.ts"
-Cohesion: 0.15
-Nodes (13): DivisionCounts, getPublicProgress(), BracketQuery, bracketQuerySchema, DEFAULT_PAGE_SIZE, divisionIdSchema, MatchesQuery, matchesQuerySchema (+5 more)
-
-### Community 224 - "PlayerPage.test.tsx"
+### Community 229 - "PlayerPage.test.tsx"
 Cohesion: 0.13
 Nodes (11): PLAYER_DOWN_POLL_MS, PLAYER_POLL_MS, PLAYER_UNPLACED_POLL_MS, PLAYER_VISIBLE_JITTER_MS, answer(), match(), mockConnection, mockPlayerGet (+3 more)
 
-### Community 225 - "scoring-controls.test.tsx"
-Cohesion: 0.13
-Nodes (10): answer(), CARDS_NONE, fetchMock, inRow(), listWith(), mockBlocker, mockGet, mockNavigate (+2 more)
-
-### Community 226 - "TvTableCard.test.tsx"
-Cohesion: 0.12
-Nodes (6): card(), standingsGet, tablesGet, tournamentGet, PlayoffRoundCode, playoffRoundCode()
-
-### Community 228 - "cloudflared-1"
+### Community 230 - "cloudflared-1"
 Cohesion: 0.12
 Nodes (17): condition, command, depends_on, environment, image, logging, restart, command (+9 more)
 
-### Community 229 - "deploy.sh"
+### Community 231 - "deploy.sh"
 Cohesion: 0.29
 Nodes (15): dc(), die(), do_backup(), env_value(), fail(), file_mode(), file_uid(), have_data_volume() (+7 more)
 
-### Community 230 - "cloudflared-1"
+### Community 232 - "cloudflared-1"
 Cohesion: 0.12
 Nodes (17): condition, command, container_name, depends_on, environment, image, restart, command (+9 more)
 
-### Community 231 - "cloudflared-1"
+### Community 233 - "cloudflared-1"
 Cohesion: 0.12
 Nodes (17): condition, command, container_name, depends_on, environment, image, restart, command (+9 more)
 
-### Community 232 - "rehearsals.md"
-Cohesion: 0.29
-Nodes (6): Before you run it, If it stops or refuses, Rehearsal auto-player (PLT-011 item 2), Run it, What you see, Runbooks
+### Community 234 - "page.js"
+Cohesion: 0.20
+Nodes (13): reg, clock(), meta, nb(), text, years(), data, err() (+5 more)
 
-### Community 233 - "Runbook: deploy, check, promote and roll back"
+### Community 235 - "Runbook: deploy, check, promote and roll back"
 Cohesion: 0.12
 Nodes (17): 1. Checklist, 2.0 The Ansible route, from WSL (normal way), 2.0a Automatic deploys to staging (self-hosted runner), 2.1 Check out the SHA, 2.2 Deploy, 2.3 Check the state, 2.4 The two admin accounts (#251, ADM-001 item 3), 2. Deploy (the first one goes to staging, #227) (+9 more)
 
-### Community 234 - "groups-ranking.spec.ts"
+### Community 236 - "Requirements"
+Cohesion: 0.12
+Nodes (17): Purpose, Requirements, SCO-001 Referees sign in to one tournament with its shared PIN, SCO-002 The match list shows each table's next matches first, SCO-003 Starting a match locks it to the device, SCO-004 Lock expiry and takeover, SCO-005 Scoring by tapping a player's panel, SCO-006 The app asks to finish a set (+9 more)
+
+### Community 237 - "groups-ranking.spec.ts"
 Cohesion: 0.15
 Nodes (12): ADMIN_PASSWORD, EXAMPLE_NAMES, freePort(), NAMES, ROOT, seedRows(), Stack, startDatabase() (+4 more)
 
-### Community 235 - "pr.yml"
+### Community 238 - "pr.yml"
 Cohesion: 0.12
 Nodes (16): concurrency, cancel-in-progress, group, jobs, pipeline, name, on, pull_request (+8 more)
 
-### Community 236 - "config/service.ts"
-Cohesion: 0.25
-Nodes (12): releaseOf(), appWith(), SECRETS, ConfigEnv, createPublicConfigRoutes(), announcePublicConfigProblems(), clean(), ConfigEnv (+4 more)
+### Community 239 - "runLoad"
+Cohesion: 0.29
+Nodes (17): scoreKey(), between(), fromServer(), runLoad(), call(), connect(), failTap(), phoneLife() (+9 more)
 
-### Community 237 - "watchdog-script.test.ts"
+### Community 240 - "watchdog-script.test.ts"
 Cohesion: 0.14
 Nodes (10): CLUSTER, env(), Lab, labs, makeLab(), REPO_ROOT, setHealth(), UNIT (+2 more)
 
-### Community 238 - "health/service.ts"
-Cohesion: 0.20
-Nodes (12): createHealthRoutes(), createHealthChecker(), checkDatabase(), DatabasePart, discard(), expectedMigrations(), HealthListener, HealthOptions (+4 more)
+### Community 241 - "dump-reader.ts"
+Cohesion: 0.18
+Nodes (11): COPY_RE, DumpHandler, DumpSummary, DumpTable, InvalidDumpError, MIGRATIONS_TABLE, readDump(), summariseDump() (+3 more)
 
-### Community 239 - "undo.test.ts"
-Cohesion: 0.20
-Nodes (11): App, Fx, playAndConfirmFirstSet(), playToWonMatch(), points(), Reply, reply(), send() (+3 more)
+### Community 242 - "GroupMoves.test.tsx"
+Cohesion: 0.18
+Nodes (11): Change, fakeServer(), groupList(), groupRow(), groupRowsText(), makeBoard(), ok(), ready() (+3 more)
 
-### Community 240 - "SponsorsPanel.test.tsx"
+### Community 243 - "MatchFormats.test.tsx"
+Cohesion: 0.14
+Nodes (10): divisionsKey, divisionFormatsKey, Division, fakeServer(), json(), Options, pick(), renderScreen() (+2 more)
+
+### Community 244 - "SponsorsPanel.test.tsx"
 Cohesion: 0.15
 Nodes (11): SponsorBody, SponsorsPanel(), BANKA, fakeSponsors(), json(), MASIAR, Override, PEKAREN (+3 more)
 
-### Community 241 - "kit.py"
+### Community 245 - "kit.py"
 Cohesion: 0.18
 Nodes (5): body(), box(), scene(), still(), turned()
 
-### Community 242 - "tasks"
+### Community 246 - "tasks"
 Cohesion: 0.12
 Nodes (16): tasks, become, become_user, changed_when, delay, delegate_to, failed_when, loop (+8 more)
 
-### Community 243 - "deploy-local.yml"
+### Community 247 - "deploy-local.yml"
 Cohesion: 0.12
 Nodes (15): fail_msg, that, become, connection, gather_facts, hosts, name, pre_tasks (+7 more)
 
-### Community 244 - "etcd"
+### Community 248 - "etcd"
 Cohesion: 0.12
 Nodes (15): command, container_name, image, network_mode, restart, volumes, name, services (+7 more)
 
-### Community 245 - "Requirements"
-Cohesion: 0.12
-Nodes (16): DSH-001 One public site per tournament, with tabs, DSH-002 Tables tab, DSH-003 Matches tab, DSH-005 Playoffs tab shows a real bracket diagram, DSH-008 The start page explains the app, DSH-009 `/turnaje` lists the public tournaments, DSH-010 An unknown tournament shows a not-found screen, DSH-011 `/navod` walks the organiser, the player, the referee and the buffet server through the day (+8 more)
-
-### Community 246 - "Requirements"
+### Community 249 - "Requirements"
 Cohesion: 0.12
 Nodes (16): FAC-001 Every change is specified before it is built, FAC-002 Every requirement is proven by a test, FAC-003 Every change is reviewed against its spec before the owner sees it, FAC-004 The owner decides and merges; agents implement, FAC-005 The public docs always describe the app as it is today, FAC-006 The factory learns after every phase, FAC-007 Personal data never enters the repository, FAC-008 The whole factory is described in one place (+8 more)
 
-### Community 247 - "rules/package.json"
+### Community 250 - "rules/package.json"
 Cohesion: 0.13
 Nodes (15): description, devDependencies, typescript@^5.7.0, exports, typescript, main, name, private (+7 more)
 
-### Community 248 - "compilerOptions"
+### Community 251 - "compilerOptions"
 Cohesion: 0.12
 Nodes (16): compilerOptions, allowSyntheticDefaultImports, esModuleInterop, forceConsistentCasingInFileNames, isolatedModules, lib, module, moduleResolution (+8 more)
 
-### Community 249 - "cluster-import.test.ts"
+### Community 252 - "cluster-import.test.ts"
 Cohesion: 0.19
 Nodes (14): docker(), emptyClusterDatabase(), IMPORT_TASKS, leftInContainer(), MIGRATIONS, PATRONI_DOCKERFILE, POST_BOOTSTRAP, REPO_ROOT (+6 more)
 
-### Community 250 - "init-prod-env-script.test.ts"
-Cohesion: 0.13
-Nodes (8): ANSWERS, CLUSTER, dirs, GENERATED, NODE_ENV_EXAMPLE, PROD_ENV_EXAMPLE, REPO_ROOT, SCRIPT
-
-### Community 251 - "patroni-scripts.test.ts"
+### Community 253 - "patroni-scripts.test.ts"
 Cohesion: 0.13
 Nodes (8): ENTRYPOINT, Lab, labs, makeLab(), ON_ROLE_CHANGE, PATRONI_DIR, POST_BOOTSTRAP, REPO_ROOT
 
-### Community 252 - "auto-play.test.ts"
+### Community 254 - "playoffs/groupStage.ts"
+Cohesion: 0.21
+Nodes (12): assertBracketOpen(), confirmedStage(), GROUP_STAGE_INCOMPLETE, groupStageOf(), GroupStageView, END, GROUP_MATCH_END_STATES, GroupMatchEndState (+4 more)
+
+### Community 255 - "auto-play.test.ts"
 Cohesion: 0.14
 Nodes (10): adminCookie(), fastOptions(), GROUP_A, GROUP_B, opened, Running, scoresByPlayers(), seedTournament() (+2 more)
 
-### Community 253 - "make-icons.mjs"
-Cohesion: 0.13
-Nodes (11): full, here, logoSvg, maskable, outputs, publicDir, shapes, source (+3 more)
+### Community 256 - "ImportDialog"
+Cohesion: 0.22
+Nodes (12): executeImport(), previewImport(), ImportDialog(), chooseFile(), errorText(), outcomeUnknown(), playerName(), reasonLabel() (+4 more)
 
-### Community 254 - "DuplicatePairs.test.tsx"
-Cohesion: 0.17
-Nodes (8): FakePlayer, MergeAnswer, mergeButton(), openMerge(), pairItem(), pairItems(), renderSection(), ui()
-
-### Community 255 - "PersonalLink.test.tsx"
+### Community 257 - "PersonalLink.test.tsx"
 Cohesion: 0.17
 Nodes (11): confirm(), dialog(), fakeServer(), fillAndAdd(), LINK, person(), renderScreen(), REPEAT (+3 more)
 
-### Community 256 - "lifecycle-real-server.test.tsx"
-Cohesion: 0.17
-Nodes (11): auditCount(), auditSince(), baseline, button(), confirmNow(), fireEvent, PanelHarness(), renderScreen() (+3 more)
+### Community 258 - "scoring-real-server.test.tsx"
+Cohesion: 0.16
+Nodes (11): Fault, faults, fireEvent, liveOf(), mockNavigate, playerIds, Server, sleep() (+3 more)
 
-### Community 257 - "ansible/cluster.yml"
+### Community 259 - "ansible/cluster.yml"
 Cohesion: 0.13
 Nodes (14): key, name, tasks_from, any_errors_fatal, become, gather_facts, hosts, name (+6 more)
 
-### Community 258 - "cluster-import.yml"
+### Community 260 - "cluster-import.yml"
 Cohesion: 0.13
 Nodes (14): fail_msg, that, name, tasks_from, any_errors_fatal, become, gather_facts, hosts (+6 more)
 
-### Community 259 - "block"
+### Community 261 - "block"
 Cohesion: 0.13
 Nodes (15): become, become_user, changed_when, delay, delegate_to, diff, loop, loop_control (+7 more)
 
-### Community 260 - "ansible/group_vars/all.yml"
+### Community 262 - "ansible/group_vars/all.yml"
 Cohesion: 0.13
 Nodes (14): app_root, deploy_user, docker_log_max_file, docker_log_max_size, github_runner_dir, github_runner_guard, github_runner_labels, github_runner_sha256 (+6 more)
 
-### Community 261 - "hetzner/group_vars/all.yml"
+### Community 263 - "hetzner/group_vars/all.yml"
 Cohesion: 0.13
 Nodes (14): app_root, deploy_user, docker_log_max_file, docker_log_max_size, github_runner_dir, github_runner_guard, github_runner_labels, github_runner_sha256 (+6 more)
 
-### Community 262 - "live-tv-mode.tsx"
-Cohesion: 0.24
-Nodes (12): RegisterPage(), durationLabel(), LiveTvMode(), winnerGames(), PlayerRegistration(), submit(), registeredNames, ageDivisionFor() (+4 more)
+### Community 264 - "App"
+Cohesion: 0.15
+Nodes (7): App(), handleChangeBracketSize(), handleCompleteActivePlayoffRound(), handleResetPlayoff(), loadPrefs(), PlayoffEditorModal(), createInitialBracket()
 
-### Community 263 - "dependencies"
+### Community 265 - "3-registration/code/package.json"
+Cohesion: 0.17
+Nodes (14): devDependencies, esbuild@^0.28.2, jsqr@^1.4.0, pngjs@^7.0.0, qrcode-generator@^2.0.4, esbuild, jsqr, name (+6 more)
+
+### Community 266 - "dependencies"
 Cohesion: 0.13
 Nodes (15): dependencies, dotenv@^17.2.3, @hono/node-server@^2.1.13, lucide-react@^0.546.0, react@^19.0.1, react-dom@^19.0.1, @vitejs/plugin-react@^6.1.1, zod@^4.6.7 (+7 more)
 
-### Community 264 - "devDependencies"
+### Community 267 - "devDependencies"
 Cohesion: 0.13
 Nodes (15): devDependencies, autoprefixer@^10.4.21, esbuild@^0.25.0, tailwindcss@^4.3.3, tsx@^4.21.0, @types/express@^4.17.21, @types/react@^19.3.0, @types/react-dom@^19.3.0 (+7 more)
 
-### Community 265 - "Development and operations"
+### Community 268 - "Development and operations"
 Cohesion: 0.13
 Nodes (15): 1. Pick the dump, 2. Check the dump without touching the site (the rehearsal test), 3. Bring the dump back for real, 4. A new VM, Approvals and accounts (owner's record, no personal data), Checks, Deployment and Rollback, Development and operations (+7 more)
 
-### Community 266 - "Admin: the players list"
+### Community 269 - "Admin: the players list"
 Cohesion: 0.13
 Nodes (15): Add a player, Admin: the players list, Closing and failures, Club players, Edit a player, Find a player, How the list looks, Move several players (+7 more)
 
-### Community 267 - "Requirements"
+### Community 270 - "Requirements"
 Cohesion: 0.13
 Nodes (15): Purpose, Requirements, Spec: sponsors and support, SPN-001 A tournament's sponsors are stored in one table, SPN-002 The organiser adds, edits, orders and deletes sponsors, SPN-004 A public route lists a tournament's sponsors, SPN-005 Logos are served by our server only, SPN-006 The setup screen has a sponsors panel (+7 more)
 
-### Community 268 - "referee-offline-replay.spec.ts"
+### Community 271 - "referee-offline-replay.spec.ts"
 Cohesion: 0.20
 Nodes (12): Applied, badge(), FakeServer, goOffline(), matchOf(), newServer(), panelA(), panelB() (+4 more)
 
-### Community 269 - "check-factory-docs.mjs"
-Cohesion: 0.21
-Nodes (12): candidatesForItem(), checkFactoryDocs(), DEFAULT_ROOT, discoverFactoryItems(), EXCLUDED_GUARDS, extractDocumentedTokens(), formatReport(), isItemDescribed() (+4 more)
-
-### Community 270 - "steps"
+### Community 272 - "steps"
 Cohesion: 0.27
 Nodes (15): steps, steps, BASE_REF, DATABASE_URL, GITHUB_TOKEN, steps, steps, steps (+7 more)
 
-### Community 271 - "logo-file.ts"
-Cohesion: 0.19
-Nodes (10): FORMATS, invalid(), LOGO_FIELD, LOGO_MAX_BYTES, LOGO_MAX_SIDE_PX, LogoContentType, PreparedLogo, prepareSponsorLogo() (+2 more)
+### Community 273 - "config/service.ts"
+Cohesion: 0.29
+Nodes (11): appWith(), SECRETS, ConfigEnv, createPublicConfigRoutes(), announcePublicConfigProblems(), clean(), ConfigEnv, getPublicConfig() (+3 more)
 
-### Community 272 - "table-tennis-tournament-prototype/components/ui/button.tsx"
+### Community 274 - "table-tennis-tournament-prototype/components/ui/button.tsx"
 Cohesion: 0.21
 Nodes (5): Button(), buttonVariants, Button(), buttonVariants, cn()
 
-### Community 273 - "players/__tests__/Nicknames.test.tsx"
+### Community 275 - "DivisionStages.test.tsx"
+Cohesion: 0.20
+Nodes (11): Call, exactName(), FakeDivision, fakeServer(), fillCacheAndClose(), lockConfirm(), openLock(), Refusal (+3 more)
+
+### Community 276 - "duplicates-real-server.test.tsx"
+Cohesion: 0.16
+Nodes (7): fireEvent, render(), renderSection(), row(), screen, seed(), Server
+
+### Community 277 - "players/__tests__/Nicknames.test.tsx"
 Cohesion: 0.22
 Nodes (12): Body, box(), FakePlayer, fakeServer(), form(), full(), nicknameBox(), openAdd() (+4 more)
 
-### Community 274 - "QualifierRuleForm.tsx"
-Cohesion: 0.22
-Nodes (11): ruleLimit(), ruleReadOnly(), suggestedTotal(), failureText(), Mode, MODES, OneGroupRuleForm(), QualifierRuleForm() (+3 more)
+### Community 278 - "protocol.ts"
+Cohesion: 0.24
+Nodes (11): HubErrorCode, isInt(), isPair(), isRec(), isStr(), LiveScoreEvent, parseLiveEvent(), parseServerMessage() (+3 more)
 
-### Community 275 - "scoring-resume.test.tsx"
-Cohesion: 0.15
-Nodes (7): answer(), fetchMock, listOf(), mockBlocker, mockGet, mockNavigate, mountWith()
-
-### Community 276 - "MatchFormats.test.tsx"
-Cohesion: 0.16
-Nodes (8): Division, fakeServer(), json(), Options, pick(), renderScreen(), short(), Stored
-
-### Community 277 - "registration-real-server.test.tsx"
-Cohesion: 0.20
-Nodes (10): closeFromPanel(), fireEvent, openFromPanel(), PanelHarness(), renderPanel(), screen, Server, shownAddress() (+2 more)
-
-### Community 278 - "theme.ts"
+### Community 279 - "theme.ts"
 Cohesion: 0.23
 Nodes (11): apply(), applyStoredTheme(), listeners, readStored(), snapshot(), subscribe(), Theme, THEME_STORAGE_KEY (+3 more)
 
-### Community 279 - "tasks"
+### Community 280 - "tasks"
 Cohesion: 0.14
 Nodes (14): msg, key, tasks, ansible.builtin.debug, ansible.builtin.group_by, changed_when, delegate_to, failed_when (+6 more)
 
-### Community 280 - "tasks"
+### Community 281 - "tasks"
 Cohesion: 0.14
 Nodes (13): msg, cmd, executable, become, gather_facts, hosts, name, tasks (+5 more)
 
-### Community 281 - "restore.sh"
+### Community 282 - "restore.sh"
 Cohesion: 0.38
 Nodes (13): db_exists(), dc(), die(), env_value(), file_mode(), file_uid(), release_lock(), remove_hint() (+5 more)
 
-### Community 282 - "admin-division-timeline-edit.spec.ts"
+### Community 283 - "show"
+Cohesion: 0.25
+Nodes (14): another(), checkRobot(), depend(), draft(), drawRobot(), fill(), link(), mark() (+6 more)
+
+### Community 284 - "admin-division-timeline-edit.spec.ts"
 Cohesion: 0.19
 Nodes (10): Division, expect, fakeAdmin(), narrowBlocks(), open(), Player, sameRange(), Sent (+2 more)
 
-### Community 283 - "referee-finish-set.spec.ts"
+### Community 285 - "referee-finish-set.spec.ts"
 Cohesion: 0.21
 Nodes (7): applyConfirm(), applyTap(), applyUndo(), FakeServer, finished(), matchOf(), stubScoring()
 
-### Community 284 - "tv-support.spec.ts"
+### Community 286 - "tv-support.spec.ts"
 Cohesion: 0.20
 Nodes (9): decodeScreen(), expect, jsQR, openAfterStandings(), Payment, progressMeets(), scanned(), setSupport() (+1 more)
 
-### Community 285 - "UI design: explain by showing"
+### Community 287 - "UI design: explain by showing"
 Cohesion: 0.15
 Nodes (12): 0. What is being made?, 1. Write the message first, 2. Let the visitor cause it, 3. Three directions, rendered, 4. Script the motion before building it, 5. One palette, 60 / 30 / 10, 6. Spend words like money, 7. Not slop (+4 more)
 
-### Community 286 - "scripts"
+### Community 288 - "scripts"
 Cohesion: 0.15
 Nodes (13): scripts, admin:create, auto-play, build, db:down, db:generate, db:migrate, db:up (+5 more)
 
-### Community 287 - "deploy-scripts.test.ts"
+### Community 289 - "deploy-scripts.test.ts"
 Cohesion: 0.18
 Nodes (10): ANSWERS, COMPOSE_FILES, DEPLOY_SCRIPT, dirs, INIT_SCRIPT, REPO_ROOT, runInit(), runInitWithInput() (+2 more)
 
-### Community 288 - "console-reads.ts"
-Cohesion: 0.32
-Nodes (11): collator, consoleMatchesQuerySchema, createConsolePlayRoutes(), getConsoleBracket(), getConsoleMatches(), getConsoleStandings(), idsOf(), named() (+3 more)
-
-### Community 289 - "nicknameProblem"
-Cohesion: 0.28
-Nodes (13): assertNicknameFree(), readNameChoice(), takenNameKeys(), markTakenNicknames(), Public name or nickname (migration 0028, #1408), REG-007 The admin adds, edits, withdraws and imports players, REG-008 A player can be shown publicly under a nickname, fold() (+5 more)
-
-### Community 290 - "per-tournament-referee.test.ts"
-Cohesion: 0.19
-Nodes (10): Db, device(), ids, PIN_A, PIN_B, refereeCall(), refereeCookie(), refereeSignIn() (+2 more)
-
-### Community 291 - "web/package.json"
+### Community 290 - "web/package.json"
 Cohesion: 0.15
-Nodes (12): class-variance-authority@^0.7.1, description, jsdom@^31.3.0, @types/react-dom@^19.0.0, vite@^6.0.0, class-variance-authority, @types/react-dom, vite (+4 more)
+Nodes (12): @base-ui/react@^1.5.0, @fontsource-variable/geist-mono@^5.0.0, @tournaments/rules@workspace:*, description, @types/react-dom@^19.0.0, @base-ui/react, @tournaments/rules, @types/react-dom (+4 more)
 
-### Community 292 - "pending-real-server.test.tsx"
+### Community 291 - "pending-real-server.test.tsx"
 Cohesion: 0.19
 Nodes (11): acceptButton(), fetchSeen, fireEvent, mockNavigate, render(), renderScreen(), reviewItem(), screen (+3 more)
 
-### Community 293 - "TvExit.test.tsx"
-Cohesion: 0.19
-Nodes (9): FullscreenDocument, fullscreenSupported(), useFullscreen(), bracketGet, fakeFullscreen(), change(), standingsGet, tablesGet (+1 more)
+### Community 292 - "TvTableCard.test.tsx"
+Cohesion: 0.15
+Nodes (4): card(), standingsGet, tablesGet, tournamentGet
 
-### Community 294 - "block"
+### Community 293 - "block"
 Cohesion: 0.15
 Nodes (13): seconds, ansible.builtin.pause, become, become_user, changed_when, delay, diff, name (+5 more)
 
-### Community 295 - "environment"
+### Community 294 - "environment"
 Cohesion: 0.18
 Nodes (13): NODE_IP, NODE_NAME, NOFAILOVER, PATRONI_RESTAPI_PASSWORD, PG1_IP, PG2_IP, PG3_IP, POSTGRES_APP_PASSWORD (+5 more)
 
-### Community 296 - "Lang"
-Cohesion: 0.23
-Nodes (11): PersistedState, PlayersViewProps, formatReadableDate(), SettingsView(), SettingsViewProps, TournamentMeta, TournamentState, BoundaryMode (+3 more)
+### Community 295 - "adr/README.md"
+Cohesion: 0.18
+Nodes (7): 0004. A committed code graph, built by CI and written directly to `main`, helps agents find their way, Alternatives considered, Consequences, Context, Decision, Verification, Architecture Decision Records
 
-### Community 297 - "player-thanks.spec.ts"
-Cohesion: 0.21
-Nodes (6): collator, expect, addSponsor(), buffet(), expect, signInBuffetPage()
-
-### Community 298 - "referee-offline.spec.ts"
+### Community 296 - "referee-offline.spec.ts"
 Cohesion: 0.19
 Nodes (8): Attempt, FakeServer, matchOf(), newServer(), panelA(), Player, signInAndStart(), stubMatch()
 
-### Community 299 - "Manager runbook — running the queue with parallel tracks"
+### Community 297 - "Manager runbook — running the queue with parallel tracks"
 Cohesion: 0.15
 Nodes (12): 10. Known pitfalls, 11. Closing the run, 1. The role, 2. Two operating modes, 3. Building the queue, 4. Sequence size and parallelism, 5. Model sizing, 6. Starting a track (+4 more)
 
-### Community 300 - "env"
+### Community 298 - "env"
 Cohesion: 0.15
 Nodes (13): env, if, needs, runs-on, timeout-minutes, CHECKS, EVENT, FACTORY (+5 more)
 
-### Community 301 - "logs-script.test.ts"
+### Community 299 - "AGENTS.md — repository rules"
 Cohesion: 0.17
-Nodes (7): NODES, REPO_ROOT, SCRIPT, T1, T2, T3, T4
+Nodes (11): 0. Read before every task, 1. The owner decides; you implement, 2. One issue → one branch → one PR → the owner merges, 3. Hard rules, 4. Verify before you push, 5. The learning loop (ADR 0003), 6. Where code goes, AGENTS.md — repository rules (+3 more)
 
-### Community 302 - "sponsors-api.ts"
-Cohesion: 0.42
-Nodes (11): createSponsor(), deleteSponsor(), fetchSponsors(), orderSponsors(), removeLogo(), route(), sponsorOf(), sponsorsOf() (+3 more)
-
-### Community 303 - "manifest.test.ts"
+### Community 300 - "manifest.test.ts"
 Cohesion: 0.17
 Nodes (8): globals, globalsCss, indexHtml, Manifest, manifest, ManifestIcon, publicDir, webRoot
 
-### Community 304 - "theme-contrast.test.ts"
+### Community 301 - "theme-contrast.test.ts"
 Cohesion: 0.18
 Nodes (8): contrast(), css, dark, light, luminance(), Rgb, SURFACES, TEXT
 
-### Community 305 - "compilerOptions"
+### Community 302 - "compilerOptions"
 Cohesion: 0.17
 Nodes (11): compilerOptions, baseUrl, jsx, lib, module, moduleResolution, paths, types (+3 more)
 
-### Community 306 - "backup-cluster.sh"
+### Community 303 - "backup-cluster.sh"
 Cohesion: 0.36
 Nodes (10): dc(), die(), env_value(), file_mode(), file_uid(), heartbeat(), not_uploaded(), say() (+2 more)
 
-### Community 307 - "migrate"
+### Community 304 - "migrate"
 Cohesion: 0.17
 Nodes (12): patroni, DATABASE_URL, NODE_ENV, command, container_name, depends_on, environment, image (+4 more)
 
-### Community 308 - "options"
+### Community 305 - "options"
 Cohesion: 0.21
 Nodes (12): logging, driver, options, command, image, logging, restart, max-file (+4 more)
 
-### Community 309 - "Admin: the bracket preview"
+### Community 307 - "an"
+Cohesion: 0.26
+Nodes (12): an(), constructor(), ge(), Gn(), Gt(), hn(), is(), it() (+4 more)
+
+### Community 308 - "Admin: the bracket preview"
 Cohesion: 0.17
 Nodes (12): A tie for the last spot, A tie inside one group, Admin: the bracket preview, Confirm, Final placings and completing the division, How many go through, States, The division cards (+4 more)
 
-### Community 310 - "Runbook: backups and monitoring"
+### Community 309 - "Runbook: backups and monitoring"
 Cohesion: 0.17
 Nodes (12): 1. The bucket, its token and the age key, 2. Connect a single-node VM to the bucket and try one run, 3. Turn the 5-minute dumps on, 4. Check that a fresh dump arrived, 5.1 The backup alert (PLT-007 item 3), 5. The uptime monitor and its phone alert (#282), 6. Test a restore (#252, PLT-007 item 2), 7. After the event: turn off and clean up (+4 more)
 
-### Community 311 - "Requirements"
-Cohesion: 0.17
-Nodes (12): BUF-001 Each tournament has a buffet PIN, separate from the referee PIN, BUF-002 A buffet server signs in with the PIN and a typed name, BUF-003 Refreshments are stored one row per serving, BUF-004 The buffet page lists the tournament's players with all their serving times, BUF-007 Two routes by player id accept only a buffet session, BUF-008 The player card shows a QR code that encodes the player's id, BUF-009 The buffet page scans the player's QR code, BUF-010 Horizontal escalation between buffet servers is accepted (+4 more)
-
-### Community 312 - "admin-group-schedule.spec.ts"
+### Community 310 - "admin-group-schedule.spec.ts"
 Cohesion: 0.20
 Nodes (10): Division, expect, fakeServer(), standings(), fresh(), Group, Member, members() (+2 more)
 
-### Community 313 - "referee-scoring.spec.ts"
+### Community 311 - "referee-scoring.spec.ts"
 Cohesion: 0.21
 Nodes (6): applyOnce(), FakeServer, Fault, MATCH(), serverState(), stubScoring()
 
-### Community 314 - "with"
+### Community 312 - "with"
 Cohesion: 0.17
 Nodes (12): with, context, fetch-depth, images, labels, password, persist-credentials, push (+4 more)
 
-### Community 315 - "Skill: GitHub Issues conventions (`github-issues`)"
+### Community 313 - "Skill: GitHub Issues conventions (`github-issues`)"
 Cohesion: 0.18
 Nodes (10): Body format (feature), Bootstrap labels (run once, only when asked), Common commands, Epics, Issue types → body → label, Lesson issues (ADR 0003), Milestones and owner issues, Skill: GitHub Issues conventions (`github-issues`) (+2 more)
 
-### Community 316 - "Modern Web Guidance"
+### Community 314 - "Modern Web Guidance"
 Cohesion: 0.18
 Nodes (10): Alternative flow: Modernize an existing codebase, Guidelines, In this repository, Interpreting Browser Support & Fallbacks, Modern Web Guidance, Primary Workflow, Step 1. Search Use Cases, Step 2. Retrieve Best Practices (+2 more)
 
-### Community 317 - "public-standings-ranking.test.ts"
-Cohesion: 0.20
-Nodes (6): Db, get(), NAMES, Row, standingsOf(), t
+### Community 315 - "ensureNotProduction"
+Cohesion: 0.24
+Nodes (9): ensureNotProduction(), isLocalTarget(), LOCAL_HOSTS, ProdGuardOptions, SEED_OPT_IN_VARIABLE, 1.1 The guard as it is, 1.2 What the guard does not catch, 1.3 Habits, with pass or fail (+1 more)
 
-### Community 318 - "pin-session-marker.ts"
+### Community 316 - "pin-session-marker.ts"
 Cohesion: 0.38
 Nodes (9): changed(), clearPinSession(), listeners, markPinSession(), PinRole, pinSessionRole(), storage(), subscribe() (+1 more)
 
-### Community 319 - "cluster-status.yml"
+### Community 317 - "cluster-status.yml"
 Cohesion: 0.18
 Nodes (10): name, tasks_from, become, gather_facts, hosts, ignore_unreachable, name, tasks (+2 more)
 
-### Community 320 - "cloudflared"
+### Community 318 - "cloudflared"
 Cohesion: 0.18
 Nodes (11): condition, command, container_name, depends_on, environment, image, network_mode, restart (+3 more)
 
-### Community 321 - "options"
+### Community 319 - "options"
 Cohesion: 0.29
 Nodes (11): logging, logging, logging, logging, driver, options, logging, max-file (+3 more)
 
-### Community 322 - "patroni"
+### Community 320 - "patroni"
 Cohesion: 0.18
 Nodes (11): etcd, condition, container_name, depends_on, entrypoint, image, network_mode, restart (+3 more)
 
-### Community 323 - "hetzner-production"
+### Community 321 - "hetzner-production"
 Cohesion: 0.18
 Nodes (10): all, children, tournaments_hetzner, ansible_host, ansible_ssh_private_key_file, ansible_user, app_image, repo_url (+2 more)
 
-### Community 324 - "app"
+### Community 322 - "app"
 Cohesion: 0.18
 Nodes (11): container_name, depends_on, expose, image, restart, migrate, postgres, condition (+3 more)
 
-### Community 325 - "app"
+### Community 323 - "app"
 Cohesion: 0.18
 Nodes (11): container_name, depends_on, expose, image, restart, migrate, postgres, condition (+3 more)
 
-### Community 326 - "Live system"
+### Community 324 - "Live system"
 Cohesion: 0.18
 Nodes (10): Channels and subscriptions, Events, Fallback and scaling, Later target, Live system, Load, Lock and takeover, Ordering, offline and resume (+2 more)
 
-### Community 327 - "Category"
-Cohesion: 0.25
-Nodes (9): DragState, RulesModal(), RulesModalProps, BracketFormat, Category, CategoryRules, computeGroupPlan(), GroupSizingMode (+1 more)
+### Community 325 - "Style: Zimný turnaj 2026"
+Cohesion: 0.18
+Nodes (10): 1. Idea, 2. Colours, 3. Outcomes and states, 4. Words, 5. Type, 6. Space and form, 7. Controls, 8. Movement (+2 more)
 
-### Community 328 - "Admin: the control room board"
+### Community 326 - "Admin: the control room board"
 Cohesion: 0.18
 Nodes (11): Admin: the control room board, Issue flags, Kept live, Moving a whole group, Moving, reordering and swapping queued matches, Not on this board yet, Taking a table out of service, Taking over a match in play (+3 more)
 
-### Community 329 - "Admin: divisions (age and sex categories)"
+### Community 327 - "Admin: divisions (age and sex categories)"
 Cohesion: 0.18
 Nodes (11): Admin: divisions (age and sex categories), Age range, sex rule, groups and sets, Age timeline, Card badge, share and quick row, Divisions with too few players, Editing on the timeline, Linked or free boundaries, Rename, split and merge (+3 more)
 
-### Community 330 - "Admin: the groups board"
+### Community 328 - "Admin: the groups board"
 Cohesion: 0.18
 Nodes (11): Admin: the groups board, Choose the divisions (Kategórie), Club players warning (Hráči klubu sú viac ako štvrtina skupiny), Live standings, Locked groups, Messages, Move or swap by drag (desktop and TV), Move or swap by tap (+3 more)
 
-### Community 331 - "Admin: tournament setup"
+### Community 329 - "Admin: tournament setup"
 Cohesion: 0.18
 Nodes (11): Admin: tournament setup, Change the details, Limits, Points and tiebreak order, Registration settings, Set, change or show the buffet PIN, Set or change the referee PIN, Show the current referee PIN (+3 more)
 
-### Community 332 - "Load test (LIV-010, LIV-008)"
+### Community 330 - "Load test (LIV-010, LIV-008)"
 Cohesion: 0.18
 Nodes (9): Load test (LIV-010, LIV-008), 1. A prepared tournament, 2. Run it locally, 3. Run it on staging (the owner, #407), Load test (LIV-010, LIV-008), Options (`pnpm load run`), Reading the result, Unit tests (+1 more)
 
-### Community 333 - "Platform: deploy, health and backups"
+### Community 331 - "Platform: deploy, health and backups"
 Cohesion: 0.18
 Nodes (11): Backups every 5 minutes (PLT-007 item 1), Cluster watchdog (PLT-016), Container logs, Deploy and roll back, Is it healthy?, Not built yet, Platform: deploy, health and backups, Rehearse with fake players (+3 more)
 
-### Community 334 - "admin-division-rules-popup.spec.ts"
+### Community 332 - "admin-division-rules-popup.spec.ts"
 Cohesion: 0.22
 Nodes (6): Division, expect, Fake, fakeAdmin(), openRules(), save()
 
-### Community 335 - "bracket-sheet.spec.ts"
+### Community 333 - "bracket-sheet.spec.ts"
 Cohesion: 0.22
 Nodes (8): Body, bracket(), match(), P, QUALIFIERS, serve(), serveAdmin(), won()
 
-### Community 336 - "bracketWorkedExamples.test.ts"
-Cohesion: 0.27
-Nodes (9): build(), firstMatchClashes(), group(), groups(), modes, pairs(), seedOf(), toBracketInput() (+1 more)
-
-### Community 337 - "template.md"
+### Community 334 - "template.md"
 Cohesion: 0.20
 Nodes (8): Skill: Pull request summary (`git-pr-summary`), Approach, Exclusions, Lessons, Problem, Questions, Risk, Tests
 
-### Community 338 - "PlayerBuffetCard.tsx"
-Cohesion: 0.36
-Nodes (7): qrPayloadOf(), PlayerBuffetCard(), PlayerQrCard(), ADR-0015, PlayerThanksPopup(), modulesOf(), reference()
+### Community 335 - "import-real-server.test.tsx"
+Cohesion: 0.20
+Nodes (5): fireEvent, LIST, renderDialog(), screen, Server
 
-### Community 339 - "scoring-route.test.tsx"
+### Community 336 - "ImportDialog.test.tsx"
 Cohesion: 0.22
-Nodes (6): fetchMock, mockGet, otherMatch, routeParams, MatchRoute(), Route
+Nodes (6): CSV, EXISTING, Fake, installFetch(), renderDialog(), reply()
 
-### Community 340 - "contact-fields.test.tsx"
-Cohesion: 0.22
-Nodes (6): mockNavigate, mockRegisterGet, mockRegisterPost, renderForm(), stubServer(), translation
+### Community 337 - "RevealWhileSaving.test.tsx"
+Cohesion: 0.27
+Nodes (8): button(), fakeServer(), gate(), json(), PANELS, renderScreen(), startChange(), Stored
 
-### Community 341 - "app"
+### Community 338 - "app"
 Cohesion: 0.20
 Nodes (10): container_name, depends_on, image, network_mode, restart, haproxy, migrate, condition (+2 more)
 
-### Community 342 - "app"
+### Community 339 - "app"
 Cohesion: 0.20
 Nodes (10): depends_on, expose, image, restart, migrate, postgres, condition, depends_on (+2 more)
 
-### Community 343 - "options"
+### Community 340 - "options"
 Cohesion: 0.31
 Nodes (10): logging, logging, logging, driver, options, logging, max-file, max-size (+2 more)
 
-### Community 344 - "postgres"
+### Community 341 - "postgres"
 Cohesion: 0.20
 Nodes (10): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, command, container_name, environment, image, restart (+2 more)
 
-### Community 345 - "options"
+### Community 342 - "options"
 Cohesion: 0.31
 Nodes (10): logging, logging, logging, driver, options, logging, max-file, max-size (+2 more)
 
-### Community 346 - "postgres"
+### Community 343 - "postgres"
 Cohesion: 0.20
 Nodes (10): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, command, container_name, environment, image, restart (+2 more)
 
-### Community 347 - "context.md — what this app is and why"
+### Community 344 - "context.md — what this app is and why"
 Cohesion: 0.20
 Nodes (9): §1 What it is, §2 Who it is for, §3 Hard facts, §4 Scope, §5 Modules, §6 Privacy, §7 Constraints and stack (decided; see `docs/adr/`), §8 Open questions (+1 more)
+
+### Community 345 - "table"
+Cohesion: 0.31
+Nodes (10): ageOf(), fit(), isPublic(), needsParent(), radio(), refusal(), save(), say() (+2 more)
+
+### Community 346 - "Registrácia hráča: what it must do"
+Cohesion: 0.20
+Nodes (9): How it behaves, Never, Registrácia hráča: what it must do, What can go wrong, What happens after sending, What it asks, What it explains, before sending, Who opens it, and for what (+1 more)
+
+### Community 347 - "Rozhodca: what it must do"
+Cohesion: 0.20
+Nodes (9): 1. Choosing a match, 2. Before the first point, 3. Scoring, 4. What else happens at a table, 5. When it goes wrong, Never, Rozhodca: what it must do, Who uses it, and how (+1 more)
 
 ### Community 348 - "0009. Player data is kept for the tournament history, deleted on request, and age and sex are removed after the event"
 Cohesion: 0.20
@@ -2070,849 +2090,881 @@ Nodes (10): 1. A new age key pair, kept twice, 2. The server, in the Hetzner con
 Cohesion: 0.20
 Nodes (10): I18N-001 Every user-facing string comes from the Slovak translation files, I18N-002 Slovak plurals, I18N-003 Dates, numbers and exports in Slovak formats, I18N-004 Diacritics render in every font, I18N-005 Names sort in Slovak order, I18N-006 Search ignores diacritics, I18N-007 The glossary is used consistently, Purpose (+2 more)
 
-### Community 352 - "admin-console.spec.ts"
+### Community 352 - "Requirements"
+Cohesion: 0.20
+Nodes (10): LIV-002 Event shapes, LIV-003 Taps are applied strictly in order, once, LIV-004 Screens subscribe only to what they show, LIV-005 Reconnecting screens catch up from Postgres, LIV-006 Polling fallback, LIV-007 Finishing a set or match persists it before the events go out, LIV-008 Updates arrive within about 2 seconds, LIV-009 The app server keeps no state of its own (+2 more)
+
+### Community 353 - "admin-console.spec.ts"
 Cohesion: 0.24
 Nodes (7): ADMIN_TOURNAMENT, expect, folded(), LINKS, menuButton(), SECTIONS, signOutButton()
 
-### Community 353 - "admin-division-card-quick.spec.ts"
+### Community 354 - "admin-division-card-quick.spec.ts"
 Cohesion: 0.24
 Nodes (8): Division, expect, fakeAdmin(), open(), Player, Sent, state(), State
 
-### Community 354 - "admin-division-rules.spec.ts"
+### Community 355 - "admin-division-rules.spec.ts"
 Cohesion: 0.22
 Nodes (6): Arrival, Change, Division, expect, expectRuleClosed(), Fake
 
-### Community 355 - "admin-import.spec.ts"
+### Community 356 - "admin-import.spec.ts"
 Cohesion: 0.27
 Nodes (9): classify(), expect, FakePlayer, fakeServer(), fold(), openImport(), PreviewRow, SEX (+1 more)
 
-### Community 356 - "push-patroni-image"
+### Community 357 - "push-patroni-image"
 Cohesion: 0.22
 Nodes (10): push-patroni-image, contents, packages, permissions, if, name, needs, permissions (+2 more)
 
-### Community 357 - "postgres"
+### Community 358 - "postgres"
 Cohesion: 0.20
 Nodes (10): POSTGRES_DB, POSTGRES_HOST_AUTH_METHOD, POSTGRES_USER, services, services, env, image, options (+2 more)
 
-### Community 358 - "image-smoke"
+### Community 359 - "image-smoke"
 Cohesion: 0.20
 Nodes (10): if, name, needs, permissions, runs-on, timeout-minutes, image-smoke, permissions (+2 more)
 
-### Community 359 - "2. Set up"
+### Community 360 - "2. Set up"
 Cohesion: 0.28
 Nodes (6): 2. Set up, 4. From Blender into the browser, Scripts (`factory/scripts/`), bake(), clip(), model()
 
-### Community 360 - "scripts"
+### Community 361 - "pg-tools.ts"
+Cohesion: 0.33
+Nodes (6): connectionEnv(), DUMP_MAGIC, dumpDatabase(), openDump(), PgToolError, toolEnv()
+
+### Community 362 - "planDeal"
+Cohesion: 0.36
+Nodes (7): planDeal(), busyWindows(), left(), onTable(), playOrder(), queued(), tableState()
+
+### Community 363 - "scripts"
 Cohesion: 0.22
 Nodes (9): scripts, build, check:i18n, dev, e2e, make:icons, test, test:watch (+1 more)
 
-### Community 361 - "nickname.test.tsx"
-Cohesion: 0.25
-Nodes (5): mockPost, nicknameInput(), translation, type(), widgetShown
+### Community 364 - "RefereePinVersion.test.tsx"
+Cohesion: 0.31
+Nodes (6): fakeFresh(), fresh(), json(), renderScreen(), Stored, versionedServer()
 
-### Community 362 - "turnstile-widget.test.tsx"
-Cohesion: 0.28
-Nodes (6): loadScript(), mockRegisterPost, script(), siteKeyArrived(), submitButton(), translation
+### Community 365 - "snapshot-loader.ts"
+Cohesion: 0.42
+Nodes (6): api, LiveTableLoader, entryOf(), SnapshotAnswer, snapshotLoader(), playing
 
-### Community 363 - "cluster-rejoin.yml"
+### Community 366 - "cluster-rejoin.yml"
 Cohesion: 0.22
 Nodes (8): any_errors_fatal, become, gather_facts, hosts, name, roles, vars, cluster_rejoin_peer
 
-### Community 364 - "ansible/deploy.yml"
+### Community 367 - "ansible/deploy.yml"
 Cohesion: 0.22
 Nodes (8): become, become_user, gather_facts, hosts, name, roles, vars, release_mode
 
-### Community 365 - "ansible/rollback.yml"
+### Community 368 - "ansible/rollback.yml"
 Cohesion: 0.22
 Nodes (8): become, become_user, gather_facts, hosts, name, roles, vars, release_mode
 
-### Community 366 - "on-role-change.sh"
+### Community 369 - "on-role-change.sh"
 Cohesion: 0.28
 Nodes (8): log(), PGCONNECT_TIMEOUT, PGDATABASE, PGHOST, PGOPTIONS, PGUSER, q(), on-role-change.sh script
 
-### Community 367 - "postgres"
+### Community 370 - "postgres"
 Cohesion: 0.22
 Nodes (9): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, command, environment, image, restart, volumes (+1 more)
 
-### Community 368 - "hetzner/deploy.yml"
+### Community 371 - "hetzner/deploy.yml"
 Cohesion: 0.22
 Nodes (8): become, become_user, gather_facts, hosts, name, roles, vars, release_mode
 
-### Community 369 - "hetzner/rollback.yml"
+### Community 372 - "hetzner/rollback.yml"
 Cohesion: 0.22
 Nodes (8): become, become_user, gather_facts, hosts, name, roles, vars, release_mode
 
-### Community 370 - "Rules and algorithms"
+### Community 373 - "Rules and algorithms"
 Cohesion: 0.22
 Nodes (8): Divisions, Fixtures: Berger tables, Groups, Match format, Per-table queues, Qualification and brackets, Rules and algorithms, Standings
 
-### Community 371 - "Technical decisions"
+### Community 374 - "Technical decisions"
 Cohesion: 0.22
 Nodes (8): Alternatives considered, Application, Auth and sessions, Database, Hosting and deployment, Open questions, Reliability, Technical decisions
 
-### Community 372 - "vekové-kategórie-—-turnajový-manažér/package.json"
+### Community 375 - "vekové-kategórie-—-turnajový-manažér/package.json"
 Cohesion: 0.22
 Nodes (8): @google/genai@^2.4.0, @types/node@^22.14.0, @google/genai, @types/node, name, private, type, version
 
-### Community 373 - "Admin: exports and diplomas"
+### Community 376 - "Admin: exports and diplomas"
 Cohesion: 0.22
 Nodes (9): Admin: exports and diplomas, Fonts, In the console, Players' data after the event, The diploma template, The diplomas (PDF), The placings (CSV), The results (PDF) (+1 more)
 
-### Community 374 - "Quick Start Guide"
+### Community 377 - "Quick Start Guide"
 Cohesion: 0.22
 Nodes (9): Admin account (sign-in), Prerequisites, Quick Start Guide, Step 1: Clone and Install Dependencies, Step 2: Configure Environment Variables, Step 3: Start PostgreSQL with Docker Compose, Step 4: Run Database Migrations and Seed Data, Step 5: Start Development Servers (+1 more)
 
-### Community 375 - "admin-division-start-preview.spec.ts"
+### Community 378 - "7. Failover drill on the production cluster (PLT-015 item 3, #1358)"
+Cohesion: 0.22
+Nodes (9): 7.1 Before you start, 7.2 Step 1: kill the leader's VM, 7.3 Step 4: the old leader comes back, 7.4 Step 2: kill the sync standby, 7.5 Step 3: stop one app, 7.6 Step 5: cut one node's Tailscale, 7.7 Step 6: restore the newest bucket dump into an empty database, 7.8 Go or no-go, then make production empty (+1 more)
+
+### Community 379 - "admin-division-start-preview.spec.ts"
 Cohesion: 0.31
 Nodes (8): expect, fakeAdmin(), Member, NAMES, openStart(), pid(), state(), State
 
-### Community 376 - "admin-match-formats.spec.ts"
+### Community 380 - "admin-match-formats.spec.ts"
 Cohesion: 0.22
 Nodes (3): expect, ROWS, State
 
-### Community 377 - "admin-players.spec.ts"
+### Community 381 - "admin-players.spec.ts"
 Cohesion: 0.25
 Nodes (7): ACCEPTED_WAITING, DIVISIONS, expect, FakePlayer, fakeServer(), fold(), PLAYERS
 
-### Community 378 - "club-players-board.spec.ts"
+### Community 382 - "club-players-board.spec.ts"
 Cohesion: 0.36
 Nodes (8): call(), CLUB, clubTogether(), expect, Group, NAMES, readGroups(), seed()
 
-### Community 379 - "factory/: the factory, written once for every coding tool"
+### Community 383 - "factory/: the factory, written once for every coding tool"
 Cohesion: 0.22
 Nodes (8): Agent frontmatter, Enforcement per tool, factory/: the factory, written once for every coding tool, Layout, Origin, The code graph, Typical flow (any tool), Updating the factory
 
-### Community 380 - "steps"
+### Community 384 - "steps"
 Cohesion: 0.33
 Nodes (9): steps, steps, steps, id, if, name, run, uses (+1 more)
 
-### Community 381 - "src/groupStage.ts"
-Cohesion: 0.36
-Nodes (7): END, GROUP_MATCH_END_STATES, GroupMatchEndState, GroupStageState, groupStageState(), isGroupMatchFinished(), ADR-0005
+### Community 385 - "src/fixtures.ts"
+Cohesion: 0.39
+Nodes (5): BergerFixtures, MatchPair, Round, GroupFixtures, masterMatchOrder()
 
-### Community 382 - "/batch-issues — generate a staged multi-track `/goal` prompt (`Model: "flash"`)"
+### Community 386 - "/batch-issues — generate a staged multi-track `/goal` prompt (`Model: "flash"`)"
 Cohesion: 0.25
 Nodes (7): 1. Inspect live startable issues, 2. Group into conflict-free tracks (up to 4–6 tracks, max 7 stages), 3. Model routing (`invoke_subagent`), 4. Output the Stage Table + Ready-to-Paste Prompt, 5. `--max`: every open issue, up to 12 tracks, no stops, 6. `--speed-run`: merge what FAC-012 allows, without stopping, /batch-issues — generate a staged multi-track `/goal` prompt (`Model: "flash"`)
 
-### Community 383 - "Blender: objects for a page that must look real"
+### Community 387 - "Blender: objects for a page that must look real"
 Cohesion: 0.25
 Nodes (6): 1. Is it worth it?, 3. What makes it look real, 5. Order of work, 6. What it costs, Blender: objects for a page that must look real, surroundings()
 
-### Community 384 - "parseImportContent"
-Cohesion: 0.32
-Nodes (8): foldImportToken(), hasLoneSurrogate(), mapImportSex(), mapImportState(), parseImportContent(), splitImportLine(), splitImportLineOn(), ADM-022 A player's state is Off, Klub or SSTZ
-
-### Community 385 - "compilerOptions"
+### Community 388 - "compilerOptions"
 Cohesion: 0.25
 Nodes (8): compilerOptions, lib, module, moduleResolution, noEmit, outDir, rootDir, types
 
-### Community 386 - "format.ts"
-Cohesion: 0.54
-Nodes (6): formatDate(), formatDateTime(), formatDuration(), formatNumber(), formatRegistered(), formatTime()
-
-### Community 387 - "registration-handover.ts"
+### Community 389 - "registration-handover.ts"
 Cohesion: 0.29
 Nodes (4): handOverRegistrationStatus(), PublicNameChoice, RegistrationStatus, toRegistrationStatus()
 
-### Community 388 - "cluster-deploy.yml"
+### Community 390 - "cluster-deploy.yml"
 Cohesion: 0.25
 Nodes (7): any_errors_fatal, become, gather_facts, hosts, max_fail_percentage, name, serial
 
-### Community 389 - "migrate"
+### Community 391 - "migrate"
 Cohesion: 0.25
 Nodes (8): DATABASE_URL, NODE_ENV, command, container_name, environment, image, restart, migrate
 
-### Community 390 - "migrate"
+### Community 392 - "migrate"
 Cohesion: 0.25
 Nodes (8): DATABASE_URL, NODE_ENV, command, container_name, environment, image, restart, migrate
 
-### Community 391 - "Roles, screens and flows"
+### Community 393 - "Roles, screens and flows"
 Cohesion: 0.25
 Nodes (7): Admin console, Dashboard and TV mode, Event day, Referee flow (phone), Registration (public), Roles, Roles, screens and flows
 
-### Community 392 - "Table Tennis Tournament App: instructions for Claude Code"
+### Community 394 - "Table Tennis Tournament App: instructions for Claude Code"
 Cohesion: 0.25
 Nodes (7): Definition of done for a feature, Hard facts, Out of scope for the first event, Read these first, Stack (decided), Table Tennis Tournament App: instructions for Claude Code, Working rules
 
-### Community 393 - "Buffet: confirming a player's food"
+### Community 395 - "Obrazovka v hale: what it must do"
+Cohesion: 0.25
+Nodes (7): How it behaves, How it takes turns, Never, Obrazovka v hale: what it must do, What it shows, Who looks at it, and for what, Words
+
+### Community 396 - "Buffet: confirming a player's food"
 Cohesion: 0.25
 Nodes (7): Buffet: confirming a player's food, Confirm the food, Find a player, Scan the player's QR code, Sign in, Sign out, Undo a confirmation
 
-### Community 394 - "Postmortem: production platform lost, backups unreadable (25 December 2026)"
-Cohesion: 0.25
-Nodes (7): Action items, Impact, Postmortem: production platform lost, backups unreadable (25 December 2026), Summary, Timeline, What went well, What went wrong
-
-### Community 395 - "Runbook: what Sentry and Cloudflare keep"
+### Community 397 - "Runbook: what Sentry and Cloudflare keep"
 Cohesion: 0.25
 Nodes (8): Cloudflare, Error reports, Links that carry a token, Plans in use, Runbook: what Sentry and Cloudflare keep, Sentry, The owner's checks, The owner's steps in Sentry
 
-### Community 396 - "Requirements"
+### Community 398 - "Spec: factory"
+Cohesion: 0.25
+Nodes (7): Agents (`factory/agents/`), Guards (`factory/guards/`) and rules (`factory/rules/`), How a change travels, Purpose, Skills (`.agents/skills/`), Spec: factory, Two lanes, one rulebook
+
+### Community 399 - "Requirements"
 Cohesion: 0.25
 Nodes (8): Purpose, REG-001 Registration opens and closes with a window, REG-002 The registration form collects only what is needed, REG-003 A registered player gets a personal link, REG-004 Duplicates are flagged for the admin, REG-006 Everyone goes into one shared pool, Requirements, Spec: registration
 
-### Community 397 - "admin-audit.spec.ts"
-Cohesion: 0.29
-Nodes (6): expect, FakeEntry, fakeServer(), makeEntries(), MATCHES, PLAYERS
+### Community 400 - "Requirements"
+Cohesion: 0.25
+Nodes (7): Purpose, Requirements, Spec: tables and queues, TAB-002 Matches are dealt into per-table queues, TAB-004 The admin rearranges queues, TAB-005 Players are called, TAB-006 The live control room
 
-### Community 398 - "admin-division-counts.spec.ts"
+### Community 401 - "admin-division-counts.spec.ts"
 Cohesion: 0.36
 Nodes (7): AGE_ORDER, card(), count(), CREATED, expect, seed(), send()
 
-### Community 399 - "admin-division-present.spec.ts"
+### Community 402 - "admin-division-present.spec.ts"
 Cohesion: 0.32
 Nodes (6): card(), count(), expect, KIDS, MISSING, send()
 
-### Community 400 - "admin-duplicates.spec.ts"
+### Community 403 - "admin-duplicates.spec.ts"
 Cohesion: 0.32
 Nodes (7): DIVISIONS, expectWait, FakePlayer, fakeServer(), mergeButton(), pairItems(), player()
 
-### Community 401 - "admin-organiser-sign-up.spec.ts"
+### Community 404 - "admin-organiser-sign-up.spec.ts"
 Cohesion: 0.32
 Nodes (6): Account, expect, fakeAccounts(), fakeSession(), json(), PASSWORD
 
-### Community 402 - "admin-pending-review.spec.ts"
+### Community 405 - "admin-pending-review.spec.ts"
 Cohesion: 0.25
 Nodes (5): base, DIVISIONS, expectWait, FakePlayer, PLAYERS
 
-### Community 403 - "admin-tables.spec.ts"
-Cohesion: 0.25
-Nodes (3): expect, State, Table
-
-### Community 404 - "UI practices from Google's Modern Web Guidance"
+### Community 406 - "UI practices from Google's Modern Web Guidance"
 Cohesion: 0.25
 Nodes (7): Feedback, Forms, Motion and text, Sources, Speed, Touch and keyboard, UI practices from Google's Modern Web Guidance
 
-### Community 405 - "pull_request_template.md"
+### Community 407 - "pull_request_template.md"
 Cohesion: 0.25
 Nodes (7): Approach, Exclusions, Lessons, Problem, Questions, Risk, Tests
 
-### Community 406 - "sha"
+### Community 408 - "sha"
 Cohesion: 0.25
 Nodes (8): sha, on, push, workflow_dispatch, branches, description, required, inputs
 
-### Community 407 - "matrix"
+### Community 409 - "matrix"
 Cohesion: 0.29
 Nodes (8): command, name, include, shard, strategy, fail-fast, matrix, strategy
 
-### Community 408 - "pr-body"
+### Community 410 - "pr-body"
 Cohesion: 0.25
 Nodes (8): pr-body, issues, pull-requests, if, permissions, runs-on, steps, timeout-minutes
 
-### Community 409 - "with"
+### Community 411 - "with"
 Cohesion: 0.25
 Nodes (8): with, cache, fetch-depth, name, node-version, path, retention-days, version
 
-### Community 410 - "rules/tsconfig.json"
+### Community 412 - "rules/tsconfig.json"
 Cohesion: 0.25
 Nodes (6): exclude, extends, include, exclude, extends, include
 
-### Community 411 - "compilerOptions"
+### Community 413 - "compilerOptions"
 Cohesion: 0.25
 Nodes (8): compilerOptions, declaration, module, moduleResolution, noEmit, outDir, rootDir, types
 
-### Community 412 - "Taste of UX"
+### Community 414 - "Taste of UX"
 Cohesion: 0.29
 Nodes (6): Click throughs, Consistency, Content, Context, Quality control, Taste of UX
 
-### Community 414 - "server/tsconfig.json"
+### Community 416 - "send"
+Cohesion: 0.43
+Nodes (7): playAndConfirmFirstSet(), playToWonMatch(), points(), reply(), send(), tap(), undo()
+
+### Community 417 - "server/tsconfig.json"
 Cohesion: 0.29
 Nodes (5): exclude, extends, exclude, extends, include
 
-### Community 415 - "fakeServer"
+### Community 418 - "BrandLogo.test.tsx"
+Cohesion: 0.57
+Nodes (4): BRAND_LOGO_PATHS, BRAND_LOGO_VIEWBOX, BrandLogo(), svgFile
+
+### Community 419 - "fakeServer"
 Cohesion: 0.29
 Nodes (3): fakeServer(), pairsOf(), reply()
 
-### Community 416 - "router.ts"
-Cohesion: 0.33
-Nodes (3): router, @tanstack/react-router, Register
-
-### Community 417 - "rescue"
+### Community 420 - "rescue"
 Cohesion: 0.29
 Nodes (7): msg, ansible.builtin.fail, failed_when, name, when, ansible.builtin.fail, rescue
 
-### Community 418 - "pre_tasks"
+### Community 421 - "pre_tasks"
 Cohesion: 0.33
 Nodes (7): fail_msg, that, pre_tasks, ansible.builtin.assert, name, run_once, ansible.builtin.assert
 
-### Community 419 - "healthcheck"
+### Community 422 - "healthcheck"
 Cohesion: 0.48
 Nodes (7): healthcheck, interval, retries, start_period, test, timeout, healthcheck
-
-### Community 420 - "healthcheck"
-Cohesion: 0.48
-Nodes (7): healthcheck, interval, retries, start_period, test, timeout, healthcheck
-
-### Community 421 - "logs.sh"
-Cohesion: 0.57
-Nodes (6): add_node(), keep_lines(), read_node(), say(), logs.sh script, usage()
-
-### Community 422 - "services"
-Cohesion: 0.29
-Nodes (6): name, services, volumes, prod_pgdata, x-log-limit, driver
 
 ### Community 423 - "healthcheck"
 Cohesion: 0.48
 Nodes (7): healthcheck, interval, retries, start_period, test, timeout, healthcheck
 
-### Community 424 - "services"
-Cohesion: 0.29
-Nodes (6): name, services, volumes, staging_pgdata, x-log-limit, driver
+### Community 424 - "logs.sh"
+Cohesion: 0.57
+Nodes (6): add_node(), keep_lines(), read_node(), say(), logs.sh script, usage()
 
-### Community 425 - "healthcheck"
+### Community 425 - "services"
+Cohesion: 0.29
+Nodes (6): name, services, volumes, prod_pgdata, x-log-limit, driver
+
+### Community 426 - "healthcheck"
 Cohesion: 0.48
 Nodes (7): healthcheck, interval, retries, start_period, test, timeout, healthcheck
 
-### Community 426 - "Stored data, actions and privacy"
+### Community 427 - "services"
+Cohesion: 0.29
+Nodes (6): name, services, volumes, staging_pgdata, x-log-limit, driver
+
+### Community 428 - "healthcheck"
+Cohesion: 0.48
+Nodes (7): healthcheck, interval, retries, start_period, test, timeout, healthcheck
+
+### Community 429 - "Stored data, actions and privacy"
 Cohesion: 0.29
 Nodes (6): Actions (HTTP endpoints, zod-validated, audited), Entities, Export, Privacy (GDPR), Public read endpoints, Stored data, actions and privacy
 
-### Community 427 - "scripts"
+### Community 430 - "Verejná stránka turnaja: what it must do"
+Cohesion: 0.29
+Nodes (6): How it behaves, Never, Verejná stránka turnaja: what it must do, What it shows, Who opens it, and for what, Words
+
+### Community 431 - "scripts"
 Cohesion: 0.29
 Nodes (7): scripts, build, clean, dev, lint, preview, start
 
-### Community 428 - "0001. Work is tracked in GitHub Issues; one issue, one branch, one PR; only the owner merges"
+### Community 432 - "0001. Work is tracked in GitHub Issues; one issue, one branch, one PR; only the owner merges"
 Cohesion: 0.29
 Nodes (6): 0001. Work is tracked in GitHub Issues; one issue, one branch, one PR; only the owner merges, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 429 - "0002. Living module specs with numbered requirements are the record of behaviour"
+### Community 433 - "0002. Living module specs with numbered requirements are the record of behaviour"
 Cohesion: 0.29
 Nodes (6): 0002. Living module specs with numbered requirements are the record of behaviour, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 430 - "0003. The factory learns from every pull request"
+### Community 434 - "0003. The factory learns from every pull request"
 Cohesion: 0.29
 Nodes (6): 0003. The factory learns from every pull request, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 431 - "0004. A committed code graph, built by CI and written directly to `main`, helps agents find their way"
-Cohesion: 0.29
-Nodes (6): 0004. A committed code graph, built by CI and written directly to `main`, helps agents find their way, Alternatives considered, Consequences, Context, Decision, Verification
-
-### Community 432 - "0005. One pnpm TypeScript monorepo: React SPA, Hono on Node, and a pure rules package"
+### Community 435 - "0005. One pnpm TypeScript monorepo: React SPA, Hono on Node, and a pure rules package"
 Cohesion: 0.29
 Nodes (6): 0005. One pnpm TypeScript monorepo: React SPA, Hono on Node, and a pure rules package, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 433 - "0008. The whole UI is Slovak, with every string in i18next translation files"
+### Community 436 - "0008. The whole UI is Slovak, with every string in i18next translation files"
 Cohesion: 0.29
 Nodes (6): 0008. The whole UI is Slovak, with every string in i18next translation files, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 434 - "0010. Drizzle with SQL migrations in the repository; never edit an applied migration; none after the freeze"
+### Community 437 - "0010. Drizzle with SQL migrations in the repository; never edit an applied migration; none after the freeze"
 Cohesion: 0.29
 Nodes (6): 0010. Drizzle with SQL migrations in the repository; never edit an applied migration; none after the freeze, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 435 - "0011. Server code is split by module; routes call services; rules stay in packages/rules"
+### Community 438 - "0011. Server code is split by module; routes call services; rules stay in packages/rules"
 Cohesion: 0.29
 Nodes (6): 0011. Server code is split by module; routes call services; rules stay in packages/rules, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 436 - "0012. Screens are designed in v0 by the owner; agents port the designs and never create them"
+### Community 439 - "0012. Screens are designed in v0 by the owner; agents port the designs and never create them"
 Cohesion: 0.29
 Nodes (6): 0012. Screens are designed in v0 by the owner; agents port the designs and never create them, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 437 - "0013. The factory is tool-neutral: one source in `factory/`, generated configs per coding tool"
+### Community 440 - "0013. The factory is tool-neutral: one source in `factory/`, generated configs per coding tool"
 Cohesion: 0.29
 Nodes (6): 0013. The factory is tool-neutral: one source in `factory/`, generated configs per coding tool, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 438 - "0014. The roadmap refresh workflow writes only its status markers directly to `main`"
+### Community 441 - "0014. The roadmap refresh workflow writes only its status markers directly to `main`"
 Cohesion: 0.29
 Nodes (6): 0014. The roadmap refresh workflow writes only its status markers directly to `main`, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 439 - "0015. Screens the v0 design lacks are built from the prototype's existing parts"
+### Community 442 - "0015. Screens the v0 design lacks are built from the prototype's existing parts"
 Cohesion: 0.29
 Nodes (6): 0015. Screens the v0 design lacks are built from the prototype's existing parts, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 440 - "0016. Organisers sign up and platform admins approve them; each tournament has its own referee PIN"
+### Community 443 - "0016. Organisers sign up and platform admins approve them; each tournament has its own referee PIN"
 Cohesion: 0.29
 Nodes (7): 0016. Organisers sign up and platform admins approve them; each tournament has its own referee PIN, Alternatives considered, Amendment (2026-12-18), Consequences, Context, Decision, Verification
 
-### Community 441 - "0017. A designer agent designs pages whose look is open, and an independent critic judges them"
+### Community 444 - "0017. A designer agent designs pages whose look is open, and an independent critic judges them"
 Cohesion: 0.29
 Nodes (6): 0017. A designer agent designs pages whose look is open, and an independent critic judges them, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 442 - "0018. Pictures are real, rendered by us, or generated, and each source has its limits"
+### Community 445 - "0018. Pictures are real, rendered by us, or generated, and each source has its limits"
 Cohesion: 0.29
 Nodes (6): 0018. Pictures are real, rendered by us, or generated, and each source has its limits, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 443 - "0020. The designer hands back three times, someone else finishes, and it makes pages, not films"
+### Community 446 - "0020. The designer hands back three times, someone else finishes, and it makes pages, not films"
 Cohesion: 0.29
 Nodes (6): 0020. The designer hands back three times, someone else finishes, and it makes pages, not films, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 444 - "0021. A stranger uses the whole before it is finished, and the one moment is built first"
+### Community 447 - "0021. A stranger uses the whole before it is finished, and the one moment is built first"
 Cohesion: 0.29
 Nodes (6): 0021. A stranger uses the whole before it is finished, and the one moment is built first, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 445 - "0022. Every repair is looked at again, and its maker doesn't decide what may stay"
+### Community 448 - "0022. Every repair is looked at again, and its maker doesn't decide what may stay"
 Cohesion: 0.29
 Nodes (6): 0022. Every repair is looked at again, and its maker doesn't decide what may stay, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 446 - "0023. A page with an open look is built light by default, and full when the owner says so"
+### Community 449 - "0023. A page with an open look is built light by default, and full when the owner says so"
 Cohesion: 0.29
 Nodes (6): 0023. A page with an open look is built light by default, and full when the owner says so, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 447 - "0024. Four roles, and everything else is a skill"
+### Community 450 - "0024. Four roles, and everything else is a skill"
 Cohesion: 0.29
 Nodes (6): 0024. Four roles, and everything else is a skill, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 448 - "0025. A page with an open look has one build, and every spawn has one role"
+### Community 451 - "0025. A page with an open look has one build, and every spawn has one role"
 Cohesion: 0.29
 Nodes (6): 0025. A page with an open look has one build, and every spawn has one role, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 449 - "0027. Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback"
+### Community 452 - "0027. Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback"
 Cohesion: 0.29
 Nodes (7): 0027. Production runs as a three-node Patroni cluster; staging stays one VM; the single node is the fallback, Alternatives considered, Amendment (2026-12-21): Direct LAN instead of Tailscale for the initial setup, Consequences, Context, Decision, Verification
 
-### Community 450 - "Admin: the registration window"
+### Community 453 - "0028. Every page follows the designer-v2 design, in Choppa's colours"
+Cohesion: 0.29
+Nodes (6): 0028. Every page follows the designer-v2 design, in Choppa's colours, Alternatives considered, Consequences, Context, Decision, Verification
+
+### Community 454 - "Admin: the registration window"
 Cohesion: 0.29
 Nodes (7): Admin: the registration window, One QR code for the tournament, Open and close, Print and show, Refusals, What protects the form, When an answer is lost
 
-### Community 451 - "Admin: signing in, resetting the password, verifying the email"
+### Community 455 - "Admin: signing in, resetting the password, verifying the email"
 Cohesion: 0.29
 Nodes (7): Admin: signing in, resetting the password, verifying the email, Approve organisers (platform admins), Email verification, Forgotten password, Sign in, Sign up as an organiser, Your tournaments (server side; the screens come with #1033)
 
-### Community 452 - "Spec: factory"
+### Community 456 - "Requirements"
 Cohesion: 0.29
-Nodes (7): Agents (`factory/agents/`), Guards (`factory/guards/`) and rules (`factory/rules/`), How a change travels, Purpose, Skills (`.agents/skills/`), Spec: factory, Two lanes, one rulebook
+Nodes (7): PRV-001 Public screens and endpoints show names and results only, PRV-002 The registration form explains the data use, PRV-005 Secrets are stored only as hashes and never leak, PRV-006 The hosting is allowed to hold this data, Purpose, Requirements, Spec: privacy
 
-### Community 453 - "admin-bracket-section.spec.ts"
+### Community 457 - "admin-bracket-section.spec.ts"
 Cohesion: 0.43
 Nodes (6): DIVISIONS, expect, fakeServer(), json(), match(), previewOf()
 
-### Community 454 - "admin-division-timeline.spec.ts"
+### Community 458 - "admin-division-timeline.spec.ts"
 Cohesion: 0.29
 Nodes (4): Division, expect, Player, state()
 
-### Community 455 - "admin-groups.spec.ts"
+### Community 459 - "admin-groups.spec.ts"
 Cohesion: 0.33
 Nodes (6): expect, FakeOptions, fakeServer(), Group, initialGroups(), Member
 
-### Community 456 - "admin-lifecycle.spec.ts"
+### Community 460 - "admin-lifecycle.spec.ts"
 Cohesion: 0.33
 Nodes (5): expect, fakeAdmin(), State, Status, view()
 
-### Community 457 - "admin-pin-panels.spec.ts"
+### Community 461 - "admin-pin-panels.spec.ts"
 Cohesion: 0.38
 Nodes (4): buttonLines(), expect, expectColumn(), holdTournamentSaves()
 
-### Community 458 - "dashboard-tables.spec.ts"
+### Community 462 - "dashboard-tables.spec.ts"
 Cohesion: 0.38
 Nodes (4): Body, playing(), queued(), tables()
 
-### Community 459 - "player-page.spec.ts"
+### Community 463 - "player-nickname.spec.ts"
+Cohesion: 0.43
+Nodes (5): expect, [HORVATH, NOVAK, TOTH, VARGA], NICKNAMES, nicknamesReadable(), noOverflow()
+
+### Community 464 - "player-page.spec.ts"
 Cohesion: 0.38
 Nodes (4): answer(), Body, match(), standing()
 
-### Community 460 - "registration-flow.spec.ts"
+### Community 465 - "registration-flow.spec.ts"
 Cohesion: 0.38
 Nodes (6): expect, FakePlayer, fakeServer(), json(), Shared, view()
 
-### Community 461 - "tsconfig.base.json"
+### Community 466 - "tsconfig.base.json"
 Cohesion: 0.29
 Nodes (5): compilerOptions, lib, types, extends, include
 
-### Community 462 - "Designer — art direction and build persona"
+### Community 467 - "Designer — art direction and build persona"
 Cohesion: 0.29
 Nodes (6): Before you design, Boundaries, Designer — art direction and build persona, Report (your final message), Role & mandate, When an answer comes
 
-### Community 463 - "clamp"
+### Community 468 - "clamp"
 Cohesion: 0.29
 Nodes (4): clamp(), ease(), material(), part()
 
-### Community 464 - "env"
+### Community 469 - "env"
 Cohesion: 0.29
 Nodes (7): BOT, INPUT_SHA, NAMED, REF_SHA, RELEASE_SHA, SHA, env
 
-### Community 465 - "jobs"
+### Community 470 - "jobs"
 Cohesion: 0.29
 Nodes (7): jobs, pipeline, issues, pull-requests, if, permissions, uses
 
-### Community 466 - "jobs"
+### Community 471 - "jobs"
 Cohesion: 0.29
 Nodes (7): runs-on, timeout-minutes, runs-on, timeout-minutes, jobs, checks, factory
 
-### Community 467 - "tests"
+### Community 472 - "tests"
 Cohesion: 0.29
 Nodes (7): tests, if, name, needs, runs-on, services, timeout-minutes
 
-### Community 468 - "allowBuilds"
+### Community 473 - "allowBuilds"
 Cohesion: 0.29
 Nodes (6): allowBuilds, esbuild@0.18.20, esbuild@0.25.12, esbuild@0.28.2, protobufjs@7.6.6, packages
 
-### Community 469 - "Skill: Architecture Decision Record (`adr`)"
+### Community 474 - "Skill: Architecture Decision Record (`adr`)"
 Cohesion: 0.33
 Nodes (5): Constraints, Skill: Architecture Decision Record (`adr`), Steps, Template, When a decision is worth a record
 
-### Community 470 - "Review a change"
+### Community 475 - "Implement — code & test checklist"
+Cohesion: 0.33
+Nodes (5): An upgrade or a new page, Code rules (ADRs 0005, 0006, 0008, 0010, 0011, 0012), Docs, in the same PR (FAC-005), Implement — code & test checklist, Test rules (`factory/rules/tests.md`)
+
+### Community 476 - "Review a change"
 Cohesion: 0.33
 Nodes (5): Check the repairs, once, Checklist, Read first, Report format, Review a change
 
-### Community 471 - "Finish: the eye for what is not right yet"
+### Community 477 - "Finish: the eye for what is not right yet"
 Cohesion: 0.33
 Nodes (5): Finish: the eye for what is not right yet, How you work, The checks, What you hand on, What you walk through
 
-### Community 472 - "exports"
+### Community 478 - "exports"
 Cohesion: 0.33
 Nodes (6): exports, ./lib/errors, ./rpc, default, types, types
 
-### Community 473 - "server"
+### Community 479 - "server"
 Cohesion: 0.47
 Nodes (6): cookieHeader(), server(), call(), download(), signIn(), upload()
 
-### Community 474 - "R"
+### Community 480 - "seedMatches"
 Cohesion: 0.33
-Nodes (6): matchRow(), opencodePermissions(), R(), restricted(), shellAllow(), shellDeny()
+Nodes (5): addGroup(), addMatch(), addPlayers(), seedBase(), seedMatches()
 
-### Community 476 - "runner.yml"
-Cohesion: 0.33
-Nodes (5): become, gather_facts, hosts, name, roles
-
-### Community 477 - "ansible/setup.yml"
+### Community 481 - "runner.yml"
 Cohesion: 0.33
 Nodes (5): become, gather_facts, hosts, name, roles
 
-### Community 478 - "haproxy"
+### Community 482 - "ansible/setup.yml"
+Cohesion: 0.33
+Nodes (5): become, gather_facts, hosts, name, roles
+
+### Community 483 - "haproxy"
 Cohesion: 0.33
 Nodes (6): container_name, image, network_mode, restart, volumes, haproxy
 
-### Community 479 - "watchdog.sh"
+### Community 484 - "watchdog.sh"
 Cohesion: 0.73
 Nodes (5): d(), fail(), health(), watchdog.sh script, tunnel_running()
 
-### Community 480 - "services"
+### Community 485 - "services"
 Cohesion: 0.33
 Nodes (5): services, volumes, tournaments_pgdata, x-log-limit, driver
 
-### Community 481 - "hetzner/setup.yml"
+### Community 486 - "hetzner/setup.yml"
 Cohesion: 0.33
 Nodes (5): become, gather_facts, hosts, name, roles
 
-### Community 483 - "0007. Admins sign in with Better Auth; referees share one PIN and have no records"
+### Community 487 - "Build plan (14 to 27 December 2026)"
+Cohesion: 0.33
+Nodes (5): Build plan (14 to 27 December 2026), Release, Schedule, Start immediately (not code), Tests
+
+### Community 488 - "4-referee/code/package.json"
+Cohesion: 0.33
+Nodes (5): name, private, scripts, build, type
+
+### Community 489 - "Every state and how to reach it"
+Cohesion: 0.33
+Nodes (5): 1. The list, 2. Before the first point, 3. Scoring, 4. The end of a set and of the match, Every state and how to reach it
+
+### Community 490 - "design/designer-v2: a second design for four pages (owner-owned, read-only for agents)"
+Cohesion: 0.33
+Nodes (5): Before it goes live, design/designer-v2: a second design for four pages (owner-owned, read-only for agents), Fix while building, How to build it for real, In each folder
+
+### Community 491 - "SettingsView.tsx"
+Cohesion: 0.40
+Nodes (4): formatReadableDate(), SettingsView(), SettingsViewProps, TournamentMeta
+
+### Community 492 - "0007. Admins sign in with Better Auth; referees share one PIN and have no records"
 Cohesion: 0.33
 Nodes (6): 0007. Admins sign in with Better Auth; referees share one PIN and have no records, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 484 - "0026. Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later"
+### Community 493 - "0026. Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later"
 Cohesion: 0.33
 Nodes (6): 0026. Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later, Alternatives considered, Consequences, Context, Decision, Verification
 
-### Community 485 - "Admin: Detekcie (the SSTZ register)"
+### Community 494 - "Admin: Detekcie (the SSTZ register)"
 Cohesion: 0.33
 Nodes (6): Admin: Detekcie (the SSTZ register), Confirm or reject, In the players list, What you can do, What you see, When something goes wrong
 
-### Community 486 - "The public dashboard and the TV"
+### Community 495 - "The public dashboard and the TV"
 Cohesion: 0.33
 Nodes (6): For the players, Not built yet, The public dashboard and the TV, The public site, The TV on the projector, When something goes wrong
 
-### Community 487 - "Divisions and groups"
+### Community 496 - "Divisions and groups"
 Cohesion: 0.33
 Nodes (6): Divisions and groups, SSTZ categories, Step by step, for each division, The stages of a division, What the screens show, When something goes wrong
 
-### Community 488 - "Playoffs"
+### Community 497 - "Playoffs"
 Cohesion: 0.33
 Nodes (6): A division of one group: with or without a bracket, Not built yet, Playoffs, Step by step, for each division, What the screen shows, When something goes wrong
 
-### Community 489 - "Privacy and deleting a player"
+### Community 498 - "Privacy and deleting a player"
 Cohesion: 0.33
 Nodes (6): Deleting a player on request, Not built yet, Privacy and deleting a player, Removing age, sex, phone and e-mail after the event, What the app does by itself, When something goes wrong
 
-### Community 490 - "Referee scoring"
+### Community 499 - "Referee scoring"
 Cohesion: 0.33
 Nodes (6): Before the event (admin), Not built yet, Other things a referee can do, Referee scoring, Scoring a match, step by step, When something goes wrong
 
-### Community 491 - "Registration"
+### Community 500 - "Registration"
 Cohesion: 0.33
 Nodes (6): Admin tasks on Hráči, Open registration and show the QR code, Registration, What a player does, What the screen shows, When something goes wrong
 
-### Community 492 - "Tables and the control room"
+### Community 501 - "Tables and the control room"
 Cohesion: 0.33
 Nodes (6): Not built yet, Tables and the control room, Tasks on the board, What happens by itself, What the screen shows, When something goes wrong
 
-### Community 493 - "admin-division-phases.spec.ts"
+### Community 502 - "admin-division-phases.spec.ts"
 Cohesion: 0.47
 Nodes (4): CREATED, expect, seed(), send()
 
-### Community 494 - "admin-registration.spec.ts"
+### Community 503 - "admin-divisions.spec.ts"
+Cohesion: 0.33
+Nodes (3): Division, expect, Player
+
+### Community 504 - "admin-registration.spec.ts"
 Cohesion: 0.40
 Nodes (4): expect, fakeAdmin(), State, view()
 
-### Community 495 - "admin-session-guard.spec.ts"
+### Community 505 - "admin-session-guard.spec.ts"
 Cohesion: 0.33
 Nodes (3): expect, Fake, SESSION
 
-### Community 496 - "admin-sign-in.spec.ts"
+### Community 506 - "admin-sign-in.spec.ts"
 Cohesion: 0.40
 Nodes (3): contrast(), expect, luminance()
 
-### Community 497 - "admin-tournaments.spec.ts"
+### Community 507 - "admin-tournaments.spec.ts"
 Cohesion: 0.40
 Nodes (5): expect, fakeServer(), json(), Row, ROWS
 
-### Community 498 - "Orchestrator: four roles, one runbook"
+### Community 508 - "Orchestrator: four roles, one runbook"
 Cohesion: 0.33
 Nodes (5): A page with an open look (ADR 0025), One issue, Orchestrator: four roles, one runbook, Spend tokens like money, Who gets an issue
 
-### Community 499 - "camera"
+### Community 509 - "camera"
 Cohesion: 0.40
 Nodes (4): aim(), camera(), lamp(), link()
 
-### Community 500 - "Pictures and logos"
+### Community 510 - "Pictures and logos"
 Cohesion: 0.33
 Nodes (5): Always, Logos, Pictures and logos, What generated pictures are for, What they are never for
 
-### Community 501 - "bug.md"
+### Community 511 - "bug.md"
 Cohesion: 0.33
 Nodes (5): Environment, Expected behaviour, Notes, Steps to reproduce, Symptom
 
-### Community 502 - "main.yml"
+### Community 512 - "main.yml"
 Cohesion: 0.33
 Nodes (5): concurrency, cancel-in-progress, group, name, permissions
 
-### Community 503 - "deploy"
+### Community 513 - "deploy"
 Cohesion: 0.33
 Nodes (6): if, name, needs, runs-on, timeout-minutes, deploy
 
-### Community 504 - "push-image"
+### Community 514 - "push-image"
 Cohesion: 0.33
 Nodes (6): push-image, if, name, needs, runs-on, timeout-minutes
 
-### Community 505 - "playwright-webkit"
+### Community 515 - "playwright-webkit"
 Cohesion: 0.33
 Nodes (6): playwright-webkit, if, name, needs, runs-on, timeout-minutes
 
-### Community 506 - "load/tsconfig.json"
+### Community 516 - "load/tsconfig.json"
 Cohesion: 0.33
 Nodes (5): compilerOptions, lib, types, extends, include
 
-### Community 507 - "setup"
-Cohesion: 0.60
-Nodes (4): setup(), call(), check(), form()
+### Community 517 - "sortTablesByLabel"
+Cohesion: 0.53
+Nodes (3): compareTableLabels(), sortTablesByLabel(), tableLabelCollator
 
-### Community 509 - "setup"
+### Community 521 - "tournamentId"
+Cohesion: 0.40
+Nodes (5): tournamentId(), seed(), row(), addRow(), labelsInDb()
+
+### Community 522 - "setup"
 Cohesion: 0.70
 Nodes (5): setup(), add(), names(), send(), upload()
 
-### Community 511 - "feeder"
-Cohesion: 0.50
-Nodes (5): feeder(), place(), slotCentre(), unitsOf(), part()
+### Community 525 - "sort.test.ts"
+Cohesion: 0.70
+Nodes (3): compareSlovak(), slovakCollator, sortSlovak()
 
-### Community 513 - "ansible.builtin.set_fact"
+### Community 526 - "ansible.builtin.set_fact"
 Cohesion: 0.40
 Nodes (5): cluster_deploy_done, cluster_deploy_previous, cluster_deploy_tags, cluster_node_image_tag, ansible.builtin.set_fact
 
-### Community 514 - "ansible.builtin.stat"
+### Community 527 - "ansible.builtin.stat"
 Cohesion: 0.40
 Nodes (5): get_attributes, get_checksum, get_mime, path, ansible.builtin.stat
 
-### Community 515 - "ansible.builtin.systemd_service"
+### Community 528 - "ansible.builtin.systemd_service"
 Cohesion: 0.50
 Nodes (5): enabled, name, state, ansible.builtin.systemd_service, ansible.builtin.systemd_service
 
-### Community 516 - "design/v0 — the screen designs (owner-owned, read-only for agents)"
-Cohesion: 0.40
-Nodes (4): Adding or updating a design, design/v0 — the screen designs (owner-owned, read-only for agents), Known differences from the spec (the spec wins), The prototype
-
-### Community 517 - "Admin: the audit log"
+### Community 530 - "Admin: the audit log"
 Cohesion: 0.40
 Nodes (5): Admin: the audit log, Filter the log, What the log does not show, What you see, When it does not load
 
-### Community 518 - "Admin: starting and completing the tournament"
+### Community 531 - "Admin: starting and completing the tournament"
 Cohesion: 0.40
 Nodes (5): Admin: starting and completing the tournament, Complete, If something goes wrong, Start, What a change does, and what it does not
 
-### Community 519 - "Admin: match format (sets)"
+### Community 532 - "Admin: match format (sets)"
 Cohesion: 0.40
 Nodes (5): Admin: match format (sets), Rows, Set one division's format, Set the tournament's format, Values saved before the rows existed
 
-### Community 520 - "Admin: review the waiting players"
+### Community 533 - "Admin: review the waiting players"
 Cohesion: 0.40
 Nodes (5): Accept a player, Admin: review the waiting players, Refuse a player, What you see, When it is refused
 
-### Community 521 - "Admin: sponsors"
+### Community 534 - "Admin: sponsors"
 Cohesion: 0.40
 Nodes (5): Add a sponsor, Add, replace or remove a logo, Admin: sponsors, Change, order and delete, What the panel tells you
 
-### Community 522 - "Admin: a full copy of the database ("Systém")"
+### Community 535 - "Admin: a full copy of the database ("Systém")"
 Cohesion: 0.40
 Nodes (5): Admin: a full copy of the database ("Systém"), Beside the server's own backups, Put a copy back, Take a copy: "Záloha teraz", When it does not work
 
-### Community 523 - "Setting up the event"
+### Community 536 - "Setting up the event"
 Cohesion: 0.40
 Nodes (5): Before you start, Setting up the event, The setup, step by step, What the screen shows, When something goes wrong
 
-### Community 524 - "Exports and diplomas"
+### Community 537 - "Exports and diplomas"
 Cohesion: 0.40
 Nodes (5): Exports and diplomas, Step by step, for each division, What the screen shows, When something goes wrong, Your own diploma design
 
-### Community 525 - "The app without signal, and after a new version (PLT-010 item 2)"
+### Community 538 - "The app without signal, and after a new version (PLT-010 item 2)"
 Cohesion: 0.40
 Nodes (4): After a new version is deployed, If a phone shows an old version, The app without signal, and after a new version (PLT-010 item 2), What works without signal
 
-### Community 526 - "Player: the registration form"
+### Community 539 - "Player: the registration form"
 Cohesion: 0.40
 Nodes (5): Check in on the day, Player: the registration form, The data-use notice, The tournament's sponsors, What the form asks
 
-### Community 527 - "admin-division-pools.spec.ts"
-Cohesion: 0.60
-Nodes (3): expect, seed(), send()
-
-### Community 528 - "admin-manual-placement.spec.ts"
-Cohesion: 0.50
-Nodes (3): expect, KIDS, send()
-
-### Community 530 - "Builder — delivery persona"
+### Community 540 - "Builder — delivery persona"
 Cohesion: 0.40
 Nodes (4): Before you edit, Builder — delivery persona, Hard boundaries, Report
 
-### Community 531 - "A page to read: it tells a story"
+### Community 541 - "A page to read: it tells a story"
 Cohesion: 0.40
 Nodes (4): A page to read: it tells a story, Heavy scenes stay light, On the scroll, Several things of the same kind
 
-### Community 532 - "read"
-Cohesion: 0.50
-Nodes (5): agents, frontmatter(), read(), rulesSrc, SKILLS
-
-### Community 533 - "chore.md"
+### Community 542 - "chore.md"
 Cohesion: 0.40
 Nodes (4): Implements, Notes, Out of scope, Scope
 
-### Community 534 - "feature.md"
+### Community 543 - "feature.md"
 Cohesion: 0.40
 Nodes (4): Implements, Notes, Out of scope, User story
 
-### Community 535 - "Load test result: local-full-2min"
+### Community 544 - "Load test result: local-full-2min"
 Cohesion: 0.40
 Nodes (4): Load test result: local-full-2min, Tap to screen (LIV-008), Taps (LIV-010), Viewers
 
-### Community 536 - "Load test result: smoke"
+### Community 545 - "Load test result: smoke"
 Cohesion: 0.40
 Nodes (4): Load test result: smoke, Tap to screen (LIV-008), Taps (LIV-010), Viewers
 
-### Community 537 - "compilerOptions"
+### Community 546 - "compilerOptions"
 Cohesion: 0.40
 Nodes (5): compilerOptions, lib, module, moduleResolution, types
 
-### Community 538 - "Feature breakdown"
+### Community 547 - "Feature breakdown"
 Cohesion: 0.50
 Nodes (3): Conventions, Feature breakdown, Steps
 
-### Community 539 - "/retro: learn from one roadmap wave"
+### Community 548 - "/retro: learn from one roadmap wave"
 Cohesion: 0.50
 Nodes (3): Collect, Fix one approved lesson, /retro: learn from one roadmap wave
 
-### Community 540 - "Spec: write down what the owner decided"
+### Community 549 - "Spec: write down what the owner decided"
 Cohesion: 0.50
 Nodes (3): Limits, Spec: write down what the owner decided, Workflow
 
-### Community 541 - "BracketMatch"
+### Community 551 - "BracketMatch"
 Cohesion: 0.83
 Nodes (4): BracketMatch(), row(), score(), winner()
 
-### Community 544 - "i18next.d.ts"
-Cohesion: 0.50
-Nodes (3): skResources, i18next, CustomTypeOptions
-
-### Community 545 - "ansible.builtin.include_role"
+### Community 555 - "ansible.builtin.include_role"
 Cohesion: 0.67
 Nodes (4): name, tasks_from, ansible.builtin.include_role, ansible.builtin.include_role
 
-### Community 546 - "ansible.builtin.lineinfile"
+### Community 556 - "ansible.builtin.lineinfile"
 Cohesion: 0.50
 Nodes (4): line, path, regexp, ansible.builtin.lineinfile
 
-### Community 547 - "ansible.builtin.lineinfile"
+### Community 557 - "ansible.builtin.lineinfile"
 Cohesion: 0.50
 Nodes (4): line, path, regexp, ansible.builtin.lineinfile
 
-### Community 548 - "ansible.builtin.set_fact"
+### Community 558 - "ansible.builtin.set_fact"
 Cohesion: 0.50
 Nodes (4): cluster_rejoin_etcd_ok, cluster_rejoin_member, cluster_rejoin_view, ansible.builtin.set_fact
 
-### Community 549 - "entrypoint.sh"
+### Community 559 - "entrypoint.sh"
 Cohesion: 0.83
 Nodes (3): die(), render(), entrypoint.sh script
 
-### Community 550 - "post-bootstrap.sh"
+### Community 560 - "post-bootstrap.sh"
 Cohesion: 0.50
 Nodes (3): PGHOST, PGUSER, post-bootstrap.sh script
 
-### Community 551 - "Admin: deleting a player's data"
+### Community 561 - "Every state and how to reach it"
+Cohesion: 0.50
+Nodes (3): Every state and how to reach it, Scenes, States
+
+### Community 562 - "Admin: deleting a player's data"
 Cohesion: 0.50
 Nodes (4): Admin: deleting a player's data, Not covered here, Refusals, What happens
 
-### Community 552 - "Admin: merge possible duplicates"
+### Community 563 - "Admin: merge possible duplicates"
 Cohesion: 0.50
 Nodes (4): Admin: merge possible duplicates, Merge a pair, What you see, When it is refused or not sure
 
-### Community 553 - "Admin: importing players"
+### Community 564 - "Admin: importing players"
 Cohesion: 0.50
 Nodes (4): Admin: importing players, Closing, Paste or choose a list, Save
 
-### Community 554 - "Admin: support by bank transfer"
+### Community 565 - "Admin: support by bank transfer"
 Cohesion: 0.50
 Nodes (4): Admin: support by bank transfer, Before the event, Set it up, Where it shows
 
-### Community 555 - "Admin: tables"
+### Community 566 - "Admin: tables"
 Cohesion: 0.50
 Nodes (4): Admin: tables, Pick the tables, What the panel tells you, Why a button is off
 
-### Community 556 - "Admin: withdrawing a player"
+### Community 567 - "Admin: withdrawing a player"
 Cohesion: 0.50
 Nodes (4): Admin: withdrawing a player, Confirm, Failures, The confirmation
 
-### Community 557 - "User guide"
+### Community 568 - "User guide"
 Cohesion: 0.50
 Nodes (4): Every page, Light or dark, on every screen, Start here: one page per module, User guide
 
-### Community 558 - "Reviewer — one spawn, one role"
+### Community 569 - "Reviewer — one spawn, one role"
 Cohesion: 0.50
 Nodes (3): Boundaries, Reviewer — one spawn, one role, Your role
 
-### Community 559 - "Findable: search engines and AI agents (SEO and GEO)"
+### Community 570 - "Findable: search engines and AI agents (SEO and GEO)"
 Cohesion: 0.50
 Nodes (3): Findable: search engines and AI agents (SEO and GEO), For AI agents, For search engines
 
-### Community 560 - "Frontend guardrails (React SPA, Vite, TanStack, Tailwind + shadcn/ui, i18next)"
+### Community 571 - "Frontend guardrails (React SPA, Vite, TanStack, Tailwind + shadcn/ui, i18next)"
 Cohesion: 0.50
 Nodes (3): Engineering rules, Frontend guardrails (React SPA, Vite, TanStack, Tailwind + shadcn/ui, i18next), The look
 
-### Community 567 - "ansible.builtin.add_host"
+### Community 581 - "ansible.builtin.add_host"
 Cohesion: 0.67
 Nodes (3): groups, name, ansible.builtin.add_host
 
-### Community 568 - "ansible.builtin.assert"
+### Community 582 - "ansible.builtin.assert"
 Cohesion: 0.67
 Nodes (3): fail_msg, that, ansible.builtin.assert
 
-### Community 569 - "argv"
+### Community 583 - "argv"
 Cohesion: 0.67
 Nodes (3): argv, ansible.builtin.command, ansible.builtin.command
 
-### Community 570 - "argv"
+### Community 584 - "argv"
 Cohesion: 0.67
 Nodes (3): argv, ansible.builtin.command, ansible.builtin.command
 
-### Community 571 - "ansible.builtin.include_role"
+### Community 585 - "ansible.builtin.include_role"
 Cohesion: 0.67
 Nodes (3): name, tasks_from, ansible.builtin.include_role
 
-### Community 580 - "q"
-Cohesion: 0.67
-Nodes (3): hookYaml(), q(), yamlRules()
-
 ## Knowledge Gaps
 - **99 isolated node(s):** `ADR-0010`, `ADR-0011`, `ADR-0016`, `ADR-0011`, `ADR-0010` (+94 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6513 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **57 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6666 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **66 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `ref_react`, `drizzle-orm`, `adminRequest`, `tournament/schema.ts`, `ref_lib`, `adminKey`, `registration/service.ts`, `ControlRoomBoard.tsx`, `createApp`, `ref_node_crypto`, `public/schemas.ts`, `scoring/service.ts`, `auth-api.ts`, `PlayoffsTab.tsx`, `errorResponse`, `getOrCreateTournament`, `createLogger`, `ref_node_path`, `TvScreen.test.tsx`, `DivisionsScreen.tsx`, `actions.ts`, `ScoringScreen.tsx`, `DetectionsScreen.tsx`, `use-scoring.ts`, `playoffs-api.ts`, `PublicShell.tsx`, `protocol.ts`, `env.ts`, `ExportsScreen.tsx`, `rotation.ts`, `src/bracket.ts`, `timeline-model.ts`, `DivisionBoard.tsx`, `worker.ts`, `GroupsScreen.tsx`, `qualifiers.ts`, `buffet-api.ts`, `sign-out-outbox.ts`, `DivisionsScreen.test.tsx`, `TablesPanel.tsx`, `exports/service.ts`, `queue.test-util.ts`, `tieDecider.ts`, `run.ts`, `bracketAdvance.test.ts`, `divisions-model.ts`, `timeline-edit-model.ts`, `rules/src/index.ts`, `bergerRounds`, `QualifierRuleForm.test.tsx`, `TvTableCard.tsx`, `sentry.test.tsx`, `TvScreen.tsx`, `sstz-page.ts`, `SponsorsPanel.tsx`, `blob-store.ts`, `RulesDialog.tsx`, `public-api.ts`, `client.ts`, `search-cache.test.ts`, `use-start-preview.ts`, `diploma-templates/__tests__/routes.test.ts`, `ImportDialog.tsx`, `package.json`, `ref_node_os`, `gemini-analyzer.ts`, `MatchEditorDialog.tsx`, `use-timeout.ts`, `tap-send.ts`, `ref_node_fs`, `Requirements`, `PlayerPage.tsx`, `sw.test.ts`, `finish-match.test.ts`, `CreateTournamentScreen.tsx`, `idempotency/service.ts`, `StartPage.tsx`, `getPublicStandings`, `createDb`, `AuditScreen.tsx`, `standings-model.ts`, `render.test.ts`, `lib/rpc.ts`, `scoring.ts`, `diploma-file.ts`, `playoffs-model.ts`, `web/src/main.tsx`, `personal-link.ts`, `web-client-harness.ts`, `hub.test.ts`, `TvControls.test.tsx`, `db-failover.test.ts`, `tournament-site.test.tsx`, `dashboard/progress.ts`, `PlayerThanks.test.tsx`, `PlayerRegistration.tsx`, `two-instances.test.ts`, `SponsorsCard.test.tsx`, `TvProjector.test.tsx`, `migrate-runner.ts`, `TablesTab.tsx`, `groupTies.ts`, `FinalPlacingsPanel.tsx`, `public-tournament.test.ts`, `restore-script.test.ts`, `PlayerRegistration`, `AccountsScreen.tsx`, `BulkMove.test.tsx`, `finish-match-screen.test.tsx`, `nickname.ts`, `register-http.ts`, `backup-script.test.ts`, `finish-set-screen.test.tsx`, `scoring-offline.test.tsx`, `scoring-timeout.test.tsx`, `register-real-server.test.tsx`, `RegistrationPanel.test.tsx`, `check-i18n-keys.mjs`, `PlayersScreen.test.tsx`, `scoring-screen.test.tsx`, `LifecyclePanel.test.tsx`, `deploy-fake-docker.test.ts`, `PlayerPage.test.tsx`, `scoring-controls.test.tsx`, `TvTableCard.test.tsx`, `config/service.ts`, `watchdog-script.test.ts`, `health/service.ts`, `undo.test.ts`, `SponsorsPanel.test.tsx`, `cluster-import.test.ts`, `init-prod-env-script.test.ts`, `patroni-scripts.test.ts`, `auto-play.test.ts`, `DuplicatePairs.test.tsx`, `PersonalLink.test.tsx`, `lifecycle-real-server.test.tsx`, `logo-file.ts`, `players/__tests__/Nicknames.test.tsx`, `scoring-resume.test.tsx`, `MatchFormats.test.tsx`, `registration-real-server.test.tsx`, `theme.ts`, `deploy-scripts.test.ts`, `per-tournament-referee.test.ts`, `pending-real-server.test.tsx`, `TvExit.test.tsx`, `logs-script.test.ts`, `manifest.test.ts`, `theme-contrast.test.ts`, `public-standings-ranking.test.ts`, `pin-session-marker.ts`, `bracketWorkedExamples.test.ts`, `PlayerBuffetCard.tsx`, `scoring-route.test.tsx`, `contact-fields.test.tsx`, `nickname.test.tsx`, `turnstile-widget.test.tsx`, `src/groupStage.ts`, `format.ts`, `router.ts`, `i18n.ts`?**
-  _High betweenness centrality (0.281) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `Db`, `src/app.ts`, `ref_react`, `ScoringScreen.tsx`, `PlayersScreen.tsx`, `registration/service.ts`, `public/schemas.ts`, `ref_lib`, `games`, `playoffs-api.ts`, `adminKey`, `makeLiveClient`, `ref_node_path`, `@testing-library/react`, `@tanstack/react-query`, `@testing-library/jest-dom`, `public-api.ts`, `createLogger`, `worker.ts`, `src/bracket.ts`, `env.ts`, `TvScreen.test.tsx`, `search-cache.test.ts`, `public/routes.ts`, `rotation.ts`, `hub.test.ts`, `PlayoffsTab.tsx`, `server/src/index.ts`, `template-service.ts`, `timeline-model.ts`, `hub-snapshot.test.ts`, `DetectionsScreen.tsx`, `buffet/service.ts`, `rules/src/index.ts`, `sponsors/service.ts`, `setup-model.ts`, `TvScreen.tsx`, `real-server.test.ts`, `buffet-api.ts`, `SetupScreen.tsx`, `TvTableCard.tsx`, `nickname.ts`, `silent-failures.test.ts`, `StartPage.tsx`, `DivisionsScreen.tsx`, `tieDecider.ts`, `sentry.test.tsx`, `timeline-edit-model.ts`, `LifecyclePanel.tsx`, `sign-out-outbox.ts`, `scoring.ts`, `setup-api.ts`, `BracketBoard.tsx`, `lifecycle-real-server.test.tsx`, `bracketAdvance.test.ts`, `divisions-model.ts`, `sstz-page.ts`, `client.ts`, `exports/service.ts`, `computeQualifiers`, `DivisionsScreen.test.tsx`, `package.json`, `gemini-analyzer.ts`, `print-on-template.test.ts`, `SupportSettingsPanel.tsx`, `use-start-preview.ts`, `RulesDialog.tsx`, `use-scoring.ts`, `PlayerPage.tsx`, `sw.test.ts`, `tap-queue.ts`, `lib/rpc.ts`, `shoot.mjs`, `ref_node_os`, `AuditScreen.tsx`, `queueChange.ts`, `qualifiers.ts`, `Requirements`, `CreateTournamentScreen.tsx`, `Standings.test.tsx`, `diploma-file.ts`, `TvFinishedSets.test.tsx`, `SponsorsCard.test.tsx`, `sk/index.ts`, `use-stage-move.ts`, `RefereePinPanel.tsx`, `sponsors-model.ts`, `TablesPanel.tsx`, `restore-script.test.ts`, `Requirements`, `web-client-harness.ts`, `personal-link.ts`, `PlayerThanks.test.tsx`, `fetchSetup`, `migrate-runner.ts`, `mailer.ts`, `TvControls.test.tsx`, `compareDivisions`, `dashboard/progress.ts`, `tap-queue.test.ts`, `finish-match.test.ts`, `ImportDialog.tsx`, `AccountsScreen.tsx`, `BulkMove.test.tsx`, `groupTables.ts`, `backup-script.test.ts`, `tableAllocation.ts`, `report.ts`, `scoring-offline.test.tsx`, `register-real-server.test.tsx`, `RegistrationPanel.test.tsx`, `public-config.ts`, `run.ts`, `walkover.test.ts`, `check-i18n-keys.mjs`, `PlayersScreen.test.tsx`, `LifecyclePanel.test.tsx`, `deploy-fake-docker.test.ts`, `PlayerPage.test.tsx`, `watchdog-script.test.ts`, `GroupMoves.test.tsx`, `MatchFormats.test.tsx`, `SponsorsPanel.test.tsx`, `cluster-import.test.ts`, `patroni-scripts.test.ts`, `playoffs/groupStage.ts`, `auto-play.test.ts`, `PersonalLink.test.tsx`, `scoring-real-server.test.tsx`, `config/service.ts`, `DivisionStages.test.tsx`, `duplicates-real-server.test.tsx`, `players/__tests__/Nicknames.test.tsx`, `protocol.ts`, `theme.ts`, `deploy-scripts.test.ts`, `pending-real-server.test.tsx`, `TvTableCard.test.tsx`, `manifest.test.ts`, `theme-contrast.test.ts`, `ensureNotProduction`, `pin-session-marker.ts`, `import-real-server.test.tsx`, `ImportDialog.test.tsx`, `RevealWhileSaving.test.tsx`, `RefereePinVersion.test.tsx`, `snapshot-loader.ts`, `src/fixtures.ts`, `BrandLogo.test.tsx`, `sortTablesByLabel`, `sort.test.ts`, `device.test.ts`, `playoffRoundCode`?**
+  _High betweenness centrality (0.253) - this node is a cross-community bridge._
 - **What connects `ADR-0010`, `ADR-0011`, `ADR-0016` to the rest of the system?**
   _99 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `ref_react` be split into smaller, more focused modules?**
-  _Cohesion score 0.010948613442020298 - nodes in this community are weakly interconnected._
-- **Why does `@playwright/test` connect `@playwright/test` to `route-sweep.ts`, `package.json`, `tv-fit.spec.ts`, `createDb`, `referee-full-match.spec.ts`, `public-live-scores.spec.ts`, `admin-diploma-template.spec.ts`, `two-tournaments.spec.ts`, `tv-sponsors.spec.ts`, `small-division-groups.spec.ts`, `referee-card-stripes.spec.ts`, `referee-timeout-view.spec.ts`, `division-to-placings.spec.ts`, `referee-finish-match.spec.ts`, `referee-landscape.spec.ts`, `winners-tab.spec.ts`, `tv-scored-point.spec.ts`, `groups-ranking.spec.ts`, `referee-offline-replay.spec.ts`, `admin-division-timeline-edit.spec.ts`, `referee-finish-set.spec.ts`, `tv-support.spec.ts`, `player-thanks.spec.ts`, `referee-offline.spec.ts`, `admin-group-schedule.spec.ts`, `referee-scoring.spec.ts`, `admin-division-rules-popup.spec.ts`, `bracket-sheet.spec.ts`, `admin-console.spec.ts`, `admin-division-card-quick.spec.ts`, `admin-division-rules.spec.ts`, `admin-import.spec.ts`, `admin-division-start-preview.spec.ts`, `admin-match-formats.spec.ts`, `admin-players.spec.ts`, `club-players-board.spec.ts`, `admin-audit.spec.ts`, `admin-division-counts.spec.ts`, `admin-division-present.spec.ts`, `admin-duplicates.spec.ts`, `admin-organiser-sign-up.spec.ts`, `admin-pending-review.spec.ts`, `admin-tables.spec.ts`, `admin-bracket-section.spec.ts`, `admin-division-timeline.spec.ts`, `admin-groups.spec.ts`, `admin-lifecycle.spec.ts`, `admin-pin-panels.spec.ts`, `dashboard-tables.spec.ts`, `player-page.spec.ts`, `registration-flow.spec.ts`, `admin-division-phases.spec.ts`, `admin-registration.spec.ts`, `admin-session-guard.spec.ts`, `admin-sign-in.spec.ts`, `admin-tournaments.spec.ts`, `admin-division-pools.spec.ts`, `admin-manual-placement.spec.ts`, `registration-nickname.spec.ts`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Should `vitest` be split into smaller, more focused modules?**
-  _Cohesion score 0.015974145891043397 - nodes in this community are weakly interconnected._
-- **Why does `@tanstack/react-query` connect `ref_lib` to `ref_react`, `vitest`, `adminRequest`, `adminKey`, `ControlRoomBoard.tsx`, `auth-api.ts`, `PlayoffsTab.tsx`, `TvScreen.test.tsx`, `DivisionsScreen.tsx`, `ScoringScreen.tsx`, `DetectionsScreen.tsx`, `use-scoring.ts`, `playoffs-api.ts`, `PublicShell.tsx`, `protocol.ts`, `ExportsScreen.tsx`, `DivisionBoard.tsx`, `GroupsScreen.tsx`, `buffet-api.ts`, `sign-out-outbox.ts`, `DivisionsScreen.test.tsx`, `TablesPanel.tsx`, `QualifierRuleForm.test.tsx`, `TvScreen.tsx`, `SponsorsPanel.tsx`, `RulesDialog.tsx`, `public-api.ts`, `client.ts`, `use-start-preview.ts`, `ImportDialog.tsx`, `MatchEditorDialog.tsx`, `use-timeout.ts`, `PlayerPage.tsx`, `CreateTournamentScreen.tsx`, `StartPage.tsx`, `DiplomaTemplateCard.tsx`, `AuditScreen.tsx`, `web/src/main.tsx`, `tournament-site.test.tsx`, `dashboard/progress.ts`, `PlayerThanks.test.tsx`, `SponsorsCard.test.tsx`, `TablesTab.tsx`, `FinalPlacingsPanel.tsx`, `AccountsScreen.tsx`, `BulkMove.test.tsx`, `finish-match-screen.test.tsx`, `dependencies`, `finish-set-screen.test.tsx`, `scoring-offline.test.tsx`, `scoring-timeout.test.tsx`, `RegistrationPanel.test.tsx`, `PlayersScreen.test.tsx`, `scoring-screen.test.tsx`, `LifecyclePanel.test.tsx`, `PlayerPage.test.tsx`, `scoring-controls.test.tsx`, `SponsorsPanel.test.tsx`, `DuplicatePairs.test.tsx`, `PersonalLink.test.tsx`, `lifecycle-real-server.test.tsx`, `players/__tests__/Nicknames.test.tsx`, `QualifierRuleForm.tsx`, `scoring-resume.test.tsx`, `MatchFormats.test.tsx`, `registration-real-server.test.tsx`, `web/package.json`, `pending-real-server.test.tsx`, `TvExit.test.tsx`, `sponsors-api.ts`, `scoring-route.test.tsx`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
-- **Should `drizzle-orm` be split into smaller, more focused modules?**
-  _Cohesion score 0.015032997068925212 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.013490259273114443 - nodes in this community are weakly interconnected._
+- **Why does `@tanstack/react-query` connect `@tanstack/react-query` to `vitest`, `src/app.ts`, `ref_react`, `ScoringScreen.tsx`, `PlayersScreen.tsx`, `ref_lib`, `playoffs-api.ts`, `adminKey`, `makeLiveClient`, `@testing-library/react`, `@testing-library/jest-dom`, `public-api.ts`, `TvScreen.test.tsx`, `PlayoffsTab.tsx`, `DetectionsScreen.tsx`, `setup-model.ts`, `TvScreen.tsx`, `real-server.test.ts`, `buffet-api.ts`, `SetupScreen.tsx`, `StartPage.tsx`, `DivisionsScreen.tsx`, `sentry.test.tsx`, `LifecyclePanel.tsx`, `sign-out-outbox.ts`, `setup-api.ts`, `lifecycle-real-server.test.tsx`, `client.ts`, `DivisionsScreen.test.tsx`, `SupportSettingsPanel.tsx`, `use-start-preview.ts`, `SponsorsPanel.tsx`, `RulesDialog.tsx`, `use-scoring.ts`, `PlayerPage.tsx`, `DiplomaTemplateCard.tsx`, `AuditScreen.tsx`, `CreateTournamentScreen.tsx`, `Standings.test.tsx`, `SponsorsCard.test.tsx`, `use-stage-move.ts`, `RefereePinPanel.tsx`, `TablesPanel.tsx`, `PlayerThanks.test.tsx`, `fetchSetup`, `dashboard/progress.ts`, `ImportDialog.tsx`, `AccountsScreen.tsx`, `BulkMove.test.tsx`, `dependencies`, `scoring-offline.test.tsx`, `RegistrationPanel.test.tsx`, `PlayersScreen.test.tsx`, `LifecyclePanel.test.tsx`, `PlayerPage.test.tsx`, `GroupMoves.test.tsx`, `MatchFormats.test.tsx`, `SponsorsPanel.test.tsx`, `PersonalLink.test.tsx`, `scoring-real-server.test.tsx`, `DivisionStages.test.tsx`, `duplicates-real-server.test.tsx`, `players/__tests__/Nicknames.test.tsx`, `web/package.json`, `pending-real-server.test.tsx`, `import-real-server.test.tsx`, `ImportDialog.test.tsx`, `RevealWhileSaving.test.tsx`, `RefereePinVersion.test.tsx`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+- **Should `Db` be split into smaller, more focused modules?**
+  _Cohesion score 0.017376675757290783 - nodes in this community are weakly interconnected._
+- **Why does `@playwright/test` connect `@playwright/test` to `route-sweep.ts`, `package.json`, `tv-fit.spec.ts`, `tv-sponsors.spec.ts`, `public-live-scores.spec.ts`, `admin-diploma-template.spec.ts`, `restore-script.test.ts`, `untranslated-strings.spec.ts`, `referee-full-match.spec.ts`, `two-tournaments.spec.ts`, `small-division-groups.spec.ts`, `referee-card-stripes.spec.ts`, `referee-timeout-view.spec.ts`, `division-to-placings.spec.ts`, `referee-finish-match.spec.ts`, `referee-landscape.spec.ts`, `winners-tab.spec.ts`, `tv-scored-point.spec.ts`, `groups-ranking.spec.ts`, `referee-offline-replay.spec.ts`, `admin-division-timeline-edit.spec.ts`, `referee-finish-set.spec.ts`, `tv-support.spec.ts`, `referee-offline.spec.ts`, `admin-group-schedule.spec.ts`, `referee-scoring.spec.ts`, `admin-division-rules-popup.spec.ts`, `bracket-sheet.spec.ts`, `admin-console.spec.ts`, `admin-division-card-quick.spec.ts`, `admin-division-rules.spec.ts`, `admin-import.spec.ts`, `admin-division-start-preview.spec.ts`, `admin-match-formats.spec.ts`, `admin-players.spec.ts`, `club-players-board.spec.ts`, `admin-division-counts.spec.ts`, `admin-division-present.spec.ts`, `admin-duplicates.spec.ts`, `admin-organiser-sign-up.spec.ts`, `admin-pending-review.spec.ts`, `admin-bracket-section.spec.ts`, `admin-division-timeline.spec.ts`, `admin-groups.spec.ts`, `admin-lifecycle.spec.ts`, `admin-pin-panels.spec.ts`, `dashboard-tables.spec.ts`, `player-nickname.spec.ts`, `player-page.spec.ts`, `registration-flow.spec.ts`, `admin-division-phases.spec.ts`, `admin-divisions.spec.ts`, `admin-registration.spec.ts`, `admin-session-guard.spec.ts`, `admin-sign-in.spec.ts`, `admin-tournaments.spec.ts`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Should `src/app.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.012034837688044338 - nodes in this community are weakly interconnected._
